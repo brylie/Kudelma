@@ -12,6 +12,7 @@ render` writes, so this reads the chunks itself. Standard library only.
     wav_probe.py out.wav --at 0.3 0.6 2.4          # the left channel's value at each time
     wav_probe.py out.wav --edges --until 0.5       # rising edges before 0.5 s
     wav_probe.py out.wav --window 1.0 2.0          # lowest, highest, and peak in a span
+    wav_probe.py out.wav --channel 1 --window 0 1  # the same on the right channel
 """
 
 import argparse

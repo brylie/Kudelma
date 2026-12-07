@@ -38,6 +38,7 @@ A user learns a word once and expects it to mean the same thing on the next modu
 - **A word with two jobs.** The Words view, and "One parameter ID, several meanings". In 2026-12, "Rate" was a frequency in Hz on one module and a note length on another, and "Step" was a mode, an input, an output, and a unit of movement. For each word used widely, write what it means on each module; report it when the meanings differ and a user would trip on it.
 - **A job with several names.** Read the gate-inputs view. In 2026-12 the input that moves a sequence one step on had four names across five modules, and three different answers to "what plays first after a reset". Pick a job (advance, reset, hold, pick one of N, wet and dry mix, output trim) and list every module that does it.
 - **A choice value that is also a port or parameter of the same module.** The script lists them. "Select" as a mode beside an input called Select reads twice.
+- **A lone output: `out`, or the signal's name?** `in` and `out` are the common names, and a module may still call its one output `gate` because its spec says so. When each module follows its own spec and no rule covers the collection, the missing rule is the finding, and usually a small one.
 - **ID styles.** The ID styles view. A convention with three exceptions is a convention; say which side is the odd one, and check whether a spec has chosen. Look at how numbered ports are written (`in1`), at one-letter and abbreviated IDs, and at whether an output that passes its input through has the input's name.
 - **Labels.** Sentence case or Title Case is a rule in the text spec; check the spec says what the code does. Jargon in a label is a finding when a plain word exists.
 - **Module IDs against categories** are in section 3.
@@ -70,7 +71,7 @@ Before reporting: read section 11 on modulation depth. Storage units do not alwa
 ## 5. Ports
 
 - **Declared against real.** An output declared unipolar that goes negative, or declared a trigger and held high. `docs/design/port-ranges.md` says what a declaration means. Noise shaped by a filter can exceed 1; measure the peak.
-- **Unpatched means normalled** (the ADR on normalled inputs, and `crates/loom-modules/tests/normals.rs`). Search for `is_connected` and `uses_default`; each use must be one of the switched inputs the ADR lists. A module must not make its own default in code. Then check the other side: does an unpatched module behave like its patched siblings? In 2026-12 two modules that follow the bar with no cable ignored the transport's stop and reset, because their `process` never read the transport.
+- **Unpatched means normalled** (the ADR on normalled inputs; `ls docs/adr | grep -i -E 'normal|gate|signal'` finds it and its neighbours, and `crates/loom-modules/tests/normals.rs`). Search for `is_connected` and `uses_default`; each use must be one of the switched inputs the ADR lists. A module must not make its own default in code. Then check the other side: does an unpatched module behave like its patched siblings? In 2026-12 two modules that follow the bar with no cable ignored the transport's stop and reset, because their `process` never read the transport.
 - **A jack that shares a parameter's name.** The script lists them. What does a cable add, and in which unit: pitch on a cutoff, seconds on a time? One answer per unit across the collection.
 - **Stereo and voices.** `docs/design/stereo.md`: an input that only steers may fold to mono; an input that carries audio should run per channel. A math module that suits audio and folds a stereo cable loses a channel silently. Render a left-only signal through it.
 - **Gates and triggers.** The gate threshold and its hysteresis are in an ADR; find the current one. A trigger output is one sample; a trigger input counts rising edges through the shared edge detector.
@@ -128,7 +129,6 @@ Check each still holds at HEAD before you rely on it.
 - **A level that is itself a value in dB** saved in dB, beside a gain trim saved as a factor and shown in dB. This split may be deliberate; check the modulation spec's parameter mapping section.
 - **Switched inputs** on the ADR's list reading `is_connected`.
 - **Seeds** sharing one range and one sentence on every random module. That is the consistency this audit hopes to find.
-- **The phase family's names**: `phase` in and `phase` out everywhere, on purpose.
 - **A module in no example patch.** Not every module needs one.
 
 ## 11. Traps that gave false findings

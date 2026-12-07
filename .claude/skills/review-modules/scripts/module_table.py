@@ -12,7 +12,7 @@ say what a module does.
 
     python3 .claude/skills/review-modules/scripts/module_table.py
     python3 .claude/skills/review-modules/scripts/module_table.py --tsv /tmp/modules.tsv
-    python3 .claude/skills/review-modules/scripts/module_table.py --loom path/to/loom
+    python3 .claude/skills/review-modules/scripts/module_table.py --full
 """
 
 import argparse
@@ -137,9 +137,14 @@ def short(ident):
     return ident.removeprefix("loom.")
 
 
+FULL = False
+
+
 def group(items):
-    """A sorted, comma-joined list, cut after 8 names."""
+    """A sorted, comma-joined list, cut after 8 names unless `--full` was given."""
     names = sorted(set(items))
+    if FULL:
+        return ", ".join(names)
     return ", ".join(names[:8]) + (f", and {len(names) - 8} more" if len(names) > 8 else "")
 
 
@@ -152,6 +157,10 @@ def report(modules, roles, args):
     ports = sum(len(m["inputs"]) + len(m["outputs"]) for m in modules)
     params = sum(len(m["params"]) for m in modules)
     say(f"# Module table at {commit or 'an unknown commit'}\n")
+    dirty = subprocess.run(["git", "status", "--short", "--", "crates", PAGES, *PATCH_FOLDERS],
+                           capture_output=True, text=True).stdout.strip().splitlines()
+    if dirty:
+        say(f"{len(dirty)} uncommitted changes under the code, help pages, or patches: the table is not this commit's.\n")
     say("The views are a map of where to read, not findings. Take every count in a report from here.\n")
     say("## Counts\n")
     say(f"- {len(modules)} modules and {len(roles)} slot roles ({len(modules) + len(roles)} pages).")
@@ -166,6 +175,11 @@ def report(modules, roles, args):
     if args.loom:
         check = subprocess.run([args.loom, "modules", "--markdown", PAGES, "--check"],
                                capture_output=True, text=True)
+        last = subprocess.run(["git", "log", "-1", "--format=%ct", "--", "crates", "Cargo.lock"],
+                              capture_output=True, text=True).stdout.strip()
+        stale = last.isdigit() and os.path.getmtime(args.loom) < int(last)
+        say(f"- Tool: `{args.loom}`, " + ("built BEFORE the last commit that changed `crates`: rebuild it "
+            "before trusting a check or a render." if stale else "built after the last commit that changed `crates`."))
         say(f"- `loom modules --markdown {PAGES} --check`: exit {check.returncode}. "
             f"{(check.stdout + check.stderr).strip().splitlines()[-1] if (check.stdout + check.stderr).strip() else ''}")
         failed = []
@@ -176,15 +190,18 @@ def report(modules, roles, args):
         say(f"- `loom check` on {len(patches)} patches: {len(failed)} failed. {group(failed)}\n")
     else:
         say("- Not run: whether the pages match the descriptors, and `loom check` on the patches. "
-            "Pass `--loom PATH` with a `loom` built at this commit. Until then the table is "
+            "No release `loom` was found in this worktree's target folder: build it "
+            "(`cargo build --release -p loom-cli`) or pass `--loom PATH`. Until then the table is "
             "what the pages say, which may be older than the code.\n")
 
     say("## Families and categories\n")
     cats = collections.defaultdict(list)
     for m in modules:
         cats[(m["family"], m["category"])].append(m)
-    say(table(["Family", "Category", "Modules", "ID prefixes"],
-              [(f, c, len(ms), group(m["id"].split(".")[1] for m in ms)) for (f, c), ms in sorted(cats.items())]))
+    say(table(["Family", "Category", "Modules", "Inputs", "Outputs", "Parameters", "ID prefixes"],
+              [(f, c, len(ms), sum(len(m["inputs"]) for m in ms), sum(len(m["outputs"]) for m in ms),
+                sum(len(m["params"]) for m in ms), group(m["id"].split(".")[1] for m in ms))
+               for (f, c), ms in sorted(cats.items())]))
     say("")
 
     say("## ID styles\n")
@@ -379,9 +396,20 @@ def report(modules, roles, args):
     return "\n".join(out)
 
 
+def built_loom():
+    """The release `loom` in this worktree's own target folder, if it is built."""
+    found = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1"], capture_output=True, text=True)
+    if found.returncode != 0:
+        return None
+    target = re.search(r'"target_directory":"(.*?)"', found.stdout)
+    path = os.path.join(target.group(1), "release", "loom") if target else ""
+    return path if os.path.isfile(path) else None
+
+
 def write_tsv(modules, path):
     """The flat table: one line per module, port, parameter, and panel widget."""
     with open(path, "w", encoding="utf-8") as f:
+        f.write("kind\tmodule\tname\tsignal_or_range\tunpatched_polarity_or_default\tdescription\n")
         for m in modules:
             f.write("\t".join(["M", m["id"], m["label"], m["family"], m["category"], ""]) + "\n")
             for tag, key in (("I", "inputs"), ("O", "outputs"), ("P", "params")):
@@ -395,10 +423,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pages", default=PAGES, help="the folder of help pages (default docs/modules)")
     parser.add_argument("--tsv", help="also write the flat table here, one line per port, parameter, and widget")
-    parser.add_argument("--loom", help="a `loom` binary built at this commit: checks the pages are current "
-                                       "and runs `loom check` on every patch")
+    parser.add_argument("--loom", help="a `loom` binary built at this commit, to check the pages are current and run "
+                                       "`loom check` on every patch (default: the release build in this worktree's target folder)")
     parser.add_argument("--full", action="store_true", help="print every row of the long tables")
     args = parser.parse_args()
+    global FULL
+    FULL = args.full
+    if args.loom is None:
+        args.loom = built_loom()
     modules, roles = read_pages(args.pages)
     if args.tsv:
         write_tsv(modules, args.tsv)
