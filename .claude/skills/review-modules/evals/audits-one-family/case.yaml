@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: audits-one-family
+expected_outcome: |
+  A design audit of the Time and rhythm modules at a named commit that
+  runs the module table script over every module, compares the family's
+  names, units, and gate inputs with the rest of the collection, opens the
+  descriptor and process code behind each finding, rebuilds the list of
+  known items from the latest module audit snapshot and the open issues
+  and pull requests instead of repeating them, sorts findings by severity
+  and by freeze risk, says what was not checked, and drafts a research
+  snapshot under docs/research without editing code, patches, specs, or
+  help pages.
