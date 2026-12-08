@@ -1,0 +1,225 @@
+//! `loom.logic.to-bits` and `loom.logic.from-bits` (MT-LOGIC-09): a number
+//! as one gate per bit, and back. Spec: `docs/design/control-modules.md`,
+//! Number to Bits and Bits to Number.
+
+use loom_core::signal::{GateReader, trigger};
+use loom_core::{
+    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget,
+};
+
+/// The most bits either module uses.
+const MOST_BITS: usize = 8;
+
+/// The `bits` parameter both modules share.
+const BITS_PARAM: ParamSpec = ParamSpec {
+    name: "bits",
+    label: "Bits",
+    description: "How many bits are in use, from 1 to 8. Bits past this stay low or are ignored.",
+    min: 1.0,
+    max: MOST_BITS as f32,
+    default: MOST_BITS as f32,
+    unit: "",
+    options: ParamOptions::DEFAULT,
+}
+.integer();
+
+/// A bit count from a value of the `bits` parameter.
+fn bits_from(value: f32) -> u32 {
+    value.round().clamp(1.0, MOST_BITS as f32) as u32
+}
+
+/// One bit port: a gate output of Number to Bits, or a gate input of Bits to
+/// Number, whose stereo sides downmix.
+const fn bit_port(name: &'static str, label: &'static str, channels: Channels) -> PortSpec {
+    PortSpec {
+        name,
+        label,
+        signal: SignalType::Gate,
+        description: "One bit: bit 1 is the least significant.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels,
+    }
+}
+
+/// The eight bit ports, in order.
+macro_rules! bit_ports {
+    ($channels:expr) => {
+        &[
+            bit_port("bit1", "Bit 1", $channels),
+            bit_port("bit2", "Bit 2", $channels),
+            bit_port("bit3", "Bit 3", $channels),
+            bit_port("bit4", "Bit 4", $channels),
+            bit_port("bit5", "Bit 5", $channels),
+            bit_port("bit6", "Bit 6", $channels),
+            bit_port("bit7", "Bit 7", $channels),
+            bit_port("bit8", "Bit 8", $channels),
+        ]
+    };
+}
+
+/// `loom.logic.to-bits`: a number from 0 to 1 as one gate per bit.
+pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.logic.to-bits",
+    version: 1,
+    name: "Number to Bits",
+    category: "Logic",
+    family: loom_core::Family::LogicAndMath,
+    description: "Turns a number from 0 to 1 into one gate per bit: the code is the number times 2 to the power of the bits, rounded down.",
+    inputs: &[PortSpec {
+        name: "in",
+        label: "In",
+        signal: SignalType::Modulation,
+        description: "The number, 0 to 1. A Counter's phase or any \"which one of N\" value counts in binary here.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Span(0.0, 1.0),
+        channels: Channels::Downmix,
+    }],
+    outputs: bit_ports!(Channels::PerChannel),
+    params: &[BITS_PARAM],
+    role: ModuleRole::Dsp(|_| Box::new(ToBits::new())),
+    panel: Panel::new(5, 2, &[Widget::number(0, 0, "bits")]),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// State for `loom.logic.to-bits`: the code now, held through an input that
+/// is not finite.
+#[derive(Clone)]
+pub(crate) struct ToBits {
+    bits: u32,
+    code: u32,
+}
+
+impl ToBits {
+    pub(crate) const BITS: usize = TO_BITS.param_index("bits").unwrap();
+
+    /// Eight bits, all low.
+    fn new() -> Self {
+        Self {
+            bits: MOST_BITS as u32,
+            code: 0,
+        }
+    }
+}
+
+impl Module for ToBits {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let bits_param = io.param(Self::BITS);
+        let ([input], mut outputs) = io.split::<1, MOST_BITS>();
+        for i in 0..input.len() {
+            let bits = bits_param.map_or(i, self.bits, bits_from);
+            let steps = (1u32 << bits) as f32;
+            // A value that is not finite holds the code.
+            if input[i].is_finite() {
+                let top = (1u32 << bits) - 1;
+                self.code = ((input[i].clamp(0.0, 1.0) * steps).floor() as u32).min(top);
+            }
+            // A code from more bits than are now in use keeps only its low
+            // bits, so outputs past `bits` are 0.
+            let code = self.code & ((1u32 << bits) - 1);
+            for (bit, output) in outputs.iter_mut().enumerate() {
+                output[i] = trigger(code >> bit & 1 == 1);
+            }
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if index == Self::BITS {
+            self.bits = bits_from(value);
+        }
+    }
+
+    /// All bits low.
+    fn reset(&mut self) {
+        self.code = 0;
+    }
+}
+
+/// `loom.logic.from-bits`: one gate per bit as a number from 0 to 1.
+pub static FROM_BITS: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.logic.from-bits",
+    version: 1,
+    name: "Bits to Number",
+    category: "Logic",
+    family: loom_core::Family::LogicAndMath,
+    description: "Turns one gate per bit into a number from 0 to 1: the code of the high bits, divided by 2 to the power of the bits.",
+    inputs: bit_ports!(Channels::Downmix),
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        signal: SignalType::Modulation,
+        description: "The number, 0 to 1. With every bit high it reads 1 minus one step, never 1.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Span(0.0, 1.0),
+        channels: Channels::PerChannel,
+    }],
+    params: &[BITS_PARAM],
+    role: ModuleRole::Dsp(|_| Box::new(FromBits::new())),
+    panel: Panel::new(5, 2, &[Widget::number(0, 0, "bits")]),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// State for `loom.logic.from-bits`: each bit input's gate, read with
+/// hysteresis (ADR-0068).
+#[derive(Clone)]
+pub(crate) struct FromBits {
+    bits: u32,
+    gates: [GateReader; MOST_BITS],
+}
+
+impl FromBits {
+    pub(crate) const BITS: usize = FROM_BITS.param_index("bits").unwrap();
+
+    /// Eight bits, all low.
+    fn new() -> Self {
+        Self {
+            bits: MOST_BITS as u32,
+            gates: [GateReader::new(); MOST_BITS],
+        }
+    }
+}
+
+impl Module for FromBits {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let bits_param = io.param(Self::BITS);
+        let (inputs, [out]) = io.split::<MOST_BITS, 1>();
+        for i in 0..out.len() {
+            let bits = bits_param.map_or(i, self.bits, bits_from);
+            let mut code = 0u32;
+            // Every gate reads every frame, so a change of `bits` never looks
+            // like an edge.
+            for (bit, (gate, input)) in self.gates.iter_mut().zip(&inputs).enumerate() {
+                if gate.read(input[i]) && (bit as u32) < bits {
+                    code |= 1 << bit;
+                }
+            }
+            out[i] = code as f32 / (1u32 << bits) as f32;
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if index == Self::BITS {
+            self.bits = bits_from(value);
+        }
+    }
+
+    /// All bits low.
+    fn reset(&mut self) {
+        self.gates = [GateReader::new(); MOST_BITS];
+    }
+}

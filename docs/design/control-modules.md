@@ -75,8 +75,8 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 ## Acceptance criteria
 
 - [x] Slope Detector: a rising ramp opens `rising`, a falling one `falling`; exactly one gate is high on every frame; hysteresis stops chatter near the threshold; the first frame is still; `slope` is in units per second. Tests: `env::slope_tests`; reference `slope_detector`.
-- [ ] Value Stack: Queue gives the oldest first and Stack the newest; pop then push on one frame is a shift register; a pop on empty holds; a push on full is ignored; lowering `size` loses nothing; `clear` keeps `out`. Reference `value_stack`.
-- [ ] Number to Bits and Bits to Number: a Counter of 8 steps counts in binary; a round trip rounds down to `n` bits; bits past `bits` are 0; the top code reads `1 − 2⁻ⁿ`. Reference `bits`.
+- [x] Value Stack: Queue gives the oldest first and Stack the newest; pop then push on one frame is a shift register; a pop on empty holds; a push on full is ignored; lowering `size` loses nothing; `clear` keeps `out`. Tests: `logic::value_stack_tests`; reference `value_stack`.
+- [x] Number to Bits and Bits to Number: a Counter of 8 steps counts in binary; a round trip rounds down to `n` bits; bits past `bits` are 0; the top code reads `1 − 2⁻ⁿ`. Tests: `logic::bits_tests`, `control_modules::a_counter_of_eight_counts_in_binary`; references `to_bits` and `from_bits`.
 
 ## Out of scope
 

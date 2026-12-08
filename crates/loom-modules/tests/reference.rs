@@ -1023,6 +1023,40 @@ fn slope_detector() {
         .check(reference!("slope_detector"));
 }
 
+/// Reference render for `loom.logic.value-stack`: a slow sine pushed on one
+/// clock and popped on another, as a Queue of 4, with a clear part way.
+#[test]
+fn value_stack() {
+    Harness::new(&logic::VALUE_STACK)
+        .frames(2_400)
+        .param("size", 4.0)
+        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.004).sin()))
+        .input("push", Signal::from_fn(|frame| trigger(frame % 60 < 5)))
+        .input("pop", Signal::from_fn(|frame| trigger(frame >= 400 && frame % 90 < 5)))
+        .input("clear", Signal::from_fn(|frame| trigger(frame == 1_500)))
+        .check(reference!("value_stack"));
+}
+
+/// Reference renders for `loom.logic.to-bits` and `loom.logic.from-bits`: a
+/// ramp to 5 bits, and five square waves of different rates back to a number.
+#[test]
+fn bits() {
+    Harness::new(&logic::TO_BITS)
+        .frames(2_400)
+        .param("bits", 5.0)
+        .input("in", Signal::from_fn(|frame| frame as f32 / 2_000.0 - 0.1))
+        .check(reference!("to_bits"));
+    let mut harness = Harness::new(&logic::FROM_BITS).frames(2_400).param("bits", 5.0);
+    for (bit, name) in ["bit1", "bit2", "bit3", "bit4", "bit5"].into_iter().enumerate() {
+        let period = 40 << bit;
+        harness = harness.input(
+            name,
+            Signal::from_fn(move |frame| trigger(frame % period >= period / 2)),
+        );
+    }
+    harness.check(reference!("from_bits"));
+}
+
 /// Reference render for `loom.gate.chance`: one clock into lane 1 drives all
 /// four lanes, each with its own chance. Every lane fires on the same frames
 /// at every block size, and the same seed gives the same choices.

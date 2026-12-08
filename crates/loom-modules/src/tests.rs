@@ -116,6 +116,7 @@ fn panels_follow_the_spec() {
                 ("loom.route.selector", "mode"),
                 ("loom.route.distributor", "mode"),
                 ("loom.route.mute", "mute"),
+                ("loom.logic.value-stack", "order"),
                 ("loom.phase.wrap", "mode"),
                 ("loom.phase.warp", "shape"),
                 ("loom.mix.crossfade", "law"),
@@ -204,6 +205,8 @@ fn panels_follow_the_spec() {
                 | ("loom.pitch.scale", "scales")
                 | ("loom.clock.divide", "n" | "offset")
                 | ("loom.clock.counter", "steps")
+                | ("loom.logic.value-stack", "size")
+                | ("loom.logic.to-bits" | "loom.logic.from-bits", "bits")
                 | ("loom.gate.step-select", "steps")
                 | ("loom.phase.ratio", "multiply" | "divide")
                 | ("loom.voice.split", "first")

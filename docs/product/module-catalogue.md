@@ -197,8 +197,8 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-LOGIC-05 | Step select | N gate outputs, one high at a time, chosen by a phase. | | M3 | FR-LIB-22 | Built (`loom.gate.step-select`, [spec](../design/arrangement.md#step-select-details)) |
 | MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Planned |
 | MT-LOGIC-07 | State machine | Moves between named states on triggers and conditions, with one gate out per state. | | M3 | FR-LIB-22 | Planned |
-| MT-LOGIC-08 | Value stack | Stores values and gives them back first-in-first-out or last-in-first-out. | | M3 | New | Planned |
-| MT-LOGIC-09 | Binary code | Converts a number to one gate per bit, and back. | | M3 | New | Planned |
+| MT-LOGIC-08 | Value stack | Stores values and gives them back first-in-first-out or last-in-first-out. | | M3 | New | Built (`loom.logic.value-stack`, [control modules](../design/control-modules.md)) |
+| MT-LOGIC-09 | Binary code | Converts a number to one gate per bit, and back. | | M3 | New | Built (`loom.logic.to-bits`, `loom.logic.from-bits`, [control modules](../design/control-modules.md)) |
 | MT-LOGIC-10 | Sorter | Sends the high values of a stream one way and the low ones another, with a limit on how long it can go on before it must forget. | | M3 | New | Idea |
 
 ## Gates and rhythm

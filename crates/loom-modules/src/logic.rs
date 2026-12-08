@@ -10,11 +10,15 @@ use loom_core::{
     ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
 };
 
+mod bits;
 mod counter;
 mod step_select;
+mod value_stack;
 
+pub use bits::{FROM_BITS, TO_BITS};
 pub use counter::COUNTER;
 pub use step_select::STEP_SELECT;
+pub use value_stack::VALUE_STACK;
 
 /// `loom.clock.divide`: fires on the first trigger after a reset, then on
 /// every Nth.
@@ -670,6 +674,12 @@ mod tests;
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod value_stack_tests;
+
+#[cfg(test)]
+mod bits_tests;
 
 #[cfg(test)]
 mod compare_tests;
