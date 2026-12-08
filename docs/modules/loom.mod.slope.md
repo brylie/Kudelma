@@ -30,7 +30,7 @@ Says whether a signal is rising, falling, or still, with a gate for each, and ho
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Threshold** (`threshold`) | 0.001 to 100 /s, logarithmic | 0.1 /s | The slowest change, in units per second, that counts as rising or falling. |
+| **Threshold** (`threshold`) | 0.001 to 100 /s, logarithmic | 0.1 /s | The slowest change, in units per second, that counts as rising or falling. A signal that goes from 0 to 1 in one second has a slope of 1 /s. |
 | **Smoothing** (`smoothing`) | 0, or 1 ms to 1 s, logarithmic | 0.01 s | How long a change must last to count. Longer ignores noise and ripple. At 0 every sample counts. |
 
 ## Panel
@@ -60,7 +60,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 0.5}),
         PatchModule(id: 2, kind: "loom.mod.slope@1"),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": -12.0}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

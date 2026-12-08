@@ -47,9 +47,9 @@ Patch(
         PatchModule(id: 2, kind: "loom.osc.saw@1", params: {"tune": 0.1}),
         PatchModule(id: 3, kind: "loom.mix.join@1"),
         PatchModule(id: 4, kind: "loom.mix.mid-side-split@1"),
-        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": -6.0}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "loom.mix.mid-side-join@1"),
-        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": -12.0}),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [

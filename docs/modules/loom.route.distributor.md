@@ -76,7 +76,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 400.0}),
         PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 4000.0}),
         PatchModule(id: 6, kind: "loom.mix.mixer@1"),
-        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": -12.0}),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [

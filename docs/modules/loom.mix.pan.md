@@ -54,7 +54,7 @@ Patch(
     metadata: Metadata(name: "Slow Auto-Pan"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.level.amplifier@1", params: {"gain": -18.0}),
+        PatchModule(id: 2, kind: "loom.level.amplifier@1", params: {"gain": 0.125}),
         PatchModule(id: 3, kind: "loom.mod.lfo@1", params: {"rate": 0.25}),
         PatchModule(id: 4, kind: "loom.mix.pan@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),

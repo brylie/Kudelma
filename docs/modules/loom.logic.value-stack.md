@@ -46,7 +46,7 @@ Stores values on a trigger and gives them back on another, oldest first or newes
 
 ## When to use it
 
-Use it to remember values and play them back later. A trigger on **Push** stores the input, and a trigger on **Pop** sends a stored value to the output, where it stays until the next pop. As a **Queue** it gives back the oldest value first; as a **Stack**, the newest.
+Use it to remember values and play them back later, as a Queue by default, or a Stack. A trigger on **Push** stores the input, and a trigger on **Pop** sends a stored value to the output, where it stays until the next pop. A **Queue** gives back the oldest value first, and a **Stack** the newest.
 
 On one frame it clears first, then pops, then pushes. So a full Queue with one clock on both **Pop** and **Push** plays each value back **Size** events later, as a delay counted in notes rather than in time. A push on a full store is ignored and a pop on an empty one changes nothing; the **Full** and **Empty** gates say when that happens.
 
@@ -63,7 +63,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.mod.random@1", params: {"low": 0.0, "high": 0.2}),
         PatchModule(id: 3, kind: "loom.logic.value-stack@1", params: {"size": 4}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
-        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": -12.0}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

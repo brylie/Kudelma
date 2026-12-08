@@ -34,7 +34,7 @@ Turns one gate per bit into a number from 0 to 1: the code of the high bits, div
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Bits** (`bits`) | 1 to 8, whole numbers | 8 | How many bits are in use, from 1 to 8. Bits past this stay low or are ignored. |
+| **Bits** (`bits`) | 1 to 8, whole numbers | 8 | How many bits are in use, from 1 to 8. Bits past this are ignored. |
 
 ## Panel
 
@@ -64,7 +64,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.logic.to-bits@1", params: {"bits": 3}),
         PatchModule(id: 4, kind: "loom.logic.from-bits@1", params: {"bits": 3}),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),
-        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": -12.0}),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [

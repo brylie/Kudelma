@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.osc.saw@1"),
         PatchModule(id: 2, kind: "loom.mod.lfo@1", params: {"rate": 2.0}),
         PatchModule(id: 3, kind: "loom.route.mute@1"),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": -12.0}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -301,3 +301,44 @@ fn a_step_grid_names_its_slot_and_lanes() {
         "Attribute picker: what the step grid on **Steps** (`pattern`) shows (Value, Chance, Repeat, Accent)"
     );
 }
+
+/// Every saved value in every help page's example patch lies within its
+/// parameter's range. The controller clamps a value outside it without a
+/// word, so an Amplifier `gain` of -12, written as if in dB, loads as 0 and
+/// the example plays silence.
+#[test]
+fn example_patch_values_are_in_range() {
+    let registry = loom_modules::registry();
+    let dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/modules"));
+    let mut wrong = Vec::new();
+    for d in registry.browsable() {
+        let path = dir.join(file_name(d));
+        let Some(text) = read_normalized(&path).ok().flatten() else {
+            continue;
+        };
+        let Some(snippet) = notes_of(&text).and_then(|notes| extract_ron_snippet(&notes)) else {
+            continue;
+        };
+        let patch = loom_patch::Patch::from_ron(&snippet).expect("checked by example_patches_in_pages_are_valid");
+        for module in &patch.modules {
+            let id = module.kind.split('@').next().unwrap_or(&module.kind);
+            let Some(descriptor) = loom_modules::ALL.iter().find(|m| m.id == id) else {
+                continue;
+            };
+            for (name, &value) in &module.params {
+                let Some(spec) = descriptor.params.iter().find(|p| p.name == name) else {
+                    continue;
+                };
+                if !(spec.min..=spec.max).contains(&value) {
+                    wrong.push(format!(
+                        "{}: {id} `{name}` is {value}, outside {} to {}",
+                        path.display(),
+                        spec.min,
+                        spec.max
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
