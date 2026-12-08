@@ -9,7 +9,7 @@ How the engine decides which cables carry stereo, and what modules do with it, s
 - **Background:** [Stereo cables](../learn/stereo-cables.md): why copies, how each signal type downmixes, why a downmix can cancel. [Hot patching](../learn/hot-patching.md): why a cold copy 1 clicks.
 - **Prior art:** Eurorack patches stereo as two cables and dual modules. VCV Rack carries several channels on one cable and lets each module decide what to do with them. Bitwig Grid works in stereo by default. Named only to explain the trade-offs; the rules below are our own.
 - **Issues:** #23, #203 (new paths without a cold start)
-- **Code:** `crates/loom-core/src/descriptor.rs` (`Channels` in `descriptor/port.rs`), `compile.rs` (downmixes in `compile/inputs.rs`, the keys that carry state across swaps in `compile/keys.rs`), `module.rs`, and `engine.rs`; Join and Split in `crates/loom-modules/src/mix.rs`.
+- **Code:** `crates/loom-core/src/descriptor.rs` (`Channels` in `descriptor/port.rs`), `compile.rs` (downmixes in `compile/inputs.rs`, the keys that carry state across swaps in `compile/keys.rs`), `module.rs`, and `engine.rs`; Join and Split in `crates/loom-modules/src/mix.rs`; the stereo tool in `mix/pan.rs` (with the strip it shares with the Stereo Mixer in `mix/strip.rs`), `mix/width.rs`, and `mix/mid_side.rs`.
 
 ## Goal
 
@@ -100,7 +100,7 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 14. **Both copies get every `set_param` call.** Each copy keeps its own parameter smoothing. *Why:* a module has one set of controls, whatever its width.
 
-15. **A copy can ask which channel it is.** `ProcessContext::channel()` returns 0 for a module that runs as one, or for copy 0, and 1 for copy 1. A module with a seed (the Seed trait) must mix the channel into its seed, also when it takes copy 0's state (rule 27). *Why:* without it, a copied noise source or random step generator gives the same values on both sides, which is mono in disguise. *Two exceptions* leave the channel out. A module whose randomness chooses a route, not a signal, leaves it out, so a stereo signal stays a matched pair: Selector is the only one so far ([ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md)). A module whose random value belongs to a voice leaves it out, so both sides of one voice get that value: Voice spread is the only one so far ([ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)).
+15. **A copy can ask which channel it is.** `ProcessContext::channel()` returns 0 for a module that runs as one, or for copy 0, and 1 for copy 1. A module with a seed (the Seed trait) must mix the channel into its seed, also when it takes copy 0's state (rule 27). *Why:* without it, a copied noise source or random step generator gives the same values on both sides, which is mono in disguise. *Two exceptions* leave the channel out. A module whose randomness chooses a route, not a signal, leaves it out, so a stereo signal stays a matched pair: Selector and the [Distributor](routing.md#distributor-mt-route-02) ([ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md)). A module whose random value belongs to a voice leaves it out, so both sides of one voice get that value: Voice spread is the only one so far ([ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)).
 
 16. **Displays and modulation live values come from copy 0.** *Why:* the module has one panel. Copy 0 always exists, so lights do not jump when the module changes width.
 
@@ -124,6 +124,51 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 23. **A port's hover text says "Stereo" when its cable is stereo,** until FR-CANVAS-12 (M2) draws stereo cables. *Why:* the player needs some way to see a width the engine chose for them.
 
+### The stereo tool (MT-MIX-03)
+
+Join and Split are in rule 21. The stereo tool has four more modules. Each has a `Stereo` port, so none is ever copied (rule 5), and a mono cable into a stereo input costs nothing (rule 12). **Status:** Agreed, M3 (navigator, 2026-12-08), [#992](https://github.com/brylie/LoomDSP/issues/992).
+
+**Pan** `loom.mix.pan`: places a sound between left and right.
+
+| | |
+|---|---|
+| Inputs | `in` (audio, `Stereo`, default 0). `pan` (modulation, downmixed, default 0): added to the knob |
+| Output | `out` (`Stereo`) |
+| Parameters | `pan`: −1 (left) to 1 (right), default 0, read as "L 40%", "Centre", and "R 40%", as on the Stereo Mixer, smoothed as a position over 5 ms, with its glide reported |
+| Panel | One knob |
+
+- **One strip of the [Stereo Mixer](p1-modules.md#stereo-mixer-loommixstereo), alone.** A mono cable is panned with the constant-power law, `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996), so each side is −3 dB at the centre and a sound panned across keeps its loudness. A stereo cable is balanced: at the centre both sides pass at unity, and turning one way lowers the far side by `cos(pan·π/2)`. When the cable's width changes, the gains glide from one law to the other over the cable's 5 ms fade, as on the Stereo Mixer (rule 18). The two modules share the strip in code.
+- **The `pan` jack** adds to the knob after the assignments, in the knob's unit, and the sum is clamped to −1 to 1. A jack value that is not finite is left out. *Why a jack:* an LFO on it is an auto-pan that keeps its loudness, as a tremolo in stereo needs; a linear pan would dip 3 dB at the centre.
+- The knob's hover text says "Pan for a mono cable, balance for a stereo cable."
+
+**Width** `loom.mix.width`: makes a stereo sound narrower or wider.
+
+| | |
+|---|---|
+| Input | `in` (audio, `Stereo`, default 0) |
+| Output | `out` (`Stereo`) |
+| Parameters | `width`: 0 to 2, default 1, shown as 0% to 200%, smoothed over 5 ms, with its glide reported |
+| Panel | One knob |
+
+- **It scales the side part and keeps the mid part.** With `w` the width, `left' = left·(1 + w)/2 + right·(1 − w)/2` and `right' = right·(1 + w)/2 + left·(1 − w)/2`. This is `mid + w·side` and `mid − w·side`, with mid `(L + R)/2` and side `(L − R)/2`, written so that a width of 1 gives the input back exactly. A width of 0 gives the mean on both sides, the downmix of rule 11. Above 1 the sound widens.
+- **A mono cable has no side part,** so Width passes it unchanged at any setting.
+- **The mid part never changes,** so a centred lead stays where it is while the sides move. There is no loudness correction. Sources: the sum and difference form of a stereo pair (A. D. Blumlein, British patent 394,325, 1931; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011, the chapter on spatial effects).
+- *Why 0 to 2 shown as a percent:* 100% means "as it came in", the usual reading of a width control.
+
+**Mid/Side Split** `loom.mix.mid-side-split` and **Mid/Side Join** `loom.mix.mid-side-join`: turn a stereo cable into its mid and side parts, and back.
+
+| | Mid/Side Split | Mid/Side Join |
+|---|---|---|
+| Inputs | `in` (audio, `Stereo`, default 0) | `mid`, `side` (audio, downmixed, default 0) |
+| Outputs | `mid`, `side` | `out` (`Stereo`) |
+| Parameters | none | none |
+
+- **Split:** `mid = (L + R)/2`, `side = (L − R)/2`. **Join:** `L = mid + side`, `R = mid − side`. A Split then a Join gives the input back within one rounding step.
+- *Why the factor 1/2, not 1/√2:* the mid is then the same mean a stereo cable downmixes to (rule 11), so the mid of a mono source is the source itself.
+- *Why two mono cables, as Split and Join have, not mid and side on one stereo cable:* a stereo cable means left and right everywhere else. A meter, a downmix, or Audio Out would read mid and side as sides. Two mono cables say what they carry, and any mono module can work on one part, such as a filter on the side only.
+
+**Faces:** levels, for all four, when that archetype is built ([module faces](module-faces.md), [#951](https://github.com/brylie/LoomDSP/issues/951)). The explainer is [Mid and side](../learn/stereo-cables.md#mid-and-side).
+
 ### Cost
 
 24. **A patch with no stereo source compiles to the same schedule as before this feature.** Same module operations, buffers, and instances, and no width checks inside `process`. The only extra work is the inference pass on the control thread. *Why:* FR-SIG-07's reason for existing. Most patches are mono, and most cables carry control signals.
@@ -134,7 +179,7 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 26. **`copy_state_from` follows the rules for `process`:** no allocation, no locks, no waiting. Buffers are copied into the ones copy 1 already has, which have the same size because both copies were built with the same `ModuleConfig`. Copy 1 starts from reset only when the method returns `false`. Every built-in module with state implements it. *Why:* it runs on the audio thread (hard rule 1). A module that skips it still works, with a cold right side.
 
-27. **A seeded module re-derives its random state when it copies.** It copies everything else, then sets its random generator from its seed mixed with its channel (rule 15), as `reset` would. *Why:* a copied generator would play the left side's numbers on the right, which is mono in disguise. The result is still deterministic, because the swap lands on a known frame. *The two exceptions* (rule 15) copy their state as it is. Selector copies its generator, so a new right side carries on making the left side's picks. Voice spread copies its offset, which comes from the seed and the voice, so both sides already agree.
+27. **A seeded module re-derives its random state when it copies.** It copies everything else, then sets its random generator from its seed mixed with its channel (rule 15), as `reset` would. *Why:* a copied generator would play the left side's numbers on the right, which is mono in disguise. The result is still deterministic, because the swap lands on a known frame. *The two exceptions* (rule 15) copy their state as it is. Selector and the Distributor copy their generator, so a new right side carries on making the left side's picks. Voice spread copies its offset, which comes from the seed and the voice, so both sides already agree.
 
 ## Acceptance criteria
 
@@ -161,6 +206,9 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 - [x] (Rules 25 to 27.) Given a running SVF that turns stereo, with the same signal on both sides, then its right output is bit-identical to its left from the first frame after the swap, and the `no_alloc` tests pass.
 - [x] (Rules 25 and 26.) Given each built-in module with state, except seeded modules covered by rule 27, other than the two exceptions of rule 15, which are covered here (Selector and Voice spread), when the harness runs it for N frames, copies its state into a new instance, and runs both on, then both outputs are bit-identical from frame N. (`Harness::check_copy_state`, `loom-modules/tests/copy_state.rs`; no allocation in `no_alloc.rs`. The engine calls it at the schedule swap.)
 - [x] (Rule 27.) Given a seeded module that turns stereo, other than the two exceptions of rule 15 (Selector and Voice spread), then its left and right outputs differ after the swap, and are the same on every run.
+- [ ] (Stereo tool.) Pan: a mono cable follows the constant-power law and a stereo cable the balance, the law glides over the cable fade, the `pan` jack adds after the assignments and is clamped, and the Stereo Mixer's reference render is bit-identical after the strip it shares moved out. References `pan`, `stereo_mixer`.
+- [ ] (Stereo tool.) Width: a width of 1 is bit-identical, 0 is the mean on both sides, a mono cable is unchanged at any width, and the mid never changes. Reference `width`.
+- [ ] (Stereo tool.) Mid/Side Split then Join gives the input back within one rounding step, and the mid of a mono source is the source. Reference `mid_side`.
 
 ### Verification notes
 
@@ -171,8 +219,8 @@ The compiler, engine, module, no-allocation and UI tests cover the cases above. 
 - **More than two channels** (surround, multichannel interfaces). The rules extend, but nothing needs them yet.
 - **Polyphony** (FR-SIG-08, M2). Voice count is another dimension, decided with voice allocation.
 - **Choosing a width by hand,** such as forcing a cable mono. A player who wants that patches through a downmix input or a stereo tool.
-- **Mid/side cables.** Mid/side is a conversion a module does (MT-MIX-03), not a cable width.
-- **Other stereo modules:** pan, width, and mid/side (MT-MIX-03 after M1), a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-loommixstereo). Join and Split are in scope (rule 21).
+- **Mid/side cables.** Mid/side is a conversion a module does ([the stereo tool](#the-stereo-tool-mt-mix-03)), not a cable width.
+- **Other stereo modules,** such as a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-loommixstereo). Join and Split (rule 21) and the stereo tool are in scope.
 - **Cable styles for stereo** (FR-CANVAS-12, M2).
 
 ## Open points
