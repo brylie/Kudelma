@@ -47,6 +47,21 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("loom.osc.sine", "pitch", OWN_PHASE_PITCH),
     ("loom.osc.triangle", "pitch", OWN_PHASE_PITCH),
     (
+        "loom.logic.value-stack",
+        "push",
+        "A huge push is a real rising edge, so the store really keeps a value.",
+    ),
+    (
+        "loom.logic.value-stack",
+        "pop",
+        "A huge pop is a real rising edge, so a value really leaves the store.",
+    ),
+    (
+        "loom.logic.value-stack",
+        "clear",
+        "A huge clear is a real rising edge, so the store really empties.",
+    ),
+    (
         "loom.logic.memory",
         "a",
         "A huge input is a real gate, and the module's job is to remember it.",
@@ -308,6 +323,12 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Busy,
         setting: Some(("mode", 0.0)),
         reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
+    },
+    AllInputException {
+        module: "loom.logic.value-stack",
+        inputs: Inputs::Default,
+        setting: None,
+        reason: "A huge push is a real rising edge, so the store keeps a value and is no longer empty, and the module's job is to keep it. Busy inputs recover only because the pop, the push, and the clear get the same wave.",
     },
     // Whole: it has no choice parameter, and all four of its runs fail.
     AllInputException {

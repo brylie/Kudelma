@@ -33,7 +33,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 - **The slope** is the backward difference times the sample rate, `(x[n] − x[n−1]) · fs`, the simplest estimate of a derivative (A. V. Oppenheim and R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed., 2010, on the discrete-time differentiator). It goes through a one-pole low-pass with time constant `smoothing`: `a = exp(−1 / (smoothing · fs))`, and at 0 there is no smoothing. The `slope` output is this smoothed value, held finite (ADR-0037). *Why smoothing:* noise and ripple at audio rate would flip the gates on every sample.
 - **The gates** switch with hysteresis, as gate inputs do. `rising` goes high when the slope is above `threshold`, and low again when it falls below half of it. `falling` mirrors it below `−threshold`. `still` is high while neither is. **Exactly one of the three is high on every frame.** *Why:* a patch can use any one of them alone, and the three never disagree.
 - **The first frame** has no sample before it, so it is still and the slope is 0. A reset does the same. *Why:* a module added during play must not fire `rising` from a jump out of 0.
-- **An input that is not finite** holds the slope and the gates where they are.
+- **An input that is not finite, or a step so large that its slope overflows,** holds the slope and the gates where they are. *Why:* neither is a speed, and from the largest finite slope the smoothing would take seconds to come back.
 - **Face:** time trace (the input faint, the slope bright, the threshold dashed), when that archetype is built ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 
 ## Value Stack (MT-LOGIC-08)

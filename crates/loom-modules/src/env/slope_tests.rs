@@ -131,3 +131,19 @@ fn a_non_finite_input_holds() {
         assert_eq!(value[i], value[9]);
     }
 }
+
+/// A step so large that its slope overflows holds the slope and the gates,
+/// as an input that is not finite does, so the module comes back at once
+/// (spec).
+#[test]
+fn an_overflowing_step_holds() {
+    let mut m = slope(&[(Slope::SMOOTHING, 0.0)]);
+    let mut input = ramp(0.0, 10.0, 10);
+    input.extend([f32::MAX, f32::MAX, 0.0, 0.0]);
+    let [rising, _, still, value] = process(m.as_mut(), &input);
+    assert_eq!(rising[10], 1.0, "the jump up is held");
+    assert_eq!(value[10], value[9]);
+    assert_eq!(still[11], 1.0, "a held huge value is still");
+    assert_eq!(value[12], 0.0, "the jump back is held too");
+    assert_eq!(still[13], 1.0);
+}

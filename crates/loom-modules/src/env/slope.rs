@@ -181,10 +181,12 @@ impl Module for Slope {
         let ([input], [rising, falling, still, slope_out]) = io.split::<1, 4>();
         for i in 0..input.len() {
             let x = input[i];
-            // An input that is not finite holds the slope and the gates.
+            // An input that is not finite holds the slope and the gates, and
+            // so does a step so large that its slope overflows: it is no
+            // speed, and the smoothing would take seconds to forget it.
             if x.is_finite() {
-                if let Some(previous) = self.previous {
-                    let raw = hold_finite((x - previous) * self.sample_rate);
+                let raw = self.previous.map(|previous| (x - previous) * self.sample_rate);
+                if let Some(raw) = raw.filter(|raw| raw.is_finite()) {
                     let a = self.coefficient_for(smoothing_param.at_or(i, self.smoothing));
                     self.slope = hold_finite(raw + (self.slope - raw) * a);
                     self.way = self.next_way(threshold_param.at_or(i, self.threshold));
