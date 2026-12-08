@@ -11,18 +11,20 @@ use loom_core::{
 /// The most bits either module uses.
 const MOST_BITS: usize = 8;
 
-/// The `bits` parameter both modules share.
-const BITS_PARAM: ParamSpec = ParamSpec {
-    name: "bits",
-    label: "Bits",
-    description: "How many bits are in use, from 1 to 8. Bits past this stay low or are ignored.",
-    min: 1.0,
-    max: MOST_BITS as f32,
-    default: MOST_BITS as f32,
-    unit: "",
-    options: ParamOptions::DEFAULT,
+/// The `bits` parameter both modules have, with its description.
+const fn bits_param(description: &'static str) -> ParamSpec {
+    ParamSpec {
+        name: "bits",
+        label: "Bits",
+        description,
+        min: 1.0,
+        max: MOST_BITS as f32,
+        default: MOST_BITS as f32,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()
 }
-.integer();
 
 /// A bit count from a value of the `bits` parameter.
 fn bits_from(value: f32) -> u32 {
@@ -77,7 +79,9 @@ pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::Downmix,
     }],
     outputs: bit_ports!(Channels::PerChannel),
-    params: &[BITS_PARAM],
+    params: &[bits_param(
+        "How many bits are in use, from 1 to 8. Bits past this stay low.",
+    )],
     role: ModuleRole::Dsp(|_| Box::new(ToBits::new())),
     panel: Panel::new(5, 2, &[Widget::number(0, 0, "bits")]),
     displays: &[],
@@ -85,12 +89,12 @@ pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.to-bits`: the code now, held through an input that
-/// is not finite.
+/// State for `loom.logic.to-bits`: the last finite input, clamped, held
+/// through an input that is not finite and quantised at the current `bits`.
 #[derive(Clone)]
 pub(crate) struct ToBits {
     bits: u32,
-    code: u32,
+    value: f32,
 }
 
 impl ToBits {
@@ -100,7 +104,7 @@ impl ToBits {
     fn new() -> Self {
         Self {
             bits: MOST_BITS as u32,
-            code: 0,
+            value: 0.0,
         }
     }
 }
@@ -112,19 +116,17 @@ impl Module for ToBits {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let bits_param = io.param(Self::BITS);
+        let bits_mod = io.param(Self::BITS);
         let ([input], mut outputs) = io.split::<1, MOST_BITS>();
         for i in 0..input.len() {
-            let bits = bits_param.map_or(i, self.bits, bits_from);
-            let steps = (1u32 << bits) as f32;
-            // A value that is not finite holds the code.
+            let bits = bits_mod.map_or(i, self.bits, bits_from);
+            // A value that is not finite holds the last one, which is
+            // quantised again at the bits in use now.
             if input[i].is_finite() {
-                let top = (1u32 << bits) - 1;
-                self.code = ((input[i].clamp(0.0, 1.0) * steps).floor() as u32).min(top);
+                self.value = input[i].clamp(0.0, 1.0);
             }
-            // A code from more bits than are now in use keeps only its low
-            // bits, so outputs past `bits` are 0.
-            let code = self.code & ((1u32 << bits) - 1);
+            let top = (1u32 << bits) - 1;
+            let code = ((self.value * (1u32 << bits) as f32).floor() as u32).min(top);
             for (bit, output) in outputs.iter_mut().enumerate() {
                 output[i] = trigger(code >> bit & 1 == 1);
             }
@@ -139,7 +141,7 @@ impl Module for ToBits {
 
     /// All bits low.
     fn reset(&mut self) {
-        self.code = 0;
+        self.value = 0.0;
     }
 }
 
@@ -161,7 +163,9 @@ pub static FROM_BITS: ModuleDescriptor = ModuleDescriptor {
         range: loom_core::PortRange::Span(0.0, 1.0),
         channels: Channels::PerChannel,
     }],
-    params: &[BITS_PARAM],
+    params: &[bits_param(
+        "How many bits are in use, from 1 to 8. Bits past this are ignored.",
+    )],
     role: ModuleRole::Dsp(|_| Box::new(FromBits::new())),
     panel: Panel::new(5, 2, &[Widget::number(0, 0, "bits")]),
     displays: &[],
@@ -196,10 +200,10 @@ impl Module for FromBits {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let bits_param = io.param(Self::BITS);
+        let bits_mod = io.param(Self::BITS);
         let (inputs, [out]) = io.split::<MOST_BITS, 1>();
         for i in 0..out.len() {
-            let bits = bits_param.map_or(i, self.bits, bits_from);
+            let bits = bits_mod.map_or(i, self.bits, bits_from);
             let mut code = 0u32;
             // Every gate reads every frame, so a change of `bits` never looks
             // like an edge.

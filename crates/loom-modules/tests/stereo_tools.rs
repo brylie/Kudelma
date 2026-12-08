@@ -474,3 +474,35 @@ fn width_keeps_the_mid_and_scales_the_side() {
         assert!(((l - r) * 0.5 - width * side).abs() < 1e-6, "side at {width}");
     }
 }
+
+/// The place a mono cable at 1 was panned to, read back from the gains of
+/// the constant-power law.
+fn place_of((l, r): (f32, f32)) -> f32 {
+    r.atan2(l) / std::f32::consts::FRAC_PI_4 - 1.0
+}
+
+/// The jack adds after the assignments: the knob with its assignment, plus
+/// the jack, then clamped (naming rule 13).
+#[test]
+fn the_pan_jack_adds_after_the_assignments() {
+    let assigned = |jack: Option<f32>| {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 1.0);
+        let pan = pan_into_out(&mut parts, source, 0.0);
+        let modulator = constant(&mut parts.controller, 1.0);
+        parts
+            .controller
+            .add_assignment_named(modulator, "out", pan, "pan", 0.25)
+            .unwrap();
+        if let Some(jack) = jack {
+            let offset = constant(&mut parts.controller, jack);
+            parts.controller.connect_named(offset, "out", pan, "pan").unwrap();
+        }
+        place_of(settle(&mut parts))
+    };
+    let alone = assigned(None);
+    assert!(alone > 0.05 && alone < 0.95, "the assignment moves the pan: {alone}");
+    let with_jack = assigned(Some(0.3));
+    assert!((with_jack - (alone + 0.3)).abs() < 1e-4, "{alone} + 0.3 != {with_jack}");
+    assert!((assigned(Some(1.0)) - 1.0).abs() < 1e-4, "clamped at the right");
+}

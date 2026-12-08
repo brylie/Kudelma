@@ -108,3 +108,14 @@ fn a_non_finite_input_holds_the_code() {
         assert_eq!(to_bits(m.as_mut(), value), before);
     }
 }
+
+/// A held value is quantised again at the bits in use now, so lowering
+/// `bits` while the input is not finite gives the value's top bits, not the
+/// low bits of the old code.
+#[test]
+fn a_held_value_is_quantised_at_the_current_bits() {
+    let mut m = module(&TO_BITS, ToBits::BITS, 8.0);
+    assert_eq!(code(to_bits(m.as_mut(), 0.75)), 192);
+    m.set_param(ToBits::BITS, 2.0);
+    assert_eq!(code(to_bits(m.as_mut(), f32::NAN)), 3);
+}
