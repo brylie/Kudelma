@@ -1809,3 +1809,32 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         assert_eq!(all(block), voices, "block size {block}");
     }
 }
+
+/// Mute's gate decides only for the voices its cable carries: a voice past a
+/// narrower gate bundle reads the default, counts as unplugged, and follows
+/// the button (naming rule 16; ADR-0043, decision 1).
+#[test]
+fn a_voice_past_a_narrower_mute_gate_follows_the_button() {
+    for (gate, button, want) in [(1.0f32, 0.0f32, 0.02f32), (0.0, 1.0, 0.01)] {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let signal = c.add_module("test.voices").unwrap();
+        let gates = c.add_module("test.voices").unwrap();
+        let mute = c.add_module("loom.route.mute").unwrap();
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.set_param_named(signal, "voices", 2.0).unwrap();
+        c.set_param_named(gates, "voices", 1.0).unwrap();
+        c.set_param_named(gates, "value", gate).unwrap();
+        c.set_param_named(mute, "mute", button).unwrap();
+        c.connect_named(signal, "out", mute, "in").unwrap();
+        c.connect_named(gates, "out", mute, "gate").unwrap();
+        c.connect_named(mute, "out", out, "in").unwrap();
+        c.commit().unwrap();
+        let played = render(&mut parts);
+        assert!(
+            played.iter().all(|&v| (v - want).abs() < 1e-6),
+            "gate {gate}, button {button}: {} != {want}",
+            played[0]
+        );
+    }
+}

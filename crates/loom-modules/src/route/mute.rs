@@ -1,6 +1,7 @@
 //! `loom.route.mute` (MT-ROUTE-03): silences a signal on a button, or on a
 //! gate while one is connected, with a linear fade. Spec: `docs/design/routing.md`, Mute.
 
+use super::ramp;
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -76,7 +77,7 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(
         6,
         3,
-        &[Widget::toggle(0, 0, "mute").captioned(""), Widget::knob(3, 0, "fade")],
+        &[Widget::toggle(0, 0, "mute").beside_knobs(), Widget::knob(3, 0, "fade")],
     ),
     displays: &[],
     data: &[],
@@ -92,6 +93,10 @@ pub(super) struct Mute {
     /// fade.
     gain: f32,
     gate: GateReader,
+    /// False until the first call, which sets the gain at once, so a Mute
+    /// that starts muted, by its button or by a gate high from the start, is
+    /// silent from its first frame (live patching, rule 7).
+    started: bool,
     sample_rate: f32,
 }
 
@@ -109,6 +114,7 @@ impl Mute {
             fade: 0.005,
             gain: 1.0,
             gate: GateReader::new(),
+            started: false,
             sample_rate: config.sample_rate,
         }
     }
@@ -126,8 +132,9 @@ impl Module for Mute {
         let (mute_param, fade_param) = (io.param(Self::MUTE), io.param(Self::FADE));
         // A gate jack on a switch decides over the switch while a cable is in
         // it, and the switch decides when it is pulled (ADR-0043, a switched
-        // input; naming rule 16, as Transport's Run).
-        let connected = io.is_connected(Self::GATE);
+        // input; naming rule 16, as Transport's Run). A voice past a narrower
+        // gate cable reads the default, so it counts as pulled.
+        let connected = !io.uses_default(Self::GATE);
         if !connected {
             // On the next connection the gate decides from its first frame.
             self.gate.reset();
@@ -139,10 +146,13 @@ impl Module for Mute {
             } else {
                 mute_param.map_or(i, self.mute, |v| v >= 0.5)
             };
-            let frames = fade_param.at_or(i, self.fade) * self.sample_rate;
-            let most = if frames > 1.0 { 1.0 / frames } else { 1.0 };
             let target = if muted { 0.0 } else { 1.0 };
-            self.gain += (target - self.gain).clamp(-most, most);
+            if !self.started {
+                self.started = true;
+                self.gain = target;
+            }
+            let most = ramp::most_per_frame(fade_param.at_or(i, self.fade), self.sample_rate);
+            ramp::toward(&mut self.gain, target, most);
             // At gain 0 the output is exactly 0, so an infinite input does not
             // leak as NaN.
             out[i] = if self.gain > 0.0 { input[i] * self.gain } else { 0.0 };
@@ -157,10 +167,10 @@ impl Module for Mute {
         }
     }
 
-    /// Back to the button's state, with no fade, as a module made muted starts
-    /// silent (live patching, rule 7).
+    /// Back to the start: the first frame after sets the gain at once, from
+    /// the gate if one is connected and the button otherwise.
     fn reset(&mut self) {
         self.gate.reset();
-        self.gain = if self.mute { 0.0 } else { 1.0 };
+        self.started = false;
     }
 }

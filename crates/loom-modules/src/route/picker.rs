@@ -3,6 +3,7 @@
 //! of each place's gain. Spec: `docs/design/p2-modules.md`, Selector, and
 //! `docs/design/routing.md`, Distributor.
 
+use super::ramp;
 use crate::rand::{seed_from, stream};
 use loom_core::Param;
 use loom_core::signal::EdgeDetector;
@@ -183,12 +184,11 @@ impl Picker {
         }
         self.current = self.current.min(count - 1);
 
-        let frames = block.fade.at_or(i, self.fade) * self.sample_rate;
-        let most = if frames > 1.0 { 1.0 / frames } else { 1.0 };
+        let most = ramp::most_per_frame(block.fade.at_or(i, self.fade), self.sample_rate);
         let mut total = 0.0;
         for (place, gain) in self.gains.iter_mut().enumerate() {
             let target = if place == self.current { 1.0 } else { 0.0 };
-            *gain += (target - *gain).clamp(-most, most);
+            ramp::toward(gain, target, most);
             total += *gain;
         }
         self.total = total;

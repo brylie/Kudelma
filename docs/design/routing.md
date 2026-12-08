@@ -9,7 +9,7 @@ Modules that choose where a signal goes: the Distributor and Mute.
 - **Background:** [Triggers and gates](../learn/triggers-and-gates.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Stereo cables](../learn/stereo-cables.md).
 - **Prior art:** none named. Each module is designed from its purpose.
 - **Issues:** [#992](https://github.com/brylie/LoomDSP/issues/992).
-- **Code:** `crates/loom-modules/src/route.rs` (Selector), `route/picker.rs` (the picking that Selector and the Distributor share), `route/distributor.rs`, and `route/mute.rs`.
+- **Code:** `crates/loom-modules/src/route.rs` (Selector), `route/picker.rs` (the picking that Selector and the Distributor share), `route/distributor.rs`, `route/mute.rs`, and `route/ramp.rs` (the fade they share).
 
 ## Goal
 
@@ -45,10 +45,10 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in` (audio, default 0). `gate` (gate, downmixed), labelled "Mute gate": a switched input. While a cable is in it, high mutes and low plays |
 | Output | `out` |
 | Parameters | `mute`: Off (default), On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping |
-| Panel | A toggle for `mute`, with no caption, as on the Mixer; a screen reader names it "Mute". A knob for `fade` |
+| Panel | A toggle for `mute`, captioned "Mute", on the knob's row and level with its caption, as on Audio In. A knob for `fade` |
 
-- **While a cable is in the gate, the gate decides; when it is pulled, `mute` decides.** High mutes and low plays, whatever the button says. The gate is a switched input ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 3), as Transport's `run` is: a gate jack on a switch decides over the switch while it is connected. When a cable goes in, the gate decides from its first frame. *Why:* every module reads "a gate jack on a switch" one way, so a player who knows Transport's Run knows Mute.
-- **The fade** is a linear ramp of the gain between 1 and 0 over `fade` seconds, and `out = in × gain`. A mute that ends before its fade does turns back from where the gain is; it never jumps. At `fade` 0 the change is instant. *Why linear:* it never overshoots, and over a few milliseconds it is the usual way to remove a click. Selector and the Distributor use the same ramp.
+- **While a cable is in the gate, the gate decides; when it is pulled, `mute` decides.** High mutes and low plays, whatever the button says. The gate is a switched input ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 3), as Transport's `run` is: a gate jack on a switch decides over the switch while it is connected. A voice past the end of a narrower gate cable reads the default, so for that voice the gate counts as pulled and the button decides ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 1). When a cable goes in, the gate decides from its first frame. *Why:* every module reads "a gate jack on a switch" one way, so a player who knows Transport's Run knows Mute.
+- **The fade** is a linear ramp of the gain between 1 and 0 over `fade` seconds, and `out = in × gain`. A mute that ends before its fade does turns back from where the gain is; it never jumps. At `fade` 0 the change is instant. On its first frame, after it is added, loaded, or reset, the gain takes its target at once, so a Mute that starts muted, by its button or by a gate high from the start, is silent from the first frame ([live patching](live-patching.md), rule 7). *Why linear:* it never overshoots, and over a few milliseconds it is the usual way to remove a click. Selector and the Distributor use the same ramp, from one helper in code (`route/ramp.rs`).
 - **While the gain is exactly 0, the output is exactly 0,** so an infinite input does not leak as NaN.
 - **Face:** levels, which shows the mute state, when that archetype is built.
 

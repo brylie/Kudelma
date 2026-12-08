@@ -34,6 +34,8 @@ fn mute_fades_linearly_over_fade() {
     // 10 frames of fade.
     let fade = 10.0 / RATE;
     let mut m = mute(&[(Mute::FADE, fade)]);
+    // Playing first, so the mute is a change and not the starting state.
+    assert_eq!(process(m.as_mut(), &[1.0], &[0.0], false), [1.0]);
     m.set_param(Mute::MUTE, 1.0);
     let out = process(m.as_mut(), &[1.0; 12], &[0.0; 12], false);
     for (i, value) in out.iter().enumerate() {
@@ -82,12 +84,14 @@ fn a_pulled_gate_gives_the_button_back() {
 #[test]
 fn a_mute_that_returns_turns_round_without_a_jump() {
     let mut m = mute(&[(Mute::FADE, 10.0 / RATE)]);
-    let gate = [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
-    let out = process(m.as_mut(), &[1.0; 8], &gate, true);
+    // Playing on the first frame, then muted for four frames, then not.
+    let gate = [0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
+    let out = process(m.as_mut(), &[1.0; 9], &gate, true);
+    assert_eq!(out[0], 1.0);
     for pair in out.windows(2) {
         assert!((pair[1] - pair[0]).abs() <= 0.1 + 1e-6, "{out:?}");
     }
-    assert!(out[3] < out[7], "it turned back up");
+    assert!(out[4] < 1.0 && out[4] < out[8], "it turned back up from part way");
 }
 
 /// While muted, the output is exactly 0, even for an infinite input (spec).
@@ -106,4 +110,14 @@ fn a_mute_made_on_starts_silent() {
     let mut m = mute(&[(Mute::MUTE, 1.0)]);
     let out = process(m.as_mut(), &[1.0; 2], &[0.0; 2], false);
     assert_eq!(out, [0.0, 0.0]);
+}
+
+/// A gate high from the first frame mutes from the first frame: the gain
+/// takes its first target at once, with no fade from loud (live patching,
+/// rule 7).
+#[test]
+fn a_gate_high_from_the_start_is_silent_from_the_start() {
+    let mut m = mute(&[]);
+    let out = process(m.as_mut(), &[1.0; 4], &[1.0; 4], true);
+    assert_eq!(out, [0.0; 4]);
 }

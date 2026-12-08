@@ -12,6 +12,7 @@ use picker::{Picker, PickerBlock, PickerParams};
 mod distributor;
 mod mute;
 mod picker;
+mod ramp;
 
 pub use distributor::DISTRIBUTOR;
 pub use mute::MUTE;
