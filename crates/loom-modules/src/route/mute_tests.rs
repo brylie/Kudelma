@@ -46,29 +46,35 @@ fn mute_fades_linearly_over_fade() {
     assert_eq!(out[11], 1.0);
 }
 
-/// The gate mutes while high, and the button mutes with the gate low: OR
-/// (spec).
+/// While a cable is in the gate, the gate decides over the button: high
+/// mutes and low plays, whatever the button says (spec; naming rule 16).
 #[test]
-fn gate_or_toggle_mutes() {
+fn a_connected_gate_decides_over_the_button() {
     let mut m = mute(&[(Mute::FADE, 0.0)]);
     let out = process(m.as_mut(), &[1.0; 4], &[0.0, 1.0, 1.0, 0.0], true);
     assert_eq!(out, [1.0, 0.0, 0.0, 1.0]);
     let mut m = mute(&[(Mute::FADE, 0.0), (Mute::MUTE, 1.0)]);
     let out = process(m.as_mut(), &[1.0; 3], &[0.0, 1.0, 0.0], true);
-    assert_eq!(out, [0.0, 0.0, 0.0], "a low gate does not unmute the button");
+    assert_eq!(out, [1.0, 0.0, 1.0], "a low gate plays with the button on");
 }
 
-/// With no cable, the gate plays as a cable at 0: the button alone decides
-/// (ADR-0043).
+/// With the gate pulled, the button decides again, and a gate value that
+/// would mute is not read (spec; ADR-0043, switched input).
 #[test]
-fn unpatched_gate_equals_a_zero_cable() {
-    let mut a = mute(&[(Mute::MUTE, 1.0)]);
-    let mut b = mute(&[(Mute::MUTE, 1.0)]);
-    let input: Vec<f32> = (0..64).map(|i| i as f32).collect();
-    assert_eq!(
-        process(a.as_mut(), &input, &[0.0; 64], false),
-        process(b.as_mut(), &input, &[0.0; 64], true)
-    );
+fn a_pulled_gate_gives_the_button_back() {
+    let mut m = mute(&[(Mute::FADE, 0.0)]);
+    let out = process(m.as_mut(), &[1.0; 3], &[1.0; 3], false);
+    assert_eq!(out, [1.0; 3], "an unconnected gate is not read");
+    m.set_param(Mute::MUTE, 1.0);
+    let out = process(m.as_mut(), &[1.0; 3], &[0.0; 3], false);
+    assert_eq!(out, [0.0; 3]);
+    // Connected again, high, then pulled: the gate decides from its first
+    // frame, and the button after.
+    m.set_param(Mute::MUTE, 0.0);
+    let out = process(m.as_mut(), &[1.0; 2], &[1.0; 2], true);
+    assert_eq!(out, [0.0; 2]);
+    let out = process(m.as_mut(), &[1.0; 2], &[1.0; 2], false);
+    assert_eq!(out, [1.0; 2]);
 }
 
 /// A mute that ends before its fade does turns back from where the gain is,

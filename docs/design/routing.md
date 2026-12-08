@@ -4,7 +4,7 @@ Modules that choose where a signal goes: the Distributor and Mute.
 
 - **Kind:** living specification.
 - **Status:** Agreed, M3 (navigator, 2026-12-08), for the Distributor and Mute.
-- **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for the Distributor's seed on a stereo cable, and [ADR-0043](../adr/0043-unpatched-means-normalled.md) for Mute's gate. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals) and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
+- **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for the Distributor's seed on a stereo cable, and [ADR-0043](../adr/0043-unpatched-means-normalled.md) for Mute's gate, a switched input. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals) and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-30, NFR-SND-04. Catalogue: MT-ROUTE-02, MT-ROUTE-03.
 - **Background:** [Triggers and gates](../learn/triggers-and-gates.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Stereo cables](../learn/stereo-cables.md).
 - **Prior art:** none named. Each module is designed from its purpose.
@@ -38,16 +38,16 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Mute (MT-ROUTE-03)
 
-`loom.route.mute`: silences a signal on a button or a gate, with a short fade so it never clicks.
+`loom.route.mute`: silences a signal on a button, or on a gate while one is connected, with a short fade so it never clicks.
 
 | | |
 |---|---|
-| Inputs | `in` (audio, default 0). `gate` (gate, downmixed, default 0), labelled "Mute gate": while it is high, the signal is muted |
+| Inputs | `in` (audio, default 0). `gate` (gate, downmixed), labelled "Mute gate": a switched input. While a cable is in it, high mutes and low plays |
 | Output | `out` |
 | Parameters | `mute`: Off (default), On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping |
 | Panel | A toggle for `mute`, with no caption, as on the Mixer; a screen reader names it "Mute". A knob for `fade` |
 
-- **The signal is muted while `mute` is On or the gate is high.** The gate's normal is 0 ([ADR-0043](../adr/0043-unpatched-means-normalled.md)), so with no cable the toggle alone decides. The module never asks whether a cable is there, so the gate is a normal input and needs no switched-input exception. *Why OR:* the button stays a way to mute by hand while a gate plays, and a cable never takes it away.
+- **While a cable is in the gate, the gate decides; when it is pulled, `mute` decides.** High mutes and low plays, whatever the button says. The gate is a switched input ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 3), as Transport's `run` is: a gate jack on a switch decides over the switch while it is connected. When a cable goes in, the gate decides from its first frame. *Why:* every module reads "a gate jack on a switch" one way, so a player who knows Transport's Run knows Mute.
 - **The fade** is a linear ramp of the gain between 1 and 0 over `fade` seconds, and `out = in × gain`. A mute that ends before its fade does turns back from where the gain is; it never jumps. At `fade` 0 the change is instant. *Why linear:* it never overshoots, and over a few milliseconds it is the usual way to remove a click. Selector and the Distributor use the same ramp.
 - **While the gain is exactly 0, the output is exactly 0,** so an infinite input does not leak as NaN.
 - **Face:** levels, which shows the mute state, when that archetype is built.
@@ -57,7 +57,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - [x] Distributor: every picking rule of Selector holds, through one shared picker, and Selector's reference renders are bit-identical after the picker moved out. Tests: `route::distributor_tests`; references `selector_step`, `selector_random`, `distributor_step`, `distributor_random`.
 - [x] Distributor: the outputs add up to the input during switches faster than the fade, and an output that is not chosen is exactly 0, even for an infinite input. Tests: `parts_always_sum_to_the_input_during_fast_switches`, `an_unchosen_output_is_exactly_zero_even_for_infinite_input`.
 - [x] Distributor: both sides of a stereo signal go to the same output (strict state-copy check). Tests: `a_stereo_distributor_sends_both_sides_to_the_same_output`, the seeded-sides list in the copy-state check.
-- [x] Mute: the toggle or the gate mutes; an unconnected gate plays as a cable at 0; the fade is linear, turns back without a jump, and a muted output is exactly 0. Tests: `route::mute_tests`; reference `mute`.
+- [x] Mute: a connected gate decides over the toggle, and a pulled gate gives the toggle back; the fade is linear, turns back without a jump, and a muted output is exactly 0. Tests: `route::mute_tests`; reference `mute`.
 
 ## Out of scope
 

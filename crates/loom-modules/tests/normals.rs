@@ -42,6 +42,11 @@ const SWITCHED: &[(&str, &str, &str)] = &[
         "reset",
         "a cable takes over from the panel only while connected",
     ),
+    (
+        "loom.route.mute",
+        "gate",
+        "a cable takes over from the Mute button only while connected",
+    ),
     // A mode picks the source only while `phase` is unplugged; a cable
     // always drives the module (ADR-0066). Their default is the bar
     // phase, which the check below does not test, so they are listed for

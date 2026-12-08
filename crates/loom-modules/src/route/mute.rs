@@ -1,5 +1,5 @@
-//! `loom.route.mute` (MT-ROUTE-03): silences a signal on a button or a gate,
-//! with a linear fade. Spec: `docs/design/routing.md`, Mute.
+//! `loom.route.mute` (MT-ROUTE-03): silences a signal on a button, or on a
+//! gate while one is connected, with a linear fade. Spec: `docs/design/routing.md`, Mute.
 
 use loom_core::signal::GateReader;
 use loom_core::{
@@ -7,15 +7,15 @@ use loom_core::{
     PortSpec, ProcessContext, SignalType, Widget,
 };
 
-/// `loom.route.mute` (MT-ROUTE-03): silences a signal while its button is on
-/// or its gate is high.
+/// `loom.route.mute` (MT-ROUTE-03): silences a signal while its button is on,
+/// or, while a cable is in its gate, while the gate is high.
 pub static MUTE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.route.mute",
     version: 1,
     name: "Mute",
     category: "Route",
     family: loom_core::Family::LevelAndRouting,
-    description: "Silences a signal while its button is on or its gate is high, with a short fade so it never clicks.",
+    description: "Silences a signal while its button is on, with a short fade so it never clicks. While a cable is in the gate, the gate decides instead.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -30,7 +30,7 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
             name: "gate",
             label: "Mute gate",
             signal: SignalType::Gate,
-            description: "While high, the signal is muted, as with the button on.",
+            description: "While a cable is in it, the gate decides over the button: high mutes, low plays. Pulled, the button decides again.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -49,7 +49,7 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mute",
             label: "Mute",
-            description: "Silences the signal. The gate mutes it too while high.",
+            description: "Silences the signal. While a cable is in the gate, the gate decides instead.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -124,12 +124,21 @@ impl Module for Mute {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (mute_param, fade_param) = (io.param(Self::MUTE), io.param(Self::FADE));
+        // A gate jack on a switch decides over the switch while a cable is in
+        // it, and the switch decides when it is pulled (ADR-0043, a switched
+        // input; naming rule 16, as Transport's Run).
+        let connected = io.is_connected(Self::GATE);
+        if !connected {
+            // On the next connection the gate decides from its first frame.
+            self.gate.reset();
+        }
         let ([input, gate], [out]) = io.split::<2, 1>();
         for i in 0..out.len() {
-            // The gate's normal is 0, so with no cable the button alone
-            // decides (ADR-0043).
-            let gate_high = self.gate.read(gate[i]);
-            let muted = mute_param.map_or(i, self.mute, |v| v >= 0.5) || gate_high;
+            let muted = if connected {
+                self.gate.read(gate[i])
+            } else {
+                mute_param.map_or(i, self.mute, |v| v >= 0.5)
+            };
             let frames = fade_param.at_or(i, self.fade) * self.sample_rate;
             let most = if frames > 1.0 { 1.0 / frames } else { 1.0 };
             let target = if muted { 0.0 } else { 1.0 };
