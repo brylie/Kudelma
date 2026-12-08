@@ -1,4 +1,5 @@
-//! Picking between signals (FR-LIB-30). Spec: `docs/design/p2-modules.md`.
+//! Picking between signals (FR-LIB-30). Specs: `docs/design/p2-modules.md`
+//! (Selector) and `docs/design/routing.md` (Distributor, Mute).
 
 use crate::rand::seed_param;
 use loom_core::signal::hold_finite;
@@ -8,7 +9,12 @@ use loom_core::{
 };
 use picker::{Picker, PickerBlock, PickerParams};
 
+mod distributor;
+mod mute;
 mod picker;
+
+pub use distributor::DISTRIBUTOR;
+pub use mute::MUTE;
 
 /// One signal input of Selector.
 const fn signal_input(name: &'static str, label: &'static str) -> PortSpec {
@@ -222,3 +228,9 @@ impl Module for Selector {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod distributor_tests;
+
+#[cfg(test)]
+mod mute_tests;

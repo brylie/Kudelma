@@ -23,6 +23,8 @@ fn panels_follow_the_spec() {
         ("loom.mod.random", "seed"),
         ("loom.route.selector", "seed"),
         ("loom.route.selector", "repeats"),
+        ("loom.route.distributor", "seed"),
+        ("loom.route.distributor", "repeats"),
         ("loom.voice.spread", "seed"),
         ("loom.io.midi-note", "channel"),
         ("loom.io.midi-note", "bend-range"),
@@ -112,6 +114,8 @@ fn panels_follow_the_spec() {
                 ("loom.io.audio-in", "mute"),
                 ("loom.gate.euclidean", "source"),
                 ("loom.route.selector", "mode"),
+                ("loom.route.distributor", "mode"),
+                ("loom.route.mute", "mute"),
                 ("loom.phase.wrap", "mode"),
                 ("loom.phase.warp", "shape"),
                 ("loom.mix.crossfade", "law"),
@@ -196,7 +200,7 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
                 | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
-                | ("loom.route.selector", "count")
+                | ("loom.route.selector" | "loom.route.distributor", "count")
                 | ("loom.pitch.scale", "scales")
                 | ("loom.clock.divide", "n" | "offset")
                 | ("loom.clock.counter", "steps")
@@ -287,8 +291,10 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 5] = [
+const TIMES_FROM_0: [(&str, &str); 7] = [
     ("loom.route.selector", "fade"),
+    ("loom.route.distributor", "fade"),
+    ("loom.route.mute", "fade"),
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),

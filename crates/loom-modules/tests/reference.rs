@@ -960,6 +960,51 @@ fn selector_random() {
         .check(reference!("selector_random"));
 }
 
+/// A harness for `loom.route.distributor`: a tone, sent on by a step every 100
+/// frames to eight outputs, with a short fade so the switches overlap.
+fn distributor_harness() -> Harness {
+    Harness::new(&route::DISTRIBUTOR)
+        .seconds(0.1)
+        .param("count", 8.0)
+        .param("fade", 0.001)
+        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5))
+        .input(
+            "step",
+            Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
+        )
+}
+
+/// Reference render for `loom.route.distributor` in Step mode: each step
+/// lands on the same sample at every block size.
+#[test]
+fn distributor_step() {
+    distributor_harness().check(reference!("distributor_step"));
+}
+
+/// Reference render for `loom.route.distributor` in Random mode: the picks
+/// are the same at every block size.
+#[test]
+fn distributor_random() {
+    distributor_harness()
+        .param("mode", 2.0)
+        .check(reference!("distributor_random"));
+}
+
+/// Reference render for `loom.route.mute`: a tone muted by a gate that opens
+/// and closes, over a 2 ms fade.
+#[test]
+fn mute() {
+    Harness::new(&route::MUTE)
+        .seconds(0.05)
+        .param("fade", 0.002)
+        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if (600..1_500).contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("mute"));
+}
+
 /// Reference render for `loom.gate.chance`: one clock into lane 1 drives all
 /// four lanes, each with its own chance. Every lane fires on the same frames
 /// at every block size, and the same seed gives the same choices.

@@ -1,5 +1,5 @@
-//! Both sides of a stereo signal make the same picks through a Selector
-//! (ADR-0036). This needs the engine, because each side is its own instance,
+//! Both sides of a stereo signal make the same picks through a Selector or a
+//! Distributor (ADR-0036). This needs the engine, because each side is its own instance,
 //! which the harness does not run.
 
 use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine};
@@ -128,4 +128,47 @@ fn a_stereo_modulation_source_can_part_the_sides() {
     parts.controller.commit().unwrap();
     let (left, right) = render(&mut parts);
     assert_ne!(left, right);
+}
+
+/// A random Distributor on a stereo signal, its eight outputs mixed back at
+/// eight levels, so the output names the pick. Both sides must pick alike
+/// (routing.md, Distributor, stereo).
+#[test]
+fn a_stereo_distributor_sends_both_sides_to_the_same_output() {
+    let mut parts = engine();
+    let controller = &mut parts.controller;
+    let distributor = controller.add_module("loom.route.distributor").unwrap();
+    controller.set_param_named(distributor, "mode", 2.0).unwrap();
+    controller.set_param_named(distributor, "count", 8.0).unwrap();
+    controller.set_param_named(distributor, "fade", 0.0).unwrap();
+    let source = constant(controller, 0.5);
+    let join = controller.add_module("loom.mix.join").unwrap();
+    controller.connect_named(source, "out", join, "left").unwrap();
+    controller.connect_named(source, "out", join, "right").unwrap();
+    controller.connect_named(join, "out", distributor, "in").unwrap();
+    let phase = controller.add_module("loom.phase.generator").unwrap();
+    let fired = controller.add_module("loom.phase.trigger").unwrap();
+    controller.connect_named(phase, "phase", fired, "phase").unwrap();
+    controller.connect_named(fired, "trigger", distributor, "step").unwrap();
+    let audio = controller.add_module("loom.io.audio-out").unwrap();
+    let sum = controller.add_module("loom.mix.mixer").unwrap();
+    controller.connect_named(sum, "out", audio, "in").unwrap();
+    for (strip, pair) in [(1, 2), (3, 4), (5, 6), (7, 8)].into_iter().enumerate() {
+        let mixer = controller.add_module("loom.mix.mixer").unwrap();
+        for (slot, n) in [(1, pair.0), (2, pair.1)] {
+            controller
+                .connect_named(distributor, &format!("out{n}"), mixer, &format!("in{slot}"))
+                .unwrap();
+            controller
+                .set_param_named(mixer, &format!("level{slot}"), n as f32 * 0.2)
+                .unwrap();
+        }
+        controller
+            .connect_named(mixer, "out", sum, &format!("in{}", strip + 1))
+            .unwrap();
+    }
+    parts.controller.commit().unwrap();
+    let (left, right) = render(&mut parts);
+    assert!(distinct(&left) >= 4, "it must really pick: {}", distinct(&left));
+    assert_eq!(left, right);
 }

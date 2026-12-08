@@ -189,11 +189,11 @@ pub fn playing_short_bar() -> TransportSettings {
 
 /// Seeded modules that leave the stereo side out of their numbers, so both
 /// sides agree and a copy takes the random state as it is (stereo spec, rule
-/// 15). Selector's numbers choose a route (ADR-0036). Voice spread's numbers
+/// 15). Selector's and the Distributor's numbers choose a route (ADR-0036). Voice spread's numbers
 /// belong to a voice (ADR-0045). These take the strict copy check. A new
 /// seeded module of either kind belongs here, or it gets the check for the
 /// other seeded modules.
-pub const SEEDED_SIDES_TOGETHER: &[&str] = &["loom.route.selector", "loom.voice.spread"];
+pub const SEEDED_SIDES_TOGETHER: &[&str] = &["loom.route.selector", "loom.route.distributor", "loom.voice.spread"];
 
 /// A trigger every 100 frames from frame `first`.
 pub fn pulses(first: usize) -> Signal {

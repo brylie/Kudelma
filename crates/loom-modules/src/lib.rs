@@ -95,6 +95,8 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &mix::JOIN,
     &mix::SPLIT,
     &route::SELECTOR,
+    &route::DISTRIBUTOR,
+    &route::MUTE,
     &io::UNIT_DELAY,
     &io::AUDIO_OUT,
     &io::AUDIO_IN,

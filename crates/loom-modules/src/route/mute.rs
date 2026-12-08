@@ -1,0 +1,157 @@
+//! `loom.route.mute` (MT-ROUTE-03): silences a signal on a button or a gate,
+//! with a linear fade. Spec: `docs/design/routing.md`, Mute.
+
+use loom_core::signal::GateReader;
+use loom_core::{
+    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, SignalType, Widget,
+};
+
+/// `loom.route.mute` (MT-ROUTE-03): silences a signal while its button is on
+/// or its gate is high.
+pub static MUTE: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.route.mute",
+    version: 1,
+    name: "Mute",
+    category: "Route",
+    family: loom_core::Family::LevelAndRouting,
+    description: "Silences a signal while its button is on or its gate is high, with a short fade so it never clicks.",
+    inputs: &[
+        PortSpec {
+            name: "in",
+            label: "In",
+            signal: SignalType::Audio,
+            description: "The signal to pass or silence.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "gate",
+            label: "Mute gate",
+            signal: SignalType::Gate,
+            description: "While high, the signal is muted, as with the button on.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+    ],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        signal: SignalType::Audio,
+        description: "The signal, or silence while muted, faded between the two.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    params: &[
+        ParamSpec {
+            name: "mute",
+            label: "Mute",
+            description: "Silences the signal. The gate mutes it too while high.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Off", "On"]),
+        // 0 means an instant change, so the time mapping keeps it on the knob
+        // (modulation.md, Parameter mapping).
+        ParamSpec {
+            name: "fade",
+            label: "Fade",
+            description: "The time a mute takes to fade in or out, as a linear ramp. At 0 it is instant, which clicks on audio.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.005,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .time(),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Mute::new(config))),
+    panel: Panel::new(
+        6,
+        3,
+        &[Widget::toggle(0, 0, "mute").captioned(""), Widget::knob(3, 0, "fade")],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// State for `loom.route.mute`: the gain, which ramps between 1 and 0.
+#[derive(Clone)]
+pub(super) struct Mute {
+    mute: bool,
+    fade: f32,
+    /// 1 while the signal plays, 0 while it is muted, and between during a
+    /// fade.
+    gain: f32,
+    gate: GateReader,
+    sample_rate: f32,
+}
+
+impl Mute {
+    pub(super) const MUTE: usize = MUTE.param_index("mute").unwrap();
+    pub(super) const FADE: usize = MUTE.param_index("fade").unwrap();
+    const IN: usize = MUTE.input_index("in").unwrap();
+    const GATE: usize = MUTE.input_index("gate").unwrap();
+    const OUT: usize = MUTE.output_index("out").unwrap();
+
+    /// A module with every parameter at its default, playing.
+    pub(super) fn new(config: &ModuleConfig) -> Self {
+        Self {
+            mute: false,
+            fade: 0.005,
+            gain: 1.0,
+            gate: GateReader::new(),
+            sample_rate: config.sample_rate,
+        }
+    }
+}
+
+const _: () = assert!(Mute::IN == 0 && Mute::GATE == 1 && Mute::OUT == 0);
+
+impl Module for Mute {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (mute_param, fade_param) = (io.param(Self::MUTE), io.param(Self::FADE));
+        let ([input, gate], [out]) = io.split::<2, 1>();
+        for i in 0..out.len() {
+            // The gate's normal is 0, so with no cable the button alone
+            // decides (ADR-0043).
+            let gate_high = self.gate.read(gate[i]);
+            let muted = mute_param.map_or(i, self.mute, |v| v >= 0.5) || gate_high;
+            let frames = fade_param.at_or(i, self.fade) * self.sample_rate;
+            let most = if frames > 1.0 { 1.0 / frames } else { 1.0 };
+            let target = if muted { 0.0 } else { 1.0 };
+            self.gain += (target - self.gain).clamp(-most, most);
+            // At gain 0 the output is exactly 0, so an infinite input does not
+            // leak as NaN.
+            out[i] = if self.gain > 0.0 { input[i] * self.gain } else { 0.0 };
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::MUTE => self.mute = value >= 0.5,
+            Self::FADE => self.fade = value,
+            _ => {}
+        }
+    }
+
+    /// Back to the button's state, with no fade, as a module made muted starts
+    /// silent (live patching, rule 7).
+    fn reset(&mut self) {
+        self.gate.reset();
+        self.gain = if self.mute { 0.0 } else { 1.0 };
+    }
+}
