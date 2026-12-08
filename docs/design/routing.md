@@ -54,10 +54,10 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Acceptance criteria
 
-- [ ] Distributor: every picking rule of Selector holds, through one shared picker, and Selector's reference renders are bit-identical after the picker moved out. Tests: `route::distributor` unit tests; references `selector_step`, `selector_random`, `distributor_step`, `distributor_random`.
-- [ ] Distributor: the outputs add up to the input during switches faster than the fade, and an output that is not chosen is exactly 0, even for an infinite input.
-- [ ] Distributor: both sides of a stereo signal go to the same output (strict state-copy check).
-- [ ] Mute: the toggle or the gate mutes; an unconnected gate plays as a cable at 0; the fade is linear, turns back without a jump, and a muted output is exactly 0. Reference `mute`.
+- [x] Distributor: every picking rule of Selector holds, through one shared picker, and Selector's reference renders are bit-identical after the picker moved out. Tests: `route::distributor_tests`; references `selector_step`, `selector_random`, `distributor_step`, `distributor_random`.
+- [x] Distributor: the outputs add up to the input during switches faster than the fade, and an output that is not chosen is exactly 0, even for an infinite input. Tests: `parts_always_sum_to_the_input_during_fast_switches`, `an_unchosen_output_is_exactly_zero_even_for_infinite_input`.
+- [x] Distributor: both sides of a stereo signal go to the same output (strict state-copy check). Tests: `a_stereo_distributor_sends_both_sides_to_the_same_output`, the seeded-sides list in the copy-state check.
+- [x] Mute: the toggle or the gate mutes; an unconnected gate plays as a cable at 0; the fade is linear, turns back without a jump, and a muted output is exactly 0. Tests: `route::mute_tests`; reference `mute`.
 
 ## Out of scope
 

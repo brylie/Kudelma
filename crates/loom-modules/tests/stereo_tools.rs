@@ -411,3 +411,66 @@ fn the_mid_of_a_mono_source_is_the_source() {
     c.connect_named(join, "out", audio, "in").unwrap();
     assert_eq!(settle(&mut parts), (0.37, 0.0));
 }
+
+/// A Width at `width`, fed by `source`'s `out`, into Audio Out.
+fn width_into_out(parts: &mut loom_core::EngineParts, source: loom_core::ModuleId, width: f32) {
+    let c = &mut parts.controller;
+    let module = c.add_module("loom.mix.width").unwrap();
+    c.set_param_named(module, "width", width).unwrap();
+    c.connect_named(source, "out", module, "in").unwrap();
+    let audio = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(module, "out", audio, "in").unwrap();
+}
+
+/// A width of 1 gives the stereo input back exactly (stereo.md, the stereo
+/// tool, Width).
+#[test]
+fn width_one_is_bit_identical() {
+    for (left, right) in [(0.3f32, -0.7f32), (0.1234, 0.9876), (1e-7, -0.35)] {
+        let mut parts = quiet_engine();
+        let source = pair(&mut parts.controller, left, right);
+        width_into_out(&mut parts, source, 1.0);
+        assert_eq!(settle(&mut parts), (left, right));
+    }
+}
+
+/// A width of 0 gives the mean on both sides, the downmix of rule 11
+/// (stereo.md, the stereo tool, Width).
+#[test]
+fn width_zero_is_the_mono_mean() {
+    let mut parts = quiet_engine();
+    let source = pair(&mut parts.controller, 0.3, -0.7);
+    width_into_out(&mut parts, source, 0.0);
+    let (l, r) = settle(&mut parts);
+    let mean = 0.3f32 * 0.5 + -0.7 * 0.5;
+    assert!((l - mean).abs() < 1e-6 && (r - mean).abs() < 1e-6, "{l}, {r}");
+}
+
+/// A mono cable has no side part, so Width passes it unchanged at any width
+/// (stereo.md, the stereo tool, Width).
+#[test]
+fn a_mono_cable_is_unchanged_at_any_width() {
+    for width in [0.0f32, 0.37, 1.0, 2.0] {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 0.1234);
+        width_into_out(&mut parts, source, width);
+        assert_eq!(settle(&mut parts), (0.1234, 0.1234), "{width}");
+    }
+}
+
+/// The mid part never changes, and the side part scales by the width
+/// (stereo.md, the stereo tool, Width).
+#[test]
+fn width_keeps_the_mid_and_scales_the_side() {
+    // Small enough that Audio Out's limit of 1 never cuts the widest.
+    let (left, right) = (0.15f32, -0.35f32);
+    for width in [0.0f32, 0.5, 1.5, 2.0] {
+        let mut parts = quiet_engine();
+        let source = pair(&mut parts.controller, left, right);
+        width_into_out(&mut parts, source, width);
+        let (l, r) = settle(&mut parts);
+        let (mid, side) = ((left + right) * 0.5, (left - right) * 0.5);
+        assert!(((l + r) * 0.5 - mid).abs() < 1e-6, "mid at {width}");
+        assert!(((l - r) * 0.5 - width * side).abs() < 1e-6, "side at {width}");
+    }
+}

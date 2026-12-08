@@ -580,9 +580,11 @@ mod mid_side;
 mod pan;
 mod stereo;
 mod strip;
+mod width;
 pub use mid_side::{MID_SIDE_JOIN, MID_SIDE_SPLIT};
 pub use pan::PAN;
 pub use stereo::STEREO_MIXER;
+pub use width::WIDTH;
 
 #[cfg(test)]
 mod tests;

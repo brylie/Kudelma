@@ -96,6 +96,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &mix::JOIN,
     &mix::SPLIT,
     &mix::PAN,
+    &mix::WIDTH,
     &mix::MID_SIDE_SPLIT,
     &mix::MID_SIDE_JOIN,
     &route::SELECTOR,

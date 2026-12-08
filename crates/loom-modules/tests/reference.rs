@@ -1447,6 +1447,17 @@ fn mid_side() {
         .check(reference!("mid_side_join"));
 }
 
+/// Reference render for `loom.mix.width`: a stereo pair of two phases made
+/// half again as wide.
+#[test]
+fn width() {
+    Harness::new(&mix::WIDTH)
+        .seconds(0.02)
+        .stereo_input("in", [Signal::phase(100.0), Signal::phase(150.0)])
+        .param("width", 1.5)
+        .check(reference!("width"));
+}
+
 /// Reference render for `loom.mix.crossfade`: equal power at mix 0.25.
 #[test]
 fn crossfade() {
