@@ -577,6 +577,7 @@ impl Module for Split {
 }
 
 mod stereo;
+mod strip;
 pub use stereo::STEREO_MIXER;
 
 #[cfg(test)]

@@ -3,20 +3,18 @@
 //!
 //! Spec: `docs/design/p1-modules.md`, Stereo Mixer.
 
+use super::strip::PanStrip;
 use super::{MIXER_INPUTS, Strips, Sum, assert_runs, mixer_level, mixer_mute, stereo_port};
-use loom_core::cable_fade::CABLE_FADE_SECONDS;
 use loom_core::{
     Centred, Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec,
     PortIo, ProcessContext, Widget,
 };
-use loom_dsp::blend::{balance, pan};
-use loom_rt::Smoothed;
 
 /// The words a pan reads in: "L 40%", "Centre", "R 40%". *Why letters:*
 /// a focused knob shows its value whole in its 3 units, and "Right 100%"
 /// does not fit. L and R are the usual marks on a mixer's pan. A player
 /// may also type "Left 40" or "Right 40".
-const PAN_WORDS: Centred = Centred {
+pub(super) const PAN_WORDS: Centred = Centred {
     below: "L",
     centre: "Centre",
     above: "R",
@@ -110,16 +108,12 @@ pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The Stereo Mixer's state: the Mixer's strips, a smoothed pan position
-/// for each, and how far each input has moved from a pan to a balance.
+/// The Stereo Mixer's state: the Mixer's strips, and a pan strip for each.
 #[derive(Clone)]
 struct StereoMixer {
     strips: Strips,
-    /// Each pan as a position from -1 to 1, smoothed before its gains.
-    pans: [Smoothed; MIXER_INPUTS],
-    /// 0 while an input reads a mono cable and 1 while it reads a stereo
-    /// one, gliding over the cable fade when the width changes.
-    widths: [Smoothed; MIXER_INPUTS],
+    /// Each input's pan position and its glide between pan and balance.
+    pans: [PanStrip; MIXER_INPUTS],
     /// False until the first call, which sets each width at once, so a
     /// patch that opens with a stereo cable does not glide from a pan.
     started: bool,
@@ -138,8 +132,7 @@ impl StereoMixer {
 
     fn new(config: &ModuleConfig) -> Self {
         let pan = |n: usize| {
-            Smoothed::new(
-                0.0,
+            PanStrip::new(
                 config.sample_rate,
                 STEREO_MIXER.params[Self::PAN1 + n].options.smooth_seconds,
             )
@@ -147,7 +140,6 @@ impl StereoMixer {
         Self {
             strips: Strips::new(&STEREO_MIXER, Self::LEVEL1, Self::MUTE1, config),
             pans: std::array::from_fn(pan),
-            widths: std::array::from_fn(|_| Smoothed::new(0.0, config.sample_rate, CABLE_FADE_SECONDS)),
             started: false,
         }
     }
@@ -191,13 +183,8 @@ impl Module for StereoMixer {
         let params = self.strips.params(io);
         let pan_mod: [Param<'_>; MIXER_INPUTS] = std::array::from_fn(|n| io.param(Self::PAN1 + n));
         let inputs: [[&[f32]; 2]; MIXER_INPUTS] = std::array::from_fn(|n| io.stereo_input(Self::IN1 + n));
-        for (n, width) in self.widths.iter_mut().enumerate() {
-            let want = if io.is_stereo_input(Self::IN1 + n) { 1.0 } else { 0.0 };
-            if !self.started {
-                width.reset(want);
-            } else if want != width.target() {
-                width.set_target(want);
-            }
+        for (n, strip) in self.pans.iter_mut().enumerate() {
+            strip.follow_width(io.is_stereo_input(Self::IN1 + n), self.started);
         }
         self.started = true;
         let [out_left, out_right] = io.stereo_output(Self::OUT);
@@ -206,12 +193,8 @@ impl Module for StereoMixer {
             for (n, [in_left, in_right]) in inputs.iter().enumerate() {
                 // Each smoother ticks once a frame, for both sides.
                 let (level, open) = self.strips.tick(n, i, &params);
-                let position = pan_mod[n].at_or(i, self.pans[n].tick());
-                let width = self.widths[n].tick();
-                let (pan_left, pan_right) = pan(position);
-                let (balance_left, balance_right) = balance(position);
-                let gain_left = pan_left + (balance_left - pan_left) * width;
-                let gain_right = pan_right + (balance_right - pan_right) * width;
+                let position = pan_mod[n].at_or(i, self.pans[n].tick_pan());
+                let (gain_left, gain_right) = self.pans[n].gains(position);
                 left.add(in_left[i], level * gain_left, open);
                 right.add(in_right[i], level * gain_right, open);
             }
@@ -224,23 +207,22 @@ impl Module for StereoMixer {
         if !self.strips.set_param(index, value)
             && let Some(n) = Self::pan_of(index)
         {
-            self.pans[n].set_target(value);
+            self.pans[n].set_pan(value);
         }
     }
 
     /// The levels and the pans report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
         match Self::pan_of(index) {
-            Some(n) => self.pans[n].gliding(),
+            Some(n) => self.pans[n].glide(),
             None => self.strips.param_glide(index),
         }
     }
 
     fn reset(&mut self) {
         self.strips.reset();
-        for smoothed in self.pans.iter_mut().chain(self.widths.iter_mut()) {
-            let target = smoothed.target();
-            smoothed.reset(target);
+        for strip in &mut self.pans {
+            strip.reset();
         }
     }
 }
