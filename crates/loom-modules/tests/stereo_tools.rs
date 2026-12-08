@@ -261,3 +261,153 @@ fn seeded_noise_turns_stereo_deterministically() {
     assert_eq!(first, render(77));
     assert_eq!(first, render(512));
 }
+
+/// An engine with the safety stage off and past its fade-in, so its output
+/// reads as exact values.
+fn quiet_engine() -> loom_core::EngineParts {
+    let config = EngineConfig {
+        output_safety: loom_core::OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    let mut silence = [0.0; 1024];
+    parts.engine.process(&mut silence.clone(), &mut silence);
+    parts
+}
+
+/// A constant source at `value`.
+fn constant(controller: &mut loom_core::Controller, value: f32) -> loom_core::ModuleId {
+    let id = controller.add_module("loom.math.constant").unwrap();
+    controller.set_param_named(id, "value", value).unwrap();
+    id
+}
+
+/// A stereo cable of two constants.
+fn pair(controller: &mut loom_core::Controller, left: f32, right: f32) -> loom_core::ModuleId {
+    let (l, r) = (constant(controller, left), constant(controller, right));
+    let join = controller.add_module("loom.mix.join").unwrap();
+    controller.connect_named(l, "out", join, "left").unwrap();
+    controller.connect_named(r, "out", join, "right").unwrap();
+    join
+}
+
+/// Commits, then the last frame of the output after the cable fades and the
+/// smoothing have settled, left and right.
+fn settle(parts: &mut loom_core::EngineParts) -> (f32, f32) {
+    parts.controller.commit().unwrap();
+    let (mut l, mut r) = (vec![0.0; 4_800], vec![0.0; 4_800]);
+    parts.engine.process(&mut l, &mut r);
+    (l[4_799], r[4_799])
+}
+
+/// A Pan at `knob`, fed by `source`'s `out`, into Audio Out.
+fn pan_into_out(parts: &mut loom_core::EngineParts, source: loom_core::ModuleId, knob: f32) -> loom_core::ModuleId {
+    let c = &mut parts.controller;
+    let pan = c.add_module("loom.mix.pan").unwrap();
+    c.set_param_named(pan, "pan", knob).unwrap();
+    c.connect_named(source, "out", pan, "in").unwrap();
+    let audio = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(pan, "out", audio, "in").unwrap();
+    pan
+}
+
+/// A mono cable is panned with the constant-power law (stereo.md, the stereo
+/// tool, Pan).
+#[test]
+fn pan_places_a_mono_cable_with_constant_power() {
+    for knob in [-1.0f32, -0.5, 0.0, 0.5, 1.0] {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 1.0);
+        pan_into_out(&mut parts, source, knob);
+        let (l, r) = settle(&mut parts);
+        let theta = (knob + 1.0) * std::f32::consts::FRAC_PI_4;
+        assert!(
+            (l - theta.cos()).abs() < 1e-5 && (r - theta.sin()).abs() < 1e-5,
+            "{knob}: {l}, {r}"
+        );
+        assert!((l * l + r * r - 1.0).abs() < 1e-4, "power is kept at {knob}");
+    }
+}
+
+/// A stereo cable is balanced: unity at the centre, and the far side lowered
+/// by `cos(pan·π/2)` (stereo.md, the stereo tool, Pan).
+#[test]
+fn pan_balances_a_stereo_cable() {
+    for (knob, want) in [
+        (0.0f32, (0.3f32, -0.6f32)),
+        (0.5, (0.3 * (0.25f32 * std::f32::consts::PI).cos(), -0.6)),
+        (-0.5, (0.3, -0.6 * (0.25f32 * std::f32::consts::PI).cos())),
+    ] {
+        let mut parts = quiet_engine();
+        let source = pair(&mut parts.controller, 0.3, -0.6);
+        pan_into_out(&mut parts, source, knob);
+        let (l, r) = settle(&mut parts);
+        assert!(
+            (l - want.0).abs() < 1e-5 && (r - want.1).abs() < 1e-5,
+            "{knob}: {l}, {r}"
+        );
+    }
+}
+
+/// The `pan` jack adds to the knob after the assignments, and the sum is
+/// clamped to -1 to 1 (stereo.md, the stereo tool, Pan).
+#[test]
+fn the_pan_jack_adds_and_is_clamped() {
+    for (knob, jack, place) in [
+        (0.0f32, 0.5f32, 0.5f32),
+        (0.5, 0.75, 1.0),
+        (-0.5, -0.75, -1.0),
+        (0.25, -0.5, -0.25),
+    ] {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 1.0);
+        let pan = pan_into_out(&mut parts, source, knob);
+        let offset = constant(&mut parts.controller, jack);
+        parts.controller.connect_named(offset, "out", pan, "pan").unwrap();
+        let (l, r) = settle(&mut parts);
+        let theta = (place + 1.0) * std::f32::consts::FRAC_PI_4;
+        assert!(
+            (l - theta.cos()).abs() < 1e-5 && (r - theta.sin()).abs() < 1e-5,
+            "{knob} + {jack}: {l}, {r}"
+        );
+    }
+}
+
+/// Mid/Side Split then Join gives a stereo cable back within one rounding
+/// step (stereo.md, the stereo tool, Mid/Side).
+#[test]
+fn mid_side_split_then_join_round_trips() {
+    for (left, right) in [(0.3f32, -0.7f32), (1.0, 1.0), (0.1234, 0.9876), (-0.5, 0.0)] {
+        let mut parts = quiet_engine();
+        let c = &mut parts.controller;
+        let source = pair(c, left, right);
+        let split = c.add_module("loom.mix.mid-side-split").unwrap();
+        let join = c.add_module("loom.mix.mid-side-join").unwrap();
+        c.connect_named(source, "out", split, "in").unwrap();
+        c.connect_named(split, "mid", join, "mid").unwrap();
+        c.connect_named(split, "side", join, "side").unwrap();
+        let audio = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(join, "out", audio, "in").unwrap();
+        let (l, r) = settle(&mut parts);
+        assert!((l - left).abs() <= f32::EPSILON * left.abs().max(1.0), "{left}: {l}");
+        assert!((r - right).abs() <= f32::EPSILON * right.abs().max(1.0), "{right}: {r}");
+    }
+}
+
+/// The mid of a mono source is the source itself, and its side is 0: the
+/// factor is 1/2, the mean a stereo cable downmixes to (stereo.md, the stereo
+/// tool, Mid/Side).
+#[test]
+fn the_mid_of_a_mono_source_is_the_source() {
+    let mut parts = quiet_engine();
+    let c = &mut parts.controller;
+    let source = constant(c, 0.37);
+    let split = c.add_module("loom.mix.mid-side-split").unwrap();
+    c.connect_named(source, "out", split, "in").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    c.connect_named(split, "mid", join, "left").unwrap();
+    c.connect_named(split, "side", join, "right").unwrap();
+    let audio = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(join, "out", audio, "in").unwrap();
+    assert_eq!(settle(&mut parts), (0.37, 0.0));
+}

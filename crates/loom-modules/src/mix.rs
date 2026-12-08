@@ -576,8 +576,12 @@ impl Module for Split {
     }
 }
 
+mod mid_side;
+mod pan;
 mod stereo;
 mod strip;
+pub use mid_side::{MID_SIDE_JOIN, MID_SIDE_SPLIT};
+pub use pan::PAN;
 pub use stereo::STEREO_MIXER;
 
 #[cfg(test)]
