@@ -40,6 +40,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode. |
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
+| [Slope Detector](loom.mod.slope.md) | `loom.mod.slope` | Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves. |
 
 ## Time and rhythm
 
@@ -78,6 +79,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Add](loom.math.add.md) | `loom.math.add` | Adds two signals. To add a fixed amount, use Scale's offset or a Constant. |
+| [Bits to Number](loom.logic.from-bits.md) | `loom.logic.from-bits` | Turns one gate per bit into a number from 0 to 1: the code of the high bits, divided by 2 to the power of the bits. |
 | [Compare](loom.logic.compare.md) | `loom.logic.compare` | Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter. |
 | [Constant](loom.math.constant.md) | `loom.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
@@ -85,7 +87,9 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Logic](loom.logic.logic.md) | `loom.logic.logic` | Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not. |
 | [Memory](loom.logic.memory.md) | `loom.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
 | [Multiply](loom.math.multiply.md) | `loom.math.multiply` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth. |
+| [Number to Bits](loom.logic.to-bits.md) | `loom.logic.to-bits` | Turns a number from 0 to 1 into one gate per bit: the code is the number times 2 to the power of the bits, rounded down. |
 | [Subtract](loom.math.subtract.md) | `loom.math.subtract` | Subtracts signal B from signal A. |
+| [Value Stack](loom.logic.value-stack.md) | `loom.logic.value-stack` | Stores values on a trigger and gives them back on another, oldest first or newest first. On one frame it clears, then pops, then pushes. |
 
 ## Level and routing
 
@@ -95,9 +99,14 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Amplifier](loom.level.amplifier.md) | `loom.level.amplifier` | Scales a signal by a control signal, with a linear or exponential response. |
 | [Clamp](loom.level.clamp.md) | `loom.level.clamp` | Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp makes a signal safe. |
 | [Crossfade](loom.mix.crossfade.md) | `loom.mix.crossfade` | Blends two signals. Equal power keeps the loudness of audio steady; linear is exact for control signals. |
+| [Distributor](loom.route.distributor.md) | `loom.route.distributor` | Sends one input to one of up to eight outputs: the next on a trigger, the one a value points at, or one at random. |
 | [Join](loom.mix.join.md) | `loom.mix.join` | Combines two signals into a stereo cable. |
 | [Level Constant](loom.level.constant.md) | `loom.level.constant` | Outputs a fixed level, set in decibels. 0 dB is a factor of 1. |
+| [Mid/Side Join](loom.mix.mid-side-join.md) | `loom.mix.mid-side-join` | Makes a stereo cable from a mid part and a side part: left is mid plus side, right is mid minus side. |
+| [Mid/Side Split](loom.mix.mid-side-split.md) | `loom.mix.mid-side-split` | Turns a stereo cable into its mid part, what both sides share, and its side part, how they differ. |
 | [Mixer](loom.mix.mixer.md) | `loom.mix.mixer` | Adds four signals, each with its own level and mute. For pan, use Stereo Mixer. |
+| [Mute](loom.route.mute.md) | `loom.route.mute` | Silences a signal while its button is on, with a short fade so it never clicks. While a cable is in the gate, the gate decides instead. |
+| [Pan](loom.mix.pan.md) | `loom.mix.pan` | Places a sound between left and right, keeping its loudness. A stereo cable is balanced instead. |
 | [Remap](loom.level.remap.md) | `loom.level.remap` | Maps a range of input values onto a range of output values; with the defaults it turns bipolar into unipolar. |
 | [Scale](loom.level.factor-offset.md) | `loom.level.factor-offset` | Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap. |
 | [Selector](loom.route.selector.md) | `loom.route.selector` | Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random. |
@@ -108,6 +117,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Voice Merge](loom.voice.merge.md) | `loom.voice.merge` | Sums or averages voices, or follows one voice selected by its gate. |
 | [Voice Split](loom.voice.split.md) | `loom.voice.split` | Takes the voices of a bundle out on separate outputs, from voice First on. For the two sides of a stereo cable, use Split. |
 | [Voice Spread](loom.voice.spread.md) | `loom.voice.spread` | Gives each voice its own offset from one control. On a one-voice cable it does nothing. |
+| [Width](loom.mix.width.md) | `loom.mix.width` | Makes a stereo sound narrower or wider, keeping what both sides share where it is. A mono cable passes unchanged. |
 
 ## Interface
 

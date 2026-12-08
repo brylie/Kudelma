@@ -79,10 +79,11 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         .time(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
+    // One column between the knobs keeps their captions apart.
     panel: Panel::new(
-        6,
+        7,
         3,
-        &[Widget::knob(0, 0, "threshold"), Widget::knob(3, 0, "smoothing")],
+        &[Widget::knob(0, 0, "threshold"), Widget::knob(4, 0, "smoothing")],
     ),
     displays: &[],
     data: &[],
