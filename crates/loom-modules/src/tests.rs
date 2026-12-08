@@ -291,11 +291,12 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 7] = [
+const TIMES_FROM_0: [(&str, &str); 8] = [
     ("loom.route.selector", "fade"),
     ("loom.route.distributor", "fade"),
     ("loom.route.mute", "fade"),
     ("loom.io.midi-controller", "smoothing"),
+    ("loom.mod.slope", "smoothing"),
     ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),
     ("loom.fx.reverb", "predelay"),
@@ -355,8 +356,13 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
-            // A ratio and a Q are heard as multiples, as a frequency is.
-            let multiple = [("loom.fx.dynamics", "ratio"), ("loom.filter.eq", "mid_q")];
+            // A ratio and a Q are heard as multiples, as a frequency is, and
+            // so is the Slope Detector's threshold, a rate over five decades.
+            let multiple = [
+                ("loom.fx.dynamics", "ratio"),
+                ("loom.filter.eq", "mid_q"),
+                ("loom.mod.slope", "threshold"),
+            ];
             let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
                 ParamMapping::Logarithmic
             } else {

@@ -1005,6 +1005,24 @@ fn mute() {
         .check(reference!("mute"));
 }
 
+/// Reference render for `loom.mod.slope`: a slow sine with a fast ripple, so
+/// the rising, falling, and still gates each open, and the slope follows.
+#[test]
+fn slope_detector() {
+    Harness::new(&env::SLOPE)
+        .seconds(0.1)
+        .param("threshold", 1.0)
+        .param("smoothing", 0.002)
+        .input(
+            "in",
+            Signal::from_fn(|frame| {
+                let t = frame as f32 / 48_000.0;
+                (t * 30.0).sin() * 0.1 + (frame as f32 * 0.3).sin() * 0.0005
+            }),
+        )
+        .check(reference!("slope_detector"));
+}
+
 /// Reference render for `loom.gate.chance`: one clock into lane 1 drives all
 /// four lanes, each with its own chance. Every lane fires on the same frames
 /// at every block size, and the same seed gives the same choices.

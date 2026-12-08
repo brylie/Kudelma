@@ -10,6 +10,9 @@ use loom_core::{
 use loom_core::{FillsRole, roles};
 use loom_dsp::envelope::{self, Mode, Settings, fall, power};
 
+mod slope;
+pub use slope::SLOPE;
+
 /// `loom.mod.envelope`: an envelope with an ADSR mode that follows a gate,
 /// an AD mode that runs once from a gate or a trigger, and an AR mode that
 /// holds 1 while the gate is high, with a delay, a hold, and a loop.
@@ -386,3 +389,6 @@ impl Module for Envelope {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod slope_tests;
