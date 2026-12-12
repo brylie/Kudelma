@@ -65,6 +65,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [VCV collections against our catalogue, 2026-11-28](research/2026-11-vcv-collections-survey.md) | Eleven VCV Rack collections sorted into kinds of module, mapped to the catalogue, with 22 gaps |
 | [Living systems brainstorm, 2026-11-28](research/2026-11-living-systems-brainstorm.md) | Module ideas from physics, chaos, geometry, biology, and number theory, sorted by mechanism, with candidate traits |
 | [Automation lane conventions, 2026-12-08](research/2026-12-08-automation-lane-conventions.md) | What DAW players expect from automation lanes, and which conventions the Automation dock keeps or leaves, behind ADR-0077 |
+| [Built-in copies in the module library, 2026-12-12](research/2026-12-12-built-in-copies-audit.md) | Which modules hold their job more than once, by the test in ADR-0081, and which of them Brylie decides on |
 | [Tape processing, 2026-12-12](research/2026-12-12-tape-processing.md) | Published theory of tape saturation, loss, head bump, wow and flutter, and noise, and what tape effects commonly offer, behind the Tape module and the shared tape DSP |
 | [Wavetable aliasing, 2026-12-04](research/2026-12-wavetable-aliasing.md) | Aliasing and the loss in the top band, measured for each level spacing and length, behind ADR-0065 |
 

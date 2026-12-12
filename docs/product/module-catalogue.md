@@ -30,6 +30,7 @@ Why types and not modules: a plan written as module IDs would fix names and port
 - Add or change an entry in a pull request, in its category's file below, in the same style: a plain name and one sentence on what the module does. Each category has its own file, so two pull requests that add modules to different categories change different files.
 - Write descriptions from first principles. Do not copy or paraphrase another product's documentation (ADR-0018).
 - Before adding a type, check whether an existing type, a trait, or an abstraction already covers it. The merge rule is in [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md#decision).
+- A primitive does its job once. Where a player wants the job several times, they place more modules, or the catalogue lists an abstraction. A module holds several parts only where they work together in a way copies cannot easily give, and its entry says why; a multi-lane module is added beside the one-lane primitive, never in place of it ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)).
 - When a type is built, update its status with the module IDs.
 
 ## Categories
