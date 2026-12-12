@@ -641,8 +641,10 @@ impl Module for Chance {
         }
         let seed = io.param(Self::SEED);
         let chance = io.param(Self::CHANCE);
+        let mode = io.param(Self::MODE);
         let ([trigger, reset], [a, b]) = io.split::<2, 2>();
         for i in 0..trigger.len() {
+            let latch = mode.map_or(i, self.latch, |v| v >= 0.5);
             let next = seed.map_or(i, self.seed, seed_from);
             let restart = self.reset.rising(reset[i]);
             if next != self.active || restart {
@@ -650,18 +652,18 @@ impl Module for Chance {
                 self.restart(next);
             }
             // In Latch, a reset also drops both outputs until the next choice.
-            if restart && self.latch {
+            if restart && latch {
                 self.route = Route::Off;
             }
             let input = trigger[i];
             if self.edge.rising(input) {
                 let chance = chance.at_or(i, self.chance);
                 self.route = if self.rng.draw() < chance { Route::A } else { Route::B };
-            } else if !self.edge.is_high() && !self.latch {
+            } else if !self.edge.is_high() && !latch {
                 self.route = Route::Off;
             }
             // Follow carries the input; Latch holds the chosen side high.
-            let level = if self.latch { 1.0 } else { input };
+            let level = if latch { 1.0 } else { input };
             a[i] = if self.route == Route::A { level } else { 0.0 };
             b[i] = if self.route == Route::B { level } else { 0.0 };
         }
