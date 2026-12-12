@@ -655,3 +655,34 @@ fn a_bad_phase_holds_the_gate() {
     // High through the bad frames; it falls at frame 40, 40/128 of a step in.
     assert_eq!(Outputs::high(&out.gate), (0..40).collect::<Vec<_>>());
 }
+
+/// A clock-timed gate counts from the clock that started its hit. After a
+/// plugged phase cable holds the same step, clocks that enter no step do
+/// not restart its time.
+#[test]
+fn a_clock_gate_keeps_its_time_after_a_change_to_phase() {
+    let mut m = module(&[
+        (Euclid::SOURCE, 1.0),
+        (Euclid::STEPS, 4.0),
+        (Euclid::HITS, 4.0),
+        (Euclid::LENGTH, 0.5),
+    ]);
+    // Clocks at 0, 10, and 20: the hit at 20 enters step 2 and falls 5
+    // frames later.
+    // Clock mode ignores the phase, but it reads 0.6 throughout, so the
+    // plug is no jump of the phase.
+    let first = process_unpatched(m.as_mut(), &[0.6; 21], &clock_pulses(21, 0), &[0.0; 21]);
+    // From frame 21 a phase cable holds step 2, and clocks come every 2
+    // frames.
+    let mut clock = [0.0; 19];
+    for at in [1, 3, 5, 7] {
+        clock[at] = 1.0;
+    }
+    let rest = process_cabled(m.as_mut(), &[0.6; 19], &clock, &[0.0; 19]);
+    assert!(Outputs::high(&rest.trigger).is_empty(), "the plug enters no step");
+    let gate: Vec<f32> = first.gate.into_iter().chain(rest.gate).collect();
+    let mut high: Vec<usize> = (0..10).collect();
+    high.extend(10..15);
+    high.extend(20..25);
+    assert_eq!(Outputs::high(&gate), high);
+}

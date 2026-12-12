@@ -222,9 +222,13 @@ enum Fall {
         length: f32,
     },
     /// It falls once this many frames have passed since the entering clock.
+    /// It counts its own frames, so a clock that enters no step, after a
+    /// change to Phase mode, does not restart it.
     Clock {
         /// Length times the time between the last two clocks, in frames.
         frames: f64,
+        /// Frames since the hit started.
+        elapsed: u64,
     },
 }
 
@@ -290,6 +294,7 @@ impl Euclid {
         } else if clocked {
             self.clock_interval.map_or(Fall::AtStepEnd, |frames| Fall::Clock {
                 frames: f64::from(length) * frames as f64,
+                elapsed: 0,
             })
         } else {
             // The entry frame has a finite phase: a bad one enters no step.
@@ -302,15 +307,19 @@ impl Euclid {
         }
     }
 
-    /// Whether the gate falls on this frame, inside its step.
-    fn falls(&self, phase: f32) -> bool {
-        match self.fall {
+    /// Whether the gate falls on this frame, inside its step. Called once
+    /// for each frame after the hit's first while its gate is high.
+    fn falls(&mut self, phase: f32) -> bool {
+        match &mut self.fall {
             Fall::AtStepEnd => false,
             // A bad phase holds the step, and the gate with it.
             Fall::Phase { entry, steps, length } => {
-                phase.is_finite() && (loom_dsp::phase::wrap(phase) * steps - entry).abs() >= length
+                phase.is_finite() && (loom_dsp::phase::wrap(phase) * *steps - *entry).abs() >= *length
             }
-            Fall::Clock { frames } => self.since_clock.is_some_and(|since| since as f64 >= frames),
+            Fall::Clock { frames, elapsed } => {
+                *elapsed = elapsed.saturating_add(1);
+                *elapsed as f64 >= *frames
+            }
         }
     }
 }

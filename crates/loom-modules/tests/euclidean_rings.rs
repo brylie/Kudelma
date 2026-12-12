@@ -133,5 +133,14 @@ fn each_ring_has_its_own_length() {
             ours.iter().filter(|&&v| v > 0.5).count() < full.iter().filter(|&&v| v > 0.5).count(),
             "ring {ring}'s length shortens its gate"
         );
+        // The other rings keep their own length, the default.
+        for other in (1..=4).filter(|&other| other != ring) {
+            let port = format!("gate{other}");
+            let mut set = patch_with((RINGS, &port), None, Phase::Unpatched);
+            let rings = set.modules.iter_mut().find(|m| m.id == RINGS).expect("the rings");
+            rings.params.insert(format!("ring {ring} length"), 0.25);
+            let default = play(&patch_with((RINGS, &port), None, Phase::Unpatched), 512);
+            assert_eq!(play(&set, 512), default, "ring {ring}'s length leaves ring {other}");
+        }
     }
 }
