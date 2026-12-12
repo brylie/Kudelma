@@ -136,7 +136,7 @@ Read across:
 
 - At 16 kHz at 44.1 and 48 kHz, the matched bell is 13 to 37 times closer than today's for a boost, and closer than 2× oversampling.
 - Matched directly, a cut gains less: the fit matches DC and the centre, not half the sample rate, so a deep cut near the top misses there, 3.7 dB at -24 dB. **The cut built as the exact inverse of the matched boost** fixes this: within 0.9 dB in every case measured. The analogue bell at `1 / G` is the inverse of the bell at `G`, and the boost's zeros are minimum phase (Vicanek, eq. 28), so its inverse is stable, and `matched_bells_keep_positive_g_and_k` checks that it maps to a positive `g` and `k` too.
-- **`f32` rounding fails at low frequencies:** the fit divides by `sin⁴(ω0 / 2)`, about 3e-12 at 40 Hz and 96 kHz, as Vicanek warns for his low-pass. In `f64` the same design is as good as today's there.
+- **Rounding the steps to `f32` fails at low frequencies** (mixed precision, as above; a pure `f32` design rounds at more steps still): the fit divides by `sin⁴(ω0 / 2)`, about 3e-12 at 40 Hz and 96 kHz, as Vicanek warns for his low-pass. In `f64` the same design is as good as today's there.
 - **Orfanidis's design**, with the bandwidth and band-edge gain that Vicanek's eq. 18 chooses to match our bell, has no solution where it is needed most. Its square roots then need the centre at least half a bandwidth below half the sample rate (Vicanek's eq. 19): for Q 1, below 11 kHz at 44.1 kHz. So it cannot place that bell at 16 kHz with Q 1 at 44.1 or 48 kHz (the script beside this snapshot). Orfanidis's own paper was not read; it may allow other choices of bandwidth that avoid this.
 
 ### The spec's other rules
@@ -163,7 +163,7 @@ Read across:
 
 **Change the bell to the matched design on the same state variable filter**: a boost is Vicanek's matched bell, and a cut is the exact inverse of the matched boost of the same size. Work the coefficients out in `f64`, keep a 0 dB case that is exact, and draw the curve from the same coefficients. Keep the shelves and cuts as they are. The proposed text of EQ rule 8, for the maintainer to agree before it is built:
 
-> **The bell keeps its analogue shape up to half the sample rate.** A boost is Vicanek's matched bell, and a cut is the exact inverse of the boost of the same size. Both run on the same state variable filter with another cutoff gain, damping, and output mix, their coefficients worked out in `f64`. At 0 dB the bell is the input exactly. *Why:* the bilinear bell narrows near half the sample rate, 8 dB short for a bell at 16 kHz, +12 dB, at 44.1 kHz. The matched bell is within 0.9 dB in every case measured, and every setting has the positive gain and damping that the filter's proof of stability under modulation needs.
+> **The bell keeps its analogue shape up to half the sample rate.** A boost is Vicanek's matched bell, and a cut is the exact inverse of the boost of the same size. Both run on the same state variable filter with another cutoff gain, damping, and output mix, their coefficients worked out in `f64`. At 0 dB the bell is the input exactly. *Why:* the bilinear bell narrows near half the sample rate, 8 dB short for a bell at 16 kHz, +12 dB, at 44.1 kHz. The matched bell is within 0.9 dB in every case measured, and every setting has the positive gain and damping that the filter's proof of stability under modulation needs. That proof is written for another arrangement of the filter's state, so it is strong evidence for this code, not a proof, and an audio-rate sweep of every knob stays bounded.
 
 The shelves cramp too, and less, since they do not narrow. That is outside #560.
 
@@ -187,7 +187,7 @@ Recommendations, one for each question of the issue:
 
 **Acceptance criteria, if built.**
 
-- Given Compress with Peak detection, Auto make-up, and a steady 0 dBFS sine, the settled output peaks at 0 dBFS within 0.1 dB, for several thresholds, ratios, and knees, and equals `-curve.gain_db(0)` against the formula. With RMS detection the same sine reads about -3 dB, so it gets less reduction and settles above 0 dBFS; the make-up gain itself is the same.
+- Given Compress, Auto make-up, and a steady constant input of 1.0 (0 dBFS, which both Peak and RMS detection read as 0 dB), the settled output is 1.0 within 0.1 dB, for several thresholds, ratios, and knees, and the make-up gain equals `-curve.gain_db(0)` against the formula. A sine is not the reference: Peak detection follows its value through each cycle and RMS reads it about 3 dB low, so its settled level also depends on the detector and the attack and release times.
 - The output is the same at block sizes 1, 77, and 512.
 - In Expand, Gate, and Duck the control is hidden and the make-up gain is 0.
 - The `gain` output and the `reduction` meter are unchanged by it.

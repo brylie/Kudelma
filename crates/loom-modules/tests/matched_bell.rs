@@ -50,8 +50,9 @@ fn bilinear(hz: f64, gain_db: f64, q: f64, rate: f64) -> Mixed {
 /// A second-order filter, `(b0 + b1 z⁻¹ + b2 z⁻²) / (1 + a1 z⁻¹ + a2 z⁻²)`.
 type Biquad = ([f64; 3], [f64; 2]);
 
-/// Vicanek's matched bell, with every step rounded by `round` (to work it out
-/// as an `f32` caller would). `None` where the fit has no real solution.
+/// Vicanek's matched bell, with each named step rounded by `round`. Some sums
+/// of products inside a step still run in `f64`, so rounding with [`single`]
+/// is mixed precision, not a pure `f32` design. `None` where the fit has no real solution.
 fn matched_biquad(hz: f64, gain_db: f64, q: f64, rate: f64, round: &impl Fn(f64) -> f64) -> Option<Biquad> {
     let r = round;
     let big_g = r(10f64.powf(gain_db / 20.0));
