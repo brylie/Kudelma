@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-12, on `main` at 8e0f09e38 (after PR 1146).
 - **Question:** how does the Chord module (`loom.note.chord`, MT-NOTE-02) read and work for a player, and how should it change so that it does one job?
-- **Used by:** a later ADR and a rewrite of the [Chord spec](../design/p2-modules.md#chord-mt-note-02). Decisions go there, not here.
+- **Used by:** [ADR-0082](../adr/0082-chord-makes-one-chord.md), which records the five decisions, and the rewrite of the [Chord spec](../design/p2-modules.md#chord-mt-note-02) that follows it. Decisions go there, not here.
 
 Do not update this snapshot later; write a new one.
 
