@@ -25,6 +25,10 @@ pub const DC_CUTOFF_HZ: f64 = 1.0;
 /// six time constants of one stage, 1 / (2 pi [`DC_CUTOFF_HZ`]).
 pub const DC_SETTLE_SECONDS: f64 = 1.0;
 
+/// The default quiet level for the longest quiet stretch, in dBFS
+/// (audio-qa.md, Finding silences).
+pub const QUIET_LEVEL_DBFS: f64 = -60.0;
+
 /// Audio split into channels, at one sample rate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Audio {
@@ -162,6 +166,22 @@ pub struct Analysis {
     pub ceiling: f32,
     /// One entry per channel.
     pub channels: Vec<ChannelAnalysis>,
+    /// The longest stretch in which no channel reaches the quiet level.
+    pub quiet: Quiet,
+}
+
+/// The longest quiet stretch of a part: the longest run of frames in which
+/// the size of every channel's sample is below the quiet level
+/// (audio-qa.md, Finding silences).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Quiet {
+    /// The quiet level, in dBFS.
+    pub level_dbfs: f64,
+    /// Length of the stretch, in seconds. 0 when no frame is quiet.
+    pub seconds: f64,
+    /// When the stretch starts, in seconds from the start of the file.
+    /// Where the part starts when no frame is quiet.
+    pub at: f64,
 }
 
 /// What was measured on one channel. Times are in seconds from the start
@@ -200,8 +220,15 @@ pub struct ChannelAnalysis {
 }
 
 /// Measures the part of `audio` from `from` to `to` seconds (both
-/// optional). A range outside the audio is clamped to it.
+/// optional), with the quiet level at [`QUIET_LEVEL_DBFS`]. A range outside
+/// the audio is clamped to it.
 pub fn analyze(audio: &Audio, from: Option<f64>, to: Option<f64>) -> Analysis {
+    analyze_with_quiet_level(audio, from, to, QUIET_LEVEL_DBFS)
+}
+
+/// As [`analyze`], with the quiet level of the longest quiet stretch at
+/// `quiet_dbfs`.
+pub fn analyze_with_quiet_level(audio: &Audio, from: Option<f64>, to: Option<f64>, quiet_dbfs: f64) -> Analysis {
     let rate = f64::from(audio.sample_rate.max(1));
     let frames = audio.frames();
     let start = from.map_or(0, |s| ((s.max(0.0) * rate).round() as usize).min(frames));
@@ -218,6 +245,38 @@ pub fn analyze(audio: &Audio, from: Option<f64>, to: Option<f64>) -> Analysis {
         seconds: (end - start) as f64 / rate,
         ceiling: loom_core::safety::CEILING,
         channels,
+        quiet: longest_quiet(audio, start, end, rate, quiet_dbfs),
+    }
+}
+
+/// The longest run of frames from `start` to `end` in which the size of
+/// every channel's sample is below `level_dbfs`. A NaN or infinite sample
+/// is not quiet, so broken audio never reads as a long silence.
+fn longest_quiet(audio: &Audio, start: usize, end: usize, rate: f64, level_dbfs: f64) -> Quiet {
+    let level = 10f64.powf(level_dbfs / 20.0);
+    let quiet = |frame: usize| {
+        audio.channels.iter().all(|c| {
+            let x = c[frame];
+            x.is_finite() && f64::from(x.abs()) < level
+        })
+    };
+    let (mut best, mut best_start) = (0usize, start);
+    let mut run_start = None;
+    for frame in start..end {
+        if quiet(frame) {
+            let first = *run_start.get_or_insert(frame);
+            if frame + 1 - first > best {
+                best = frame + 1 - first;
+                best_start = first;
+            }
+        } else {
+            run_start = None;
+        }
+    }
+    Quiet {
+        level_dbfs,
+        seconds: best as f64 / rate,
+        at: best_start as f64 / rate,
     }
 }
 

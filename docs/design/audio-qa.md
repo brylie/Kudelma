@@ -3,7 +3,7 @@
 Tools that let tests, scripts, and QA agents check what the app actually plays, so safety checks on the final output do not depend on a person listening.
 
 - **Kind:** living specification.
-- **Status:** Stepped test output, Recording the whole run, and `loom analyze`: Implemented. Agreed and built in [#320](https://github.com/brylie/LoomDSP/pull/320). Device capture: Implemented. Agreed and built in the pull request that adds `loom capture`. Virtual MIDI controllers: agreed and built for [#26](https://github.com/brylie/LoomDSP/issues/26); run on macOS, not yet on Linux. Measuring DC (the low-pass DC): Implemented. Agreed by Brylie on 2026-11-27 and built for [#789](https://github.com/brylie/LoomDSP/issues/789). Offline render: Implemented. Agreed and built in the pull request that adds the section.
+- **Status:** Stepped test output, Recording the whole run, and `loom analyze`: Implemented. Agreed and built in [#320](https://github.com/brylie/LoomDSP/pull/320). Device capture: Implemented. Agreed and built in the pull request that adds `loom capture`. Virtual MIDI controllers: agreed and built for [#26](https://github.com/brylie/LoomDSP/issues/26); run on macOS, not yet on Linux. Measuring DC (the low-pass DC): Implemented. Agreed by Brylie on 2026-11-27 and built for [#789](https://github.com/brylie/LoomDSP/issues/789). Offline render: Implemented. Agreed and built in the pull request that adds the section. Finding silences: Implemented. Agreed by Brylie on 2026-12-12, for the long-run check of the practitioner review, and built in the pull request that adds the section.
 - **Decision behind it:** None. It builds on [output safety](output-safety.md) (ADR-0019), the [control channel](control-channel.md), and the `devices::Host` trait from the [preferences spec](preferences.md).
 - **Use case and requirements:** Developer tooling. It protects UC3 (perform live), FR-PERF-08, NFR-SND-02, and NFR-SND-03 by testing them in the app, not only in the engine.
 - **Background:** [Output safety explainer](../learn/output-safety.md).
@@ -78,6 +78,7 @@ A `loom` subcommand that reads a WAV file (16-bit, 24-bit, or 32-bit float) and 
 | Largest step | Largest difference between two neighbouring samples, with its time. A click shows up here. |
 | DC | The mean of the whole part, and the low-pass DC: the largest size of the signal after a second-order 1 Hz low-pass, from 1 s into the part (see [Measuring DC](#measuring-dc)). |
 | RMS | The level, linear and in dBFS. |
+| Longest quiet stretch | Once for the whole file, not per channel: the longest stretch in which no channel reaches the quiet level, with its length and the time it starts (see [Finding silences](#finding-silences)). |
 
 Options:
 
@@ -86,12 +87,24 @@ Options:
 | `--from SECONDS`, `--to SECONDS` | Measure only this part of the file, for example after a fade-in. |
 | `--json` | Print JSON instead of text, for scripts and agents. |
 | `--max-peak X`, `--max-step X`, `--max-dc X` | Checks. When one fails, the command says which, and exits with status 1. `--max-dc` compares the low-pass DC. |
+| `--max-silence SECONDS` | A check: fails when the longest quiet stretch is longer than this. |
+| `--silence-below DBFS` | The quiet level, in dBFS. Default -60. |
 
-**Exit status.** 0 when every check given passes, 1 when one fails, and 2 when the run could not measure. When the file cannot be read, an option is not usable, or `--max-dc` is given for a part of 1 s or less, the command exits with status 2. Unusable options are a NaN or infinite time or limit, and `--from` after `--to`. *Why:* a script can then tell a failed check from a broken run. A NaN limit would also pass every check, because every comparison with NaN is false.
+**Exit status.** 0 when every check given passes, 1 when one fails, and 2 when the run could not measure. When the file cannot be read, an option is not usable, or `--max-dc` is given for a part of 1 s or less, the command exits with status 2. Unusable options are a NaN or infinite time, limit, or quiet level, and `--from` after `--to`. *Why:* a script can then tell a failed check from a broken run. A NaN limit would also pass every check, because every comparison with NaN is false.
 
-**NaN and infinite samples.** Peak, Over the ceiling, At full scale, DC, and RMS leave them out and measure the finite samples. Largest step compares only two finite neighbours, so a step next to a broken sample is not counted. The low-pass reads a broken sample as 0, so one NaN cannot stay in its state. Not finite counts them. Each check given (`--max-peak`, `--max-step`, `--max-dc`) fails for a channel with any such sample, whatever the other measurements say. With no checks, the file is only measured and the command exits with status 0. *Why:* the same rule as the module test harness ([rule 7](module-test-harness.md#rules)): a NaN in audio is always a bug, and broken audio must not pass a check because it was left out of the arithmetic.
+**NaN and infinite samples.** Peak, Over the ceiling, At full scale, DC, and RMS leave them out and measure the finite samples. Largest step compares only two finite neighbours, so a step next to a broken sample is not counted. The low-pass reads a broken sample as 0, so one NaN cannot stay in its state. Not finite counts them. Each check given (`--max-peak`, `--max-step`, `--max-dc`, `--max-silence`) fails for a channel with any such sample, whatever the other measurements say. With no checks, the file is only measured and the command exits with status 0. *Why:* the same rule as the module test harness ([rule 7](module-test-harness.md#rules)): a NaN in audio is always a bug, and broken audio must not pass a check because it was left out of the arithmetic.
 
-**JSON.** `--json` prints every measurement as a number. JSON has no infinity, so a level of silence in dBFS (negative infinity) prints as `null`. No other measurement can be infinite, because broken samples are left out. The low-pass DC (`dc_low_pass`) is `null` when the part is 1 s or shorter, because the filter has not settled and there is nothing to measure. *Why not 0:* a script that read 0 would think the part has no DC.
+**JSON.** `--json` prints every measurement as a number. JSON has no infinity, so a level of silence in dBFS (negative infinity) prints as `null`. No other measurement can be infinite, because broken samples are left out. The low-pass DC (`dc_low_pass`) is `null` when the part is 1 s or shorter, because the filter has not settled and there is nothing to measure. *Why not 0:* a script that read 0 would think the part has no DC. The longest quiet stretch is `quiet`, with `level_dbfs`, `seconds`, and `at`, beside `channels`.
+
+### Finding silences
+
+*Agreed (Brylie, 2026-12-12).*
+
+A patch left to play for an hour can fall silent: every voice resting at once, or a fade that never comes back. The quiet level is `--silence-below` in dBFS, -60 by default, read as a linear size `10^(dBFS / 20)`. A frame is quiet when the size of every channel's sample is below that level. The longest quiet stretch is the longest run of quiet frames in the measured part. Its `seconds` is its length, and `at` is the time of its first frame, from the start of the file. With no quiet frame, `seconds` is 0 and `at` is where the part starts.
+
+- **Every channel, not each one.** *Why:* the question is whether the listener hears nothing. A voice panned hard to one side leaves the other channel quiet while the music plays.
+- **Sample by sample, not a level over a window.** *Why:* it needs no window length, and it can be checked by hand. Inside a tone louder than the level, a quiet stretch is shorter than half its cycle, so a check of T seconds can only miss a tone below 1 / (2 T) Hz: below 0.05 Hz for a check of 10 s.
+- **A NaN or infinite sample is not quiet.** It breaks the stretch, and it fails `--max-silence` as it fails every check.
 
 ### Measuring DC
 
@@ -281,6 +294,7 @@ Each is a `loom-app` test that uses the stepped output, through `App::new` and `
 - [x] **Real DC still fails.** A sine with a small offset reads the offset, and a Constant of 1.0 into Audio Out with output safety Off reads 1.0 through the app (`dc_through_the_app`).
 - [x] **The documented check passes on a played note.** `sine.ron` and `subtractive.ron` with a held note pass the limits of the `loom-cli analyze` command in [the command list](../dev/commands.md), read from that file (`qa_tests.rs`).
 - [x] `--max-dc` on a part of 1 s or less exits with status 2 and says the part is too short; the low-pass DC is `null` in `--json`.
+- [x] **Finding silences.** The longest quiet stretch is a unit test in `loom-analysis`: its length and start, a part, a stretch broken by one loud sample, a level that a quiet tone passes, and one channel quiet while the other plays. `--max-silence` fails with status 1 and names the check, passes with 0, and `--silence-below` moves the level (`tests/analyze.rs`).
 
 ### Device capture
 
@@ -320,7 +334,6 @@ Each is a `loom-app` test that uses the stepped output, through `App::new` and `
 - **Starting and stopping a recording from the control channel.** A run records from start to quit.
 - **Audio input for patches** ([#29](https://github.com/brylie/LoomDSP/issues/29)). Capture only writes a file (device capture).
 - **Windows loopback capture, the cut check in CI, and the PulseAudio faults found by capture.** Follow-up issues (device capture, CI).
-- **Finding silences.** A device that goes silent shows up today as a short file peak, an RMS near zero, or a peak of 0 in a `--from`/`--to` window. A measurement of the longest silent stretch, with a check, can be added to `loom analyze` when a check needs it.
 - **Virtual MIDI on Windows.** Windows has no virtual ports. A loopback driver could stand in, but it is third-party software, so the Windows check keeps two controllers.
 - **Running the virtual MIDI tests in CI.** The kernel on GitHub's hosted Linux runners has no ALSA sequencer module (`snd-seq`), not even in its extra modules package. What can run without a port does: the held-note tracking and the bytes a virtual controller sends are unit tests, and `loom midi-port` is tested on the built binary, where it exits with status 2.
 - **MIDI hot-plugging.** The app opening a port that appears while it runs is FR-MIDI-08.

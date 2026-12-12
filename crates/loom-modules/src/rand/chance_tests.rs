@@ -2,10 +2,10 @@ use super::*;
 use loom_core::ModuleConfig;
 use loom_core::testing::run;
 
-/// The eight outputs of one render: `a[lane]` and `b[lane]`.
-struct Lanes {
-    a: Vec<Vec<f32>>,
-    b: Vec<Vec<f32>>,
+/// The two outputs of one render.
+struct Out {
+    a: Vec<f32>,
+    b: Vec<f32>,
 }
 
 /// A module with these parameters, by name.
@@ -23,23 +23,27 @@ fn chance(params: &[(&str, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// Renders `frames` frames in blocks of `block`. `inputs` holds the lane
-/// triggers then the reset; a `None` has no cable.
-fn render(m: &mut dyn Module, inputs: [Option<&[f32]>; 5], frames: usize, block: usize) -> Lanes {
-    let mut outs = vec![vec![0.0; frames]; 8];
+/// Renders `frames` frames in blocks of `block`, with `trigger` and, when
+/// given, `reset`; a `None` has no cable.
+fn render(m: &mut dyn Module, trigger: &[f32], reset: Option<&[f32]>, frames: usize, block: usize) -> Out {
+    let mut outs = vec![vec![0.0; frames]; 2];
     let zeros = vec![0.0; frames];
+    let reset_in = reset.unwrap_or(&zeros);
     for start in (0..frames).step_by(block) {
         let end = (start + block).min(frames);
-        let slices: Vec<&[f32]> = inputs
-            .iter()
-            .map(|input| &input.unwrap_or(&zeros)[start..end])
-            .collect();
-        let connected: Vec<bool> = inputs.iter().map(Option::is_some).collect();
         let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(|out| &mut out[start..end]).collect();
-        run(m, 48_000.0, &slices, &connected, &mut parts, &[]);
+        run(
+            m,
+            48_000.0,
+            &[&trigger[start..end], &reset_in[start..end]],
+            &[true, reset.is_some()],
+            &mut parts,
+            &[],
+        );
     }
-    let b = outs.split_off(4);
-    Lanes { a: outs, b }
+    let b = outs.pop().unwrap();
+    let a = outs.pop().unwrap();
+    Out { a, b }
 }
 
 /// A clock of one-sample triggers, every `period` frames.
@@ -56,32 +60,24 @@ fn fired(out: &[f32]) -> usize {
 #[test]
 fn chance_zero_never_picks_a_and_one_always_does() {
     let trigger = clock(10_000, 2);
-    let mut m = chance(&[("chance1", 0.0), ("chance2", 1.0), ("chance3", 0.0), ("chance4", 1.0)]);
-    let out = render(m.as_mut(), [Some(&trigger), None, None, None, None], 10_000, 64);
-    assert_eq!(fired(&out.a[0]), 0);
-    assert_eq!(fired(&out.b[0]), 5_000);
-    assert_eq!(fired(&out.a[1]), 5_000);
-    assert_eq!(fired(&out.b[1]), 0);
+    let never = render(chance(&[("chance", 0.0)]).as_mut(), &trigger, None, 10_000, 64);
+    assert_eq!(fired(&never.a), 0);
+    assert_eq!(fired(&never.b), 5_000);
+    let always = render(chance(&[("chance", 1.0)]).as_mut(), &trigger, None, 10_000, 64);
+    assert_eq!(fired(&always.a), 5_000);
+    assert_eq!(fired(&always.b), 0);
 }
 
-/// Over 10,000 triggers at 0.3, between 28% and 32% go to A, on every lane
-/// and for several seeds.
+/// Over 10,000 triggers at 0.3, between 28% and 32% go to A, for several
+/// seeds.
 #[test]
 fn the_share_sent_to_a_follows_the_chance() {
     let trigger = clock(20_000, 2);
     for seed in [1.0, 2.0, 3.0, 65535.0] {
-        let mut m = chance(&[
-            ("seed", seed),
-            ("chance1", 0.3),
-            ("chance2", 0.3),
-            ("chance3", 0.3),
-            ("chance4", 0.3),
-        ]);
-        let out = render(m.as_mut(), [Some(&trigger), None, None, None, None], 20_000, 64);
-        for (lane, a) in out.a.iter().enumerate() {
-            let share = fired(a) as f32 / 10_000.0;
-            assert!((0.28..=0.32).contains(&share), "seed {seed}, lane {lane}: {share}");
-        }
+        let mut m = chance(&[("seed", seed), ("chance", 0.3)]);
+        let out = render(m.as_mut(), &trigger, None, 20_000, 64);
+        let share = fired(&out.a) as f32 / 10_000.0;
+        assert!((0.28..=0.32).contains(&share), "seed {seed}: {share}");
     }
 }
 
@@ -91,54 +87,17 @@ fn the_share_sent_to_a_follows_the_chance() {
 fn a_chosen_gate_keeps_its_length_and_value() {
     let mut gate = vec![0.0; 300];
     gate[50..150].fill(0.8);
-    let mut m = chance(&[("chance1", 1.0)]);
-    let out = render(m.as_mut(), [Some(&gate), None, None, None, None], 300, 64);
-    assert_eq!(out.a[0], gate);
-    assert_eq!(fired(&out.b[0]), 0);
+    let out = render(chance(&[("chance", 1.0)]).as_mut(), &gate, None, 300, 64);
+    assert_eq!(out.a, gate);
+    assert_eq!(fired(&out.b), 0);
 }
 
-/// One clock on lane 1 drives lanes 2 to 4 when they have no cable, and each
-/// lane makes its own choice.
+/// With no cable on the trigger, nothing passes.
 #[test]
-fn a_lane_with_no_cable_follows_the_lane_above() {
-    let trigger = clock(4_000, 2);
-    let mut m = chance(&[]);
-    let out = render(m.as_mut(), [Some(&trigger), None, None, None, None], 4_000, 64);
-    for lane in 0..4 {
-        assert_eq!(fired(&out.a[lane]) + fired(&out.b[lane]), 2_000, "lane {lane}");
-    }
-    assert_ne!(out.a[0], out.a[1], "lanes choose on their own");
-    assert_ne!(out.a[1], out.a[2], "lanes choose on their own");
-}
-
-/// Lane 1 with no cable gets nothing, even when lane 2 has one.
-#[test]
-fn lane_one_with_no_cable_gets_nothing() {
-    let trigger = clock(1_000, 2);
-    let mut m = chance(&[("chance1", 1.0)]);
-    let out = render(m.as_mut(), [None, Some(&trigger), None, None, None], 1_000, 64);
-    assert_eq!(fired(&out.a[0]) + fired(&out.b[0]), 0);
-    assert_eq!(fired(&out.a[1]) + fired(&out.b[1]), 500);
-}
-
-/// With the same clock cabled to lane 3, its choices are the same whether or
-/// not lane 2 has its own cable, because each lane has its own stream.
-#[test]
-fn patching_another_lane_does_not_change_a_lanes_choices() {
-    let trigger = clock(4_000, 2);
-    let other = clock(4_000, 7);
-    let lane_three = |lane2: Option<&[f32]>| {
-        let mut m = chance(&[]);
-        render(
-            m.as_mut(),
-            [Some(&trigger), lane2, Some(&trigger), None, None],
-            4_000,
-            64,
-        )
-        .a[2]
-            .clone()
-    };
-    assert_eq!(lane_three(None), lane_three(Some(&other)));
+fn no_trigger_gives_nothing() {
+    let zeros = vec![0.0; 100];
+    let out = render(chance(&[("chance", 1.0)]).as_mut(), &zeros, None, 100, 64);
+    assert_eq!(fired(&out.a) + fired(&out.b), 0);
 }
 
 /// The same seed gives the same choices at any block size, and another seed
@@ -146,10 +105,7 @@ fn patching_another_lane_does_not_change_a_lanes_choices() {
 #[test]
 fn choices_depend_on_the_seed_and_not_the_block_size() {
     let trigger = clock(4_000, 3);
-    let choices = |seed: f32, block: usize| {
-        let mut m = chance(&[("seed", seed)]);
-        render(m.as_mut(), [Some(&trigger), None, None, None, None], 4_000, block).a[0].clone()
-    };
+    let choices = |seed: f32, block: usize| render(chance(&[("seed", seed)]).as_mut(), &trigger, None, 4_000, block).a;
     let first = choices(1.0, 1);
     assert_eq!(first, choices(1.0, 7));
     assert_eq!(first, choices(1.0, 64));
@@ -163,9 +119,8 @@ fn a_reset_replays_the_choices() {
     let trigger = clock(2_000, 2);
     let mut reset = vec![0.0; 2_000];
     reset[1_000] = 1.0;
-    let mut m = chance(&[]);
-    let out = render(m.as_mut(), [Some(&trigger), None, None, None, Some(&reset)], 2_000, 64);
-    assert_eq!(out.a[0][..1_000], out.a[0][1_000..]);
+    let out = render(chance(&[]).as_mut(), &trigger, Some(&reset), 2_000, 64);
+    assert_eq!(out.a[..1_000], out.a[1_000..]);
 }
 
 /// A reset while a gate is held keeps its choice: it is no new edge.
@@ -174,17 +129,16 @@ fn a_reset_does_not_cut_a_held_gate() {
     let gate = vec![1.0; 100];
     let mut reset = vec![0.0; 100];
     reset[50] = 1.0;
-    let mut m = chance(&[("chance1", 1.0)]);
-    let out = render(m.as_mut(), [Some(&gate), None, None, None, Some(&reset)], 100, 64);
-    assert_eq!(fired(&out.a[0]), 100);
+    let out = render(chance(&[("chance", 1.0)]).as_mut(), &gate, Some(&reset), 100, 64);
+    assert_eq!(fired(&out.a), 100);
 }
 
-/// Different seeds, channels, and streams start from different states, also
-/// for the low seeds a player tries first.
+/// Different seeds and channels start from different states, also for the
+/// low seeds a player tries first.
 #[test]
 fn nearby_seeds_start_far_apart() {
-    let first = |seed: u32, channel: usize, lane: u32| CHANCE_STREAMS.rng(seed, channel, lane).draw();
-    let values = [first(1, 0, 0), first(2, 0, 0), first(1, 1, 0), first(1, 0, 1)];
+    let first = |seed: u32, channel: usize| CHANCE_STREAMS.rng(seed, channel, 0).draw();
+    let values = [first(1, 0), first(2, 0), first(3, 0), first(1, 1)];
     for (i, a) in values.iter().enumerate() {
         for b in &values[i + 1..] {
             assert!((a - b).abs() > 0.01, "{values:?}");
@@ -201,14 +155,14 @@ fn a_right_hand_copy_makes_other_choices() {
     let zeros = vec![0.0; 1_000];
     let side = |channel: usize| {
         let mut m = chance(&[]);
-        let mut outs = vec![vec![0.0; 1_000]; 8];
+        let mut outs = vec![vec![0.0; 1_000]; 2];
         let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
         run_with_transport_and_channel(
             m.as_mut(),
             48_000.0,
             loom_core::TransportInfo::default(),
-            &[&trigger, &zeros, &zeros, &zeros, &zeros],
-            &[true, false, false, false, false],
+            &[&trigger, &zeros],
+            &[true, false],
             &mut parts,
             &[],
             channel,
@@ -229,4 +183,56 @@ fn another_module_gives_no_state_to_copy() {
         max_block: 64,
     });
     assert!(!chance(&[]).copy_state_from(other.as_ref()));
+}
+
+/// In Latch, a one-frame trigger holds the chosen output at 1 until the
+/// next trigger, and exactly one side is high after the first.
+#[test]
+fn latch_holds_the_choice_until_the_next_trigger() {
+    let trigger = clock(4_000, 400);
+    let out = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, None, 4_000, 64);
+    for i in 0..4_000 {
+        let (a, b) = (out.a[i], out.b[i]);
+        assert!((a == 1.0) ^ (b == 1.0), "frame {i}: a {a}, b {b}");
+    }
+    // Each choice holds for the whole step.
+    for step in 0..10 {
+        let first = out.a[step * 400];
+        assert!(out.a[step * 400..(step + 1) * 400].iter().all(|&v| v == first));
+    }
+}
+
+/// Latch makes the same choices as Follow: only what the outputs carry
+/// between triggers changes.
+#[test]
+fn latch_makes_the_same_choices_as_follow() {
+    let trigger = clock(4_000, 100);
+    let f = render(chance(&[]).as_mut(), &trigger, None, 4_000, 64);
+    let l = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, None, 4_000, 64);
+    for step in 0..40 {
+        assert_eq!(f.a[step * 100], l.a[step * 100]);
+    }
+}
+
+/// In Latch, a reset drops both outputs until the next choice, and Latch
+/// gives the same output at any block size.
+#[test]
+fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
+    let trigger = clock(2_000, 500);
+    let mut reset = vec![0.0; 2_000];
+    reset[700] = 1.0;
+    let out = render(
+        chance(&[("mode", 1.0), ("chance", 1.0)]).as_mut(),
+        &trigger,
+        Some(&reset),
+        2_000,
+        64,
+    );
+    assert_eq!(fired(&out.a[..700]), 700);
+    assert_eq!(fired(&out.a[700..1_000]), 0);
+    assert_eq!(fired(&out.a[1_000..]), 1_000);
+    let one = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, Some(&reset), 2_000, 1);
+    let many = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, Some(&reset), 2_000, 64);
+    assert_eq!(one.a, many.a);
+    assert_eq!(one.b, many.b);
 }

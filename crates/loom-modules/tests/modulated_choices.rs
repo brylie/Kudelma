@@ -282,6 +282,35 @@ fn memory_follows_a_modulated_mode() {
     assert_eq!(render(&mut parts, 16)[8], 1.0);
 }
 
+/// Chance in Follow, with chance 1 and a full-depth assignment of 1 on Mode,
+/// latches: after a one-frame trigger, A stays high (Latch) instead of
+/// falling with the input (Follow).
+#[test]
+fn chance_follows_a_modulated_mode() {
+    let mut parts = engine();
+    let amount = source(&mut parts.controller, 1.0);
+    let chance = module(&mut parts.controller, "loom.gate.chance", "chance", 1.0);
+    let ramp = parts.controller.add_module("loom.phase.generator").unwrap();
+    let clock = parts.controller.add_module("loom.phase.trigger").unwrap();
+    parts.controller.connect_named(ramp, "phase", clock, "phase").unwrap();
+    parts
+        .controller
+        .connect_named(clock, "trigger", chance, "trigger")
+        .unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", chance, "mode", 1.0)
+        .unwrap();
+    listen(&mut parts.controller, chance, "a");
+    parts.controller.commit().unwrap();
+    let out = render(&mut parts, 48_000);
+    let first = out.iter().position(|&v| v > 0.5).expect("a trigger");
+    assert!(
+        out[first..first + 100].iter().all(|&v| v == 1.0),
+        "A holds after the trigger"
+    );
+}
+
 /// Sample and Hold takes the ramp's first value and holds it (about 0) in
 /// Sample mode. Modulated to Track, it follows the ramp while the trigger is
 /// high, so after 100 frames of a 261 Hz phase it is above 0.3.
@@ -368,7 +397,7 @@ fn seeded_on_a_clock(kind: &str, trigger: &str, output: &str, modulate_seed: boo
 fn a_modulated_seed_picks_another_repeatable_sequence() {
     for (kind, trigger, output) in [
         ("loom.mod.random", "trigger", "out"),
-        ("loom.gate.chance", "trigger1", "a1"),
+        ("loom.gate.chance", "trigger", "a"),
     ] {
         let base = seeded_on_a_clock(kind, trigger, output, false);
         let modulated = seeded_on_a_clock(kind, trigger, output, true);

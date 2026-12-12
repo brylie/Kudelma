@@ -1238,44 +1238,6 @@ fn padded_dynamics_sidechains_use_the_voices_own_signal() {
     );
 }
 
-/// A padded Chance lane follows its predecessor, including cascaded missing lanes.
-#[test]
-fn padded_chance_lanes_follow_the_lane_above() {
-    let mut registry = Registry::new();
-    register_all(&mut registry).unwrap();
-    test_modules::register(&mut registry).unwrap();
-    let mut parts = create_engine(
-        Arc::new(registry),
-        EngineConfig {
-            output_safety: OutputSafety::Off,
-            ..EngineConfig::default()
-        },
-    );
-    let c = &mut parts.controller;
-    let eight = c.add_module("test.voices").unwrap();
-    let four = c.add_module("test.voices").unwrap();
-    let chance = c.add_module("loom.gate.chance").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(eight, "voices", 8.0).unwrap();
-    c.set_param_named(eight, "value", 0.7).unwrap();
-    c.set_param_named(four, "voices", 4.0).unwrap();
-    c.set_param_named(four, "value", 0.8).unwrap();
-    c.set_param_named(chance, "chance2", 1.0).unwrap();
-    c.set_param_named(chance, "chance3", 1.0).unwrap();
-    c.connect_named(eight, "out", chance, "trigger1").unwrap();
-    c.connect_named(four, "out", chance, "trigger2").unwrap();
-    c.connect_named(chance, "a2", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
-    c.commit().unwrap();
-    assert_eq!(render(&mut parts), [0.8; 512]);
-    parts.controller.set_param_named(split, "first", 5.0).unwrap();
-    assert_eq!(render(&mut parts), [0.7f32 + 4.0 * 0.01; 512]);
-    parts.controller.connect_named(chance, "a3", split, "in").unwrap();
-    parts.controller.commit().unwrap();
-    assert_eq!(render(&mut parts), [0.7f32 + 4.0 * 0.01; 512]);
-}
-
 /// A voice past the end of a narrower bundle on an input whose default is
 /// a normal of 1 reads that 1: four level voices into an eight-voice
 /// Amplifier leave voices 5 to 8 at unity (polyphony rule 6).
