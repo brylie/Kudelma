@@ -160,7 +160,7 @@ Fourteen tape effects were looked at, of four kinds: studio machine models (Chow
 - **Speed is the main new control.** The theory says one number moves the loss and the head bump together (eq. 14). A short list of the standard speeds is familiar and maps to the theory.
 - **Hysteresis is a cost question, not a sound question.** It is the most physical part, and the most expensive: 16 times oversampling and a solver. Oversampling waits for latency compensation (#538). A static curve is the usual first step.
 - **Hiss and dropouts are new sources.** Each needs its own seed, to keep a patch deterministic.
-- **Wow and flutter need a delay,** and a delay needs a base time so the read never runs ahead. That is latency a module must state.
+- **Wow and flutter need a delay,** and a delay needs a base time so the read never runs ahead. A base that grows with the wobble's amount keeps a module with no wobble free of latency, so it can sit beside its dry signal.
 
 ## Sources
 
