@@ -4,12 +4,27 @@
 pub(super) const QUIET: &[(&str, &str, &str)] = &[
     (
         "loom.mod.note-values",
+        "a",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
         "b",
         "the driven pitch never lands on this note name",
     ),
     (
         "loom.mod.note-values",
+        "c_sharp",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
         "d",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "d_sharp",
         "the driven pitch never lands on this note name",
     ),
     (
@@ -30,11 +45,6 @@ pub(super) const QUIET: &[(&str, &str, &str)] = &[
     (
         "loom.mod.note-values",
         "g",
-        "the driven pitch never lands on this note name",
-    ),
-    (
-        "loom.mod.note-values",
-        "g_sharp",
         "the driven pitch never lands on this note name",
     ),
     ("loom.note.chord", "pressure", "Chord sends no key pressure"),

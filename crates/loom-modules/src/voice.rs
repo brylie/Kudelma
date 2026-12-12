@@ -4,7 +4,7 @@
 mod tests;
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
-use crate::rand::{VOICE_SPREAD_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{GateReader, hold_finite};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
@@ -550,6 +550,9 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Voice spread's streams: one lane, its Random offsets.
+pub(crate) const SPREAD_STREAMS: Streams = Streams::of(&SPREAD, 1);
+
 /// How Voice spread places the voices.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum SpreadMode {
@@ -615,7 +618,7 @@ impl Offsets {
     /// own stream, from -1 up to 1. The side bit stays 0, so both sides of a
     /// voice draw the same offset (ADR-0045).
     fn random(index: usize, seed: u32) -> f32 {
-        2.0 * stream(seed, index.min(15) * 2, VOICE_SPREAD_STREAM).draw() - 1.0
+        2.0 * SPREAD_STREAMS.rng(seed, index.min(15) * 2, 0).draw() - 1.0
     }
 
     /// The offset `mode` uses.

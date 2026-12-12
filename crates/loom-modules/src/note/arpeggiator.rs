@@ -10,7 +10,7 @@
 //! starts the next note and ends the one before.
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
-use crate::rand::{ARPEGGIATOR_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use crate::steps::{Enter, Input, LaneEntry, Position, Source, StepReader};
 use crate::voice::{LEGATO, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, voices_param};
 use loom_core::{
@@ -198,6 +198,9 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// The Arpeggiator's streams: one lane, its Random pattern.
+pub(crate) const ARPEGGIATOR_STREAMS: Streams = Streams::of(&ARPEGGIATOR, 1);
+
 /// The order of the sequence, from the `pattern` choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pattern {
@@ -363,7 +366,7 @@ impl Arpeggiator {
             writer: NoteWriter::default(),
             steps: StepReader::new(),
             lane: LaneEntry::new(Enter::OnCount),
-            rng: stream(seed, 0, ARPEGGIATOR_STREAM),
+            rng: ARPEGGIATOR_STREAMS.rng(seed, 0, 0),
             seed,
             active: seed,
             read: Source::from_value(Self::default_of(Self::READ)),
@@ -408,7 +411,7 @@ impl Arpeggiator {
     /// Starts the Random stream from `seed`.
     fn restart(&mut self, seed: u32) {
         self.active = seed;
-        self.rng = stream(seed, 0, ARPEGGIATOR_STREAM);
+        self.rng = ARPEGGIATOR_STREAMS.rng(seed, 0, 0);
     }
 
     /// The note at the place `count` of the sequence for `pattern` over

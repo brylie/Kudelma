@@ -18,7 +18,6 @@ mod lfo;
 mod logic;
 mod note;
 mod osc;
-mod phase;
 mod phys;
 mod pitch;
 mod rand;
@@ -41,7 +40,6 @@ const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
     logic::EXCEPTIONS,
     note::EXCEPTIONS,
     osc::EXCEPTIONS,
-    phase::EXCEPTIONS,
     phys::EXCEPTIONS,
     rand::EXCEPTIONS,
     time::EXCEPTIONS,
@@ -103,7 +101,6 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     fx::ALL_INPUT_EXCEPTIONS,
     gate::ALL_INPUT_EXCEPTIONS,
     logic::ALL_INPUT_EXCEPTIONS,
-    phase::ALL_INPUT_EXCEPTIONS,
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,
     rand::ALL_INPUT_EXCEPTIONS,

@@ -127,8 +127,9 @@ What the player sees.
   lets padded `OwnPhase` inputs run their own phase rather than hold at zero.
 - Copy slots and delay state are keyed by voice and side separately. New voices
   start reset; a new right side copies its own voice's left side. Seed words
-  reserve separate bits for voice, stereo side, and stream number. Voice 1
-  keeps its previous sequences; routing randomness stays matched across sides.
+  reserve separate bits for voice, stereo side, and lane, below the module's
+  own key ([P2 modules](p2-modules.md), rule 1); routing randomness stays
+  matched across sides.
 
 ### Allocation
 
@@ -342,7 +343,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 - **Offsets,** for voice `i` of `V` (`ProcessContext::voice` and `voice_count`). When V is 1, every mode gives 0. Otherwise:
   - Even: `loom_dsp::blend::spread_offset(i - 1, V)`, the function the stack's spread uses, so the two agree bit for bit.
   - Series: `(i - 1) / (V - 1)`.
-  - Random: `2 × d - 1`, where `d` is the first draw of `crate::rand::stream(seed, (i - 1) × 2, N)`: an `Rng` from `loom_dsp::random`, started from the seed, the voice with its side bit at 0, and a stream number `N` that no other module uses. `N` is a named constant beside `stream` in `rand.rs`, with a comment that lists the numbers already taken (Random's outputs, Chance's lanes, and Selector all start at 0). *Why its own number:* `stream(seed, ch, 0)` is already Random's first output and Selector's stream, so at the same seed Voice spread's offsets would repeat their first values. It lies in [-1, 1). It depends on the seed and the voice, not on the side ([ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). Its only dependence on the count is the 0 at one voice.
+  - Random: `2 × d - 1`, where `d` is the first draw of lane 0 of Voice spread's own streams for the seed and channel `(i - 1) × 2`: an `Rng` from `loom_dsp::random`, the voice with its side bit at 0 ([P2 modules](p2-modules.md), rule 1). *Why its own streams:* a stream shared with Random or Selector would repeat their first values at the same seed. It lies in [-1, 1). It depends on the seed and the voice, not on the side ([ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). Its only dependence on the count is the 0 at one voice.
 - **`seed`** is the shared seed parameter (`seed_param`, [M2 modules](p2-modules.md), rule 1). It is shown only while `mode` is Random (`ParamOptions::shown_when`, ADR-0030), the one mode that reads it. The module has no `reset` input: [M2 modules](p2-modules.md) rule 2 does not apply, because the offsets are one draw per voice, not a sequence that moves on.
 - **When the offsets are computed.** The three offsets are cached with the voice, the count, and the rounded seed they came from. The cache starts at an impossible voice, so the first call fills it, and it is filled again when any of the three changes. With a modulated seed, the rounded seed is compared per frame and a new draw is made only when it changes. So the per-sample path normally reads one cached value. `mode` can be modulated, so it picks among the three per frame.
 - **Each frame:** an offset of exactly 0 writes `in` unchanged (one voice, or Even's middle voice when V is odd), so `out = in` holds bit for bit. Otherwise `out = hold_finite(in + amount × offset)` for a finite `in` (ADR-0037), and the plain sum for a non-finite one.
