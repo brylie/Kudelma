@@ -132,18 +132,63 @@ fn a_non_finite_input_holds() {
     }
 }
 
-/// A step so large that its slope overflows holds the slope and the gates,
-/// as an input that is not finite does, so the module comes back at once
-/// (spec).
+/// A step so large that its slope overflows holds at the largest finite slope
+/// (ADR-0037), and the gates follow it.
 #[test]
 fn an_overflowing_step_holds() {
     let mut m = slope(&[(Slope::SMOOTHING, 0.0)]);
-    let mut input = ramp(0.0, 10.0, 10);
-    input.extend([f32::MAX, f32::MAX, 0.0, 0.0]);
-    let [rising, _, still, value] = process(m.as_mut(), &input);
-    assert_eq!(rising[10], 1.0, "the jump up is held");
-    assert_eq!(value[10], value[9]);
-    assert_eq!(still[11], 1.0, "a held huge value is still");
-    assert_eq!(value[12], 0.0, "the jump back is held too");
-    assert_eq!(still[13], 1.0);
+    let [rising, falling, _, value] = process(m.as_mut(), &[0.0, f32::MAX, 0.0]);
+    assert_eq!((value[1], rising[1]), (f32::MAX, 1.0));
+    assert_eq!((value[2], falling[2]), (-f32::MAX, 1.0));
+}
+
+/// At smoothing 0, a step whose difference overflows from a slope already
+/// huge never makes NaN: the slope stays finite on every frame, and the gates
+/// come back to still.
+#[test]
+fn no_smoothing_never_makes_nan() {
+    let mut m = slope(&[(Slope::SMOOTHING, 0.0)]);
+    let [_, _, still, value] = process(m.as_mut(), &[0.0, 3e33, -3e33, 0.0, 0.0, 0.0]);
+    assert!(value.iter().all(|v| v.is_finite()), "{value:?}");
+    assert_eq!(still[5], 1.0);
+    assert_eq!(value[5], 0.0);
+}
+
+/// After one step whose slope overflows, held at the largest finite value
+/// (ADR-0037), a steady input brings the slope back through Smoothing: it
+/// falls every frame, and is below half the threshold, with `still` high, by
+/// the frames that many time constants take. From `f32::MAX` to 0.05 is
+/// ln(f32::MAX / 0.05), about 92 time constants; two more are the margin.
+/// With Smoothing at 0 it is back on the next frame.
+#[test]
+fn an_overflowing_slope_comes_back() {
+    let smoothing = 0.01;
+    let mut m = slope(&[(Slope::SMOOTHING, smoothing)]);
+    let [.., value] = process(m.as_mut(), &[0.0, f32::MAX]);
+    let first = f32::MAX * (1.0 - (-1.0 / (smoothing * RATE)).exp());
+    assert!((value[1] / first - 1.0).abs() < 1e-4, "{} != {first}", value[1]);
+    // ln(MAX / 0.05), split so the division does not overflow to infinity.
+    let constants = f32::MAX.ln() - 0.05_f32.ln() + 2.0;
+    let bound = (constants * smoothing * RATE).ceil() as usize;
+    let mut last = value[1];
+    let mut frames = 0;
+    while frames < bound {
+        let [_, _, still, value] = process(m.as_mut(), &[f32::MAX; 4_096]);
+        for v in value {
+            assert!(v.is_finite() && v >= 0.0);
+            assert!(
+                v < last || v == 0.0 || last < 1e-30,
+                "falls every frame: {v} after {last}"
+            );
+            last = v;
+        }
+        frames += 4_096;
+        if frames >= bound {
+            assert!(last < 0.05, "{last} after {frames} frames");
+            assert_eq!(still[4_095], 1.0);
+        }
+    }
+    let mut m = slope(&[(Slope::SMOOTHING, 0.0)]);
+    let [_, _, still, value] = process(m.as_mut(), &[0.0, f32::MAX, f32::MAX]);
+    assert_eq!((value[1], value[2], still[2]), (f32::MAX, 0.0, 1.0));
 }

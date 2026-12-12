@@ -358,6 +358,23 @@ const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[
     ("loom.pitch.quantise", Some(("mode", 1.0))),
 ];
 
+/// Inputs where a huge value rightly leaves a module large for longer than
+/// the harness's recovery window, so their runs only have to stay finite:
+/// `(module, input, reason)`. The harness checks each input of the module in
+/// turn, so an entry names a module with that one input. Each module here
+/// has its own test that it does come back (see the reason), and
+/// [`every_finite_only_entry_is_needed`] keeps the list honest.
+const FINITE_ONLY: &[(&str, &str, &str)] = &[(
+    "loom.mod.slope",
+    "in",
+    "A step that overflows is a real slope, held at the largest finite value (ADR-0037). It decays through Smoothing, which takes about 85 time constants from f32::MAX, longer than the recovery window. `env::slope_tests::an_overflowing_slope_comes_back` checks that it does.",
+)];
+
+/// True when `descriptor` is in [`FINITE_ONLY`].
+fn finite_only(descriptor: &ModuleDescriptor) -> bool {
+    FINITE_ONLY.iter().any(|(id, _, _)| *id == descriptor.id)
+}
+
 /// A harness for `descriptor`, on a transport that plays if `running`, with the
 /// check's slow signal on every input if `busy`.
 fn harness(descriptor: &'static ModuleDescriptor, running: bool, busy: bool) -> Harness {
@@ -392,6 +409,10 @@ fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
     for descriptor in in_part(dsp_modules(), part) {
         let harness = harness(descriptor, running, busy);
+        if finite_only(descriptor) {
+            failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
+            continue;
+        }
         for port in descriptor.inputs {
             let excused = EXCEPTIONS
                 .iter()
@@ -439,7 +460,7 @@ fn check_all_at_once(part: usize, running: bool, busy: bool) {
     for descriptor in in_part(dsp_modules(), part) {
         for run in Run::each(descriptor, running, busy) {
             let message = failure(descriptor.id, || {
-                if run.holds() {
+                if run.holds() || finite_only(run.descriptor) {
                     run.harness().check_extreme_finite_all();
                 } else if all_input_excused(&run) {
                     run.harness().check_extreme_stays_bounded_all();
@@ -752,5 +773,25 @@ fn drive_recovers_with_low_cut_at_its_top() {
                 .param("lowcut", lowcut)
                 .check_extreme_recovery_all();
         }
+    }
+}
+
+/// Each [`FINITE_ONLY`] entry names a module with that one input, and the
+/// module still fails to come back to a normal size within the window, so
+/// the entry is needed.
+#[test]
+fn every_finite_only_entry_is_needed() {
+    for (id, input, _) in FINITE_ONLY {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let names: Vec<&str> = descriptor.inputs.iter().map(|port| port.name).collect();
+        assert_eq!(names, [*input], "{id}: an entry names a module with that one input");
+        let harness = harness(descriptor, false, false);
+        assert!(
+            failure(id, || harness.check_extreme_stays_bounded_on(input)).is_some(),
+            "{id}: comes back within the window, so it needs no entry"
+        );
     }
 }

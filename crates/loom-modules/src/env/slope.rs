@@ -56,7 +56,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "threshold",
             label: "Threshold",
-            description: "The slowest change, in units per second, that counts as rising or falling.",
+            description: "The slowest change, in units per second, that counts as rising or falling. A signal that goes from 0 to 1 in one second has a slope of 1 /s.",
             min: 0.001,
             max: 100.0,
             default: 0.1,
@@ -181,14 +181,17 @@ impl Module for Slope {
         let ([input], [rising, falling, still, slope_out]) = io.split::<1, 4>();
         for i in 0..input.len() {
             let x = input[i];
-            // An input that is not finite holds the slope and the gates, and
-            // so does a step so large that its slope overflows: it is no
-            // speed, and the smoothing would take seconds to forget it.
+            // An input that is not finite holds the slope and the gates.
             if x.is_finite() {
-                let raw = self.previous.map(|previous| (x - previous) * self.sample_rate);
-                if let Some(raw) = raw.filter(|raw| raw.is_finite()) {
+                if let Some(previous) = self.previous {
+                    // A step that overflows holds at the largest finite slope
+                    // (ADR-0037).
+                    let raw = hold_finite((x - previous) * self.sample_rate);
                     let a = self.coefficient_for(smoothing_param.at_or(i, self.smoothing));
-                    self.slope = hold_finite(raw + (self.slope - raw) * a);
+                    // At no smoothing, the slope is the step itself: `(slope −
+                    // raw)` can overflow, and infinity times 0 is NaN.
+                    let smoothed = if a == 0.0 { raw } else { raw + (self.slope - raw) * a };
+                    self.slope = hold_finite(smoothed);
                     self.way = self.next_way(threshold_param.at_or(i, self.threshold));
                 }
                 self.previous = Some(x);
