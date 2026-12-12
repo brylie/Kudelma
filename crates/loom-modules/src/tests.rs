@@ -1086,6 +1086,7 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// `x`, and `y` are the names of an input pair or an axis; `a` to `g` are
 /// also the note names.
 const WHOLE_SHORT_WORDS: &[&str] = &[
+    // keep-sorted start
     "a",
     "add",
     "as",
@@ -1171,6 +1172,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "wrap",
     "x",
     "y",
+    // keep-sorted end
 ];
 
 /// Every key is lower-case words joined by underscores, a number right
@@ -1234,20 +1236,22 @@ fn keys_follow_the_name_rule() {
 /// acronym, symbol, or unit (ADR-0075; port-and-parameter-text.md, rule 4).
 #[test]
 fn labels_are_in_sentence_case() {
-    const CAPITALS: [&str; 13] = [
-        "MIDI",
-        "LFO",
-        "SVF",
-        "ADSR",
+    const CAPITALS: &[&str] = &[
+        // keep-sorted start
         "AD",
+        "ADSR",
         "AR",
-        "RMS",
         "BPM",
-        "dB",
         "Hz",
-        "kHz",
+        "LFO",
+        "MIDI",
         "Q",
+        "RMS",
+        "SVF",
+        "dB",
         "dB/oct",
+        "kHz",
+        // keep-sorted end
     ];
     let mut problems = Vec::new();
     for d in crate::registry().iter() {

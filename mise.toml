@@ -41,6 +41,11 @@ python = "3.13.11"
 # Structural code search and file outlines for agents and people
 # (AGENTS.md, "Reading code"). A command-line tool only (MIT).
 "aqua:ast-grep/ast-grep" = "latest"
+# Keeps marked lists sorted (CONTRIBUTING.md, Lists Git can merge): the
+# hook sorts them, CI fails on an unsorted one. Not in the aqua registry,
+# so it comes from the GitHub releases, at an exact version. A
+# command-line tool only (Apache-2.0).
+"github:google/keep-sorted" = "0.11.1"
 
 [env]
 # Minimum line coverage, in percent. It must match the "Restrict code
@@ -187,6 +192,10 @@ run = "cargo deny check advisories"
 [tasks.typos]
 description = "Check spelling"
 run = "typos"
+
+[tasks.keep-sorted]
+description = "Check that every keep-sorted block is sorted (scripts/keep-sorted.sh fix sorts them)"
+run = "sh scripts/keep-sorted.sh lint"
 
 [tasks.adr-status]
 description = "Check that every ADR has one allowed status, matching the index (no Proposed ADRs on main), and that agent instruction files cite no superseded ADR"
