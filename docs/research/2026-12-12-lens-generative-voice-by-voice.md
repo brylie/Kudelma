@@ -9,6 +9,8 @@ A lens is a way of looking, not a person. Reviewers use this card to ask whether
 
 ## The practice in one paragraph
 
+Generative, self-evolving patches in a software modular, taught step by step on video.
+
 A slow, self-playing ambient piece, built in one sitting from scratch. The first sound arrives within a minute. One voice is added at a time, and each voice is a musical role: chords, arpeggio, bass, random notes, drone, noise texture. One harmony source feeds most voices, a quantiser keeps them in key, and counting, comparing, and the sound itself change the music over time instead of a written form. Reverb is part of every voice. The piece is heard the whole time it is built, then faded and left to play. The finished patch is shared so a learner can open it and take it apart. ([What they make](2026-12-12-practitioner-omri-cohen.md#what-they-make), [How a patch grows](2026-12-12-practitioner-omri-cohen.md#how-a-patch-grows-over-a-session))
 
 ## Questions for the patch challenges
