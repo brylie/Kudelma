@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot (lens card). Non-normative.
 - **Date:** 2026-12-12, on `main` after #1136 merged.
 - **Derived from:** [Practitioner snapshot: generative ambient patching](2026-12-12-practitioner-omri-cohen.md). Every line below points to a numbered item or section there. A line with no pointer does not belong on this card.
-- **Persona and use cases:** Ilmari; UC8, UC12. Live questions also use Tomas and UC3.
+- **Persona and use cases:** Ilmari; UC8, UC12. Live questions also use Ilmari and UC3.
 
 A lens is a way of looking, not a person. Reviewers use this card to ask whether LoomDSP lets someone with this practice make what they make, quickly and live, and teach it. Reviewers never speak as the practitioner or guess what they would say. The card uses LoomDSP's own words for modules; the snapshot holds the names.
 
@@ -28,8 +28,8 @@ Answer each with yes, no, or "yes, but" and the evidence: the patch line, the st
 | Q7 | Can a drone run under everything from the first minute, and can voices join it later without a click? | Technique 8; Grows: heard all the time |
 | Q8 | Is noise usable as its own voice, shaped and placed in the stereo field, not only as a modulation source? | Technique 9 |
 | Q9 | Can short bursts or ratchets sit over a slow clock without a second clock? | Technique 10 |
-| Q10 | Can five voices share one reverb with a send level each, and is the reverb long and smooth enough for this music? | Technique 1 |
-| Q11 | Can the whole piece fade out from one control, then keep playing unattended for an hour without drifting into silence or a stuck state? | Technique 11; UC8, UC12 |
+| Q10 | Can five voices share one reverb with a send level each? Is the reverb long and smooth enough for this music? The second part is a listening judgement: the reviewer says so and Brylie confirms it. | Technique 1 |
+| Q11 | Can the whole piece fade out from one control? Left alone, does it keep playing for an hour without drifting into silence or a stuck state? Check: render 60 minutes with `loom render`, then `loom analyze` with `--max-peak 0.8913 --max-dc 0.001` and no clipping. Silence means a stretch of 10 s or more below -60 dBFS. Stuck means the same set of quantised pitches for more than 32 bars. Where the command-line tool cannot measure one of these, log the missing check as a finding. | Technique 11; UC8, UC12 |
 | Q12 | Can a fixed set of chosen controls from several modules sit on one panel or one controller page? | Technique 12 |
 | Q13 | Can control be patched before the voice that uses it, and does the canvas show what it will drive? | Grows: control before voices |
 
@@ -65,3 +65,4 @@ Two or three patches, each built from techniques on this card, never from one vi
 - What the learner is left to discover. The snapshot has no evidence.
 - Course outlines and module roles marked † in the snapshot.
 - Any third-party module, product, or patch name.
+- The practitioner's name, or "in the style of". Challenge patches and their docs describe the technique, for example "a slowly drifting generative bed".
