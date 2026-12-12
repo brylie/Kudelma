@@ -1,6 +1,6 @@
 //! Picking between signals (FR-LIB-30). Spec: `docs/design/p2-modules.md`.
 
-use crate::rand::{seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, hold_finite};
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -146,6 +146,9 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Selector's streams: one lane, its picks.
+pub(crate) const SELECTOR_STREAMS: Streams = Streams::of(&SELECTOR, 1);
+
 /// How Selector picks.
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -228,7 +231,7 @@ impl Selector {
     /// The random stream for `seed`. The stereo channel stays out of it, so both
     /// sides of a stereo signal make the same picks (ADR-0036).
     fn stream_from(seed: u32, voice: usize) -> Rng {
-        stream(seed, voice * 2, 0)
+        SELECTOR_STREAMS.rng(seed, voice * 2, 0)
     }
 
     /// A count from a value of the `count` parameter.

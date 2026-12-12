@@ -44,20 +44,37 @@ fn samples_on_the_edge_and_tracks_while_high() {
     }
 }
 
-/// Voice bits never collide with stream number or stereo side, and voice 1 is unchanged.
+/// A stream's word holds the seed, side, lane, and voice below the module's
+/// key, and different voices, sides, and lanes give different streams.
 #[test]
 fn voice_streams_have_distinct_identity_bits() {
-    assert_eq!(stream(42, 0, 0), Rng::new(42));
-    assert_eq!(stream(42, 1, 3), Rng::new(42 | 1 << 16 | 3 << 17));
-    assert_ne!(stream(42, 2, 0), stream(42, 0, 1));
-    let mut streams = Vec::new();
+    let key = u64::from(key_of(CHANCE.id)) << 32;
+    let fold = loom_dsp::random::fold_wide;
+    assert_eq!(CHANCE_STREAMS.word(42, 0, 0), fold(key | 42));
+    assert_eq!(CHANCE_STREAMS.word(42, 1, 3), fold(key | 42 | 1 << 16 | 3 << 17));
+    assert_eq!(CHANCE_STREAMS.word(42, 2, 0), fold(key | 42 | 1 << 24));
+    let mut words = Vec::new();
     for voice in 0..16 {
         for side in 0..2 {
-            for number in 0..4 {
-                let next = stream(42, voice * 2 + side, number);
-                assert!(!streams.contains(&next));
-                streams.push(next);
+            for lane in 0..4 {
+                let next = CHANCE_STREAMS.word(42, voice * 2 + side, lane);
+                assert!(!words.contains(&next));
+                words.push(next);
             }
         }
     }
+}
+
+/// The key is the 32-bit FNV-1a hash of the ID: its published start value
+/// for no bytes, and a published result for "a".
+#[test]
+fn a_key_is_the_ids_fnv_hash() {
+    assert_eq!(key_of(""), 0x811C_9DC5);
+    assert_eq!(key_of("a"), 0xE40C_292C);
+}
+
+/// Two modules at the same seed, side, and lane draw different numbers.
+#[test]
+fn modules_draw_apart_at_the_same_seed() {
+    assert_ne!(RANDOM_STREAMS.rng(1, 0, 0), CHANCE_STREAMS.rng(1, 0, 0));
 }

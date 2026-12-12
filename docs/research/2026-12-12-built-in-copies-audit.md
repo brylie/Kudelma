@@ -24,11 +24,11 @@ Each module was then put through the test in ADR-0081, rule 2: would N copies of
 | Chance (`loom.gate.chance`) | 4 lanes: `trigger1..4`, `chance1..4`, `a1..4`, `b1..4` | In progress: reduced to one lane in the practitioner-review pull request | No |
 | Clock (`loom.clock.clock`) | Gates 2 to 4, each with `ratio` and `swing` | Rule applies | Yes |
 | Random (`loom.mod.random`) | `out` and `out2` | Rule applies | Yes |
-| Multi-lane sequencer (MT-SEQ-01, not built) | 4 lanes, each with its outputs | Rule applies | Yes, before it is built |
+| Multi-lane sequencer (MT-SEQ-01, not built) | 4 lanes, each with its outputs | Rule applies | Decided: one lane first; a multi-lane sequencer may be added later (ADR-0081, rule 4) |
 | Automation (MT-MOD-14, not built) | 8 lanes per module | Rule applies | Yes, before it is built |
 | Curve reader (MT-MOD-02, not built) | "Several lanes, each its own output" | Rule applies | Yes, before it is specified |
 | Mixer, Stereo Mixer | 4 inputs, each with level and mute (and pan) | Not copies: the sum is the job | Count and strips only |
-| LFO (`loom.mod.lfo`) | `out90`, `out180`, `out270` | Exception: one phase, fixed offsets | Confirm |
+| LFO (`loom.mod.lfo`) | `out90`, `out180`, `out270` | Exception: one phase, fixed offsets | No: confirmed in ADR-0081 |
 | Coupled Phases (`loom.phase.coupled`) | 4 phases, 4 fire outputs | Exception: the phases pull one another | No |
 | Selector (`loom.route.selector`), Distributor (not on `main`) | 8 inputs; several outputs | In progress in the Routing batch | No |
 | Logic, State Machine | Numbered inputs | Not copies: many inputs to one result | No |
@@ -77,7 +77,7 @@ Four fixed lanes of stored steps, each with its own length, type, and outputs ([
 
 Four one-lane sequencers on the same phase give the same outputs, as four Euclidean Rhythm modules do in Euclidean rings. Only the line-up readout looks across lanes, and an abstraction could show it on its own panel. So the lanes are built-in copies. This is the largest case, and it is not built yet, so changing it now costs no patches.
 
-**Question for Brylie:** build a one-lane Sequencer and ship the polymeter form as an abstraction (which changes the Agreed spec, the catalogue entry, and FR-LIB-14's "in one module"), or keep four lanes as an exception?
+**Decided** when Brylie accepted ADR-0081 (2026-12-12): the sequencer is built with one lane first, and FR-LIB-14 now says so. A multi-lane sequencer, with lanes that work together, may return later as an addition beside it (rule 4).
 
 ### Automation (MT-MOD-14, Agreed, not built)
 
@@ -95,11 +95,11 @@ The catalogue says "Several lanes, each its own output". No spec yet. The rule a
 
 ### LFO (`loom.mod.lfo`)
 
-`out90`, `out180`, and `out270` are the same wave a quarter, a half, and three quarters of a cycle ahead ([p1-modules](../design/p1-modules.md), line 284). They read one phase, and their fixed offsets are the point: with `out` they draw a circle on an XY scope and give four evenly spaced sources. A copy could do it through Phase Shift, but only by patching the first LFO's phase into it. This fits rule 3's shared phase. **Brylie to confirm** that it stays.
+`out90`, `out180`, and `out270` are the same wave a quarter, a half, and three quarters of a cycle ahead ([p1-modules](../design/p1-modules.md), line 284). They read one phase, and their fixed offsets are the point: with `out` they draw a circle on an XY scope and give four evenly spaced sources. A copy could do it through Phase Shift, but only by patching the first LFO's phase into it. This fits rule 3's shared phase. Brylie confirmed it as an exception when accepting ADR-0081 (2026-12-12).
 
 ### Coupled Phases (`loom.phase.coupled`)
 
-Four phases that pull one another forward each time one wraps (`crates/loom-modules/src/phase/coupled.rs:1`, `:65`). Copies could not pull one another. Shared state is the job. The exception holds.
+Four phases that pull one another forward each time one wraps (`crates/loom-modules/src/phase/coupled.rs:1`, `:65`). Copies could not pull one another. Shared state is the job. Confirmed as an exception in ADR-0081.
 
 ## Not copies
 

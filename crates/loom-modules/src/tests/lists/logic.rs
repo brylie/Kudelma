@@ -21,3 +21,9 @@ pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] = &[
     // Lights named for their event, captioned with the event's verb.
     ("loom.clock.counter", "wrapped"),
 ];
+
+/// The logic set's part of [`super::STREAMS`].
+#[rustfmt::skip]
+pub(super) const STREAMS: &[&crate::rand::Streams] = &[
+    &crate::logic::shift_register::SHIFT_REGISTER_STREAMS,
+];

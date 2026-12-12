@@ -3,7 +3,7 @@
 //! (docs/design/living-systems.md). The algorithm is
 //! `loom_dsp::systems::pulse_coupled`, after Mirollo and Strogatz (1990).
 
-use crate::rand::{COUPLED_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
@@ -161,12 +161,9 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The stream number each phase's offset and start come from
-/// (`rand::stream`): phase `i` uses `COUPLED_STREAM + i`, apart from every
-/// other user of `stream`.
-const fn phase_stream(i: usize) -> u32 {
-    COUPLED_STREAM + i as u32
-}
+/// Coupled Phases' streams: phase `i`'s rate offset and start come from
+/// lane `i`.
+pub(crate) const COUPLED_STREAMS: Streams = Streams::of(&COUPLED, PHASES as u32);
 
 /// State for `loom.phase.coupled`.
 #[derive(Clone)]
@@ -224,7 +221,7 @@ impl Coupled {
     fn draw(&mut self, seed: u32) {
         self.active = seed;
         for i in 0..PHASES {
-            let mut rng = stream(seed, self.channel, phase_stream(i));
+            let mut rng = COUPLED_STREAMS.rng(seed, self.channel, i as u32);
             self.offsets[i] = f64::from(rng.draw()) - 0.5;
             self.starts[i] = f64::from(rng.draw());
         }

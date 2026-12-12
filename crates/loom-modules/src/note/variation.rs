@@ -10,7 +10,7 @@
 //! array, so nothing is allocated while the module runs.
 
 use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
-use crate::rand::{VARIATION_STREAMS, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::scale::Scale;
 use loom_core::signal::{EdgeDetector, GateReader, hold_finite};
 use loom_core::{
@@ -187,6 +187,10 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Note variation's streams: lanes 0 to 3 are chance, delay, velocity, and
+/// pitch (`docs/design/note-effects.md`, Note variation).
+pub(crate) const VARIATION_STREAMS: Streams = Streams::of(&VARIATION, 4);
+
 /// One note that plays, in output time.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Waiting {
@@ -269,7 +273,7 @@ impl Variation {
             sample_rate,
             gate: GateReader::new(),
             reset_in: EdgeDetector::new(),
-            streams: std::array::from_fn(|_| stream(1, 0, 0)),
+            streams: std::array::from_fn(|_| VARIATION_STREAMS.rng(1, 0, 0)),
             seed: 1,
             active: 1,
             channel: 0,
@@ -304,7 +308,7 @@ impl Variation {
     /// Starts the four streams again from `seed`.
     fn restart(&mut self, seed: u32) {
         for (number, rng) in self.streams.iter_mut().enumerate() {
-            *rng = stream(seed, self.channel, VARIATION_STREAMS + number as u32);
+            *rng = VARIATION_STREAMS.rng(seed, self.channel, number as u32);
         }
     }
 

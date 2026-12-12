@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 mod lists;
 use lists::{QUIET, STEADY};
 
-/// The test run: 1.1 seconds at 48 kHz.
-const RUN: usize = 52_800;
+/// The test run: 2.2 seconds at 48 kHz.
+const RUN: usize = 105_600;
 /// How long parameters and fades settle before an output is heard.
 const SETTLE: usize = 4_800;
 /// How much a block must differ for its output to change.

@@ -123,23 +123,6 @@ fn random_differs_per_voice_and_repeats_per_seed() {
     offset_of(&spread(5, 8, 2.0, 0.3, 7.0), 0.3, offsets[4]);
 }
 
-/// Random's offsets are not the first numbers of the streams Random, Chance,
-/// and Selector play at the same seed, because Voice spread draws from its own
-/// stream number.
-#[test]
-fn random_offsets_are_not_another_modules_first_numbers() {
-    for seed in [1.0, 7.0] {
-        let spread: Vec<f32> = (1..=4).map(|voice| random_offset(voice, 4, seed)).collect();
-        let shared: Vec<f32> = (0..4)
-            .map(|index| {
-                let mut rng = loom_dsp::random::Rng::new(seed as u32 | ((index as u32) << 24));
-                2.0 * rng.draw() - 1.0
-            })
-            .collect();
-        assert_ne!(spread, shared, "seed {seed}");
-    }
-}
-
 /// With one voice, every mode gives `out = in` bit for bit, whatever the
 /// amount and the seed.
 #[test]
