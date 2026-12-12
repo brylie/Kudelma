@@ -175,9 +175,9 @@ Each is marked **Read** (the text was opened) or **Record** (a library or publis
 7. S. Arnardottir, J. S. Abel, and J. O. Smith III, "A Digital Model of the Echoplex Tape Delay", *Audio Eng. Soc. 125th Convention*, paper 7649, San Francisco, 2008. **Record**: the abstract.
 8. E. D. Daniel, "Tape Noise in Audio Recording", *J. Audio Eng. Soc.*, vol. 20, no. 2, pp. 92-99, 1972. **Record**, as source 2 cites it.
 9. H. N. Bertram, *Theory of Magnetic Recording*, Cambridge University Press, 1994. **Record**.
-10. M. Camras, *Magnetic Recording Handbook*, Van Nostrand Reinhold, 1988. **Record**.
+10. M. Camras, *Magnetic Recording Handbook*, Van Nostrand Reinhold, 1987, as source 1 cites it. **Record**.
 11. V. Välimäki, S. Bilbao, J. O. Smith, J. S. Abel, J. Pakarinen, and D. Berners, "Virtual Analog Effects", in U. Zölzer (ed.), *DAFX: Digital Audio Effects*, 2nd ed., Wiley, 2011, pp. 473-522, section 12.5 (tape-based echo). **Record**.
 12. V. Välimäki, S. González, O. Kimmelma, and J. Parviainen, "Digital Audio Antiquing: Signal Processing Methods for Imitating the Sound Quality of Historical Recordings", *J. Audio Eng. Soc.*, vol. 56, pp. 115-139, 2008. **Record**, as source 1 cites it.
-13. J. G. McKnight, "The Fringing Response of Magnetic Reproducers at Long Wavelengths", *J. Audio Eng. Soc.*, 1971. **Record**: the title, from an AES library listing.
+13. J. G. McKnight, "The Fringing Response of Magnetic Reproducers at Long Wavelengths", 1971. **Record**: the title and year only, from a search listing; the venue was not confirmed.
 14. IEC 60386:1972, "Method of Measurement of Speed Fluctuations in Sound Recording and Reproducing Equipment", and AES6, which follows it. **Record**: the standards' abstracts.
 15. J. D. Parker, V. Zavalishin, and E. Le Bivic, "Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution", *Proc. 19th Int. Conf. Digital Audio Effects (DAFx-16)*, Brno, 2016. Read for the Delay's rule 20, not again here.
