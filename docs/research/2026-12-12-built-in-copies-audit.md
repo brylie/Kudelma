@@ -21,7 +21,7 @@ Each module was then put through the test in ADR-0081, rule 2: would N copies of
 
 | Module | What repeats | Finding | Brylie to decide |
 |---|---|---|---|
-| Chance (`loom.gate.chance`) | 4 lanes: `trigger1..4`, `chance1..4`, `a1..4`, `b1..4` | In progress: reduced to one lane in the practitioner-review pull request | No |
+| Chance (`loom.gate.chance`) | 4 lanes: `trigger1..4`, `chance1..4`, `a1..4`, `b1..4` | Done: one lane in the practitioner-review pull request (#1149) | No |
 | Clock (`loom.clock.clock`) | Gates 2 to 4, each with `ratio` and `swing` | Rule applies | Yes |
 | Random (`loom.mod.random`) | `out` and `out2` | Rule applies | Yes |
 | Multi-lane sequencer (MT-SEQ-01, not built) | 4 lanes, each with its outputs | Rule applies | Decided: one lane first; a multi-lane sequencer may be added later (ADR-0081, rule 4) |

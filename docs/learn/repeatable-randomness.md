@@ -33,9 +33,9 @@ So the seed goes through a mixing step first, which spreads similar numbers far 
 
 ## A wrong turn: one list for everything
 
-Suppose all four lanes of Chance shared one list of numbers. Lane 1 takes the first number, lane 2 the next, in the order the triggers arrive. Now add a cable to lane 2. It takes more numbers, so every other lane gets different ones, and a pattern you liked on lane 3 is gone. You touched lane 2.
+Suppose every random module in a patch shared one list of numbers. Chance takes the first number, Random the next, in the order their triggers arrive. Now speed up Random's clock. It takes more numbers, so Chance gets different ones, and a pattern you liked on Chance is gone. You touched Random.
 
-So each lane has its **own stream**, made from the seed and the lane's number. A lane's choices depend only on its own triggers. Random does the same with its two outputs.
+So each module has its **own streams**, made from the seed and a key from the module's name. Inside one module, each output that draws for itself gets its own stream too: Random's two outputs each have one. A module's choices depend only on its own triggers.
 
 There is a smaller version of the same trap. If Centred takes two draws and Uniform takes one, then changing the shape moves every later number. So Random always takes two, and uses what it needs.
 
