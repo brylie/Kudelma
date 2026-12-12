@@ -9,3 +9,19 @@ fn shape_changes_one_cycle() {
     assert_ne!(lfo_preview(&sine, 0.1), lfo_preview(&square, 0.1));
     assert_eq!(lfo_preview(&sine, 0.1), lfo_preview(&[0.0, 10.0, 1.0, 0.0], 0.1));
 }
+
+/// The preview draws what the outputs give: Amount 0.5 and Offset 0.5 sit
+/// in the top half of the box, and a part past 1 is drawn at the edge.
+#[test]
+fn amount_and_offset_move_the_preview() {
+    let mut params = [0.0, 1.0, 1.0, 0.0, 0.5, 0.5];
+    assert!((lfo_preview(&params, 0.25) - 1.0).abs() < 1e-6);
+    assert!((lfo_preview(&params, 0.75) - 0.5).abs() < 1e-6);
+    params[5] = 1.0;
+    params[4] = 1.0;
+    assert_eq!(lfo_preview(&params, 0.25), 1.0);
+    assert!((lfo_preview(&params, 0.75) - 0.5).abs() < 1e-6);
+    params[4] = 0.0;
+    params[5] = 0.0;
+    assert_eq!(lfo_preview(&params, 0.25), 0.5);
+}

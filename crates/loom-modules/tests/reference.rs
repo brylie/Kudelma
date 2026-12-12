@@ -2114,6 +2114,20 @@ fn lfo_free() {
         .check(reference!("lfo_free"));
 }
 
+/// Reference render for `loom.mod.lfo`: a free sine at 40 Hz turned upside
+/// down at half size and lifted, Amount −0.5 and Offset 0.5, so the wave
+/// outputs run from 0 to 1 and the phase output is unchanged.
+#[test]
+fn lfo_amount_offset() {
+    Harness::new(&lfo::LFO)
+        .seconds(0.05)
+        .param("rate", 40.0)
+        .param("amount", -0.5)
+        .param("offset", 0.5)
+        .reference_outputs(&["out", "out180", "phase"])
+        .check(reference!("lfo_amount_offset"));
+}
+
 /// Reference render for `loom.mod.lfo`: a free ramp up at 30 Hz with a
 /// reset gate that rises twice, and the four outputs at their offsets.
 #[test]
