@@ -44,7 +44,7 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 | `hiss` | Hiss | 0 to 1, shown as Off to -36 dB | 0 (Off) | Linear in dB above 0: -84 dB RMS just above 0 to -36 dB RMS at 1, before the speed's offset ([rule 13](#hiss)). Smoothed 10 ms |
 | `dropouts` | Dropouts | 0 to 1, shown as 0 to 100% | 0 | Linear. How often the tape lifts from the head ([rule 15](#dropouts)) |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend ([rule 18](#mix-and-output)) |
-| `seed` | Seed | 1 to 65,535 | 1 | Whole number. Picks the hiss and the dropouts ([rule 16](#seeds-state-and-safety)). In the inspector |
+| `seed` | Seed | 1 to 65,535 | 1 | Whole number. Picks the hiss, the dropouts, and the wow's drift ([rule 16](#seeds-state-and-safety)). In the inspector |
 | `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | As the Shaper's |
 
 Every parameter takes modulation (ADR-0014), the choices too, one value per frame. **Every value, saved or modulated, is clamped to its range on each frame, before any smoothing or glide,** as the Delay does: a modulated Wow of 3 is read as 1, and a modulated Head bump of 5 as 1. a modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Shaper's does.
@@ -135,7 +135,7 @@ For each side, every frame:
 16. **Every random part is seeded.** The output is bit-identical on every run (hard rule 3).
     - **The hiss and the dropouts take `seed`,** on the module's own random streams in the per-module scheme of #1140: the hiss on lane 0, one stream per side through the channel, and the dropouts on lane 1, channel 0 only, as both sides share them. The scheme keys each stream by the module's ID, so Tape never shares a stream with another kind of module.
     - *Why a Seed:* two Tape modules with one fixed seed would hiss identically, so on a patch with Tape on several tracks their hiss would sum 6 dB louder than separate noises, 3 dB. A different seed on each gives separate noise. It sits in the inspector, as the living systems' seeds do.
-    - **The wobble's drift keeps the Delay's fixed seed,** the Delay's left side's, outside the scheme, as the Reverb's seeds are. *Why:* the two modules wobble alike, and every Tape in a patch shares one transport's character.
+    - **The wow's drift takes `seed` too, and Seed 1 is the Delay's.** Its seed is the Delay's left-side fixed seed XOR `(seed - 1)`, outside the stream scheme, as the Reverb's seeds are. So at Seed 1 Tape's wobble is the Delay's exactly, and other seeds drift apart. The sines keep the Delay's start phase at every seed. *Why:* two Tapes on two tracks with different seeds should wow apart, as two machines do, not in step like one motor.
 17. **Memory is allocated at `new`.** Two buffers per side, the wet and the dry, each of `ceil(2 × 3.05 ms × f_s) + 4` samples, the longest read, `2B` at full amounts, plus room for the 4-point read: about 1.2 KB per side at 48 kHz. `process` allocates nothing (hard rule 1). Block-size invariant: every smoother, the wobble, the dropout, and the glide step once per frame (hard rule 2).
 
 ### Mix and output
@@ -182,12 +182,12 @@ For each side, every frame:
 - [ ] With Match on, a -6 dBFS 100 Hz sine keeps its level within 0.5 dB across the Drive range. (unit test)
 - [ ] The stage at each speed is 6 dB down at the table's setting, within 0.1 dB, where the setting is at most f_s / 4, and at the table's -6 dB point within 2% at 48 kHz otherwise. It has no peak, at 44.1 and 48 kHz. (unit test)
 - [ ] At each open-reel speed, the output at `f_b` with `bump` 1 is 6 dB above the output with `bump` 0, within 0.1 dB. (unit test)
-- [ ] Wow and Flutter at 100%: the read is never more than 6.1 ms behind the write and never ahead of it. With Wow and Flutter at 100%, the offset from `B` is within 1e-9 samples of the Delay's Tape offset at Wobble 100%, depth 1, with the Delay's left side's seed and start. Turning Wow and Flutter from 0 to 100% at once keeps the read's slope within 2.1% and has no step. (unit test)
+- [ ] Wow and Flutter at 100%: the read is never more than 6.1 ms behind the write and never ahead of it. With Wow and Flutter at 100%, the offset from `B` is within 1e-9 samples of the Delay's Tape offset at Wobble 100%, depth 1, with the Delay's left side's seed and start, at Seed 1. Turning Wow and Flutter from 0 to 100% at once keeps the read's slope within 2.1% and has no step. (unit test)
 - [ ] A change of speed while a sine plays has no step larger than the sine's own largest step plus 1e-3. (unit test)
 - [ ] Hiss at 1, 30 ips, silent input, any Drive: the noise source's level is -36 dBFS within 1 dB before its loss, and each side's noise differs. Hiss at 0: the output of silence is exactly 0. (unit test)
 - [ ] Dropouts at 1 over 60 s: between 80 and 125 dropouts, none deeper than -12 dB, none longer than 150 ms. (unit test)
 - [ ] Wow modulated to 5 reads as 1: the read is never ahead of the write and never more than 6.1 ms behind. Head bump modulated to 5 lifts at most 6 dB. (unit test)
-- [ ] Two Tapes with different seeds hiss apart; with the same seed, identically. (unit test)
+- [ ] Two Tapes with different seeds hiss, drop out, and wow apart; with the same seed, identically. (unit test)
 - [ ] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)
 - [ ] No allocation in `process`; `tape` items in `crates/loom-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
 - [ ] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
