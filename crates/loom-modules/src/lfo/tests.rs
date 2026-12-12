@@ -296,11 +296,10 @@ fn leveled(amount: f32, offset: f32) -> [Vec<f32>; 5] {
     play_all(m.as_mut(), &silence, &silence, false, 64)
 }
 
-/// At the defaults each wave output is the wave itself, so patches made
-/// before Amount and Offset play as they did. The phase output is rounded to
-/// `f32`, so the wave read from it can differ in the last bit; the reference
-/// renders `lfo_free` and `lfo_reset`, unchanged, show the output is the
-/// same bit for bit.
+/// At the defaults each wave output gives the same values as the wave
+/// itself, so patches made before Amount and Offset play as they did. The
+/// phase output is rounded to `f32`, so the wave read from it can differ in
+/// the last bit, and the test allows that.
 #[test]
 fn the_defaults_give_the_wave() {
     let outs = leveled(1.0, 0.0);
@@ -357,23 +356,31 @@ fn an_offset_past_one_is_not_clipped() {
 }
 
 /// A turn of Amount glides over about 5 ms with no step, and the module
-/// reports the glide (ADR-0022).
+/// reports the glide (ADR-0022). Each knob turns on its own, so the output
+/// itself shows the glide: with no smoothing it would step.
 #[test]
 fn amount_and_offset_glide() {
     let mut m = made([0.0, 40.0, 1.0, 0.0], 64);
-    let silence = vec![0.0; 1];
-    // A quarter cycle in, the sine is at its top.
+    let one = vec![0.0; 1];
+    let settle = vec![0.0; 2_400];
+    // A quarter cycle in, the sine is at its top, 1.
     let quarter = vec![0.0; 300];
     play_all(m.as_mut(), &quarter, &quarter, false, 64);
     m.set_param(Lfo::AMOUNT, 0.0);
-    m.set_param(Lfo::OFFSET, 1.0);
-    let [out, ..] = play_all(m.as_mut(), &silence, &silence, false, 1);
-    // Both glide at the same rate, so the top stays near 1 with no step.
-    assert!((out[0] - 1.0).abs() < 0.01, "{}", out[0]);
+    let [out, ..] = play_all(m.as_mut(), &one, &one, false, 1);
+    // A step would give 0 at once.
+    assert!(out[0] > 0.9, "{}", out[0]);
     assert!(m.param_glide(Lfo::AMOUNT).is_some_and(|amount| amount > 0.9));
+    let [out, ..] = play_all(m.as_mut(), &settle, &settle, false, 64);
+    assert_eq!(out[2_399], 0.0);
+    assert_eq!(m.param_glide(Lfo::AMOUNT), None);
+    // With Amount at 0 the output is Offset alone.
+    m.set_param(Lfo::OFFSET, 1.0);
+    let [out, ..] = play_all(m.as_mut(), &one, &one, false, 1);
+    // A step would give 1 at once.
+    assert!(out[0] > 0.0 && out[0] < 0.1, "{}", out[0]);
     assert!(m.param_glide(Lfo::OFFSET).is_some_and(|offset| offset < 0.1));
-    let settle = vec![0.0; 2_400];
     let [out, ..] = play_all(m.as_mut(), &settle, &settle, false, 64);
     assert_eq!(out[2_399], 1.0);
-    assert_eq!(m.param_glide(Lfo::AMOUNT), None);
+    assert_eq!(m.param_glide(Lfo::OFFSET), None);
 }

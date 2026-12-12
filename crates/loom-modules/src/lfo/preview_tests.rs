@@ -1,4 +1,4 @@
-use super::lfo_preview;
+use super::{Lfo, lfo_preview};
 
 /// Shape changes the preview while rate leaves a single cycle alone.
 #[test]
@@ -14,14 +14,16 @@ fn shape_changes_one_cycle() {
 /// in the top half of the box, and a part past 1 is drawn at the edge.
 #[test]
 fn amount_and_offset_move_the_preview() {
-    let mut params = [0.0, 1.0, 1.0, 0.0, 0.5, 0.5];
+    let mut params = [0.0, 1.0, 1.0, 0.0, 0.0, 0.0];
+    params[Lfo::AMOUNT] = 0.5;
+    params[Lfo::OFFSET] = 0.5;
     assert!((lfo_preview(&params, 0.25) - 1.0).abs() < 1e-6);
     assert!((lfo_preview(&params, 0.75) - 0.5).abs() < 1e-6);
-    params[5] = 1.0;
-    params[4] = 1.0;
+    params[Lfo::AMOUNT] = 1.0;
+    params[Lfo::OFFSET] = 1.0;
     assert_eq!(lfo_preview(&params, 0.25), 1.0);
     assert!((lfo_preview(&params, 0.75) - 0.5).abs() < 1e-6);
-    params[4] = 0.0;
-    params[5] = 0.0;
+    params[Lfo::AMOUNT] = 0.0;
+    params[Lfo::OFFSET] = 0.0;
     assert_eq!(lfo_preview(&params, 0.25), 0.5);
 }
