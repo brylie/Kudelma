@@ -209,7 +209,7 @@ fn count(value: f32) -> u32 {
 /// (p2-modules.md, Euclidean rhythm, Length).
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Fall {
-    /// It holds to the end of the step: a length of 100%, or a Clock mode hit
+    /// It holds to the end of the step: a length that reads 100%, or a Clock mode hit
     /// with no measurement yet.
     AtStepEnd,
     /// It falls once the phase is this far from `entry`, both in steps.
@@ -283,7 +283,9 @@ impl Euclid {
 impl Euclid {
     /// How a hit that starts on this frame falls, with `length` of a step.
     fn fall_for(&self, clocked: bool, phase: f32, steps: u32, length: f32) -> Fall {
-        if length >= 1.0 {
+        // Every value the knob reads as 100% holds the step, so the panel and
+        // the help text agree with what plays.
+        if loom_core::percent_points(length) >= 100.0 {
             Fall::AtStepEnd
         } else if clocked {
             self.clock_interval.map_or(Fall::AtStepEnd, |frames| Fall::Clock {
@@ -340,8 +342,10 @@ impl Module for Euclid {
             // Every clock is measured, in every mode, and a reset keeps the
             // measurement, so a reset on each bar does not lose it.
             if clock_rose {
+                // `since` counts the frames after the last clock, so the
+                // time from clock to clock is one more.
                 if let Some(since) = self.since_clock {
-                    self.clock_interval = Some(since);
+                    self.clock_interval = Some(since.saturating_add(1));
                 }
                 self.since_clock = Some(0);
             } else if let Some(since) = self.since_clock.as_mut() {

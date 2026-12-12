@@ -586,3 +586,69 @@ fn a_change_of_length_waits_for_the_next_hit() {
     high.extend(128..192);
     assert_eq!(Outputs::high(&gate), high);
 }
+
+/// The time between clocks counts both ends' frames: with a clock every 10
+/// frames, 55% of a step is 5.5 frames, so the gate is high for 6.
+#[test]
+fn the_clock_time_is_the_whole_spacing() {
+    let mut m = module(&[
+        (Euclid::SOURCE, 1.0),
+        (Euclid::STEPS, 4.0),
+        (Euclid::HITS, 4.0),
+        (Euclid::LENGTH, 0.55),
+    ]);
+    let out = process_unpatched(m.as_mut(), &[0.0; 40], &clock_pulses(40, 0), &[0.0; 40]);
+    // The first step has no measurement and holds; the rest are 6 frames.
+    let mut high: Vec<usize> = (0..10).collect();
+    for start in [10, 20, 30] {
+        high.extend(start..start + 6);
+    }
+    assert_eq!(Outputs::high(&out.gate), high);
+}
+
+/// Every length the knob reads as 100% joins adjacent hits, as 100% does.
+#[test]
+fn a_length_that_reads_100_percent_joins_adjacent_hits() {
+    let silent = vec![0.0; 400];
+    let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.996)]);
+    let out = process_cabled(m.as_mut(), &ramp(400, 1.0), &silent, &silent);
+    assert_eq!(rises(&out.gate), [0]);
+    assert_eq!(Outputs::high(&out.gate).len(), 400);
+}
+
+/// A reset and a clock on one frame play step 0 with the time measured
+/// before the reset.
+#[test]
+fn a_reset_and_a_clock_together_keep_the_clock_time() {
+    let mut m = module(&[
+        (Euclid::SOURCE, 1.0),
+        (Euclid::STEPS, 4.0),
+        (Euclid::HITS, 4.0),
+        (Euclid::LENGTH, 0.5),
+    ]);
+    let mut reset = vec![0.0; 40];
+    reset[20] = 1.0;
+    let out = process_unpatched(m.as_mut(), &[0.0; 40], &clock_pulses(40, 0), &reset);
+    assert_eq!(Outputs::high(&out.trigger), [0, 10, 20, 30]);
+    // Step 0 again at 20, with the 10-frame time kept: 5 frames high.
+    let mut high: Vec<usize> = (0..10).collect();
+    for start in [10, 20, 30] {
+        high.extend(start..start + 5);
+    }
+    assert_eq!(Outputs::high(&out.gate), high);
+}
+
+/// A bad phase in the middle of a gated step holds the step and the gate,
+/// and the fall comes once a good phase has moved far enough.
+#[test]
+fn a_bad_phase_holds_the_gate() {
+    let mut phase: Vec<f32> = (0..64).map(|i| i as f32 / 512.0).collect();
+    for value in &mut phase[10..40] {
+        *value = f32::NAN;
+    }
+    let silent = vec![0.0; 64];
+    let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.25)]);
+    let out = process_cabled(m.as_mut(), &phase, &silent, &silent);
+    // High through the bad frames; it falls at frame 40, 40/128 of a step in.
+    assert_eq!(Outputs::high(&out.gate), (0..40).collect::<Vec<_>>());
+}
