@@ -482,7 +482,10 @@ impl Module for Allpass {
             let (from, to, mix) = quality_tick(&mut self.fade, self.quality);
             out[i] = self
                 .buffer
-                .tick_between(loom_dsp::guard(input[i]), raw_samples, gain, from, to, mix);
+                // Held at +60 dB as it enters, as the other long-ringing filters
+                // are, so a huge peak rings down from a normal size (delay.md,
+                // rule 12).
+                .tick_between(crate::filter::guard_ringing(input[i]), raw_samples, gain, from, to, mix);
             last = Some(raw_samples);
         }
         if let Some(raw_samples) = last {

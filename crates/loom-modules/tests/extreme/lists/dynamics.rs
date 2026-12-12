@@ -7,12 +7,12 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     (
         "loom.fx.dynamics",
         "in",
-        "A huge input is a real 300 dB peak. Its release takes longer than the settling time.",
+        "A huge input is a real peak, read at the detector's +24 dB ceiling. Its release from there takes longer than the settling time.",
     ),
     (
         "loom.fx.dynamics",
         "sidechain",
-        "A huge key is a real 300 dB peak. Its release takes longer than the settling time.",
+        "A huge key is a real peak, read at the detector's +24 dB ceiling. Its release from there takes longer than the settling time.",
     ),
 ];
 

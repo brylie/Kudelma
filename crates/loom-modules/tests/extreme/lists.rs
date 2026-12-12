@@ -22,7 +22,6 @@ mod phase;
 mod phys;
 mod pitch;
 mod rand;
-mod time;
 mod voice;
 
 /// The entries of [`EXCEPTIONS`]'s sets.
@@ -44,7 +43,6 @@ const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
     phase::EXCEPTIONS,
     phys::EXCEPTIONS,
     rand::EXCEPTIONS,
-    time::EXCEPTIONS,
     voice::EXCEPTIONS,
     // keep-sorted end
 ];
@@ -107,7 +105,6 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,
     rand::ALL_INPUT_EXCEPTIONS,
-    time::ALL_INPUT_EXCEPTIONS,
     // keep-sorted end
 ];
 

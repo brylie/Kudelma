@@ -202,7 +202,7 @@ const STATE_MACHINE_MOVES: &str = "A huge event is a real rising edge, after the
 /// Why Dynamics still turns down after a huge peak, in its modes that do so.
 const FOLLOWER_RELEASE: &str = "A huge input is a real peak, held at +24 dB. The level falls from it at the release, 0.15 s by default, which takes longer than the settling time.";
 const FUNCTION_SLEW: &str = "A huge input is a real target. While nothing runs the output slews toward it at 1 per fall time, 0.2 s by default, so it climbs during the hold and comes back down more slowly than the settling time.";
-const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
+const DYNAMICS_RELEASE: &str = "A huge input is a real peak, read at the detector's +24 dB ceiling. Its release from there takes longer than the settling time.";
 
 /// True if [`ALL_INPUT_EXCEPTIONS`] excuses `run`.
 fn all_input_excused(run: &Run) -> bool {
