@@ -197,6 +197,10 @@ run = "typos"
 description = "Check that every keep-sorted block is sorted (scripts/keep-sorted.sh fix sorts them)"
 run = "sh scripts/keep-sorted.sh lint"
 
+[tasks.catalogue-summary]
+description = "Check that the module catalogue's summary is counted from its category files (scripts/catalogue-summary.sh fix writes it)"
+run = "sh scripts/catalogue-summary.sh check"
+
 [tasks.adr-status]
 description = "Check that every ADR has one allowed status, matching the index (no Proposed ADRs on main), and that agent instruction files cite no superseded ADR"
 # The second command tests the citation check itself on small example repositories.

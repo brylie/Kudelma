@@ -47,6 +47,9 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 
 ## Index
 
+The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and the ADR status check fails while it is out of date. Do not edit a row by hand, except to add the bracket after a title that says which part a later ADR replaced; the script keeps it. *Why:* two pull requests that each add an ADR then fix a conflict here by running the script again.
+
+<!-- adr-index start: written by scripts/adr-index.sh fix -->
 | ADR | Title | Status |
 |---|---|---|
 | [0000](0000-template.md) | Template | n/a |
@@ -127,4 +130,6 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names | Accepted |
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
+| [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
 | [0082](0082-chord-makes-one-chord.md) | Chord makes one chord; the key and the sequence live elsewhere | Accepted |
+<!-- adr-index end -->

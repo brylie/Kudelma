@@ -2,7 +2,7 @@
 //! stages on each clock, looped with a chance of change or fed from an input
 //! (docs/design/logic-and-gate-tools.md, Shift Register).
 
-use crate::rand::{seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
@@ -15,10 +15,6 @@ pub(crate) const STAGES: usize = 16;
 
 /// How many stages have an output and a bit in `stepped`.
 pub(crate) const OUTPUTS: usize = 8;
-
-/// The stream number of Shift Register's draws. Numbers 0 to 3 are Random's,
-/// Chance's, and Selector's, and 64 Voice spread's (`rand.rs`, stream list).
-const STREAM: u32 = 8;
 
 /// A gate input of Shift Register.
 const fn gate_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
@@ -174,6 +170,9 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Shift Register's streams: one lane, its draws.
+pub(crate) const SHIFT_REGISTER_STREAMS: Streams = Streams::of(&SHIFT_REGISTER, 1);
+
 /// State for `loom.logic.shift-register`. A stage holds a value; in Gates
 /// mode it is 1 or 0, and a value from Values mode reads as high from 0.5.
 #[derive(Clone)]
@@ -218,7 +217,7 @@ impl ShiftRegister {
             seed: 1,
             active: 1,
             channel: Some(0),
-            rng: stream(1, 0, STREAM),
+            rng: SHIFT_REGISTER_STREAMS.rng(1, 0, 0),
             clock: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             gate: GateReader::new(),
@@ -235,7 +234,7 @@ impl ShiftRegister {
         // longer a copy: it refills again for its own channel when it runs,
         // as a fresh module does.
         let channel = *self.channel.get_or_insert(0);
-        self.rng = stream(self.active, channel, STREAM);
+        self.rng = SHIFT_REGISTER_STREAMS.rng(self.active, channel, 0);
         for stage in &mut self.stages {
             let draw = self.rng.draw();
             *stage = if values { draw } else { gate_value(draw >= 0.5) };
@@ -311,7 +310,7 @@ impl Module for ShiftRegister {
             let copied = self.channel.is_none();
             self.channel = Some(channel);
             if copied {
-                self.rng = stream(self.active, channel, STREAM);
+                self.rng = SHIFT_REGISTER_STREAMS.rng(self.active, channel, 0);
             } else {
                 self.restart(mode.map_or(0, self.values, |v| v >= 0.5));
             }

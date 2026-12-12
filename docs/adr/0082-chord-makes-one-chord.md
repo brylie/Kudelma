@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Related requirements:** FR-LIB-13, FR-LIB-29, FR-VOICE-01, UC10
-- **Builds on:** [ADR-0017](0017-primitives-traits-and-abstractions.md) (small modules do one job each), [ADR-0072](0072-math-modules-are-single-purpose.md) (math modules are single-purpose), and ADR-0081 (a module does its job once), which is in review on its own branch
+- **Builds on:** [ADR-0017](0017-primitives-traits-and-abstractions.md) (small modules do one job each), [ADR-0072](0072-math-modules-are-single-purpose.md) (math modules are single-purpose), and [ADR-0081](0081-a-module-does-its-job-once.md) (a module does its job once)
 - **Related decisions:** [ADR-0033](0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch), [ADR-0038](0038-notes-travel-as-per-voice-signals.md) (notes travel as per-voice signals), [ADR-0043](0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0067](0067-music-theory-lives-in-loom-theory.md) (music theory lives in `loom-theory`)
 - **Evidence:** [Chord module: UX review and a proposal to make it one chord](../research/2026-12-12-chord-module-ux-review.md)
 - **Specification:** [Chord](../design/p2-modules.md#chord-mt-note-02), to be rewritten from this decision

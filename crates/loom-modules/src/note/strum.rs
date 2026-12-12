@@ -8,7 +8,7 @@
 //! while the module runs.
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
-use crate::rand::{STRUM_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
@@ -91,6 +91,9 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
     data: &[],
     roles: &[],
 };
+
+/// Strum's streams: one lane, its Random direction.
+pub(crate) const STRUM_STREAMS: Streams = Streams::of(&STRUM, 1);
 
 /// The order of one chord, from the `direction` choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,7 +202,7 @@ impl Strum {
             reader: NoteReader::new(Self::DEFAULTS),
             writer: NoteWriter::default(),
             reset_in: EdgeDetector::new(),
-            rng: stream(seed, 0, STRUM_STREAM),
+            rng: STRUM_STREAMS.rng(seed, 0, 0),
             seed,
             active: seed,
             time: STRUM.params[Self::TIME].default,
@@ -224,7 +227,7 @@ impl Strum {
     /// Starts the Random stream from `seed`, and Alternate from Up.
     fn restart(&mut self, seed: u32) {
         self.active = seed;
-        self.rng = stream(seed, 0, STRUM_STREAM);
+        self.rng = STRUM_STREAMS.rng(seed, 0, 0);
         self.down_next = false;
     }
 

@@ -37,7 +37,7 @@ use loom_core::{
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
 
-mod coupled;
+pub(crate) mod coupled;
 mod from_clock;
 mod span;
 mod split;

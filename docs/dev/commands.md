@@ -30,6 +30,8 @@ LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::
 mise run reference-report              # list reference renders that are not bit-identical to this machine's render (rewrites nothing)
 mise run help-pages                    # regenerate the module help pages in docs/modules (loom modules --markdown)
 mise run all-modules-patch             # write examples/dev/all-modules.ron from the registry, one row per set
+sh scripts/adr-index.sh fix             # write the ADR index table in docs/adr/README.md from the ADR files
+sh scripts/catalogue-summary.sh fix     # write the module catalogue's summary from its category files
 LOOM_UPDATE_TOKENS=1 cargo test -p loom-style the_export_is_current   # write docs/design/style-tokens.json, the token export
 LOOM_UPDATE_MATCH=1 cargo test -p loom-dsp match_table   # write the shapers' match rows in crates/loom-dsp/src/shaper/match_table/rows.rs
 LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests   # write the gallery's references in crates/loom-app/gallery

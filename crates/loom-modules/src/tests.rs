@@ -5,6 +5,7 @@ use lists::{
 
 mod mappings;
 mod panels;
+mod streams;
 
 /// Every built-in module follows the text rules (port-and-parameter-text.md,
 /// Module names and summaries; #458): Title Case names, summaries of at

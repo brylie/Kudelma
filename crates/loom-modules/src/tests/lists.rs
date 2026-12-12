@@ -173,3 +173,22 @@ const NUMBERS_OF_DB_PARTS: &[&[(&str, &str)]] = &[
     level::NUMBERS_OF_DB,
     // keep-sorted end
 ];
+
+/// Every module that draws seeded random numbers, by its streams
+/// ([`crate::rand::Streams`]). A module that declares streams adds them to
+/// its set's part, so the check that no two streams start alike covers it.
+pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_PARTS) }>(STREAMS_PARTS);
+
+/// The sets' parts of [`STREAMS`], one line each.
+const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
+    // keep-sorted start
+    logic::STREAMS,
+    note::STREAMS,
+    osc::STREAMS,
+    phase::STREAMS,
+    phys::STREAMS,
+    rand::STREAMS,
+    route::STREAMS,
+    voice::STREAMS,
+    // keep-sorted end
+];
