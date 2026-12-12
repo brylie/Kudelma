@@ -9,7 +9,7 @@ Modules that change notes on their way to a synth, and modules a player plays or
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).
 - **Prior art:** none needed. Transposing by scale steps and random humanising are common ideas in music software; the rules and names here are our own.
 - **Issues:** [#997](https://github.com/brylie/LoomDSP/issues/997) (note effects), [#1003](https://github.com/brylie/LoomDSP/issues/1003) (players and monitors).
-- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`, `hold.rs`, `strum.rs`, `arpeggiator.rs`, `repeat.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, `note_variation.rs`, `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`, with reference renders in `tests/reference.rs`.
+- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`, `hold.rs`, `strum.rs`, `arpeggiator.rs`, `repeat.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, `note_variation.rs`, `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`, with reference renders in `tests/reference/`.
 
 ## Goal
 

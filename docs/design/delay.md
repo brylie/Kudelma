@@ -9,7 +9,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Background:** [Delays and interpolation](../learn/delays-and-interpolation.md): how a circular buffer works, why linear interpolation loses high frequencies, why the all-pass needs at least two samples of delay, and how to tune a delay loop.
 - **Prior art:** hardware and modular delay lines with a voltage-controlled time input, and the all-pass for reverberation of Schroeder and Logan (1961) and Schroeder (1962). Described in our own words and names.
 - **Issues:** [#40](https://github.com/brylie/LoomDSP/issues/40)
-- **Code:** `crates/loom-dsp/src/delay.rs`, `crates/loom-modules/src/time.rs`, `crates/loom-modules/tests/reference.rs`, `crates/loom-modules/tests/no_alloc.rs`, `crates/loom-modules/tests/engine.rs`.
+- **Code:** `crates/loom-dsp/src/delay.rs`, `crates/loom-modules/src/time.rs`, `crates/loom-modules/tests/reference/`, `crates/loom-modules/tests/no_alloc.rs`, `crates/loom-modules/tests/engine.rs`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -175,7 +175,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 - [x] Given a steady-state sine wave at several frequencies into `loom.filter.all-pass` with an integer sample delay and `gain = 0.6`, after settling for several hundred echo periods, the output RMS matches the input RMS within `1e-4` relative error. (unit test)
 - [x] Given fractional delays ($t \in (0, 1)$) and audio-rate `time` and `gain` modulation (multi-tone, noise, square-wave sweeps, and wireless assignments) at extreme feedback gains (`±0.95`), both modules remain finite, bounded, and block-size invariant, and the all-pass tail decays after the input stops. (unit and engine tests)
 - [x] Calling `reset()` on either module clears all buffered echoes to `0.0` and settles its parameter smoothers. (unit test)
-- [x] Both modules have reference tests in `crates/loom-modules/tests/reference.rs` with audio-rate `time` modulation ($\pm 2\text{ ms}$) that pass block-size invariance across block sizes 1, 77, and 512. (test)
+- [x] Both modules have reference tests in `crates/loom-modules/tests/reference/` with audio-rate `time` modulation ($\pm 2\text{ ms}$) that pass block-size invariance across block sizes 1, 77, and 512. (test)
 - [x] `crates/loom-modules/tests/no_alloc.rs` runs both modules while their `time` and `gain` parameters and `time` input change during playback, with zero allocations on the audio thread. (test)
 - [x] Given `loom.fx.delay-line` patched in a cable feedback loop without `loom.route.one-sample-delay`, the compiler reports 1 inserted delay, the echo period is `delay_samples + 1`, and the output is bit-identical at host buffer sizes 1, 32, 77, and 1024. (engine test)
 - [x] Both modules declare `in: PerChannel`, `time: Downmix`, and `out: PerChannel`, and independent left and right delay and all-pass paths through the engine process each channel without crosstalk. (engine test)
