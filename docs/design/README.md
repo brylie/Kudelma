@@ -64,7 +64,7 @@ A spec describes the design as it is now, so a reader who never saw how it was b
 
 ## Index
 
-One row per specification, sorted by name. A new one goes in its place in the order, so two pull requests that each add a spec change different lines (CONTRIBUTING.md, Lists Git can merge).
+One row per specification, sorted by the whole row with case ignored, which is by name except where one name starts another: "Delay line and all-pass" comes before "Delay", because the space sorts before the "]" that ends the shorter name. A new one goes in its place in the order, so two pull requests that each add a spec change different lines (CONTRIBUTING.md, Lists Git can merge).
 
 <!-- keep-sorted start skip_lines=2 case=no -->
 | Specification | Decision | Status |

@@ -30,7 +30,7 @@ cat "$dir"/*.md | awk -F'|' '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     /^\| MT-/ {
         phase = trim($6); req = trim($7); status = trim($8)
-        if (match(phase, /M[0-9]+/)) phase = substr(phase, RSTART, RLENGTH)
+        if (match(phase, /M[0-9]+([.][0-9]+)?/)) phase = substr(phase, RSTART, RLENGTH)
         types[phase]++; total++
         if (req == "New") { fresh[phase]++; new_total++ }
         if (status ~ /^Idea/) ideas++

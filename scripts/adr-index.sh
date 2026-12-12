@@ -38,10 +38,14 @@ trap 'rm -f "$table" "$table.new"' EXIT
         fi
         title=$(sed -n '1s/^# ADR-[0-9]*: //p' "$file")
         status=$(sed -n 's/^- \*\*Status:\*\*[[:space:]]*//p' "$file" | sed 's/[[:space:]]*$//')
-        # Keep a hand-written bracket from the current row.
+        # Keep a hand-written bracket from the current row, found by the
+        # ADR's number, so it stays when the heading is corrected. It is the
+        # last bracket of the old title and names a later ADR.
         old=$(grep "^| \[$number\](" "$index" | awk -F' [|] ' '{ print $2 }' || true)
-        case $old in
-            "$title ("*) title=$old ;;
+        note=$(printf '%s\n' "$old" | sed -n 's/.*\( ([^()]*ADR-[0-9][0-9][0-9][0-9][^()]*)\)$/\1/p')
+        case $title in
+            *"$note") ;;
+            *) title="$title$note" ;;
         esac
         echo "| [$number]($name) | $title | $status |"
     done
