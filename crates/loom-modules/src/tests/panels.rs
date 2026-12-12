@@ -106,6 +106,7 @@ fn panels_follow_the_spec() {
                 | ("loom.voice.assign", "voices" | "unison")
                 | ("loom.clock.transport", "tempo")
                 | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
+                | ("loom.seq.automaton", "steps" | "rule")
                 | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
                 | ("loom.mod.fractal-noise", "layers")

@@ -63,3 +63,38 @@ fn repeater_burst() {
     assert!(harness.check_copy_state(3_000));
     harness.check(reference!("repeater_burst"));
 }
+
+/// Reference render for `loom.seq.automaton`, driven by a phase: rule 30 on
+/// 8 steps, half-length gates, over six rows, so each new row lands on the
+/// same sample at every block size.
+#[test]
+fn automaton_phase() {
+    let harness = Harness::new(&gate::AUTOMATON)
+        .seconds(0.3)
+        .param("steps", 8.0)
+        .param("rule", 30.0)
+        .param("length", 0.5)
+        .input("phase", Signal::phase(20.0));
+    harness.check_reset();
+    assert!(harness.check_copy_state(5_000));
+    harness.check(reference!("automaton_phase"));
+}
+
+/// Reference render for `loom.seq.automaton` in Clock mode from a random
+/// start row: rule 110 on 12 steps, a clock every 240 frames, and a reset in
+/// the fourth row.
+#[test]
+fn automaton_clock_random() {
+    let harness = Harness::new(&gate::AUTOMATON)
+        .seconds(0.3)
+        .param("source", 1.0)
+        .param("steps", 12.0)
+        .param("rule", 110.0)
+        .param("start", 1.0)
+        .param("seed", 7.0)
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 240 < 120)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 9_000)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(3_000));
+    harness.check(reference!("automaton_clock_random"));
+}

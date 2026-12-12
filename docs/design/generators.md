@@ -1,0 +1,82 @@
+# Generators Specification
+
+Modules that make melodies and rhythms from a rule and a seed, so a living patch has material that varies but sounds the same each time it loads.
+
+- **Kind:** living specification.
+- **Status:** Each section gives its own status.
+- **Decision behind it:** none of its own. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (a patched phase cable always wins), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), and [ADR-0081](../adr/0081-a-module-does-its-job-once.md) (a module does its job once).
+- **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
+- **Background:** [Cellular automata](../learn/cellular-automata.md) (to be written with the module), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
+- **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
+- **Code:** `loom_dsp::automaton`; `loom.seq.automaton` in `loom-modules/src/gate/automaton.rs`, with the gate length in `gate/hit_length.rs`.
+
+## Goal
+
+> I want a rhythm that keeps changing every bar, never quite the same, but the same every time I open the patch. I want to pick how wild it is with one number.
+
+Each generator is one primitive with one job. Where a familiar device is a few existing modules wired together, it ships as a built-in sub-patch instead (ADR-0081, rule 6).
+
+## Rules for all modules here
+
+1. **Edges and seeds follow the rules for P2 modules** ([p2 modules](p2-modules.md#rules-for-all-modules-here), rules 1 to 3). A seeded module takes `seed`, declares its streams with `rand::Streams`, and restarts its stream on `reset`.
+2. **No parameter is smoothed.** Each is read at an event, as the module's section says, so a turned knob changes the next event and never cuts one in half.
+3. **Every module gives the same output at every block size,** after a reset, and after a state copy (live patching, ADR-0022).
+
+## Automaton (MT-SEQ-09)
+
+**Status:** Implemented. Agreed with the navigator on the plan for [#998](https://github.com/brylie/LoomDSP/issues/998) (2026-12-12). Brylie reads it before it is pushed: the default rule and the rule for a row that dies out are open to change.
+
+`loom.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
+
+The module is in the gate set in the code, beside Euclidean rhythm, whose step follower and gate length it shares.
+
+Theory: an elementary cellular automaton (S. Wolfram, "Statistical Mechanics of Cellular Automata", *Reviews of Modern Physics* 55, 1983, pages 601 to 644). Each cell is live or dead. A cell's next state depends on itself and its two neighbours. The eight cases are numbered 0 to 7 by reading (left, centre, right) as a binary number, live as 1. The rule is a whole number from 0 to 255, and bit k of the rule is the next state in case k. So rule 30 is 00011110 in binary: cases 1, 2, 3, and 4 give a live cell.
+
+| | |
+|---|---|
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
+| Outputs | `trigger`, `gate`, `grown` (trigger) |
+| Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 16. `rule` ("Rule"): whole number 0 to 255, default 30. `start` ("Start"): One cell (default) or Random. `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 1. `seed` ("Seed"): in the inspector only. |
+| Displays | `row`: steps 1 to 16 of the newest row as a readout, up to `steps`, in groups of four, 1 for a live cell and 0 for a dead one, step 1 first: "1000 0000 0000 0000" is one live cell on step 1. Steps 17 to 32 are not shown. `step`: the step it is on, counted from 1, and 0 before the first, for the face to come. |
+| Panel | Select lists for `source` and `start`, numbers for `steps` and `rule`, a knob for `length`, and the `row` readout. No face yet: it takes the step grid or the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)), which shows each step. |
+
+- **Reading the row.** The module steps through the newest row exactly as [Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02) steps through its pattern: by `phase` or by `clock`, by `source`, with its rules for the first frame, a jump, a stopped transport, a patched phase cable, and the wait before step 1 in Clock mode. A live cell is a hit. *Why the same rules:* a player who knows one gate sequencer knows the other, and both land on the beat in the same way.
+- **Outputs.** `trigger` is high for one sample on entering a live cell. `gate` rises on entering a live cell and falls after `length` of the step, or on leaving the step, by the Euclidean rhythm's length rule. `grown` is high for one sample on the frame a new row grows.
+- **Growing.** A new row grows each time the playhead wraps, from the last step to the first or, when the phase runs backward, from the first to the last. With nothing patched, that is one row per bar. A phase wraps when it moves by more than half a cycle in one frame, as everywhere ([phase and cycles](../learn/phase-and-cycles.md)), so a patched phase that jumps that far also grows a row. A transport jump or stop clears the step, as on Euclidean rhythm, and the entry after it grows nothing. The new row is grown from the old one over `steps` cells, which close into a ring: the left neighbour of step 1 is step `steps`, and the right neighbour of step `steps` is step 1. On the frame of a wrap, the row grows first, `grown` fires, and then the step entered on that frame is read from the new row. *Why grow first:* a new row's step 1 then plays on its own downbeat. *Why a ring:* the row loops in time, so its two ends are neighbours. *Why on the wrap:* each pass round the loop plays one whole row, and a change never lands in the middle of one.
+- **The first row played is the start row.** Entering step 1 at the start, after a reset, or after the Clock mode wait is not a wrap, so nothing grows.
+- **`rule` and `steps` are read when a row grows.** When `steps` is longer than the row, the new cells at the end start dead, and then the rule runs over the longer ring. When it is shorter, the row is cut from the right, and then the rule runs over the shorter ring. A playhead past a lowered `steps` wraps at its next step, as on Euclidean rhythm, and that wrap grows a row. Until the next growth, the steps read follow `steps` and the row as it is: a step past the end of the row is dead.
+- **The start row.**
+  - One cell: step 1 is live and the others are dead. *Why step 1:* a single cell then plays on the downbeat, and rules that spread from one cell spread from there.
+  - Random: each cell is live with even odds, from the module's stream.
+- **A row that dies out.** When a row grows with no live cell, it is replaced by the start row, and `grown` still fires. *Why:* under every even rule, case 0 gives a dead cell, so a row with no live cell stays that way, and many of those rules (rule 0, rule 8, rule 32) reach it within a few rows. That would leave the module silent until a reset, as an all-low loop would on Shift Register. A rule that empties every row, such as rule 0, plays the start row, then grows an empty row that is replaced by the start row again: the start row plays every time round. A rule that empties every second row, such as one that turns the start row's single cell into an empty row, gives the start row and that row in turn. This departs from the theory, and the help page says so: a rule that empties the row starts again from the start row.
+- **`reset`** returns the module to the start row in every mode, also while a phase cable drives it, and draws the random start row again from the seed (rule 1). In Clock mode it also returns to the wait before step 1, so the next clock plays step 1 of the start row and grows nothing. A `reset` and a `clock` on one frame act in that order. A reset on the frame of a wrap grows nothing, so the start row plays the whole way round. *Why:* a phrase clock made from the bar lands on the bar's wrap, and the start row must not be grown away on the frame it comes back.
+- **A changed `seed`,** while `start` is Random, gives a new start row and restarts the stream on the frame it changes, as a reset does, but keeps the playhead. With One cell, a new seed changes nothing.
+- **A changed `start`** takes effect at the next reset, or when a row dies out. *Why:* a turned list should not throw away a row that is playing.
+- **Each voice and each side has its own row and stream** ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27).
+- **A state copy keeps the row, the step, and the gate.** Only the stream starts again from the seed, for the copy's own voice and side, as on Shift Register.
+- **No latency.** The outputs change on the frame the step does.
+- **The algorithm lives in `loom-dsp`** (`loom_dsp::automaton`), as a function from a row and a rule to the next row. A row is a bit mask of up to 32 cells, so a growth is shifts and a table lookup and allocates nothing. It is tested against the theory ([dsp algorithms](dsp-algorithms.md)).
+- [Cellular automata](../learn/cellular-automata.md) explains the rule number, the four kinds of behaviour Wolfram describes, and a few rules to try: 30 and 45 never settle, 90 grows a nested triangle, 110 grows moving structures, 184 moves its live cells along like traffic, and 204 copies the row unchanged.
+
+Acceptance criteria:
+
+- [x] The step function matches the theory, on a ring wide enough that nothing wraps round in the rows tested: rule 90 from one cell gives Pascal's triangle mod 2, rule 30's centre column from one cell starts 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1 (OEIS A051023), rule 184 keeps the number of live cells, rule 204 keeps the row, and rule 0 kills it (test, in `loom-dsp`).
+- [x] On a 16-cell ring, rule 90 from one cell matches a row worked by hand after the pattern has wrapped round the ring (test).
+- [x] Each of the 256 rules, applied to each of the eight three-cell rings with one cell set by case, gives the bit of the rule for that case (test).
+- [x] With nothing patched, one row plays per bar, a new row grows on each bar wrap with `grown`, and the first bar plays the start row (test).
+- [x] On the frame of a wrap, `grown` fires and the trigger for step 1 is read from the new row (test).
+- [x] In Clock mode, the first clock enters step 1 of the start row, and the clock that wraps grows the next row and plays its step 1 (test).
+- [x] A phase running backward grows a row on each wrap (test).
+- [x] A row that dies out is replaced by the start row at that growth: with rule 0, the start row plays at each of three growths (test).
+- [x] `rule` and `steps` change the next row, never the one playing (test).
+- [x] A longer `steps` adds dead cells before the rule runs, and a shorter one cuts the row from the right (one test each).
+- [x] Reset returns to the start row and the wait; a reset and a clock on one frame enter step 1 of the start row (test).
+- [x] Random start with the same seed gives the same rows on every load, and each voice and side draws its own row (test).
+- [x] A state copy keeps the row and the step (test).
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+
+## Out of scope
+
+- A grid of cells in two dimensions: MT-FIELD-05 Grid automaton.
+- Rules over more than two neighbours, or with more than two states.
+- Rewriting systems (L-systems): MT-SEQ-11 Rewriting.

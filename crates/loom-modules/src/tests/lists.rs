@@ -40,6 +40,7 @@ pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &join::<_, { count(INSPECTOR_
 const INSPECTOR_ONLY_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     display::INSPECTOR_ONLY,
+    gate::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
     note::INSPECTOR_ONLY,
@@ -182,6 +183,7 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 /// The sets' parts of [`STREAMS`], one line each.
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
+    gate::STREAMS,
     logic::STREAMS,
     note::STREAMS,
     osc::STREAMS,
