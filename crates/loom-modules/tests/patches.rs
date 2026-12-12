@@ -291,7 +291,6 @@ const UNIT: Span = (0.0, 1.0);
 const SCALE_RANGES: &[ScaleRow] = &[
     ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
     ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
-    ("examples/dev/all-modules.ron", &[13], ONE, ONE),
     ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
@@ -326,8 +325,8 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
 ];
 
-/// Every Scale in the example patches, the dev patches, and the app's
-/// library loads on the range [`SCALE_RANGES`] gives it, read from the
+/// Every Scale in the example patches, the dev patches but the generated
+/// `all-modules.ron`, and the app's library loads on the range [`SCALE_RANGES`] gives it, read from the
 /// controller after loading, and loading says nothing about a range. Every
 /// Scale found must be in the table, so a new one gets a row. So no Scale
 /// that replaced a Multiply or an Add (ADR-0072) opens on another range
@@ -338,7 +337,10 @@ fn every_example_scale_loads_on_its_intended_range() {
     let dev = std::fs::read_dir(root.join("examples/dev"))
         .expect("examples/dev")
         .map(|entry| entry.expect("a folder entry").path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"));
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        // The registry writes the all-modules patch with every module at its
+        // defaults, and its ids move as modules are added, so it has no rows.
+        .filter(|path| !path.ends_with("all-modules.ron"));
     let library = root.join("crates/loom-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();

@@ -100,7 +100,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - [x] The inspector marks a hidden parameter "Not used in" its current choice, and Tab skips hidden controls (tests).
 - [x] No built-in tile is more than one grid unit wider than its widest row needs (test over the registry).
 - [x] Audio In's pairs read "1-2", "3-4", "5-6", "7-8"; Mixer labels its strips once; Button shows its label on the button; Level Meter's meter caption is not a port name; Scope's zero line is visible at 100% zoom.
-- [x] `examples/dev/all-modules.ron` holds every built-in module on a grid, and a test renders it.
+- [x] `examples/dev/all-modules.ron` holds every built-in module on a grid, one row per module family, and a test renders it. `mise run all-modules-patch` writes it from the registry, and `all_modules_patch_is_current` in `crates/loom-app/src/all_modules_tests.rs` fails while it is out of date.
 
 ## The panel editor
 

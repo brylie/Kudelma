@@ -1,0 +1,131 @@
+//! `examples/dev/all-modules.ron` is written from the registry, never by
+//! hand (CONTRIBUTING.md, Lists Git can merge). It holds every built-in
+//! module the browser offers, once, family by family in
+//! [`loom_modules::FAMILIES`] order, with no tile over another, so panel
+//! layouts can be checked side by side (panels.md, Panel layout).
+//!
+//! The check fails while the file is out of date. Write it again with
+//! `mise run all-modules-patch`, which runs this check with
+//! `LOOM_UPDATE_ALL_MODULES=1`. A merge conflict in the file is fixed the
+//! same way.
+
+use loom_canvas::GRID;
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+/// Set to 1 to write the patch on purpose.
+const UPDATE: &str = "LOOM_UPDATE_ALL_MODULES";
+
+/// The patch, from the crate's folder.
+const PATH: &str = "../../examples/dev/all-modules.ron";
+
+/// The room between two tiles, in grid units.
+const GAP: f32 = 4.0;
+
+/// A row wraps before it gets wider than this, in pixels.
+const ROW_WIDTH: f32 = 2400.0;
+
+/// The browsable built-in modules, family by family.
+fn modules() -> Vec<&'static loom_core::ModuleDescriptor> {
+    loom_modules::FAMILIES
+        .iter()
+        .flat_map(|family| family.modules.iter().copied())
+        .filter(|d| !loom_modules::INTERNAL.iter().any(|i| std::ptr::eq(*i, *d)))
+        .collect()
+}
+
+/// The patch text, with each module at its position (id 1 first).
+fn patch_text(positions: &[(f32, f32)]) -> String {
+    let mut text = String::from(
+        "// Every built-in module on a grid, with no cables, to check panel layouts\n\
+         // side by side (panels.md, Panel layout). Written by `mise run\n\
+         // all-modules-patch` from the registry, one row per module family: do not\n\
+         // edit it by hand. Render it with:\n\
+         //   cargo run --release -p loom-app -- examples/dev/all-modules.ron --screenshot /tmp/all.png\n\
+         Patch(\n    version: 1,\n    metadata: Metadata(name: \"All modules\"),\n    modules: [\n",
+    );
+    for (i, (d, (x, y))) in modules().iter().zip(positions).enumerate() {
+        writeln!(
+            text,
+            "        PatchModule(id: {}, kind: \"{}@{}\", position: Some(({x:.1}, {y:.1}))),",
+            i + 1,
+            d.id,
+            d.version
+        )
+        .unwrap();
+    }
+    text.push_str("    ],\n)\n");
+    text
+}
+
+/// Each module's tile size, read from the app with every tile at 0, 0.
+fn tile_sizes() -> BTreeMap<u32, (f32, f32)> {
+    let dir = loom_test::TempDir::new("all-modules");
+    let path = dir.path().join("all-modules.ron");
+    std::fs::write(&path, patch_text(&vec![(0.0, 0.0); modules().len()])).unwrap();
+    let app = crate::App::new(crate::Args {
+        patch: Some(path),
+        ..crate::tests::app_args()
+    });
+    app.session
+        .scene
+        .modules()
+        .iter()
+        .map(|m| {
+            let b = m.bounds();
+            (m.id, (b.width, b.height))
+        })
+        .collect()
+}
+
+/// `n` pixels rounded up to a whole number of grid units.
+fn on_grid(n: f32) -> f32 {
+    (n / GRID).ceil() * GRID
+}
+
+/// The patch as the registry writes it: each family starts a row, and a
+/// row wraps before [`ROW_WIDTH`].
+fn all_modules_patch() -> String {
+    let sizes = tile_sizes();
+    let mut positions = Vec::new();
+    let (mut x, mut y, mut row_height) = (0.0_f32, 0.0_f32, 0.0_f32);
+    let mut id = 1;
+    for family in loom_modules::FAMILIES {
+        // Each family starts a row of its own.
+        if id > 1 {
+            (x, y, row_height) = (0.0, y + row_height + GAP * GRID, 0.0);
+        }
+        let shown = family
+            .modules
+            .iter()
+            .filter(|d| !loom_modules::INTERNAL.iter().any(|i| std::ptr::eq(*i, **d)));
+        for _ in shown {
+            let (w, h) = sizes[&id];
+            let (w, h) = (on_grid(w), on_grid(h));
+            if x > 0.0 && x + w > ROW_WIDTH {
+                (x, y, row_height) = (0.0, y + row_height + GAP * GRID, 0.0);
+            }
+            positions.push((x, y));
+            x += w + GAP * GRID;
+            row_height = row_height.max(h);
+            id += 1;
+        }
+    }
+    patch_text(&positions)
+}
+
+/// The committed patch is the one the registry writes.
+#[test]
+fn all_modules_patch_is_current() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(PATH);
+    let made = all_modules_patch();
+    if std::env::var(UPDATE).is_ok_and(|v| v == "1") {
+        std::fs::write(&path, &made).unwrap();
+        return;
+    }
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        committed.replace("\r\n", "\n") == made,
+        "examples/dev/all-modules.ron is out of date: run `mise run all-modules-patch`"
+    );
+}
