@@ -38,17 +38,21 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Mute (MT-ROUTE-03)
 
-`loom.route.mute`: silences a signal on a button, or on a gate while one is connected, with a short fade so it never clicks.
+`loom.route.mute`: silences a signal on a button, or on a gate while one is connected, with a fade out and a fade in so it never clicks.
 
 | | |
 |---|---|
 | Inputs | `in` (audio, default 0). `gate` (gate, downmixed), labelled "Mute gate": a switched input. While a cable is in it, high mutes and low plays |
 | Output | `out` |
-| Parameters | `mute`: Off (default), On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping |
-| Panel | A toggle for `mute`, captioned "Mute", on the knob's row and level with its caption, as on Audio In. A knob for `fade` |
+| Parameters | `mute`: Off (default), On. `fade_out` ("Fade out") and `fade_in` ("Fade in"): each 0 to 30 s, default 0.005 s, on the time mapping |
+| Panel | A toggle for `mute`, captioned "Mute", on the knobs' row and level with their captions, as on Audio In. Knobs for `fade_out` and `fade_in`, in that order |
 
 - **While a cable is in the gate, the gate decides; when it is pulled, `mute` decides.** High mutes and low plays, whatever the button says. The gate is a switched input ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 3), as Transport's `run` is: a gate jack on a switch decides over the switch while it is connected. A voice past the end of a narrower gate cable reads the default, so for that voice the gate counts as pulled and the button decides ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 1). When a cable goes in, the gate decides from its first frame. *Why:* every module reads "a gate jack on a switch" one way, so a player who knows Transport's Run knows Mute.
-- **The fade** is a linear ramp of the gain between 1 and 0 over `fade` seconds, and `out = in × gain`. A mute that ends before its fade does turns back from where the gain is; it never jumps. At `fade` 0 the change is instant. On its first frame, after it is added, loaded, or reset, the gain takes its target at once, so a Mute that starts muted, by its button or by a gate high from the start, is silent from the first frame ([live patching](live-patching.md), rule 7). *Why linear:* it never overshoots, and over a few milliseconds it is the usual way to remove a click. Selector and the Distributor use the same ramp, from one helper in code (`route/ramp.rs`).
+- **The fade** has a progress `p` from 0 (muted) to 1 (playing) that moves in a straight line: down over `fade_out` seconds while muted, and up over `fade_in` seconds while playing. The progress moves at one whole fade per fade time, using the linear ramp that Selector and the Distributor use (`route/ramp.rs`). *Why two times:* a performer often wants a quick cut and a slow swell back, or the other way round. *Why the time mapping:* its knob travel is logarithmic from 1 ms, so the few milliseconds that remove a click are as easy to set as a 30 s swell.
+- **The gain follows a sine law:** `gain = sin(p × π/2)`, and `out = in × gain`. This is the fade-in weight of the sine and cosine fade pair, used here on one signal ([Fink, Holters, and Zölzer, 2016](#sources)). *Why a sine:* it leaves silence with a slope, so a fade in is heard at once, and it meets full gain with no slope, so the end of a fade has no corner. It is not an equal-power law, which is a crossfade between two signals. A fade's middle is at `sin(π/4)`, about −3 dB.
+- **A fade that turns back** starts from the current progress, so the gain never jumps, and takes the time for the distance left, which depends on the way it goes. From progress `p`, a fade down takes `p × fade_out` seconds and a fade up takes `(1 − p) × fade_in` seconds.
+- **At a fade time of 0** the change is instant: the ramp takes the whole step in one frame, as Selector's and the Distributor's do. On audio it clicks. *Why allowed:* a hard cut is what a player wants when they chop a signal with a fast gate, and a floor would take that away. Both times default to 5 ms, so a new Mute never clicks.
+- **On its first frame**, after it is added, loaded, or reset, the progress takes its target at once, so a Mute that starts muted, by its button or by a gate high from the start, is silent from the first frame ([live patching](live-patching.md), rule 7).
 - **While the gain is exactly 0, the output is exactly 0,** so an infinite input does not leak as NaN.
 - **Face:** levels, which shows the mute state, when that archetype is built.
 
@@ -57,9 +61,13 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - [x] Distributor: every picking rule of Selector holds, through one shared picker, and Selector's reference renders are bit-identical after the picker moved out. Tests: `route::distributor_tests`; references `selector_step`, `selector_random`, `distributor_step`, `distributor_random`.
 - [x] Distributor: the outputs add up to the input during switches faster than the fade, and an output that is not chosen is exactly 0, even for an infinite input. Tests: `parts_always_sum_to_the_input_during_fast_switches`, `an_unchosen_output_is_exactly_zero_even_for_infinite_input`.
 - [x] Distributor: both sides of a stereo signal go to the same output (strict state-copy check). Tests: `a_stereo_distributor_sends_both_sides_to_the_same_output`, the seeded-sides list in the copy-state check.
-- [x] Mute: a connected gate decides over the toggle, and a pulled gate gives the toggle back; the fade is linear, turns back without a jump, and a muted output is exactly 0. Tests: `route::mute_tests`; reference `mute`.
+- [x] Mute: a connected gate decides over the toggle, and a pulled gate gives the toggle back; the fade out and the fade in each follow the sine law over their own times, a fade turns back without a jump and takes the time for the distance left, and a muted output is exactly 0. Tests: `mute_fades_out_and_in_along_the_sine_law`, `the_sine_law_meets_its_ends_exactly`, `a_turned_fade_takes_the_time_for_the_distance_left`, and the rest of `route::mute_tests`; reference `mute`.
 
 ## Out of scope
 
 - The Matrix (MT-ROUTE-04) and Send and receive (MT-ROUTE-05). Their sections come with their own pull requests.
 - Faces: each module names its archetype here, and the face is drawn with [#951](https://github.com/brylie/LoomDSP/issues/951).
+
+## Sources
+
+- M. Fink, M. Holters, and U. Zölzer, "Signal-Matched Power-Complementary Cross-Fading and Dry-Wet Mixing", *Proceedings of the 19th International Conference on Digital Audio Effects (DAFx-16)*, Brno, Czech Republic, 2016. The sine and cosine fade weights. Mute uses the sine weight alone, as a fade curve for one signal.

@@ -1,4 +1,4 @@
-use super::mute::{MUTE, Mute};
+use super::mute::{MUTE, Mute, sine_law};
 use loom_core::testing::run;
 use loom_core::{Module, ModuleConfig, ModuleRole};
 
@@ -27,35 +27,88 @@ fn process(m: &mut dyn Module, input: &[f32], gate: &[f32], patched: bool) -> Ve
     out
 }
 
-/// Turning the button on fades the gain down in a straight line over the
-/// fade time, and off fades it back (spec).
+/// Turning the button on fades the gain down over the fade out time, and
+/// off fades it back over the fade in time, each along the sine law: the
+/// progress moves in a straight line and the gain is `sin(progress × π/2)`
+/// (spec).
 #[test]
-fn mute_fades_linearly_over_fade() {
-    // 10 frames of fade.
-    let fade = 10.0 / RATE;
-    let mut m = mute(&[(Mute::FADE, fade)]);
+fn mute_fades_out_and_in_along_the_sine_law() {
+    // 10 frames of fade out and 20 of fade in.
+    let mut m = mute(&[(Mute::FADE_OUT, 10.0 / RATE), (Mute::FADE_IN, 20.0 / RATE)]);
     // Playing first, so the mute is a change and not the starting state.
     assert_eq!(process(m.as_mut(), &[1.0], &[0.0], false), [1.0]);
     m.set_param(Mute::MUTE, 1.0);
     let out = process(m.as_mut(), &[1.0; 12], &[0.0; 12], false);
     for (i, value) in out.iter().enumerate() {
-        let want = (1.0 - (i + 1) as f32 / 10.0).max(0.0);
+        let progress = (1.0 - (i + 1) as f32 / 10.0).max(0.0);
+        let want = sine_law(progress);
         assert!((value - want).abs() < 1e-5, "frame {i}: {value}, want {want}");
     }
+    // Float steps of 0.1 may leave a last sliver; the frame after is exact.
+    assert!(out[9] < 1e-5 && out[10] == 0.0, "silent once the fade out ends");
     m.set_param(Mute::MUTE, 0.0);
-    let out = process(m.as_mut(), &[1.0; 12], &[0.0; 12], false);
-    assert!((out[4] - 0.5).abs() < 1e-5);
-    assert_eq!(out[11], 1.0);
+    let out = process(m.as_mut(), &[1.0; 22], &[0.0; 22], false);
+    for (i, value) in out.iter().enumerate() {
+        let want = sine_law(((i + 1) as f32 / 20.0).min(1.0));
+        assert!((value - want).abs() < 1e-5, "frame {i}: {value}, want {want}");
+    }
+    assert!(
+        out[19] > 1.0 - 1e-5 && out[20] == 1.0,
+        "full gain once the fade in ends"
+    );
+}
+
+/// The sine law gives exactly 0 and 1 at its ends, the middle of a fade at
+/// `sin(π/4)`, and rises all the way (spec).
+#[test]
+fn the_sine_law_meets_its_ends_exactly() {
+    assert_eq!(sine_law(0.0), 0.0);
+    assert_eq!(sine_law(1.0), 1.0);
+    assert!((sine_law(0.5) - core::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
+    let mut last = 0.0;
+    for i in 1..=100 {
+        let gain = sine_law(i as f32 / 100.0);
+        assert!(gain > last, "rises at {i}");
+        last = gain;
+    }
+}
+
+/// A fade that turns back part way takes the time for the distance left,
+/// which depends on the way it goes: from progress `x`, down takes
+/// `x × fade_out` and up takes `(1 − x) × fade_in` (spec). Both turn at
+/// `x = 0.25`.
+#[test]
+fn a_turned_fade_takes_the_time_for_the_distance_left() {
+    // 40 frames of fade out, 80 of fade in.
+    let params = [(Mute::FADE_OUT, 40.0 / RATE), (Mute::FADE_IN, 80.0 / RATE)];
+
+    // Up to 0.25 from silence, then down: 0.25 × 40 = 10 frames.
+    let mut m = mute(&params);
+    assert_eq!(process(m.as_mut(), &[1.0], &[1.0], true), [0.0], "starts muted");
+    let out = process(m.as_mut(), &[1.0; 20], &[0.0; 20], true);
+    assert!((out[19] - sine_law(0.25)).abs() < 1e-5, "{out:?}");
+    let out = process(m.as_mut(), &[1.0; 11], &[1.0; 11], true);
+    assert!(out[8] > 1e-4, "{out:?}");
+    assert!(out[9] < 1e-5 && out[10] == 0.0, "down in 10 frames: {out:?}");
+
+    // Down to 0.25 from playing, then up: 0.75 × 80 = 60 frames.
+    let mut m = mute(&params);
+    assert_eq!(process(m.as_mut(), &[1.0], &[0.0], true), [1.0], "starts playing");
+    let out = process(m.as_mut(), &[1.0; 30], &[1.0; 30], true);
+    assert!((out[29] - sine_law(0.25)).abs() < 1e-5, "{out:?}");
+    let out = process(m.as_mut(), &[1.0; 61], &[0.0; 61], true);
+    assert!(out[58] < 0.9999, "{out:?}");
+    assert!(out[59] > 1.0 - 1e-5 && out[60] == 1.0, "up in 60 frames: {out:?}");
 }
 
 /// While a cable is in the gate, the gate decides over the button: high
 /// mutes and low plays, whatever the button says (spec; naming rule 16).
 #[test]
 fn a_connected_gate_decides_over_the_button() {
-    let mut m = mute(&[(Mute::FADE, 0.0)]);
+    let mut m = mute(&[(Mute::FADE_OUT, 0.0), (Mute::FADE_IN, 0.0)]);
     let out = process(m.as_mut(), &[1.0; 4], &[0.0, 1.0, 1.0, 0.0], true);
     assert_eq!(out, [1.0, 0.0, 0.0, 1.0]);
-    let mut m = mute(&[(Mute::FADE, 0.0), (Mute::MUTE, 1.0)]);
+    let mut m = mute(&[(Mute::FADE_OUT, 0.0), (Mute::FADE_IN, 0.0), (Mute::MUTE, 1.0)]);
     let out = process(m.as_mut(), &[1.0; 3], &[0.0, 1.0, 0.0], true);
     assert_eq!(out, [1.0, 0.0, 1.0], "a low gate plays with the button on");
 }
@@ -64,7 +117,7 @@ fn a_connected_gate_decides_over_the_button() {
 /// would mute is not read (spec; ADR-0043, switched input).
 #[test]
 fn a_pulled_gate_gives_the_button_back() {
-    let mut m = mute(&[(Mute::FADE, 0.0)]);
+    let mut m = mute(&[(Mute::FADE_OUT, 0.0), (Mute::FADE_IN, 0.0)]);
     let out = process(m.as_mut(), &[1.0; 3], &[1.0; 3], false);
     assert_eq!(out, [1.0; 3], "an unconnected gate is not read");
     m.set_param(Mute::MUTE, 1.0);
@@ -83,13 +136,15 @@ fn a_pulled_gate_gives_the_button_back() {
 /// with no jump (spec).
 #[test]
 fn a_mute_that_returns_turns_round_without_a_jump() {
-    let mut m = mute(&[(Mute::FADE, 10.0 / RATE)]);
+    let mut m = mute(&[(Mute::FADE_OUT, 10.0 / RATE), (Mute::FADE_IN, 10.0 / RATE)]);
     // Playing on the first frame, then muted for four frames, then not.
     let gate = [0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
     let out = process(m.as_mut(), &[1.0; 9], &gate, true);
     assert_eq!(out[0], 1.0);
+    // The steepest step of a 10-frame sine fade is sin(π/20), at the silent end.
+    let steepest = (core::f32::consts::PI / 20.0).sin();
     for pair in out.windows(2) {
-        assert!((pair[1] - pair[0]).abs() <= 0.1 + 1e-6, "{out:?}");
+        assert!((pair[1] - pair[0]).abs() <= steepest + 1e-6, "{out:?}");
     }
     assert!(out[4] < 1.0 && out[4] < out[8], "it turned back up from part way");
 }
@@ -97,7 +152,7 @@ fn a_mute_that_returns_turns_round_without_a_jump() {
 /// While muted, the output is exactly 0, even for an infinite input (spec).
 #[test]
 fn muted_output_is_exactly_zero_for_infinite_input() {
-    let mut m = mute(&[(Mute::FADE, 0.0), (Mute::MUTE, 1.0)]);
+    let mut m = mute(&[(Mute::FADE_OUT, 0.0), (Mute::FADE_IN, 0.0), (Mute::MUTE, 1.0)]);
     let out = process(m.as_mut(), &[f32::INFINITY, f32::NAN], &[0.0; 2], false);
     let bits: Vec<u32> = out.iter().map(|v| v.to_bits()).collect();
     assert_eq!(bits, [0, 0], "exactly +0.0, not NaN");

@@ -1,5 +1,5 @@
 //! `loom.route.mute` (MT-ROUTE-03): silences a signal on a button, or on a
-//! gate while one is connected, with a linear fade. Spec: `docs/design/routing.md`, Mute.
+//! gate while one is connected, with a sine-shaped fade. Spec: `docs/design/routing.md`, Mute.
 
 use super::ramp;
 use loom_core::signal::GateReader;
@@ -16,7 +16,7 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
     name: "Mute",
     category: "Route",
     family: loom_core::Family::LevelAndRouting,
-    description: "Silences a signal while its button is on, with a short fade so it never clicks. While a cable is in the gate, the gate decides instead.",
+    description: "Silences a signal while its button is on, with a fade out and a fade in so it never clicks. While a cable is in the gate, the gate decides instead.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -59,14 +59,26 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Off", "On"]),
-        // 0 means an instant change, so the time mapping keeps it on the knob
+        // 0 means an instant change, so the time mapping keeps it on the knob,
+        // and its logarithmic travel makes short times easy to set
         // (modulation.md, Parameter mapping).
         ParamSpec {
-            name: "fade",
-            label: "Fade",
-            description: "The time a mute takes to fade in or out, as a linear ramp. At 0 it is instant, which clicks on audio.",
+            name: "fade_out",
+            label: "Fade out",
+            description: "The time a mute takes to fade the signal out to silence. At 0 it is instant, which clicks on audio.",
             min: 0.0,
-            max: 1.0,
+            max: 30.0,
+            default: 0.005,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .time(),
+        ParamSpec {
+            name: "fade_in",
+            label: "Fade in",
+            description: "The time the signal takes to fade back in when the mute ends. At 0 it is instant, which clicks on audio.",
+            min: 0.0,
+            max: 30.0,
             default: 0.005,
             unit: "s",
             options: ParamOptions::DEFAULT,
@@ -75,23 +87,47 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Mute::new(config))),
     panel: Panel::new(
-        6,
+        9,
         3,
-        &[Widget::toggle(0, 0, "mute").beside_knobs(), Widget::knob(3, 0, "fade")],
+        &[
+            Widget::toggle(0, 0, "mute").beside_knobs(),
+            Widget::knob(3, 0, "fade_out"),
+            Widget::knob(6, 0, "fade_in"),
+        ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-/// State for `loom.route.mute`: the gain, which ramps between 1 and 0.
+/// The gain for a fade's `progress` from 0 to 1: `sin(progress × π/2)`, a
+/// quarter sine. It leaves silence with a slope, so a fade in is heard at
+/// once, and meets full gain with no slope, so the end of a fade has no
+/// corner. It is the fade-in weight of the sine and cosine fade pair, used
+/// here alone (M. Fink, M. Holters, and U. Zölzer, "Signal-Matched
+/// Power-Complementary Cross-Fading and Dry-Wet Mixing", DAFx-16, 2016).
+/// 0 and 1 map to exactly 0 and 1.
+#[inline]
+pub(super) fn sine_law(progress: f32) -> f32 {
+    if progress <= 0.0 {
+        0.0
+    } else if progress >= 1.0 {
+        1.0
+    } else {
+        (progress * core::f32::consts::FRAC_PI_2).sin()
+    }
+}
+
+/// State for `loom.route.mute`: the fade's progress, which ramps between 1
+/// and 0, and gives the gain through the sine law.
 #[derive(Clone)]
 pub(super) struct Mute {
     mute: bool,
-    fade: f32,
+    fade_out: f32,
+    fade_in: f32,
     /// 1 while the signal plays, 0 while it is muted, and between during a
-    /// fade.
-    gain: f32,
+    /// fade. It moves in a straight line; the gain is `sin(progress × π/2)`.
+    progress: f32,
     gate: GateReader,
     /// False until the first call, which sets the gain at once, so a Mute
     /// that starts muted, by its button or by a gate high from the start, is
@@ -102,7 +138,8 @@ pub(super) struct Mute {
 
 impl Mute {
     pub(super) const MUTE: usize = MUTE.param_index("mute").unwrap();
-    pub(super) const FADE: usize = MUTE.param_index("fade").unwrap();
+    pub(super) const FADE_OUT: usize = MUTE.param_index("fade_out").unwrap();
+    pub(super) const FADE_IN: usize = MUTE.param_index("fade_in").unwrap();
     const IN: usize = MUTE.input_index("in").unwrap();
     const GATE: usize = MUTE.input_index("gate").unwrap();
     const OUT: usize = MUTE.output_index("out").unwrap();
@@ -111,8 +148,9 @@ impl Mute {
     pub(super) fn new(config: &ModuleConfig) -> Self {
         Self {
             mute: false,
-            fade: 0.005,
-            gain: 1.0,
+            fade_out: 0.005,
+            fade_in: 0.005,
+            progress: 1.0,
             gate: GateReader::new(),
             started: false,
             sample_rate: config.sample_rate,
@@ -129,7 +167,8 @@ impl Module for Mute {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (mute_param, fade_param) = (io.param(Self::MUTE), io.param(Self::FADE));
+        let mute_param = io.param(Self::MUTE);
+        let (fade_out_param, fade_in_param) = (io.param(Self::FADE_OUT), io.param(Self::FADE_IN));
         // A gate jack on a switch decides over the switch while a cable is in
         // it, and the switch decides when it is pulled (ADR-0043, a switched
         // input; naming rule 16, as Transport's Run). A voice past a narrower
@@ -149,20 +188,32 @@ impl Module for Mute {
             let target = if muted { 0.0 } else { 1.0 };
             if !self.started {
                 self.started = true;
-                self.gain = target;
+                self.progress = target;
             }
-            let most = ramp::most_per_frame(fade_param.at_or(i, self.fade), self.sample_rate);
-            ramp::toward(&mut self.gain, target, most);
+            // The progress moves at one full fade per fade time, so a fade
+            // that turns back part way takes the time for the distance left.
+            let seconds = if muted {
+                fade_out_param.at_or(i, self.fade_out)
+            } else {
+                fade_in_param.at_or(i, self.fade_in)
+            };
+            ramp::toward(
+                &mut self.progress,
+                target,
+                ramp::most_per_frame(seconds, self.sample_rate),
+            );
+            let gain = sine_law(self.progress);
             // At gain 0 the output is exactly 0, so an infinite input does not
             // leak as NaN.
-            out[i] = if self.gain > 0.0 { input[i] * self.gain } else { 0.0 };
+            out[i] = if gain > 0.0 { input[i] * gain } else { 0.0 };
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::MUTE => self.mute = value >= 0.5,
-            Self::FADE => self.fade = value,
+            Self::FADE_OUT => self.fade_out = value,
+            Self::FADE_IN => self.fade_in = value,
             _ => {}
         }
     }

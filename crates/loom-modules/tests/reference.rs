@@ -991,12 +991,13 @@ fn distributor_random() {
 }
 
 /// Reference render for `loom.route.mute`: a tone muted by a gate that opens
-/// and closes, over a 2 ms fade.
+/// and closes, with a 2 ms fade out and a 5 ms fade in.
 #[test]
 fn mute() {
     Harness::new(&route::MUTE)
         .seconds(0.05)
-        .param("fade", 0.002)
+        .param("fade_out", 0.002)
+        .param("fade_in", 0.005)
         .input("in", Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5))
         .input(
             "gate",

@@ -1,7 +1,8 @@
-//! The linear fade that Selector, the Distributor, and Mute share: a gain that
-//! moves in a straight line toward its target over the fade time. Spec:
-//! `docs/design/routing.md`, Mute, "Selector and the Distributor use the same
-//! ramp".
+//! The linear ramp that Selector, the Distributor, and Mute share: a value
+//! that moves in a straight line toward its target over the fade time. For
+//! Selector and the Distributor it is the gain; for Mute it is the fade's
+//! progress, which the sine law turns into a gain. Spec:
+//! `docs/design/routing.md`, Distributor and Mute.
 
 /// The most a gain moves in one frame for a fade of `seconds`: one fade's
 /// worth of frames to go from 0 to 1, and the whole way at once for a fade
