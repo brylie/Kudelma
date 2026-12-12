@@ -132,7 +132,10 @@ fn matched_inverse(hz: f64, gain_db: f64, q: f64, rate: f64) -> Option<Mixed> {
     Some(to_svf(inverse, &identity))
 }
 
-/// Rounds to `f32`, to work a design out as an `f32` caller would.
+/// Rounds to `f32`. Each named step of the design is rounded, but some sums
+/// of products inside one step run in `f64` first, so this is mixed precision:
+/// it shows how far `f32` rounding of the steps moves the result, not the
+/// exact error of a pure `f32` implementation.
 fn single(x: f64) -> f64 {
     f64::from(x as f32)
 }
@@ -145,23 +148,33 @@ fn analogue_db(hz: f64, gain_db: f64, q: f64, at: f64) -> f64 {
     20.0 * (f64::hypot(real, num) / f64::hypot(real, den)).log10()
 }
 
-/// The measured gain in dB of one bell at `at`, on the real SVF in `f32`.
+/// The measured gain in dB of one bell at `at`, on the real SVF in `f32`. The
+/// output is fitted by least squares to a sine and a cosine at `at`, so a
+/// window that holds no whole number of cycles reads no extra gain.
 fn measured_db(mixed: Mixed, at: f64, rate: f64) -> f64 {
     let mut filter = Svf::new();
     let step = TAU * at / rate;
     let (settle, length) = (20_000, 40_000);
-    let (mut s, mut c) = (0.0, 0.0);
+    let (mut ss, mut cc, mut sc, mut ys, mut yc) = (0.0, 0.0, 0.0, 0.0, 0.0);
     for i in 0..settle + length {
         let phase = step * i as f64;
         let x = (0.1 * phase.sin()) as f32;
         let o = filter.tick(x, mixed.filter);
         let y = f64::from(mixed.dry * x + mixed.band * o.band + mixed.low * o.low);
         if i >= settle {
-            s += y * phase.sin();
-            c += y * phase.cos();
+            let (sin, cos) = phase.sin_cos();
+            ss += sin * sin;
+            cc += cos * cos;
+            sc += sin * cos;
+            ys += y * sin;
+            yc += y * cos;
         }
     }
-    20.0 * (2.0 * f64::hypot(s, c) / f64::from(length) / 0.1).log10()
+    // The normal equations of y ≈ a·sin + b·cos.
+    let det = ss * cc - sc * sc;
+    let a = (ys * cc - yc * sc) / det;
+    let b = (yc * ss - ys * sc) / det;
+    20.0 * (f64::hypot(a, b) / 0.1).log10()
 }
 
 /// The largest error against the analogue bell from 20 Hz to 20 kHz (below
@@ -229,11 +242,12 @@ fn a_matched_bell_swept_at_audio_rate_stays_bounded() {
 
 /// Prints the accuracy table: the worst error against the analogue bell, for
 /// today's bell, today's at twice the rate, and the matched bell worked out in
-/// `f64` and in `f32`, all run on the real `f32` SVF.
+/// `f64` and with its steps rounded to `f32` (see [`single`]), all run on the
+/// real `f32` SVF.
 #[test]
 #[ignore = "measurement for the research snapshot"]
 fn print_accuracy_table() {
-    println!("| Bell | Rate | Today | Today at 2× | Matched, `f64` | Matched, `f32` | Cut as inverse boost |");
+    println!("| Bell | Rate | Today | Today at 2× | Matched, `f64` | Matched, steps in `f32` | Cut as inverse boost |");
     println!("|---|---|---|---|---|---|---|");
     let cases = [
         (16_000.0, 12.0, 1.0, 44_100.0),
@@ -300,7 +314,8 @@ fn print_coefficient_cost() {
         black_box(c);
         0.0
     });
-    let matched_f64 = time(&|hz| matched(hz, 6.0, 1.0, 48_000.0, |x| x).map_or(0.0, |m| m.dry));
+    // The whole result goes through `black_box`, so no field's work is dropped.
+    let matched_f64 = time(&|hz| black_box(matched(hz, 6.0, 1.0, 48_000.0, |x| x)).map_or(0.0, |m| m.dry));
     println!(
         "Today: {today:.1} ns. Matched, f64: {matched_f64:.1} ns. Ratio {:.1}.",
         matched_f64 / today

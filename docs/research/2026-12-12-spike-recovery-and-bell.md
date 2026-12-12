@@ -23,7 +23,7 @@ Do not update this snapshot later; write a new one.
 ## Summary
 
 - **#587.** A spike held at the input guard's 300 dB left Compress about 238 dB down, and the All-Pass with a 300 dB value in its loop. The release in dB, and the loop's fixed loss per period, made recovery grow with the size of the spike: 8.3 s at Dynamics' longest release, and 136 s for the All-Pass at its longest time and highest feedback. Both now read huge values at a ceiling the project already uses elsewhere: +24 dB for the Dynamics detector, as the Envelope Follower's, and +60 dB for the All-Pass input, as the long-ringing filters'. Recovery is now 4.2 s and 28 s at those settings, and every signal under those ceilings is untouched.
-- **#560.** Vicanek's matched bell runs exactly on the EQ's own state variable filter, with other settings and another output mix. The time-varying stability proof for that filter then still applies, because it needs only a positive cutoff gain and damping, and every matched bell has both. Its largest error against the analogue bell, for a bell at 16 kHz, +12 dB, Q 1 at 44.1 kHz, falls from 8.0 dB to 0.6 dB. A cut is best built as the exact inverse of the matched boost of the same size: then a 24 dB cut there is 0.8 dB off, against 13 dB today. It needs `f64` for its coefficients, costs about six times as much to work out, and needs a special case so that 0 dB stays bit-exact. **Recommendation:** change the bell to it, in a pull request of its own.
+- **#560.** Vicanek's matched bell runs exactly on the EQ's own state variable filter, with other settings and another output mix. Every matched bell has a positive cutoff gain and damping, which is what the time-varying stability proof for that filter needs. The proof uses another arrangement of the filter's state, so it is strong evidence for our code, not a proof, until the change of state coordinates is checked. A sweep of every knob at audio rate stays bounded. Its largest measured error against the analogue bell, for a bell at 16 kHz, +12 dB, Q 1 at 44.1 kHz, falls from 8.0 dB to 0.6 dB. A cut is best built as the exact inverse of the matched boost of the same size: then a 24 dB cut there is 0.8 dB off, against 13 dB today. It needs `f64` for its coefficients, costs about eight times as much to work out, and needs a special case so that 0 dB stays bit-exact. **Recommendation:** change the bell to it, in a pull request of its own.
 - **#557.** A draft for the maintainer, under [Make-up gain](#make-up-gain-a-draft-for-the-maintainer). **Recommendation:** a fixed gain from the curve, in Compress only, before `match`, `mix` and `output`, chosen from one select list with `match`.
 
 ## #587: recovery after a huge spike
@@ -77,7 +77,7 @@ No real level detector reads 300 dB. An analogue detector saturates near its sup
 | **Dynamics: read the key at most +24 dB** (chosen) | Compress, Expand, Gate, Duck, and RMS act as on a +24 dB key | Limit needs care, below |
 | Dynamics: bound the gain target only | Peak modes recover | RMS power stays filled, so RMS still waits about 0.7 s |
 | **All-Pass: hold the input at +60 dB** (chosen) | The loop stays exactly linear below +60 dB | Only an input past +60 dB changes |
-| All-Pass: soft limit on the loop write, as the Comb's Peaks | Bounds the loop itself | Inside the loop a value can reach `1 / (1 - |g|)`, 20 times the input at 95%, and each chained stage can raise a peak by up to `1 + 2g`. A knee low enough to help bends loud real signals. Gain 0 would no longer equal the Delay Line |
+| All-Pass: soft limit on the loop write, as the Comb's Peaks | Bounds the loop itself | Inside the loop a value can reach `1 / (1 - \|g\|)`, 20 times the input at 95%, and each chained stage can raise a peak by up to `1 + 2g`. A knee low enough to help bends loud real signals. Gain 0 would no longer equal the Delay Line |
 
 **Limit.** Reading the key at +24 dB would let a louder key pass the threshold, against rule 8. So Limit reads the real key, and its gain on that sample is the full reduction. Only the gain it keeps for the next sample is held no deeper than a +24 dB key leaves. Limit's attack is 0, so the ceiling holds on every sample, and below +24 dB nothing changes. `a_limiter_holds_a_huge_key_and_releases_from_the_ceiling` checks both.
 
@@ -108,35 +108,35 @@ and the stability triangle (`1 + a1 + a2 > 0`, `1 - a1 + a2 > 0`, `1 - a2 > 0`) 
 
 ### Stability under modulation
 
-Werner and McClellan (2022, section 6.3) prove that the trapezoidal state variable filter stays stable when its coefficients change on every sample, as long as `g > 0` and `k > 0` at every sample. They give a two-step proof of a result first shown by Wishnick (2014), and they say that bounded output mixing coefficients cannot make it unstable, since they are outside the state. So the matched bell, run on this filter, keeps rule 4 by the same proof as today's bell.
+Werner and McClellan (2022, section 6.3) prove that the trapezoidal state variable filter stays stable when its coefficients change on every sample, as long as `g > 0` and `k > 0` at every sample. They give a two-step proof of a result first shown by Wishnick (2014), and they say that bounded output mixing coefficients cannot make it unstable, since they are outside the state. So the matched bell, run on this filter, meets the proof's condition just as today's bell does, with the caution below.
 
 Two cautions. The proof is for one arrangement of the filter's state, Wishnick's; ours follows Simper's. A change of state coordinates that itself moves with `g` and `k` can in principle change a time-varying result, so this is strong evidence, not a proof for our exact code. And a uniform bound needs `g` and `k` kept away from 0, which a finite range of settings does. `a_matched_bell_swept_at_audio_rate_stays_bounded` sweeps the centre, gain, and Q through their whole ranges at 1.7 to 3 kHz on full-scale noise, and the output stays finite and below 100.
 
 ### Measured accuracy
 
-`cargo test --release -p loom-modules --test integration matched_bell -- --include-ignored --nocapture --test-threads 1` (code: `crates/loom-modules/tests/matched_bell.rs`). The largest error in dB against the analogue bell, measured with sines on the real `f32` filter every third of an octave from 20 Hz and at 20 kHz. "Today at 2×" is today's bell run at twice the rate, which is what oversampling could at best give.
+`cargo test --release -p loom-modules --test integration matched_bell -- --include-ignored --nocapture --test-threads 1` (code: `crates/loom-modules/tests/matched_bell.rs`). The largest error in dB against the analogue bell, measured with sines on the real `f32` filter every third of an octave from 20 Hz and at 20 kHz, each fitted by least squares to a sine and a cosine. "Steps in `f32`" rounds each named step of the design to `f32`, but some sums of products inside a step run in `f64`, so it is mixed precision: it shows the trend, not the exact error of a pure `f32` implementation. "Today at 2×" is today's bell run at twice the rate, which is what oversampling could at best give.
 
-| Bell | Rate | Today | Today at 2× | Matched, `f64` coefficients | Matched, `f32` coefficients | Cut as the inverse of a matched boost |
+| Bell | Rate | Today | Today at 2× | Matched, `f64` coefficients | Matched, steps in `f32` | Cut as the inverse of a matched boost |
 |---|---|---|---|---|---|---|
 | 16000 Hz, +12 dB, Q 1 | 44.1 kHz | 8.01 dB | 1.18 dB | 0.62 dB | 0.62 dB |  |
 | 16000 Hz, +12 dB, Q 1 | 48 kHz | 6.22 dB | 0.96 dB | 0.33 dB | 0.33 dB |  |
-| 16000 Hz, +12 dB, Q 1 | 96 kHz | 0.96 dB | 0.26 dB | 0.10 dB | 0.10 dB |  |
+| 16000 Hz, +12 dB, Q 1 | 96 kHz | 0.96 dB | 0.21 dB | 0.01 dB | 0.01 dB |  |
 | 8000 Hz, +12 dB, Q 1 | 48 kHz | 2.19 dB | 0.60 dB | 0.43 dB | 0.43 dB |  |
 | 8000 Hz, -12 dB, Q 1 | 48 kHz | 2.19 dB | 0.60 dB | 0.65 dB | 0.65 dB | 0.43 dB |
 | 16000 Hz, -12 dB, Q 1 | 44.1 kHz | 8.01 dB | 1.18 dB | 1.45 dB | 1.45 dB | 0.62 dB |
 | 16000 Hz, -24 dB, Q 1 | 44.1 kHz | 13.06 dB | 2.05 dB | 3.68 dB | 3.68 dB | 0.83 dB |
 | 16000 Hz, -24 dB, Q 0.3 | 44.1 kHz | 9.59 dB | 0.99 dB | 0.82 dB | 0.82 dB | 0.71 dB |
 | 16000 Hz, +24 dB, Q 10 | 44.1 kHz | 7.69 dB | 1.32 dB | 0.42 dB | 0.42 dB |  |
-| 16000 Hz, +12 dB, Q 0.1 | 44.1 kHz | 3.30 dB | 0.62 dB | 0.09 dB | 0.09 dB |  |
-| 1000 Hz, +12 dB, Q 1 | 48 kHz | 0.04 dB | 0.10 dB | 0.04 dB | 0.04 dB |  |
-| 40 Hz, +12 dB, Q 1 | 96 kHz | 0.09 dB | 0.28 dB | 0.09 dB | 0.76 dB |  |
-| 40 Hz, -24 dB, Q 10 | 192 kHz | 0.19 dB | 1.83 dB | 0.19 dB | 24.84 dB | 0.19 dB |
+| 16000 Hz, +12 dB, Q 0.1 | 44.1 kHz | 3.30 dB | 0.61 dB | 0.09 dB | 0.09 dB |  |
+| 1000 Hz, +12 dB, Q 1 | 48 kHz | 0.04 dB | 0.01 dB | 0.01 dB | 0.01 dB |  |
+| 40 Hz, +12 dB, Q 1 | 96 kHz | 0.00 dB | 0.00 dB | 0.00 dB | 0.76 dB |  |
+| 40 Hz, -24 dB, Q 10 | 192 kHz | 0.05 dB | 1.71 dB | 0.05 dB | 24.72 dB | 0.05 dB |
 
 Read across:
 
-- At the top of the range, the matched bell is 13 to 37 times closer than today's for a boost, and closer than 2× oversampling.
+- At 16 kHz at 44.1 and 48 kHz, the matched bell is 13 to 37 times closer than today's for a boost, and closer than 2× oversampling.
 - Matched directly, a cut gains less: the fit matches DC and the centre, not half the sample rate, so a deep cut near the top misses there, 3.7 dB at -24 dB. **The cut built as the exact inverse of the matched boost** fixes this: within 0.9 dB in every case measured. The analogue bell at `1 / G` is the inverse of the bell at `G`, and the boost's zeros are minimum phase (Vicanek, eq. 28), so its inverse is stable, and `matched_bells_keep_positive_g_and_k` checks that it maps to a positive `g` and `k` too.
-- **`f32` coefficients fail at low frequencies:** the fit divides by `sin⁴(ω0 / 2)`, about 3e-12 at 40 Hz and 96 kHz, as Vicanek warns for his low-pass. In `f64` the same design is as good as today's there.
+- **`f32` rounding fails at low frequencies:** the fit divides by `sin⁴(ω0 / 2)`, about 3e-12 at 40 Hz and 96 kHz, as Vicanek warns for his low-pass. In `f64` the same design is as good as today's there.
 - **Orfanidis's design**, with the bandwidth and band-edge gain that Vicanek's eq. 18 chooses to match our bell, has no solution where it is needed most. Its square roots then need the centre at least half a bandwidth below half the sample rate (Vicanek's eq. 19): for Q 1, below 11 kHz at 44.1 kHz. So it cannot place that bell at 16 kHz with Q 1 at 44.1 or 48 kHz (the script beside this snapshot). Orfanidis's own paper was not read; it may allow other choices of bandwidth that avoid this.
 
 ### The spec's other rules
@@ -145,16 +145,16 @@ Read across:
 |---|---|---|
 | 2: the curve shares the audio's math | Yes | Yes: the curve evaluates the same second-order filter on the unit circle |
 | 4: flat is untouched, bit for bit | Yes: the band mix is `(a² - 1) k`, exactly 0 | Not by itself: at 0 dB the mix comes out as 1, 1e-14, -1e-15. Needs a special case at 0 dB, or a mix written with `G - 1` as a factor |
-| 4: stable under audio-rate modulation | Yes | Yes, by the proof above |
+| 4: stable under audio-rate modulation | Yes | Strong evidence: it meets the proof's condition, the proof's state arrangement differs from ours, and the audio-rate sweep stays bounded |
 | 5: the gain at the centre is the knob's | Yes | Yes, by construction, with the peak at the centre; the inverse cut has `1 / G` there |
 
 ### Cost and latency
 
 | Option | Coefficient cost | Latency | Notes |
 |---|---|---|---|
-| Today | 1× (3.5 ns) | 0 | Narrows near half the sample rate |
-| Matched, `f64` coefficients | about 6× (21 ns) | 0 | When a knob is modulated, the EQ works them out on every sample: 48,000 × 21 ns is about 0.1% of one core per bell. With fixed knobs they are cached, as now |
-| Oversampling by 2 | the filter twice, plus two half-band filters | The half-band filters' delay | Waits for [#538](https://github.com/brylie/LoomDSP/issues/538); still about 0.8 dB off at 44.1 kHz |
+| Today | 1× (3.4 ns) | 0 | Narrows near half the sample rate |
+| Matched, `f64` coefficients | about 7.6× (26 ns) | 0 | When a knob is modulated, the EQ works them out on every sample: 48,000 × 26 ns is about 0.13% of one core per bell. With fixed knobs they are cached, as now |
+| Oversampling by 2 | the filter twice, plus two half-band filters | The half-band filters' delay | Waits for [#538](https://github.com/brylie/LoomDSP/issues/538); still 1.18 dB off for the 16 kHz, +12 dB, Q 1 bell at 44.1 kHz (table above) |
 | Orfanidis | not measured | 0 | No solution for a high bell with our bandwidth, above |
 
 `matched_bell::print_coefficient_cost` in the same file gives the timing.
@@ -163,7 +163,7 @@ Read across:
 
 **Change the bell to the matched design on the same state variable filter**: a boost is Vicanek's matched bell, and a cut is the exact inverse of the matched boost of the same size. Work the coefficients out in `f64`, keep a 0 dB case that is exact, and draw the curve from the same coefficients. Keep the shelves and cuts as they are. The proposed text of EQ rule 8, for the maintainer to agree before it is built:
 
-> **The bell keeps its analogue shape up to half the sample rate.** A boost is Vicanek's matched bell, and a cut is the exact inverse of the boost of the same size. Both run on the same state variable filter with another cutoff gain, damping, and output mix, their coefficients worked out in `f64`. At 0 dB the bell is the input exactly. *Why:* the bilinear bell narrows near half the sample rate, 8 dB short for a bell at 16 kHz, +12 dB, at 44.1 kHz. The matched bell is within 0.9 dB in every case measured, and the filter's proof of stability under modulation still holds, since every setting has a positive gain and damping.
+> **The bell keeps its analogue shape up to half the sample rate.** A boost is Vicanek's matched bell, and a cut is the exact inverse of the boost of the same size. Both run on the same state variable filter with another cutoff gain, damping, and output mix, their coefficients worked out in `f64`. At 0 dB the bell is the input exactly. *Why:* the bilinear bell narrows near half the sample rate, 8 dB short for a bell at 16 kHz, +12 dB, at 44.1 kHz. The matched bell is within 0.9 dB in every case measured, and every setting has the positive gain and damping that the filter's proof of stability under modulation needs.
 
 The shelves cramp too, and less, since they do not narrow. That is outside #560.
 
@@ -187,7 +187,7 @@ Recommendations, one for each question of the issue:
 
 **Acceptance criteria, if built.**
 
-- Given Compress, Auto make-up, and a steady 0 dBFS sine, the settled output is 0 dBFS within 0.1 dB, for several thresholds, ratios, and knees, and equals `-curve.gain_db(0)` against the formula.
+- Given Compress with Peak detection, Auto make-up, and a steady 0 dBFS sine, the settled output peaks at 0 dBFS within 0.1 dB, for several thresholds, ratios, and knees, and equals `-curve.gain_db(0)` against the formula. With RMS detection the same sine reads about -3 dB, so it gets less reduction and settles above 0 dBFS; the make-up gain itself is the same.
 - The output is the same at block sizes 1, 77, and 512.
 - In Expand, Gate, and Duck the control is hidden and the make-up gain is 0.
 - The `gain` output and the `reduction` meter are unchanged by it.

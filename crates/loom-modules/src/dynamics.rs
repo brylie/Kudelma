@@ -397,7 +397,7 @@ impl Module for Dynamics {
                 left.abs().max(right.abs())
             };
             let gain = self.algorithm.tick(key, coefficients);
-            reduction = reduction.min(self.algorithm.gain_db());
+            reduction = reduction.min(self.algorithm.applied_db());
             let (wet_left, wet_right) = (left * gain, right * gain);
 
             let matching = level_match.at_or(i, f32::from(u8::from(self.match_on))) >= 0.5;

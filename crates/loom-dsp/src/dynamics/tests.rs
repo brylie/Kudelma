@@ -459,6 +459,14 @@ fn a_limiter_holds_a_huge_key_and_releases_from_the_ceiling() {
         let y = key * dynamics.tick(key, coefficients);
         assert!(y <= factor(curve.threshold_db) * (1.0 + 1e-5), "{key}: {y}");
         assert_eq!(dynamics.gain_db(), curve.gain_db(MOST_KEY_DB), "{key}");
+        // The meter reads the reduction this sample got, not the ceiling's.
+        let applied = crate::decibels::gain_to_db(y / key);
+        assert!(
+            (dynamics.applied_db() - applied).abs() < 1e-3,
+            "{key}: {}",
+            dynamics.applied_db()
+        );
+        assert!(dynamics.applied_db() < dynamics.gain_db(), "{key}");
     }
 }
 

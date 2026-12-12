@@ -224,6 +224,10 @@ pub struct Dynamics {
     /// release stalls: near -40 dB, a step of 1e-5 of a small distance rounds
     /// away, and the gain stops 0.2 dB short of its target.
     gain_db: f64,
+    /// The gain in dB the last sample got. It differs from `gain_db` only on a
+    /// limited sample past the key ceiling, where the release starts from the
+    /// ceiling's gain but the sample gets the full reduction.
+    applied_db: f32,
     /// Whether a gate or a duck sees the level as above its threshold.
     above: bool,
     /// Frames left before `above` can fall.
@@ -238,6 +242,7 @@ impl Dynamics {
             rms_pole: pole(RMS_SECONDS, sample_rate),
             power: 0.0,
             gain_db: 0.0,
+            applied_db: 0.0,
             above: false,
             hold: 0,
         }
@@ -248,14 +253,22 @@ impl Dynamics {
     pub fn reset(&mut self) {
         self.power = 0.0;
         self.gain_db = 0.0;
+        self.applied_db = 0.0;
         self.above = false;
         self.hold = 0;
     }
 
-    /// The smoothed gain in dB, at most 0.
+    /// The smoothed gain in dB that the next sample releases from, at most 0.
     #[inline]
     pub fn gain_db(&self) -> f32 {
         self.gain_db as f32
+    }
+
+    /// The gain in dB the last sample got, at most 0. A meter reads this: past
+    /// the key ceiling, Limit applies more reduction than it releases from.
+    #[inline]
+    pub fn applied_db(&self) -> f32 {
+        self.applied_db
     }
 
     /// The level in dB for one sample of the detector's signal.
@@ -339,6 +352,7 @@ impl Dynamics {
             self.gain_db = target;
         }
         let applied = self.gain_db as f32;
+        self.applied_db = applied;
         if limit && level_db > MOST_KEY_DB {
             // This sample gets the full reduction, but the release starts from
             // no deeper than a key at the ceiling would leave. Only a key past
