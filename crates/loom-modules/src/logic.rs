@@ -7,7 +7,7 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 mod counter;
@@ -125,8 +125,8 @@ struct Divide {
 }
 
 impl Divide {
-    const DIVISION: usize = DIVIDE.param_index("division").unwrap();
-    const OFFSET: usize = DIVIDE.param_index("offset").unwrap();
+    const DIVISION: usize = param_index!(DIVIDE, "division");
+    const OFFSET: usize = param_index!(DIVIDE, "offset");
 
     fn new() -> Self {
         Self {
@@ -321,9 +321,9 @@ struct Compare {
 }
 
 impl Compare {
-    const MODE: usize = COMPARE.param_index("mode").unwrap();
-    const HYSTERESIS: usize = COMPARE.param_index("hysteresis").unwrap();
-    const WIDTH: usize = COMPARE.param_index("width").unwrap();
+    const MODE: usize = param_index!(COMPARE, "mode");
+    const HYSTERESIS: usize = param_index!(COMPARE, "hysteresis");
+    const WIDTH: usize = param_index!(COMPARE, "width");
     /// The modes, as their choice values.
     const ABOVE_MODE: u8 = 0;
     const BELOW_MODE: u8 = 1;
@@ -494,8 +494,8 @@ struct Logic {
 }
 
 impl Logic {
-    const OP: usize = LOGIC.param_index("mode").unwrap();
-    const INVERT: usize = LOGIC.param_index("invert").unwrap();
+    const OP: usize = param_index!(LOGIC, "mode");
+    const INVERT: usize = param_index!(LOGIC, "invert");
 }
 
 impl Module for Logic {
@@ -623,7 +623,7 @@ struct Memory {
 }
 
 impl Memory {
-    const MODE: usize = MEMORY.param_index("mode").unwrap();
+    const MODE: usize = param_index!(MEMORY, "mode");
 }
 
 impl Module for Memory {

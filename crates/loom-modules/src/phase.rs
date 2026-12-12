@@ -32,7 +32,7 @@ use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleConfig,
     ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    RingForm, SignalType, TriggerFlag, Widget,
+    RingForm, SignalType, TriggerFlag, Widget, input_index, param_index,
 };
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
@@ -121,8 +121,8 @@ struct Phase {
 }
 
 impl Phase {
-    const TUNE: usize = PHASE.param_index("tune").unwrap();
-    const OCTAVE: usize = PHASE.param_index("octave").unwrap();
+    const TUNE: usize = param_index!(PHASE, "tune");
+    const OCTAVE: usize = param_index!(PHASE, "octave");
 
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -233,7 +233,7 @@ static TRIGGER_FACE: FaceSpec = FaceSpec {
     )
 };
 
-const TRIGGER_PHASE_IN: usize = PHASE_TRIGGER.input_index("phase").unwrap();
+const TRIGGER_PHASE_IN: usize = input_index!(PHASE_TRIGGER, "phase");
 
 #[derive(Clone)]
 struct PhaseTrigger {
@@ -348,7 +348,7 @@ struct Wrap {
 }
 
 impl Wrap {
-    const MODE: usize = WRAP.param_index("mode").unwrap();
+    const MODE: usize = param_index!(WRAP, "mode");
 
     /// A triangle fold into `[0, 1]`: 1 stays 1, 1.25 comes back to 0.75.
     fn fold(x: f32) -> f32 {
@@ -487,9 +487,9 @@ struct PhaseScale {
 }
 
 impl PhaseScale {
-    const PHASE_IN: usize = SCALE.input_index("phase").unwrap();
-    const MULTIPLY: usize = SCALE.param_index("multiply").unwrap();
-    const DIVIDE: usize = SCALE.param_index("divide").unwrap();
+    const PHASE_IN: usize = input_index!(SCALE, "phase");
+    const MULTIPLY: usize = param_index!(SCALE, "multiply");
+    const DIVIDE: usize = param_index!(SCALE, "divide");
 
     fn new() -> Self {
         Self {
@@ -773,7 +773,7 @@ struct PhaseShift {
 }
 
 impl PhaseShift {
-    const OFFSET: usize = SHIFT.param_index("offset").unwrap();
+    const OFFSET: usize = param_index!(SHIFT, "offset");
 }
 
 impl Module for PhaseShift {

@@ -32,7 +32,8 @@ use loom_core::signal::GateReader;
 use loom_core::{
     Channels, ChordEntry, ChordField, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange,
     DisplaySpec, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index,
+    output_index, param_index,
 };
 use loom_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
@@ -366,29 +367,29 @@ struct ChordPlayer {
 }
 
 impl ChordPlayer {
-    const PHASE_IN: usize = CHORD.input_index("phase").unwrap();
-    const CLOCK_IN: usize = CHORD.input_index("clock").unwrap();
-    const RESET_IN: usize = CHORD.input_index("reset").unwrap();
-    const SELECT_IN: usize = CHORD.input_index("select").unwrap();
-    const GATE_IN: usize = CHORD.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = CHORD.input_index("velocity").unwrap();
-    const LEVEL_IN: usize = CHORD.input_index("level").unwrap();
-    const PITCH_OUT: usize = CHORD.output_index("pitch").unwrap();
-    const GATE_OUT: usize = CHORD.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = CHORD.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = CHORD.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = CHORD.output_index("timbre").unwrap();
-    const READ: usize = CHORD.param_index("read").unwrap();
-    const DIVISION: usize = CHORD.param_index("division").unwrap();
-    const STEPS: usize = CHORD.param_index("steps").unwrap();
-    const OCTAVE: usize = CHORD.param_index("octave").unwrap();
-    const INVERSION: usize = CHORD.param_index("inversion").unwrap();
-    const SPREAD: usize = CHORD.param_index("spread").unwrap();
-    const MODE: usize = CHORD.param_index("mode").unwrap();
-    const SCALE: usize = CHORD.param_index("scale").unwrap();
-    const ROOT: usize = CHORD.param_index("root").unwrap();
-    const CHORDS_DATA: usize = CHORD.data_index("chords").unwrap();
-    const SCALE_DATA: usize = CHORD.data_index("scale").unwrap();
+    const PHASE_IN: usize = input_index!(CHORD, "phase");
+    const CLOCK_IN: usize = input_index!(CHORD, "clock");
+    const RESET_IN: usize = input_index!(CHORD, "reset");
+    const SELECT_IN: usize = input_index!(CHORD, "select");
+    const GATE_IN: usize = input_index!(CHORD, "gate");
+    const VELOCITY_IN: usize = input_index!(CHORD, "velocity");
+    const LEVEL_IN: usize = input_index!(CHORD, "level");
+    const PITCH_OUT: usize = output_index!(CHORD, "pitch");
+    const GATE_OUT: usize = output_index!(CHORD, "gate");
+    const VELOCITY_OUT: usize = output_index!(CHORD, "velocity");
+    const PRESSURE_OUT: usize = output_index!(CHORD, "pressure");
+    const TIMBRE_OUT: usize = output_index!(CHORD, "timbre");
+    const READ: usize = param_index!(CHORD, "read");
+    const DIVISION: usize = param_index!(CHORD, "division");
+    const STEPS: usize = param_index!(CHORD, "steps");
+    const OCTAVE: usize = param_index!(CHORD, "octave");
+    const INVERSION: usize = param_index!(CHORD, "inversion");
+    const SPREAD: usize = param_index!(CHORD, "spread");
+    const MODE: usize = param_index!(CHORD, "mode");
+    const SCALE: usize = param_index!(CHORD, "scale");
+    const ROOT: usize = param_index!(CHORD, "root");
+    const CHORDS_DATA: usize = data_index!(CHORD, "chords");
+    const SCALE_DATA: usize = data_index!(CHORD, "scale");
     /// What a non-finite `select` or `velocity` reads: the port default
     /// (ADR-0043), never a literal.
     const SELECT_DEFAULT: f32 = Self::port_default(Self::SELECT_IN);

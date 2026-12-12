@@ -1,55 +1,49 @@
 //! The note set's entries in the lists of `sources/tests.rs`.
 
+use loom_core::{OutputKey, output};
+use loom_modules::note;
+
 /// The note set's part of [`super::QUIET`].
-pub(super) const QUIET: &[(&str, &str, &str)] = &[
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
     (
-        "loom.mod.note-values",
-        "a",
+        output!(note::NOTE_VALUES, "a"),
         "the driven pitch never lands on this note name",
     ),
     (
-        "loom.mod.note-values",
-        "b",
+        output!(note::NOTE_VALUES, "b"),
         "the driven pitch never lands on this note name",
     ),
     (
-        "loom.mod.note-values",
-        "c_sharp",
+        output!(note::NOTE_VALUES, "c_sharp"),
         "the driven pitch never lands on this note name",
     ),
     (
-        "loom.mod.note-values",
-        "d",
+        output!(note::NOTE_VALUES, "d"),
         "the driven pitch never lands on this note name",
     ),
     (
-        "loom.mod.note-values",
-        "e",
+        output!(note::NOTE_VALUES, "e"),
         "the driven pitch never lands on this note name",
     ),
     (
-        "loom.mod.note-values",
-        "f",
+        output!(note::NOTE_VALUES, "f"),
         "the driven pitch never lands on this note name",
     ),
     (
-        "loom.mod.note-values",
-        "g",
+        output!(note::NOTE_VALUES, "g"),
         "the driven pitch never lands on this note name",
     ),
-    ("loom.note.chord", "pressure", "Chord sends no key pressure"),
-    ("loom.note.chord", "timbre", "Chord sends no timbre"),
+    (output!(note::CHORD, "pressure"), "Chord sends no key pressure"),
+    (output!(note::CHORD, "timbre"), "Chord sends no timbre"),
     (
-        "loom.note.arpeggiator",
-        "pressure",
+        output!(note::ARPEGGIATOR, "pressure"),
         "the Arpeggiator sends no key pressure",
     ),
-    ("loom.note.arpeggiator", "timbre", "the Arpeggiator sends no timbre"),
+    (output!(note::ARPEGGIATOR, "timbre"), "the Arpeggiator sends no timbre"),
 ];
 
 /// The note set's part of [`super::STEADY`].
-pub(super) const STEADY: &[(&str, &str, &str)] = &[(
-    "loom.note.chord",
-    "velocity",
+pub(super) const STEADY: &[(OutputKey, &str)] = &[(
+    output!(note::CHORD, "velocity"),
     "its velocity input keeps its default of 1",
 )];

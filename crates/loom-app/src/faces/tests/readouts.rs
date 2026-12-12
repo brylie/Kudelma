@@ -83,7 +83,7 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
         for value in values {
             let mut app = crate::tests::app();
             let c = &mut app.session.controller;
-            let module = c.add_module(d.id).unwrap();
+            let module = c.add_module(d).unwrap();
             for spec in face
                 .handle_params()
                 .filter_map(|p| d.params.iter().find(|s| s.name == p))

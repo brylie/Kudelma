@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{Controller, EngineConfig, ModuleId, create_engine};
+use loom_core::{Controller, EngineConfig, ModuleId, create_engine, param};
+use loom_modules::{filter, osc};
 use std::collections::BTreeMap;
 
 /// A controller with one filter, the filter's ID, its Cutoff index, and
@@ -7,9 +8,9 @@ use std::collections::BTreeMap;
 /// still sends its commands until the queue is full.
 fn filter() -> (Controller, ModuleId, usize, BTreeMap<u32, (f32, f32)>) {
     let mut c = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0)).controller;
-    let id = c.add_module("loom.filter.multimode").unwrap();
+    let id = c.add_module(&filter::SVF).unwrap();
     c.commit().unwrap();
-    let cutoff = c.graph().node(id).unwrap().descriptor.param_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     (c, id, cutoff, BTreeMap::new())
 }
 
@@ -59,7 +60,7 @@ fn a_failed_commit_clears_the_history_and_stops_recording_until_the_graph_is_sen
     // An edit whose commit fails: the graph keeps a change the engine
     // does not have (here a module the engine was never sent).
     begin(&mut edits, &c, &positions);
-    c.add_module("loom.osc.sine").unwrap();
+    c.add_module(&osc::SINE).unwrap();
     edits.committed(false);
     record(&mut edits, &c, &positions);
     assert_eq!(edits.history.len(), 0, "the history is cleared");

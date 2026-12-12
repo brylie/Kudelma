@@ -16,7 +16,7 @@ use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_para
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
 
@@ -199,24 +199,24 @@ struct Hold {
 }
 
 impl Hold {
-    const PITCH_IN: usize = HOLD.input_index("pitch").unwrap();
-    const GATE_IN: usize = HOLD.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = HOLD.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = HOLD.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = HOLD.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = HOLD.input_index("level").unwrap();
-    const HOLD_IN: usize = HOLD.input_index("hold").unwrap();
-    const PITCH_OUT: usize = HOLD.output_index("pitch").unwrap();
-    const GATE_OUT: usize = HOLD.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = HOLD.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = HOLD.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = HOLD.output_index("timbre").unwrap();
-    const LENGTH_MODE: usize = HOLD.param_index("length_mode").unwrap();
-    const LENGTH: usize = HOLD.param_index("length").unwrap();
-    const NOTE: usize = HOLD.param_index("note").unwrap();
-    const FACTOR: usize = HOLD.param_index("factor").unwrap();
-    const LATCH: usize = HOLD.param_index("latch").unwrap();
-    const MODE: usize = HOLD.param_index("mode").unwrap();
+    const PITCH_IN: usize = input_index!(HOLD, "pitch");
+    const GATE_IN: usize = input_index!(HOLD, "gate");
+    const VELOCITY_IN: usize = input_index!(HOLD, "velocity");
+    const PRESSURE_IN: usize = input_index!(HOLD, "pressure");
+    const TIMBRE_IN: usize = input_index!(HOLD, "timbre");
+    const LEVEL_IN: usize = input_index!(HOLD, "level");
+    const HOLD_IN: usize = input_index!(HOLD, "hold");
+    const PITCH_OUT: usize = output_index!(HOLD, "pitch");
+    const GATE_OUT: usize = output_index!(HOLD, "gate");
+    const VELOCITY_OUT: usize = output_index!(HOLD, "velocity");
+    const PRESSURE_OUT: usize = output_index!(HOLD, "pressure");
+    const TIMBRE_OUT: usize = output_index!(HOLD, "timbre");
+    const LENGTH_MODE: usize = param_index!(HOLD, "length_mode");
+    const LENGTH: usize = param_index!(HOLD, "length");
+    const NOTE: usize = param_index!(HOLD, "note");
+    const FACTOR: usize = param_index!(HOLD, "factor");
+    const LATCH: usize = param_index!(HOLD, "latch");
+    const MODE: usize = param_index!(HOLD, "mode");
     /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,

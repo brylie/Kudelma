@@ -17,7 +17,7 @@
 
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, param_index,
 };
 use std::f32::consts::FRAC_PI_2;
 
@@ -163,7 +163,7 @@ impl SwapFade {
     /// The index of the `done` display value.
     pub const DONE: usize = 0;
     /// The index of the `law` parameter.
-    const LAW: usize = FADE.param_index("law").unwrap();
+    const LAW: usize = param_index!(FADE, "law");
 
     /// True once the fade has finished.
     fn is_done(&self) -> bool {

@@ -2,6 +2,8 @@
 //! that need a second Modulator part beside the LFO (sub-patches.md, Slots).
 
 use super::*;
+use crate::math;
+use loom_core::{output_index, param_index};
 
 /// Fills the Modulator role: a level, plus a ramp at a rate.
 pub static MODULATOR: ModuleDescriptor = ModuleDescriptor {
@@ -42,7 +44,7 @@ pub static MODULATOR: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE),
+        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Modulator::new(config.sample_rate))),
     panel: Panel::new(6, 4, &[Widget::knob(0, 0, "rate"), Widget::knob(3, 0, "level")]),
@@ -62,9 +64,9 @@ struct Modulator {
 }
 
 impl Modulator {
-    const RATE: usize = MODULATOR.param_index("rate").unwrap();
-    const LEVEL: usize = MODULATOR.param_index("level").unwrap();
-    const OUT: usize = MODULATOR.output_index("out").unwrap();
+    const RATE: usize = param_index!(MODULATOR, "rate");
+    const LEVEL: usize = param_index!(MODULATOR, "level");
+    const OUT: usize = output_index!(MODULATOR, "out");
 
     /// A modulator at its defaults.
     fn new(sample_rate: f32) -> Self {

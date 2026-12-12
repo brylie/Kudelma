@@ -26,7 +26,9 @@
 //! siblings' private items. Why: ADR-0034.
 
 use crate::compile::{CompileReport, FadeKey, Fades, Wiring, compile_with_fades};
-use crate::descriptor::{ModuleConfig, ModuleDescriptor, ParamRange, Polarity};
+use crate::descriptor::{
+    DisplayKey, InputKey, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, ParamRange, Polarity,
+};
 use crate::display::{DisplayReader, DisplaySource, DisplayTable};
 use crate::engine::{Command, Engine, EngineConfig, EngineStats, Garbage};
 use crate::error::LoomError;
@@ -618,6 +620,23 @@ impl Controller {
         self.graph.nodes.get(&id).ok_or(LoomError::UnknownModule(id))
     }
 
+    /// Checks that `module` is of type `key`, the descriptor a typed key was
+    /// looked up on (ADR-0080). Descriptors are statics, so the same type
+    /// is the same address.
+    fn check_key(&self, module: ModuleId, key: &'static ModuleDescriptor, what: &'static str) -> Result<(), LoomError> {
+        let descriptor = self.node(module)?.descriptor;
+        if std::ptr::eq(descriptor, key) {
+            Ok(())
+        } else {
+            Err(LoomError::WrongModuleType {
+                module,
+                module_kind: descriptor.id,
+                key: key.id,
+                what,
+            })
+        }
+    }
+
     fn check_output(&self, output: OutputRef) -> Result<(), LoomError> {
         let node = self.node(output.module)?;
         if output.port >= node.output_count() {
@@ -630,7 +649,24 @@ impl Controller {
         Ok(())
     }
 
-    /// Resolves a named parameter on a graph module.
+    /// The index of parameter `key` of `module`, checked to be of the
+    /// module's type (ADR-0080).
+    pub fn param(&self, module: ModuleId, key: ParamKey) -> Result<usize, LoomError> {
+        self.check_key(module, key.descriptor(), "parameter")?;
+        Ok(key.index())
+    }
+
+    /// The index of display `key` of `module`, checked to be of the
+    /// module's type (ADR-0080).
+    pub fn display_slot(&self, module: ModuleId, key: DisplayKey) -> Result<usize, LoomError> {
+        self.check_key(module, key.descriptor(), "display")?;
+        Ok(key.index())
+    }
+
+    /// Resolves a named parameter on a graph module. An edge (ADR-0080);
+    /// code uses [`param`](Self::param).
+    // edge: looks up a name the caller read from data (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn param_index(&self, module: ModuleId, name: &str) -> Result<usize, LoomError> {
         let node = self.node(module)?;
         node.parameter_index(name).ok_or_else(|| LoomError::NoSuchParam {

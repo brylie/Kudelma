@@ -1,4 +1,5 @@
 use super::*;
+use crate::filter;
 use crate::filter::test_support::{CONFIG, RATE, amplitude_at, params_with, process, sine, spoken, with_params};
 use loom_dsp::filter::biquad::magnitude_db;
 
@@ -170,7 +171,7 @@ fn copy_state_takes_the_filter() {
     let a = run(&mut first, &tail, &quiet_jacks(tail.len()), 64);
     let b = run(&mut second, &tail, &quiet_jacks(tail.len()), 64);
     assert_eq!(a, b);
-    let loom_core::ModuleRole::Dsp(create) = crate::filter::hilbert::HILBERT.role else {
+    let loom_core::ModuleRole::Dsp(create) = filter::hilbert::HILBERT.role else {
         unreachable!()
     };
     let other = create(&CONFIG);

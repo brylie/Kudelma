@@ -4,7 +4,7 @@ use crate::math::{DEFAULT_RANGE, WIDE_RANGES};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
@@ -334,13 +334,13 @@ struct Random {
 }
 
 impl Random {
-    const MODE: usize = RANDOM.param_index("mode").unwrap();
-    const LOW: usize = RANDOM.param_index("low").unwrap();
-    const HIGH: usize = RANDOM.param_index("high").unwrap();
-    const SHAPE: usize = RANDOM.param_index("distribution").unwrap();
-    const STEP: usize = RANDOM.param_index("walk_size").unwrap();
-    const GLIDE: usize = RANDOM.param_index("glide").unwrap();
-    const SEED: usize = RANDOM.param_index("seed").unwrap();
+    const MODE: usize = param_index!(RANDOM, "mode");
+    const LOW: usize = param_index!(RANDOM, "low");
+    const HIGH: usize = param_index!(RANDOM, "high");
+    const SHAPE: usize = param_index!(RANDOM, "distribution");
+    const STEP: usize = param_index!(RANDOM, "walk_size");
+    const GLIDE: usize = param_index!(RANDOM, "glide");
+    const SEED: usize = param_index!(RANDOM, "seed");
 
     /// A module with every parameter at its default, its outputs in the
     /// middle of the range, and its streams started from seed 1.
@@ -596,9 +596,9 @@ struct Chance {
 }
 
 impl Chance {
-    const CHANCE: usize = CHANCE.param_index("chance").unwrap();
-    const SEED: usize = CHANCE.param_index("seed").unwrap();
-    const MODE: usize = CHANCE.param_index("mode").unwrap();
+    const CHANCE: usize = param_index!(CHANCE, "chance");
+    const SEED: usize = param_index!(CHANCE, "seed");
+    const MODE: usize = param_index!(CHANCE, "mode");
 
     /// A module with every parameter at its default, low, and its stream
     /// started from seed 1.
@@ -762,7 +762,7 @@ struct SampleHold {
 }
 
 impl SampleHold {
-    const MODE: usize = SAMPLE_HOLD.param_index("mode").unwrap();
+    const MODE: usize = param_index!(SAMPLE_HOLD, "mode");
 }
 
 impl Module for SampleHold {

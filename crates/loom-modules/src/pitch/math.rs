@@ -12,7 +12,7 @@ use loom_core::scale::Scale;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, param_index,
 };
 use loom_rt::Smoothed;
 use loom_theory::snap::CENTS_PER_PITCH;
@@ -165,19 +165,19 @@ struct PitchMath {
 }
 
 impl PitchMath {
-    const PITCH_IN: usize = MATH.input_index("pitch").unwrap();
-    const ADD_IN: usize = MATH.input_index("add").unwrap();
-    const PITCH_OUT: usize = MATH.output_index("pitch").unwrap();
-    const LOW_OUT: usize = MATH.output_index("low").unwrap();
-    const HIGH_OUT: usize = MATH.output_index("high").unwrap();
-    const SCALE_STEPS: usize = MATH.param_index("scale_steps").unwrap();
-    const OCTAVE: usize = MATH.param_index("octave").unwrap();
-    const SEMITONES: usize = MATH.param_index("semitones").unwrap();
-    const RATIO_TOP: usize = MATH.param_index("ratio_top").unwrap();
-    const RATIO_BOTTOM: usize = MATH.param_index("ratio_bottom").unwrap();
-    const SPREAD: usize = MATH.param_index("spread").unwrap();
-    const SCALE: usize = MATH.param_index("scale").unwrap();
-    const SCALE_DATA: usize = MATH.data_index("scale").unwrap();
+    const PITCH_IN: usize = input_index!(MATH, "pitch");
+    const ADD_IN: usize = input_index!(MATH, "add");
+    const PITCH_OUT: usize = output_index!(MATH, "pitch");
+    const LOW_OUT: usize = output_index!(MATH, "low");
+    const HIGH_OUT: usize = output_index!(MATH, "high");
+    const SCALE_STEPS: usize = param_index!(MATH, "scale_steps");
+    const OCTAVE: usize = param_index!(MATH, "octave");
+    const SEMITONES: usize = param_index!(MATH, "semitones");
+    const RATIO_TOP: usize = param_index!(MATH, "ratio_top");
+    const RATIO_BOTTOM: usize = param_index!(MATH, "ratio_bottom");
+    const SPREAD: usize = param_index!(MATH, "spread");
+    const SCALE: usize = param_index!(MATH, "scale");
+    const SCALE_DATA: usize = data_index!(MATH, "scale");
     /// The whole-number moves, in the order of `whole`.
     const WHOLE: [usize; 5] = [
         Self::SCALE_STEPS,

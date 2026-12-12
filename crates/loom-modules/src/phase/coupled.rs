@@ -8,6 +8,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::systems::pulse_coupled::PulseCoupled;
 
@@ -189,10 +190,10 @@ struct Coupled {
 }
 
 impl Coupled {
-    const RATE: usize = COUPLED.param_index("rate").unwrap();
-    const SPREAD: usize = COUPLED.param_index("spread").unwrap();
-    const PULL: usize = COUPLED.param_index("pull").unwrap();
-    const SEED: usize = COUPLED.param_index("seed").unwrap();
+    const RATE: usize = param_index!(COUPLED, "rate");
+    const SPREAD: usize = param_index!(COUPLED, "spread");
+    const PULL: usize = param_index!(COUPLED, "pull");
+    const SEED: usize = param_index!(COUPLED, "seed");
 
     /// Four phases at their seeded starts, with every parameter at its
     /// default.

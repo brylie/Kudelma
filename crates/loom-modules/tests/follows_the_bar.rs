@@ -6,7 +6,8 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, OutputSafety, TimeSignature, TransportSettings};
+use loom_core::{EngineConfig, OutputSafety, TimeSignature, TransportSettings, input, output, param};
+use loom_modules::{clock, gate, io, math, phase, transport};
 use loom_test::Harness;
 
 /// Frames in one bar at 120 BPM in 4/4 and 48 kHz.
@@ -17,11 +18,11 @@ const BAR: usize = 96_000;
 #[test]
 fn an_unpatched_euclidean_rhythm_waits_for_the_transport() {
     let start = 24_000;
-    let render = Harness::new(&loom_modules::gate::EUCLID)
+    let render = Harness::new(&gate::EUCLID)
         .frames(start + 100)
         .transport_at(0.5, TransportSettings::default())
         .render();
-    let trigger = render.output("trigger");
+    let trigger = render.output(output!(gate::EUCLID, "trigger"));
     let fired: Vec<usize> = (0..trigger.len()).filter(|&i| trigger[i] > 0.5).collect();
     assert_eq!(fired, [start], "no hit while stopped, the first on the start frame");
 }
@@ -33,7 +34,7 @@ const STEP: usize = BAR / 16;
 /// pattern (a hit on each beat), and gives its `port` output. `change` runs
 /// at the start of each block of 64 frames, with the Transport module's ID.
 fn euclid(
-    port: &str,
+    port: loom_core::OutputKey,
     frames: usize,
     mut change: impl FnMut(usize, &mut loom_core::Controller, loom_core::ModuleId),
 ) -> Vec<f32> {
@@ -44,10 +45,10 @@ fn euclid(
     };
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let transport = c.add_module("loom.clock.transport").unwrap();
-    let euclid = c.add_module("loom.gate.euclidean").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(euclid, port, out, "in").unwrap();
+    let transport = c.add_module(&transport::TRANSPORT).unwrap();
+    let euclid = c.add_module(&gate::EUCLID).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(euclid, port, out, input!(io::AUDIO_OUT, "in")).unwrap();
     c.commit().unwrap();
     render_with(&mut parts, frames, 64, &[], |frame, parts| {
         change(frame, &mut parts.controller, transport);
@@ -68,15 +69,15 @@ fn a_stop_mid_hit_drops_the_gate_and_waits_for_the_next_boundary() {
     // Beat 2's hit step runs from 24 000 to 30 000; stop halfway through it.
     let (stop, run) = (27_008, 40_000);
     let change = |frame: usize, c: &mut loom_core::Controller, transport| match frame {
-        f if f == stop => drop(c.set_param_named(transport, "run", 0.0)),
-        f if f == run => drop(c.set_param_named(transport, "run", 1.0)),
+        f if f == stop => drop(c.set(transport, param!(transport::TRANSPORT, "run"), 0.0)),
+        f if f == run => drop(c.set(transport, param!(transport::TRANSPORT, "run"), 1.0)),
         _ => {}
     };
-    let gate = euclid("gate", 80_000, change);
+    let gate = euclid(output!(gate::EUCLID, "gate"), 80_000, change);
     assert!(gate[stop - 1000] > 0.5, "the hit step's gate before the stop");
     assert!(gate[(stop + run) / 2] < 0.5, "the gate is low while stopped");
     assert!(gate[run + 100] < 0.5, "the step it stopped in plays on silently");
-    let fires = fired(&euclid("trigger", 80_000, change));
+    let fires = fired(&euclid(output!(gate::EUCLID, "trigger"), 80_000, change));
     let after: Vec<_> = fires.iter().copied().filter(|&f| f > stop).collect();
     // The next hit is beat 3, at bar phase 0.5: 48 000 frames into the
     // transport, which lost the frames it was stopped for.
@@ -96,10 +97,10 @@ fn a_time_signature_change_fires_no_hit_mid_step() {
     let at = 38_400;
     let change = |frame: usize, c: &mut loom_core::Controller, transport| {
         if frame == at {
-            c.set_param_named(transport, "beats", 3.0).unwrap();
+            c.set(transport, param!(transport::TRANSPORT, "beats"), 3.0).unwrap();
         }
     };
-    let fires = fired(&euclid("trigger", 70_000, change));
+    let fires = fired(&euclid(output!(gate::EUCLID, "trigger"), 70_000, change));
     let around: Vec<_> = fires.iter().copied().filter(|&f| f > 24_000 && f < 54_000).collect();
     assert!(around.is_empty(), "no fire between beat 2 and the next hit: {around:?}");
     // The next hit is step 12 of the 3/4 bar, at 2.25 beats.
@@ -116,11 +117,11 @@ fn a_reset_while_running_fires_once_on_the_reset_frame() {
     let reset = 2 * BAR + 3 * BAR / 4 + STEP / 2;
     let reset = reset - reset % 64;
     let change = |frame: usize, c: &mut loom_core::Controller, transport| match frame {
-        f if f == reset => drop(c.set_param_named(transport, "reset", 1.0)),
-        f if f == reset + 1024 => drop(c.set_param_named(transport, "reset", 0.0)),
+        f if f == reset => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0)),
+        f if f == reset + 1024 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 0.0)),
         _ => {}
     };
-    let fires = fired(&euclid("trigger", reset + STEP, change));
+    let fires = fired(&euclid(output!(gate::EUCLID, "trigger"), reset + STEP, change));
     let near: Vec<_> = fires.iter().copied().filter(|&f| f >= reset).collect();
     assert_eq!(near, [reset], "one fire, on the reset frame");
 }
@@ -136,7 +137,7 @@ fn running(tempo: f64, numerator: u32) -> TransportSettings {
 
 /// The frames where the `trigger` output of a render is high.
 fn hits(render: &loom_test::Render) -> Vec<usize> {
-    let trigger = render.output("trigger");
+    let trigger = render.output(output!(gate::EUCLID, "trigger"));
     (0..trigger.len()).filter(|&i| trigger[i] > 0.5).collect()
 }
 
@@ -147,9 +148,9 @@ fn hits(render: &loom_test::Render) -> Vec<usize> {
 #[test]
 fn a_jump_just_before_a_bar_keeps_the_hit_on_the_bar() {
     let jump = 209_454;
-    let render = Harness::new(&loom_modules::gate::EUCLID)
-        .param("steps", 1.0)
-        .param("hits", 1.0)
+    let render = Harness::new(&gate::EUCLID)
+        .param(param!(gate::EUCLID, "steps"), 1.0)
+        .param(param!(gate::EUCLID, "hits"), 1.0)
         .frames(jump + 100)
         .transport(running(110.0, 4))
         .transport_at(jump as f64 / 48_000.0, running(110.0, 2))
@@ -165,9 +166,9 @@ fn a_jump_just_before_a_bar_keeps_the_hit_on_the_bar() {
 #[test]
 fn only_the_jump_frame_is_judged_as_a_jump() {
     let jump = 22_450;
-    let render = Harness::new(&loom_modules::gate::EUCLID)
-        .param("steps", 16.0)
-        .param("hits", 16.0)
+    let render = Harness::new(&gate::EUCLID)
+        .param(param!(gate::EUCLID, "steps"), 16.0)
+        .param(param!(gate::EUCLID, "hits"), 16.0)
         .frames(23_000)
         .transport(running(120.0, 4))
         .transport_at(jump as f64 / 48_000.0, running(120.0, 3))
@@ -188,19 +189,20 @@ fn an_unpatched_phase_scale_restarts_on_a_transport_reset() {
     };
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let transport = c.add_module("loom.clock.transport").unwrap();
-    let scale = c.add_module("loom.phase.ratio").unwrap();
-    c.set_param_named(scale, "divide", 4.0).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(scale, "phase", out, "in").unwrap();
+    let transport = c.add_module(&transport::TRANSPORT).unwrap();
+    let scale = c.add_module(&phase::SCALE).unwrap();
+    c.set(scale, param!(phase::SCALE, "divide"), 4.0).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(scale, output!(phase::SCALE, "phase"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     // Late in bar 3, so the jump back to 0 is more than half a cycle.
     let reset = 2 * BAR + 3 * BAR / 4;
     let (left, _) = render_with(&mut parts, reset + BAR + 1, 64, &[], |frame, parts| {
         let c = &mut parts.controller;
         match frame {
-            f if f == reset => drop(c.set_param_named(transport, "reset", 1.0)),
-            f if f == reset + 1024 => drop(c.set_param_named(transport, "reset", 0.0)),
+            f if f == reset => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0)),
+            f if f == reset + 1024 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 0.0)),
             _ => {}
         }
     });
@@ -225,20 +227,33 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     };
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let clock = c.add_module("loom.clock.clock").unwrap();
-    c.set_param_named(clock, "note", 0.0).unwrap();
-    let difference = c.add_module("loom.math.subtract").unwrap();
-    c.connect_named(clock, "phase", difference, "a").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(difference, "out", out, "in").unwrap();
+    let clock = c.add_module(&clock::CLOCK).unwrap();
+    c.set(clock, param!(clock::CLOCK, "note"), 0.0).unwrap();
+    let difference = c.add_module(&math::SUB).unwrap();
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        difference,
+        input!(math::SUB, "a"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(difference, output!(math::SUB, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let added = 6 * BAR + BAR / 2;
     let (left, _) = render_with(&mut parts, added + 2 * BAR, 64, &[], |frame, parts| {
         if frame == added {
             let c = &mut parts.controller;
-            let scale = c.add_module("loom.phase.ratio").unwrap();
-            c.set_param_named(scale, "divide", 4.0).unwrap();
-            c.connect_named(scale, "phase", difference, "b").unwrap();
+            let scale = c.add_module(&phase::SCALE).unwrap();
+            c.set(scale, param!(phase::SCALE, "divide"), 4.0).unwrap();
+            c.connect_ports(
+                scale,
+                output!(phase::SCALE, "phase"),
+                difference,
+                input!(math::SUB, "b"),
+            )
+            .unwrap();
             c.commit().unwrap();
         }
     });
@@ -269,26 +284,40 @@ fn a_pulled_cable_hands_phase_scale_to_the_bar() {
     let c = &mut parts.controller;
     // Rate 0 is "4 bars" and rate 3 "2 bars".
     let clock = |c: &mut loom_core::Controller, rate: f32| {
-        let clock = c.add_module("loom.clock.clock").unwrap();
-        c.set_param_named(clock, "note", rate).unwrap();
+        let clock = c.add_module(&clock::CLOCK).unwrap();
+        c.set(clock, param!(clock::CLOCK, "note"), rate).unwrap();
         clock
     };
     let four = clock(c, 0.0);
     let two = clock(c, 3.0);
-    let scale = c.add_module("loom.phase.ratio").unwrap();
-    c.set_param_named(scale, "divide", 4.0).unwrap();
-    c.connect_named(two, "phase", scale, "phase").unwrap();
-    let difference = c.add_module("loom.math.subtract").unwrap();
-    c.connect_named(four, "phase", difference, "a").unwrap();
-    c.connect_named(scale, "phase", difference, "b").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(difference, "out", out, "in").unwrap();
+    let scale = c.add_module(&phase::SCALE).unwrap();
+    c.set(scale, param!(phase::SCALE, "divide"), 4.0).unwrap();
+    c.connect_ports(
+        two,
+        output!(clock::CLOCK, "phase"),
+        scale,
+        input!(phase::SCALE, "phase"),
+    )
+    .unwrap();
+    let difference = c.add_module(&math::SUB).unwrap();
+    c.connect_ports(four, output!(clock::CLOCK, "phase"), difference, input!(math::SUB, "a"))
+        .unwrap();
+    c.connect_ports(
+        scale,
+        output!(phase::SCALE, "phase"),
+        difference,
+        input!(math::SUB, "b"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(difference, output!(math::SUB, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let pulled = 6 * BAR + BAR / 2;
     let (left, _) = render_with(&mut parts, pulled + 2 * BAR, 64, &[], |frame, parts| {
         if frame == pulled {
             let c = &mut parts.controller;
-            let input = c.input_ref(scale, "phase").unwrap();
+            let input = c.input(scale, input!(phase::SCALE, "phase")).unwrap();
             c.disconnect(input).unwrap();
             c.commit().unwrap();
         }

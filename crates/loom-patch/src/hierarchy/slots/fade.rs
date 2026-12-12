@@ -1,6 +1,10 @@
 //! Builds and retires the transient wiring for slot crossfades.
 
+// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
+use loom_core::cable_fade::SWAP_FADE_LAW_PARAM;
 
 impl Hierarchy {
     /// What `sync` wires while slots fade (sub-patches.md, How a swap
@@ -363,12 +367,17 @@ impl Hierarchy {
                     .graph()
                     .node(*fade)
                     // Copy 0's law, by name, so another parameter cannot change it.
-                    .and_then(|n| Some(n.params[n.descriptor.param_index("law")?]))
+                    .and_then(|n| {
+                        // edge: loom-patch cannot depend on loom-modules, so it names the swap fade by its kind and parameter (ADR-0080).
+                        Some(n.params[n.descriptor.param_index(SWAP_FADE_LAW_PARAM)?])
+                    })
                     .unwrap_or(0.0);
                 let id = self.ids.id_of(&slot_k.child(step))?;
-                controller.add_module_with_id(id, FADE_KIND)?;
+                // edge: loom-patch cannot depend on loom-modules, so it names the swap fade by its kind and parameter (ADR-0080).
+                controller.add_module_by_kind_with_id(id, FADE_KIND)?;
                 copy_fades.push((role_out.clone(), id));
-                controller.set_param_named(id, "law", law)?;
+                // edge: loom-patch cannot depend on loom-modules, so it names the swap fade by its kind and parameter (ADR-0080).
+                controller.set_param_named(id, SWAP_FADE_LAW_PARAM, law)?;
             }
             made.push(CopyFade {
                 level: level_k,
@@ -425,9 +434,11 @@ impl Hierarchy {
             let k = self.next_level_id(slot_path);
             let fade_path = slot_path.child(k);
             let fade_id = self.ids.id_of(&fade_path)?;
-            controller.add_module_with_id(fade_id, FADE_KIND)?;
+            // edge: loom-patch cannot depend on loom-modules, so it names the swap fade by its kind and parameter (ADR-0080).
+            controller.add_module_by_kind_with_id(fade_id, FADE_KIND)?;
             made.push((role_out, fade_id));
-            controller.set_param_named(fade_id, "law", fade_law_value(law))?;
+            // edge: loom-patch cannot depend on loom-modules, so it names the swap fade by its kind and parameter (ADR-0080).
+            controller.set_param_named(fade_id, SWAP_FADE_LAW_PARAM, fade_law_value(law))?;
         }
         Ok(made)
     }

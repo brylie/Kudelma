@@ -1,5 +1,7 @@
 use super::*;
 use crate::{Exposed, ItemRef, Patch, PatchModule, SubPatch};
+use loom_core::ModuleDescriptor;
+use loom_modules::{env, filter};
 
 /// What a test puts on a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,11 +16,11 @@ pub(super) enum What {
 
 impl What {
     /// The module and the item it is of.
-    fn item(self) -> (&'static str, ItemRef) {
+    fn item(self) -> (&'static ModuleDescriptor, ItemRef) {
         match self {
-            Self::Knob => ("loom.filter.multimode@2", ItemRef::param("cutoff")),
-            Self::Light => ("loom.mod.envelope@1", ItemRef::display("level")),
-            Self::Meter => ("loom.filter.multimode@2", ItemRef::output("low_pass")),
+            Self::Knob => (&filter::SVF, ItemRef::param("cutoff")),
+            Self::Light => (&env::ENVELOPE, ItemRef::display("level")),
+            Self::Meter => (&filter::SVF, ItemRef::output("low_pass")),
         }
     }
 }
@@ -29,7 +31,7 @@ pub(super) fn facts(items: &[(String, What)]) -> Vec<PanelItem> {
     for (index, (name, what)) in items.iter().enumerate() {
         let id = index as u32 + 1;
         let (kind, item) = what.item();
-        definition.modules.push(PatchModule::new(id, kind));
+        definition.modules.push(PatchModule::new(id, kind.kind()));
         definition.exposed.push(Exposed {
             name: name.clone(),
             module: id,

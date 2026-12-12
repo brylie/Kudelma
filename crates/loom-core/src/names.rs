@@ -126,6 +126,8 @@ pub trait ModuleNames {
     }
 
     /// The index of the input with this saved name.
+    // edge: looks up a saved name on the module it names (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     fn input_index(&self, name: &str) -> Option<usize> {
         match self.unknown() {
             Some(unknown) => unknown.inputs.iter().position(|port| port == name),
@@ -134,6 +136,8 @@ pub trait ModuleNames {
     }
 
     /// The index of the output with this saved name.
+    // edge: looks up a saved name on the module it names (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     fn output_index(&self, name: &str) -> Option<usize> {
         match self.unknown() {
             Some(unknown) => unknown.outputs.iter().position(|port| port == name),
@@ -142,6 +146,8 @@ pub trait ModuleNames {
     }
 
     /// The index of the parameter with this saved name.
+    // edge: looks up a saved name on the module it names (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     fn parameter_index(&self, name: &str) -> Option<usize> {
         match self.unknown() {
             Some(unknown) => unknown.parameters.iter().position(|param| param == name),

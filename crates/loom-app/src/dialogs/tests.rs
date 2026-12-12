@@ -5,6 +5,7 @@ use super::*;
 use crate::FileAction;
 use crate::files::fake;
 use crate::tests::app;
+use loom_modules::osc;
 use loom_test::TempDir;
 use loom_ui::effect::FileAction as DialogAction;
 use loom_ui::{Context, Effect, Waker, WindowState};
@@ -242,7 +243,7 @@ fn an_open_answer_is_used_after_a_replace() {
     let _ = update(&mut app, Message::File(FileAction::Open));
     assert!(app.replace(Source::Empty));
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     let _ = update(&mut app, Message::Dialog(DialogAnswer::File(Some(path.clone()))));

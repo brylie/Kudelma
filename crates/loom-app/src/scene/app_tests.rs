@@ -73,7 +73,7 @@ fn with_wide_scope() -> (Ui, u32) {
     let mut registry = loom_core::Registry::new();
     registry.register(&WIDE_SCOPE).unwrap();
     let mut parts = loom_core::create_engine(std::sync::Arc::new(registry), loom_core::EngineConfig::default());
-    let module = parts.controller.add_module(WIDE_SCOPE.id).unwrap().0;
+    let module = parts.controller.add_module(&WIDE_SCOPE).unwrap().0;
     parts.controller.commit().unwrap();
     let mut app = crate::tests::app_with_text("Patch(version: 1, modules: [])");
     app.session.controller = parts.controller;

@@ -15,19 +15,24 @@
 //! ([`switch_jack`]).
 
 use loom_core::testing::{run, run_with_context};
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType, TRANSPORT_MODULE};
+use loom_core::{
+    ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType, TRANSPORT_MODULE, input_index,
+};
 
 use crate::common::{marker_walk_value, registry_with_reader, slot_data};
 
 mod lists;
 use lists::SWITCHED;
+use loom_modules::gate;
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_400;
 
-/// True when `input` of `module` is a switched input.
-fn switched(module: &str, input: &str) -> bool {
-    SWITCHED.iter().any(|&(m, i, _)| m == module && i == input)
+/// True when `input` of module type `module` is a switched input.
+fn switched(module: &ModuleDescriptor, input: &str) -> bool {
+    SWITCHED
+        .iter()
+        .any(|&(key, _)| key.is_of(module) && key.name() == input)
 }
 
 /// True when `port` is a switch's gate jack, the class of switched inputs
@@ -69,8 +74,8 @@ fn transport_run_and_reset_are_switch_jacks() {
         "a new switch jack is a decision: add it to SWITCH_JACKS"
     );
     // A gate with no switch of its own reads its normal.
-    let shaper = registry.get("loom.gate.shaper").unwrap();
-    let gate = &shaper.inputs[shaper.input_index("gate").unwrap()];
+    let shaper = &gate::SHAPER;
+    let gate = &shaper.inputs[input_index!(gate::SHAPER, "gate")];
     assert!(!switch_jack(shaper, gate));
 }
 
@@ -90,7 +95,13 @@ fn driven(k: usize) -> Vec<f32> {
 /// cable when `cabled`. With `moved`, every parameter that does not shape
 /// the graph sits at 70% of its travel instead of its default, so an input
 /// whose depth or amount defaults to 0 still changes the output.
-fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: bool, moved: bool) -> Vec<Vec<f32>> {
+fn render(
+    descriptor: &'static ModuleDescriptor,
+    normal_in: usize,
+    value: f32,
+    cabled: bool,
+    moved: bool,
+) -> Vec<Vec<f32>> {
     let Some(create) = descriptor.role.factory() else {
         unreachable!("filtered to DSP modules")
     };
@@ -155,7 +166,7 @@ fn every_unconnected_input_plays_its_declared_normal() {
                 // phase is ADR-0042's switched input.
                 continue;
             };
-            if switched(descriptor.id, port.name) || switch_jack(descriptor, port) {
+            if switched(descriptor, port.name) || switch_jack(descriptor, port) {
                 continue;
             }
             checked += 1;
@@ -198,23 +209,6 @@ fn every_unconnected_input_plays_its_declared_normal() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Every switched input names a real input of a registered module, so the
-/// list cannot keep an exception for something that is gone.
-#[test]
-fn every_switched_input_exists() {
-    let registry = loom_modules::registry();
-    for &(module, input, why) in SWITCHED {
-        let descriptor = registry
-            .iter()
-            .find(|d| d.id == module)
-            .unwrap_or_else(|| panic!("{module} is registered ({why})"));
-        assert!(
-            descriptor.inputs.iter().any(|p| p.name == input),
-            "{module} has an input `{input}` ({why})"
-        );
-    }
-}
-
 /// Every input whose unplugged source a mode picks (ADR-0066) is listed as
 /// switched, so the list names every module that does it.
 #[test]
@@ -223,7 +217,7 @@ fn every_mode_source_input_is_switched() {
         for param in descriptor.params {
             if let Some(unplugged) = param.options.unplugged {
                 assert!(
-                    switched(descriptor.id, unplugged.input),
+                    switched(descriptor, unplugged.input),
                     "{} `{}` is in SWITCHED",
                     descriptor.id,
                     unplugged.input

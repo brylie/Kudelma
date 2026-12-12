@@ -9,6 +9,7 @@ use loom_core::signal::{GateReader, hold_finite};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    input_index, output_index, param_index,
 };
 use loom_rt::Smoothed;
 
@@ -183,12 +184,12 @@ struct Merge {
 }
 
 impl Merge {
-    const IN: usize = MERGE.input_index("in").unwrap();
-    const GATE_IN: usize = MERGE.input_index("gate").unwrap();
-    const OUT: usize = MERGE.output_index("out").unwrap();
-    const GATE_OUT: usize = MERGE.output_index("gate").unwrap();
-    const MODE: usize = MERGE.param_index("mode").unwrap();
-    const HANDOFF: usize = MERGE.param_index("hand_off").unwrap();
+    const IN: usize = input_index!(MERGE, "in");
+    const GATE_IN: usize = input_index!(MERGE, "gate");
+    const OUT: usize = output_index!(MERGE, "out");
+    const GATE_OUT: usize = output_index!(MERGE, "gate");
+    const MODE: usize = param_index!(MERGE, "mode");
+    const HANDOFF: usize = param_index!(MERGE, "hand_off");
 
     /// True when `candidate` should replace `previous` in Lowest (mode 3) or
     /// Highest (mode 4). A non-finite value never wins over a finite one
@@ -420,17 +421,17 @@ struct Split {
 }
 
 impl Split {
-    const IN: usize = SPLIT.input_index("in").unwrap();
-    const FIRST: usize = SPLIT.param_index("first").unwrap();
+    const IN: usize = input_index!(SPLIT, "in");
+    const FIRST: usize = param_index!(SPLIT, "first");
     const OUTS: [usize; 8] = [
-        SPLIT.output_index("out1").unwrap(),
-        SPLIT.output_index("out2").unwrap(),
-        SPLIT.output_index("out3").unwrap(),
-        SPLIT.output_index("out4").unwrap(),
-        SPLIT.output_index("out5").unwrap(),
-        SPLIT.output_index("out6").unwrap(),
-        SPLIT.output_index("out7").unwrap(),
-        SPLIT.output_index("out8").unwrap(),
+        output_index!(SPLIT, "out1"),
+        output_index!(SPLIT, "out2"),
+        output_index!(SPLIT, "out3"),
+        output_index!(SPLIT, "out4"),
+        output_index!(SPLIT, "out5"),
+        output_index!(SPLIT, "out6"),
+        output_index!(SPLIT, "out7"),
+        output_index!(SPLIT, "out8"),
     ];
     /// What an output past the input's last voice holds: `in`'s declared
     /// default (ADR-0043).
@@ -644,9 +645,9 @@ struct Spread {
 }
 
 impl Spread {
-    const AMOUNT: usize = SPREAD.param_index("amount").unwrap();
-    const MODE: usize = SPREAD.param_index("mode").unwrap();
-    const SEED: usize = SPREAD.param_index("seed").unwrap();
+    const AMOUNT: usize = param_index!(SPREAD, "amount");
+    const MODE: usize = param_index!(SPREAD, "mode");
+    const SEED: usize = param_index!(SPREAD, "seed");
 
     /// A module with every parameter at its default. The cache starts at voice
     /// 0, which no copy has, so the first call fills it.
@@ -921,19 +922,19 @@ impl Default for Assign {
 }
 
 impl Assign {
-    const PITCH_IN: usize = ASSIGN.input_index("pitch").unwrap();
-    const GATE_IN: usize = ASSIGN.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = ASSIGN.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = ASSIGN.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = ASSIGN.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = ASSIGN.input_index("level").unwrap();
-    const PITCH_OUT: usize = ASSIGN.output_index("pitch").unwrap();
-    const GATE_OUT: usize = ASSIGN.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = ASSIGN.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = ASSIGN.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = ASSIGN.output_index("timbre").unwrap();
-    const MODE: usize = ASSIGN.param_index("mode").unwrap();
-    const UNISON: usize = ASSIGN.param_index("unison").unwrap();
+    const PITCH_IN: usize = input_index!(ASSIGN, "pitch");
+    const GATE_IN: usize = input_index!(ASSIGN, "gate");
+    const VELOCITY_IN: usize = input_index!(ASSIGN, "velocity");
+    const PRESSURE_IN: usize = input_index!(ASSIGN, "pressure");
+    const TIMBRE_IN: usize = input_index!(ASSIGN, "timbre");
+    const LEVEL_IN: usize = input_index!(ASSIGN, "level");
+    const PITCH_OUT: usize = output_index!(ASSIGN, "pitch");
+    const GATE_OUT: usize = output_index!(ASSIGN, "gate");
+    const VELOCITY_OUT: usize = output_index!(ASSIGN, "velocity");
+    const PRESSURE_OUT: usize = output_index!(ASSIGN, "pressure");
+    const TIMBRE_OUT: usize = output_index!(ASSIGN, "timbre");
+    const MODE: usize = param_index!(ASSIGN, "mode");
+    const UNISON: usize = param_index!(ASSIGN, "unison");
     /// The note inputs. `level` is indexed by output voice, so it is not
     /// one of them and does not count toward the input voices (rule 4).
     const NOTE_INPUTS: NotePorts = NotePorts {

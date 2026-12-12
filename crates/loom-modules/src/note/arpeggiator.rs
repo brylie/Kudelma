@@ -15,7 +15,8 @@ use crate::steps::{Enter, Input, LaneEntry, Position, Source, StepReader};
 use crate::voice::{LEGATO, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, voices_param};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 use loom_dsp::random::Rng;
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
@@ -300,25 +301,25 @@ struct Arpeggiator {
 }
 
 impl Arpeggiator {
-    const PITCH_IN: usize = ARPEGGIATOR.input_index("pitch").unwrap();
-    const GATE_IN: usize = ARPEGGIATOR.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = ARPEGGIATOR.input_index("velocity").unwrap();
-    const PHASE_IN: usize = ARPEGGIATOR.input_index("phase").unwrap();
-    const CLOCK_IN: usize = ARPEGGIATOR.input_index("clock").unwrap();
-    const RESET_IN: usize = ARPEGGIATOR.input_index("reset").unwrap();
-    const LEVEL_IN: usize = ARPEGGIATOR.input_index("level").unwrap();
-    const PITCH_OUT: usize = ARPEGGIATOR.output_index("pitch").unwrap();
-    const GATE_OUT: usize = ARPEGGIATOR.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = ARPEGGIATOR.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = ARPEGGIATOR.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = ARPEGGIATOR.output_index("timbre").unwrap();
-    const READ: usize = ARPEGGIATOR.param_index("read").unwrap();
-    const DIVISION: usize = ARPEGGIATOR.param_index("division").unwrap();
-    const PATTERN: usize = ARPEGGIATOR.param_index("pattern").unwrap();
-    const OCTAVES: usize = ARPEGGIATOR.param_index("octaves").unwrap();
-    const GATE_LENGTH: usize = ARPEGGIATOR.param_index("gate_length").unwrap();
-    const SEED: usize = ARPEGGIATOR.param_index("seed").unwrap();
-    const MODE: usize = ARPEGGIATOR.param_index("mode").unwrap();
+    const PITCH_IN: usize = input_index!(ARPEGGIATOR, "pitch");
+    const GATE_IN: usize = input_index!(ARPEGGIATOR, "gate");
+    const VELOCITY_IN: usize = input_index!(ARPEGGIATOR, "velocity");
+    const PHASE_IN: usize = input_index!(ARPEGGIATOR, "phase");
+    const CLOCK_IN: usize = input_index!(ARPEGGIATOR, "clock");
+    const RESET_IN: usize = input_index!(ARPEGGIATOR, "reset");
+    const LEVEL_IN: usize = input_index!(ARPEGGIATOR, "level");
+    const PITCH_OUT: usize = output_index!(ARPEGGIATOR, "pitch");
+    const GATE_OUT: usize = output_index!(ARPEGGIATOR, "gate");
+    const VELOCITY_OUT: usize = output_index!(ARPEGGIATOR, "velocity");
+    const PRESSURE_OUT: usize = output_index!(ARPEGGIATOR, "pressure");
+    const TIMBRE_OUT: usize = output_index!(ARPEGGIATOR, "timbre");
+    const READ: usize = param_index!(ARPEGGIATOR, "read");
+    const DIVISION: usize = param_index!(ARPEGGIATOR, "division");
+    const PATTERN: usize = param_index!(ARPEGGIATOR, "pattern");
+    const OCTAVES: usize = param_index!(ARPEGGIATOR, "octaves");
+    const GATE_LENGTH: usize = param_index!(ARPEGGIATOR, "gate_length");
+    const SEED: usize = param_index!(ARPEGGIATOR, "seed");
+    const MODE: usize = param_index!(ARPEGGIATOR, "mode");
     /// The note inputs. The module has no pressure or timbre input, so those
     /// two read the velocity input: the reader's values for them go unused,
     /// and the input count is the widest of pitch, gate, and velocity.

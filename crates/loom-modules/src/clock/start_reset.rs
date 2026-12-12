@@ -5,7 +5,7 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 /// A gate output of the hub.
@@ -128,7 +128,7 @@ struct Hub {
 }
 
 impl Hub {
-    const DELAY: usize = START_RESET.param_index("delay").unwrap();
+    const DELAY: usize = param_index!(START_RESET, "delay");
 
     /// A hub that has not started its wait.
     fn new(sample_rate: f32) -> Self {

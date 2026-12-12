@@ -27,7 +27,7 @@ use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortIo,
-    ProcessContext, Widget, roles,
+    ProcessContext, Widget, input_index, output_index, param_index, roles,
 };
 use loom_dsp::delay::DelayLine;
 use loom_dsp::filter::dc_blocker::DcBlocker;
@@ -485,19 +485,19 @@ pub(crate) struct Reverb {
 }
 
 impl Reverb {
-    const IN: usize = REVERB.input_index("in").unwrap();
-    const OUT: usize = REVERB.output_index("out").unwrap();
-    const MODE: usize = REVERB.param_index("mode").unwrap();
-    const SIZE: usize = REVERB.param_index("size").unwrap();
-    const DECAY: usize = REVERB.param_index("decay").unwrap();
-    const PREDELAY: usize = REVERB.param_index("pre_delay").unwrap();
-    const DIFFUSION: usize = REVERB.param_index("diffusion").unwrap();
-    const DAMPING: usize = REVERB.param_index("damping").unwrap();
-    const MODULATION: usize = REVERB.param_index("modulation").unwrap();
-    const INTERVAL: usize = REVERB.param_index("interval").unwrap();
-    const SHIMMER: usize = REVERB.param_index("shimmer").unwrap();
-    const MIX: usize = REVERB.param_index("mix").unwrap();
-    const OUTPUT: usize = REVERB.param_index("output").unwrap();
+    const IN: usize = input_index!(REVERB, "in");
+    const OUT: usize = output_index!(REVERB, "out");
+    const MODE: usize = param_index!(REVERB, "mode");
+    const SIZE: usize = param_index!(REVERB, "size");
+    const DECAY: usize = param_index!(REVERB, "decay");
+    const PREDELAY: usize = param_index!(REVERB, "pre_delay");
+    const DIFFUSION: usize = param_index!(REVERB, "diffusion");
+    const DAMPING: usize = param_index!(REVERB, "damping");
+    const MODULATION: usize = param_index!(REVERB, "modulation");
+    const INTERVAL: usize = param_index!(REVERB, "interval");
+    const SHIMMER: usize = param_index!(REVERB, "shimmer");
+    const MIX: usize = param_index!(REVERB, "mix");
+    const OUTPUT: usize = param_index!(REVERB, "output");
 
     /// Allocates every line for its longest length in any mode, so nothing
     /// is allocated later (rule 22).

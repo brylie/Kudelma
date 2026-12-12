@@ -4,7 +4,7 @@
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The choice names, in the order of the `function` parameter's values.
@@ -200,7 +200,7 @@ struct Function {
 }
 
 impl Function {
-    const FUNCTION: usize = FUNCTION.param_index("function").unwrap();
+    const FUNCTION: usize = param_index!(FUNCTION, "function");
 }
 
 impl Module for Function {

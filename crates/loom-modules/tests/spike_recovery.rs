@@ -9,7 +9,7 @@
 //! research snapshot, and some render minutes of audio, so they run by hand:
 //! `cargo test --release -p loom-modules --test integration spike_recovery -- --ignored --nocapture`.
 
-use loom_core::ModuleDescriptor;
+use loom_core::{InputKey, OutputKey, ParamKey, input, output, param};
 use loom_modules::dynamics::DYNAMICS;
 use loom_modules::eq::EQ;
 use loom_modules::time::ALLPASS;
@@ -72,12 +72,13 @@ fn recovery_seconds(clean: &[f32], spiked: &[f32], hold: usize) -> Option<f32> {
     }
 }
 
-/// One measured setting: a module, its parameters, the input the spike goes
-/// to, how long it is held, and how long to render.
+/// One measured setting: a module's main input and output, its parameters,
+/// the input the spike goes to, how long it is held, and how long to render.
 struct Case {
-    descriptor: &'static ModuleDescriptor,
-    params: &'static [(&'static str, f32)],
-    input: &'static str,
+    main: InputKey,
+    out: OutputKey,
+    params: &'static [(ParamKey, f32)],
+    input: InputKey,
     hold: usize,
     seconds: f64,
 }
@@ -85,19 +86,21 @@ struct Case {
 impl Case {
     /// A render of this case with `spike` on its input, and the sine on `in`.
     fn render(&self, spike: Option<f32>) -> Vec<f32> {
-        let harness = Harness::new(self.descriptor).sample_rate(RATE).seconds(self.seconds);
-        let harness = if self.input == "in" {
-            harness.input("in", signal(spike, self.hold))
+        let harness = Harness::new(self.main.descriptor())
+            .sample_rate(RATE)
+            .seconds(self.seconds);
+        let harness = if self.input == self.main {
+            harness.input(self.main, signal(spike, self.hold))
         } else {
             harness
-                .input("in", signal(None, 0))
+                .input(self.main, signal(None, 0))
                 .input(self.input, signal(spike, self.hold))
         };
         let harness = self
             .params
             .iter()
-            .fold(harness, |h, (name, value)| h.param(name, *value));
-        harness.render().output("out").to_vec()
+            .fold(harness, |h, (key, value)| h.param(*key, *value));
+        harness.render().output(self.out).to_vec()
     }
 
     /// Seconds to recover after `spike`.
@@ -108,27 +111,30 @@ impl Case {
 
 /// Dynamics in Compress at its defaults.
 const COMPRESS: Case = Case {
-    descriptor: &DYNAMICS,
+    main: input!(DYNAMICS, "in"),
+    out: output!(DYNAMICS, "out"),
     params: &[],
-    input: "in",
+    input: input!(DYNAMICS, "in"),
     hold: SPIKE_FRAMES,
     seconds: 3.0,
 };
 
 /// Dynamics in Limit at its defaults.
 const LIMIT: Case = Case {
-    descriptor: &DYNAMICS,
-    params: &[("mode", 1.0)],
-    input: "in",
+    main: input!(DYNAMICS, "in"),
+    out: output!(DYNAMICS, "out"),
+    params: &[(param!(DYNAMICS, "mode"), 1.0)],
+    input: input!(DYNAMICS, "in"),
     hold: SPIKE_FRAMES,
     seconds: 3.0,
 };
 
 /// The All-Pass at its defaults.
 const ALL_PASS: Case = Case {
-    descriptor: &ALLPASS,
+    main: input!(ALLPASS, "in"),
+    out: output!(ALLPASS, "out"),
     params: &[],
-    input: "in",
+    input: input!(ALLPASS, "in"),
     hold: SPIKE_FRAMES,
     seconds: 3.0,
 };
@@ -143,7 +149,7 @@ fn print_recovery_table() {
         (
             "Dynamics Compress, release 2 s",
             Case {
-                params: &[("release", 2.0)],
+                params: &[(param!(DYNAMICS, "release"), 2.0)],
                 seconds: 20.0,
                 ..COMPRESS
             },
@@ -151,14 +157,14 @@ fn print_recovery_table() {
         (
             "Dynamics Compress, RMS",
             Case {
-                params: &[("detect", 1.0)],
+                params: &[(param!(DYNAMICS, "detect"), 1.0)],
                 ..COMPRESS
             },
         ),
         (
             "Dynamics Compress, sidechain",
             Case {
-                input: "sidechain",
+                input: input!(DYNAMICS, "sidechain"),
                 ..COMPRESS
             },
         ),
@@ -166,7 +172,7 @@ fn print_recovery_table() {
         (
             "Dynamics Limit, release 2 s",
             Case {
-                params: &[("mode", 1.0), ("release", 2.0)],
+                params: &[(param!(DYNAMICS, "mode"), 1.0), (param!(DYNAMICS, "release"), 2.0)],
                 seconds: 20.0,
                 ..LIMIT
             },
@@ -174,28 +180,28 @@ fn print_recovery_table() {
         (
             "Dynamics Expand, defaults",
             Case {
-                params: &[("mode", 2.0)],
+                params: &[(param!(DYNAMICS, "mode"), 2.0)],
                 ..COMPRESS
             },
         ),
         (
             "Dynamics Gate, defaults",
             Case {
-                params: &[("mode", 3.0)],
+                params: &[(param!(DYNAMICS, "mode"), 3.0)],
                 ..COMPRESS
             },
         ),
         (
             "Dynamics Duck, defaults",
             Case {
-                params: &[("mode", 4.0)],
+                params: &[(param!(DYNAMICS, "mode"), 4.0)],
                 ..COMPRESS
             },
         ),
         (
             "Dynamics Compress, release 2 s, held 1 s",
             Case {
-                params: &[("release", 2.0)],
+                params: &[(param!(DYNAMICS, "release"), 2.0)],
                 hold: LONG_HOLD,
                 seconds: 20.0,
                 ..COMPRESS
@@ -204,30 +210,42 @@ fn print_recovery_table() {
         (
             "Dynamics Gate, RMS, sine under the threshold",
             Case {
-                params: &[("mode", 3.0), ("detect", 1.0), ("threshold", -9.0)],
+                params: &[
+                    (param!(DYNAMICS, "mode"), 3.0),
+                    (param!(DYNAMICS, "detect"), 1.0),
+                    (param!(DYNAMICS, "threshold"), -9.0),
+                ],
                 ..COMPRESS
             },
         ),
         (
             "Dynamics Expand, RMS, sine under the threshold",
             Case {
-                params: &[("mode", 2.0), ("detect", 1.0), ("threshold", -9.0)],
+                params: &[
+                    (param!(DYNAMICS, "mode"), 2.0),
+                    (param!(DYNAMICS, "detect"), 1.0),
+                    (param!(DYNAMICS, "threshold"), -9.0),
+                ],
                 ..COMPRESS
             },
         ),
         (
             "EQ, 24 dB low cut at 40 Hz",
             Case {
-                descriptor: &EQ,
-                params: &[("low_slope", 2.0)],
+                main: input!(EQ, "in"),
+                out: output!(EQ, "out"),
+                input: input!(EQ, "in"),
+                params: &[(param!(EQ, "low_slope"), 2.0)],
                 ..COMPRESS
             },
         ),
         (
             "EQ, 24 dB low cut at 10 Hz",
             Case {
-                descriptor: &EQ,
-                params: &[("low_slope", 2.0), ("low_cut", 10.0)],
+                main: input!(EQ, "in"),
+                out: output!(EQ, "out"),
+                input: input!(EQ, "in"),
+                params: &[(param!(EQ, "low_slope"), 2.0), (param!(EQ, "low_cut"), 10.0)],
                 ..COMPRESS
             },
         ),
@@ -235,7 +253,7 @@ fn print_recovery_table() {
         (
             "All-Pass, 10 ms, 95%",
             Case {
-                params: &[("feedback", 0.95)],
+                params: &[(param!(ALLPASS, "feedback"), 0.95)],
                 seconds: 10.0,
                 ..ALL_PASS
             },
@@ -243,7 +261,7 @@ fn print_recovery_table() {
         (
             "All-Pass, 200 ms, 50%",
             Case {
-                params: &[("time", 0.2)],
+                params: &[(param!(ALLPASS, "time"), 0.2)],
                 seconds: 10.0,
                 ..ALL_PASS
             },
@@ -251,7 +269,7 @@ fn print_recovery_table() {
         (
             "All-Pass, 200 ms, 95%",
             Case {
-                params: &[("time", 0.2), ("feedback", 0.95)],
+                params: &[(param!(ALLPASS, "time"), 0.2), (param!(ALLPASS, "feedback"), 0.95)],
                 seconds: 200.0,
                 ..ALL_PASS
             },
@@ -259,7 +277,7 @@ fn print_recovery_table() {
         (
             "All-Pass, 200 ms, 95%, held 1 s",
             Case {
-                params: &[("time", 0.2), ("feedback", 0.95)],
+                params: &[(param!(ALLPASS, "time"), 0.2), (param!(ALLPASS, "feedback"), 0.95)],
                 hold: LONG_HOLD,
                 seconds: 200.0,
                 ..ALL_PASS
@@ -290,7 +308,7 @@ fn dynamics_recovers_from_a_huge_spike_as_from_the_key_ceiling() {
     let seconds = recovers(COMPRESS);
     assert!(seconds < 0.45, "{seconds} s");
     let seconds = recovers(Case {
-        params: &[("detect", 1.0)],
+        params: &[(param!(DYNAMICS, "detect"), 1.0)],
         ..COMPRESS
     });
     assert!(seconds < 0.7, "RMS: {seconds} s");
@@ -311,7 +329,7 @@ fn all_pass_rings_down_from_the_input_hold() {
     let seconds = recovers(ALL_PASS);
     assert!(seconds < 0.25, "{seconds} s");
     let seconds = recovers(Case {
-        params: &[("feedback", 0.95)],
+        params: &[(param!(ALLPASS, "feedback"), 0.95)],
         seconds: 4.0,
         ..ALL_PASS
     });
@@ -328,10 +346,13 @@ fn all_pass_is_unchanged_below_the_input_hold() {
         Harness::new(&ALLPASS)
             .sample_rate(RATE)
             .seconds(0.5)
-            .param("feedback", 0.9)
-            .input("in", Signal::from_fn(move |frame| scale * quiet(frame)))
+            .param(param!(ALLPASS, "feedback"), 0.9)
+            .input(
+                input!(ALLPASS, "in"),
+                Signal::from_fn(move |frame| scale * quiet(frame)),
+            )
             .render()
-            .output("out")
+            .output(output!(ALLPASS, "out"))
             .to_vec()
     };
     let (loud, clean) = (render(512.0), render(1.0));

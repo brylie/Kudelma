@@ -25,10 +25,10 @@ mod rand;
 mod voice;
 
 /// The entries of [`EXCEPTIONS`]'s sets.
-pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &join::<_, { count(EXCEPTIONS_PARTS) }>(EXCEPTIONS_PARTS);
+pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &join::<_, { count(EXCEPTIONS_PARTS) }>(EXCEPTIONS_PARTS);
 
 /// The sets' parts of [`EXCEPTIONS`], one line each.
-const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
+const EXCEPTIONS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     // keep-sorted start
     clock::EXCEPTIONS,
     distort::EXCEPTIONS,
@@ -73,10 +73,11 @@ const NOTE_SOURCES_HOLD_PARTS: &[&[(&str, Option<bool>)]] = &[
 /// ([`every_note_source_recovers_after_clean_notes`]), each with its reason:
 /// Note Repeat reads them at a note's rise, and the copies of a note that took
 /// the huge value go on past the next edge (a second at the defaults).
-pub(super) const FINITE_INPUTS: &[(&str, &str, &str)] = &join::<_, { count(FINITE_INPUTS_PARTS) }>(FINITE_INPUTS_PARTS);
+pub(super) const FINITE_INPUTS: &[(loom_core::InputKey, &str)] =
+    &join::<_, { count(FINITE_INPUTS_PARTS) }>(FINITE_INPUTS_PARTS);
 
 /// The sets' parts of [`FINITE_INPUTS`], one line each.
-const FINITE_INPUTS_PARTS: &[&[(&str, &str, &str)]] = &[
+const FINITE_INPUTS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     // keep-sorted start
     note::FINITE_INPUTS,
     // keep-sorted end
@@ -116,11 +117,11 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
 /// busy inputs the next trigger or note replaces it, so it stays bounded there.
 /// Each entry names the setting it is about, as in [`AllInputException`];
 /// `None` is any setting.
-pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] =
+pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(loom_core::ParamKey, f32)>)] =
     &join::<_, { count(HOLDS_UNTIL_NEXT_TRIGGER_PARTS) }>(HOLDS_UNTIL_NEXT_TRIGGER_PARTS);
 
 /// One entry of [`HOLDS_UNTIL_NEXT_TRIGGER`].
-type HoldsUntilNextTriggerEntry = (&'static str, Option<(&'static str, f32)>);
+type HoldsUntilNextTriggerEntry = (&'static str, Option<(loom_core::ParamKey, f32)>);
 
 /// The sets' parts of [`HOLDS_UNTIL_NEXT_TRIGGER`], one line each.
 const HOLDS_UNTIL_NEXT_TRIGGER_PARTS: &[&[HoldsUntilNextTriggerEntry]] = &[

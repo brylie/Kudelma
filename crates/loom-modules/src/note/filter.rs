@@ -9,7 +9,7 @@
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// A `Downmix` input of Note Filter.
@@ -183,15 +183,15 @@ struct NoteFilter {
 }
 
 impl NoteFilter {
-    const PITCH_IN: usize = FILTER.input_index("pitch").unwrap();
-    const GATE_IN: usize = FILTER.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = FILTER.input_index("velocity").unwrap();
-    const GATE_OUT: usize = FILTER.output_index("gate").unwrap();
-    const REST_OUT: usize = FILTER.output_index("rest").unwrap();
-    const LOWEST_NOTE: usize = FILTER.param_index("lowest_note").unwrap();
-    const HIGHEST_NOTE: usize = FILTER.param_index("highest_note").unwrap();
-    const LOWEST_VELOCITY: usize = FILTER.param_index("lowest_velocity").unwrap();
-    const HIGHEST_VELOCITY: usize = FILTER.param_index("highest_velocity").unwrap();
+    const PITCH_IN: usize = input_index!(FILTER, "pitch");
+    const GATE_IN: usize = input_index!(FILTER, "gate");
+    const VELOCITY_IN: usize = input_index!(FILTER, "velocity");
+    const GATE_OUT: usize = output_index!(FILTER, "gate");
+    const REST_OUT: usize = output_index!(FILTER, "rest");
+    const LOWEST_NOTE: usize = param_index!(FILTER, "lowest_note");
+    const HIGHEST_NOTE: usize = param_index!(FILTER, "highest_note");
+    const LOWEST_VELOCITY: usize = param_index!(FILTER, "lowest_velocity");
+    const HIGHEST_VELOCITY: usize = param_index!(FILTER, "highest_velocity");
     /// The four ends, in the order of `ends`.
     const ENDS: [usize; 4] = [
         Self::LOWEST_NOTE,

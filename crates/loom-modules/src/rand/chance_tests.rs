@@ -1,5 +1,7 @@
 use super::*;
 use loom_core::ModuleConfig;
+use loom_core::ParamKey;
+use loom_core::param;
 use loom_core::testing::run;
 
 /// The two outputs of one render.
@@ -8,8 +10,8 @@ struct Out {
     b: Vec<f32>,
 }
 
-/// A module with these parameters, by name.
-fn chance(params: &[(&str, f32)]) -> Box<dyn Module> {
+/// A module with these parameters.
+fn chance(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = CHANCE.role else {
         unreachable!()
     };
@@ -17,8 +19,8 @@ fn chance(params: &[(&str, f32)]) -> Box<dyn Module> {
         sample_rate: 48_000.0,
         max_block: 64,
     });
-    for (name, value) in params {
-        m.set_param(CHANCE.param_index(name).unwrap(), *value);
+    for &(key, value) in params {
+        m.set_param(key.index(), value);
     }
     m
 }
@@ -60,10 +62,22 @@ fn fired(out: &[f32]) -> usize {
 #[test]
 fn chance_zero_never_picks_a_and_one_always_does() {
     let trigger = clock(10_000, 2);
-    let never = render(chance(&[("chance", 0.0)]).as_mut(), &trigger, None, 10_000, 64);
+    let never = render(
+        chance(&[(param!(CHANCE, "chance"), 0.0)]).as_mut(),
+        &trigger,
+        None,
+        10_000,
+        64,
+    );
     assert_eq!(fired(&never.a), 0);
     assert_eq!(fired(&never.b), 5_000);
-    let always = render(chance(&[("chance", 1.0)]).as_mut(), &trigger, None, 10_000, 64);
+    let always = render(
+        chance(&[(param!(CHANCE, "chance"), 1.0)]).as_mut(),
+        &trigger,
+        None,
+        10_000,
+        64,
+    );
     assert_eq!(fired(&always.a), 5_000);
     assert_eq!(fired(&always.b), 0);
 }
@@ -74,7 +88,7 @@ fn chance_zero_never_picks_a_and_one_always_does() {
 fn the_share_sent_to_a_follows_the_chance() {
     let trigger = clock(20_000, 2);
     for seed in [1.0, 2.0, 3.0, 65535.0] {
-        let mut m = chance(&[("seed", seed), ("chance", 0.3)]);
+        let mut m = chance(&[(param!(CHANCE, "seed"), seed), (param!(CHANCE, "chance"), 0.3)]);
         let out = render(m.as_mut(), &trigger, None, 20_000, 64);
         let share = fired(&out.a) as f32 / 10_000.0;
         assert!((0.28..=0.32).contains(&share), "seed {seed}: {share}");
@@ -87,7 +101,13 @@ fn the_share_sent_to_a_follows_the_chance() {
 fn a_chosen_gate_keeps_its_length_and_value() {
     let mut gate = vec![0.0; 300];
     gate[50..150].fill(0.8);
-    let out = render(chance(&[("chance", 1.0)]).as_mut(), &gate, None, 300, 64);
+    let out = render(
+        chance(&[(param!(CHANCE, "chance"), 1.0)]).as_mut(),
+        &gate,
+        None,
+        300,
+        64,
+    );
     assert_eq!(out.a, gate);
     assert_eq!(fired(&out.b), 0);
 }
@@ -96,7 +116,13 @@ fn a_chosen_gate_keeps_its_length_and_value() {
 #[test]
 fn no_trigger_gives_nothing() {
     let zeros = vec![0.0; 100];
-    let out = render(chance(&[("chance", 1.0)]).as_mut(), &zeros, None, 100, 64);
+    let out = render(
+        chance(&[(param!(CHANCE, "chance"), 1.0)]).as_mut(),
+        &zeros,
+        None,
+        100,
+        64,
+    );
     assert_eq!(fired(&out.a) + fired(&out.b), 0);
 }
 
@@ -105,7 +131,16 @@ fn no_trigger_gives_nothing() {
 #[test]
 fn choices_depend_on_the_seed_and_not_the_block_size() {
     let trigger = clock(4_000, 3);
-    let choices = |seed: f32, block: usize| render(chance(&[("seed", seed)]).as_mut(), &trigger, None, 4_000, block).a;
+    let choices = |seed: f32, block: usize| {
+        render(
+            chance(&[(param!(CHANCE, "seed"), seed)]).as_mut(),
+            &trigger,
+            None,
+            4_000,
+            block,
+        )
+        .a
+    };
     let first = choices(1.0, 1);
     assert_eq!(first, choices(1.0, 7));
     assert_eq!(first, choices(1.0, 64));
@@ -129,7 +164,13 @@ fn a_reset_does_not_cut_a_held_gate() {
     let gate = vec![1.0; 100];
     let mut reset = vec![0.0; 100];
     reset[50] = 1.0;
-    let out = render(chance(&[("chance", 1.0)]).as_mut(), &gate, Some(&reset), 100, 64);
+    let out = render(
+        chance(&[(param!(CHANCE, "chance"), 1.0)]).as_mut(),
+        &gate,
+        Some(&reset),
+        100,
+        64,
+    );
     assert_eq!(fired(&out.a), 100);
 }
 
@@ -190,7 +231,13 @@ fn another_module_gives_no_state_to_copy() {
 #[test]
 fn latch_holds_the_choice_until_the_next_trigger() {
     let trigger = clock(4_000, 400);
-    let out = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, None, 4_000, 64);
+    let out = render(
+        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        &trigger,
+        None,
+        4_000,
+        64,
+    );
     for i in 0..4_000 {
         let (a, b) = (out.a[i], out.b[i]);
         assert!((a == 1.0) ^ (b == 1.0), "frame {i}: a {a}, b {b}");
@@ -208,7 +255,13 @@ fn latch_holds_the_choice_until_the_next_trigger() {
 fn latch_makes_the_same_choices_as_follow() {
     let trigger = clock(4_000, 100);
     let f = render(chance(&[]).as_mut(), &trigger, None, 4_000, 64);
-    let l = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, None, 4_000, 64);
+    let l = render(
+        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        &trigger,
+        None,
+        4_000,
+        64,
+    );
     for step in 0..40 {
         assert_eq!(f.a[step * 100], l.a[step * 100]);
     }
@@ -222,7 +275,7 @@ fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
     let mut reset = vec![0.0; 2_000];
     reset[700] = 1.0;
     let out = render(
-        chance(&[("mode", 1.0), ("chance", 1.0)]).as_mut(),
+        chance(&[(param!(CHANCE, "mode"), 1.0), (param!(CHANCE, "chance"), 1.0)]).as_mut(),
         &trigger,
         Some(&reset),
         2_000,
@@ -231,8 +284,20 @@ fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
     assert_eq!(fired(&out.a[..700]), 700);
     assert_eq!(fired(&out.a[700..1_000]), 0);
     assert_eq!(fired(&out.a[1_000..]), 1_000);
-    let one = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, Some(&reset), 2_000, 1);
-    let many = render(chance(&[("mode", 1.0)]).as_mut(), &trigger, Some(&reset), 2_000, 64);
+    let one = render(
+        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        &trigger,
+        Some(&reset),
+        2_000,
+        1,
+    );
+    let many = render(
+        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        &trigger,
+        Some(&reset),
+        2_000,
+        64,
+    );
     assert_eq!(one.a, many.a);
     assert_eq!(one.b, many.b);
 }

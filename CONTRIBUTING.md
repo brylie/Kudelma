@@ -381,8 +381,8 @@ Why: the spoken line, the keys, and the reduced-motion form are the parts a modu
 
    ```rust
    impl Svf {
-       const CUTOFF: usize = SVF.param_index("cutoff").unwrap();
-       const CUTOFF_IN: usize = SVF.input_index("cutoff").unwrap();
+       const CUTOFF: usize = param_index!(SVF, "cutoff");
+       const CUTOFF_IN: usize = input_index!(SVF, "cutoff");
    }
    ```
 

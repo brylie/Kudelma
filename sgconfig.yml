@@ -1,0 +1,4 @@
+# ast-grep rules that parse the Rust code (ADR-0080). Run with
+# `ast-grep scan`; `prek` runs them with the quick checks.
+ruleDirs:
+  - .config/ast-grep/rules

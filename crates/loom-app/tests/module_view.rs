@@ -1,5 +1,6 @@
 //! `loom-app --module`: the statuses and messages of the command itself.
 
+use loom_modules::{filter, structure, test_modules};
 use std::process::{Command, Output};
 
 /// Runs the app with these arguments.
@@ -15,9 +16,11 @@ fn run(args: &[&str]) -> Output {
 #[test]
 fn an_id_that_cannot_open_exits_with_1() {
     for (id, says) in [
-        ("loom.filter.svff", "loom.filter.ladder"),
-        ("loom.struct.fade", "internal"),
-        ("test.panel", "--test-modules"),
+        // Kept as text (ADR-0080): a misspelt ID, on purpose.
+        // ast-grep-ignore: module-id-literal
+        ("loom.filter.svff", filter::LADDER.id),
+        (structure::FADE.id, "internal"),
+        (test_modules::PANEL.id, "--test-modules"),
     ] {
         for mode in [&["--fake-audio"][..], &["--dump-ui"]] {
             let result = run(&[&["--module", id], mode].concat());
@@ -32,14 +35,7 @@ fn an_id_that_cannot_open_exits_with_1() {
 /// one.
 #[test]
 fn drive_cables_the_module() {
-    let result = run(&[
-        "--module",
-        "loom.filter.multimode",
-        "--drive",
-        "--dump-ui",
-        "--frames",
-        "4800",
-    ]);
+    let result = run(&["--module", filter::SVF.id, "--drive", "--dump-ui", "--frames", "4800"]);
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
     let json: serde_json::Value = serde_json::from_slice(&result.stdout).expect("JSON");
     let tiles = json["tiles"].as_array().expect("tiles");
@@ -57,9 +53,11 @@ fn a_sheet_refuses_a_path_of_the_wrong_kind() {
     std::fs::write(&file, "text").expect("a file");
     let file = file.to_str().expect("a path");
     for (id, path, says) in [
-        ("loom.filter.multimode", folder, "is a folder"),
+        (filter::SVF.id, folder, "is a folder"),
         ("all", file, "is a file"),
-        ("loom.filter.svff", "unused.png", "loom.filter.ladder"),
+        // Kept as text (ADR-0080): a misspelt ID, on purpose.
+        // ast-grep-ignore: module-id-literal
+        ("loom.filter.svff", "unused.png", filter::LADDER.id),
     ] {
         let result = run(&["--module", id, "--module-sheet", path]);
         let stderr = String::from_utf8_lossy(&result.stderr);

@@ -7,7 +7,7 @@ use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget,
+    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget, param_index,
 };
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
@@ -238,13 +238,13 @@ struct Shaper {
 }
 
 impl Shaper {
-    const LENGTH_MODE: usize = SHAPER.param_index("length_mode").unwrap();
-    const DELAY_MODE: usize = SHAPER.param_index("delay_mode").unwrap();
-    const RETRIGGER: usize = SHAPER.param_index("retrigger").unwrap();
-    const LENGTH: usize = SHAPER.param_index("length").unwrap();
-    const DELAY: usize = SHAPER.param_index("delay").unwrap();
-    const LENGTH_NOTE: usize = SHAPER.param_index("note").unwrap();
-    const DELAY_NOTE: usize = SHAPER.param_index("delay_note").unwrap();
+    const LENGTH_MODE: usize = param_index!(SHAPER, "length_mode");
+    const DELAY_MODE: usize = param_index!(SHAPER, "delay_mode");
+    const RETRIGGER: usize = param_index!(SHAPER, "retrigger");
+    const LENGTH: usize = param_index!(SHAPER, "length");
+    const DELAY: usize = param_index!(SHAPER, "delay");
+    const LENGTH_NOTE: usize = param_index!(SHAPER, "note");
+    const DELAY_NOTE: usize = param_index!(SHAPER, "delay_note");
 
     /// At the default settings, with no gate.
     fn new(config: &ModuleConfig) -> Self {

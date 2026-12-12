@@ -6,7 +6,7 @@ use crate::cached::Cached;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::eq::{BUTTERWORTH_Q, Coefficients, Cut, CutCoefficients, CutSide, CutSlope, Section, Shape};
@@ -349,17 +349,17 @@ const fn high_shelf(hz: f32, gain_db: f32) -> Shape {
 }
 
 impl Eq {
-    const LOW_CUT: usize = EQ.param_index("low_cut").unwrap();
-    const LOW_SLOPE: usize = EQ.param_index("low_slope").unwrap();
-    const LOW_FREQ: usize = EQ.param_index("low_freq").unwrap();
-    const LOW_GAIN: usize = EQ.param_index("low_gain").unwrap();
-    const MID_FREQ: usize = EQ.param_index("mid_freq").unwrap();
-    const MID_GAIN: usize = EQ.param_index("mid_gain").unwrap();
-    const MID_Q: usize = EQ.param_index("mid_q").unwrap();
-    const HIGH_FREQ: usize = EQ.param_index("high_freq").unwrap();
-    const HIGH_GAIN: usize = EQ.param_index("high_gain").unwrap();
-    const HIGH_CUT: usize = EQ.param_index("high_cut").unwrap();
-    const HIGH_SLOPE: usize = EQ.param_index("high_slope").unwrap();
+    const LOW_CUT: usize = param_index!(EQ, "low_cut");
+    const LOW_SLOPE: usize = param_index!(EQ, "low_slope");
+    const LOW_FREQ: usize = param_index!(EQ, "low_freq");
+    const LOW_GAIN: usize = param_index!(EQ, "low_gain");
+    const MID_FREQ: usize = param_index!(EQ, "mid_freq");
+    const MID_GAIN: usize = param_index!(EQ, "mid_gain");
+    const MID_Q: usize = param_index!(EQ, "mid_q");
+    const HIGH_FREQ: usize = param_index!(EQ, "high_freq");
+    const HIGH_GAIN: usize = param_index!(EQ, "high_gain");
+    const HIGH_CUT: usize = param_index!(EQ, "high_cut");
+    const HIGH_SLOPE: usize = param_index!(EQ, "high_slope");
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = config.sample_rate;

@@ -1,5 +1,8 @@
 //! Where the widgets of a surface go on its tile, and what each looks like.
 
+// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 impl App {

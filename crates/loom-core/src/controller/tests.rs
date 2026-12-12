@@ -1,7 +1,9 @@
 use super::*;
 use crate::module::{Module, PortIo, ProcessContext};
-use crate::{ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, Widget};
+use crate::{ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, Widget, param};
 use std::sync::atomic::Ordering;
+
+mod keys;
 
 struct Silent;
 
@@ -85,9 +87,9 @@ fn controller(capacity: usize) -> Controller {
 #[test]
 fn rebuild_resets_transient_values_and_keeps_saved_controls() {
     let mut original = controller(32);
-    let module = original.add_module(GATE.id).unwrap();
-    original.set_param_named(module, "on", 1.0).unwrap();
-    original.set_param_named(module, "hold", 1.0).unwrap();
+    let module = original.add_module(&GATE).unwrap();
+    original.set(module, param!(GATE, "on"), 1.0).unwrap();
+    original.set(module, param!(GATE, "hold"), 1.0).unwrap();
     let control = MidiControl {
         channel: 0,
         controller: 9,
@@ -132,7 +134,7 @@ fn rebuild_resets_transient_values_and_keeps_saved_controls() {
 fn rebuild_batches_modules_and_transport_with_a_one_command_queue() {
     let mut original = controller(16);
     for _ in 0..4 {
-        original.add_module(GATE.id).unwrap();
+        original.add_module(&GATE).unwrap();
     }
     original.set_tempo(99.0).unwrap();
     original.set_time_signature(TimeSignature::new(7, 8)).unwrap();
@@ -154,16 +156,16 @@ fn rebuild_batches_modules_and_transport_with_a_one_command_queue() {
 #[test]
 fn set_params_writes_both_or_neither() {
     let mut room = controller(8);
-    let id = room.add_module(GATE.id).unwrap();
+    let id = room.add_module(&GATE).unwrap();
     room.commit().unwrap();
-    room.set_param_named(id, "on", 1.0).unwrap();
+    room.set(id, param!(GATE, "on"), 1.0).unwrap();
     room.set_params(id, &[(0, 1.0), (1, 0.0)]).unwrap();
     assert_eq!(room.graph().node(id).unwrap().params, vec![1.0, 0.0, 0.0]);
 
     // Inserting the module and swapping in its schedule fill a queue of
     // two. Two parameter commands do not fit, so neither value changes.
     let mut full = controller(2);
-    let id = full.add_module(GATE.id).unwrap();
+    let id = full.add_module(&GATE).unwrap();
     full.commit().unwrap();
     let error = full.set_params(id, &[(0, 1.0), (1, 0.0)]).unwrap_err();
     assert!(matches!(error, LoomError::QueueFull), "{error}");
@@ -175,9 +177,9 @@ fn set_params_writes_both_or_neither() {
 #[test]
 fn a_transient_parameter_cannot_be_modulated_or_mapped() {
     let mut room = controller(16);
-    let id = room.add_module(GATE.id).unwrap();
+    let id = room.add_module(&GATE).unwrap();
     room.commit().unwrap();
-    assert_eq!(room.set_param_named(id, "hold", 1.0).unwrap(), 1.0);
+    assert_eq!(room.set(id, param!(GATE, "hold"), 1.0).unwrap(), 1.0);
     let control = MidiControl {
         channel: 0,
         controller: 1,
@@ -193,7 +195,7 @@ fn a_transient_parameter_cannot_be_modulated_or_mapped() {
 #[test]
 fn an_unmodulated_choice_takes_no_modulation_but_takes_midi() {
     let mut room = controller(16);
-    let id = room.add_module(SETTING.id).unwrap();
+    let id = room.add_module(&SETTING).unwrap();
     room.commit().unwrap();
     let source = OutputRef { module: id, port: 0 };
     let error = room.add_assignment(source, id, 1, 0.5).unwrap_err();
@@ -216,10 +218,10 @@ fn an_unmodulated_choice_takes_no_modulation_but_takes_midi() {
 #[test]
 fn module_ids_past_the_largest_are_refused() {
     let mut room = controller(8);
-    let error = room.add_module_with_id(ModuleId(u32::MAX), GATE.id).unwrap_err();
+    let error = room.add_module_with_id(ModuleId(u32::MAX), &GATE).unwrap_err();
     assert!(matches!(error, LoomError::ModuleIdOutOfRange(_)), "{error}");
-    room.add_module_with_id(ModuleId::MAX, GATE.id).unwrap();
-    let error = room.add_module(GATE.id).unwrap_err();
+    room.add_module_with_id(ModuleId::MAX, &GATE).unwrap();
+    let error = room.add_module(&GATE).unwrap_err();
     assert!(matches!(error, LoomError::ModuleIdOutOfRange(_)), "{error}");
 }
 
@@ -237,17 +239,17 @@ fn apply_pending_drains_the_queue_without_rendering() {
     };
     let parts = create_engine(Arc::new(registry), config);
     let (mut room, mut engine) = (parts.controller, parts.engine);
-    let id = room.add_module(GATE.id).unwrap();
+    let id = room.add_module(&GATE).unwrap();
     room.commit().unwrap();
     engine.apply_pending();
     let setup_swaps = room.stats().schedule_swaps.load(Ordering::Relaxed);
     let mut extra = None;
     for i in 0..1000 {
-        room.set_param_named(id, "on", (i % 2) as f32).unwrap();
+        room.set(id, param!(GATE, "on"), (i % 2) as f32).unwrap();
         // Adding or removing a module makes the commit swap in a new
         // schedule, so the old one comes back as garbage.
         match extra.take() {
-            None => extra = Some(room.add_module(GATE.id).unwrap()),
+            None => extra = Some(room.add_module(&GATE).unwrap()),
             Some(module) => room.remove_module(module).unwrap(),
         }
         room.commit().unwrap();
@@ -305,7 +307,7 @@ fn a_full_queue_changes_neither_value_of_a_range_pair() {
             ..EngineConfig::default()
         };
         let mut c = create_engine(Arc::new(registry), config).controller;
-        let id = c.add_module(SPAN.id).unwrap();
+        let id = c.add_module(&SPAN).unwrap();
         c.set_range(id, 0, WIDE).unwrap();
         c.set_param(id, 0, 5.0).unwrap();
         c.set_param(id, 1, 6.0).unwrap();

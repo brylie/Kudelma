@@ -8,7 +8,7 @@ use loom_core::scale::ScaleView;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::filter::svf::{Coefficients, Svf};
@@ -372,11 +372,11 @@ struct Bank {
 }
 
 impl Bank {
-    const TUNING: usize = BANK.param_index("tuning").unwrap();
-    const FREQUENCY: usize = BANK.param_index("frequency").unwrap();
-    const SPACING: usize = BANK.param_index("spacing").unwrap();
-    const BANDS: usize = BANK.param_index("bands").unwrap();
-    const RESONANCE: usize = BANK.param_index("resonance").unwrap();
+    const TUNING: usize = param_index!(BANK, "tuning");
+    const FREQUENCY: usize = param_index!(BANK, "frequency");
+    const SPACING: usize = param_index!(BANK, "spacing");
+    const BANDS: usize = param_index!(BANK, "bands");
+    const RESONANCE: usize = param_index!(BANK, "resonance");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = BANK.params;

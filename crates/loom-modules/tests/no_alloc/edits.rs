@@ -1,6 +1,8 @@
 //! Edits to a running patch that never allocate on the audio thread.
 
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{filter, io, lfo, math, osc, phase, structure};
 
 /// Receiving a stream restart command never allocates on the audio thread.
 #[test]
@@ -49,7 +51,7 @@ fn a_slot_swap_never_allocates() {
             &mut parts.controller,
             &layout,
             loom_core::ModuleId(9),
-            "loom.filter.ladder@1",
+            &filter::LADDER.kind(),
         )
         .unwrap();
     hierarchy.sync(&mut parts.controller).unwrap();
@@ -160,9 +162,9 @@ fn a_select_change_never_allocates() {
         cables: [PatchCable(from: (7, "out"), to: (9, "in"))],
         midi: [PatchMidiMapping(target: (7, "member"), channel: 0, controller: 21)],
     )"#,
-        member("a", "loom.osc.noise@1"),
-        member("b", "loom.math.constant@1"),
-        member("c", "loom.osc.noise@1"),
+        member("a", &osc::NOISE.kind()),
+        member("b", &math::CONSTANT.kind()),
+        member("c", &osc::NOISE.kind()),
     );
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let mut ids = FlatIds::new();
@@ -184,7 +186,14 @@ fn a_select_change_never_allocates() {
     // Member modulated at audio rate: the fade reverses and waits per sample.
     parts
         .controller
-        .add_assignment_named(loom_core::ModuleId(8), "out", member, "member", 1.0)
+        // Module 8 is the LFO, and `member` the Member in the Select.
+        .assign(
+            loom_core::ModuleId(8),
+            output!(lfo::LFO, "out"),
+            member,
+            param!(structure::modes::MEMBER, "member"),
+            1.0,
+        )
         .unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..8 {
@@ -201,17 +210,19 @@ fn a_select_change_never_allocates() {
 fn cable_fades_never_allocate() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    let other = c.add_module("loom.osc.saw").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    c.connect_named(svf, "low_pass", out, "in").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    let other = c.add_module(&osc::SAW).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    let svf_in = c.input_ref(svf, "in").unwrap();
-    let out_in = c.input_ref(out, "in").unwrap();
+    let svf_in = c.input(svf, input!(filter::SVF, "in")).unwrap();
+    let out_in = c.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
     let play = |parts: &mut loom_core::EngineParts| {
@@ -226,16 +237,19 @@ fn cable_fades_never_allocate() {
     type Edit = fn(&mut loom_core::Controller, [loom_core::ModuleId; 5], [InputRef; 2]);
     let edits: [Edit; 7] = [
         |c, [sine, ..], [svf_in, _]| {
-            c.connect(c.output_ref(sine, "out").unwrap(), svf_in).unwrap();
+            c.connect(c.output(sine, output!(osc::SINE, "out")).unwrap(), svf_in)
+                .unwrap();
         },
         |c, [_, _, other, ..], [svf_in, _]| {
-            c.connect(c.output_ref(other, "out").unwrap(), svf_in).unwrap();
+            c.connect(c.output(other, output!(osc::SAW, "out")).unwrap(), svf_in)
+                .unwrap();
         },
         |c, _, [svf_in, _]| {
             c.disconnect(svf_in).unwrap();
         },
         |c, [_, svf, _, lfo, _], _| {
-            c.add_assignment_named(lfo, "out", svf, "cutoff", 0.5).unwrap();
+            c.assign(lfo, output!(lfo::LFO, "out"), svf, param!(filter::SVF, "cutoff"), 0.5)
+                .unwrap();
         },
         |c, _, _| {
             let ids: Vec<_> = c.graph().assignments().map(|(id, _)| id).collect();
@@ -247,7 +261,8 @@ fn cable_fades_never_allocate() {
             c.disconnect(out_in).unwrap();
         },
         |c, [_, svf, ..], [_, out_in]| {
-            c.connect(c.output_ref(svf, "low_pass").unwrap(), out_in).unwrap();
+            c.connect(c.output(svf, output!(filter::SVF, "low_pass")).unwrap(), out_in)
+                .unwrap();
         },
     ];
     let modules = [sine, svf, other, lfo, out];
@@ -294,15 +309,27 @@ fn cable_fades_never_allocate() {
 fn assignment_changes_never_allocate() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let other = c.add_module("loom.mod.lfo").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(noise, "out", svf, "in").unwrap();
-    c.connect_named(svf, "low_pass", out, "in").unwrap();
-    let first = c.add_assignment_named(lfo, "out", svf, "cutoff", 0.5).unwrap();
-    let second = c.add_assignment_named(other, "out", svf, "resonance", 0.3).unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    let other = c.add_module(&lfo::LFO).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), svf, input!(filter::SVF, "in"))
+        .unwrap();
+    c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    let first = c
+        .assign(lfo, output!(lfo::LFO, "out"), svf, param!(filter::SVF, "cutoff"), 0.5)
+        .unwrap();
+    let second = c
+        .assign(
+            other,
+            output!(lfo::LFO, "out"),
+            svf,
+            param!(filter::SVF, "resonance"),
+            0.3,
+        )
+        .unwrap();
     c.commit().unwrap();
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
@@ -327,15 +354,8 @@ fn assignment_changes_never_allocate() {
     }
     // During a swap's fade: a moved source fades, and the burst blends on
     // top of it.
-    let to = parts.controller.output_ref(other, "out").unwrap();
-    let param = parts
-        .controller
-        .graph()
-        .node(svf)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let to = parts.controller.output(other, output!(lfo::LFO, "out")).unwrap();
+    let param = param!(filter::SVF, "cutoff").index();
     parts.controller.retarget_assignment(first, to, svf, param).unwrap();
     parts.controller.commit().unwrap();
     assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
@@ -364,21 +384,25 @@ fn assignment_changes_never_allocate() {
 fn phase_cable_changes_never_allocate() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
-    let first = c.add_module("loom.phase.generator").unwrap();
-    let other = c.add_module("loom.phase.generator").unwrap();
-    let shift = c.add_module("loom.phase.shift").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(shift, "phase", sine, "phase").unwrap();
-    c.connect_named(sine, "out", svf, "in").unwrap();
-    c.connect_named(svf, "low_pass", out, "in").unwrap();
-    c.add_assignment_named(sine, "out", svf, "cutoff", 0.3).unwrap();
-    let probe = c.output_ref(other, "phase").unwrap();
+    let first = c.add_module(&phase::PHASE).unwrap();
+    let other = c.add_module(&phase::PHASE).unwrap();
+    let shift = c.add_module(&phase::SHIFT).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(shift, output!(phase::SHIFT, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+        .unwrap();
+    c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.assign(sine, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.3)
+        .unwrap();
+    let probe = c.output(other, output!(phase::PHASE, "phase")).unwrap();
     c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
     c.commit().unwrap();
-    let shift_in = c.input_ref(shift, "phase").unwrap();
-    let sine_in = c.input_ref(sine, "phase").unwrap();
+    let shift_in = c.input(shift, input!(phase::SHIFT, "phase")).unwrap();
+    let sine_in = c.input(sine, input!(osc::SINE, "phase")).unwrap();
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
     for _ in 0..3 {
@@ -395,7 +419,8 @@ fn phase_cable_changes_never_allocate() {
         let c = &mut parts.controller;
         match from {
             Some(from) => {
-                c.connect(c.output_ref(from, "phase").unwrap(), to).unwrap();
+                c.connect(c.output(from, output!(phase::PHASE, "phase")).unwrap(), to)
+                    .unwrap();
             }
             None => {
                 c.disconnect(to).unwrap();
@@ -465,7 +490,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     let layout = |_: u32| Layout::default();
     let slot = hierarchy.id_at(&ModulePath::top(2), 9).unwrap();
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.ladder@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &filter::LADDER.kind())
         .unwrap();
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
@@ -492,7 +517,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     parts.controller.commit().unwrap();
     assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.multimode@2")
+        .swap_to_module(&mut parts.controller, &layout, slot, &filter::SVF.kind())
         .unwrap();
     assert_eq!(hierarchy.fading_slots().len(), 1, "every copy fades in");
     hierarchy.sync(&mut parts.controller).unwrap();
@@ -521,7 +546,7 @@ fn staged_graph_edits_never_allocate_on_the_audio_thread() {
     );
     let mut ids = Vec::new();
     for _ in 0..8 {
-        ids.push(parts.controller.add_module("loom.math.constant").unwrap());
+        ids.push(parts.controller.add_module(&math::CONSTANT).unwrap());
     }
     for removing in [false, true] {
         if removing {

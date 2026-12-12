@@ -4,7 +4,9 @@
 use super::*;
 use crate::faces::tests::{TEMPO, one};
 use crate::faces::{BandAxis, BandSources};
+use loom_core::{input, output, param, param_index};
 use loom_modules::fx::delay::DELAY;
+use loom_modules::{fx, lfo, math, time, transport};
 
 /// The axis's end labels are fixed strings with no trailing zeros
 /// (module-faces.md, End labels).
@@ -30,7 +32,7 @@ fn a_modules_words_become_sentences() {
 /// and "Delay Line. 200 ms." (module-faces.md, The taps face, by module).
 #[test]
 fn the_delay_lines_face_shows_its_time() {
-    let (controller, id) = one("loom.fx.delay-line");
+    let (controller, id) = one(&time::DELAY);
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
     let (_, face) = d.face().expect("the Delay Line has a face");
@@ -64,7 +66,7 @@ fn the_delay_lines_face_shows_its_time() {
 /// handle; and its words (module-faces.md, The taps face, by module).
 #[test]
 fn the_all_pass_face_shows_its_impulse_response() {
-    let (controller, id) = one("loom.filter.all-pass");
+    let (controller, id) = one(&time::ALLPASS);
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
     let (_, face) = d.face().expect("the All-Pass has a face");
@@ -99,7 +101,7 @@ fn the_all_pass_face_shows_its_impulse_response() {
 /// modulation).
 #[test]
 fn the_delay_lines_band_runs_from_its_time_to_time_now() {
-    let (controller, line) = one("loom.fx.delay-line");
+    let (controller, line) = one(&time::DELAY);
     let node = controller.graph().node(line).unwrap();
     let face = node.descriptor.face().unwrap().1;
     let (anchor, axis, spec) = crate::faces::band_terms(face, node, 0, 48_000.0, TEMPO).unwrap();
@@ -143,9 +145,9 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
     use loom_canvas::CanvasEvent;
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let line = c.add_module("loom.fx.delay-line").unwrap();
-    let up = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(up, "value", 0.14).unwrap();
+    let line = c.add_module(&time::DELAY).unwrap();
+    let up = c.add_module(&math::CONSTANT).unwrap();
+    c.set(up, param!(math::CONSTANT, "value"), 0.14).unwrap();
     app.commit();
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![line.0])));
     app.process(4_800);
@@ -153,7 +155,10 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
     assert_eq!(app.face_line(line.0, 0).as_deref(), Some("Delay Line. 200 ms."));
     assert_eq!(app.session.values.band(line.0, 0, "time"), None, "nothing moves it");
 
-    app.session.controller.connect_named(up, "out", line, "time").unwrap();
+    app.session
+        .controller
+        .connect_ports(up, output!(math::CONSTANT, "out"), line, input!(time::DELAY, "time"))
+        .unwrap();
     app.commit();
     app.process(4_800);
     let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
@@ -178,7 +183,7 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
 /// stems (delay-effect.md, When the face is built).
 #[test]
 fn the_delays_face_shows_its_repeats_and_readouts() {
-    let (mut controller, id) = one("loom.fx.delay");
+    let (mut controller, id) = one(&fx::delay::DELAY);
     let face_value = |controller: &loom_core::Controller| {
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().expect("the Delay has a face");
@@ -211,7 +216,7 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     for (_, words) in &value.readouts {
         assert!(value.line.contains(words.as_str()), "{words} in the line");
     }
-    controller.set_param_named(id, "time_mode", 1.0).unwrap();
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
     let value = face_value(&controller);
     let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
     assert_eq!(shown, [false, true, true], "Note length and Feedback in Notes");
@@ -219,7 +224,7 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
         value.readouts[0],
         ("Note length".to_string(), "1/8 dotted, 375 ms".to_string())
     );
-    controller.set_param_named(id, "mode", 4.0).unwrap();
+    controller.set(id, param!(fx::delay::DELAY, "mode"), 4.0).unwrap();
     let value = face_value(&controller);
     let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
         panic!("a taps picture")
@@ -238,15 +243,17 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
 /// is past the axis end (module-faces.md, Marks outside the axis).
 #[test]
 fn a_held_note_says_held_and_points_past_the_end() {
-    let (mut controller, id) = one("loom.fx.delay");
-    controller.set_param_named(id, "time_mode", 1.0).unwrap();
+    let (mut controller, id) = one(&fx::delay::DELAY);
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
     let bar = DELAY
         .params
         .iter()
         .find(|p| p.name == "note")
         .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar"))
         .unwrap();
-    controller.set_param_named(id, "note", bar as f32).unwrap();
+    controller
+        .set(id, param!(fx::delay::DELAY, "note"), bar as f32)
+        .unwrap();
     let slow = Tempo {
         bpm: 20.0,
         quarters_per_bar: 4.0,
@@ -271,7 +278,7 @@ fn a_held_note_says_held_and_points_past_the_end() {
 fn delay_at_full(feedback: f32) -> crate::ui_test::Ui {
     use loom_ui_core::{Key, Modifiers};
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    let index = DELAY.param_index("feedback").expect("feedback");
+    let index = param_index!(DELAY, "feedback");
     ui.app_mut().set_param(7, index, feedback);
     let face = delay_face(&mut ui);
     let bounds = face.bounds.expect("the face's bounds");
@@ -311,7 +318,7 @@ fn feedback_now(ui: &crate::ui_test::Ui) -> f32 {
         .graph()
         .node(loom_core::ModuleId(7))
         .unwrap();
-    node.params[DELAY.param_index("feedback").unwrap()]
+    node.params[param_index!(DELAY, "feedback")]
 }
 
 /// The Feedback handle's centre on screen: the face's third handle.
@@ -372,7 +379,7 @@ fn the_delays_handles_that_meet_take_the_nearest_and_the_later_on_a_tie() {
             .graph()
             .node(loom_core::ModuleId(7))
             .unwrap();
-        node.params[DELAY.param_index("time").unwrap()]
+        node.params[param_index!(DELAY, "time")]
     };
     // Half way: a tie, which Feedback takes. Up moves the feedback only.
     let (before, half) = (
@@ -402,12 +409,12 @@ fn note_now(ui: &crate::ui_test::Ui) -> f32 {
         .graph()
         .node(loom_core::ModuleId(7))
         .unwrap();
-    node.params[DELAY.param_index("note").unwrap()]
+    node.params[param_index!(DELAY, "note")]
 }
 
 /// Note's choice index named `name`.
 fn note_index(name: &str) -> f32 {
-    let spec = &DELAY.params[DELAY.param_index("note").unwrap()];
+    let spec = &DELAY.params[param_index!(DELAY, "note")];
     spec.options.choices.iter().position(|c| *c == name).expect(name) as f32
 }
 
@@ -419,11 +426,11 @@ fn note_index(name: &str) -> f32 {
 fn the_note_handle_is_a_slider_over_the_choice_index() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.app_mut()
-        .set_param(7, DELAY.param_index("note").unwrap(), note_index("1 bar"));
+        .set_param(7, param_index!(DELAY, "note"), note_index("1 bar"));
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
     let slider = tree.node("Note length handle");
-    let last = DELAY.params[DELAY.param_index("note").unwrap()].options.choices.len() - 1;
+    let last = DELAY.params[param_index!(DELAY, "note")].options.choices.len() - 1;
     assert_eq!(slider.range(), Some((0.0, last as f64)));
     assert_eq!(slider.numeric_step(), Some(1.0));
     assert_eq!(slider.number(), Some(f64::from(note_index("1 bar"))));
@@ -497,7 +504,7 @@ fn the_feedback_handle_says_what_its_height_means() {
 
 /// The index of the Delay's mode `name`.
 fn mode_index(name: &str) -> f32 {
-    let spec = &DELAY.params[DELAY.param_index("mode").unwrap()];
+    let spec = &DELAY.params[param_index!(DELAY, "mode")];
     spec.options
         .choices
         .iter()
@@ -521,9 +528,8 @@ fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
         let index = transport.param_index(name).expect(name);
         ui.app_mut().set_param(1, index, value);
     }
-    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 1.0);
-    ui.app_mut()
-        .set_param(7, DELAY.param_index("note").unwrap(), note_index(note));
+    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 1.0);
+    ui.app_mut().set_param(7, param_index!(DELAY, "note"), note_index(note));
     let _ = ui.redraw();
 }
 
@@ -577,7 +583,7 @@ fn the_note_handle_snaps_to_the_nearest_true_place() {
         assert_eq!(note_now(&ui), note_index(note), "{seconds} s");
         let _ = ui.wake_after(std::time::Duration::from_secs(1));
         ui.app_mut()
-            .set_param(7, DELAY.param_index("note").unwrap(), note_index("1/2"));
+            .set_param(7, param_index!(DELAY, "note"), note_index("1/2"));
         let _ = ui.redraw();
     }
 }
@@ -596,16 +602,7 @@ fn a_note_drag_snaps_to_the_places_after_a_tempo_change() {
     ui.move_to(loom_ui_core::Point::new(at.x + 4.0, at.y));
     ui.move_to(at);
     assert_eq!(note_now(&ui), note_index("1/8"), "held at 250 ms");
-    let tempo = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(loom_core::ModuleId(1))
-        .unwrap()
-        .descriptor
-        .param_index("tempo")
-        .unwrap();
+    let tempo = param!(transport::TRANSPORT, "tempo").index();
     ui.app_mut().set_param(1, tempo, 240.0);
     let _ = ui.redraw();
     ui.move_to(loom_ui_core::Point::new(at.x, at.y + 3.0));
@@ -629,7 +626,7 @@ fn a_note_drag_puts_back_a_change_made_during_it() {
     ui.move_to(at);
     assert_eq!(note_now(&ui), note_index("1/8"));
     ui.app_mut()
-        .set_param(7, DELAY.param_index("note").unwrap(), note_index("1/4"));
+        .set_param(7, param_index!(DELAY, "note"), note_index("1/4"));
     let _ = ui.redraw();
     ui.move_to(loom_ui_core::Point::new(at.x, at.y + 3.0));
     ui.release();
@@ -649,7 +646,7 @@ fn a_note_drag_writes_nothing_once_its_handle_is_hidden() {
     ui.press();
     ui.move_to(loom_ui_core::Point::new(at.x + 4.0, at.y));
     ui.move_to(at);
-    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 0.0);
+    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 0.0);
     let _ = ui.redraw();
     ui.move_to(quarter);
     ui.release();
@@ -663,7 +660,7 @@ fn a_note_drag_writes_nothing_once_its_handle_is_hidden() {
 #[test]
 fn a_time_drag_writes_nothing_once_its_handle_is_hidden() {
     let mut ui = delay_at_full(0.4);
-    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 0.0);
+    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 0.0);
     let _ = ui.redraw();
     let target = delay_face(&mut ui).handles[0];
     let centre = loom_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
@@ -672,7 +669,7 @@ fn a_time_drag_writes_nothing_once_its_handle_is_hidden() {
     ui.press();
     ui.move_to(loom_ui_core::Point::new(at.x + 20.0, at.y));
     let held = delay_param(&ui, "time");
-    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 1.0);
+    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 1.0);
     let _ = ui.redraw();
     ui.move_to(loom_ui_core::Point::new(at.x + 60.0, at.y));
     ui.release();
@@ -728,7 +725,7 @@ fn the_arrows_step_the_notes_at_the_axis_end_each_with_its_arrow() {
 #[test]
 fn the_focus_moves_between_time_and_note_with_the_time_mode() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    let mode = DELAY.param_index("time_mode").unwrap();
+    let mode = param_index!(DELAY, "time_mode");
     ui.app_mut().set_param(7, mode, 0.0);
     let _ = ui.redraw();
     ui.a11y_action("Time handle", accesskit::Action::Focus);
@@ -751,7 +748,7 @@ fn the_focus_moves_between_time_and_note_with_the_time_mode() {
 /// (module-faces.md, The taps face, Beat ticks).
 #[test]
 fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
-    let beats_at = |module: &str, tempo: loom_core::Tempo| {
+    let beats_at = |module: &'static loom_core::ModuleDescriptor, tempo: loom_core::Tempo| {
         let (controller, id) = one(module);
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().unwrap();
@@ -763,13 +760,16 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
     };
     let places = |seconds: &[f32]| -> Vec<f32> { seconds.iter().map(|&s| log_position(s, [0.001, 8.0])).collect() };
     // 120 BPM: 1/16 is 125 ms, a whole note and a 4/4 bar 2 s.
-    assert_eq!(beats_at("loom.fx.delay", TEMPO), places(&[0.125, 0.25, 0.5, 1.0, 2.0]));
+    assert_eq!(
+        beats_at(&fx::delay::DELAY, TEMPO),
+        places(&[0.125, 0.25, 0.5, 1.0, 2.0])
+    );
     let three = loom_core::Tempo {
         bpm: 120.0,
         quarters_per_bar: 3.0,
     };
     assert_eq!(
-        beats_at("loom.fx.delay", three),
+        beats_at(&fx::delay::DELAY, three),
         places(&[0.125, 0.25, 0.5, 1.0, 1.5, 2.0]),
         "a 3/4 bar has its own tick"
     );
@@ -778,8 +778,8 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
         bpm: 20.0,
         quarters_per_bar: 4.0,
     };
-    assert_eq!(beats_at("loom.fx.delay", slow), places(&[0.75, 1.5, 3.0, 6.0]));
-    for module in ["loom.fx.delay-line", "loom.filter.all-pass"] {
+    assert_eq!(beats_at(&fx::delay::DELAY, slow), places(&[0.75, 1.5, 3.0, 6.0]));
+    for module in [&time::DELAY, &time::ALLPASS] {
         assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
     }
 }
@@ -789,7 +789,7 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
 /// taps face, Drawing).
 #[test]
 fn the_delays_key_holds_the_tempo_and_the_bar() {
-    let key = |module: &str, tempo: loom_core::Tempo| {
+    let key = |module: &'static loom_core::ModuleDescriptor, tempo: loom_core::Tempo| {
         let (controller, id) = one(module);
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().unwrap();
@@ -800,10 +800,10 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
         quarters_per_bar: 3.0,
         ..TEMPO
     };
-    let delay = key("loom.fx.delay", TEMPO);
-    assert_ne!(delay, key("loom.fx.delay", faster));
-    assert_ne!(delay, key("loom.fx.delay", three));
-    assert_eq!(key("loom.fx.delay-line", TEMPO), key("loom.fx.delay-line", faster));
+    let delay = key(&fx::delay::DELAY, TEMPO);
+    assert_ne!(delay, key(&fx::delay::DELAY, faster));
+    assert_ne!(delay, key(&fx::delay::DELAY, three));
+    assert_eq!(key(&time::DELAY, TEMPO), key(&time::DELAY, faster));
 }
 
 /// The Delay's face under a tempo ramp, an LFO at 8 Hz on the Transport's
@@ -816,11 +816,18 @@ fn ramp_moves(reduced: bool) -> Vec<u64> {
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("a new patch has its Transport");
-    let delay = c.add_module("loom.fx.delay").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "rate", 8.0).unwrap();
-    c.set_param_named(delay, "time_mode", 1.0).unwrap();
-    c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    let delay = c.add_module(&fx::delay::DELAY).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 8.0).unwrap();
+    c.set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
+    c.assign(
+        lfo,
+        output!(lfo::LFO, "out"),
+        transport,
+        param!(transport::TRANSPORT, "tempo"),
+        0.3,
+    )
+    .unwrap();
     app.commit();
     if reduced {
         let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
@@ -969,10 +976,10 @@ fn the_face_tempo_waits_its_cap_from_the_last_move() {
 /// so no guide (module-faces.md, The taps face, The handles).
 #[test]
 fn diffuse_with_four_taps_holds_the_time_and_says_where() {
-    let (mut controller, id) = one("loom.fx.delay");
-    controller.set_param_named(id, "mode", 2.0).unwrap();
-    controller.set_param_named(id, "taps", 4.0).unwrap();
-    controller.set_param_named(id, "time", 0.01).unwrap();
+    let (mut controller, id) = one(&fx::delay::DELAY);
+    controller.set(id, param!(fx::delay::DELAY, "mode"), 2.0).unwrap();
+    controller.set(id, param!(fx::delay::DELAY, "taps"), 4.0).unwrap();
+    controller.set(id, param!(fx::delay::DELAY, "time"), 0.01).unwrap();
     let node = controller.graph().node(id).unwrap();
     let (_, face) = node.descriptor.face().unwrap();
     let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
@@ -1003,8 +1010,8 @@ fn diffuse_with_four_taps_holds_the_time_and_says_where() {
 /// The taps face, The handles).
 #[test]
 fn the_delays_time_handle_sits_on_its_knob_at_every_setting() {
-    let (mut controller, id) = one("loom.fx.delay");
-    controller.set_param_named(id, "time", 0.3).unwrap();
+    let (mut controller, id) = one(&fx::delay::DELAY);
+    controller.set(id, param!(fx::delay::DELAY, "time"), 0.3).unwrap();
     for mode in 0..6 {
         for taps in 1..=4 {
             for feedback in [0.0, 0.5, 1.0] {
@@ -1030,7 +1037,7 @@ fn the_delays_time_handle_sits_on_its_knob_at_every_setting() {
 /// True when the Delay's Taps knob shows in its mode now.
 fn taps_shown(controller: &loom_core::Controller, id: loom_core::ModuleId) -> bool {
     let node = controller.graph().node(id).unwrap();
-    let taps = node.descriptor.param_index("taps").unwrap();
+    let taps = param!(fx::delay::DELAY, "taps").index();
     node.descriptor.is_shown(taps, &node.params)
 }
 
@@ -1041,7 +1048,7 @@ fn taps_shown(controller: &loom_core::Controller, id: loom_core::ModuleId) -> bo
 #[test]
 fn a_feedback_mark_past_8_s_sits_at_the_end_with_an_arrow() {
     for mode in [0.0, 5.0] {
-        let (mut controller, id) = one("loom.fx.delay");
+        let (mut controller, id) = one(&fx::delay::DELAY);
         for (name, value) in [("mode", mode), ("taps", 1.0), ("time", 6.0)] {
             controller.set_param_named(id, name, value).unwrap();
         }
@@ -1081,13 +1088,13 @@ fn delay_with_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, loom
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
-    let delay = c.add_module("loom.fx.delay").unwrap();
+    let delay = c.add_module(&fx::delay::DELAY).unwrap();
     if param == "note" {
-        c.set_param_named(delay, "time_mode", 1.0).unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
     }
     if rate > 0.0 {
-        let lfo = c.add_module("loom.mod.lfo").unwrap();
-        c.set_param_named(lfo, "rate", rate).unwrap();
+        let lfo = c.add_module(&lfo::LFO).unwrap();
+        c.set(lfo, param!(lfo::LFO, "rate"), rate).unwrap();
         c.add_assignment_named(lfo, "out", delay, param, 0.3).unwrap();
     }
     app.commit();
@@ -1225,11 +1232,11 @@ fn with_reduced_motion_the_delays_band_steps_and_a_still_face_is_the_same() {
 /// the time 375 to 500 ms." (module-faces.md, The band shows modulation).
 #[test]
 fn the_delays_band_sentence_in_notes_says_the_unit_once() {
-    let (mut controller, id) = one("loom.fx.delay");
-    controller.set_param_named(id, "time_mode", 1.0).unwrap();
+    let (mut controller, id) = one(&fx::delay::DELAY);
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
     let node = controller.graph().node(id).unwrap();
     let face = node.descriptor.face().unwrap().1;
-    let time = DELAY.param_index("time").unwrap();
+    let time = param_index!(DELAY, "time");
     let (anchor, axis, spec) = crate::faces::band_terms(face, node, time, 48_000.0, TEMPO).unwrap();
     assert_eq!(anchor, 0.375, "a dotted eighth at 120 BPM");
     let one_assignment = BandSources {
@@ -1284,7 +1291,7 @@ fn after_key(
 fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
     use loom_ui_core::{Key, Modifiers};
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
-    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 0.0);
+    ui.app_mut().set_param(7, param_index!(DELAY, "time_mode"), 0.0);
     let shift = Modifiers {
         shift: true,
         ..Modifiers::NONE
@@ -1326,9 +1333,16 @@ fn seconds_ramp_moves(reduced: bool) -> Vec<u64> {
     let (mut app, delay) = delay_under_lfo(0.0, reduced);
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("the Transport");
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "rate", 2.0).unwrap();
-    c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 2.0).unwrap();
+    c.assign(
+        lfo,
+        output!(lfo::LFO, "out"),
+        transport,
+        param!(transport::TRANSPORT, "tempo"),
+        0.3,
+    )
+    .unwrap();
     app.commit();
     let index = delay_face_index();
     let beats = |app: &crate::App| {
@@ -1383,7 +1397,7 @@ fn a_tempo_ramp_wants_live_frames_with_the_transport_off_screen() {
     let (mut app, delay) = delay_under_lfo(0.0, false);
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("the Transport");
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
     let wants = |app: &crate::App, shown: &[u32]| {
         let shown: std::collections::BTreeSet<u32> = shown.iter().copied().collect();
         crate::scene::tempo_ramps_a_face(
@@ -1395,7 +1409,13 @@ fn a_tempo_ramp_wants_live_frames_with_the_transport_off_screen() {
     assert!(!wants(&app, &[delay.0]), "no ramp");
     app.session
         .controller
-        .add_assignment_named(lfo, "out", transport, "tempo", 0.3)
+        .assign(
+            lfo,
+            output!(lfo::LFO, "out"),
+            transport,
+            param!(transport::TRANSPORT, "tempo"),
+            0.3,
+        )
         .unwrap();
     app.commit();
     assert!(wants(&app, &[delay.0]), "the Delay on screen, the Transport off");
@@ -1435,7 +1455,7 @@ fn a_tempo_held_back_by_the_cap_wants_a_live_frame() {
     // cap leaves it.
     app.session
         .controller
-        .set_param_named(transport, "tempo", 130.0)
+        .set(transport, param!(transport::TRANSPORT, "tempo"), 130.0)
         .unwrap();
     assert!(behind(&app, &[delay.0]), "behind, the Delay on screen");
     assert!(!behind(&app, &[transport.0]), "the Delay off screen");
@@ -1476,7 +1496,7 @@ fn a_ramp_alone_is_a_live_picture_and_an_edit_during_it_steady() {
     assert_ne!(picture(&app), before, "the ramp moved the picture");
     assert_eq!(app.session.values.steady_generation(), steady, "a ramp alone is live");
     assert_ne!(app.session.values.live_generation(), live);
-    let time = DELAY.param_index("time").unwrap();
+    let time = param_index!(DELAY, "time");
     app.session.controller.set_param(delay, time, 0.5).unwrap();
     fill(&mut app, at(130.0), Some(at(125.0)));
     assert_ne!(
@@ -1496,8 +1516,9 @@ fn the_face_reads_the_transports_signature_as_the_engine_does() {
     assert_eq!(quarters(&app), 4.0, "4/4 by default");
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("the Transport");
-    c.set_param_named(transport, "beats", 6.0).unwrap();
-    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beats"), 6.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
+        .unwrap();
     assert_eq!(quarters(&app), 3.0, "6/8");
 }
 
@@ -1510,11 +1531,17 @@ fn a_modulated_tempo_gives_the_face_the_time_the_engine_plays() {
     let (mut app, delay) = delay_under_lfo(0.0, false);
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("the Transport");
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", 0.5).unwrap();
-    c.set_param_named(delay, "time_mode", 1.0).unwrap();
-    c.add_assignment_named(constant, "out", transport, "tempo", 0.4)
-        .unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    c.set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
+    c.assign(
+        constant,
+        output!(math::CONSTANT, "out"),
+        transport,
+        param!(transport::TRANSPORT, "tempo"),
+        0.4,
+    )
+    .unwrap();
     app.commit();
     let mut tracker = crate::lights::Tracker::default();
     for _ in 0..12 {

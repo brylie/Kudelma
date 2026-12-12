@@ -1,6 +1,7 @@
 use super::*;
-use loom_core::ModuleConfig;
+use crate::math;
 use loom_core::testing::run;
+use loom_core::{ModuleConfig, param_index};
 
 const RATE: f32 = 48_000.0;
 
@@ -101,6 +102,8 @@ fn the_fade_kind_names_the_core_mixer_id() {
 /// Every module rule 9 treats as a mixer is registered, so the core's list
 /// cannot name a module that does not exist.
 #[test]
+// edge: checks the core's list of structure module IDs against the registry (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn every_mixer_is_registered() {
     let registry = crate::registry();
     for id in loom_core::cable_fade::MIXERS
@@ -111,13 +114,56 @@ fn every_mixer_is_registered() {
     }
 }
 
+/// Every structure port, parameter, and display name the core and the
+/// flattener use names a real one on its module, so a rename here cannot
+/// leave them apart (ADR-0080: these names are an edge).
+#[test]
+// edge: checks the core's and the flattener's structure names against the descriptors (ADR-0080).
+#[allow(clippy::disallowed_methods)]
+fn every_structure_name_is_on_its_module() {
+    use loom_core::cable_fade::{
+        ADDED_OUT, MEMBER_PARAM, SELECT_FADE_PARAM, SELECT_MEMBER_INPUT, SELECT_MEMBERS_PARAM, SPREAD_SUM_COPIES_PARAM,
+        SUM_FACTOR_PARAM, SWAP_FADE_DONE, SWAP_FADE_LAW_PARAM,
+    };
+    use loom_patch::modes::{SPREAD_SOURCE_KIND, SPREAD_SOURCE_OUT, SPREAD_SOURCE_VALUE_PARAM};
+    let params = [
+        (&modes::SUM, SUM_FACTOR_PARAM),
+        (&modes::SELECT, SELECT_MEMBERS_PARAM),
+        (&modes::SELECT, SELECT_FADE_PARAM),
+        (&modes::SPREAD_SUM, SPREAD_SUM_COPIES_PARAM),
+        (&modes::MEMBER, MEMBER_PARAM),
+        (&math::CONSTANT, SPREAD_SOURCE_VALUE_PARAM),
+        (&FADE, SWAP_FADE_LAW_PARAM),
+    ];
+    for (descriptor, name) in params {
+        assert!(
+            descriptor.param_index(name).is_some(),
+            "{}: no parameter `{name}`",
+            descriptor.id
+        );
+    }
+    assert!(modes::SELECT.input_index(SELECT_MEMBER_INPUT).is_some());
+    for descriptor in [&modes::SUM, &modes::SPREAD_SUM, &modes::SELECT, &modes::MEMBER] {
+        assert!(
+            descriptor.output_index(ADDED_OUT).is_some(),
+            "{}: no output `{ADDED_OUT}`",
+            descriptor.id
+        );
+    }
+    assert!(math::CONSTANT.output_index(SPREAD_SOURCE_OUT).is_some());
+    assert!(INPUT.output_index(loom_patch::subpatch::INPUT_OUT).is_some());
+    assert!(OUTPUT.input_index(loom_patch::subpatch::OUTPUT_IN).is_some());
+    assert!(FADE.display_index(SWAP_FADE_DONE).is_some());
+    assert_eq!(math::CONSTANT.kind(), SPREAD_SOURCE_KIND);
+}
+
 /// Under the Linear law the gains sum to 1, so A and B that both hold 0.5
 /// give 0.5 at every frame, and the fade still ends on B exactly
 /// (sub-patches.md, How a swap crossfades, point 6; #698).
 #[test]
 fn the_linear_fade_keeps_a_shared_value_and_ends_on_b_exactly() {
     let mut fade = fade();
-    fade.set_param(FADE.param_index("law").unwrap(), 1.0);
+    fade.set_param(param_index!(FADE, "law"), 1.0);
     let frames = 600;
     let shared = vec![0.5; frames];
     let mut out = vec![0.0; frames];
@@ -135,7 +181,7 @@ fn the_linear_fade_keeps_a_shared_value_and_ends_on_b_exactly() {
     let a = vec![1.0; frames];
     let b = vec![-0.5; frames];
     let mut fade = self::fade();
-    fade.set_param(FADE.param_index("law").unwrap(), 1.0);
+    fade.set_param(param_index!(FADE, "law"), 1.0);
     run(fade.as_mut(), RATE, &[&a, &b], &[true, true], &mut [&mut out], &[]);
     assert_eq!(out[0], 1.0, "the first frame is A alone");
     // a·(1 − p) + b·p at the middle, p = 0.5.
@@ -147,7 +193,7 @@ fn the_linear_fade_keeps_a_shared_value_and_ends_on_b_exactly() {
 /// 1 is Linear, and anything else, NaN included, Equal power.
 #[test]
 fn any_law_value_plays_a_valid_law() {
-    let law = FADE.param_index("law").unwrap();
+    let law = param_index!(FADE, "law");
     let frames = 600;
     let a = vec![1.0; frames];
     let b = vec![-0.5; frames];

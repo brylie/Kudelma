@@ -18,6 +18,9 @@
 //! through the [`Library`] trait: the desktop app reads its library folder,
 //! a test passes a map, and the command line passes [`NoLibrary`].
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::flatten::port_name;
 use crate::{
     DataIssue, Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData,
@@ -216,7 +219,7 @@ impl SubPatch {
                     id
                 });
                 definition.cables.push(PatchCable {
-                    from: (port, "out".to_string()),
+                    from: (port, crate::subpatch::INPUT_OUT.to_string()),
                     to: cable.to.clone(),
                 });
             }
@@ -230,7 +233,7 @@ impl SubPatch {
                     made.push(name);
                     definition.cables.push(PatchCable {
                         from: source.clone(),
-                        to: (id, "in".to_string()),
+                        to: (id, crate::subpatch::OUTPUT_IN.to_string()),
                     });
                     id
                 })

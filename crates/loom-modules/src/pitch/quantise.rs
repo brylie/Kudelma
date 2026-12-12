@@ -14,7 +14,7 @@ use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, data_index, param_index,
 };
 use loom_theory::snap::{self, Note, cents_of_pitch};
 
@@ -93,11 +93,11 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Parameter indices.
-const MODE: usize = QUANTISE.param_index("mode").unwrap();
-const SCALE: usize = QUANTISE.param_index("scale").unwrap();
+const MODE: usize = param_index!(QUANTISE, "mode");
+const SCALE: usize = param_index!(QUANTISE, "scale");
 
 /// The `scale` data slot.
-const SCALE_DATA: usize = QUANTISE.data_index("scale").unwrap();
+const SCALE_DATA: usize = data_index!(QUANTISE, "scale");
 
 /// How far past the midpoint the input must go, as a share of the gap.
 const HYSTERESIS: f64 = 0.1;

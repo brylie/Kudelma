@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::EngineConfig;
+use loom_core::{EngineConfig, input, output, param};
+use loom_modules::{clock, gate, lfo, midi, phase, transport};
 use std::time::{Duration, Instant};
 
 /// A controller with the built-in modules and nothing in it.
@@ -8,10 +9,14 @@ fn controller() -> Controller {
 }
 
 /// Adds `kind` with `params` set, and gives its id.
-fn add(c: &mut Controller, kind: &str, params: &[(&str, f32)]) -> ModuleId {
+fn add(
+    c: &mut Controller,
+    kind: &'static loom_core::ModuleDescriptor,
+    params: &[(loom_core::ParamKey, f32)],
+) -> ModuleId {
     let id = c.add_module(kind).unwrap();
-    for (name, value) in params {
-        c.set_param_named(id, name, *value).unwrap();
+    for &(key, value) in params {
+        c.set(id, key, value).unwrap();
     }
     id
 }
@@ -29,7 +34,7 @@ fn form_of(c: &Controller, id: ModuleId) -> RingForm {
 fn transport(c: &mut Controller) -> ModuleId {
     match c.transport_module() {
         Some(transport) => transport,
-        None => c.add_module("loom.clock.transport").unwrap(),
+        None => c.add_module(&transport::TRANSPORT).unwrap(),
     }
 }
 
@@ -61,34 +66,41 @@ fn each_phase_ring_says_its_line() {
     };
     let t = transport(&mut c);
     assert_eq!(line(&c, t, &out(0.25)), "Transport phase ring. Bar phase 0.25.");
-    let clock = add(&mut c, "loom.clock.clock", &[]);
+    let clock = add(&mut c, &clock::CLOCK, &[]);
     assert_eq!(
         line(&c, clock, &out(0.5)),
         "Clock phase ring, 1/4 note length. Cycle phase 0.50, from the transport."
     );
-    let phase = add(&mut c, "loom.phase.generator", &[]);
+    let phase = add(&mut c, &phase::PHASE, &[]);
     assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
-    let scale = add(&mut c, "loom.phase.ratio", &[("multiply", 3.0), ("divide", 2.0)]);
+    let scale = add(
+        &mut c,
+        &phase::SCALE,
+        &[
+            (param!(phase::SCALE, "multiply"), 3.0),
+            (param!(phase::SCALE, "divide"), 2.0),
+        ],
+    );
     assert_eq!(
         line(&c, scale, &both(0.37, true, 0.56)),
         "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
     );
-    let shift = add(&mut c, "loom.phase.shift", &[("offset", 0.1)]);
+    let shift = add(&mut c, &phase::SHIFT, &[(param!(phase::SHIFT, "offset"), 0.1)]);
     assert_eq!(
         line(&c, shift, &both(0.37, true, 0.47)),
         "Phase Shift phase ring. Offset 0.10. Input: bar phase 0.37, output 0.47."
     );
-    let reset = add(&mut c, "loom.phase.reset", &[]);
+    let reset = add(&mut c, &phase::RESET, &[]);
     assert_eq!(
         line(&c, reset, &both(0.37, false, 0.12)),
         "Phase Reset phase ring. Input 0.37, output 0.12."
     );
-    let mirror = add(&mut c, "loom.phase.mirror", &[]);
+    let mirror = add(&mut c, &phase::MIRROR, &[]);
     assert_eq!(
         line(&c, mirror, &both(0.37, true, 0.74)),
         "Phase Mirror phase ring. Input: bar phase 0.37, output 0.74."
     );
-    let trigger = add(&mut c, "loom.phase.trigger", &[]);
+    let trigger = add(&mut c, &phase::PHASE_TRIGGER, &[]);
     let input = RingInputs {
         input: Some((0.8, true)),
         ..RingInputs::default()
@@ -97,7 +109,7 @@ fn each_phase_ring_says_its_line() {
         line(&c, trigger, &input),
         "Phase Trigger phase ring. Input: bar phase 0.80, fires at the wrap."
     );
-    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
+    let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let step = RingInputs {
         step: Some(5.0),
         ..RingInputs::default()
@@ -124,13 +136,13 @@ fn each_phase_ring_says_its_line() {
         "{}",
         line(&c, euclid, &cabled)
     );
-    c.set_param_named(euclid, "rotation", 3.0).unwrap();
+    c.set(euclid, param!(gate::EUCLID, "rotation"), 3.0).unwrap();
     assert!(
         line(&c, euclid, &rest).contains("Clock source. Rotation 3. 4 hits"),
         "{}",
         line(&c, euclid, &rest)
     );
-    let from_clock = add(&mut c, "loom.phase.from-clock", &[]);
+    let from_clock = add(&mut c, &phase::FROM_CLOCK, &[]);
     let with = |running: bool| RingInputs {
         running: Some(running),
         ..out(0.37)
@@ -154,16 +166,22 @@ fn each_phase_ring_says_its_line() {
 #[test]
 fn an_unpatched_phase_input_shows_the_bar_phase() {
     let mut c = controller();
-    let scale = add(&mut c, "loom.phase.ratio", &[]);
+    let scale = add(&mut c, &phase::SCALE, &[]);
     let readings = crate::faces::FaceReadings {
         bar: Some(0.37),
         ..Default::default()
     };
     let now = inputs_now(&c, scale, 0, &form_of(&c, scale), &readings);
     assert_eq!(now.input, Some((0.37, true)));
-    let clock = add(&mut c, "loom.clock.clock", &[]);
-    c.connect_named(clock, "phase", scale, "phase").unwrap();
-    let from = c.output_ref(clock, "phase").unwrap();
+    let clock = add(&mut c, &clock::CLOCK, &[]);
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        scale,
+        input!(phase::SCALE, "phase"),
+    )
+    .unwrap();
+    let from = c.output(clock, output!(clock::CLOCK, "phase")).unwrap();
     let readings = crate::faces::FaceReadings {
         bar: Some(0.37),
         lasts: [(from, 0.5)].into_iter().collect(),
@@ -179,9 +197,9 @@ fn an_unpatched_phase_input_shows_the_bar_phase() {
 #[test]
 fn clock_to_phase_reads_whether_it_runs() {
     let mut c = controller();
-    let id = add(&mut c, "loom.phase.from-clock", &[]);
-    let phase = c.output_ref(id, "phase").unwrap();
-    let running = c.output_ref(id, "running").unwrap();
+    let id = add(&mut c, &phase::FROM_CLOCK, &[]);
+    let phase = c.output(id, output!(phase::FROM_CLOCK, "phase")).unwrap();
+    let running = c.output(id, output!(phase::FROM_CLOCK, "running")).unwrap();
     assert_eq!(crate::scene::line_outputs(&c, &[id.0]), [phase, running]);
     for (gate, expected) in [(0.0, false), (1.0, true)] {
         let readings = crate::faces::FaceReadings {
@@ -191,7 +209,7 @@ fn clock_to_phase_reads_whether_it_runs() {
         let now = inputs_now(&c, id, 0, &form_of(&c, id), &readings);
         assert_eq!((now.output, now.running), (Some(0.25), Some(expected)));
     }
-    for kind in ["loom.phase.generator", "loom.clock.clock"] {
+    for kind in [&phase::PHASE, &clock::CLOCK] {
         let other = add(&mut c, kind, &[]);
         let now = inputs_now(&c, other, 0, &form_of(&c, other), &Default::default());
         assert_eq!(now.running, None, "{kind}");
@@ -216,14 +234,20 @@ fn clock_to_phase_reads_whether_it_runs() {
 #[test]
 fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
     let mut c = controller();
-    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
-    let clock = add(&mut c, "loom.clock.clock", &[]);
-    let phase = c.output_ref(clock, "phase").unwrap();
+    let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
+    let clock = add(&mut c, &clock::CLOCK, &[]);
+    let phase = c.output(clock, output!(clock::CLOCK, "phase")).unwrap();
     let form = form_of(&c, euclid);
     assert!(!crate::scene::line_outputs(&c, &[euclid.0]).contains(&phase));
     assert!(!inputs_now(&c, euclid, 0, &form, &Default::default()).cabled);
     assert!(!is_driven(&c, euclid, &form));
-    c.connect_named(clock, "phase", euclid, "phase").unwrap();
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        euclid,
+        input!(gate::EUCLID, "phase"),
+    )
+    .unwrap();
     let form = form_of(&c, euclid);
     assert!(crate::scene::line_outputs(&c, &[euclid.0]).contains(&phase));
     assert!(inputs_now(&c, euclid, 0, &form, &Default::default()).cabled);
@@ -241,27 +265,70 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
 fn which_rings_the_transport_drives() {
     let mut c = controller();
     let t = transport(&mut c);
-    let clock = add(&mut c, "loom.clock.clock", &[]);
-    let phase = add(&mut c, "loom.phase.generator", &[]);
-    let shift = add(&mut c, "loom.phase.shift", &[]);
-    let scale = add(&mut c, "loom.phase.ratio", &[]);
-    let reverse = add(&mut c, "loom.phase.reverse", &[]);
-    let lfo = add(&mut c, "loom.mod.lfo", &[]);
-    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
-    let cabled_euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
-    let unpatched = add(&mut c, "loom.phase.reset", &[]);
-    c.connect_named(clock, "phase", cabled_euclid, "phase").unwrap();
-    c.connect_named(clock, "phase", shift, "phase").unwrap();
-    c.connect_named(shift, "phase", scale, "phase").unwrap();
-    let warp = add(&mut c, "loom.phase.warp", &[]);
-    let mirror = add(&mut c, "loom.phase.mirror", &[]);
-    let after_warp = add(&mut c, "loom.phase.reset", &[]);
-    let after_mirror = add(&mut c, "loom.phase.reset", &[]);
-    c.connect_named(clock, "phase", warp, "phase").unwrap();
-    c.connect_named(warp, "phase", after_warp, "phase").unwrap();
-    c.connect_named(clock, "phase", mirror, "phase").unwrap();
-    c.connect_named(mirror, "phase", after_mirror, "phase").unwrap();
-    c.connect_named(lfo, "out", reverse, "phase").unwrap();
+    let clock = add(&mut c, &clock::CLOCK, &[]);
+    let phase = add(&mut c, &phase::PHASE, &[]);
+    let shift = add(&mut c, &phase::SHIFT, &[]);
+    let scale = add(&mut c, &phase::SCALE, &[]);
+    let reverse = add(&mut c, &phase::REVERSE, &[]);
+    let lfo = add(&mut c, &lfo::LFO, &[]);
+    let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
+    let cabled_euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
+    let unpatched = add(&mut c, &phase::RESET, &[]);
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        cabled_euclid,
+        input!(gate::EUCLID, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        shift,
+        input!(phase::SHIFT, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        shift,
+        output!(phase::SHIFT, "phase"),
+        scale,
+        input!(phase::SCALE, "phase"),
+    )
+    .unwrap();
+    let warp = add(&mut c, &phase::WARP, &[]);
+    let mirror = add(&mut c, &phase::MIRROR, &[]);
+    let after_warp = add(&mut c, &phase::RESET, &[]);
+    let after_mirror = add(&mut c, &phase::RESET, &[]);
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        warp,
+        input!(phase::WARP, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        warp,
+        output!(phase::WARP, "phase"),
+        after_warp,
+        input!(phase::RESET, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        mirror,
+        input!(phase::MIRROR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        mirror,
+        output!(phase::MIRROR, "phase"),
+        after_mirror,
+        input!(phase::RESET, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "out"), reverse, input!(phase::REVERSE, "phase"))
+        .unwrap();
     let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
     assert!(driven(&c, t) && driven(&c, clock), "Transport and Clock");
     assert!(driven(&c, unpatched), "an unpatched input reads the bar phase");
@@ -442,7 +509,14 @@ fn a_driven_trigger_that_fires_mid_beat_lights_at_once() {
 #[test]
 fn a_step_past_the_count_is_not_shown() {
     let mut c = controller();
-    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0), ("steps", 8.0)]);
+    let euclid = add(
+        &mut c,
+        &gate::EUCLID,
+        &[
+            (param!(gate::EUCLID, "source"), 1.0),
+            (param!(gate::EUCLID, "steps"), 8.0),
+        ],
+    );
     let node = c.graph().node(euclid).unwrap();
     let now = RingInputs {
         step: Some(12.0),
@@ -460,7 +534,7 @@ fn a_step_past_the_count_is_not_shown() {
 #[test]
 fn a_rings_live_places_follow_its_phases() {
     let mut c = controller();
-    let shift = add(&mut c, "loom.phase.shift", &[("offset", 0.25)]);
+    let shift = add(&mut c, &phase::SHIFT, &[(param!(phase::SHIFT, "offset"), 0.25)]);
     let node = c.graph().node(shift).unwrap();
     let now = RingInputs {
         input: Some((0.5, true)),
@@ -470,7 +544,14 @@ fn a_rings_live_places_follow_its_phases() {
     let (shown, handles) = live(&form_of(&c, shift), node, &now);
     assert_eq!(shown.shift, Some([0.5, 0.75]));
     assert_eq!(handles[0].x, 0.75);
-    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0), ("steps", 8.0)]);
+    let euclid = add(
+        &mut c,
+        &gate::EUCLID,
+        &[
+            (param!(gate::EUCLID, "source"), 1.0),
+            (param!(gate::EUCLID, "steps"), 8.0),
+        ],
+    );
     let node = c.graph().node(euclid).unwrap();
     let now = RingInputs {
         step: Some(3.0),
@@ -490,7 +571,7 @@ fn phase_shifts_handle_moves_as_its_twins_arrows() {
     let shift = 5;
     let offset = |ui: &crate::ui_test::Ui| {
         let node = ui.app().session.controller.graph().node(ModuleId(shift)).unwrap();
-        node.params[node.descriptor.param_index("offset").unwrap()]
+        node.params[param!(phase::SHIFT, "offset").index()]
     };
     ui.app_mut().session.selection = [shift].into_iter().collect();
     ui.app_mut().a11y.request_control(Some((shift, 0)));
@@ -533,8 +614,11 @@ fn a_polyphonic_ring_says_voice_1() {
         words(&ui)
     );
     let app = ui.app_mut();
-    let note = app.session.controller.add_module("loom.io.midi-note").unwrap();
-    app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
+    let note = app.session.controller.add_module(&midi::NOTE_IN).unwrap();
+    app.session
+        .controller
+        .set(note, param!(midi::NOTE_IN, "voices"), 3.0)
+        .unwrap();
     app.session
         .controller
         .connect_named(note, "pitch", reset, "phase")
@@ -558,16 +642,24 @@ fn phase_scale_says_where_its_rings_meet() {
         let now = inputs_now(c, id, 0, &form, &readings);
         live_words(&form, c.graph().node(id).unwrap(), &now).join(" ")
     };
-    let scale = add(&mut c, "loom.phase.ratio", &[("multiply", 3.0), ("divide", 2.0)]);
+    let scale = add(
+        &mut c,
+        &phase::SCALE,
+        &[
+            (param!(phase::SCALE, "multiply"), 3.0),
+            (param!(phase::SCALE, "divide"), 2.0),
+        ],
+    );
     assert_eq!(says(&c, scale), "Both meet at 0 every 2 bars.", "with no reading yet");
-    c.set_param_named(scale, "divide", 4.0).unwrap();
-    c.set_param_named(scale, "multiply", 6.0).unwrap();
+    c.set(scale, param!(phase::SCALE, "divide"), 4.0).unwrap();
+    c.set(scale, param!(phase::SCALE, "multiply"), 6.0).unwrap();
     assert_eq!(says(&c, scale), "Both meet at 0 every 2 bars.", "6 over 4 is 3 over 2");
-    c.set_param_named(scale, "divide", 3.0).unwrap();
+    c.set(scale, param!(phase::SCALE, "divide"), 3.0).unwrap();
     assert_eq!(says(&c, scale), "Both meet at 0 every bar.", "6 over 3 meets each bar");
-    let lfo = add(&mut c, "loom.mod.lfo", &[]);
-    c.set_param_named(scale, "divide", 5.0).unwrap();
-    c.connect_named(lfo, "phase", scale, "phase").unwrap();
+    let lfo = add(&mut c, &lfo::LFO, &[]);
+    c.set(scale, param!(phase::SCALE, "divide"), 5.0).unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "phase"), scale, input!(phase::SCALE, "phase"))
+        .unwrap();
     assert_eq!(says(&c, scale), "Both meet at 0 every 5 input cycles.");
 }
 
@@ -577,9 +669,9 @@ fn phase_scale_says_where_its_rings_meet() {
 #[test]
 fn a_clocked_euclid_asks_for_no_bar_probe() {
     let mut c = controller();
-    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
+    let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     assert!(!crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Clock mode");
-    c.set_param_named(euclid, "source", 0.0).unwrap();
+    c.set(euclid, param!(gate::EUCLID, "source"), 0.0).unwrap();
     assert!(crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Phase mode");
 }
 
@@ -684,9 +776,10 @@ fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
     // choices are 1, 2, 4, 8, and 16.
     let c = &mut ui.app_mut().session.controller;
     let transport = c.transport_module().unwrap();
-    c.set_param_named(transport, "tempo", 60.0).unwrap();
-    c.set_param_named(transport, "beats", 6.0).unwrap();
-    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "tempo"), 60.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beats"), 6.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
+        .unwrap();
     assert_steps_apart(&mut ui, 3, 0, 460..=540);
 }
 

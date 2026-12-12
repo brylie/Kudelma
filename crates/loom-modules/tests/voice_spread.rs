@@ -1,6 +1,7 @@
 //! Voice spread's offsets, rendered as a voice past 1 with `Harness::voice`
 //! at block sizes 1, 77, and 512 (`docs/design/polyphony.md`, Voice spread).
 
+use loom_core::{input, output, param};
 use loom_dsp::blend::spread_offset;
 use loom_modules::voice::SPREAD;
 use loom_test::{Harness, Signal};
@@ -24,12 +25,12 @@ fn spread(voice: usize, count: usize, mode: f32, amount: f32, seed: f32) -> Vec<
     Harness::new(&SPREAD)
         .frames(FRAMES)
         .voice(voice, count)
-        .input("in", Signal::from_fn(input))
-        .param("mode", mode)
-        .param("amount", amount)
-        .param("seed", seed)
+        .input(input!(SPREAD, "in"), Signal::from_fn(input))
+        .param(param!(SPREAD, "mode"), mode)
+        .param(param!(SPREAD, "amount"), amount)
+        .param(param!(SPREAD, "seed"), seed)
         .check_block_sizes()
-        .output("out")
+        .output(output!(SPREAD, "out"))
         .to_vec()
 }
 
@@ -58,11 +59,11 @@ fn random_offset(voice: usize, count: usize, seed: f32) -> f32 {
     let out = Harness::new(&SPREAD)
         .frames(FRAMES)
         .voice(voice, count)
-        .param("mode", 2.0)
-        .param("amount", 1.0)
-        .param("seed", seed)
+        .param(param!(SPREAD, "mode"), 2.0)
+        .param(param!(SPREAD, "amount"), 1.0)
+        .param(param!(SPREAD, "seed"), seed)
         .check_block_sizes()
-        .output("out")
+        .output(output!(SPREAD, "out"))
         .to_vec();
     assert!(out.iter().all(|&v| v == out[0]), "voice {voice}: the offset moves");
     out[0]
@@ -165,14 +166,14 @@ fn both_sides_of_a_voice_agree() {
                 .frames(FRAMES)
                 .voice(6, 8)
                 .channel(channel)
-                .input("in", Signal::from_fn(input))
-                .param("mode", mode)
-                .param("amount", 0.2)
-                .param("seed", 11.0)
+                .input(input!(SPREAD, "in"), Signal::from_fn(input))
+                .param(param!(SPREAD, "mode"), mode)
+                .param(param!(SPREAD, "amount"), 0.2)
+                .param(param!(SPREAD, "seed"), 11.0)
         };
         assert_eq!(
-            side(0).render().output("out"),
-            side(1).render().output("out"),
+            side(0).render().output(output!(SPREAD, "out")),
+            side(1).render().output(output!(SPREAD, "out")),
             "mode {mode}"
         );
         assert!(
@@ -191,12 +192,12 @@ fn mode_and_seed_changes_land_on_their_frame() {
     let out = Harness::new(&SPREAD)
         .frames(FRAMES)
         .voice(1, 8)
-        .param("amount", 1.0)
-        .param_at(200.0 / 48_000.0, "mode", 1.0)
-        .param_at(400.0 / 48_000.0, "mode", 2.0)
-        .param_at(600.0 / 48_000.0, "seed", 5.0)
+        .param(param!(SPREAD, "amount"), 1.0)
+        .param_at(200.0 / 48_000.0, param!(SPREAD, "mode"), 1.0)
+        .param_at(400.0 / 48_000.0, param!(SPREAD, "mode"), 2.0)
+        .param_at(600.0 / 48_000.0, param!(SPREAD, "seed"), 5.0)
         .check_block_sizes()
-        .output("out")
+        .output(output!(SPREAD, "out"))
         .to_vec();
     assert_eq!(out[199], -1.0, "Even, voice 1");
     assert_eq!(out[200], 0.0, "Series, voice 1");

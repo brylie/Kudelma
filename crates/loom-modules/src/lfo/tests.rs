@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param_index;
 use loom_core::testing::run;
 
 const RATE: f32 = 48_000.0;
@@ -102,7 +103,7 @@ fn a_pulled_cable_runs_on_from_the_last_phase() {
     let mut m = made([1.0, 48.0, 1.0, 1.0], 16);
     let [_, _, phase] = play(m.as_mut(), &[0.4; 16], false, 16);
     assert_eq!(phase[15], 0.4, "synced to the bar phase");
-    m.set_param(LFO.param_index("sync").unwrap(), 0.0);
+    m.set_param(param_index!(LFO, "sync"), 0.0);
     let [_, _, phase] = play(m.as_mut(), &[0.9; 2], false, 16);
     assert_eq!(phase[0], 0.4, "Free starts where Synced left it");
     assert!((phase[1] - 0.401).abs() < 1e-6, "{}", phase[1]);

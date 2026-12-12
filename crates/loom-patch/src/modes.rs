@@ -88,6 +88,10 @@ pub const MEMBER_KIND: &str = "loom.struct.member@1";
 pub const SELECT_KIND: &str = "loom.struct.select@1";
 /// The kind of the constant source a spread's hidden assignments come from.
 pub const SPREAD_SOURCE_KIND: &str = "loom.math.constant@1";
+/// The parameter that sets the spread source's value.
+pub const SPREAD_SOURCE_VALUE_PARAM: &str = "value";
+/// The output of the spread source.
+pub const SPREAD_SOURCE_OUT: &str = "out";
 
 /// `Remove members until one is left to make Voice single` (`stack` in
 /// place of `single`): a layer or select with several members cannot leave

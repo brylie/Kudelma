@@ -7,12 +7,15 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use loom_core::{Buffer, EngineConfig, EngineParts, OutputSafety, SlotData, create_engine};
+use loom_core::{
+    Buffer, EngineConfig, EngineParts, OutputSafety, SlotData, create_engine, data, data_index, input, output, param,
+};
 use loom_modules::sample::READER;
 use loom_modules::test_modules::test_buffer;
 use loom_test::{Harness, Signal, reference};
 
 use crate::common::{SAMPLE_RATE, registry_with_reader};
+use loom_modules::{io, lfo, math, transport};
 
 /// "Equals the recording": 4 ulps of 0.5, an absolute bound.
 const TOLERANCE: f32 = 2.4e-7;
@@ -45,7 +48,9 @@ fn samples(rate: f32) -> Vec<f32> {
 
 /// A reader on the 1 s test audio for `seconds`.
 fn reader(seconds: f64) -> Harness {
-    Harness::new(&READER).seconds(seconds).data("audio", audio(SAMPLE_RATE))
+    Harness::new(&READER)
+        .seconds(seconds)
+        .data(data!(READER, "audio"), audio(SAMPLE_RATE))
 }
 
 /// Rule 20: Loop with no cable on a short loop, `start` 0.98 to the end: 960
@@ -53,7 +58,7 @@ fn reader(seconds: f64) -> Harness {
 #[test]
 fn reference_loop() {
     reader(0.05)
-        .param("start", 0.98)
+        .param(param!(READER, "start"), 0.98)
         .check(reference!("buffer_reader_loop"));
 }
 
@@ -64,9 +69,9 @@ fn reference_loop() {
 #[test]
 fn reference_phase_cable() {
     reader(0.05)
-        .param("start", 0.2)
-        .param("end", 0.21)
-        .input("phase", Signal::phase(47.0))
+        .param(param!(READER, "start"), 0.2)
+        .param(param!(READER, "end"), 0.21)
+        .input(input!(READER, "phase"), Signal::phase(47.0))
         .check(reference!("buffer_reader_phase_cable"));
 }
 
@@ -74,9 +79,12 @@ fn reference_phase_cable() {
 #[test]
 fn reference_pitch_cable() {
     reader(0.05)
-        .input("pitch", Signal::from_fn(|frame| frame as f32 / 2_400.0 * 0.1))
-        .param("start", 0.2)
-        .param("end", 0.21)
+        .input(
+            input!(READER, "pitch"),
+            Signal::from_fn(|frame| frame as f32 / 2_400.0 * 0.1),
+        )
+        .param(param!(READER, "start"), 0.2)
+        .param(param!(READER, "end"), 0.21)
         .check(reference!("buffer_reader_pitch_cable"));
 }
 
@@ -85,11 +93,11 @@ fn reference_pitch_cable() {
 fn seam(cut: (f64, f64), crossfade: f32, seconds: f64) -> Vec<f32> {
     let frames = f64::from(SAMPLE_RATE);
     reader(seconds)
-        .param("start", (cut.0 / frames) as f32)
-        .param("end", (cut.1 / frames) as f32)
-        .param("crossfade", crossfade)
+        .param(param!(READER, "start"), (cut.0 / frames) as f32)
+        .param(param!(READER, "end"), (cut.1 / frames) as f32)
+        .param(param!(READER, "crossfade"), crossfade)
         .check_block_sizes()
-        .output("out")
+        .output(output!(READER, "out"))
         .to_vec()
 }
 
@@ -153,9 +161,9 @@ fn the_default_markers_wrap_hard() {
     // Up 7 semitones: 1.498 samples a sample.
     let speed = (7.0_f64 / 12.0).exp2();
     let out = reader(1.5)
-        .param("tune", 7.0)
+        .param(param!(READER, "tune"), 7.0)
         .check_block_sizes()
-        .output("out")
+        .output(output!(READER, "out"))
         .to_vec();
     let at = |i: i64| x[i.rem_euclid(frames as i64) as usize];
     for (k, &y) in out.iter().enumerate() {
@@ -176,9 +184,9 @@ fn it_plays_the_recording_at_its_own_speed() {
         let render = Harness::new(&READER)
             .sample_rate(rate)
             .frames(3 * x.len())
-            .data("audio", audio(rate))
+            .data(data!(READER, "audio"), audio(rate))
             .render();
-        for (k, &y) in render.output("out").iter().enumerate() {
+        for (k, &y) in render.output(output!(READER, "out")).iter().enumerate() {
             let want = x[k % x.len()];
             assert!(
                 (y - want).abs() <= TOLERANCE,
@@ -199,12 +207,13 @@ fn engine() -> (EngineParts, loom_core::ModuleId) {
     };
     let mut parts = create_engine(registry_with_reader(), config);
     let c = &mut parts.controller;
-    c.add_module("loom.clock.transport").unwrap();
-    let reader = c.add_module(READER.id).unwrap();
-    c.set_data(reader, READER.data_index("audio").unwrap(), audio(SAMPLE_RATE))
+    c.add_module(&transport::TRANSPORT).unwrap();
+    let reader = c.add_module(&READER).unwrap();
+    c.set_data(reader, data_index!(READER, "audio"), audio(SAMPLE_RATE))
         .unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(reader, "out", out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(reader, output!(READER, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     (parts, reader)
 }
@@ -238,7 +247,13 @@ fn a_bar_phase_plays_one_loop_per_bar() {
     let (mut parts, reader) = engine();
     let c = &mut parts.controller;
     let transport = c.transport_module().unwrap();
-    c.connect_named(transport, "bar_phase", reader, "phase").unwrap();
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "bar_phase"),
+        reader,
+        input!(READER, "phase"),
+    )
+    .unwrap();
     c.set_tempo(120.0).unwrap();
     c.commit().unwrap();
     let x = samples(SAMPLE_RATE);
@@ -261,8 +276,8 @@ fn a_bar_phase_plays_one_loop_per_bar() {
 #[test]
 fn a_small_marker_move_keeps_the_read_in_place() {
     let x = samples(SAMPLE_RATE);
-    let render = reader(0.5).param_at(0.1, "end", 0.996).render();
-    for (k, &y) in render.output("out").iter().enumerate() {
+    let render = reader(0.5).param_at(0.1, param!(READER, "end"), 0.996).render();
+    for (k, &y) in render.output(output!(READER, "out")).iter().enumerate() {
         assert!((y - x[k]).abs() <= TOLERANCE, "sample {k}: {y} against {}", x[k]);
     }
 }
@@ -280,13 +295,13 @@ fn a_marker_jump_fades() {
     for cable in [false, true] {
         // The own phase's read wraps into the new loop at p + L (rule 5);
         // L is 219.4 cycles of the tone, so the moved read sounds different.
-        let harness = reader(0.2).param_at(0.1, "start", 0.5013);
+        let harness = reader(0.2).param_at(0.1, param!(READER, "start"), 0.5013);
         let harness = if cable {
-            harness.input("phase", Signal::phase(0.5))
+            harness.input(input!(READER, "phase"), Signal::phase(0.5))
         } else {
             harness
         };
-        let out = harness.check_block_sizes().output("out").to_vec();
+        let out = harness.check_block_sizes().output(output!(READER, "out")).to_vec();
         let largest = out
             .windows(2)
             .map(|w| f64::from((w[1] - w[0]).abs()))
@@ -314,7 +329,7 @@ fn new_audio_fades_in_and_a_clear_is_silent() {
         let reversed: Vec<f32> = x.iter().rev().copied().collect();
         SlotData::Buffer(Arc::new(Buffer::new(vec![reversed], SAMPLE_RATE)))
     };
-    let slot = READER.data_index("audio").unwrap();
+    let slot = data_index!(READER, "audio");
     for block in [1, 77, 512] {
         let (mut parts, reader) = engine();
         render_in(&mut parts, 2_048, block);
@@ -349,10 +364,12 @@ fn new_audio_fades_in_and_a_clear_is_silent() {
 fn an_assigned_marker_still_jumps() {
     let (mut parts, reader) = engine();
     let c = &mut parts.controller;
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.add_assignment_named(lfo, "out", reader, "start", 0.0).unwrap();
-    let zero = c.add_module("loom.math.constant").unwrap();
-    c.connect_named(zero, "out", reader, "phase").unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.assign(lfo, output!(lfo::LFO, "out"), reader, param!(READER, "start"), 0.0)
+        .unwrap();
+    let zero = c.add_module(&math::CONSTANT).unwrap();
+    c.connect_ports(zero, output!(math::CONSTANT, "out"), reader, input!(READER, "phase"))
+        .unwrap();
     c.commit().unwrap();
     let x = samples(SAMPLE_RATE);
     let out = render(&mut parts, 2 * SETTLED);
@@ -361,7 +378,7 @@ fn an_assigned_marker_still_jumps() {
         "{}",
         out[2 * SETTLED - 1]
     );
-    parts.controller.set_param_named(reader, "start", 0.5013).unwrap();
+    parts.controller.set(reader, param!(READER, "start"), 0.5013).unwrap();
     let out = render(&mut parts, 4 * N5);
     let want = x[24_062];
     for (k, &y) in out.iter().enumerate().skip(N5 + 128) {
@@ -378,14 +395,22 @@ fn an_assigned_marker_still_jumps() {
 fn new_audio_snaps_to_the_modulated_markers() {
     let (mut parts, reader) = engine();
     let c = &mut parts.controller;
-    let one = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(one, "value", 1.0).unwrap();
-    c.add_assignment_named(one, "out", reader, "start", 0.5013).unwrap();
-    let zero = c.add_module("loom.math.constant").unwrap();
-    c.connect_named(zero, "out", reader, "phase").unwrap();
+    let one = c.add_module(&math::CONSTANT).unwrap();
+    c.set(one, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    c.assign(
+        one,
+        output!(math::CONSTANT, "out"),
+        reader,
+        param!(READER, "start"),
+        0.5013,
+    )
+    .unwrap();
+    let zero = c.add_module(&math::CONSTANT).unwrap();
+    c.connect_ports(zero, output!(math::CONSTANT, "out"), reader, input!(READER, "phase"))
+        .unwrap();
     c.commit().unwrap();
     render(&mut parts, 2 * SETTLED);
-    let slot = READER.data_index("audio").unwrap();
+    let slot = data_index!(READER, "audio");
     let load = |parts: &mut EngineParts, samples: Vec<f32>| {
         let data = SlotData::Buffer(Arc::new(Buffer::new(vec![samples], SAMPLE_RATE)));
         parts.controller.set_data(reader, slot, data).unwrap();
