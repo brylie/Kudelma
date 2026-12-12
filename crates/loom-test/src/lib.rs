@@ -9,12 +9,17 @@
 //!
 //! # static SINE: loom_core::ModuleDescriptor = loom_core::ModuleDescriptor {
 //! #     id: "doc.sine", version: 1, name: "Sine", category: "Doc", family: loom_core::Family::Sources, description: "",
-//! #     inputs: &[], outputs: &[], params: &[], role: loom_core::ModuleRole::UnitDelay,
+//! #     inputs: &[loom_core::PortSpec {
+//! #         name: "phase", label: "Phase", signal: loom_core::SignalType::Phase, description: "",
+//! #         default: loom_core::PortDefault::Value(0.0), range: loom_core::PortRange::Signal,
+//! #         channels: loom_core::Channels::PerChannel,
+//! #     }],
+//! #     outputs: &[], params: &[], role: loom_core::ModuleRole::UnitDelay,
 //! #     panel: loom_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
 //! # };
 //! Harness::new(&SINE)
 //!     .seconds(0.05)
-//!     .input("phase", Signal::phase(440.0))
+//!     .input(loom_core::input!(SINE, "phase"), Signal::phase(440.0))
 //!     .check(reference!("sine"));
 //! ```
 //!
