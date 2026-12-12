@@ -1,4 +1,4 @@
-//! Reference renders of the midi family's modules.
+//! Reference renders of the midi set's modules.
 
 use super::*;
 

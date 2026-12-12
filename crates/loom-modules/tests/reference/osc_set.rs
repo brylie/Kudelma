@@ -1,4 +1,4 @@
-//! Reference renders of the osc family's modules.
+//! Reference renders of the osc set's modules.
 
 use super::*;
 

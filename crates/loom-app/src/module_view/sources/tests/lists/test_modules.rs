@@ -1,6 +1,6 @@
-//! The test_modules family's entries in the lists of `sources/tests.rs`.
+//! The test_modules set's entries in the lists of `sources/tests.rs`.
 
-/// The test_modules family's part of [`super::QUIET`].
+/// The test_modules set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(&str, &str, &str)] = &[
     (
         "test.data",
@@ -17,7 +17,7 @@ pub(super) const QUIET: &[(&str, &str, &str)] = &[
     ("test.steps", "out", "a mirror of its parameter, 0 as it comes"),
 ];
 
-/// The test_modules family's part of [`super::STEADY`].
+/// The test_modules set's part of [`super::STEADY`].
 pub(super) const STEADY: &[(&str, &str, &str)] = &[
     (
         "test.follow",

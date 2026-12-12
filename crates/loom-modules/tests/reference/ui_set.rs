@@ -1,4 +1,4 @@
-//! Reference renders of the ui family's modules.
+//! Reference renders of the ui set's modules.
 
 use super::*;
 

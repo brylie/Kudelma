@@ -1,4 +1,4 @@
-//! Reference renders of the lfo family's modules.
+//! Reference renders of the lfo set's modules.
 
 use super::*;
 

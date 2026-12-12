@@ -1,6 +1,6 @@
-//! The filter family's entries in the lists of `tests.rs`.
+//! The filter set's entries in the lists of `tests.rs`.
 
-/// The filter family's part of [`super::NON_KNOB`].
+/// The filter set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.filter.ladder", "slope"),
     ("loom.filter.crossover", "bands"),

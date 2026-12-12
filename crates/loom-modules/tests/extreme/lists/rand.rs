@@ -1,8 +1,8 @@
-//! The rand family's entries in the lists of `extreme.rs`.
+//! The rand set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The rand family's part of [`super::EXCEPTIONS`].
+/// The rand set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     (
         "loom.mod.random",
@@ -22,7 +22,7 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// The rand family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The rand set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: "loom.mod.random",
@@ -45,5 +45,5 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
 ];
 
-/// The rand family's part of [`super::HOLDS_UNTIL_NEXT_TRIGGER`].
+/// The rand set's part of [`super::HOLDS_UNTIL_NEXT_TRIGGER`].
 pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[("loom.mod.sample-hold", None)];

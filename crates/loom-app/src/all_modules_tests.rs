@@ -1,7 +1,7 @@
 //! `examples/dev/all-modules.ron` is written from the registry, never by
 //! hand (CONTRIBUTING.md, Lists Git can merge). It holds every built-in
-//! module the browser offers, once, family by family in
-//! [`loom_modules::FAMILIES`] order, with no tile over another, so panel
+//! module the browser offers, once, set by set in
+//! [`loom_modules::MODULE_SETS`] order, with no tile over another, so panel
 //! layouts can be checked side by side (panels.md, Panel layout).
 //!
 //! The check fails while the file is out of date. Write it again with
@@ -25,11 +25,11 @@ const GAP: f32 = 4.0;
 /// A row wraps before it gets wider than this, in pixels.
 const ROW_WIDTH: f32 = 2400.0;
 
-/// The browsable built-in modules, family by family.
+/// The browsable built-in modules, set by set.
 fn modules() -> Vec<&'static loom_core::ModuleDescriptor> {
-    loom_modules::FAMILIES
+    loom_modules::MODULE_SETS
         .iter()
-        .flat_map(|family| family.modules.iter().copied())
+        .flat_map(|set| set.iter().copied())
         .filter(|d| !loom_modules::INTERNAL.iter().any(|i| std::ptr::eq(*i, *d)))
         .collect()
 }
@@ -39,7 +39,7 @@ fn patch_text(positions: &[(f32, f32)]) -> String {
     let mut text = String::from(
         "// Every built-in module on a grid, with no cables, to check panel layouts\n\
          // side by side (panels.md, Panel layout). Written by `mise run\n\
-         // all-modules-patch` from the registry, one row per module family: do not\n\
+         // all-modules-patch` from the registry, one row per module set: do not\n\
          // edit it by hand. Render it with:\n\
          //   cargo run --release -p loom-app -- examples/dev/all-modules.ron --screenshot /tmp/all.png\n\
          Patch(\n    version: 1,\n    metadata: Metadata(name: \"All modules\"),\n    modules: [\n",
@@ -59,6 +59,9 @@ fn patch_text(positions: &[(f32, f32)]) -> String {
 }
 
 /// Each module's tile size, read from the app with every tile at 0, 0.
+/// A tile's size comes only from its port counts and its panel's size in
+/// grid units (`loom_canvas::scene::tile_size`), never from measured text,
+/// so the patch is the same on every platform.
 fn tile_sizes() -> BTreeMap<u32, (f32, f32)> {
     let dir = loom_test::TempDir::new("all-modules");
     let path = dir.path().join("all-modules.ron");
@@ -83,20 +86,19 @@ fn on_grid(n: f32) -> f32 {
     (n / GRID).ceil() * GRID
 }
 
-/// The patch as the registry writes it: each family starts a row, and a
+/// The patch as the registry writes it: each set starts a row, and a
 /// row wraps before [`ROW_WIDTH`].
 fn all_modules_patch() -> String {
     let sizes = tile_sizes();
     let mut positions = Vec::new();
     let (mut x, mut y, mut row_height) = (0.0_f32, 0.0_f32, 0.0_f32);
     let mut id = 1;
-    for family in loom_modules::FAMILIES {
-        // Each family starts a row of its own.
+    for set in loom_modules::MODULE_SETS {
+        // Each set starts a row of its own.
         if id > 1 {
             (x, y, row_height) = (0.0, y + row_height + GAP * GRID, 0.0);
         }
-        let shown = family
-            .modules
+        let shown = set
             .iter()
             .filter(|d| !loom_modules::INTERNAL.iter().any(|i| std::ptr::eq(*i, **d)));
         for _ in shown {

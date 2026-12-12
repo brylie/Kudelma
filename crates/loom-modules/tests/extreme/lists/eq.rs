@@ -1,8 +1,8 @@
-//! The eq family's entries in the lists of `extreme.rs`.
+//! The eq set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The eq family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The eq set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
     module: "loom.filter.eq",
     inputs: Inputs::Any,

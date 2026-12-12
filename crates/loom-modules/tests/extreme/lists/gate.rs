@@ -1,8 +1,8 @@
-//! The gate family's entries in the lists of `extreme.rs`.
+//! The gate set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The gate family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The gate set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
     module: "loom.gate.repeater",
     inputs: Inputs::Any,

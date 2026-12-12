@@ -1,6 +1,6 @@
-//! The pitch family's entries in the lists of `tests.rs`.
+//! The pitch set's entries in the lists of `tests.rs`.
 
-/// The pitch family's part of [`super::INSPECTOR_ONLY`].
+/// The pitch set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &[
     // The roots are marked on the keys grid (scale-and-tuning.md), which
     // is not built yet; until then they are set in the inspector.
@@ -17,7 +17,7 @@ pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &[
     ("loom.pitch.math", "scale"),
 ];
 
-/// The pitch family's part of [`super::NON_KNOB`].
+/// The pitch set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.pitch.scale", "tuning"),
     ("loom.pitch.scale", "mode"),
@@ -25,7 +25,7 @@ pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.pitch.quantise", "scale"),
 ];
 
-/// The pitch family's part of [`super::KEYS_NOT_FROM_LABELS`].
+/// The pitch set's part of [`super::KEYS_NOT_FROM_LABELS`].
 pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] = &[
     // The scale in use, captioned "Scale" beside the scale it shows.
     ("loom.pitch.scale", "active"),

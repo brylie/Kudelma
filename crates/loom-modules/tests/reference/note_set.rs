@@ -1,4 +1,4 @@
-//! Reference renders of the note family's modules.
+//! Reference renders of the note set's modules.
 
 use super::*;
 

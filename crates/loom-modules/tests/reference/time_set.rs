@@ -1,4 +1,4 @@
-//! Reference renders of the time family's modules.
+//! Reference renders of the time set's modules.
 
 use super::*;
 

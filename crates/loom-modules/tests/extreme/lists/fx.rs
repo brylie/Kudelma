@@ -1,14 +1,14 @@
-//! The fx family's entries in the lists of `extreme.rs`.
+//! The fx set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The fx family's part of [`super::EXCEPTIONS`].
+/// The fx set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("loom.fx.delay", "in", DELAY_HOLDS),
     ("loom.fx.reverb", "in", REVERB_HOLDS),
 ];
 
-/// The fx family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The fx set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: "loom.fx.delay",

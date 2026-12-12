@@ -1,4 +1,4 @@
-//! Reference renders of the eq family's modules.
+//! Reference renders of the eq set's modules.
 
 use super::*;
 

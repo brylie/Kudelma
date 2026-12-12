@@ -1,4 +1,4 @@
-//! Reference renders of the gate family's modules.
+//! Reference renders of the gate set's modules.
 
 use super::*;
 

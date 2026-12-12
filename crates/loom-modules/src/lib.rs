@@ -49,78 +49,63 @@ pub mod transport;
 pub mod ui;
 pub mod voice;
 
-/// Every family of built-in modules, one line each, in name order. A
-/// family is a module of this crate, and lists its own modules in its
-/// `MODULES`, so a new module touches only its family's file (CONTRIBUTING.md,
-/// Lists Git can merge).
-pub static FAMILIES: &[Family] = &[
+/// The module sets: one per module of this crate that defines built-in
+/// modules, one line each, in name order. Each lists its own modules in its
+/// `MODULES`, so a new module touches only its own file (CONTRIBUTING.md,
+/// Lists Git can merge). A set is where the code lives, not what the user
+/// sees: the browser's groups are [`loom_core::Family`].
+pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     // keep-sorted start
-    Family::new("clock", clock::MODULES),
-    Family::new("display", display::MODULES),
-    Family::new("distort", distort::MODULES),
-    Family::new("dynamics", dynamics::MODULES),
-    Family::new("env", env::MODULES),
-    Family::new("eq", eq::MODULES),
-    Family::new("filter", filter::MODULES),
-    Family::new("fx", fx::MODULES),
-    Family::new("gate", gate::MODULES),
-    Family::new("io", io::MODULES),
-    Family::new("level", level::MODULES),
-    Family::new("lfo", lfo::MODULES),
-    Family::new("logic", logic::MODULES),
-    Family::new("math", math::MODULES),
-    Family::new("midi", midi::MODULES),
-    Family::new("mix", mix::MODULES),
-    Family::new("note", note::MODULES),
-    Family::new("osc", osc::MODULES),
-    Family::new("phase", phase::MODULES),
-    Family::new("phys", phys::MODULES),
-    Family::new("pitch", pitch::MODULES),
-    Family::new("rand", rand::MODULES),
-    Family::new("route", route::MODULES),
-    Family::new("structure", structure::MODULES),
-    Family::new("time", time::MODULES),
-    Family::new("transport", transport::MODULES),
-    Family::new("ui", ui::MODULES),
-    Family::new("voice", voice::MODULES),
+    clock::MODULES,
+    display::MODULES,
+    distort::MODULES,
+    dynamics::MODULES,
+    env::MODULES,
+    eq::MODULES,
+    filter::MODULES,
+    fx::MODULES,
+    gate::MODULES,
+    io::MODULES,
+    level::MODULES,
+    lfo::MODULES,
+    logic::MODULES,
+    math::MODULES,
+    midi::MODULES,
+    mix::MODULES,
+    note::MODULES,
+    osc::MODULES,
+    phase::MODULES,
+    phys::MODULES,
+    pitch::MODULES,
+    rand::MODULES,
+    route::MODULES,
+    structure::MODULES,
+    time::MODULES,
+    transport::MODULES,
+    ui::MODULES,
+    voice::MODULES,
     // keep-sorted end
 ];
 
-/// A family of built-in modules: a module of this crate and the modules it
-/// defines.
-pub struct Family {
-    /// The family's name, the name of its Rust module.
-    pub name: &'static str,
-    /// The family's modules, in the order the registry lists them.
-    pub modules: &'static [&'static ModuleDescriptor],
-}
-
-impl Family {
-    /// The family `name` with its `modules`.
-    const fn new(name: &'static str, modules: &'static [&'static ModuleDescriptor]) -> Self {
-        Self { name, modules }
-    }
-}
-
-/// The number of modules in all of `families`.
-const fn count(families: &[Family]) -> usize {
+/// The number of modules in all of `sets`.
+const fn count(sets: &[&[&ModuleDescriptor]]) -> usize {
     let (mut n, mut i) = (0, 0);
-    while i < families.len() {
-        n += families[i].modules.len();
+    while i < sets.len() {
+        n += sets[i].len();
         i += 1;
     }
     n
 }
 
-/// The modules of all of `families`, one family after another. `N` is their
+/// The modules of all of `sets`, one set after another. `N` is their
 /// [`count`].
-const fn join<const N: usize>(families: &[Family]) -> [&'static ModuleDescriptor; N] {
+const fn join<const N: usize>(sets: &[&[&'static ModuleDescriptor]]) -> [&'static ModuleDescriptor; N] {
     let mut out = [&structure::INPUT; N];
     let (mut n, mut i) = (0, 0);
-    while i < families.len() {
+    while i < sets.len() {
         let mut j = 0;
-        while j < families[i].modules.len() {
-            out[n] = families[i].modules[j];
+        while j < sets[i].len() {
+            out[n] = sets[i][j];
             n += 1;
             j += 1;
         }
@@ -130,9 +115,9 @@ const fn join<const N: usize>(families: &[Family]) -> [&'static ModuleDescriptor
 }
 
 /// [`ALL`] as an array.
-static JOINED: [&ModuleDescriptor; count(FAMILIES)] = join(FAMILIES);
+static JOINED: [&ModuleDescriptor; count(MODULE_SETS)] = join(MODULE_SETS);
 
-/// Every built-in module, family by family ([`FAMILIES`]).
+/// Every built-in module, set by set ([`MODULE_SETS`]).
 pub static ALL: &[&ModuleDescriptor] = &JOINED;
 
 // Every built-in port and parameter has a label and a description, or this

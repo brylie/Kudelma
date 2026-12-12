@@ -1,4 +1,4 @@
-//! Reference renders of the mix family's modules.
+//! Reference renders of the mix set's modules.
 
 use super::*;
 

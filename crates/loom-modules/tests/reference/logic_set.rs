@@ -1,4 +1,4 @@
-//! Reference renders of the logic family's modules.
+//! Reference renders of the logic set's modules.
 
 use super::*;
 

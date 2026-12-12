@@ -12,9 +12,3 @@ crates/loom-app/gallery/*.txt text eol=lf
 # FLAC files that tests read byte for byte. Never text, so git changes no line
 # ends in them, on any OS.
 *.flac binary
-
-# Lists of one item per line where order does not matter and both sides of
-# a merge are always kept (CONTRIBUTING.md, Lists Git can merge). Two pull
-# requests that each allow a word then merge without a conflict. Never for
-# code.
-_typos.toml merge=union

@@ -1,7 +1,7 @@
-//! The module lists that the scene checks in `scene/tests.rs` read,
-//! joined from one part per module family in `lists/`. A new module adds its entries to its own
-//! family's file, and its family to a list's parts here if the family has
-//! none yet (CONTRIBUTING.md, Lists Git can merge).
+//! The module lists that the scene checks in `scene/tests.rs` and
+//! `scene/tests/` read, joined from one part per module set in `lists/`. A new
+//! module adds its entries to its own set's file, and its set to a list's parts
+//! here if the set has none yet (CONTRIBUTING.md, Lists Git can merge).
 
 use loom_test::lists::{count, join};
 
@@ -20,7 +20,7 @@ mod voice;
 /// a whole number, so its value fits.
 pub(super) const VALUES_CUT: &[(&str, &str)] = &join::<_, { count(VALUES_CUT_PARTS) }>(VALUES_CUT_PARTS);
 
-/// The families' parts of [`VALUES_CUT`], one line each.
+/// The sets' parts of [`VALUES_CUT`], one line each.
 const VALUES_CUT_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     clock::VALUES_CUT,
@@ -34,7 +34,7 @@ const VALUES_CUT_PARTS: &[&[(&str, &str)]] = &[
 /// and row.
 pub(super) const ROWS_OFF_CENTRE: &[(&str, u8)] = &join::<_, { count(ROWS_OFF_CENTRE_PARTS) }>(ROWS_OFF_CENTRE_PARTS);
 
-/// The families' parts of [`ROWS_OFF_CENTRE`], one line each.
+/// The sets' parts of [`ROWS_OFF_CENTRE`], one line each.
 const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     // keep-sorted start
     env::ROWS_OFF_CENTRE,

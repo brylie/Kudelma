@@ -1,6 +1,6 @@
-//! The gate family's entries in the lists of `tests.rs`.
+//! The gate set's entries in the lists of `tests.rs`.
 
-/// The gate family's part of [`super::NON_KNOB`].
+/// The gate set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.gate.euclidean", "source"),
     ("loom.gate.shaper", "length_mode"),
@@ -10,5 +10,5 @@ pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.gate.repeater", "time_mode"),
 ];
 
-/// The gate family's part of [`super::TIMES_FROM_0`].
+/// The gate set's part of [`super::TIMES_FROM_0`].
 pub(super) const TIMES_FROM_0: &[(&str, &str)] = &[("loom.gate.shaper", "delay")];

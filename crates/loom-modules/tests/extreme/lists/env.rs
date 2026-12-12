@@ -1,8 +1,8 @@
-//! The env family's entries in the lists of `extreme.rs`.
+//! The env set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The env family's part of [`super::EXCEPTIONS`].
+/// The env set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("loom.mod.envelope-follower", "in", FOLLOWER_RELEASE),
     ("loom.mod.function-generator", "in", FUNCTION_SLEW),
@@ -13,7 +13,7 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// The env family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The env set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: "loom.mod.envelope-follower",

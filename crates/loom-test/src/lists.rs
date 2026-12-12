@@ -1,5 +1,5 @@
-//! Lists of test exceptions joined from one part per module family, so a new
-//! module adds its entries in its own family's file (CONTRIBUTING.md, Lists
+//! Lists of test exceptions joined from one part per module set, so a new
+//! module adds its entries in its own set's file (CONTRIBUTING.md, Lists
 //! Git can merge).
 //!
 //! ```

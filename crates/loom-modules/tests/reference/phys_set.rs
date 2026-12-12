@@ -1,4 +1,4 @@
-//! Reference renders of the phys family's modules.
+//! Reference renders of the phys set's modules.
 
 use super::*;
 

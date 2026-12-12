@@ -1,8 +1,8 @@
-//! The logic family's entries in the lists of `extreme.rs`.
+//! The logic set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The logic family's part of [`super::EXCEPTIONS`].
+/// The logic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     (
         "loom.logic.memory",
@@ -36,7 +36,7 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// The logic family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The logic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: "loom.logic.memory",

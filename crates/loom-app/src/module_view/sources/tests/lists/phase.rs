@@ -1,6 +1,6 @@
-//! The phase family's entries in the lists of `sources/tests.rs`.
+//! The phase set's entries in the lists of `sources/tests.rs`.
 
-/// The phase family's part of [`super::QUIET`].
+/// The phase set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(&str, &str, &str)] = &[
     (
         "loom.phase.span",

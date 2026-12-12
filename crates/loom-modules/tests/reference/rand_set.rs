@@ -1,4 +1,4 @@
-//! Reference renders of the rand family's modules.
+//! Reference renders of the rand set's modules.
 
 use super::*;
 

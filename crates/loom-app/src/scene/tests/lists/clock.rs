@@ -1,4 +1,4 @@
-//! The clock family's entries in the lists of `scene/tests.rs`.
+//! The clock set's entries in the lists of `scene/tests/`.
 
-/// The clock family's part of [`super::VALUES_CUT`].
+/// The clock set's part of [`super::VALUES_CUT`].
 pub(super) const VALUES_CUT: &[(&str, &str)] = &[("loom.clock.clock", "note")];

@@ -1,6 +1,6 @@
-//! The logic family's entries in the lists of `sources/tests.rs`.
+//! The logic set's entries in the lists of `sources/tests.rs`.
 
-/// The logic family's part of [`super::QUIET`].
+/// The logic set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(&str, &str, &str)] = &[
     ("loom.gate.step-select", "gate5", "the cycle has four steps"),
     ("loom.gate.step-select", "gate6", "the cycle has four steps"),

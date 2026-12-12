@@ -1,7 +1,7 @@
-//! The module lists that the extreme-value checks in `extreme.rs` read,
-//! joined from one part per module family in `lists/`. A new module adds its entries to its own
-//! family's file, and its family to a list's parts here if the family has
-//! none yet (CONTRIBUTING.md, Lists Git can merge).
+//! The module lists that the extreme-value checks in `extreme.rs` read, joined
+//! from one part per module set in `lists/`. A new module adds its entries to
+//! its own set's file, and its set to a list's parts here if the set has none
+//! yet (CONTRIBUTING.md, Lists Git can merge).
 
 use super::*;
 use loom_test::lists::{count, join};
@@ -25,10 +25,10 @@ mod rand;
 mod time;
 mod voice;
 
-/// The entries of [`EXCEPTIONS`]'s families.
+/// The entries of [`EXCEPTIONS`]'s sets.
 pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &join::<_, { count(EXCEPTIONS_PARTS) }>(EXCEPTIONS_PARTS);
 
-/// The families' parts of [`EXCEPTIONS`], one line each.
+/// The sets' parts of [`EXCEPTIONS`], one line each.
 const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
     // keep-sorted start
     clock::EXCEPTIONS,
@@ -63,7 +63,7 @@ const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
 pub(super) const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] =
     &join::<_, { count(NOTE_SOURCES_HOLD_PARTS) }>(NOTE_SOURCES_HOLD_PARTS);
 
-/// The families' parts of [`NOTE_SOURCES_HOLD`], one line each.
+/// The sets' parts of [`NOTE_SOURCES_HOLD`], one line each.
 const NOTE_SOURCES_HOLD_PARTS: &[&[(&str, Option<bool>)]] = &[
     // keep-sorted start
     note::NOTE_SOURCES_HOLD,
@@ -77,7 +77,7 @@ const NOTE_SOURCES_HOLD_PARTS: &[&[(&str, Option<bool>)]] = &[
 /// the huge value go on past the next edge (a second at the defaults).
 pub(super) const FINITE_INPUTS: &[(&str, &str, &str)] = &join::<_, { count(FINITE_INPUTS_PARTS) }>(FINITE_INPUTS_PARTS);
 
-/// The families' parts of [`FINITE_INPUTS`], one line each.
+/// The sets' parts of [`FINITE_INPUTS`], one line each.
 const FINITE_INPUTS_PARTS: &[&[(&str, &str, &str)]] = &[
     // keep-sorted start
     note::FINITE_INPUTS,
@@ -92,7 +92,7 @@ const FINITE_INPUTS_PARTS: &[&[(&str, &str, &str)]] = &[
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] =
     &join::<_, { count(ALL_INPUT_EXCEPTIONS_PARTS) }>(ALL_INPUT_EXCEPTIONS_PARTS);
 
-/// The families' parts of [`ALL_INPUT_EXCEPTIONS`], one line each.
+/// The sets' parts of [`ALL_INPUT_EXCEPTIONS`], one line each.
 const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     // keep-sorted start
     distort::ALL_INPUT_EXCEPTIONS,
@@ -125,7 +125,7 @@ pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] =
 /// One entry of [`HOLDS_UNTIL_NEXT_TRIGGER`].
 type HoldsUntilNextTriggerEntry = (&'static str, Option<(&'static str, f32)>);
 
-/// The families' parts of [`HOLDS_UNTIL_NEXT_TRIGGER`], one line each.
+/// The sets' parts of [`HOLDS_UNTIL_NEXT_TRIGGER`], one line each.
 const HOLDS_UNTIL_NEXT_TRIGGER_PARTS: &[&[HoldsUntilNextTriggerEntry]] = &[
     // keep-sorted start
     pitch::HOLDS_UNTIL_NEXT_TRIGGER,

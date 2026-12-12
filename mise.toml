@@ -264,7 +264,7 @@ description = "Regenerate the module help pages in docs/modules from the descrip
 run = "cargo run -p loom-cli -- modules --markdown docs/modules"
 
 [tasks.all-modules-patch]
-description = "Write examples/dev/all-modules.ron from the registry: every built-in module, one row per family"
+description = "Write examples/dev/all-modules.ron from the registry: every built-in module, one row per set"
 # A test (`all_modules_patch_is_current` in loom-app) fails while it is out
 # of date. A merge conflict in it is fixed by running this, not by hand.
 run = "cargo test -p loom-app all_modules_patch_is_current"

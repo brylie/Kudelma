@@ -1,8 +1,12 @@
 use super::{count, join};
 
+/// A part with two entries.
 const A: &[u8] = &[1, 2];
+/// A part with none, as a module set with no entries in a list has.
 const EMPTY: &[u8] = &[];
+/// A part with one entry.
 const B: &[u8] = &[3];
+/// The parts to join, with an empty part first and between the others.
 const PARTS: &[&[u8]] = &[EMPTY, A, EMPTY, B];
 
 /// `count` adds up every part, empty ones included.

@@ -1,14 +1,14 @@
-//! The filter family's entries in the lists of `extreme.rs`.
+//! The filter set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
 
-/// The filter family's part of [`super::EXCEPTIONS`].
+/// The filter set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("loom.filter.comb", "in", COMB_RINGS),
     ("loom.filter.hilbert", "in", HILBERT_RINGS),
 ];
 
-/// The filter family's part of [`super::ALL_INPUT_EXCEPTIONS`].
+/// The filter set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: "loom.filter.comb",

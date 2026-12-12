@@ -1,6 +1,6 @@
-//! The note family's entries in the lists of `sources/tests.rs`.
+//! The note set's entries in the lists of `sources/tests.rs`.
 
-/// The note family's part of [`super::QUIET`].
+/// The note set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(&str, &str, &str)] = &[
     (
         "loom.mod.note-values",
@@ -47,7 +47,7 @@ pub(super) const QUIET: &[(&str, &str, &str)] = &[
     ("loom.note.arpeggiator", "timbre", "the Arpeggiator sends no timbre"),
 ];
 
-/// The note family's part of [`super::STEADY`].
+/// The note set's part of [`super::STEADY`].
 pub(super) const STEADY: &[(&str, &str, &str)] = &[
     (
         "loom.note.chord",

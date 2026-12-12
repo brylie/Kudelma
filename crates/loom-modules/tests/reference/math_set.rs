@@ -1,4 +1,4 @@
-//! Reference renders of the math family's modules.
+//! Reference renders of the math set's modules.
 
 use super::*;
 

@@ -1,7 +1,7 @@
-//! The module lists that the normal-input checks in `normals.rs` read,
-//! joined from one part per module family in `lists/`. A new module adds its entries to its own
-//! family's file, and its family to a list's parts here if the family has
-//! none yet (CONTRIBUTING.md, Lists Git can merge).
+//! The module lists that the normal-input checks in `normals.rs` read, joined
+//! from one part per module set in `lists/`. A new module adds its entries to
+//! its own set's file, and its set to a list's parts here if the set has none
+//! yet (CONTRIBUTING.md, Lists Git can merge).
 
 use loom_test::lists::{count, join};
 
@@ -17,7 +17,12 @@ mod rand;
 /// reaches them (ADR-0043, decision 3): `(module id, input name, why)`.
 pub(super) const SWITCHED: &[(&str, &str, &str)] = &join::<_, { count(SWITCHED_PARTS) }>(SWITCHED_PARTS);
 
-/// The families' parts of [`SWITCHED`], one line each.
+/// The sets' parts of [`SWITCHED`], one line each.
+///
+/// A `phase` input listed here picks its source by mode only while it is
+/// unplugged; a cable always drives the module (ADR-0066). Its default is
+/// the bar phase, which the check in `normals.rs` does not test, so it is
+/// listed for the record and for `every_mode_source_input_is_switched`.
 const SWITCHED_PARTS: &[&[(&str, &str, &str)]] = &[
     // keep-sorted start
     clock::SWITCHED,

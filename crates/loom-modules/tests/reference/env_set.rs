@@ -1,4 +1,4 @@
-//! Reference renders of the env family's modules.
+//! Reference renders of the env set's modules.
 
 use super::*;
 

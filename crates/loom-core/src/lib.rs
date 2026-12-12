@@ -53,6 +53,7 @@ pub use loom_dsp::wavetable::builtin::Builtin;
 pub use loom_midi::ClockMessage;
 mod width;
 
+// keep-sorted start
 pub use compile::CompileReport;
 pub use compile::FeedbackLoop;
 pub use controller::Controller;
@@ -256,3 +257,4 @@ pub use transport::TransportRequest;
 pub use transport::TransportSettings;
 pub use transport::clamp_tempo;
 pub use width::Width;
+// keep-sorted end

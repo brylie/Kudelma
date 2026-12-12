@@ -1,4 +1,4 @@
-//! Reference renders of the pitch family's modules.
+//! Reference renders of the pitch set's modules.
 
 use super::*;
 

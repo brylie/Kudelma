@@ -1,6 +1,6 @@
-//! The note family's entries in the lists of `tests.rs`.
+//! The note set's entries in the lists of `tests.rs`.
 
-/// The note family's part of [`super::INSPECTOR_ONLY`].
+/// The note set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &[
     // Chord's scale setting and root are in the inspector (p2-modules.md,
     // Chord, Panel).
@@ -10,7 +10,7 @@ pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &[
     ("loom.note.repeat", "scale"),
 ];
 
-/// The note family's part of [`super::NON_KNOB`].
+/// The note set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.note.chord", "read"),
     // Chord's step reader, shared, so it keeps Chord's key.
@@ -29,10 +29,10 @@ pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.note.repeat", "mode"),
 ];
 
-/// The note family's part of [`super::TIMES_FROM_0`].
+/// The note set's part of [`super::TIMES_FROM_0`].
 pub(super) const TIMES_FROM_0: &[(&str, &str)] = &[("loom.note.strum", "time"), ("loom.note.variation", "delay")];
 
-/// The note family's part of [`super::KEYS_NOT_FROM_LABELS`].
+/// The note set's part of [`super::KEYS_NOT_FROM_LABELS`].
 pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] = &[
     // Left as they are by the audit's ruling (ADR-0076, Q9).
     ("loom.note.chord", "read"),

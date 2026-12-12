@@ -1,6 +1,6 @@
 // Every built-in module on a grid, with no cables, to check panel layouts
 // side by side (panels.md, Panel layout). Written by `mise run
-// all-modules-patch` from the registry, one row per module family: do not
+// all-modules-patch` from the registry, one row per module set: do not
 // edit it by hand. Render it with:
 //   cargo run --release -p loom-app -- examples/dev/all-modules.ron --screenshot /tmp/all.png
 Patch(

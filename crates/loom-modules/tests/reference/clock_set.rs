@@ -1,4 +1,4 @@
-//! Reference renders of the clock family's modules.
+//! Reference renders of the clock set's modules.
 
 use super::*;
 

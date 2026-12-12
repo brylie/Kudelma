@@ -1,4 +1,4 @@
-//! Reference renders of the dynamics family's modules.
+//! Reference renders of the dynamics set's modules.
 
 use super::*;
 

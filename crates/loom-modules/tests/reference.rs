@@ -13,31 +13,31 @@ use loom_modules::{
 };
 use loom_test::{Harness, Signal, reference};
 
-mod clock_family;
-mod display_family;
-mod dynamics_family;
-mod env_family;
-mod eq_family;
-mod filter_family;
-mod gate_family;
-mod io_family;
-mod level_family;
-mod lfo_family;
-mod logic_family;
-mod math_family;
-mod midi_family;
-mod mix_family;
-mod note_family;
-mod osc_family;
-mod phase_family;
-mod phys_family;
-mod pitch_family;
-mod rand_family;
-mod structure_family;
-mod time_family;
-mod transport_family;
-mod ui_family;
-mod voice_family;
+mod clock_set;
+mod display_set;
+mod dynamics_set;
+mod env_set;
+mod eq_set;
+mod filter_set;
+mod gate_set;
+mod io_set;
+mod level_set;
+mod lfo_set;
+mod logic_set;
+mod math_set;
+mod midi_set;
+mod mix_set;
+mod note_set;
+mod osc_set;
+mod phase_set;
+mod phys_set;
+mod pitch_set;
+mod rand_set;
+mod structure_set;
+mod time_set;
+mod transport_set;
+mod ui_set;
+mod voice_set;
 
 /// A 120 Hz square wave at 0.5, the filters' shared test input.
 fn square_120(frame: usize) -> f32 {

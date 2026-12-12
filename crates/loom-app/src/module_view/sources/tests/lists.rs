@@ -1,7 +1,7 @@
-//! The module lists that the module view source checks in `sources/tests.rs` read,
-//! joined from one part per module family in `lists/`. A new module adds its entries to its own
-//! family's file, and its family to a list's parts here if the family has
-//! none yet (CONTRIBUTING.md, Lists Git can merge).
+//! The module lists that the module view source checks in `sources/tests.rs`
+//! read, joined from one part per module set in `lists/`. A new module adds its
+//! entries to its own set's file, and its set to a list's parts here if the set
+//! has none yet (CONTRIBUTING.md, Lists Git can merge).
 
 use loom_test::lists::{count, join};
 
@@ -23,7 +23,7 @@ mod voice;
 /// The outputs that stay at 0 for the whole run, each with its reason.
 pub(super) const QUIET: &[(&str, &str, &str)] = &join::<_, { count(QUIET_PARTS) }>(QUIET_PARTS);
 
-/// The families' parts of [`QUIET`], one line each.
+/// The sets' parts of [`QUIET`], one line each.
 const QUIET_PARTS: &[&[(&str, &str, &str)]] = &[
     // keep-sorted start
     env::QUIET,
@@ -42,7 +42,7 @@ const QUIET_PARTS: &[&[(&str, &str, &str)]] = &[
 /// The outputs that hold one value for the whole run, each with its reason.
 pub(super) const STEADY: &[(&str, &str, &str)] = &join::<_, { count(STEADY_PARTS) }>(STEADY_PARTS);
 
-/// The families' parts of [`STEADY`], one line each.
+/// The sets' parts of [`STEADY`], one line each.
 const STEADY_PARTS: &[&[(&str, &str, &str)]] = &[
     // keep-sorted start
     clock::STEADY,

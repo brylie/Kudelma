@@ -1,4 +1,4 @@
-//! Reference renders of the voice family's modules.
+//! Reference renders of the voice set's modules.
 
 use super::*;
 

@@ -1,6 +1,6 @@
-//! The distort family's entries in the lists of `tests.rs`.
+//! The distort set's entries in the lists of `tests.rs`.
 
-/// The distort family's part of [`super::NON_KNOB`].
+/// The distort set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.distort.shaper", "curve"),
     ("loom.distort.shaper", "match"),

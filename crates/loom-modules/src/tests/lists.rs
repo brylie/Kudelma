@@ -1,7 +1,7 @@
-//! The module lists that the checks in `tests.rs` read,
-//! joined from one part per module family in `lists/`. A new module adds its entries to its own
-//! family's file, and its family to a list's parts here if the family has
-//! none yet (CONTRIBUTING.md, Lists Git can merge).
+//! The module lists that the checks in `tests.rs` and `tests/` read, joined
+//! from one part per module set in `lists/`. A new module adds its entries to
+//! its own set's file, and its set to a list's parts here if the set has none
+//! yet (CONTRIBUTING.md, Lists Git can merge).
 
 use loom_test::lists::{count, join};
 
@@ -33,10 +33,10 @@ mod transport;
 mod ui;
 mod voice;
 
-/// The entries of [`INSPECTOR_ONLY`]'s families.
+/// The entries of [`INSPECTOR_ONLY`]'s sets.
 pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &join::<_, { count(INSPECTOR_ONLY_PARTS) }>(INSPECTOR_ONLY_PARTS);
 
-/// The families' parts of [`INSPECTOR_ONLY`], one line each.
+/// The sets' parts of [`INSPECTOR_ONLY`], one line each.
 const INSPECTOR_ONLY_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     display::INSPECTOR_ONLY,
@@ -54,10 +54,10 @@ const INSPECTOR_ONLY_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted end
 ];
 
-/// The entries of [`NON_KNOB`]'s families.
+/// The entries of [`NON_KNOB`]'s sets.
 pub(super) const NON_KNOB: &[(&str, &str)] = &join::<_, { count(NON_KNOB_PARTS) }>(NON_KNOB_PARTS);
 
-/// The families' parts of [`NON_KNOB`], one line each.
+/// The sets' parts of [`NON_KNOB`], one line each.
 const NON_KNOB_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     clock::NON_KNOB,
@@ -91,7 +91,7 @@ const NON_KNOB_PARTS: &[&[(&str, &str)]] = &[
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
 pub(super) const TIMES_FROM_0: &[(&str, &str)] = &join::<_, { count(TIMES_FROM_0_PARTS) }>(TIMES_FROM_0_PARTS);
 
-/// The families' parts of [`TIMES_FROM_0`], one line each.
+/// The sets' parts of [`TIMES_FROM_0`], one line each.
 const TIMES_FROM_0_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     clock::TIMES_FROM_0,
@@ -104,10 +104,10 @@ const TIMES_FROM_0_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted end
 ];
 
-/// The entries of [`TRIMS_IN_DB`]'s families.
+/// The entries of [`TRIMS_IN_DB`]'s sets.
 pub(super) const TRIMS_IN_DB: &[(&str, &str)] = &join::<_, { count(TRIMS_IN_DB_PARTS) }>(TRIMS_IN_DB_PARTS);
 
-/// The families' parts of [`TRIMS_IN_DB`], one line each.
+/// The sets' parts of [`TRIMS_IN_DB`], one line each.
 const TRIMS_IN_DB_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     env::TRIMS_IN_DB,
@@ -116,10 +116,10 @@ const TRIMS_IN_DB_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted end
 ];
 
-/// The entries of [`MULTIPLES`]'s families.
+/// The entries of [`MULTIPLES`]'s sets.
 pub(super) const MULTIPLES: &[(&str, &str)] = &join::<_, { count(MULTIPLES_PARTS) }>(MULTIPLES_PARTS);
 
-/// The families' parts of [`MULTIPLES`], one line each.
+/// The sets' parts of [`MULTIPLES`], one line each.
 const MULTIPLES_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     dynamics::MULTIPLES,
@@ -128,10 +128,10 @@ const MULTIPLES_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted end
 ];
 
-/// The entries of [`SWITCHES`]'s families.
+/// The entries of [`SWITCHES`]'s sets.
 pub(super) const SWITCHES: &[(&str, &str)] = &join::<_, { count(SWITCHES_PARTS) }>(SWITCHES_PARTS);
 
-/// The families' parts of [`SWITCHES`], one line each.
+/// The sets' parts of [`SWITCHES`], one line each.
 const SWITCHES_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     display::SWITCHES,
@@ -148,7 +148,7 @@ const SWITCHES_PARTS: &[&[(&str, &str)]] = &[
 pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] =
     &join::<_, { count(KEYS_NOT_FROM_LABELS_PARTS) }>(KEYS_NOT_FROM_LABELS_PARTS);
 
-/// The families' parts of [`KEYS_NOT_FROM_LABELS`], one line each.
+/// The sets' parts of [`KEYS_NOT_FROM_LABELS`], one line each.
 const KEYS_NOT_FROM_LABELS_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     clock::KEYS_NOT_FROM_LABELS,
@@ -166,7 +166,7 @@ const KEYS_NOT_FROM_LABELS_PARTS: &[&[(&str, &str)]] = &[
 /// (ADR-0076, rule 2).
 pub(super) const NUMBERS_OF_DB: &[(&str, &str)] = &join::<_, { count(NUMBERS_OF_DB_PARTS) }>(NUMBERS_OF_DB_PARTS);
 
-/// The families' parts of [`NUMBERS_OF_DB`], one line each.
+/// The sets' parts of [`NUMBERS_OF_DB`], one line each.
 const NUMBERS_OF_DB_PARTS: &[&[(&str, &str)]] = &[
     // keep-sorted start
     eq::NUMBERS_OF_DB,
