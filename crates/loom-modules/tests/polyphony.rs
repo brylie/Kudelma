@@ -1609,61 +1609,6 @@ fn padded_dynamics_sidechains_use_the_voices_own_signal() {
     );
 }
 
-/// A padded Chance lane follows its predecessor, including cascaded missing lanes.
-#[test]
-fn padded_chance_lanes_follow_the_lane_above() {
-    let mut registry = Registry::new();
-    register_all(&mut registry).unwrap();
-    test_modules::register(&mut registry).unwrap();
-    let mut parts = create_engine(
-        Arc::new(registry),
-        EngineConfig {
-            output_safety: OutputSafety::Off,
-            ..EngineConfig::default()
-        },
-    );
-    let c = &mut parts.controller;
-    let eight = c.add_module(&test_modules::VOICES).unwrap();
-    let four = c.add_module(&test_modules::VOICES).unwrap();
-    let chance = c.add_module(&rand::CHANCE).unwrap();
-    let split = c.add_module(&voice::SPLIT).unwrap();
-    let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.set(eight, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
-    c.set(eight, param!(test_modules::VOICES, "value"), 0.7).unwrap();
-    c.set(four, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
-    c.set(four, param!(test_modules::VOICES, "value"), 0.8).unwrap();
-    c.set(chance, param!(rand::CHANCE, "chance2"), 1.0).unwrap();
-    c.set(chance, param!(rand::CHANCE, "chance3"), 1.0).unwrap();
-    c.connect_ports(
-        eight,
-        output!(test_modules::VOICES, "out"),
-        chance,
-        input!(rand::CHANCE, "trigger1"),
-    )
-    .unwrap();
-    c.connect_ports(
-        four,
-        output!(test_modules::VOICES, "out"),
-        chance,
-        input!(rand::CHANCE, "trigger2"),
-    )
-    .unwrap();
-    c.connect_ports(chance, output!(rand::CHANCE, "a2"), split, input!(voice::SPLIT, "in"))
-        .unwrap();
-    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
-        .unwrap();
-    c.commit().unwrap();
-    assert_eq!(render(&mut parts), [0.8; 512]);
-    parts.controller.set(split, param!(voice::SPLIT, "first"), 5.0).unwrap();
-    assert_eq!(render(&mut parts), [0.7f32 + 4.0 * 0.01; 512]);
-    parts
-        .controller
-        .connect_ports(chance, output!(rand::CHANCE, "a3"), split, input!(voice::SPLIT, "in"))
-        .unwrap();
-    parts.controller.commit().unwrap();
-    assert_eq!(render(&mut parts), [0.7f32 + 4.0 * 0.01; 512]);
-}
-
 /// A voice past the end of a narrower bundle on an input whose default is
 /// a normal of 1 reads that 1: four level voices into an eight-voice
 /// Amplifier leave voices 5 to 8 at unity (polyphony rule 6).

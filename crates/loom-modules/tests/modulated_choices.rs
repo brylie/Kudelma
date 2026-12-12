@@ -470,6 +470,59 @@ fn memory_follows_a_modulated_mode() {
     assert_eq!(render(&mut parts, 16)[8], 1.0);
 }
 
+/// Chance in Follow, with chance 1 and a full-depth assignment of 1 on Mode,
+/// latches: after a one-frame trigger, A stays high (Latch) instead of
+/// falling with the input (Follow).
+#[test]
+fn chance_follows_a_modulated_mode() {
+    let mut parts = engine();
+    let amount = source(&mut parts.controller, 1.0);
+    let chance = module(
+        &mut parts.controller,
+        &rand::CHANCE,
+        param!(rand::CHANCE, "chance"),
+        1.0,
+    );
+    let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
+    let clock = parts.controller.add_module(&phase::PHASE_TRIGGER).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            ramp,
+            output!(phase::PHASE, "phase"),
+            clock,
+            input!(phase::PHASE_TRIGGER, "phase"),
+        )
+        .unwrap();
+    parts
+        .controller
+        .connect_ports(
+            clock,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            chance,
+            input!(rand::CHANCE, "trigger"),
+        )
+        .unwrap();
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            chance,
+            param!(rand::CHANCE, "mode"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, chance, output!(rand::CHANCE, "a"));
+    parts.controller.commit().unwrap();
+    let out = render(&mut parts, 48_000);
+    let first = out.iter().position(|&v| v > 0.5).expect("a trigger");
+    assert!(
+        out[first..first + 100].iter().all(|&v| v == 1.0),
+        "A holds after the trigger"
+    );
+}
+
 /// Sample and Hold takes the ramp's first value and holds it (about 0) in
 /// Sample mode. Modulated to Track, it follows the ramp while the trigger is
 /// high, so after 100 frames of a 261 Hz phase it is above 0.3.
@@ -619,11 +672,7 @@ fn a_modulated_seed_picks_another_repeatable_sequence() {
             param!(RANDOM, "seed"),
             output!(RANDOM, "out"),
         ),
-        (
-            input!(CHANCE, "trigger1"),
-            param!(CHANCE, "seed"),
-            output!(CHANCE, "a1"),
-        ),
+        (input!(CHANCE, "trigger"), param!(CHANCE, "seed"), output!(CHANCE, "a")),
     ] {
         let kind = trigger.descriptor();
         let base = seeded_on_a_clock(trigger, seed, output, false);

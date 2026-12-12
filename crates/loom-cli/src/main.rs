@@ -92,8 +92,9 @@ enum Command {
         #[arg(long, default_value_t = OutputSafety::Off)]
         output_safety: OutputSafety,
     },
-    /// Measure a WAV file: peak, clipping, largest step, DC, and RMS, with
-    /// optional checks for scripts (docs/design/audio-qa.md).
+    /// Measure a WAV file: peak, clipping, largest step, DC, RMS, and the
+    /// longest quiet stretch, with optional checks for scripts
+    /// (docs/design/audio-qa.md).
     ///
     /// Exit status: 0 when every check given passes, 1 when one fails, and 2
     /// when the run could not measure: the file cannot be read, an option is

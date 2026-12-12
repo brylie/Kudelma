@@ -168,7 +168,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "loop",
             label: "Loop",
-            description: "Starts a new rise whenever nothing runs, so the level cycles between the input and 1.",
+            description: "Starts a new rise whenever nothing runs, so the level cycles between the input and 1. An assignment on Rise and Fall makes each cycle a different length.",
             min: 0.0,
             max: 1.0,
             default: 0.0,

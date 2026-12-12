@@ -4,7 +4,7 @@ use crate::math::{DEFAULT_RANGE, WIDE_RANGES};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
@@ -83,8 +83,8 @@ const fn key_of(id: &str) -> u32 {
 /// Random's streams: one lane per output.
 pub(crate) const RANDOM_STREAMS: Streams = Streams::of(&RANDOM, 2);
 
-/// Chance's streams: one lane per trigger.
-pub(crate) const CHANCE_STREAMS: Streams = Streams::of(&CHANCE, CHANCE_LANES as u32);
+/// Chance's stream: one lane.
+pub(crate) const CHANCE_STREAMS: Streams = Streams::of(&CHANCE, 1);
 
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
@@ -477,8 +477,13 @@ impl Module for Random {
     }
 }
 
-/// One trigger input of Chance.
-const fn chance_trigger(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+/// One gate port of Chance.
+const fn chance_gate(
+    name: &'static str,
+    label: &'static str,
+    description: &'static str,
+    channels: Channels,
+) -> PortSpec {
     PortSpec {
         name,
         label,
@@ -486,127 +491,84 @@ const fn chance_trigger(name: &'static str, label: &'static str, description: &'
         description,
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
-        channels: Channels::Downmix,
-    }
-}
-
-/// One output of Chance.
-const fn chance_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
-    PortSpec {
-        name,
-        label,
-        signal: SignalType::Gate,
-        description,
-        default: PortDefault::Value(0.0),
-        range: loom_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }
-}
-
-/// One lane's chance parameter.
-const fn chance_param(name: &'static str, label: &'static str, description: &'static str) -> ParamSpec {
-    ParamSpec {
-        name,
-        label,
-        description,
-        min: 0.0,
-        max: 1.0,
-        default: 0.5,
-        unit: "",
-        options: ParamOptions::DEFAULT,
+        channels,
     }
 }
 
 /// `loom.gate.chance` (MT-RAND-03): sends each trigger or gate to A or B by
-/// chance, in four lanes.
+/// chance. More lanes are more Chance modules.
 pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.gate.chance",
     version: 1,
     name: "Chance",
     category: "Gate",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Four lanes that pass each trigger or gate to output A with a set chance, and to output B otherwise.",
+    description: "Passes each trigger or gate to output A with a set chance, and to output B otherwise.",
     inputs: &[
-        chance_trigger(
-            "trigger1",
-            "Trigger 1",
-            "Lane 1's trigger or gate. Each rising edge makes a new choice.",
+        chance_gate(
+            "trigger",
+            "Trigger",
+            "A trigger or gate. Each rising edge makes a new choice.",
+            Channels::Downmix,
         ),
-        chance_trigger(
-            "trigger2",
-            "Trigger 2",
-            "Lane 2's trigger or gate. With no cable, it follows the lane above.",
-        ),
-        chance_trigger(
-            "trigger3",
-            "Trigger 3",
-            "Lane 3's trigger or gate. With no cable, it follows the lane above.",
-        ),
-        chance_trigger(
-            "trigger4",
-            "Trigger 4",
-            "Lane 4's trigger or gate. With no cable, it follows the lane above.",
-        ),
-        chance_trigger(
+        chance_gate(
             "reset",
             "Reset",
-            "A rising edge restarts every lane's choices from the seed.",
+            "A rising edge restarts the choices from the seed.",
+            Channels::Downmix,
         ),
     ],
     outputs: &[
-        chance_output("a1", "A 1", "Carries lane 1's input when the choice was A."),
-        chance_output("a2", "A 2", "Carries lane 2's input when the choice was A."),
-        chance_output("a3", "A 3", "Carries lane 3's input when the choice was A."),
-        chance_output("a4", "A 4", "Carries lane 4's input when the choice was A."),
-        chance_output("b1", "B 1", "Carries lane 1's input when the choice was B."),
-        chance_output("b2", "B 2", "Carries lane 2's input when the choice was B."),
-        chance_output("b3", "B 3", "Carries lane 3's input when the choice was B."),
-        chance_output("b4", "B 4", "Carries lane 4's input when the choice was B."),
+        chance_gate(
+            "a",
+            "A",
+            "Carries the input when the choice was A, or stays high in Latch.",
+            Channels::PerChannel,
+        ),
+        chance_gate(
+            "b",
+            "B",
+            "Carries the input when the choice was B, or stays high in Latch.",
+            Channels::PerChannel,
+        ),
     ],
     params: &[
-        chance_param(
-            "chance1",
-            "Chance 1",
-            "How likely lane 1 is to pick A. At 0 it never does; at 1 it always does.",
-        ),
-        chance_param(
-            "chance2",
-            "Chance 2",
-            "How likely lane 2 is to pick A. At 0 it never does; at 1 it always does.",
-        ),
-        chance_param(
-            "chance3",
-            "Chance 3",
-            "How likely lane 3 is to pick A. At 0 it never does; at 1 it always does.",
-        ),
-        chance_param(
-            "chance4",
-            "Chance 4",
-            "How likely lane 4 is to pick A. At 0 it never does; at 1 it always does.",
-        ),
+        ParamSpec {
+            name: "chance",
+            label: "Chance",
+            description: "How likely each choice is to be A. At 0 it never is; at 1 it always is.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.5,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        },
+        ParamSpec {
+            name: "mode",
+            label: "Mode",
+            description: "Follow: the chosen output carries the input. Latch: the chosen output stays high until the next choice.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Follow", "Latch"]),
         seed_param("Picks the sequence of choices. The same seed gives the same choices."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Chance::new())),
-    panel: Panel::new(
-        12,
-        3,
-        &[
-            // Each lane is labelled once, by its number (principle 10).
-            Widget::knob(0, 0, "chance1").captioned("1"),
-            Widget::knob(3, 0, "chance2").captioned("2"),
-            Widget::knob(6, 0, "chance3").captioned("3"),
-            Widget::knob(9, 0, "chance4").captioned("4"),
-        ],
-    ),
+    panel: Panel::new(6, 5, &[Widget::select(0, 0, "mode"), Widget::knob(1, 2, "chance")]),
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-/// Where a lane's input is going.
+/// Where the input is going.
 #[derive(Clone, Copy, PartialEq)]
 enum Route {
-    /// The input is low, so both outputs are 0.
+    /// The input is low in Follow, or nothing is chosen yet in Latch, so
+    /// both outputs are 0.
     Off,
     /// The last rising edge picked A.
     A,
@@ -614,74 +576,54 @@ enum Route {
     B,
 }
 
-/// One lane of Chance. Its stream moves only on its own rising edges, so
-/// patching another lane never changes its choices.
-#[derive(Clone)]
-struct Lane {
-    edge: EdgeDetector,
-    rng: Rng,
-    route: Route,
-}
-
 /// State for `loom.gate.chance`.
 #[derive(Clone)]
 struct Chance {
-    chances: [f32; CHANCE_LANES],
-    lanes: [Lane; CHANCE_LANES],
+    chance: f32,
+    edge: EdgeDetector,
+    rng: Rng,
+    route: Route,
     reset: EdgeDetector,
     /// The knob's base seed. Only `set_param` writes it.
     seed: u32,
-    /// The seed the streams last started from: the modulated seed while an
+    /// The seed the stream last started from: the modulated seed while an
     /// assignment is active, otherwise the base.
     active: u32,
-    /// The stereo channel the streams last started for.
+    /// The stereo channel the stream last started for.
     channel: usize,
+    /// Latch mode: the chosen output stays high until the next rising edge.
+    latch: bool,
 }
 
-/// The number of lanes in Chance.
-const CHANCE_LANES: usize = 4;
-
-// The lanes read their parameters and inputs by offset, so a reorder that
-// breaks a run must fail the build.
-const _: () = {
-    assert!(param_index!(CHANCE, "chance4") == Chance::CHANCE1 + 3);
-    assert!(input_index!(CHANCE, "trigger4") == Chance::TRIGGER1_IN + 3);
-};
-
 impl Chance {
-    const CHANCE1: usize = param_index!(CHANCE, "chance1");
+    const CHANCE: usize = param_index!(CHANCE, "chance");
     const SEED: usize = param_index!(CHANCE, "seed");
-    const TRIGGER1_IN: usize = input_index!(CHANCE, "trigger1");
+    const MODE: usize = param_index!(CHANCE, "mode");
 
-    /// A module with every parameter at its default, every lane low, and its
-    /// streams started from seed 1.
+    /// A module with every parameter at its default, low, and its stream
+    /// started from seed 1.
     fn new() -> Self {
-        let mut chance = Self {
-            chances: [0.5; CHANCE_LANES],
-            lanes: std::array::from_fn(|_| Lane {
-                edge: EdgeDetector::new(),
-                rng: CHANCE_STREAMS.rng(1, 0, 0),
-                route: Route::Off,
-            }),
+        Self {
+            chance: 0.5,
+            edge: EdgeDetector::new(),
+            rng: CHANCE_STREAMS.rng(1, 0, 0),
+            route: Route::Off,
             reset: EdgeDetector::new(),
             seed: 1,
             active: 1,
             channel: 0,
-        };
-        chance.restart(1);
-        chance
+            latch: false,
+        }
     }
 
-    /// Starts every lane's stream again from `seed`.
+    /// Starts the stream again from `seed`.
     fn restart(&mut self, seed: u32) {
-        for (number, lane) in self.lanes.iter_mut().enumerate() {
-            lane.rng = CHANCE_STREAMS.rng(seed, self.channel, number as u32);
-        }
+        self.rng = CHANCE_STREAMS.rng(seed, self.channel, 0);
     }
 }
 
 impl Module for Chance {
-    /// Takes the running state of another instance, then starts the streams
+    /// Takes the running state of another instance, then starts the stream
     /// again from the seed (stereo spec, rule 27).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         let Some(other) = other.as_any().downcast_ref::<Self>() else {
@@ -698,55 +640,52 @@ impl Module for Chance {
             self.restart(self.active);
         }
         let seed = io.param(Self::SEED);
-        let chances: [_; CHANCE_LANES] = std::array::from_fn(|n| io.param(Self::CHANCE1 + n));
-        let connected: [bool; CHANCE_LANES] = std::array::from_fn(|n| !io.uses_default(Self::TRIGGER1_IN + n));
-        let ([trigger1, trigger2, trigger3, trigger4, reset], [a1, a2, a3, a4, b1, b2, b3, b4]) = io.split::<5, 8>();
-        // A lane with no cable reads the lane above.
-        let mut inputs = [trigger1, trigger2, trigger3, trigger4];
-        for n in 1..CHANCE_LANES {
-            if !connected[n] {
-                inputs[n] = inputs[n - 1];
-            }
-        }
-        let (a, b) = ([a1, a2, a3, a4], [b1, b2, b3, b4]);
-        for i in 0..reset.len() {
+        let chance = io.param(Self::CHANCE);
+        let mode = io.param(Self::MODE);
+        let ([trigger, reset], [a, b]) = io.split::<2, 2>();
+        for i in 0..trigger.len() {
+            let latch = mode.map_or(i, self.latch, |v| v >= 0.5);
             let next = seed.map_or(i, self.seed, seed_from);
             let restart = self.reset.rising(reset[i]);
             if next != self.active || restart {
                 self.active = next;
                 self.restart(next);
             }
-            for n in 0..CHANCE_LANES {
-                let lane = &mut self.lanes[n];
-                let input = inputs[n][i];
-                if lane.edge.rising(input) {
-                    let chance = chances[n].at_or(i, self.chances[n]);
-                    lane.route = if lane.rng.draw() < chance { Route::A } else { Route::B };
-                } else if !lane.edge.is_high() {
-                    lane.route = Route::Off;
-                }
-                a[n][i] = if lane.route == Route::A { input } else { 0.0 };
-                b[n][i] = if lane.route == Route::B { input } else { 0.0 };
+            // In Latch, a reset also drops both outputs until the next choice.
+            if restart && latch {
+                self.route = Route::Off;
             }
+            let input = trigger[i];
+            if self.edge.rising(input) {
+                let chance = chance.at_or(i, self.chance);
+                self.route = if self.rng.draw() < chance { Route::A } else { Route::B };
+            } else if !self.edge.is_high() && !latch {
+                self.route = Route::Off;
+            }
+            // Follow carries the input; Latch holds the chosen side high.
+            let level = if latch { 1.0 } else { input };
+            a[i] = if self.route == Route::A { level } else { 0.0 };
+            b[i] = if self.route == Route::B { level } else { 0.0 };
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::SEED {
-            self.seed = seed_from(value);
-            self.active = self.seed;
-            self.restart(self.seed);
-        } else if let Some(n) = index.checked_sub(Self::CHANCE1).filter(|&n| n < CHANCE_LANES) {
-            self.chances[n] = value;
+        match index {
+            Self::MODE => self.latch = value >= 0.5,
+            Self::CHANCE => self.chance = value,
+            Self::SEED => {
+                self.seed = seed_from(value);
+                self.active = self.seed;
+                self.restart(self.seed);
+            }
+            _ => {}
         }
     }
 
     fn reset(&mut self) {
         self.reset.reset();
-        for lane in &mut self.lanes {
-            lane.edge.reset();
-            lane.route = Route::Off;
-        }
+        self.edge.reset();
+        self.route = Route::Off;
         self.restart(self.active);
     }
 }

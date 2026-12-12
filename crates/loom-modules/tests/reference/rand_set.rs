@@ -3,21 +3,33 @@
 use super::*;
 use loom_core::{input, param};
 
-/// Reference render for `loom.gate.chance`: one clock into lane 1 drives all
-/// four lanes, each with its own chance. Every lane fires on the same frames
-/// at every block size, and the same seed gives the same choices.
+/// Reference render for `loom.gate.chance` in Follow: a gate clock, each
+/// gate sent whole to A or B. The choices land on the same frames at every
+/// block size, and the same seed gives the same choices.
 #[test]
 fn chance() {
     Harness::new(&rand::CHANCE)
         .seconds(0.1)
         .input(
-            input!(rand::CHANCE, "trigger1"),
+            input!(rand::CHANCE, "trigger"),
             Signal::from_fn(|frame| if frame % 120 < 40 { 1.0 } else { 0.0 }),
         )
-        .param(param!(rand::CHANCE, "chance2"), 0.25)
-        .param(param!(rand::CHANCE, "chance3"), 0.75)
-        .param(param!(rand::CHANCE, "chance4"), 1.0)
+        .param(param!(rand::CHANCE, "chance"), 0.25)
         .check(reference!("chance"));
+}
+
+/// Reference render for `loom.gate.chance` in Latch: each choice holds its
+/// output at 1 until the next trigger.
+#[test]
+fn chance_latch() {
+    Harness::new(&rand::CHANCE)
+        .seconds(0.1)
+        .input(
+            input!(rand::CHANCE, "trigger"),
+            Signal::from_fn(|frame| if frame % 120 == 0 { 1.0 } else { 0.0 }),
+        )
+        .param(param!(rand::CHANCE, "mode"), 1.0)
+        .check(reference!("chance_latch"));
 }
 
 /// Reference render for `loom.mod.random`: both outputs step on a clock.

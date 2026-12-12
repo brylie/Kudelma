@@ -24,6 +24,12 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
 /// The rand set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
+        module: rand::CHANCE.id,
+        inputs: Inputs::Default,
+        setting: Some((param!(rand::CHANCE, "mode"), 1.0)),
+        reason: "In Latch, a huge trigger is a real rising edge, so it makes a choice, and the lane holds that choice until its next edge.",
+    },
+    AllInputException {
         module: rand::RANDOM.id,
         inputs: Inputs::Default,
         setting: None,
