@@ -1321,7 +1321,16 @@ fn set_value_is_in_the_parameters_range_and_clamped() {
 /// The values a player is likely to set. Several do not come back from their
 /// place on a logarithmic control to the last bit.
 const EXACT_HZ: [f32; 10] = [
-    50.0, 100.0, 440.0, 500.0, 800.0, 1_000.0, 2_000.0, 5_000.0, 8_000.0, 12_000.0,
+    50.0,
+    100.0,
+    440.0,
+    500.0,
+    800.0,
+    1_000.0,
+    2_000.0,
+    5_000.0,
+    8_000.0,
+    12_000.0,
 ];
 
 /// A screen reader's SetValue keeps the number it sent, to the last bit, on a

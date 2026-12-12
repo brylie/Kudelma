@@ -19,46 +19,11 @@ use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, Sig
 
 use crate::common::{marker_walk_value, registry_with_reader, slot_data};
 
+mod lists;
+use lists::SWITCHED;
+
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_400;
-
-/// Inputs that switch to another source, or take no part, when nothing
-/// reaches them (ADR-0043, decision 3): `(module id, input name, why)`.
-const SWITCHED: &[(&str, &str, &str)] = &[
-    ("loom.fx.dynamics", "sidechain", "keys from the module's own input"),
-    ("loom.gate.chance", "trigger2", "follows the lane above"),
-    ("loom.gate.chance", "trigger3", "follows the lane above"),
-    ("loom.gate.chance", "trigger4", "follows the lane above"),
-    ("loom.logic.logic", "in1", "an unconnected input does not vote"),
-    ("loom.logic.logic", "in2", "an unconnected input does not vote"),
-    ("loom.logic.logic", "in3", "an unconnected input does not vote"),
-    ("loom.logic.logic", "in4", "an unconnected input does not vote"),
-    // A mode picks the source only while `phase` is unplugged; a cable
-    // always drives the module (ADR-0066). Their default is the bar
-    // phase, which the check below does not test, so they are listed for
-    // the record and for `every_mode_source_input_is_switched`.
-    ("loom.mod.lfo", "phase", "Free mode runs at the rate while unplugged"),
-    (
-        "loom.gate.euclidean",
-        "phase",
-        "Clock mode steps on each clock while unplugged",
-    ),
-    (
-        "loom.note.chord",
-        "phase",
-        "Clock and Select modes read their own input while unplugged",
-    ),
-    (
-        "loom.note.arpeggiator",
-        "phase",
-        "Clock mode steps on each clock while unplugged",
-    ),
-    (
-        "loom.clock.quantise",
-        "phase",
-        "Clock mode takes a grid point on each clock while unplugged",
-    ),
-];
 
 /// True when `input` of `module` is a switched input.
 fn switched(module: &str, input: &str) -> bool {

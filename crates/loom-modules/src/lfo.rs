@@ -142,6 +142,28 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Sine", "Triangle", "Ramp up", "Ramp down", "Square"]),
+        ParamSpec {
+            name: "amount",
+            label: "Amount",
+            description: "How much of the wave the four wave outputs give. Below 0 turns it upside down; 0 leaves a flat line at Offset.",
+            min: -1.0,
+            max: 1.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .smooth(0.005),
+        ParamSpec {
+            name: "offset",
+            label: "Offset",
+            description: "Added to the four wave outputs after Amount. Amount 0.5 and Offset 0.5 give a wave from 0 to 1. Nothing is clipped.",
+            min: -1.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
     panel: Panel::new(
@@ -151,9 +173,11 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)),
             Widget::select(1, 5, "sync"),
             Widget::select(8, 5, "shape"),
+            Widget::knob(1, 7, "amount"),
             // One of these shows, by the sync mode (ADR-0030).
             Widget::knob(6, 7, "rate"),
             Widget::number(5, 7, "cycles"),
+            Widget::knob(11, 7, "offset"),
         ],
     ),
     displays: &[],
@@ -161,10 +185,14 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::MODULATOR)],
 };
 
-/// One cycle of the selected wave for the read-only tile preview.
+/// One cycle of the wave the outputs give, with Amount and Offset, for the
+/// read-only tile preview. The box holds −1 to 1, so a part past ±1 is drawn
+/// at its edge.
 fn lfo_preview(params: &[f32], x: f32) -> f32 {
-    let shape = params.get(Lfo::SHAPE).copied().unwrap_or_default().round() as u8;
-    (Lfo::wave(shape, f64::from(loom_dsp::phase::wrap(x))) + 1.0) * 0.5
+    let at = |index: usize| params.get(index).copied().unwrap_or(LFO.params[index].default);
+    let shape = at(Lfo::SHAPE).round() as u8;
+    let wave = Lfo::wave(shape, f64::from(loom_dsp::phase::wrap(x)));
+    ((at(Lfo::AMOUNT) * wave + at(Lfo::OFFSET) + 1.0) * 0.5).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -182,6 +210,10 @@ struct Lfo {
     /// The knob's exact rate. A settled LFO runs at this, not at a value that
     /// went through pitch and back, so depth 0 adds nothing (rule 9).
     rate_hz: f32,
+    /// How much of the wave the four wave outputs give.
+    amount: Smoothed,
+    /// Added to the four wave outputs after `amount`.
+    offset: Smoothed,
     /// The free-running phase. While the LFO follows a phase, it holds the
     /// last phase used, so free running goes on from there (ADR-0066).
     phasor: Phasor,
@@ -195,6 +227,8 @@ impl Lfo {
     const RATE: usize = LFO.param_index("rate").unwrap();
     const CYCLES: usize = LFO.param_index("cycles").unwrap();
     const SHAPE: usize = LFO.param_index("shape").unwrap();
+    const AMOUNT: usize = LFO.param_index("amount").unwrap();
+    const OFFSET: usize = LFO.param_index("offset").unwrap();
     const PHASE_IN: usize = LFO.input_index("phase").unwrap();
     /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
     /// `out180`, and `out270`.
@@ -213,9 +247,17 @@ impl Lfo {
                 rate.options.smooth_seconds,
             ),
             rate_hz: rate.default,
+            amount: Self::smoothed(Self::AMOUNT, config),
+            offset: Self::smoothed(Self::OFFSET, config),
             phasor: Phasor::new(),
             reset: EdgeDetector::new(),
         }
+    }
+
+    /// A smoother for the level parameter at `index`, at its default.
+    fn smoothed(index: usize, config: &ModuleConfig) -> Smoothed {
+        let spec = &LFO.params[index];
+        Smoothed::new(spec.default, config.sample_rate, spec.options.smooth_seconds)
     }
 
     /// The wave at phase `p` in `[0, 1)`.
@@ -245,6 +287,7 @@ impl Module for Lfo {
             io.param(Self::CYCLES),
             io.param(Self::SHAPE),
         );
+        let (amount_mod, offset_mod) = (io.param(Self::AMOUNT), io.param(Self::OFFSET));
         // A cable in `phase` drives the LFO in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged.
         let cabled = !io.uses_default(Self::PHASE_IN);
@@ -263,6 +306,8 @@ impl Module for Lfo {
                 pitch::to_hz(gliding)
             };
             let rate = f64::from(rate_mod.at_or(i, base));
+            let amount = amount_mod.at_or(i, self.amount.tick());
+            let offset = offset_mod.at_or(i, self.offset.tick());
             let p = if synced || cabled {
                 // `cycles` waves per input cycle. A whole number keeps the
                 // wave continuous where the input wraps.
@@ -281,9 +326,10 @@ impl Module for Lfo {
                 self.phasor.advance(rate / self.sample_rate);
                 p
             };
-            let [at0, at90, at180, at270] = Self::OFFSETS.map(|offset| {
-                let ahead = p + offset;
-                Self::wave(shape, ahead - ahead.floor())
+            let [at0, at90, at180, at270] = Self::OFFSETS.map(|quarter| {
+                let ahead = p + quarter;
+                // Nothing is clamped: a cable carries any value (ADR-0007).
+                amount * Self::wave(shape, ahead - ahead.floor()) + offset
             });
             (out[i], out90[i], out180[i], out270[i]) = (at0, at90, at180, at270);
             phase_out[i] = p as f32;
@@ -299,6 +345,8 @@ impl Module for Lfo {
             }
             Self::CYCLES => self.cycles = f64::from(value.round().max(1.0)),
             Self::SHAPE => self.shape = value as u8,
+            Self::AMOUNT => self.amount.set_target(value),
+            Self::OFFSET => self.offset.set_target(value),
             _ => {}
         }
     }
@@ -306,10 +354,11 @@ impl Module for Lfo {
     fn param_glide(&self, index: usize) -> Option<f32> {
         // The rate glides in pitch. The engine glides in the knob's position,
         // which is also logarithmic, so the paths match.
-        if index == Self::RATE {
-            self.rate.gliding().map(pitch::to_hz)
-        } else {
-            None
+        match index {
+            Self::RATE => self.rate.gliding().map(pitch::to_hz),
+            Self::AMOUNT => self.amount.gliding(),
+            Self::OFFSET => self.offset.gliding(),
+            _ => None,
         }
     }
 
@@ -318,8 +367,19 @@ impl Module for Lfo {
         self.reset.reset();
         let target = self.rate.target();
         self.rate.reset(target);
+        self.amount.reset(self.amount.target());
+        self.offset.reset(self.offset.target());
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &LFO,
+];
 
 #[cfg(test)]
 mod tests;

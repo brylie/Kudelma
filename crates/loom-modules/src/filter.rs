@@ -1059,5 +1059,24 @@ impl Module for Crossover {
     }
 }
 
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SVF,
+    &ONEPOLE,
+    &LADDER,
+    &CROSSOVER,
+    &slope::SLOPE,
+    &all_pass_stage::ALL_PASS_STAGE,
+    &comb::COMB,
+    &low_pass_gate::LOW_PASS_GATE,
+    &biquad::BIQUAD,
+    &hilbert::HILBERT,
+    &bank::BANK,
+];
+
 #[cfg(test)]
 mod tests;

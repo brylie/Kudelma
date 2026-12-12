@@ -73,7 +73,18 @@ pub mod intervals {
 
     /// Every interval shape.
     pub const ALL: [&[u8]; 12] = [
-        MAJOR, MINOR, DIM, AUG, SUS2, SUS4, SEVENTH, MAJ7, MIN7, DIM7, MIN7B5, SIXTH,
+        MAJOR,
+        MINOR,
+        DIM,
+        AUG,
+        SUS2,
+        SUS4,
+        SEVENTH,
+        MAJ7,
+        MIN7,
+        DIM7,
+        MIN7B5,
+        SIXTH,
     ];
 }
 

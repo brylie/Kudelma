@@ -289,13 +289,15 @@ const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
 /// (file, module path, factor range, offset range). The path is the
-/// module's id, after the ids of the sub-patch instances that hold it.
+/// module's id, after the ids of the sub-patch instances that hold it. An
+/// empty path stands for every Scale in the file, found by its kind: the
+/// registry writes `all-modules.ron`, and its ids move as modules are added.
 /// Written by hand from the migration (ADR-0072), so a saved range that
 /// goes missing, or a value that opens on a wider range, fails.
 const SCALE_RANGES: &[ScaleRow] = &[
     ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
     ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
-    ("examples/dev/all-modules.ron", &[13], ONE, ONE),
+    ("examples/dev/all-modules.ron", &[], ONE, ONE),
     ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
@@ -375,7 +377,7 @@ fn every_example_scale_loads_on_its_intended_range() {
             let at = format!("{file} module {module_path}");
             let row = SCALE_RANGES
                 .iter()
-                .find(|(f, p, ..)| *f == file && *p == module_path.0.as_slice())
+                .find(|(f, p, ..)| *f == file && (p.is_empty() || *p == module_path.0.as_slice()))
                 .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(loom_core::ParamRange::new(min, max));
             assert_eq!(node.range(factor), range(row.2), "{at}: factor");
