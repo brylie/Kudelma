@@ -37,10 +37,16 @@ use loom_core::{
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
 
+mod coupled;
 mod from_clock;
+mod span;
+mod split;
 mod warp;
 
+pub use coupled::COUPLED;
 pub use from_clock::FROM_CLOCK;
+pub use span::SPAN;
+pub use split::SPLIT;
 pub use warp::{MIRROR, WARP};
 
 /// `loom.phase.generator`: a ramp from 0 to 1 at the frequency set by pitch.
@@ -783,7 +789,7 @@ impl Module for PhaseShift {
             // Tick even when modulated, so removing the assignment continues
             // the glide from here.
             let offset = offset_param.at_or(i, self.offset.tick());
-            // The same sum as an oscillator's `pm` input.
+            // The same sum as an oscillator's `phase_mod` input.
             *out = shift(phase[i], offset, offset_in[i]);
         }
     }
@@ -871,6 +877,27 @@ impl Module for PhaseReverse {
         }
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &PHASE,
+    &PHASE_TRIGGER,
+    &WRAP,
+    &SCALE,
+    &RESET,
+    &SHIFT,
+    &REVERSE,
+    &WARP,
+    &MIRROR,
+    &FROM_CLOCK,
+    &SPLIT,
+    &SPAN,
+    &COUPLED,
+];
 
 #[cfg(test)]
 mod tests;

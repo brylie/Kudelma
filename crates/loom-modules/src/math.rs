@@ -30,6 +30,10 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
 }
 use loom_rt::Smoothed;
 
+mod function;
+
+pub use function::FUNCTION;
+
 /// The control ranges of a value that can reach 10: Constant's `value`,
 /// Clamp's `low` and `high`, Remap's four ends, and Random's two ends
 /// (`docs/design/control-ranges.md`). Scale's list is this one with
@@ -787,6 +791,22 @@ impl Module for PitchConstant {
         self.semitones.reset(target);
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &ADD,
+    &MUL,
+    &SUB,
+    &DIV,
+    &CONSTANT,
+    &PITCH_CONSTANT,
+    &CONVERT,
+    &FUNCTION,
+];
 
 #[cfg(test)]
 mod convert_tests;

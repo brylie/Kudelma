@@ -141,8 +141,24 @@ fn the_paint_shader_is_valid_alone() {
 #[test]
 fn the_paint_shader_uses_no_reserved_names() {
     const RESERVED: &[&str] = &[
-        "half", "half2", "half3", "half4", "in", "out", "inout", "vector", "matrix", "sample", "texture", "sampler",
-        "kernel", "vertex", "fragment", "device", "constant", "thread",
+        "half",
+        "half2",
+        "half3",
+        "half4",
+        "in",
+        "out",
+        "inout",
+        "vector",
+        "matrix",
+        "sample",
+        "texture",
+        "sampler",
+        "kernel",
+        "vertex",
+        "fragment",
+        "device",
+        "constant",
+        "thread",
     ];
     for (number, line) in SHADER.lines().enumerate() {
         let code = line.split("//").next().unwrap_or_default();

@@ -99,37 +99,37 @@ use loom_canvas::READABLE_ZOOM;
 const DELAY: &[Case] = &[
     Case::of(
         "Tape, feedback 50%",
-        &[("mode", Choice("Tape")), ("feedback", Number(50.0))],
+        &[("mode", Choice("Tape")), ("feedback", Number(0.5))],
     ),
     Case::of(
         "4 taps, feedback 25%",
-        &[("taps", Number(4.0)), ("feedback", Number(25.0))],
+        &[("taps", Number(4.0)), ("feedback", Number(0.25))],
     ),
     Case::of(
         "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
-        &[("time_mode", Choice("Notes")), ("time_note", Choice("1 bar dotted"))],
+        &[("time_mode", Choice("Notes")), ("note", Choice("1 bar dotted"))],
     )
     .at(30.0)
-    .assigned("time_note"),
+    .assigned("note"),
     Case::of(
         "1 ms, feedback 99%",
-        &[("time", Number(0.001)), ("feedback", Number(99.0))],
+        &[("time", Number(0.001)), ("feedback", Number(0.99))],
     ),
     Case::of(
         "Reverse, feedback 50%",
-        &[("mode", Choice("Reverse")), ("feedback", Number(50.0))],
+        &[("mode", Choice("Reverse")), ("feedback", Number(0.5))],
     ),
     Case::of(
         "Reverse, the hollow mark hovered",
-        &[("mode", Choice("Reverse")), ("feedback", Number(50.0))],
+        &[("mode", Choice("Reverse")), ("feedback", Number(0.5))],
     )
     .hovered("feedback"),
     Case::of(
         "Shimmer, the hollow mark focused",
-        &[("mode", Choice("Shimmer")), ("feedback", Number(50.0))],
+        &[("mode", Choice("Shimmer")), ("feedback", Number(0.5))],
     )
     .focused("feedback"),
-    Case::of("Spread 100%", &[("spread", Number(100.0))]),
+    Case::of("Spread 100%", &[("spread", Number(1.0))]),
     Case::of("60 BPM", &[]).at(60.0),
     Case::of("180 BPM", &[]).at(180.0),
     Case::of(
@@ -149,18 +149,32 @@ const DELAY_LINE: &[Case] = &[
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
-/// The All-Pass's cases: its gain near both ends, at half each way, and at
-/// 0, so a look review sees each stem read at a half-height axis, its
-/// small tail stems, and its first stem, `-gain`, against the axis; and
-/// both ends of the gain.
+/// The All-Pass's cases: its feedback near both ends, at half each way, and
+/// at 0, so a look review sees each stem read at a half-height axis, its
+/// small tail stems, and its first stem, `-feedback`, against the axis; and
+/// both ends of the feedback.
 const ALL_PASS: &[Case] = &[
-    Case::of("Gain 0.9", &[("gain", Number(0.9))]),
-    Case::of("Gain 0.5", &[("gain", Number(0.5))]),
-    Case::of("Gain 0", &[("gain", Number(0.0))]),
-    Case::of("Gain -0.5", &[("gain", Number(-0.5))]),
-    Case::of("Gain -0.9", &[("gain", Number(-0.9))]),
-    Case::of("Gain -0.95", &[("gain", Number(-0.95))]),
-    Case::of("Gain 0.95", &[("gain", Number(0.95))]),
+    Case::of("Feedback 0.9", &[("feedback", Number(0.9))]),
+    Case::of("Feedback 0.5", &[("feedback", Number(0.5))]),
+    Case::of("Feedback 0", &[("feedback", Number(0.0))]),
+    Case::of("Feedback -0.5", &[("feedback", Number(-0.5))]),
+    Case::of("Feedback -0.9", &[("feedback", Number(-0.9))]),
+    Case::of("Feedback -0.95", &[("feedback", Number(-0.95))]),
+    Case::of("Feedback 0.95", &[("feedback", Number(0.95))]),
+];
+
+/// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
+/// place, and Amount and Offset at their main use, upside down, flat, and
+/// pushed past 1, where the preview draws the part past 1 at its edge.
+const LFO: &[Case] = &[
+    Case::of("Synced", &[("sync", Choice("Synced"))]),
+    Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
+    Case::of(
+        "Upside down, 0 to 1",
+        &[("amount", Number(-0.5)), ("offset", Number(0.5))],
+    ),
+    Case::of("Flat at 0.25", &[("amount", Number(0.0)), ("offset", Number(0.25))]),
+    Case::of("Past 1", &[("amount", Number(1.0)), ("offset", Number(0.5))]),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -193,6 +207,7 @@ pub(super) fn of(id: &str) -> &'static [Case] {
         "loom.fx.delay-line" => DELAY_LINE,
         "loom.filter.all-pass" => ALL_PASS,
         "loom.display.number" => NUMBER,
+        "loom.mod.lfo" => LFO,
         _ => &[],
     }
 }

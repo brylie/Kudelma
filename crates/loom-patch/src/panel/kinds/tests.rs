@@ -101,7 +101,7 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
                 ),
                 "inner": SubPatch(
                     modules: [
-                        PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+                        PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                         PatchModule(id: 2, kind: "loom.display.scope@1"),
                     ],
                     exposed: [
@@ -267,11 +267,13 @@ fn a_path_that_is_no_instance_has_no_items() {
     assert!(hierarchy.exposed_items(ModuleId(9)).next().is_none());
 }
 
-/// No example has a hand-made panel, so each opens with nothing put right and
-/// saves with none.
+/// An example with no hand-made panel opens with nothing put right and saves
+/// with none. Euclidean rings carries its built-in's designed panel, so it is
+/// left out here.
 #[test]
 fn an_example_without_a_panel_saves_without_one() {
-    for patch in examples() {
+    let designed = |patch: &Patch| patch.panel.is_some() || patch.subpatches.values().any(|sub| sub.panel.is_some());
+    for patch in examples().into_iter().filter(|patch| !designed(patch)) {
         let (mut controller, mut hierarchy) = load(&patch);
         hierarchy.sync(&mut controller).unwrap();
         assert!(hierarchy.take_panel_notes().is_empty(), "{}", patch.metadata.name);
@@ -294,7 +296,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     let mut many = crate::SubPatch::new("Many");
     for id in 1..=COUNT {
         many.modules
-            .push(crate::PatchModule::new(id, "loom.filter.multimode@1"));
+            .push(crate::PatchModule::new(id, "loom.filter.multimode@2"));
         many.exposed.push(Exposed {
             name: format!("Cutoff {id}"),
             module: id,

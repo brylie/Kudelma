@@ -9,7 +9,7 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md). The explainer on ring modulation is not written yet ([Help pages and explainers](#help-pages-and-explainers)). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
 - **Prior art:** guitar pedals, tape machines, early digital samplers, and ring modulators, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#991](https://github.com/brylie/LoomDSP/issues/991). Related: [#767](https://github.com/brylie/LoomDSP/issues/767) (empty Shaper slots), [#281](https://github.com/brylie/LoomDSP/issues/281) (curve editor), [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#951](https://github.com/brylie/LoomDSP/issues/951) (faces).
-- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `distort/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is not built yet; it goes in `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
+- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `crates/loom-modules/src/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is not built yet; it goes in `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -78,7 +78,9 @@ A curve's **corners** are where `f` has a kink: ±1 for Hard clip, Harmonic, and
 | `tone` | Tone | -1 to 1 | 0 | Linear. The shared Tone ([rule 6](#rules-for-all-four)), with its value text | All |
 | `match` | Match | 0 Off, 1 On | On | Toggle. Level match ([rule 12](#shaper-rules)). Description: "Turns the result to the loudness of the input, so you compare the sound and not the level. Keeps a -6 dB sine at the same level. A quiet signal can still get louder. A full-scale signal comes out quieter." | All |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend ([rule 13](#shaper-rules)). No unit, as the Shaper and Effect roles' `mix` | All |
-| `output` | Output | -24 to 24 dB | 0 dB | | All |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | | All |
+
+Output is saved as a gain and shown in decibels, as on the Bit Reducer and the Drive ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). The Shaper, the Bit Reducer, and the Drive are at version 2.
 
 `harmonic` is hidden in every curve but Harmonic, and the inspector still lists it with its reason ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)).
 
@@ -180,11 +182,11 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 |---|---|---|---|---|
 | `bits` | Bits | 1 to 24 | 8 | Linear, not whole: the step is `q = 2^(1 - bits)`, so a turn of the knob moves smoothly. Value text in whole bits: "8 bits", and "1 bit" at 1. The value field holds tenths, "7.6 bits", and a typed number is in bits, with or without the word. Description: "How many bits each sample keeps. At 1 bit with Dither off, a sample quieter than half scale rounds to 0." |
 | `rate` | Rate | 20 Hz to 96 kHz | 8 kHz | Logarithmic. At or above the sample rate, every sample is taken. It glides in pitch, as a filter's cutoff does, and once it settles it is its value in Hz exactly. With Jitter off and a rate below the sample rate, every hold then has the same length when the sample rate is a whole multiple of the rate, and otherwise the holds differ by a frame, as 8 kHz at 44.1 kHz gives holds of 5 and 6 frames. Jitter moves each hold further ([rule 20](#bit-reducer-rules)). An assigned value is used in Hz as it is. The spoken line says it in kHz with at most one decimal from 1 kHz, "8.5 kHz", and in whole Hz below, "500 Hz" |
-| `jitter` | Jitter | 0 to 100% | 0% | Linear |
+| `jitter` | Jitter | 0 to 1, shown as 0 to 100% | 0 | Linear |
 | `dither` | Dither | 0 Off, 1 On | Off | Toggle. Description: "Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss." |
 | `smooth` | Smooth | 0 Off, 1 On | Off | Toggle. Description: "Softens the steps of the hold." |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend |
-| `output` | Output | -24 to 24 dB | 0 dB | |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | |
 
 ### Bit Reducer rules
 
@@ -284,17 +286,17 @@ A filter before, a curve, filters after, and level match, set by one Mode list. 
 |---|---|---|---|---|
 | `mode` | Mode | the six modes below | Overdrive | Choice |
 | `drive` | Drive | 0 to 1 | 0.4 | Linear. A gain from 0 dB up to the mode's most, even in dB. Value text in dB, the mode's most times `drive`, rounded to whole dB: "+12 dB" at 0.4 in Overdrive. The text follows the Mode ([rule 41](#drive-rules)) |
-| `lowcut` | Low cut | 20 Hz to 1 kHz | 30 Hz | Logarithmic. A 12 dB/octave high-pass before the curve. It glides in pitch, as the EQ's frequencies do. *Why before:* bass that is cut before the curve does not muddy the harmonics. *Why 30 Hz:* a bass keeps its fundamental, 41 Hz for a low E |
+| `low_cut` | Low cut | 20 Hz to 1 kHz | 30 Hz | Logarithmic. A 12 dB/octave high-pass before the curve. It glides in pitch, as the EQ's frequencies do. *Why before:* bass that is cut before the curve does not muddy the harmonics. *Why 30 Hz:* a bass keeps its fundamental, 41 Hz for a low E |
 | `tone` | Tone | -1 to 1 | 0 | Linear. The shared Tone ([rule 6](#rules-for-all-four)), after the curve, with its value text |
 | `match` | Match | 0 Off, 1 On | On | Toggle. The Shaper's static match ([rule 12](#shaper-rules)), from the mode's own rows ([rule 38](#drive-rules)). The Shaper's description, with Mode for Curve: "Keeps the level steady as you turn Drive or change Mode, so you hear the sound change and not the loudness." |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend |
-| `output` | Output | -24 to 24 dB | 0 dB | |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | |
 
 ### Drive signal path
 
 For each sample:
 
-1. **Low cut:** `filter::eq::Section`, a low cut at `lowcut`, Q 0.707.
+1. **Low cut:** `filter::eq::Section`, a low cut at `low_cut`, Q 0.707.
 2. **Before the curve:** the mode's filter before, if it has one.
 3. **Drive:** `u = g × v + b`, where `v` is the filtered input, `g` the drive gain, and `b` the mode's bias.
 4. **Curve:** `w = A_f(u) - A_f(b)`, as the Shaper's step 2. With the mode's bias still, `A_f(b)` is `f(b)`.
@@ -323,7 +325,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 35. **A bias leaves no DC.** Step 4 subtracts the method's result for the bias, so silence in gives exact zeros out in every mode, the first frame after `reset` included. The DC blocker removes the DC that an off-centre curve makes from a signal. *Why a bias in Warm, Tube, and Fuzz:* an off-centre curve clips one side of the wave first, which adds even harmonics. *What it leaves out:* a real tube's bias moves under load. A fixed bias is a simplification and fine for a voicing name.
 36. **Tape's cut shelf is the exact inverse of its boost:** the same shelf with the opposite gain. *Why:* treble is raised before the curve and lowered after it by the same amount, so loud treble saturates first, and a quiet signal passes flat. This is the idea of pre-emphasis.
-37. **A change of mode is a crossfade over 10 ms.** Low cut, step 1, is the same in every mode, so the chains share it. Steps 2 to 7 run for each chain during the fade, each with its own `m`, and the fade is linear, as the Shaper's is ([rule 11](#shaper-rules)). The two modules share the code of the fade, `distort/fade.rs`. The incoming chain's filters start from rest, and its memories start at their own first inputs. A change back turns the fade around, and a change to a third mode waits, then fades to the latest mode. The incoming chain's DC blocker starts from rest, so after a change in a mode with a bias it settles over about 32 ms, at worst about -13 dB under the signal (Overdrive to Fuzz). That is chosen, as for the Shaper: the blocker's state belongs to its curve.
+37. **A change of mode is a crossfade over 10 ms.** Low cut, step 1, is the same in every mode, so the chains share it. Steps 2 to 7 run for each chain during the fade, each with its own `m`, and the fade is linear, as the Shaper's is ([rule 11](#shaper-rules)). The two modules share the code of the fade, `fade.rs`. The incoming chain's filters start from rest, and its memories start at their own first inputs. A change back turns the fade around, and a change to a third mode waits, then fades to the latest mode. The incoming chain's DC blocker starts from rest, so after a change in a mode with a bias it settles over about 32 ms, at worst about -13 dB under the signal (Overdrive to Fuzz). That is chosen, as for the Shaper: the blocker's state belongs to its curve.
 38. **Match has a row per mode,** in the Shaper's table file, built as the Shaper's rows ([rule 12](#shaper-rules)) at the mode's bias, range, and curve, with `f(b)` subtracted, and with the gain of Low cut at its default and the filter before at 1 kHz counted in `g`. Those gains are the filters' analogue response, kept as a constant per mode, so the rows do not depend on a sample rate. The filters after are not counted, so a dark mode is a little quieter. Match is set at 1 kHz: in Overdrive and Distortion the lift before the curve makes a low tone quieter at low drive, by up to 3 dB and 6 dB at 100 Hz, and a high tone is quieter in the dark modes. The research snapshot (finding 8) keeps a 1 kHz sine at -6 dBFS within 0.51 dB in every mode at the defaults.
 39. **Bound:** every mode's curve gives `|f| ≤ 1`, and its bias at most `|f(b)| ≤ 0.3`, so `|w| ≤ 1.3`. The rows' largest `m` is 1.1. The DC blocker gives at most twice its input and Tone 2.5 times, as the Shaper's ([rule 15](#shaper-rules)). The filters after the curve have impulse responses whose absolute values sum to at most 1.2 at 44.1 kHz and above, and to 2.1 at any rate, held at 0.45 of it. So `|wet| ≤ 1.3 × 1.1 × 2 × 2.1 × 2.5`, about 15.
 40. **Spoken line:** "Drive, Overdrive. Drive +12 dB, low cut 30 Hz, mix 100%." With Match off it ends ", match off". The face is "none yet": it takes the Transfer curve archetype, as the Shaper does. The tile's description carries the line after its neighbours. A Drive face, when it is built, resolves Drive's span with `ModuleDescriptor::spec_at`, as rule 41 says.

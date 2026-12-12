@@ -38,7 +38,7 @@ Use it after [Mid/Side Split](loom.mix.mid-side-split.md), to turn a mid and a s
 
 A stereo pair whose side part is turned down, which narrows it, then joined again.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Quieter Sides"),

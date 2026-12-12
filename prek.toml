@@ -41,7 +41,7 @@
 #
 # The Rust checks call the tasks in mise.toml, which CI runs too, so a check
 # that passes here passes the same way in CI. CI also runs the tests on
-# Windows and Linux and checks the minimum Rust version.
+# Linux and checks the minimum Rust version.
 
 # The post-* hooks only record git events for devtel (docs/dev/devtel.md);
 # they never fail. After this list changes, run `prek install` again.
@@ -136,6 +136,19 @@ verbose = true
 types = ["text"]
 # One process for all the files: typos is fast, so the cost is in starting
 # it, and prek would otherwise start one per batch of files.
+require_serial = true
+
+[[repos.hooks]]
+id = "keep-sorted"
+name = "keep-sorted (sorted lists)"
+# Sorts the keep-sorted blocks in the changed files in place. If it changes
+# anything, the commit stops so you can stage the result. CI runs
+# `mise run keep-sorted`, which only checks and fails.
+entry = "sh scripts/devtel/run.sh keep-sorted mise exec -- sh scripts/keep-sorted.sh fix"
+language = "system"
+verbose = true
+types = ["text"]
+exclude = "^scripts/keep-sorted\\.sh$"
 require_serial = true
 
 [[repos.hooks]]

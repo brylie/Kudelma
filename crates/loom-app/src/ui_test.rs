@@ -1060,7 +1060,8 @@ impl Ui {
     #[cfg(test)]
     pub(crate) fn resize(&mut self, width: f32, height: f32) {
         self.turn(DriverEvent::Window(loom_ui::WindowEvent::Resized(UiSize::new(
-            width, height,
+            width,
+            height,
         ))));
     }
 

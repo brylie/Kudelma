@@ -282,13 +282,13 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     name: "Clock Divide",
     category: "Clock",
     family: Family::TimeAndRhythm,
-    description: "Fires on the first trigger after a reset, then every N, so a fast clock makes slower rhythms. Offset makes the first fire later.",
+    description: "Fires on the first clock after a reset, then once every Division clocks, so a fast clock makes slower rhythms. Offset makes each firing later.",
     inputs: &[
         PortSpec {
-            name: "trigger",
-            label: "Trigger",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
-            description: "The triggers to count.",
+            description: "The clock to count.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -298,9 +298,9 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     outputs: &[/* ... */],
     params: &[
         ParamSpec {
-            name: "n",
+            name: "division",
             label: "Division",
-            description: "Fires on every Nth trigger.",
+            description: "How many clocks make one firing.",
             min: 1.0,
             max: 64.0,
             default: 2.0,
@@ -339,7 +339,7 @@ An unconnected input reads its `default`: a fixed value, a transport signal such
 | What | Where |
 |---|---|
 | Module behaviour | Unit tests next to each module, using `loom_core::testing::run` (or `run_with_transport`). |
-| Each module against a reference render, at block sizes 1, 77, and 512 | `crates/loom-modules/tests/reference.rs`, with `loom-test`. References are in `tests/reference/`. |
+| Each module against a reference render, at block sizes 1, 77, and 512 | `crates/loom-modules/tests/reference.rs` and one file per module set in `tests/reference/`, with `loom-test`. The renders are the WAV files beside them. |
 | No allocation on the audio path, including telemetry | `crates/loom-modules/tests/no_alloc.rs` (debug builds). |
 | Every port and parameter has a label and a description | Compile time, `assert_documented(ALL)` in `crates/loom-modules/src/lib.rs`. |
 | Module help pages match the descriptors | `committed_pages_are_current` in `crates/loom-cli/src/help_pages.rs`. Regenerate with `mise run help-pages`. |
@@ -356,4 +356,4 @@ An unconnected input reads its `default`: a fixed value, a transport signal such
 | Audio file formats: the standard's examples, other programs' files, every rule, changed files, and memory | `crates/loom-codecs/tests` ([spec](../design/audio-codecs.md)). |
 | Engine speed, and the speed of the codecs | `cargo bench -p loom-modules`, `cargo bench -p loom-codecs`. |
 
-CI runs all of them on Linux, macOS, and Windows. The full list of CI jobs is in CONTRIBUTING.md.
+CI runs all of them on Linux. macOS and Windows are not tested in CI during the early alpha; their jobs come back before the first release build ([What CI checks](../../CONTRIBUTING.md#what-ci-checks)). The full list of CI jobs is in CONTRIBUTING.md.

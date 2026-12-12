@@ -52,7 +52,7 @@ Use it to act on the way a signal moves rather than where it is. **Rising** is h
 
 A tone that sounds only while a slow LFO rises.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "On the Way Up"),

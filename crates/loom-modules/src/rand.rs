@@ -9,22 +9,56 @@ use loom_core::{
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
 
+mod fractal_noise;
+
+pub use fractal_noise::FRACTAL_NOISE;
+
 /// The stream for a seed, canonical voice/side `channel`, and stream number.
 /// Seed uses bits 0 to 15, side 16, stream 17 to 23, and voice 24 to 27.
 /// Voice 1 retains its existing sequences; voices cannot collide with lanes.
 pub(crate) fn stream(seed: u32, channel: usize, number: u32) -> Rng {
+    Rng::new(stream_word(seed, channel, number))
+}
+
+/// The word [`stream`] starts from, for an algorithm that takes a seed word
+/// rather than a stream, such as Fractal Noise's slopes.
+pub(crate) fn stream_word(seed: u32, channel: usize, number: u32) -> u32 {
     debug_assert!(channel < 32 && number < 128);
-    Rng::new(seed | ((channel as u32 & 1) << 16) | number << 17 | (channel as u32 >> 1) << 24)
+    seed | ((channel as u32 & 1) << 16) | number << 17 | (channel as u32 >> 1) << 24
 }
 
 /// The stream number Voice spread draws its Random offsets from
 /// (`docs/design/polyphony.md`, Voice spread). The numbers already taken all
 /// start at 0: Random's two outputs use 0 and 1, Chance's four lanes use 0 to
-/// 3, and Selector uses 0. Voice spread's own number keeps its offsets apart
+/// 3, Selector uses 0, and Shift Register uses 8. Voice spread's own number keeps its offsets apart
 /// from those streams at the same seed, so its first values do not repeat
 /// theirs. A new user of `stream` picks a number not listed here and adds
 /// it to this list.
 pub(crate) const VOICE_SPREAD_STREAM: u32 = 64;
+
+/// The stream number Brownian draws its pushes from (`phys.rs`), listed
+/// here with the others so no two users share one.
+pub(crate) const BROWNIAN_STREAM: u32 = 65;
+
+/// The stream number Fractal Noise takes its slopes from.
+pub(crate) const FRACTAL_NOISE_STREAM: u32 = 66;
+
+/// The first of the four stream numbers Coupled Phases draws its rate offsets
+/// and starts from: phase `i` uses `COUPLED_STREAM + i`, so 67 to 70.
+pub(crate) const COUPLED_STREAM: u32 = 67;
+
+/// The first of the four stream numbers Note variation draws from, 71 to
+/// 74: chance, delay, velocity, and pitch (`docs/design/note-effects.md`,
+/// Note variation).
+pub(crate) const VARIATION_STREAMS: u32 = 71;
+
+/// The stream number Strum's Random direction draws from
+/// (`docs/design/note-effects.md`, Strum).
+pub(crate) const STRUM_STREAM: u32 = 75;
+
+/// The stream number the Arpeggiator's Random pattern draws from
+/// (`docs/design/note-effects.md`, Arpeggiator).
+pub(crate) const ARPEGGIATOR_STREAM: u32 = 76;
 
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
@@ -99,7 +133,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "Step: each trigger picks a new value. Walk: each trigger moves a little from the last value.",
+            description: "Jump: each trigger picks a new value. Walk: each trigger moves a little from the last value.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -107,7 +141,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Step", "Walk"]),
+        .choices(&["Jump", "Walk"]),
         ParamSpec {
             name: "low",
             label: "Low",
@@ -133,8 +167,8 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.005)
         .ranges(WIDE_RANGES, DEFAULT_RANGE),
         ParamSpec {
-            name: "shape",
-            label: "Shape",
+            name: "distribution",
+            label: "Distribution",
             description: "Uniform: every value is equally likely. Centred: values near the middle are more likely.",
             min: 0.0,
             max: 1.0,
@@ -145,15 +179,17 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Uniform", "Centred"]),
         ParamSpec {
-            name: "step",
-            label: "Step",
-            description: "The largest move of a walk, as a fraction of the range.",
+            name: "walk_size",
+            label: "Walk size",
+            description: "The largest move of a walk, as a share of the range.",
             min: 0.0,
             max: 1.0,
             default: 0.1,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .percent()
+        .shown_when("mode", &[1]),
         // 0 means no glide, so the time mapping keeps it on the knob
         // (modulation.md, Parameter mapping).
         ParamSpec {
@@ -175,9 +211,9 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         5,
         &[
             Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "shape"),
+            Widget::select(6, 0, "distribution"),
             Widget::range(0, 2, "low", "high", "Range"),
-            Widget::knob(6, 2, "step"),
+            Widget::knob(6, 2, "walk_size"),
             Widget::knob(9, 2, "glide"),
         ],
     ),
@@ -275,8 +311,8 @@ impl Random {
     const MODE: usize = RANDOM.param_index("mode").unwrap();
     const LOW: usize = RANDOM.param_index("low").unwrap();
     const HIGH: usize = RANDOM.param_index("high").unwrap();
-    const SHAPE: usize = RANDOM.param_index("shape").unwrap();
-    const STEP: usize = RANDOM.param_index("step").unwrap();
+    const SHAPE: usize = RANDOM.param_index("distribution").unwrap();
+    const STEP: usize = RANDOM.param_index("walk_size").unwrap();
     const GLIDE: usize = RANDOM.param_index("glide").unwrap();
     const SEED: usize = RANDOM.param_index("seed").unwrap();
 
@@ -796,6 +832,18 @@ impl Module for SampleHold {
         self.edge.reset();
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SAMPLE_HOLD,
+    &CHANCE,
+    &RANDOM,
+    &FRACTAL_NOISE,
+];
 
 #[cfg(test)]
 mod tests;

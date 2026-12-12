@@ -20,7 +20,7 @@ Every LoomDSP input has a normal: its port's default, shown in its hover text an
 |---|---|---|
 | Zero | A filter's `in` | Silence. |
 | A fixed value | An Amplifier's `level`: 1 | That value, so an unpatched Amplifier is open. |
-| A transport signal | A sequencer's `phase` | The bar or beat phase. |
+| A transport signal | A sequencer's `phase` | The bar or beat phase, the play gate, or the transport's reset. |
 | The module's own phase | An oscillator's `phase` | The oscillator runs its own phase at its pitch. |
 
 The rule is short: **when nothing reaches an input, it reads its normal.** That covers four cases that look different on the canvas:
@@ -46,10 +46,10 @@ A few inputs do more than read a value when nothing reaches them. They are not n
 - The Dynamics sidechain keys from the module's own input.
 - A Chance lane follows the lane above.
 - A Logic input with no cable does not vote, so an And of two connected highs is high.
-- The Transport's `run` and `reset` take over from the panel toggle only while connected.
+- A switch's gate jack, a gate input with the same key as an on and off control, decides over the switch only while connected. The Transport's `run` and `reset` are the first (ADR-0076).
 - On a module with a source mode, the LFO and Euclidean rhythm, the mode picks what plays only while `phase` is unplugged: a free LFO runs at its rate, and Euclidean rhythm in Clock mode steps on each clock. A phase cable always drives the module, whatever the mode says (ADR-0066). The inspector says which, such as "Not connected, runs at the rate".
 
-A test lists them with their reasons, so a new one must be decided, not slipped in.
+A test lists them with their reasons, so a new one must be decided, not slipped in. Switch jacks are one class in the test, so a new switch with a gate jack needs no line of its own.
 
 ## The thru
 

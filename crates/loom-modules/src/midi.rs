@@ -85,8 +85,8 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         }
         .integer(),
         ParamSpec {
-            name: "bend-range",
-            label: "Bend Range",
+            name: "bend_range",
+            label: "Bend range",
             description: "How far a full pitch bend moves the pitch.",
             min: 0.0,
             max: 48.0,
@@ -177,7 +177,7 @@ impl NoteIn {
     }
 
     const CHANNEL: usize = NOTE_IN.param_index("channel").unwrap();
-    const BEND_RANGE: usize = NOTE_IN.param_index("bend-range").unwrap();
+    const BEND_RANGE: usize = NOTE_IN.param_index("bend_range").unwrap();
     const MODE: usize = NOTE_IN.param_index("mode").unwrap();
     const LEVEL: usize = NOTE_IN.input_index("level").unwrap();
     const PITCH: usize = NOTE_IN.output_index("pitch").unwrap();
@@ -696,6 +696,16 @@ impl Module for ControllerIn {
         self.out = 0.0;
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &NOTE_IN,
+    &CONTROLLER_IN,
+];
 
 #[cfg(test)]
 mod tests;

@@ -122,3 +122,17 @@ fn a_pan_jack_that_is_not_finite_is_left_out() {
         assert_eq!(place(jack), knob_alone, "{jack}");
     }
 }
+
+/// Width saves 0 to 2 and shows a percent through the one shared percent
+/// path: 1 reads "100%", and typing "200%" or "200" sets 2
+/// (port-and-parameter-text.md, Levels and saved values, rule 1).
+#[test]
+fn width_shows_and_takes_a_percent() {
+    let spec = &WIDTH.params[0];
+    assert_eq!(spec.name, "width");
+    assert_eq!(spec.value_text(1.0), "100%");
+    assert_eq!(spec.value_text(2.0), "200%");
+    assert_eq!(spec.value_text(0.0), "0%");
+    assert_eq!(spec.parse_value_text("200%"), Ok(2.0));
+    assert_eq!(spec.parse_value_text("200"), Ok(2.0));
+}

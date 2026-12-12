@@ -28,7 +28,7 @@ Places a sound between left and right, keeping its loudness. A stereo cable is b
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Pan** (`pan`) | L 100% to R 100% | Centre | Where the sound sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Pan** (`pan`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where the sound sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 
 ## Panel
 
@@ -48,7 +48,7 @@ The **Pan** jack adds to the knob, so an LFO there sweeps the sound around where
 
 Noise swept slowly from side to side by an LFO.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Slow Auto-Pan"),

@@ -586,5 +586,22 @@ pub use pan::PAN;
 pub use stereo::STEREO_MIXER;
 pub use width::WIDTH;
 
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &MIXER,
+    &STEREO_MIXER,
+    &CROSSFADE,
+    &JOIN,
+    &SPLIT,
+    &PAN,
+    &WIDTH,
+    &MID_SIDE_SPLIT,
+    &MID_SIDE_JOIN,
+];
+
 #[cfg(test)]
 mod tests;

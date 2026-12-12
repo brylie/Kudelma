@@ -333,7 +333,16 @@ pub static OUT: ModuleDescriptor = descriptor!(
 pub fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
     for descriptor in [
-        &RAMP, &MONO_RAMP, &PAIR, &LAG, &READ, &ADD, &SPLIT, &WIDTH, &DELAY, &OUT,
+        &RAMP,
+        &MONO_RAMP,
+        &PAIR,
+        &LAG,
+        &READ,
+        &ADD,
+        &SPLIT,
+        &WIDTH,
+        &DELAY,
+        &OUT,
     ] {
         registry.register(descriptor).unwrap();
     }

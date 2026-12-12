@@ -54,7 +54,7 @@ The input runs from 0 to 1, the same "which one of N" as a Counter's phase or Se
 
 A Counter's steps through Number to Bits, with the bits swapped, and back to a pitch through Bits to Number.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Bits Swapped"),
@@ -68,7 +68,7 @@ Patch(
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "beat"), to: (2, "trigger")),
+        PatchCable(from: (1, "on_beat"), to: (2, "clock")),
         PatchCable(from: (2, "phase"), to: (3, "in")),
         PatchCable(from: (3, "bit1"), to: (4, "bit3")),
         PatchCable(from: (3, "bit2"), to: (4, "bit2")),

@@ -1,410 +1,10 @@
-/// Unipolar modulation outputs declare their range explicitly.
-#[test]
-fn envelope_and_velocity_are_unipolar() {
-    for port in [&super::env::ENVELOPE.outputs[0], &super::midi::NOTE_IN.outputs[2]] {
-        assert_eq!(port.range, loom_core::PortRange::Span(0.0, 1.0));
-        assert_eq!(port.polarity(), loom_core::Polarity::Unipolar);
-    }
-}
+mod lists;
+use lists::{
+    INSPECTOR_ONLY, KEYS_NOT_FROM_LABELS, MULTIPLES, NON_KNOB, NUMBERS_OF_DB, SWITCHES, TIMES_FROM_0, TRIMS_IN_DB,
+};
 
-#[test]
-fn all_modules_register() {
-    assert_eq!(super::registry().len(), super::ALL.len());
-}
-
-#[test]
-fn panels_follow_the_spec() {
-    // docs/design/panels.md, Module panels on tiles: a knob for every
-    // parameter except these, and lights on MIDI Note and Envelope. Button's
-    // `on` is the button itself. Its `mode` stays in the inspector.
-    let inspector_only = [
-        ("loom.osc.noise", "seed"),
-        ("loom.gate.chance", "seed"),
-        ("loom.mod.random", "seed"),
-        ("loom.route.selector", "seed"),
-        ("loom.route.selector", "repeats"),
-        ("loom.route.distributor", "seed"),
-        ("loom.route.distributor", "repeats"),
-        ("loom.voice.spread", "seed"),
-        ("loom.io.midi-note", "channel"),
-        ("loom.io.midi-note", "bend-range"),
-        ("loom.control.button", "mode"),
-        ("loom.display.scope", "slope"),
-        ("loom.display.meter", "view"),
-        ("loom.display.meter", "window"),
-        ("loom.display.spectrum", "tilt"),
-        ("loom.display.spectrum", "hold"),
-        // The roots are marked on the keys grid (scale-and-tuning.md), which
-        // is not built yet; until then they are set in the inspector.
-        ("loom.pitch.scale", "root1"),
-        ("loom.pitch.scale", "root2"),
-        ("loom.pitch.scale", "root3"),
-        ("loom.pitch.scale", "root4"),
-        ("loom.pitch.scale", "root5"),
-        ("loom.pitch.scale", "root6"),
-        ("loom.pitch.scale", "root7"),
-        ("loom.pitch.scale", "root8"),
-        // Chord's scale setting and root are in the inspector (p2-modules.md,
-        // Chord, Panel).
-        ("loom.note.chord", "scale"),
-        ("loom.note.chord", "root"),
-    ];
-    for descriptor in super::ALL {
-        // The modules the editor and the flattener add have no panel: they
-        // are never on the canvas (sub-patches.md, The modules the
-        // flattener adds).
-        if super::INTERNAL.iter().any(|d| std::ptr::eq(*d, *descriptor)) {
-            assert!(descriptor.panel.widgets.is_empty(), "{}", descriptor.id);
-            continue;
-        }
-        let panel = &descriptor.panel;
-        for param in descriptor.params {
-            let widget = panel.widgets.iter().find(|w| w.binds(param.name));
-            if descriptor.id == "loom.control.button" && param.name == "on" {
-                assert!(
-                    matches!(
-                        widget.map(|w| w.kind),
-                        Some(loom_core::WidgetKind::Button {
-                            mode: "mode",
-                            hold: "hold"
-                        })
-                    ),
-                    "button.on"
-                );
-                continue;
-            }
-            // A transient parameter is reached through its widget only
-            // (transient-params.md): Button's `hold` is the button.
-            if param.is_transient() {
-                continue;
-            }
-            // The scope's `auto` is a toggle (panels.md, Scope module).
-            if descriptor.id == "loom.display.scope" && param.name == "auto" {
-                assert_eq!(
-                    widget.map(|w| w.kind),
-                    Some(loom_core::WidgetKind::Toggle),
-                    "scope.auto"
-                );
-                continue;
-            }
-            // The amplifier's response is a list, not a knob.
-            if descriptor.id == "loom.level.amplifier" && param.name == "response" {
-                assert!(
-                    matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
-                    "amp.response"
-                );
-                continue;
-            }
-            // Convert's mode is a list, not a knob.
-            if descriptor.id == "loom.math.convert" && param.name == "mode" {
-                assert!(
-                    matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
-                    "convert.mode"
-                );
-                continue;
-            }
-            // Choice controls that stand in for a knob on these modules.
-            let non_knob = [
-                ("loom.io.midi-note", "mode"),
-                ("loom.voice.assign", "mode"),
-                ("loom.voice.merge", "mode"),
-                ("loom.voice.merge", "handoff"),
-                ("loom.voice.spread", "mode"),
-                ("loom.io.audio-in", "pair"),
-                ("loom.io.audio-in", "mute"),
-                ("loom.gate.euclidean", "source"),
-                ("loom.route.selector", "mode"),
-                ("loom.route.distributor", "mode"),
-                ("loom.route.mute", "mute"),
-                ("loom.logic.value-stack", "order"),
-                ("loom.phase.wrap", "mode"),
-                ("loom.phase.warp", "shape"),
-                ("loom.mix.crossfade", "law"),
-                ("loom.mix.mixer", "mute1"),
-                ("loom.mix.mixer", "mute2"),
-                ("loom.mix.mixer", "mute3"),
-                ("loom.mix.mixer", "mute4"),
-                ("loom.mix.stereo", "mute1"),
-                ("loom.mix.stereo", "mute2"),
-                ("loom.mix.stereo", "mute3"),
-                ("loom.mix.stereo", "mute4"),
-                ("loom.logic.compare", "mode"),
-                ("loom.logic.logic", "op"),
-                ("loom.logic.logic", "invert"),
-                ("loom.logic.memory", "mode"),
-                ("loom.mod.sample-hold", "mode"),
-                ("loom.mod.random", "mode"),
-                ("loom.mod.random", "shape"),
-                ("loom.osc.noise", "colour"),
-                ("loom.mod.lfo", "sync"),
-                ("loom.mod.lfo", "shape"),
-                ("loom.mod.envelope", "mode"),
-                ("loom.filter.ladder", "slope"),
-                ("loom.io.midi-controller", "source"),
-                ("loom.clock.transport", "run"),
-                ("loom.filter.crossover", "bands"),
-                ("loom.fx.dynamics", "mode"),
-                ("loom.fx.dynamics", "detect"),
-                ("loom.fx.dynamics", "match"),
-                ("loom.filter.eq", "low_slope"),
-                ("loom.filter.eq", "high_slope"),
-                ("loom.display.xy", "range"),
-                ("loom.display.xy", "rotate"),
-                ("loom.gate.shaper", "length_mode"),
-                ("loom.gate.shaper", "delay_mode"),
-                ("loom.gate.shaper", "retrigger"),
-                ("loom.fx.delay", "mode"),
-                ("loom.fx.delay", "time_mode"),
-                ("loom.fx.delay", "time_note"),
-                ("loom.fx.delay", "change"),
-                ("loom.fx.delay", "interval"),
-                ("loom.fx.reverb", "mode"),
-                ("loom.fx.reverb", "interval"),
-                ("loom.distort.shaper", "curve"),
-                ("loom.distort.shaper", "match"),
-                ("loom.distort.reducer", "dither"),
-                ("loom.distort.drive", "mode"),
-                ("loom.distort.drive", "match"),
-                ("loom.distort.reducer", "smooth"),
-                ("loom.pitch.scale", "tuning"),
-                ("loom.pitch.scale", "mode"),
-                ("loom.pitch.quantise", "mode"),
-                ("loom.pitch.quantise", "scale"),
-                ("loom.mod.envelope", "loop"),
-                ("loom.note.chord", "read"),
-                ("loom.note.chord", "mode"),
-                ("loom.display.number", "show"),
-                ("loom.fx.delay-line", "quality"),
-                ("loom.filter.all-pass", "quality"),
-            ];
-            if non_knob.contains(&(descriptor.id, param.name)) {
-                assert!(
-                    matches!(
-                        widget.map(|w| w.kind),
-                        Some(loom_core::WidgetKind::Toggle | loom_core::WidgetKind::Select)
-                    ),
-                    "{}.{}",
-                    descriptor.id,
-                    param.name
-                );
-                continue;
-            }
-            // The controls that panel-widgets.md, Which modules use which
-            // widget, moves off a knob.
-            use loom_core::WidgetKind::{Fader, Number, Range};
-            let moved = match (descriptor.id, param.name) {
-                ("loom.io.midi-note", "voices")
-                | ("loom.note.chord", "voices" | "division" | "steps" | "inversion" | "spread")
-                | ("loom.distort.shaper", "harmonic")
-                | ("loom.voice.assign", "voices" | "unison")
-                | ("loom.clock.transport", "tempo")
-                | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
-                | ("loom.io.midi-controller", "controller" | "channel")
-                | ("loom.mod.lfo", "cycles")
-                | ("loom.route.selector" | "loom.route.distributor", "count")
-                | ("loom.pitch.scale", "scales")
-                | ("loom.clock.divide", "n" | "offset")
-                | ("loom.clock.counter", "steps")
-                | ("loom.logic.value-stack", "size")
-                | ("loom.logic.to-bits" | "loom.logic.from-bits", "bits")
-                | ("loom.gate.step-select", "steps")
-                | ("loom.phase.ratio", "multiply" | "divide")
-                | ("loom.voice.split", "first")
-                | ("loom.fx.delay", "taps") => Some(Number),
-                ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
-                    Some(Fader { vertical: true })
-                }
-                ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
-                ("loom.mod.random" | "loom.level.clamp", "low" | "high") => Some(Range {
-                    high: "high",
-                    vertical: false,
-                }),
-                _ => None,
-            };
-            if let Some(kind) = moved {
-                assert_eq!(widget.map(|w| w.kind), Some(kind), "{}.{}", descriptor.id, param.name);
-                continue;
-            }
-            let knob = widget.is_some_and(|w| w.kind == loom_core::WidgetKind::Knob);
-            let expected = !inspector_only.contains(&(descriptor.id, param.name));
-            assert_eq!(knob, expected, "{}.{}", descriptor.id, param.name);
-        }
-        let lights: Vec<&str> = panel
-            .widgets
-            .iter()
-            .filter(|w| w.kind == loom_core::WidgetKind::Light)
-            .map(|w| w.bind())
-            .collect();
-        let expected: &[&str] = match descriptor.id {
-            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
-            "loom.io.audio-in" => &["active"],
-            "loom.mod.envelope" => &["level"],
-            "loom.logic.memory" => &["state"],
-            // Trigger lights (panels.md, Lights for one-sample triggers).
-            // Phase Trigger's face has the lamp instead (module-faces.md,
-            // Which phase ring is which; #947 plan, question 12).
-            "loom.clock.divide" => &["fired"],
-            "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
-            "loom.clock.transport" => &["beat"],
-            "loom.phase.from-clock" => &["running"],
-            "loom.clock.counter" => &["wrapped"],
-            "loom.gate.shaper" => &["gate"],
-            _ => &[],
-        };
-        assert_eq!(lights, expected, "{}", descriptor.id);
-        let meters: Vec<&str> = panel
-            .widgets
-            .iter()
-            .filter(|w| w.kind == loom_core::WidgetKind::Meter)
-            .map(|w| w.bind())
-            .collect();
-        let expected: &[&str] = match descriptor.id {
-            "loom.display.meter" => &["out"],
-            "loom.fx.dynamics" => &["reduction"],
-            _ => &[],
-        };
-        assert_eq!(meters, expected, "{}", descriptor.id);
-        let scopes: Vec<&str> = panel
-            .widgets
-            .iter()
-            .filter(|w| w.kind == loom_core::WidgetKind::Scope)
-            .map(|w| w.bind())
-            .collect();
-        let expected: &[&str] = if descriptor.id == "loom.display.scope" {
-            &["out"]
-        } else {
-            &[]
-        };
-        assert_eq!(scopes, expected, "{}", descriptor.id);
-    }
-}
-
-/// Amplifier gain and Audio In gain are level trims, so a player reads
-/// them in decibels: unity gain is 0 dB and silence is minus infinity
-/// (#646, modulation.md, Parameter mapping).
-#[test]
-fn level_trims_read_in_decibels() {
-    for (descriptor, name) in [(&crate::level::AMP, "gain"), (&crate::io::AUDIO_IN, "gain")] {
-        let param = &descriptor.params[descriptor.param_index(name).unwrap()];
-        assert_eq!(param.value_text(1.0), "0.0 dB", "{}.{name}", descriptor.id);
-        assert_eq!(param.value_text(0.0), "−∞ dB", "{}.{name}", descriptor.id);
-        assert_eq!(param.default_text(), "0.0 dB", "{}.{name}", descriptor.id);
-    }
-}
-
-/// The times that must reach 0, so they are on the time mapping: 0 at the
-/// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 8] = [
-    ("loom.route.selector", "fade"),
-    ("loom.route.distributor", "fade"),
-    ("loom.route.mute", "fade"),
-    ("loom.io.midi-controller", "smoothing"),
-    ("loom.mod.slope", "smoothing"),
-    ("loom.mod.random", "glide"),
-    ("loom.gate.shaper", "delay"),
-    ("loom.fx.reverb", "predelay"),
-];
-
-/// Every time that reaches 0 is on the time mapping, and the short times a
-/// player wants get the travel: 10 ms sits at 20% or more of each knob, and
-/// Fade's and Smoothing's defaults sit between 10% and 50% (module audit
-/// A-28; modulation.md, Parameter mapping). Reverb's pre-delay is left out
-/// of the default check: its 20 ms default is a room's gap, not a short
-/// smoothing time.
-#[test]
-fn times_that_reach_0_use_the_time_mapping() {
-    use loom_core::ParamMapping;
-    for (id, name) in TIMES_FROM_0 {
-        let descriptor = super::ALL.iter().find(|d| d.id == id).expect(id);
-        let param = &descriptor.params[descriptor.param_index(name).expect(name)];
-        assert_eq!(
-            param.options.mapping,
-            ParamMapping::Time {
-                floor: loom_core::TIME_FLOOR
-            },
-            "{id}.{name}"
-        );
-        let ten_ms = param.normalize(0.01);
-        assert!(ten_ms >= 0.2, "{id}.{name}: 10 ms at {ten_ms}");
-        if matches!(name, "fade" | "smoothing") {
-            let default = param.normalize(param.default);
-            assert!((0.1..=0.5).contains(&default), "{id}.{name}: default at {default}");
-        }
-    }
-}
-
-#[test]
-fn parameters_in_hz_and_seconds_are_logarithmic() {
-    use loom_core::ParamMapping;
-    for descriptor in super::ALL {
-        for param in descriptor.params {
-            // The times that reach 0 are on the time mapping, checked by
-            // `times_that_reach_0_use_the_time_mapping`.
-            if TIMES_FROM_0.contains(&(descriptor.id, param.name)) {
-                continue;
-            }
-            // The Envelope's delay and hold start at 0 (instant): linear with
-            // a range switch (envelope.md, Ports and parameters), so the short range
-            // gives short times the travel.
-            if [("loom.mod.envelope", "delay"), ("loom.mod.envelope", "hold")].contains(&(descriptor.id, param.name)) {
-                assert_eq!(param.options.mapping, ParamMapping::Linear);
-                continue;
-            }
-            // The two Mixers' levels, Amplifier gain, and Audio In gain read in
-            // decibels (modulation.md, Parameter mapping).
-            let trim =
-                [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
-            let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
-            if trim || mixer && param.name.starts_with("level") {
-                assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
-                continue;
-            }
-            // A ratio and a Q are heard as multiples, as a frequency is, and
-            // so is the Slope Detector's threshold, a rate over five decades.
-            let multiple = [
-                ("loom.fx.dynamics", "ratio"),
-                ("loom.filter.eq", "mid_q"),
-                ("loom.mod.slope", "threshold"),
-            ];
-            let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
-                ParamMapping::Logarithmic
-            } else {
-                ParamMapping::Linear
-            };
-            assert_eq!(param.options.mapping, expected, "{}.{}", descriptor.id, param.name);
-        }
-    }
-}
-
-/// Every built-in logarithmic parameter maps within 1e-6 of the formula in
-/// modulation.md, worked out in double precision (#387).
-#[test]
-fn logarithmic_parameters_map_to_a_millionth() {
-    use loom_core::ParamMapping;
-    let mut checked = 0;
-    for descriptor in super::ALL {
-        for param in descriptor.params {
-            if param.options.mapping != ParamMapping::Logarithmic {
-                continue;
-            }
-            checked += 1;
-            let mapper = param.mapper();
-            let (min, max) = (f64::from(param.min), f64::from(param.max));
-            for step in 0..=10_000 {
-                let t = step as f32 / 10_000.0;
-                let exact = min * (max / min).powf(f64::from(t));
-                let error = (f64::from(mapper.denormalize(t)) / exact - 1.0).abs();
-                assert!(
-                    error <= 1e-6,
-                    "{}.{} at {t}: off by {error:e}",
-                    descriptor.id,
-                    param.name
-                );
-            }
-        }
-    }
-    assert!(checked > 20, "{checked} logarithmic parameters");
-}
+mod mappings;
+mod panels;
 
 /// Every built-in module follows the text rules (port-and-parameter-text.md,
 /// Module names and summaries; #458): Title Case names, summaries of at
@@ -477,277 +77,6 @@ fn choice_ranges_read_as_names() {
     assert!(shape.range_text().contains(", or "), "{}", shape.range_text());
 }
 
-/// Every built-in panel reads top to bottom as view, then choices, then
-/// continuous controls (panels.md, Panel layout, principles 1 to 3): no
-/// result view starts below a choice or knob, and no choice starts
-/// below a knob.
-#[test]
-fn panels_put_the_view_first_then_choices_then_knobs() {
-    use loom_core::WidgetKind as K;
-    let rank = |kind: &K| match kind {
-        K::Shape { .. } | K::Scope | K::Meter => Some(0),
-        K::Segmented { .. } | K::Select | K::Radio => Some(1),
-        K::Knob => Some(2),
-        _ => None,
-    };
-    for d in crate::registry().iter() {
-        let ranked: Vec<_> = d
-            .panel
-            .widgets
-            .iter()
-            .filter_map(|w| rank(&w.kind).map(|r| (r, w.y, w.bind())))
-            .collect();
-        for &(ra, ya, a) in &ranked {
-            for &(rb, yb, b) in &ranked {
-                assert!(
-                    !(ra < rb && ya > yb),
-                    "{}: `{a}` sits below `{b}`, which should come after it",
-                    d.id
-                );
-            }
-        }
-    }
-}
-
-/// Every named choice a built-in tile shows is a select list, or a toggle
-/// when its names are exactly Off and On. The four knobs are the ones the
-/// spec names, with their reasons (panels.md, Panel layout, principle 6).
-/// Every toggle and button holds a parameter named Off and On, so the
-/// inspector shows it as a switch (module audit A-21).
-#[test]
-fn every_named_choice_is_a_list_or_a_toggle() {
-    use loom_core::WidgetKind as K;
-    let mut knobs = Vec::new();
-    let mut lists = 0;
-    // The on and off parameters of module audit A-21: each keeps a Toggle
-    // or a Button on its tile.
-    let mut switches = vec![
-        ("loom.clock.transport", "run"),
-        ("loom.control.button", "on"),
-        ("loom.mix.mixer", "mute1"),
-        ("loom.mix.mixer", "mute2"),
-        ("loom.mix.mixer", "mute3"),
-        ("loom.mix.mixer", "mute4"),
-        ("loom.mix.stereo", "mute1"),
-        ("loom.mix.stereo", "mute2"),
-        ("loom.mix.stereo", "mute3"),
-        ("loom.mix.stereo", "mute4"),
-        ("loom.io.audio-in", "mute"),
-        ("loom.display.scope", "auto"),
-        ("loom.display.xy", "rotate"),
-        ("loom.logic.logic", "invert"),
-    ];
-    for d in crate::registry().iter() {
-        for w in d.panel.widgets {
-            assert!(
-                !matches!(w.kind, K::Radio | K::Segmented { .. }),
-                "{}: `{}` shows every choice at once",
-                d.id,
-                w.bind()
-            );
-            let Some(param) = d.param_index(w.bind()).map(|index| &d.params[index]) else {
-                continue;
-            };
-            if !w.is_control() {
-                continue;
-            }
-            if matches!(w.kind, K::Toggle | K::Button { .. }) {
-                // A transient one on a Button is a press, not a state
-                // (panels.md, Choice names).
-                let press = param.options.transient && matches!(w.kind, K::Button { .. });
-                assert!(
-                    param.is_off_on() || press,
-                    "{}.{} is not named Off and On",
-                    d.id,
-                    param.name
-                );
-                switches.retain(|&(id, name)| (id, name) != (d.id, param.name));
-                continue;
-            }
-            if param.options.choices.is_empty() {
-                continue;
-            }
-            match w.kind {
-                K::Select => lists += 1,
-                K::Knob => knobs.push((d.id, param.name)),
-                _ => panic!("{}.{} is a {:?}", d.id, param.name, w.kind),
-            }
-        }
-    }
-    knobs.sort_unstable();
-    assert_eq!(
-        knobs,
-        [
-            ("loom.clock.clock", "rate"),
-            ("loom.clock.clock", "ratio2"),
-            ("loom.clock.clock", "ratio3"),
-            ("loom.clock.clock", "ratio4"),
-            ("loom.clock.transport", "denominator"),
-            ("loom.gate.shaper", "delay_note"),
-            ("loom.gate.shaper", "length_note"),
-        ]
-    );
-    assert!(lists >= 24, "{lists} lists");
-    assert!(
-        switches.is_empty(),
-        "not a Toggle or a Button on the tile: {switches:?}"
-    );
-}
-
-/// No built-in panel is more than one grid unit wider than its widest
-/// row of widgets needs (principle 7: no empty quarters).
-#[test]
-fn panels_are_no_wider_than_their_rows() {
-    for d in crate::registry().iter() {
-        let widest = d
-            .panel
-            .widgets
-            .iter()
-            .map(|w| w.x + d.widget_size(w).0)
-            .max()
-            .unwrap_or(0);
-        assert!(
-            d.panel.width <= widest + 1 || d.panel.widgets.is_empty(),
-            "{}: the panel is {} wide, its widest row {widest}",
-            d.id,
-            d.panel.width
-        );
-    }
-}
-
-/// "Which one of N" is a phase from 0 to 1 on both sides: Scale and
-/// Tuning's `scale` output and the `select` inputs it can drive (module
-/// audit A-12).
-#[test]
-fn which_one_of_n_is_a_phase() {
-    let span = loom_core::PortRange::Span(0.0, 1.0);
-    let selector = &super::route::SELECTOR;
-    let scale = &super::pitch::SCALE;
-    assert_eq!(selector.inputs[selector.input_index("select").unwrap()].range, span);
-    assert_eq!(scale.inputs[scale.input_index("select").unwrap()].range, span);
-    assert_eq!(scale.outputs[scale.output_index("scale").unwrap()].range, span);
-}
-
-/// Every parameter of a role is filled by at least one module that fills
-/// the role, so a slot never offers a control that no choice has (module
-/// audit A-10). A role that no built module fills yet is skipped: its
-/// parameters wait for the module its spec names.
-#[test]
-fn every_role_parameter_has_a_module_behind_it() {
-    let mut missing = Vec::new();
-    for role in loom_core::roles::ALL {
-        let fillers: Vec<_> = super::ALL
-            .iter()
-            .filter(|d| d.id.starts_with("loom."))
-            .flat_map(|d| {
-                d.roles
-                    .iter()
-                    .filter(|f| std::ptr::eq(f.role, *role))
-                    .map(move |f| (d, f))
-            })
-            .collect();
-        if fillers.is_empty() {
-            continue;
-        }
-        for param in role.params {
-            let filled = fillers
-                .iter()
-                .any(|(d, f)| d.param_index(&f.own_param(param.name)).is_some());
-            if !filled {
-                missing.push(format!("{} {}", role.id, param.name));
-            }
-        }
-    }
-    assert!(missing.is_empty(), "role parameters no module fills: {missing:?}");
-}
-
-/// A parameter in octaves is a whole number, since the modules round it
-/// (module audit A-22, oscillators.md).
-#[test]
-fn octaves_are_whole_numbers() {
-    for descriptor in super::ALL {
-        for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
-            assert!(param.options.integer, "{} {}", descriptor.id, param.name);
-        }
-    }
-}
-
-/// A whole octave reads as a whole number, with no decimals: a Sine one
-/// octave down reads "-1 oct" (module audit A-22).
-#[test]
-fn a_whole_octave_reads_whole() {
-    let octave = &crate::osc::SINE.params[crate::osc::SINE.param_index("octave").unwrap()];
-    assert_eq!(octave.value_text(-1.0), "-1 oct");
-    assert_eq!(octave.value_text(0.0), "0 oct");
-}
-
-/// An on and off parameter is a choice named Off and On, so the inspector
-/// shows a switch and the help page names the two values (module audit
-/// A-21, panels.md, Choice names). A transient one is a momentary button,
-/// not a state, and stays a plain number.
-#[test]
-fn on_and_off_parameters_are_named() {
-    let mut unnamed = Vec::new();
-    for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
-        for param in descriptor.params {
-            let off_on = param.options.integer && param.min == 0.0 && param.max == 1.0;
-            if off_on && !param.options.transient && param.options.choices.is_empty() {
-                unnamed.push(format!("{} {}", descriptor.id, param.name));
-            }
-        }
-    }
-    assert!(unnamed.is_empty(), "on and off parameters with no names: {unnamed:?}");
-}
-
-/// A count of things is a Number on the tile, never a Knob (module audit
-/// A-30): a whole number with no unit and no choice names. A whole number
-/// with a unit, such as Octave, is an amount and may be a knob. The two
-/// exceptions are the ones panels.md, principle 11, names.
-#[test]
-fn counts_are_numbers_on_the_tile() {
-    let exceptions = [("loom.clock.transport", "numerator"), ("loom.fx.delay", "taps")];
-    let mut knobs = Vec::new();
-    for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
-        for widget in descriptor.panel.widgets {
-            if widget.kind != loom_core::WidgetKind::Knob {
-                continue;
-            }
-            for name in widget.params() {
-                let Some(index) = descriptor.param_index(name) else {
-                    continue;
-                };
-                let param = &descriptor.params[index];
-                if param.options.integer
-                    && param.unit.is_empty()
-                    && param.options.choices.is_empty()
-                    && !exceptions.contains(&(descriptor.id, param.name))
-                {
-                    knobs.push(format!("{} {}", descriptor.id, param.name));
-                }
-            }
-        }
-    }
-    assert!(knobs.is_empty(), "counts shown as knobs: {knobs:?}");
-}
-
-/// No frequency knob goes past 20 kHz, where the modules hold every
-/// frequency below half the sample rate (module audit A-20). The Bit
-/// Reducer's rate is a sample rate, not a frequency in the sound: at or
-/// above the engine's sample rate it takes every sample, so it reaches
-/// 96 kHz (shapers.md, Bit Reducer parameters).
-#[test]
-fn frequencies_stop_at_20_khz() {
-    let exceptions = [("loom.distort.reducer", "rate")];
-    for descriptor in super::ALL {
-        for param in descriptor.params.iter().filter(|p| p.unit == "Hz") {
-            if exceptions.contains(&(descriptor.id, param.name)) {
-                continue;
-            }
-            assert!(param.max <= 20_000.0, "{} {}: {}", descriptor.id, param.name, param.max);
-        }
-    }
-}
-
 /// Every built-in module ID is `loom.<slug>.<name>` (ADR-0075): the slug is a
 /// category in `CATEGORIES`, the descriptor's category is that slug's name,
 /// its family is that slug's family, and the name is lowercase words joined
@@ -781,4 +110,325 @@ fn module_ids_follow_their_category() {
             .all(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
         assert!(words_ok, "{}: a module name is lowercase words joined by hyphens", d.id);
     }
+}
+
+/// Every parameter key whose saved value means the same everywhere: a share
+/// (0 to 1, or -1 to 1, shown as a percent) or a level trim (a gain from 0,
+/// read in decibels). A key some module uses another way is left out, so a
+/// match in the sources can only be that kind of value (ADR-0076, rules 1
+/// and 2).
+fn keys_of_one_kind(kind: fn(&loom_core::ParamSpec) -> bool) -> Vec<(&'static str, f32, f32)> {
+    let mut keys: std::collections::BTreeMap<&str, Option<(f32, f32)>> = Default::default();
+    for descriptor in super::ALL {
+        for param in descriptor.params {
+            let entry = keys.entry(param.name).or_insert(Some((param.min, param.max)));
+            *entry = match (*entry, kind(param)) {
+                (Some((min, max)), true) => Some((min.min(param.min), max.max(param.max))),
+                _ => None,
+            };
+        }
+    }
+    keys.into_iter()
+        .filter_map(|(key, range)| range.map(|(min, max)| (key, min, max)))
+        .collect()
+}
+
+/// The number written right after `at` in `line`, if one is. A number
+/// with no point is a place on a panel or a count, not a value, so only one
+/// with a point counts.
+fn number_after(line: &str, at: usize) -> Option<f32> {
+    // A module sheet case writes `Number(50.0)`.
+    let rest = line[at..].strip_prefix("Number(").unwrap_or(&line[at..]);
+    let end = rest
+        .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '_')))
+        .unwrap_or(rest.len());
+    let number = &rest[..end];
+    number
+        .contains('.')
+        .then(|| number.replace('_', "").parse().ok())
+        .flatten()
+}
+
+/// The key before each `", ` or `": ` in `line`, and each upper-case
+/// constant before `, ` after `::`, with the place after the separator.
+/// Gives false finds as well; the caller looks each one up in a list of
+/// keys.
+fn keys_in(line: &str) -> Vec<(String, usize)> {
+    let mut found = Vec::new();
+    for separator in ["\", ", "\": "] {
+        for (at, _) in line.match_indices(separator) {
+            // `param("gain", -10.0, ...)` builds a test's own descriptor,
+            // where the key means something else; `.param(` sets a value.
+            if let Some(open) = line[..at].rfind('"')
+                && !(line[..open].ends_with("param(") && !line[..open].ends_with(".param("))
+            {
+                found.push((line[open + 1..at].to_string(), at + separator.len()));
+            }
+        }
+    }
+    for (at, _) in line.match_indices(", ") {
+        let before = &line[..at];
+        let start = before
+            .trim_end_matches(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            .len();
+        if start < at && before[..start].ends_with("::") {
+            found.push((before[start..].to_lowercase(), at + 2));
+        }
+    }
+    found
+}
+
+/// Every key of a module (ports, parameters, displays) with its label.
+fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'static str)> {
+    let mut keys: Vec<_> = d.inputs.iter().chain(d.outputs).map(|p| (p.name, p.label)).collect();
+    keys.extend(d.params.iter().map(|p| (p.name, p.label)));
+    keys.extend(d.displays.iter().map(|p| (p.name, p.label)));
+    keys
+}
+
+/// Factors whose convention is read in percent past 100, such as a stereo
+/// width shown 0 to 200% (ADR-0076, rule 1).
+const PERCENT_PAST_ONE: &[(&str, &str)] = &[("loom.mix.width", "width")];
+
+/// Every entry of an allowlist names a module and a key that exist, so a
+/// rename or a removal never leaves a stale entry that excuses nothing, or
+/// excuses the next module that takes the name.
+#[test]
+fn every_allowlist_entry_names_a_real_key() {
+    let registry = crate::registry();
+    let lists: [(&str, &[(&str, &str)]); 3] = [
+        ("KEYS_NOT_FROM_LABELS", KEYS_NOT_FROM_LABELS),
+        ("NUMBERS_OF_DB", NUMBERS_OF_DB),
+        ("PERCENT_PAST_ONE", PERCENT_PAST_ONE),
+    ];
+    for (list, entries) in lists {
+        for &(id, key) in entries {
+            let d = registry
+                .resolve(id)
+                .unwrap_or_else(|_| panic!("{list}: no module {id}"));
+            assert!(
+                keys_and_labels(d).iter().any(|&(k, _)| k == key),
+                "{list}: {id} has no key `{key}`"
+            );
+        }
+    }
+    for &(id, key) in NUMBERS_OF_DB.iter().chain(PERCENT_PAST_ONE) {
+        let d = registry.resolve(id).expect("checked above");
+        assert!(d.param_index(key).is_some(), "{id}.{key} is not a parameter");
+    }
+}
+
+/// The short words a key may use for a longer one: the acronyms of
+/// ADR-0075, `mod`, `freq`, and the symbol `q` (ADR-0076, Keys).
+const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"];
+
+/// Whole words of four letters or fewer that keys use. A key word that
+/// short is either one of these or on [`SHORT_WORDS`], so a new clipped
+/// word, such as `res` for resonance, is a visible decision. `a`, `b`,
+/// `x`, and `y` are the names of an input pair or an axis; `a` to `g` are
+/// also the note names.
+const WHOLE_SHORT_WORDS: &[&str] = &[
+    // keep-sorted start
+    "a",
+    "add",
+    "as",
+    "auto",
+    "b",
+    "back",
+    "band",
+    "bar",
+    "bars",
+    "beat",
+    "bend",
+    "bias",
+    "bit",
+    "bits",
+    "c",
+    "cut",
+    "d",
+    "done",
+    "drop",
+    "e",
+    "edge",
+    "end",
+    "f",
+    "fade",
+    "fall",
+    "fire",
+    "form",
+    "full",
+    "g",
+    "gain",
+    "gate",
+    "hand",
+    "held",
+    "high",
+    "hits",
+    "hold",
+    "in",
+    "jump",
+    "keep",
+    "knee",
+    "law",
+    "left",
+    "loop",
+    "low",
+    "mid",
+    "mix",
+    "mode",
+    "mute",
+    "note",
+    "now",
+    "off",
+    "on",
+    "open",
+    "out",
+    "pair",
+    "pan",
+    "part",
+    "pass",
+    "peak",
+    "pop",
+    "pre",
+    "pull",
+    "push",
+    "rate",
+    "read",
+    "real",
+    "rest",
+    "rise",
+    "root",
+    "run",
+    "seed",
+    "show",
+    "side",
+    "size",
+    "step",
+    "stop",
+    "sub",
+    "sync",
+    "taps",
+    "tilt",
+    "time",
+    "tone",
+    "top",
+    "tune",
+    "unit",
+    "view",
+    "walk",
+    "wrap",
+    "x",
+    "y",
+    // keep-sorted end
+];
+
+/// Every key is lower-case words joined by underscores, a number right
+/// after its word, and uses its label's words: so a key spells its words
+/// out, as the label does, and the allowed short words (`lfo`, `svf`,
+/// `midi`, `adsr`, `mod`, `freq`, `q`) appear only where the label writes
+/// them. The ports `in` and `out` are the shared names for a signal's way
+/// in and out, whatever the label (ADR-0075, ADR-0076;
+/// port-and-parameter-text.md, Keys).
+#[test]
+fn keys_follow_the_name_rule() {
+    let mut problems = Vec::new();
+    for d in crate::registry().iter() {
+        let mut keys = keys_and_labels(d);
+        keys.extend(d.data.iter().map(|slot| (slot.name, "")));
+        for (key, label) in keys {
+            let form = key.split('_').all(|word| {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                !letters.is_empty() && letters.bytes().all(|b| b.is_ascii_lowercase())
+            });
+            if !form {
+                problems.push(format!("{}.{key}: not lower-case words joined by underscores", d.id));
+                continue;
+            }
+            for word in key.split('_') {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                if letters.len() <= 4 && !SHORT_WORDS.contains(&letters) && !WHOLE_SHORT_WORDS.contains(&letters) {
+                    problems.push(format!(
+                        "{}.{key}: `{letters}` is a short word on neither list: spell it out, or add it to \
+                         SHORT_WORDS (ADR-0076) or, if it is a whole word, to WHOLE_SHORT_WORDS",
+                        d.id
+                    ));
+                }
+            }
+            if label.is_empty() || matches!(key, "in" | "out") || KEYS_NOT_FROM_LABELS.contains(&(d.id, key)) {
+                continue;
+            }
+            let label_words: Vec<String> = label
+                .split([' ', '-', '+'])
+                .map(|w| w.trim_end_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+                .collect();
+            for word in key.split('_') {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                if !label_words
+                    .iter()
+                    .any(|w| w.trim_end_matches(|c: char| c.is_ascii_digit()) == letters)
+                {
+                    problems.push(format!(
+                        "{}.{key}: `{letters}` is not a word of the label \"{label}\"",
+                        d.id
+                    ));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// Labels and choice names are in sentence case: the first letter is a
+/// capital, and a later word has a capital only if it is an allowed
+/// acronym, symbol, or unit (ADR-0075; port-and-parameter-text.md, rule 4).
+#[test]
+fn labels_are_in_sentence_case() {
+    const CAPITALS: &[&str] = &[
+        // keep-sorted start
+        "AD",
+        "ADSR",
+        "AR",
+        "BPM",
+        "Hz",
+        "LFO",
+        "MIDI",
+        "Q",
+        "RMS",
+        "SVF",
+        "dB",
+        "dB/oct",
+        "kHz",
+        // keep-sorted end
+    ];
+    let mut problems = Vec::new();
+    for d in crate::registry().iter() {
+        let mut labels: Vec<&str> = keys_and_labels(d).into_iter().map(|(_, label)| label).collect();
+        labels.extend(d.params.iter().flat_map(|p| p.options.choices.iter().copied()));
+        for label in labels {
+            let first = label.chars().next().unwrap_or(' ');
+            let first_word = label.split(' ').next().unwrap_or("");
+            if first.is_lowercase() && !CAPITALS.contains(&first_word) {
+                problems.push(format!("{}: \"{label}\" starts in lower case", d.id));
+            }
+            for word in label.split(' ').skip(1) {
+                if word.chars().any(char::is_uppercase) && !CAPITALS.contains(&word) {
+                    problems.push(format!("{}: \"{label}\" has the capital word `{word}`", d.id));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// Whether `label` names a level control: Gain, Level, or Output, alone,
+/// with a number, or at the end of a longer label ("Low gain").
+fn names_a_level(label: &str) -> bool {
+    ["Gain", "Level", "Output"].iter().any(|word| {
+        let lower = word.to_lowercase();
+        label == *word
+            || label
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.trim().parse::<u32>().is_ok())
+            || label.ends_with(&format!(" {lower}"))
+    })
 }

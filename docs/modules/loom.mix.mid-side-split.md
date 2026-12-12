@@ -38,7 +38,7 @@ Use it to work on what the two sides of a stereo sound share, the mid, apart fro
 
 A stereo pair whose side part is turned down, which narrows it, then joined again.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Quieter Sides"),

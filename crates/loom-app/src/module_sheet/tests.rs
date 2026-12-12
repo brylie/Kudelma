@@ -167,8 +167,8 @@ fn reduced_motion_draws_the_same_each_time() {
 }
 
 /// Each cell with the keys or the pointer on a part differs from the plain
-/// cell: the hovered control, the focused control, handle, step grid cell,
-/// port, and tile.
+/// cell: the hovered control and curve, the focused control, handle, step
+/// grid cell, port, and tile.
 #[test]
 fn each_pose_shows() {
     let poses: &[(&str, &[&str])] = &[
@@ -193,6 +193,7 @@ fn each_pose_shows() {
             ],
         ),
         ("loom.note.chord", &["Step grid cell focused"]),
+        ("test.sequence", &["Curve hover text"]),
     ];
     for &(id, words) in poses {
         let mut sheet = sheet(id, SHORT);
@@ -272,8 +273,8 @@ fn each_cell_holds_what_its_label_says() {
             ("Driven, seen with tritanopia", 1.0, Tritanopia, plain),
         ],
     );
-    let plain: &[f32] = &[0.0, 16.0, 4.0, 0.0];
-    let widest: &[f32] = &[0.0, 10.0, 10.0, 10.0];
+    let plain: &[f32] = &[0.0, 16.0, 4.0, 0.0, 1.0];
+    let widest: &[f32] = &[0.0, 10.0, 10.0, 10.0, 0.996_132_8];
     holds(
         &sheet("loom.gate.euclidean", SHORT),
         &[
@@ -283,13 +284,19 @@ fn each_cell_holds_what_its_label_says() {
             ("Reduced, 68%", reduced, Normal, plain),
             ("Header and jacks, 51%", header, Normal, plain),
             ("Source hover text", 1.0, Normal, plain),
-            ("Steps focused, widest text 10", 1.0, Normal, &[0.0, 10.0, 4.0, 0.0]),
+            // The first value that reads 100%, where every letter is as wide.
+            (
+                "Length focused, widest text 100%",
+                1.0,
+                Normal,
+                &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
+            ),
             ("Phase port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
-            ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0]),
-            ("Every control at maximum", 1.0, Normal, &[0.0, 32.0, 32.0, 31.0]),
+            ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0, 0.01]),
+            ("Every control at maximum", 1.0, Normal, &[0.0, 32.0, 32.0, 31.0, 1.0]),
             ("Source: Phase (default)", 1.0, Normal, plain),
-            ("Source: Clock", 1.0, Normal, &[1.0, 16.0, 4.0, 0.0]),
+            ("Source: Clock", 1.0, Normal, &[1.0, 16.0, 4.0, 0.0, 1.0]),
             ("Every control at its widest text: Steps 10", 1.0, Normal, widest),
             ("Every control modulated", 1.0, Normal, plain),
             ("Driven", 1.0, Normal, plain),
@@ -470,7 +477,7 @@ fn the_widest_text_is_found_with_few_measures() {
     assert_eq!(count.0, choices(&euclid.params[steps]).count());
 
     let clock = module_view::find("loom.clock.clock", false).unwrap();
-    let choice = clock.param_index("rate").expect("Clock has a rate");
+    let choice = clock.param_index("note").expect("Clock has a note length");
     let found = widest(clock, choice, &mut Counting::default());
     let names = clock.params[choice].options.choices;
     assert!(names.contains(&found.words.as_str()));
@@ -525,6 +532,8 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
+        // A curve's hover text has a cell of its own.
+        let curve = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
         let cases = cases::of(module.id).len();
         // A taps face also shows at two small sizes, with and without its readouts.
         let small = 2 * usize::from(
@@ -537,7 +546,7 @@ fn the_number_of_cells_follows_the_modes() {
         );
         assert_eq!(
             sheet.cells.len(),
-            19 + 2 * handles + chosen + cases + small + 4 * pickers - left_out,
+            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve - left_out,
             "{}",
             module.id
         );
@@ -967,7 +976,7 @@ fn each_case_holds_what_it_names() {
         "Notes"
     );
     assert_eq!(
-        param::format(spec("time_note"), held[module.param_index("time_note").unwrap()]),
+        param::format(spec("note"), held[module.param_index("note").unwrap()]),
         "1 bar dotted"
     );
     let graph = delay.patches[notes.patch].session.controller.graph();

@@ -27,7 +27,7 @@ Makes a stereo sound narrower or wider, keeping what both sides share where it i
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Width** (`width`) | 0 to 100% | 50% | How much of the difference between the sides is kept: 0% is mono, 100% as it came in, 200% twice as wide. |
+| **Width** (`width`) | 0 to 2 (shown as 0% to 200%) | 100% | How much of the difference between the sides is kept: 0% is mono, 100% as it came in, 200% twice as wide. |
 
 ## Panel
 
@@ -47,7 +47,7 @@ A mono cable has no difference between its sides, so Width passes it unchanged a
 
 Two slightly detuned saws joined into a stereo pair, then widened.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Wider Saws"),

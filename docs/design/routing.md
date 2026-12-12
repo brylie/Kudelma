@@ -25,15 +25,15 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `in` (audio, default 0). `step` (gate), `select` (modulation, range 0 to 1), and `reset` (gate), each default 0, each downmixed |
+| Inputs | `in` (audio, default 0). `clock` (gate), `select` (modulation, range 0 to 1), and `reset` (gate), each default 0, each downmixed |
 | Outputs | `out1` to `out8` |
 | Parameters | `mode`, `count`, `fade`, `repeats`, and `seed`, with Selector's ranges, defaults, and choices: Step, Select, Random; 2 to 8, default 4; 0 to 1 s, default 0.005 s, on the time mapping; Avoid, Allow |
 | Panel | As Selector's: one row with a select list for `mode`, a number for `count`, and a knob for `fade`. `repeats` and `seed` in the inspector only |
 
-- **Picking is Selector's, rule for rule.** Step waits on output 1 after a start or a `reset`. Select picks `floor(select × count)`, clamped, and holds on a value that is not finite. Random avoids the current output unless `repeats` is Allow. A `reset` comes before a `step` on the same frame. A modulated `seed` restarts the sequence. Lowering `count` moves to the last output in use. A change of `mode` keeps the output and the wait. The two modules share one picker in code. *Why:* a player who learns one knows the other, and one picker cannot drift into two behaviours.
+- **Picking is Selector's, rule for rule.** Step waits on output 1 after a start or a `reset`. Select picks `floor(select × count)`, clamped, and holds on a value that is not finite. Random avoids the current output unless `repeats` is Allow. A `reset` comes before a `clock` on the same frame. A modulated `seed` restarts the sequence. Lowering `count` moves to the last output in use. A change of `mode` keeps the output and the wait. The two modules share one picker in code. *Why:* a player who learns one knows the other, and one picker cannot drift into two behaviours.
 - **Fade.** Each output has a gain that moves in a linear ramp toward 1 (the chosen output) or 0 (the others) over `fade` seconds. Output `k` is `in × gain_k / Σ gain`. At `fade` 0 the switch is instant. *Why divide by the sum:* the outputs then always add up to the input, also when switches come faster than the fade, so a Distributor that feeds a Mixer changes nothing.
 - **An output that is not chosen gives 0,** not the last value it had. An output at gain 0 is exactly 0, even for an infinite input. *Why:* an output that holds would keep a gate open on a voice the Distributor has left. A Sample and Hold after an output gives a held value where one is wanted.
-- **Stereo.** The Distributor is the second seeded route of ADR-0036. Its channel stays out of its seed, and a new right side copies the left side's random stream, so both sides of a stereo signal go to the same output ([stereo](stereo.md), rules 15 and 27). `step`, `select`, and `reset` downmix, so a stereo cable on them cannot part the sides.
+- **Stereo.** The Distributor is the second seeded route of ADR-0036. Its channel stays out of its seed, and a new right side copies the left side's random stream, so both sides of a stereo signal go to the same output ([stereo](stereo.md), rules 15 and 27). `clock`, `select`, and `reset` downmix, so a stereo cable on them cannot part the sides.
 - **Face:** event lanes, a lamp per output, when that archetype is built ([module faces](module-faces.md), [#951](https://github.com/brylie/LoomDSP/issues/951)).
 
 ## Mute (MT-ROUTE-03)

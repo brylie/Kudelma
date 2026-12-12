@@ -308,7 +308,13 @@ impl<A: App> Panels<'_, A> {
                 .filter(|layer| *layer == Layer::Question)
                 .unwrap_or(Layer::Overlays);
             Some(crate::hint::place(
-                source, hover, anchor, self.size, &style, text, layer,
+                source,
+                hover,
+                anchor,
+                self.size,
+                &style,
+                text,
+                layer,
             ))
         });
         self.window.set_hint(shown);

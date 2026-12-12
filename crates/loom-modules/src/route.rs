@@ -50,8 +50,8 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         // These three downmix, so both sides of a stereo signal make the same
         // picks (ADR-0036).
         PortSpec {
-            name: "step",
-            label: "Step",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
             description: "A rising edge moves to the next input, in Step mode, or picks one, in Random mode.",
             default: PortDefault::Value(0.0),
@@ -226,6 +226,17 @@ impl Module for Selector {
         self.picker.reset();
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SELECTOR,
+    &DISTRIBUTOR,
+    &MUTE,
+];
 
 #[cfg(test)]
 mod tests;

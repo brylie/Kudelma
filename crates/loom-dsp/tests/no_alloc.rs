@@ -17,7 +17,8 @@ use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
-use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
+use loom_dsp::filter::{biquad, butterworth, comb, crossover, eq, hilbert, ladder, one_pole, svf};
+use loom_dsp::gradient_noise::Fbm;
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
@@ -34,6 +35,10 @@ use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
 use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
+use loom_dsp::subharmonic::Subharmonic;
+use loom_dsp::systems::bounce::Bounce;
+use loom_dsp::systems::brownian::{Brownian, Settings as BrownianSettings};
+use loom_dsp::systems::pulse_coupled::PulseCoupled;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
 use loom_dsp::wavetable::levels::{ALL_SAMPLES, LevelBuilder, UPPER_SAMPLES};
@@ -118,6 +123,60 @@ fn filters_never_allocate() {
         dc.reset();
         ladder.reset(ladder::Slope::Db18);
         ladder.clear_loop();
+    });
+}
+
+/// The Butterworth chain in every response, and both forms of the comb,
+/// with a reset and a copy.
+#[test]
+fn butterworth_and_comb_never_allocate() {
+    let mut chain = butterworth::Butterworth::new();
+    let mut peaks = comb::Comb::new(20.0, RATE);
+    let mut notches = comb::Comb::new(20.0, RATE);
+    let other = comb::Comb::new(20.0, RATE);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let x = falling_peaks(i) * 0.01;
+            for response in [
+                butterworth::Response::Low,
+                butterworth::Response::High,
+                butterworth::Response::All,
+            ] {
+                chain.tick(x, butterworth::Coefficients::new(response, 7, 1_000.0, RATE));
+            }
+            peaks.tick(x, comb::Settings::new(comb::Form::Peaks, 220.0, 0.9, 0.5, RATE));
+            notches.tick(x, comb::Settings::new(comb::Form::Notches, 220.0, 1.0, 0.0, RATE));
+        }
+        chain.reset();
+        peaks.reset();
+        assert!(notches.copy_from(&other));
+    });
+}
+
+/// The Biquad with a stable and an unstable setting, its shape and
+/// response, the Hilbert Pair, and the Subharmonic through a division
+/// change, a stop, and a reset.
+#[test]
+fn biquad_hilbert_and_subharmonic_never_allocate() {
+    let mut filter = biquad::Biquad::new();
+    let mut pair = hilbert::Hilbert::new();
+    let mut sub = Subharmonic::new(RATE);
+    assert_no_alloc(|| {
+        for i in 0..20 * FRAMES {
+            let x = (i as f32 * 0.0144).sin() * 0.5;
+            let back = if i < FRAMES { [-1.9, 0.95] } else { [-2.1, 1.0] };
+            let c = biquad::Coefficients::new([0.01, 0.02, 0.01], back);
+            filter.tick(x * 0.01, c);
+            let _ = (c.is_held(), c.pole_radius(), c.shape().words());
+            let _ = biquad::magnitude_db(c, 1_000.0, RATE);
+            let _ = pair.tick(x).envelope();
+            let input = if i < 15 * FRAMES { x } else { 0.0 };
+            sub.tick(input, if i < 8 * FRAMES { 2 } else { 3 });
+            let _ = sub.frequency();
+        }
+        filter.reset();
+        pair.reset();
+        sub.reset();
     });
 }
 
@@ -627,6 +686,21 @@ fn dynamics_and_loudness_never_allocate() {
     });
 }
 
+/// The envelope follower, in both detections.
+#[test]
+fn the_envelope_follower_never_allocates() {
+    let mut follower = dynamics::follower::Follower::new();
+    let coefficients = dynamics::follower::Coefficients::new(0.01, 0.15, RATE);
+    assert_no_alloc(|| {
+        for detection in [dynamics::Detection::Peak, dynamics::Detection::Rms] {
+            for i in 0..FRAMES {
+                follower.tick(falling_peaks(i), detection, coefficients);
+            }
+        }
+        follower.reset();
+    });
+}
+
 /// The sample reader: every event, both sources, a held wrap, a clone, and a
 /// reset, on audio made before the check.
 #[test]
@@ -666,5 +740,31 @@ fn the_sample_reader_never_allocates() {
                 crossfade: 100.0,
             },
         );
+    });
+}
+
+/// The living systems' algorithms: a tick, a reset, and new settings
+/// allocate nothing.
+#[test]
+fn living_systems_never_allocate() {
+    assert_no_alloc(|| {
+        let mut noise = Fbm::new(3);
+        let mut ball = Bounce::new();
+        let mut particle = Brownian::new(Rng::new(5));
+        let mut phases = PulseCoupled::new([0.0, 0.25, 0.5, 0.75]);
+        for i in 0..FRAMES {
+            noise.tick(0.01, (i % 8) as u32 + 1);
+            if i % 300 == 0 {
+                ball.release();
+            }
+            ball.tick(0.01, 0.6, 0.001);
+            let settings = BrownianSettings::new(0.2, 0.1 + (i % 7) as f64 * 0.1, RATE);
+            particle.tick(&settings);
+            phases.tick(&[0.001, 0.0011, 0.0009, 0.001], 0.1);
+        }
+        noise.reset();
+        ball.reset();
+        particle.restart(Rng::new(5));
+        phases.set_phases([0.0; 4]);
     });
 }

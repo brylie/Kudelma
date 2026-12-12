@@ -21,12 +21,12 @@ fn distributor(params: &[(usize, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// The eight outputs for `input`, with `step`, `select`, and `reset` on those
+/// The eight outputs for `input`, with `clock`, `select`, and `reset` on those
 /// inputs.
-fn process(m: &mut dyn Module, input: &[f32], step: &[f32], select: &[f32], reset: &[f32]) -> Vec<Vec<f32>> {
+fn process(m: &mut dyn Module, input: &[f32], clock: &[f32], select: &[f32], reset: &[f32]) -> Vec<Vec<f32>> {
     let frames = input.len();
     let mut outs = vec![vec![0.0; frames]; PLACES];
-    let inputs: [&[f32]; 4] = [input, step, select, reset];
+    let inputs: [&[f32]; 4] = [input, clock, select, reset];
     let mut refs: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
     run(m, 48_000.0, &inputs, &[true; 4], &mut refs, &[]);
     outs
@@ -37,7 +37,7 @@ fn chosen(outs: &[Vec<f32>], i: usize) -> usize {
     outs.iter().position(|o| o[i] != 0.0).map_or(0, |n| n + 1)
 }
 
-/// A step edge on each of these frames of a render.
+/// A clock edge on each of these frames of a render.
 fn edges(frames: usize, at: &[usize]) -> Vec<f32> {
     (0..frames).map(|i| if at.contains(&i) { 1.0 } else { 0.0 }).collect()
 }

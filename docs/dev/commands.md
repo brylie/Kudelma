@@ -29,6 +29,7 @@ LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration reference
 LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::     # write example patch reference renders
 mise run reference-report              # list reference renders that are not bit-identical to this machine's render (rewrites nothing)
 mise run help-pages                    # regenerate the module help pages in docs/modules (loom modules --markdown)
+mise run all-modules-patch             # write examples/dev/all-modules.ron from the registry, one row per set
 LOOM_UPDATE_TOKENS=1 cargo test -p loom-style the_export_is_current   # write docs/design/style-tokens.json, the token export
 LOOM_UPDATE_MATCH=1 cargo test -p loom-dsp match_table   # write the shapers' match rows in crates/loom-dsp/src/shaper/match_table/rows.rs
 LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests   # write the gallery's references in crates/loom-app/gallery

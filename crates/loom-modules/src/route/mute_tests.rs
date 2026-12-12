@@ -176,3 +176,34 @@ fn a_gate_high_from_the_start_is_silent_from_the_start() {
     let out = process(m.as_mut(), &[1.0; 4], &[1.0; 4], true);
     assert_eq!(out, [0.0; 4]);
 }
+
+/// A reset part way through a fade moves at once to the state the button
+/// gives, with no fade (live patching, rule 7).
+#[test]
+fn a_reset_mid_fade_moves_at_once() {
+    let mut m = mute(&[(Mute::FADE_OUT, 100.0 / RATE), (Mute::FADE_IN, 100.0 / RATE)]);
+    assert_eq!(process(m.as_mut(), &[1.0], &[0.0], false), [1.0]);
+    m.set_param(Mute::MUTE, 1.0);
+    let out = process(m.as_mut(), &[1.0; 10], &[0.0; 10], false);
+    assert!(out[9] > 0.5, "still fading: {out:?}");
+    m.reset();
+    assert_eq!(process(m.as_mut(), &[1.0; 2], &[0.0; 2], false), [0.0, 0.0]);
+}
+
+/// The output is the same whether the module runs a frame at a time or in
+/// one block, through a fade out and a fade in (hard rule 2).
+#[test]
+fn mute_does_not_depend_on_the_block_size() {
+    let gate: Vec<f32> = (0..300)
+        .map(|i| if (40..160).contains(&i) { 1.0 } else { 0.0 })
+        .collect();
+    let input: Vec<f32> = (0..300).map(|i| (i as f32 * 0.07).sin()).collect();
+    let params = [(Mute::FADE_OUT, 50.0 / RATE), (Mute::FADE_IN, 90.0 / RATE)];
+    let mut whole = mute(&params);
+    let block = process(whole.as_mut(), &input, &gate, true);
+    let mut single = mute(&params);
+    let frames: Vec<f32> = (0..300)
+        .flat_map(|i| process(single.as_mut(), &input[i..=i], &gate[i..=i], true))
+        .collect();
+    assert_eq!(block, frames);
+}

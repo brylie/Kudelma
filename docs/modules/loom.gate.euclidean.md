@@ -24,7 +24,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | unipolar | Fires once on entering each hit. |
-| **Gate** (`gate`) | gate | unipolar | High for the whole of each hit step. |
+| **Gate** (`gate`) | gate | unipolar | Rises on each hit and falls after the length, or when the step ends. |
 | **Accent** (`accent`) | gate | unipolar | Fires once on the pattern's first hit. |
 
 ## Parameters
@@ -35,16 +35,18 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 | **Steps** (`steps`) | 1 to 32, whole numbers | 16 | How many steps the pattern has. |
 | **Hits** (`hits`) | 0 to 32, whole numbers | 4 | How many of the steps are hits. Above the steps, every step is one. |
 | **Rotation** (`rotation`) | 0 to 31, whole numbers | 0 | How many steps later the pattern plays. |
+| **Length** (`length`) | 0.01 to 1 (shown as 1% to 100%) | 100% | How much of each hit step the gate is high, read as the hit starts. At 100% hits next to each other join into one gate; lower it, or use Trigger, to start each hit again. |
 
 ## Panel
 
-12 by 10 grid units.
+12 by 13 grid units.
 
 - Phase ring face
 - Select: **Source** (`source`)
 - Number: **Steps** (`steps`)
 - Number: **Hits** (`hits`)
 - Number: **Rotation** (`rotation`)
+- Knob: **Length** (`length`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -54,13 +56,13 @@ Use it for rhythms that feel musical with very little setting up. Choose how man
 
 In **Phase** mode the pattern follows a phase, so with no cable it fills one bar and waits for the transport: it is silent while stopped, and after a stop or a jump it plays from the next step boundary, so no hit lands out of time. In **Clock** mode each clock moves one step. The module waits for its first clock, and **Reset** returns it to that wait, so the next clock always plays the first step.
 
-**Trigger** fires on each hit, **Gate** is high for the whole of each hit step, and **Accent** fires on the first hit of the pattern. A change of the knobs is heard at the next step.
+**Trigger** fires on each hit, **Gate** rises on each hit and stays high for **Length** of the step (the whole step at the default 100%), and **Accent** fires on the first hit of the pattern. A change of the knobs is heard at the next step.
 
 ## Example patch
 
 A short noise hit on 3 of 8 steps in each bar.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Three in Eight"),

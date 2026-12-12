@@ -11,62 +11,67 @@
 //!
 //! The switched inputs ADR-0043 names do something other than read a value
 //! when nothing reaches them. They are listed in [`SWITCHED`], each with
-//! its reason, and skipped.
+//! its reason, and skipped, as are switch jacks, the class ADR-0076 adds
+//! ([`switch_jack`]).
 
 use loom_core::testing::{run, run_with_context};
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, TRANSPORT_MODULE};
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType, TRANSPORT_MODULE};
 
 use crate::common::{marker_walk_value, registry_with_reader, slot_data};
+
+mod lists;
+use lists::SWITCHED;
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_400;
 
-/// Inputs that switch to another source, or take no part, when nothing
-/// reaches them (ADR-0043, decision 3): `(module id, input name, why)`.
-const SWITCHED: &[(&str, &str, &str)] = &[
-    ("loom.fx.dynamics", "sidechain", "keys from the module's own input"),
-    ("loom.gate.chance", "trigger2", "follows the lane above"),
-    ("loom.gate.chance", "trigger3", "follows the lane above"),
-    ("loom.gate.chance", "trigger4", "follows the lane above"),
-    ("loom.logic.logic", "in1", "an unconnected input does not vote"),
-    ("loom.logic.logic", "in2", "an unconnected input does not vote"),
-    ("loom.logic.logic", "in3", "an unconnected input does not vote"),
-    ("loom.logic.logic", "in4", "an unconnected input does not vote"),
-    (
-        TRANSPORT_MODULE,
-        "run",
-        "a cable takes over from the Run toggle only while connected",
-    ),
-    (
-        TRANSPORT_MODULE,
-        "reset",
-        "a cable takes over from the panel only while connected",
-    ),
-    (
-        "loom.route.mute",
-        "gate",
-        "a cable takes over from the Mute button only while connected",
-    ),
-    // A mode picks the source only while `phase` is unplugged; a cable
-    // always drives the module (ADR-0066). Their default is the bar
-    // phase, which the check below does not test, so they are listed for
-    // the record and for `every_mode_source_input_is_switched`.
-    ("loom.mod.lfo", "phase", "Free mode runs at the rate while unplugged"),
-    (
-        "loom.gate.euclidean",
-        "phase",
-        "Clock mode steps on each clock while unplugged",
-    ),
-    (
-        "loom.note.chord",
-        "phase",
-        "Clock and Select modes read their own input while unplugged",
-    ),
-];
-
 /// True when `input` of `module` is a switched input.
 fn switched(module: &str, input: &str) -> bool {
     SWITCHED.iter().any(|&(m, i, _)| m == module && i == input)
+}
+
+/// True when `port` is a switch's gate jack, the class of switched inputs
+/// ADR-0076 (jacks, rule 4) adds to ADR-0043's: a gate input with the same
+/// key as an on and off parameter. While a cable is in it, the gate decides
+/// over the switch; pulled, the switch decides. Transport's Run and Reset
+/// are in the class, so no module needs a line of its own in [`SWITCHED`].
+fn switch_jack(descriptor: &ModuleDescriptor, port: &loom_core::PortSpec) -> bool {
+    port.signal == SignalType::Gate
+        && descriptor
+            .params
+            .iter()
+            .any(|p| p.name == port.name && p.min == 0.0 && p.max == 1.0 && p.options.integer)
+}
+
+/// The switch jacks of every built-in module. A new member of the class is
+/// a decision about how a jack and its switch share control (ADR-0076,
+/// jacks, rule 4), so it is added here by hand, not found by the test.
+const SWITCH_JACKS: &[(&str, &str)] = &[(TRANSPORT_MODULE, "run"), (TRANSPORT_MODULE, "reset")];
+
+/// The switch jacks are exactly [`SWITCH_JACKS`]: Transport's Run and
+/// Reset, by the class and not by a line of their own in [`SWITCHED`]. A
+/// module that adds one fails here until the list names it. A gate with no
+/// switch is not one.
+#[test]
+fn transport_run_and_reset_are_switch_jacks() {
+    let registry = loom_modules::registry();
+    let found: Vec<(&str, &str)> = registry
+        .iter()
+        .flat_map(|d| {
+            d.inputs
+                .iter()
+                .filter(|port| switch_jack(d, port))
+                .map(|port| (d.id, port.name))
+        })
+        .collect();
+    assert_eq!(
+        found, SWITCH_JACKS,
+        "a new switch jack is a decision: add it to SWITCH_JACKS"
+    );
+    // A gate with no switch of its own reads its normal.
+    let shaper = registry.get("loom.gate.shaper").unwrap();
+    let gate = &shaper.inputs[shaper.input_index("gate").unwrap()];
+    assert!(!switch_jack(shaper, gate));
 }
 
 /// A signal for input `k` that is not any port's default and moves, so a
@@ -150,7 +155,7 @@ fn every_unconnected_input_plays_its_declared_normal() {
                 // phase is ADR-0042's switched input.
                 continue;
             };
-            if switched(descriptor.id, port.name) {
+            if switched(descriptor.id, port.name) || switch_jack(descriptor, port) {
                 continue;
             }
             checked += 1;

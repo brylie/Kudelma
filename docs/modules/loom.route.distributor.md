@@ -16,7 +16,7 @@ Sends one input to one of up to eight outputs: the next on a trigger, the one a 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The signal to send. |
-| **Step** (`step`) | gate | 0 | A rising edge moves to the next output, in Step mode, or picks one, in Random mode. |
+| **Clock** (`clock`) | gate | 0 | A rising edge moves to the next output, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the output. 0 is the first. With N outputs, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | A rising edge goes to output 1 and restarts the random picks from the seed. |
 
@@ -65,7 +65,7 @@ Set **Fade** to 0 for gates and pitches, where a fade would make false values. O
 
 A saw sent to two filters in turn, one dark and one bright, on each beat.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Two Filters in Turn"),
@@ -73,19 +73,19 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.route.distributor@1", params: {"count": 2}),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 400.0}),
-        PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 4000.0}),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 400.0}),
+        PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 4000.0}),
         PatchModule(id: 6, kind: "loom.mix.mixer@1"),
         PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "beat"), to: (3, "step")),
+        PatchCable(from: (1, "on_beat"), to: (3, "clock")),
         PatchCable(from: (2, "out"), to: (3, "in")),
         PatchCable(from: (3, "out1"), to: (4, "in")),
         PatchCable(from: (3, "out2"), to: (5, "in")),
-        PatchCable(from: (4, "lowpass"), to: (6, "in1")),
-        PatchCable(from: (5, "lowpass"), to: (6, "in2")),
+        PatchCable(from: (4, "low_pass"), to: (6, "in1")),
+        PatchCable(from: (5, "low_pass"), to: (6, "in2")),
         PatchCable(from: (6, "out"), to: (7, "in")),
         PatchCable(from: (7, "out"), to: (8, "in")),
     ],

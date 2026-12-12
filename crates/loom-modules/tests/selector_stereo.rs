@@ -46,7 +46,7 @@ fn patch(controller: &mut Controller) -> (ModuleId, ModuleId) {
     let phase = controller.add_module("loom.phase.generator").unwrap();
     let fired = controller.add_module("loom.phase.trigger").unwrap();
     controller.connect_named(phase, "phase", fired, "phase").unwrap();
-    controller.connect_named(fired, "trigger", selector, "step").unwrap();
+    controller.connect_named(fired, "trigger", selector, "clock").unwrap();
     let audio = controller.add_module("loom.io.audio-out").unwrap();
     controller.connect_named(selector, "out", audio, "in").unwrap();
     (selector, first.unwrap())
@@ -149,7 +149,9 @@ fn a_stereo_distributor_sends_both_sides_to_the_same_output() {
     let phase = controller.add_module("loom.phase.generator").unwrap();
     let fired = controller.add_module("loom.phase.trigger").unwrap();
     controller.connect_named(phase, "phase", fired, "phase").unwrap();
-    controller.connect_named(fired, "trigger", distributor, "step").unwrap();
+    controller
+        .connect_named(fired, "trigger", distributor, "clock")
+        .unwrap();
     let audio = controller.add_module("loom.io.audio-out").unwrap();
     let sum = controller.add_module("loom.mix.mixer").unwrap();
     controller.connect_named(sum, "out", audio, "in").unwrap();

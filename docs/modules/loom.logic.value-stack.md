@@ -54,7 +54,7 @@ On one frame it clears first, then pops, then pushes. So a full Queue with one c
 
 Random pitches stored on every beat and played back on every bar, oldest first.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Pitches Played Back"),
@@ -67,10 +67,10 @@ Patch(
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "beat"), to: (2, "trigger")),
+        PatchCable(from: (1, "on_beat"), to: (2, "trigger")),
         PatchCable(from: (2, "out"), to: (3, "in")),
-        PatchCable(from: (1, "beat"), to: (3, "push")),
-        PatchCable(from: (1, "bar"), to: (3, "pop")),
+        PatchCable(from: (1, "on_beat"), to: (3, "push")),
+        PatchCable(from: (1, "on_bar"), to: (3, "pop")),
         PatchCable(from: (3, "out"), to: (4, "pitch")),
         PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (5, "out"), to: (6, "in")),
