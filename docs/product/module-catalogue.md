@@ -270,7 +270,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
 | MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3.5 | FR-LIB-15 | Planned |
 | MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3.5 | FR-LIB-15 | Planned |
-| MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. | Mix and output | M3.5 | New | Planned |
+| MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. Proposed: its wobble is the shared tape wobble of the Tape module (MT-FX-18), so the two move alike. | Mix and output | M3.5 | New | Planned |
 | MT-FX-08 | Freeze | Holds the current sound as an endless texture. | Mix and output | M3.5 | New | Planned |
 | MT-FX-09 | Convolution | Applies a recorded impulse response, for real spaces and unusual filters. | Mix and output | M3.5 | New | Planned |
 | MT-FX-10 | Spatialiser | Moves a sound around a stereo or multichannel field. | | M3.5 | New | Planned |
@@ -281,6 +281,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-FX-15 | Envelope filter (abstraction) | A filter that opens with how loud you play (auto-wah), or by a pedal (wah). | | M3 | New | Planned |
 | MT-FX-16 | Harmoniser (abstraction) | Adds pitch-shifted voices that follow the patch scale. | Scale awareness | M3.5 | New | Planned |
 | MT-FX-17 | Pitch correction | Moves a sung or played pitch to the nearest note of the scale, softly or hard. Needs the pitch tracker (MT-PITCH-04). | Scale awareness | M3.5 | New | Planned |
+| MT-FX-18 | Tape | Gives a sound the colour of analogue tape: soft saturation, treble loss and a low bump set by the tape speed, wow and flutter, hiss, and dropouts. It shares its saturation, loss, and wobble with the Delay's Tape mode (MT-DELAY-04), so the two sound alike. Drive's Tape mode (MT-FX-14) is only a saturation voicing; this is the whole machine, with time and noise. Speed here is a voicing and never changes the pitch, as Varispeed (MT-FX-07) does. | Character, Mix and output | M3 | FR-LIB-15 | Specified ([tape](../design/tape.md)) |
 
 ## Dynamics, EQ, and spectral
 
@@ -487,7 +488,7 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 187 | 125 |
-| **Total** | **246** | **126** |
+| M3 | 188 | 125 |
+| **Total** | **247** | **126** |
 
 53 of the M3 types are ideas. Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted. The summary is counted from the tables above; update it when entries change.
