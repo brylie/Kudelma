@@ -48,22 +48,22 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Chance (MT-RAND-03)
 
-`loom.gate.chance`: four lanes. Each passes a trigger or gate to output A with a set chance, and to output B otherwise.
+`loom.gate.chance`: passes a trigger or gate to output A with a set chance, and to output B otherwise.
 
 | | |
 |---|---|
-| Inputs | `trigger1` to `trigger4` (trigger, default 0), `reset` (trigger, default 0) |
-| Outputs | `a1` to `a4`, `b1` to `b4` |
-| Parameters | `chance1` to `chance4`: 0 to 1, default 0.5. `seed` (rule 1). `mode`: Follow or Latch, default Follow |
-| Panel | A select list for `mode`, then four knobs, `chance1` to `chance4`. `seed` in the inspector only. |
+| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
+| Outputs | `a`, `b` |
+| Parameters | `chance`: 0 to 1, default 0.5. `mode`: Follow or Latch, default Follow. `seed` (rule 1) |
+| Panel | A select list for `mode` over one knob, `chance`. `seed` in the inspector only. |
 
-- **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 sends the lane to A when `r < chance`, and to B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
-- **The chosen output follows the input** (settled). From the rising edge until the input goes low (below 0.1, [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
-- **Latch holds the choice** (agreed with the maintainer on the practitioner review, 2026-12-12). In Latch, the chosen output goes to 1 on the rising edge and stays at 1 until the lane's next rising edge makes a new choice; the other output is 0. Before a lane's first edge both outputs are 0. *Why:* one slow clock then says "play" or "rest" for a whole phrase, which a generative patch needs for a voice that comes and goes. In Follow it would take a Memory as well. The choices are the same as in Follow; only what the outputs carry between edges differs.
-- **A lane with no cable on its trigger follows the lane above,** through `uses_default`, so a voice past a narrower cable follows it too. Lane 1 with no cable gets nothing. Each lane still makes its own choice. *Why:* one clock into lane 1 feeds all four, each with its own chance.
-- **One seed, one stream per lane.** Each lane's generator starts from the seed mixed with the lane number. *Why:* the choices of one lane depend only on its own triggers, so patching another lane never changes them.
-- **Modulation** of a chance is through assignments (ADR-0014), not extra inputs.
-- **Reset** (rule 2) restarts every lane's stream from the seed. In Latch it also sets both outputs of every lane to 0 until the lane's next rising edge.
+- **One choice per module** (agreed with the maintainer on the practitioner review, 2026-12-12). More choices take more Chance modules, each with its own seed. *Why:* one input and two outputs is the whole job; a module that does one thing is easier to read on the canvas and to learn, and several lanes in one tile added a rule for unpatched lanes (an empty lane follows the one above) that a learner had to discover.
+- **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 picks A when `r < chance`, and B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
+- **Follow: the chosen output follows the input** (settled). From the rising edge until the input goes low (below 0.1, [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
+- **Latch holds the choice** (agreed with the maintainer on the practitioner review, 2026-12-12). In Latch, the chosen output goes to 1 on the rising edge and stays at 1 until the next rising edge makes a new choice; the other output is 0. Before the first edge both outputs are 0. *Why:* one slow clock then says "play" or "rest" for a whole phrase, which a generative patch needs for a voice that comes and goes. In Follow it would take a Memory as well. The choices are the same as in Follow; only what the outputs carry between edges differs.
+- **One stream**, from the seed and the module's key (rule 1). A trigger with no cable gets nothing.
+- **Modulation** of the chance is through assignments (ADR-0014), not extra inputs.
+- **Reset** (rule 2) restarts the stream from the seed, so a bar or section trigger replays the same choices (kept, agreed with the maintainer, 2026-12-12). In Latch it also sets both outputs to 0 until the next rising edge.
 
 ## Phase reset (MT-PHASE-04)
 

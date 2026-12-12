@@ -44,7 +44,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.mod.random@1", params: {"low": -1.0, "high": 1.0, "seed": 11.0}, position: Some((540.0, 0.0))),
         // Chord changes
         PatchModule(id: 6, kind: "loom.clock.counter@1", params: {"steps": 4.0}, position: Some((765.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.gate.chance@1", params: {"chance1": 0.6, "seed": 7.0}, position: Some((990.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.gate.chance@1", params: {"chance": 0.7, "seed": 7.0}, position: Some((990.0, 0.0))),
         PatchModule(id: 8, kind: "loom.mod.random@1", params: {"low": 0.0, "high": 0.99, "seed": 3.0}, position: Some((1215.0, 0.0))),
         PatchModule(id: 9, kind: "loom.note.chord@1", params: {"read": 2.0, "steps": 6.0, "voices": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
@@ -71,7 +71,7 @@ Patch(
         PatchModule(id: 20, kind: "loom.level.amplifier@1", position: Some((2040.0, 975.0))),
         PatchModule(id: 24, kind: "loom.level.slew@1", params: {"rise": 3.0, "fall": 3.0}, position: Some((735.0, 975.0))),
         PatchModule(id: 21, kind: "loom.clock.divide@1", params: {"division": 4.0}, position: Some((270.0, 975.0))),
-        PatchModule(id: 22, kind: "loom.gate.chance@1", params: {"chance1": 0.5, "seed": 9.0, "mode": 1.0}, position: Some((510.0, 975.0))),
+        PatchModule(id: 22, kind: "loom.gate.chance@1", params: {"chance": 0.5, "seed": 9.0, "mode": 1.0}, position: Some((510.0, 975.0))),
         // Bass: lowest chord note, fading in and out every 8 bars
         PatchModule(id: 25, kind: "loom.voice.merge@1", params: {"mode": 3.0}, position: Some((915.0, 1395.0))),
         PatchModule(id: 26, kind: "loom.pitch.math@1", params: {"octave": -1.0}, position: Some((1125.0, 1395.0))),
@@ -95,8 +95,8 @@ Patch(
         PatchCable(from: (3, "end"), to: (4, "trigger")),
         // Chord change every 4 heartbeats, by chance
         PatchCable(from: (3, "end"), to: (6, "clock")),
-        PatchCable(from: (6, "wrap"), to: (7, "trigger1")),
-        PatchCable(from: (7, "a1"), to: (8, "trigger")),
+        PatchCable(from: (6, "wrap"), to: (7, "trigger")),
+        PatchCable(from: (7, "a"), to: (8, "trigger")),
         PatchCable(from: (8, "out"), to: (9, "select")),
         // Pad
         PatchCable(from: (9, "pitch"), to: (10, "pitch")),
@@ -116,10 +116,10 @@ Patch(
         PatchCable(from: (17, "out"), to: (19, "in")),
         PatchCable(from: (18, "out"), to: (19, "level")),
         PatchCable(from: (19, "out"), to: (20, "in")),
-        PatchCable(from: (22, "a1"), to: (24, "in")),
+        PatchCable(from: (22, "a"), to: (24, "in")),
         PatchCable(from: (24, "out"), to: (20, "level")),
         PatchCable(from: (1, "on_bar"), to: (21, "clock")),
-        PatchCable(from: (21, "trigger"), to: (22, "trigger1")),
+        PatchCable(from: (21, "trigger"), to: (22, "trigger")),
         PatchCable(from: (20, "out"), to: (30, "in2")),
         // Bass
         PatchCable(from: (9, "pitch"), to: (25, "in")),

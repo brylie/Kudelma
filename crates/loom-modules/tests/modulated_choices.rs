@@ -368,7 +368,7 @@ fn seeded_on_a_clock(kind: &str, trigger: &str, output: &str, modulate_seed: boo
 fn a_modulated_seed_picks_another_repeatable_sequence() {
     for (kind, trigger, output) in [
         ("loom.mod.random", "trigger", "out"),
-        ("loom.gate.chance", "trigger1", "a1"),
+        ("loom.gate.chance", "trigger", "a"),
     ] {
         let base = seeded_on_a_clock(kind, trigger, output, false);
         let modulated = seeded_on_a_clock(kind, trigger, output, true);
