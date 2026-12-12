@@ -14,7 +14,6 @@ mod math;
 mod midi;
 mod note;
 mod phase;
-mod rand;
 mod structure;
 mod test_modules;
 mod transport;
@@ -34,7 +33,6 @@ const QUIET_PARTS: &[&[(&str, &str, &str)]] = &[
     midi::QUIET,
     note::QUIET,
     phase::QUIET,
-    rand::QUIET,
     structure::QUIET,
     test_modules::QUIET,
     voice::QUIET,

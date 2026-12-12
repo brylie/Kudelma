@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 mod lists;
 use lists::{QUIET, STEADY};
 
-/// The test run: 1.1 seconds at 48 kHz.
-const RUN: usize = 52_800;
+/// The test run: 2.2 seconds at 48 kHz.
+const RUN: usize = 105_600;
 /// How long parameters and fades settle before an output is heard.
 const SETTLE: usize = 4_800;
 /// How much a block must differ for its output to change.
@@ -146,9 +146,6 @@ fn a_driven_audio_out_is_silent() {
 
 /// The modules whose outputs are one-sample triggers are not on the list of
 /// quiet outputs, nor is Memory, whose reset wins when both gates rise.
-/// Chance is left out: which of a lane's two outputs a trigger takes is
-/// random, so over the run's few triggers one output can stay quiet by
-/// chance. Its other outputs still show that its triggers are seen.
 #[test]
 fn triggers_and_memory_need_no_exception() {
     for name in [
@@ -157,6 +154,7 @@ fn triggers_and_memory_need_no_exception() {
         "Euclidean Rhythm",
         "Divide",
         "Phase Trigger",
+        "Chance",
         "Memory",
     ] {
         let module = every_module()

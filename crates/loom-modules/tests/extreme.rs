@@ -67,6 +67,14 @@ const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it
 /// a guarded peak is still sounding when the check ends (reverb.md, rule 16).
 const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a finite level, the soft limit writes it below 2, and the tail rightly rings past the end of the check at the default 2.8 s decay.";
 
+/// The rate in Hz the check runs Coupled Phases at. The check compares a phase
+/// output by its speed, so a restart shows only where a phase wraps, or the
+/// pull moves it, inside the compared span of about 0.24 s. At the default
+/// 1 Hz that happens for some seeds and not others, so whether its RESTARTS
+/// exception is needed would depend on the seed. At 8 Hz every phase wraps
+/// about twice in the span, and a restart shows at every seed.
+const COUPLED_RATE: f32 = 8.0;
+
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.
 fn sets_delay_time(descriptor: &ModuleDescriptor, port: &str) -> bool {
@@ -210,6 +218,11 @@ fn harness(descriptor: &'static ModuleDescriptor, running: bool, busy: bool) -> 
             running,
             ..TransportSettings::default()
         });
+    let harness = if descriptor.id == "loom.phase.coupled" {
+        harness.param("rate", COUPLED_RATE)
+    } else {
+        harness
+    };
     descriptor
         .inputs
         .iter()

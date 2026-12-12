@@ -118,10 +118,10 @@ fn same_seed_same_output_at_any_block_size() {
 
 /// What the output text says about peaks holds: over 4 s, white stays
 /// within -1 to 1, and pink and brown, matched to white in loudness, pass 1
-/// and reach about 2.5 (module audit A-27). The exact peak depends on the
-/// seed's stream, so the bound leaves room above it.
+/// and stay below 3 (module audit A-27). The peak depends on the seed's
+/// stream: over seeds 1 to 40 it reaches 2.92, and at seed 1 it is 2.66.
 #[test]
-fn pink_and_brown_pass_1_and_stay_below_about_2_5() {
+fn pink_and_brown_pass_1_and_stay_below_3() {
     let peak = |colour: f32| {
         render(colour, 1.0, 4 * RATE as usize, 512)
             .iter()
@@ -130,6 +130,6 @@ fn pink_and_brown_pass_1_and_stay_below_about_2_5() {
     assert!(peak(0.0) <= 1.0, "white: {}", peak(0.0));
     for colour in [1.0, 2.0] {
         let p = peak(colour);
-        assert!(p > 1.0 && p < 2.8, "colour {colour}: {p}");
+        assert!(p > 1.0 && p < 3.0, "colour {colour}: {p}");
     }
 }
