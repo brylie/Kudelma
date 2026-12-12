@@ -11,7 +11,7 @@ use loom_core::{
 };
 
 mod counter;
-mod shift_register;
+pub(crate) mod shift_register;
 mod state_machine;
 mod step_select;
 

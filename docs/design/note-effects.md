@@ -110,7 +110,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 - **Before a note plays,** the `pitch` output already carries the new note's offset from its rise frame, so an envelope that starts late reads the right pitch. After the note ends, the outputs hold (rule 24 of [polyphony](polyphony.md)).
 - **`reset`** restarts the four streams from the seed, before any rise on the same frame (M2 rule 2). It does not end a note.
 - **With every amount at its default,** chance 1 and the rest 0, the outputs are the inputs, sample for sample. *Why say it:* a player can leave the module in a patch and turn it up during a set.
-- **Seeds:** stream numbers 71 to 74 of `crate::rand::stream`, listed with the others there.
+- **Seeds:** lanes 0 to 3 of its own streams ([P2 modules](p2-modules.md), rule 1): chance, delay, velocity, and pitch.
 - **Words:** module "Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch." `chance` "How likely each note is to play." `delay` "Each note starts up to this much later." `velocity` "Lowers each note's velocity by up to this share." `scale_steps` "Moves each note by up to this many notes of the scale, up or down."
 
 *Not a duplicate:* Chance passes triggers, and Random makes values; this changes a note as a note, so its pitch, gate, and velocity stay together.
@@ -162,7 +162,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 - **A chord is the notes whose keys rise on one frame.** *Why one frame:* Chord, a sequencer, and a step source send a chord on one frame, and a chord played by hand is already spread by the hand. Notes that rise on later frames start a chord of their own. A single note is a chord too, so it turns Alternate.
 - **Each note is its input voice's note,** as on Voice assigner ([polyphony](polyphony.md), rule 22): a key pressed again on its voice retriggers that note.
-- **The order** is by pitch, low first for Up and high first for Down, with equal pitches in input voice order. Alternate plays Up, then Down, then Up again, one chord each. Random shuffles the Up order with one draw per note (stream 75 of `crate::rand::stream`). Starts due on one frame keep the order they were queued in, across chords as well as inside one (rule 3 for sources).
+- **The order** is by pitch, low first for Up and high first for Down, with equal pitches in input voice order. Alternate plays Up, then Down, then Up again, one chord each. Random shuffles the Up order with one draw per note (lane 0 of its own streams, [P2 modules](p2-modules.md), rule 1). Starts due on one frame keep the order they were queued in, across chords as well as inside one (rule 3 for sources).
 - **Note `k` of the order** starts `k × time` after the rise, rounded to whole samples once. The first starts on the rise frame, so a single note is not delayed. A delayed note starts with its key's values on its start frame.
 - **A note ends with its key.** A key released before its note starts never plays.
 - **`reset`** restarts the Random stream from the seed and sets Alternate back to Up, before any rise on the same frame, so a chord struck with a reset plays as the first after it. A change of `seed` does the same.

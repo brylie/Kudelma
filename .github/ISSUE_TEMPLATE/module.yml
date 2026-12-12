@@ -13,7 +13,7 @@ body:
     id: catalogue
     attributes:
       label: Catalogue ID
-      description: The module type in docs/product/module-catalogue.md, for example MT-SHAPE-01. The milestone must match its phase. If there is none, propose a catalogue entry in this issue.
+      description: The module type in the module catalogue (docs/product/module-catalogue.md links a file for each category), for example MT-SHAPE-01. The milestone must match its phase. If there is none, propose a catalogue entry in this issue.
     validations:
       required: true
   - type: textarea

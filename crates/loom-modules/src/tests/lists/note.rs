@@ -45,3 +45,11 @@ pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] = &[
     ("loom.mod.note-values", "g_sharp"),
     ("loom.mod.note-values", "a_sharp"),
 ];
+
+/// The note set's part of [`super::STREAMS`].
+#[rustfmt::skip]
+pub(super) const STREAMS: &[&crate::rand::Streams] = &[
+    &crate::note::variation::VARIATION_STREAMS,
+    &crate::note::strum::STRUM_STREAMS,
+    &crate::note::arpeggiator::ARPEGGIATOR_STREAMS,
+];

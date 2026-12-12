@@ -97,3 +97,32 @@ fn a_drift_joins_its_values_once_a_period() {
     let again: Vec<f64> = (0..10).map(|_| drift.tick()).collect();
     assert_eq!(first, again);
 }
+
+/// `fmix64` gives the values its five steps give by hand: 0 stays 0, and
+/// the shifts and multipliers of MurmurHash3's `fmix64` turn 1 and the
+/// all-ones word into these.
+#[test]
+fn fmix64_follows_its_steps() {
+    assert_eq!(fmix64(0), 0);
+    assert_eq!(fmix64(1), 0xB456_BCFC_34C2_CB2C);
+    assert_eq!(fmix64(u64::MAX), 0x64B5_720B_4B82_5F21);
+}
+
+/// The fold XORs the top half of the mix into the bottom half, and a
+/// stream from a wide word is the stream from its fold.
+#[test]
+fn a_wide_word_folds_to_32_bits() {
+    assert_eq!(fold_wide(1), 0xB456_BCFC_u32 ^ 0x34C2_CB2C);
+    let (mut a, mut b) = (Rng::from_wide(1), Rng::new(fold_wide(1)));
+    assert_eq!(a.draw(), b.draw());
+}
+
+/// Words that differ only in their top half, as keyed streams do, fold to
+/// different words: no two of the first thousand tops meet.
+#[test]
+fn the_top_half_reaches_the_fold() {
+    let mut folds: Vec<u32> = (0..1000_u64).map(|top| fold_wide(top << 32 | 1)).collect();
+    folds.sort_unstable();
+    folds.dedup();
+    assert_eq!(folds.len(), 1000);
+}

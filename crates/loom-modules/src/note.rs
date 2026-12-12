@@ -4,15 +4,15 @@
 //! Also Note values, which reads the notes held
 //! (`docs/design/modulation-sources.md`).
 
-mod arpeggiator;
+pub(crate) mod arpeggiator;
 mod chord;
 mod filter;
 mod hold;
 mod repeat;
 pub(crate) mod stream;
-mod strum;
+pub(crate) mod strum;
 mod values;
-mod variation;
+pub(crate) mod variation;
 pub use arpeggiator::ARPEGGIATOR;
 pub use chord::CHORD;
 pub use filter::FILTER;

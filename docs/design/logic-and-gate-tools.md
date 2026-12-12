@@ -150,12 +150,13 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 
 **Status:** Implemented. A built-in abstraction: `crates/loom-app/library/Euclidean rings.ron`, listed in `builtin.rs` ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)).
 
-Four Euclidean rhythms read from one phase, each with its own steps, hits, and rotation. Source: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005.
+Four Euclidean rhythms read from one phase, each with its own steps, hits, rotation, and gate length. Source: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005.
 
 - **Inside:** four Euclidean Rhythm modules (`loom.gate.euclidean`) in Phase mode. A Patch Input `phase` feeds the `phase` input of all four. With no cable in it, the Patch Input is removed as the patch flattens, and each ring reads its normal, the bar phase, so all four still read one phase ([sub-patches, Flattening](sub-patches.md#flattening), rule 2; ADR-0043). A Patch Output carries `trigger1` to `trigger4` and `gate1` to `gate4`.
-- **On its surface:** the `steps`, `hits`, and `rotation` of each ring, in ring order: 12 controls, named `ring 1 steps`, `ring 1 hits`, `ring 1 rotation`, and so on to `ring 4 rotation`. The rings' `accent` is not exposed.
+- **On its surface:** the `steps`, `hits`, `rotation`, and `length` of each ring, in ring order: 16 controls, named `ring 1 steps`, `ring 1 hits`, `ring 1 rotation`, `ring 1 length`, and so on to `ring 4 length`. Each `length` works as on [Euclidean Rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02) and defaults to 100%. The rings' `accent` is not exposed.
 - **Defaults:** ring 1 16 steps, 4 hits; ring 2 16 steps, 2 hits, rotation 4; ring 3 16 steps, 7 hits; ring 4 16 steps, 3 hits, rotation 2. Four layers of one bar.
 - **Why the hits line up:** all four read one phase, so rings with the same steps share their step lines, and a hit of one ring lands on a step line of the others.
+- **Its panel:** a designed panel saved with the definition. Each ring has one row in its own frame, titled `Ring 1` to `Ring 4`, with `Steps`, `Hits`, and `Rotation` as numbers and `Length` as a knob, in that order. *Why:* the derived panel flows 16 controls without a break between rings, so a caption cannot be matched to its ring.
 - **Its look:** a built-in shows the sub-patch tile. The picture of four rings under one hand ([module faces](module-faces.md)) shows on Euclidean Rhythm only, until a sub-patch can show a face.
 
 ## Acceptance criteria
@@ -187,6 +188,7 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, and r
 - [x] State Machine: a move to the same state gives no `changed` and uses up the frame (`a_same_state_move_uses_up_the_frame`).
 - [x] State Machine: States lowered below the state goes to State 1 without `changed`, and the gates above `states` stay low (`lowering_states_goes_to_state_1`).
 - [x] Euclidean rings loads, flattens, and gives the same triggers and gates as four Euclidean Rhythms, on the bar phase it reads unpatched and on a phase in a cable, at block sizes 1, 77, and 512.
+- [x] Each ring of Euclidean rings has its own `length`, and a ring's gate falls as a Euclidean Rhythm's does with the same `length` (`each_ring_has_its_own_length`).
 - [x] Each module has a reference render, checked at block sizes 1, 77, and 512, after a reset, and after a state copy.
 
 ## Out of scope

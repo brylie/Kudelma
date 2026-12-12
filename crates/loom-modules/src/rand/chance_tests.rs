@@ -183,7 +183,7 @@ fn a_reset_does_not_cut_a_held_gate() {
 /// for the low seeds a player tries first.
 #[test]
 fn nearby_seeds_start_far_apart() {
-    let first = |seed: u32, channel: usize, number: u32| stream(seed, channel, number).draw();
+    let first = |seed: u32, channel: usize, lane: u32| CHANCE_STREAMS.rng(seed, channel, lane).draw();
     let values = [first(1, 0, 0), first(2, 0, 0), first(1, 1, 0), first(1, 0, 1)];
     for (i, a) in values.iter().enumerate() {
         for b in &values[i + 1..] {

@@ -56,6 +56,9 @@ jobs:
       - name: Sorted lists
         if: ${{ !cancelled() }}
         run: mise run keep-sorted
+      - name: Catalogue summary
+        if: ${{ !cancelled() }}
+        run: mise run catalogue-summary
       - name: ADR status
         if: ${{ !cancelled() }}
         run: mise run adr-status

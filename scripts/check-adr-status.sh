@@ -4,6 +4,7 @@
 # allowed value and nothing else, and the ADR's row in the index says the
 # same. Proposed is refused, because an ADR merges into main only once it is
 # decided. CI runs this, so a pull request with an undecided ADR cannot merge.
+# It also checks that the index table is what scripts/adr-index.sh writes.
 #
 # Usage:
 #   scripts/check-adr-status.sh            every ADR in docs/adr
@@ -72,5 +73,9 @@ done
 
 if [ "$fail" = 0 ]; then
     echo "ADR status lines are valid."
+fi
+# The index table is written from the ADRs, so check it is current too.
+if ! sh scripts/adr-index.sh check; then
+    fail=1
 fi
 exit "$fail"

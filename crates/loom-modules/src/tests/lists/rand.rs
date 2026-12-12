@@ -17,3 +17,11 @@ pub(super) const NON_KNOB: &[(&str, &str)] = &[
 
 /// The rand set's part of [`super::TIMES_FROM_0`].
 pub(super) const TIMES_FROM_0: &[(&str, &str)] = &[("loom.mod.random", "glide")];
+
+/// The rand set's part of [`super::STREAMS`].
+#[rustfmt::skip]
+pub(super) const STREAMS: &[&crate::rand::Streams] = &[
+    &crate::rand::RANDOM_STREAMS,
+    &crate::rand::CHANCE_STREAMS,
+    &crate::rand::fractal_noise::FRACTAL_NOISE_STREAMS,
+];

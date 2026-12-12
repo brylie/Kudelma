@@ -12,3 +12,9 @@ pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] = &[
     ("loom.phase.warp", "quarter"),
     ("loom.phase.warp", "three_quarters"),
 ];
+
+/// The phase set's part of [`super::STREAMS`].
+#[rustfmt::skip]
+pub(super) const STREAMS: &[&crate::rand::Streams] = &[
+    &crate::phase::coupled::COUPLED_STREAMS,
+];

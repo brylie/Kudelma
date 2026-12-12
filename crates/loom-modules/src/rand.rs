@@ -9,56 +9,82 @@ use loom_core::{
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
 
-mod fractal_noise;
+pub(crate) mod fractal_noise;
 
 pub use fractal_noise::FRACTAL_NOISE;
 
-/// The stream for a seed, canonical voice/side `channel`, and stream number.
-/// Seed uses bits 0 to 15, side 16, stream 17 to 23, and voice 24 to 27.
-/// Voice 1 retains its existing sequences; voices cannot collide with lanes.
-pub(crate) fn stream(seed: u32, channel: usize, number: u32) -> Rng {
-    Rng::new(stream_word(seed, channel, number))
+/// A module's random streams (p2-modules.md, rule 1). Each module
+/// that draws random numbers declares one, beside its descriptor, with the
+/// number of lanes it uses, and takes every stream from it.
+///
+/// A stream starts from a 64-bit word: the module's key in the top half,
+/// and in the bottom half the seed (bits 0 to 15), the side (bit 16), the
+/// lane (17 to 23), and the voice (24 to 27). The word is folded to 32
+/// bits ([`loom_dsp::random::fold_wide`]). At each module's default seed
+/// no two streams of any modules, voices, sides, or lanes start alike; a
+/// test checks it. A seed the user changes is mixed with the key, so two
+/// streams then meet only by chance, about 1 in 2^32 for any pair, as with
+/// any seeded generator.
+pub(crate) struct Streams {
+    /// The module the streams belong to.
+    pub(crate) descriptor: &'static ModuleDescriptor,
+    /// The module's key, from its ID ([`key_of`]).
+    key: u32,
+    /// How many lanes the module uses, numbered from 0.
+    pub(crate) lanes: u32,
 }
 
-/// The word [`stream`] starts from, for an algorithm that takes a seed word
-/// rather than a stream, such as Fractal Noise's slopes.
-pub(crate) fn stream_word(seed: u32, channel: usize, number: u32) -> u32 {
-    debug_assert!(channel < 32 && number < 128);
-    seed | ((channel as u32 & 1) << 16) | number << 17 | (channel as u32 >> 1) << 24
+impl Streams {
+    /// The streams of `descriptor`, which uses `lanes` lanes.
+    pub(crate) const fn of(descriptor: &'static ModuleDescriptor, lanes: u32) -> Self {
+        Self {
+            descriptor,
+            key: key_of(descriptor.id),
+            lanes,
+        }
+    }
+
+    /// The stream for `seed`, canonical voice and side `channel`
+    /// (`osc::stream_channel`), and `lane`.
+    pub(crate) fn rng(&self, seed: u32, channel: usize, lane: u32) -> Rng {
+        Rng::new(self.word(seed, channel, lane))
+    }
+
+    /// The 32-bit word [`Self::rng`] starts from, for an algorithm that
+    /// takes a seed word rather than a stream, such as Fractal Noise's
+    /// slopes or Noise's generator.
+    pub(crate) fn word(&self, seed: u32, channel: usize, lane: u32) -> u32 {
+        debug_assert!(
+            lane < self.lanes,
+            "{} uses {} lanes, not lane {lane}",
+            self.descriptor.id,
+            self.lanes
+        );
+        debug_assert!(seed < 1 << 16 && channel < 32 && lane < 128);
+        let low = seed | ((channel as u32 & 1) << 16) | lane << 17 | (channel as u32 >> 1) << 24;
+        loom_dsp::random::fold_wide(u64::from(self.key) << 32 | u64::from(low))
+    }
 }
 
-/// The stream number Voice spread draws its Random offsets from
-/// (`docs/design/polyphony.md`, Voice spread). The numbers already taken all
-/// start at 0: Random's two outputs use 0 and 1, Chance's four lanes use 0 to
-/// 3, Selector uses 0, and Shift Register uses 8. Voice spread's own number keeps its offsets apart
-/// from those streams at the same seed, so its first values do not repeat
-/// theirs. A new user of `stream` picks a number not listed here and adds
-/// it to this list.
-pub(crate) const VOICE_SPREAD_STREAM: u32 = 64;
+/// A module's stream key: the 32-bit FNV-1a hash (Fowler, Noll, and Vo) of
+/// its ID. Renaming a module's ID changes its streams.
+const fn key_of(id: &str) -> u32 {
+    let bytes = id.as_bytes();
+    let mut hash: u32 = 0x811C_9DC5;
+    let mut i = 0;
+    while i < bytes.len() {
+        hash ^= bytes[i] as u32;
+        hash = hash.wrapping_mul(0x0100_0193);
+        i += 1;
+    }
+    hash
+}
 
-/// The stream number Brownian draws its pushes from (`phys.rs`), listed
-/// here with the others so no two users share one.
-pub(crate) const BROWNIAN_STREAM: u32 = 65;
+/// Random's streams: one lane per output.
+pub(crate) const RANDOM_STREAMS: Streams = Streams::of(&RANDOM, 2);
 
-/// The stream number Fractal Noise takes its slopes from.
-pub(crate) const FRACTAL_NOISE_STREAM: u32 = 66;
-
-/// The first of the four stream numbers Coupled Phases draws its rate offsets
-/// and starts from: phase `i` uses `COUPLED_STREAM + i`, so 67 to 70.
-pub(crate) const COUPLED_STREAM: u32 = 67;
-
-/// The first of the four stream numbers Note variation draws from, 71 to
-/// 74: chance, delay, velocity, and pitch (`docs/design/note-effects.md`,
-/// Note variation).
-pub(crate) const VARIATION_STREAMS: u32 = 71;
-
-/// The stream number Strum's Random direction draws from
-/// (`docs/design/note-effects.md`, Strum).
-pub(crate) const STRUM_STREAM: u32 = 75;
-
-/// The stream number the Arpeggiator's Random pattern draws from
-/// (`docs/design/note-effects.md`, Arpeggiator).
-pub(crate) const ARPEGGIATOR_STREAM: u32 = 76;
+/// Chance's streams: one lane per trigger.
+pub(crate) const CHANCE_STREAMS: Streams = Streams::of(&CHANCE, CHANCE_LANES as u32);
 
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
@@ -324,7 +350,7 @@ impl Random {
         };
         let mut random = Self {
             voices: std::array::from_fn(|_| Voice {
-                rng: stream(1, 0, 0),
+                rng: RANDOM_STREAMS.rng(1, 0, 0),
                 position: 0.5,
                 from: 0.5,
                 glide_frames: 0,
@@ -350,7 +376,7 @@ impl Random {
     /// Starts each output's stream again from `seed`. Positions stay.
     fn restart(&mut self, seed: u32) {
         for (number, voice) in self.voices.iter_mut().enumerate() {
-            voice.rng = stream(seed, self.channel, number as u32);
+            voice.rng = RANDOM_STREAMS.rng(seed, self.channel, number as u32);
         }
     }
 }
@@ -652,7 +678,7 @@ impl Chance {
             chances: [0.5; CHANCE_LANES],
             lanes: std::array::from_fn(|_| Lane {
                 edge: EdgeDetector::new(),
-                rng: stream(1, 0, 0),
+                rng: CHANCE_STREAMS.rng(1, 0, 0),
                 route: Route::Off,
             }),
             reset: EdgeDetector::new(),
@@ -668,7 +694,7 @@ impl Chance {
     /// Starts every lane's stream again from `seed`.
     fn restart(&mut self, seed: u32) {
         for (number, lane) in self.lanes.iter_mut().enumerate() {
-            lane.rng = stream(seed, self.channel, number as u32);
+            lane.rng = CHANCE_STREAMS.rng(seed, self.channel, number as u32);
         }
     }
 }
