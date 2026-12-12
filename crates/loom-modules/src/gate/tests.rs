@@ -606,14 +606,17 @@ fn the_clock_time_is_the_whole_spacing() {
     assert_eq!(Outputs::high(&out.gate), high);
 }
 
-/// Every length the knob reads as 100% joins adjacent hits, as 100% does.
+/// Every length the knob reads as 100% joins adjacent hits, as 100% does,
+/// from 0.995 up; 0.9949 reads 99% and drops between hits. Steps of 1000
+/// frames are long enough for a 99.49% gate to fall inside them.
 #[test]
 fn a_length_that_reads_100_percent_joins_adjacent_hits() {
-    let silent = vec![0.0; 400];
-    let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.996)]);
-    let out = process_cabled(m.as_mut(), &ramp(400, 1.0), &silent, &silent);
-    assert_eq!(rises(&out.gate), [0]);
-    assert_eq!(Outputs::high(&out.gate).len(), 400);
+    let silent = vec![0.0; 4000];
+    for (length, gates) in [(0.996, 1), (0.995, 1), (0.9949, 4)] {
+        let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, length)]);
+        let out = process_cabled(m.as_mut(), &ramp(4000, 1.0), &silent, &silent);
+        assert_eq!(rises(&out.gate).len(), gates, "length {length}");
+    }
 }
 
 /// A reset and a clock on one frame play step 0 with the time measured
