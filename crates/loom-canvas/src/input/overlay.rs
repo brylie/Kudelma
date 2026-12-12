@@ -55,7 +55,11 @@ impl CanvasModel<'_> {
                             .or_else(|| values.line_live(module.id, widget))
                             .map_or(&[][..], |live| &live.marks);
                         overlay.shapes.extend(crate::face::number_line::marks(
-                            &layout, picture, marks, full, self.style,
+                            &layout,
+                            picture,
+                            marks,
+                            full,
+                            self.style,
                         ));
                     }
                     (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
@@ -64,9 +68,13 @@ impl CanvasModel<'_> {
                             .ring((module.id, widget))
                             .or_else(|| values.ring_live(module.id, widget))
                         {
-                            overlay
-                                .shapes
-                                .extend(crate::face::phase_ring::marks(&layout, picture, live, full, self.style));
+                            overlay.shapes.extend(crate::face::phase_ring::marks(
+                                &layout,
+                                picture,
+                                live,
+                                full,
+                                self.style,
+                            ));
                         }
                     }
                     (crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_), _)

@@ -17,7 +17,15 @@ pub(crate) const EVENTS: usize = 4;
 
 /// The names of a move's targets: Stay, then each state.
 const TARGETS: &[&str] = &[
-    "Stay", "State 1", "State 2", "State 3", "State 4", "State 5", "State 6", "State 7", "State 8",
+    "Stay",
+    "State 1",
+    "State 2",
+    "State 3",
+    "State 4",
+    "State 5",
+    "State 6",
+    "State 7",
+    "State 8",
 ];
 
 /// A gate input of State Machine.

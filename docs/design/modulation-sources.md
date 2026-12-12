@@ -161,7 +161,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
 - [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
 - [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
-- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
+- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::env_set::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
 
 ## Out of scope
 

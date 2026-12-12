@@ -11,113 +11,15 @@ use loom_core::{ModuleDescriptor, TransportSettings};
 use loom_modules::{ALL, level, math, mix};
 use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
+mod lists;
+use lists::{ALL_INPUT_EXCEPTIONS, EXCEPTIONS, FINITE_INPUTS, HOLDS_UNTIL_NEXT_TRIGGER, NOTE_SOURCES_HOLD};
+
 /// Inputs where a huge value rightly leaves a module different from a clean
 /// render, and why: `(module, input, reason)`. The module must still stay finite
 /// and return to a normal size. Every other input of the module gets the full
 /// check, so a reason only excuses the input it is about.
 /// Why an oscillator's `pitch` input cannot match a clean render (ADR-0042).
 const OWN_PHASE_PITCH: &str = "A huge pitch runs the own phase at its fastest for a while, so the wave comes back at another point in its cycle, as a Phase module's output does.";
-
-const EXCEPTIONS: &[(&str, &str, &str)] = &[
-    ("loom.mod.envelope-follower", "in", FOLLOWER_RELEASE),
-    ("loom.mod.function-generator", "in", FUNCTION_SLEW),
-    (
-        "loom.fx.dynamics",
-        "in",
-        "A huge input is a real 300 dB peak. Its release takes longer than the settling time.",
-    ),
-    (
-        "loom.fx.dynamics",
-        "sidechain",
-        "A huge key is a real 300 dB peak. Its release takes longer than the settling time.",
-    ),
-    (
-        "loom.mod.envelope",
-        "gate",
-        "A huge gate is a real rising edge, so the envelope really plays.",
-    ),
-    ("loom.fx.delay", "in", DELAY_HOLDS),
-    ("loom.distort.drive", "in", DRIVE_LOW_CUT),
-    ("loom.fx.reverb", "in", REVERB_HOLDS),
-    (
-        "loom.voice.assign",
-        "gate",
-        "A huge gate is a real rising edge, so a note really plays, and its released voice holds the note's values until its next note (polyphony spec, rule 24).",
-    ),
-    ("loom.note.arpeggiator", "gate", NOTE_HOLDS),
-    ("loom.note.arpeggiator", "pitch", NOTE_HOLDS),
-    ("loom.note.arpeggiator", "velocity", NOTE_HOLDS),
-    ("loom.note.hold", "gate", NOTE_HOLDS),
-    ("loom.note.repeat", "gate", NOTE_HOLDS),
-    ("loom.note.strum", "gate", NOTE_HOLDS),
-    ("loom.osc.pulse", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.saw", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.sine", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.triangle", "pitch", OWN_PHASE_PITCH),
-    (
-        "loom.logic.memory",
-        "a",
-        "A huge input is a real gate, and the module's job is to remember it.",
-    ),
-    (
-        "loom.logic.memory",
-        "b",
-        "A huge input is a real gate, and the module's job is to remember it.",
-    ),
-    (
-        "loom.mod.lfo",
-        "reset",
-        "A huge gate is a real rising edge, so the free wave really restarts from phase 0.",
-    ),
-    (
-        "loom.mod.random",
-        "trigger",
-        "A huge trigger is a real rising edge, so it takes a value from the stream early.",
-    ),
-    ("loom.mod.fractal-noise", "reset", RESTARTS),
-    ("loom.phase.coupled", "reset", RESTARTS),
-    ("loom.phys.brownian", "reset", RESTARTS),
-    ("loom.phys.bounce", "drop", BOUNCE_DROPS),
-    (
-        "loom.mod.sample-hold",
-        "in",
-        "A trigger during the huge value captures it, and holds it until the next trigger.",
-    ),
-    (
-        "loom.mod.sample-hold",
-        "trigger",
-        "A huge trigger is a real rising edge, so it takes a value at another moment.",
-    ),
-    ("loom.clock.quantise", "trigger", QUANTISE_ORDER),
-    ("loom.clock.quantise", "reset", QUANTISE_ORDER),
-    ("loom.filter.comb", "in", COMB_RINGS),
-    ("loom.filter.hilbert", "in", HILBERT_RINGS),
-    (
-        "loom.logic.shift-register",
-        "clock",
-        "A huge clock is a real gate, so it adds or drops a rising edge of the busy clock, and the stages keep that extra or missing step.",
-    ),
-    (
-        "loom.logic.shift-register",
-        "reset",
-        "A huge negative reset is low, so it drops the reset the busy wave gives during the hold, and the stages keep the steps since.",
-    ),
-    (
-        "loom.logic.state-machine",
-        "event1",
-        "A huge event is a real gate, so it adds or drops a rising edge of the busy event, and the machine keeps that extra or missing move.",
-    ),
-    (
-        "loom.logic.state-machine",
-        "reset",
-        "A huge negative reset is low, so it drops the reset the busy wave gives during the hold, and the machine keeps the moves since.",
-    ),
-    (
-        "loom.filter.all-pass",
-        "in",
-        "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
-    ),
-];
 
 /// Why Quantise to Clock cannot match a clean render on its event and reset
 /// inputs, on busy inputs and on port defaults alike.
@@ -138,24 +40,6 @@ const BOUNCE_DROPS: &str = "A huge drop, or the return of the playing gate after
 /// until its next note (polyphony spec, rule 24).
 const NOTE_HOLDS: &str = "A huge gate is a real rising edge, so a note really plays, with the values read at its rise, and its released voice holds them until its next note (polyphony spec, rule 24).";
 
-/// Note sources that only have to stay finite with every input huge at once,
-/// in the runs of the shared check each entry names (`None`: every run;
-/// `Some(busy)`: only runs on busy or on default inputs), and recover in a
-/// longer one ([`every_note_source_recovers_after_clean_notes`]). Each reads a note's values at its rise (note effects, rules
-/// for sources, rule 3), and a released voice holds them until its next note
-/// (polyphony spec, rule 24). With up to 8 voices taken in turn, the voice of
-/// the huge note may not be taken again before the check ends; the
-/// Arpeggiator keeps a key's values while it is down, and the busy gate holds
-/// it past the check on default inputs, whose gate stays high; Note Repeat's
-/// copies of the huge note go on for a second at the defaults. So neither
-/// recovery nor the next edge bounds them.
-const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] = &[
-    ("loom.note.arpeggiator", Some(false)),
-    ("loom.note.hold", None),
-    ("loom.note.repeat", None),
-    ("loom.note.strum", None),
-];
-
 /// Note sources that only have to stay bounded with every input huge at
 /// once, in the shared check's runs on busy inputs: the busy gate falls, the
 /// last release ends the Arpeggiator's note, and the released voice holds the
@@ -163,18 +47,6 @@ const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] = &[
 /// check's window. [`every_note_source_recovers_after_clean_notes`] sees them
 /// recover.
 const NOTE_SOURCES_BOUNDED_ON_BUSY: &[&str] = &["loom.note.arpeggiator"];
-
-/// Inputs that only have to stay finite, one at a time, in the shared check's
-/// runs on busy inputs, and recover in a longer one
-/// ([`every_note_source_recovers_after_clean_notes`]), each with its reason:
-/// Note Repeat reads them at a note's rise, and the copies of a note that took
-/// the huge value go on past the next edge (a second at the defaults).
-const FINITE_INPUTS: &[(&str, &str, &str)] = &[
-    ("loom.note.repeat", "pitch", REPEAT_COPIES),
-    ("loom.note.repeat", "pressure", REPEAT_COPIES),
-    ("loom.note.repeat", "timbre", REPEAT_COPIES),
-    ("loom.note.repeat", "velocity", REPEAT_COPIES),
-];
 
 /// Why Note Repeat keeps a huge value read at a rise.
 const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise, and at the defaults the copies go on for a second, past the next edge.";
@@ -286,6 +158,7 @@ impl Run {
 
 /// Runs where every input being huge at once rightly leaves a module different
 /// from a clean render.
+#[derive(Clone, Copy)]
 struct AllInputException {
     /// The module's ID.
     module: &'static str,
@@ -323,229 +196,10 @@ const FOLLOWER_RELEASE: &str = "A huge input is a real peak, held at +24 dB. The
 const FUNCTION_SLEW: &str = "A huge input is a real target. While nothing runs the output slews toward it at 1 per fall time, 0.2 s by default, so it climbs during the hold and comes back down more slowly than the settling time.";
 const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
 
-/// Where every input being huge at once rightly leaves a module different from a
-/// clean render, and why. The module must still stay finite and return to a
-/// normal size. An entry names the inputs and the setting it is about, so a bug
-/// in another mode, or with other inputs, still fails. Every run it excuses must
-/// fail the full check ([`every_all_input_exception_is_needed`]).
-const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
-    AllInputException {
-        module: "loom.mod.envelope-follower",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: FOLLOWER_RELEASE,
-    },
-    AllInputException {
-        module: "loom.mod.function-generator",
-        inputs: Inputs::Default,
-        setting: Some(("after", 1.0)),
-        reason: "In Hold, the huge trigger's rise rightly holds at 1 until the next trigger, which default inputs never send.",
-    },
-    AllInputException {
-        module: "loom.mod.function-generator",
-        inputs: Inputs::Default,
-        setting: Some(("loop", 1.0)),
-        reason: "With Loop on, a huge trigger starts a rise at another time than the clean render's loop, so the cycle comes back at another point. Each cycle still runs between the input and 1.",
-    },
-    AllInputException {
-        module: "loom.mod.function-generator",
-        inputs: Inputs::Default,
-        setting: Some(("time_mode", 1.0)),
-        reason: "In Notes the fall takes a 1/4 note, 0.5 s at 120 BPM, longer than the settling time, after the huge trigger's rise.",
-    },
-    AllInputException {
-        module: "loom.fx.dynamics",
-        inputs: Inputs::Default,
-        setting: None,
-        reason: DYNAMICS_RELEASE,
-    },
-    // Expand, Gate, and Duck recover in time on busy inputs.
-    AllInputException {
-        module: "loom.fx.dynamics",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 0.0)),
-        reason: DYNAMICS_RELEASE,
-    },
-    AllInputException {
-        module: "loom.fx.dynamics",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 1.0)),
-        reason: DYNAMICS_RELEASE,
-    },
-    AllInputException {
-        module: "loom.fx.delay",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: DELAY_HOLDS,
-    },
-    AllInputException {
-        module: "loom.fx.reverb",
-        inputs: Inputs::Busy,
-        setting: None,
-        reason: REVERB_HOLDS,
-    },
-    AllInputException {
-        module: "loom.fx.reverb",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 4.0)),
-        reason: "In Spring, the huge input writes each loop's soft limit, and the loops rightly ring with it for the default 2.8 s decay, past the end of the check. Each side has one output, with no lines whose signs could cancel. At the shortest decay, 0.1 s, the run recovers: `spring_recovers_at_its_shortest_decay`.",
-    },
-    AllInputException {
-        module: "loom.fx.reverb",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 3.0)),
-        reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In Room, Hall, and Plate the lines reach the same value within the settling time, and the late output's signs cancel it.",
-    },
-    AllInputException {
-        module: "loom.mod.envelope",
-        inputs: Inputs::Any,
-        setting: Some(("mode", 0.0)),
-        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
-    },
-    AllInputException {
-        module: "loom.mod.envelope",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 2.0)),
-        reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
-    },
-    AllInputException {
-        module: "loom.distort.drive",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: DRIVE_LOW_CUT,
-    },
-    AllInputException {
-        module: "loom.filter.comb",
-        inputs: Inputs::Default,
-        setting: Some(("form", 0.0)),
-        reason: COMB_RINGS,
-    },
-    AllInputException {
-        module: "loom.filter.hilbert",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: HILBERT_RINGS,
-    },
-    AllInputException {
-        module: "loom.filter.low-pass-gate",
-        inputs: Inputs::Any,
-        setting: Some(("mode", 1.0)),
-        reason: "In Filter only the level stays at 1. A huge positive Open opens the filter; when every input flips to a huge negative value, and then back to the default Open 0, the filter closes to 20 Hz, where the 300 dB peak in its state rings down as about e^(-126 t), too slow for the settling time. In Both and Amplifier only the closed amplifier silences that tail.",
-    },
-    AllInputException {
-        module: "loom.filter.eq",
-        inputs: Inputs::Any,
-        setting: Some(("low_slope", 2.0)),
-        reason: "A 300 dB peak rings down through the 24 dB low cut. At the 40 Hz default its slowest pole falls 96 per second, too slow for the settling time.",
-    },
-    AllInputException {
-        module: "loom.logic.memory",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 2.0)),
-        reason: "In Data mode, a huge clock remembers a huge input, and the module's job is to keep it. Busy inputs recover only because A and the clock get the same wave.",
-    },
-    AllInputException {
-        module: "loom.mod.random",
-        inputs: Inputs::Default,
-        setting: None,
-        reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
-    },
-    AllInputException {
-        module: "loom.gate.repeater",
-        inputs: Inputs::Any,
-        setting: Some(("mode", 1.0)),
-        reason: "In Burst mode, a huge gate is a real rising edge, and a burst fires its Count of repeats whatever the input does after it, so it plays on past the hold. On busy inputs the gate is high when the hold ends, so no new edge restarts the burst on the clean render's frame.",
-    },
-    // Event 1 from State 1 to a state in use: 2 (the default), 3, or 4.
-    AllInputException {
-        module: "loom.logic.state-machine",
-        inputs: Inputs::Default,
-        setting: Some(("state1_event1", 2.0)),
-        reason: STATE_MACHINE_MOVES,
-    },
-    AllInputException {
-        module: "loom.logic.state-machine",
-        inputs: Inputs::Default,
-        setting: Some(("state1_event1", 3.0)),
-        reason: STATE_MACHINE_MOVES,
-    },
-    AllInputException {
-        module: "loom.logic.state-machine",
-        inputs: Inputs::Default,
-        setting: Some(("state1_event1", 4.0)),
-        reason: STATE_MACHINE_MOVES,
-    },
-    AllInputException {
-        module: "loom.logic.shift-register",
-        inputs: Inputs::Default,
-        setting: None,
-        reason: "A huge clock is a real rising edge, after the reset on its frame, so the stages really shift once and keep that step with no later clock. Busy inputs recover only because the clock and the reset get the same wave.",
-    },
-    // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
-    AllInputException {
-        module: "loom.pitch.quantise",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 1.0)),
-        reason: "In On trigger mode, a huge trigger captures the huge input as a note, and holds it until the next trigger (sample and hold).",
-    },
-    // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
-    AllInputException {
-        module: "loom.mod.sample-hold",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 0.0)),
-        reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
-    },
-    AllInputException {
-        module: "loom.mod.fractal-noise",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: RESTARTS,
-    },
-    AllInputException {
-        module: "loom.phase.coupled",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: RESTARTS,
-    },
-    AllInputException {
-        module: "loom.phys.brownian",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: RESTARTS,
-    },
-    AllInputException {
-        module: "loom.phys.bounce",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: BOUNCE_DROPS,
-    },
-    // Whole: it has no choice parameter, and all four of its runs fail.
-    AllInputException {
-        module: "loom.filter.all-pass",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
-    },
-];
-
 /// True if [`ALL_INPUT_EXCEPTIONS`] excuses `run`.
 fn all_input_excused(run: &Run) -> bool {
     ALL_INPUT_EXCEPTIONS.iter().any(|entry| entry.excuses(run))
 }
-
-/// Modules that keep the huge value with no later
-/// input to replace it. On port defaults, a trigger rises once, as the hold
-/// starts, and never again, so Sample and Hold rightly holds what it took, and
-/// Voice assigner's released voice holds its note's pitch (polyphony spec, rule
-/// 24). The Pitch quantiser in On trigger mode holds the note it snapped. On
-/// busy inputs the next trigger or note replaces it, so it stays bounded there.
-/// Each entry names the setting it is about, as in [`AllInputException`];
-/// `None` is any setting.
-const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[
-    ("loom.mod.sample-hold", None),
-    ("loom.voice.assign", None),
-    ("loom.pitch.quantise", Some(("mode", 1.0))),
-];
 
 /// A harness for `descriptor`, on a transport that plays if `running`, with the
 /// check's slow signal on every input if `busy`.

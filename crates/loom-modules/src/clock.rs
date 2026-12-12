@@ -50,9 +50,37 @@ const QUARTER: usize = 12;
 /// The ratio names, in order from 0: slowest first, as the rates run, so a
 /// Ratio knob turned to the right makes its gate faster, as Note length does.
 pub(crate) const RATIO_NAMES: &[&str] = &[
-    "1/16", "1/15", "1/14", "1/13", "1/12", "1/11", "1/10", "1/9", "1/8", "1/7", "1/6", "1/5", "1/4", "1/3", "1/2",
-    "Same", "2 times", "3 times", "4 times", "5 times", "6 times", "7 times", "8 times", "9 times", "10 times",
-    "11 times", "12 times", "13 times", "14 times", "15 times", "16 times",
+    "1/16",
+    "1/15",
+    "1/14",
+    "1/13",
+    "1/12",
+    "1/11",
+    "1/10",
+    "1/9",
+    "1/8",
+    "1/7",
+    "1/6",
+    "1/5",
+    "1/4",
+    "1/3",
+    "1/2",
+    "Same",
+    "2 times",
+    "3 times",
+    "4 times",
+    "5 times",
+    "6 times",
+    "7 times",
+    "8 times",
+    "9 times",
+    "10 times",
+    "11 times",
+    "12 times",
+    "13 times",
+    "14 times",
+    "15 times",
+    "16 times",
 ];
 
 /// Index of the ratio "Same", the default.
@@ -561,6 +589,17 @@ impl Module for Clock {
         }
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &CLOCK,
+    &QUANTISE,
+    &START_RESET,
+];
 
 #[cfg(test)]
 mod tests;

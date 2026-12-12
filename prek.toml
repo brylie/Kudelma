@@ -139,6 +139,19 @@ types = ["text"]
 require_serial = true
 
 [[repos.hooks]]
+id = "keep-sorted"
+name = "keep-sorted (sorted lists)"
+# Sorts the keep-sorted blocks in the changed files in place. If it changes
+# anything, the commit stops so you can stage the result. CI runs
+# `mise run keep-sorted`, which only checks and fails.
+entry = "sh scripts/devtel/run.sh keep-sorted mise exec -- sh scripts/keep-sorted.sh fix"
+language = "system"
+verbose = true
+types = ["text"]
+exclude = "^scripts/keep-sorted\\.sh$"
+require_serial = true
+
+[[repos.hooks]]
 id = "adr-status"
 name = "ADR status lines"
 # Checks the changed ADRs against their index rows; `mise run adr-status`

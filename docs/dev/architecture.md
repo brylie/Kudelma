@@ -339,7 +339,7 @@ An unconnected input reads its `default`: a fixed value, a transport signal such
 | What | Where |
 |---|---|
 | Module behaviour | Unit tests next to each module, using `loom_core::testing::run` (or `run_with_transport`). |
-| Each module against a reference render, at block sizes 1, 77, and 512 | `crates/loom-modules/tests/reference.rs`, with `loom-test`. References are in `tests/reference/`. |
+| Each module against a reference render, at block sizes 1, 77, and 512 | `crates/loom-modules/tests/reference.rs` and one file per module set in `tests/reference/`, with `loom-test`. The renders are the WAV files beside them. |
 | No allocation on the audio path, including telemetry | `crates/loom-modules/tests/no_alloc.rs` (debug builds). |
 | Every port and parameter has a label and a description | Compile time, `assert_documented(ALL)` in `crates/loom-modules/src/lib.rs`. |
 | Module help pages match the descriptors | `committed_pages_are_current` in `crates/loom-cli/src/help_pages.rs`. Regenerate with `mise run help-pages`. |
