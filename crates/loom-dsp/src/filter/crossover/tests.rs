@@ -10,7 +10,17 @@ fn band_db(hz: f64, low: f32, high: f32, band: fn(Bands) -> f32) -> f64 {
 
 /// Frequencies across the audible range.
 const SWEEP: [f64; 11] = [
-    20.0, 50.0, 100.0, 200.0, 500.0, 1_000.0, 2_000.0, 5_000.0, 10_000.0, 15_000.0, 20_000.0,
+    20.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    1_000.0,
+    2_000.0,
+    5_000.0,
+    10_000.0,
+    15_000.0,
+    20_000.0,
 ];
 
 /// Three bands sum to a flat level within 0.01 dB, however the splits are set,

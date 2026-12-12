@@ -1,1 +1,5 @@
 max_width = 120
+# One element per line in any array that does not fit on one line, never
+# many short items packed to a line, so two changes to a list touch
+# different lines and Git merges them (CONTRIBUTING.md, Lists Git can merge).
+short_array_element_width_threshold = 0

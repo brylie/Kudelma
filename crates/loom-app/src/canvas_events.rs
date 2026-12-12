@@ -462,7 +462,10 @@ impl App {
                 self.close_slider_gesture();
                 self.overlays
                     .open(Overlay::Menu(ContextMenu::Probe(probe_menu::ProbeMenu::open(
-                        output, world, at, area,
+                        output,
+                        world,
+                        at,
+                        area,
                     ))));
             }
             CanvasEvent::TileMenu {

@@ -66,8 +66,25 @@ fn shader_is_valid() {
 #[test]
 fn shader_names() {
     const RESERVED: &[&str] = &[
-        "half", "half2", "half3", "half4", "in", "out", "inout", "vector", "matrix", "sample", "texture", "sampler",
-        "kernel", "vertex", "fragment", "device", "constant", "thread", "packed",
+        "half",
+        "half2",
+        "half3",
+        "half4",
+        "in",
+        "out",
+        "inout",
+        "vector",
+        "matrix",
+        "sample",
+        "texture",
+        "sampler",
+        "kernel",
+        "vertex",
+        "fragment",
+        "device",
+        "constant",
+        "thread",
+        "packed",
     ];
     for (number, line) in include_str!("../canvas.wgsl").lines().enumerate() {
         let code = line.split("//").next().unwrap_or_default();
