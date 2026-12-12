@@ -89,7 +89,7 @@ Every time the build needed more than you expected, or did something you did not
 | Unpatched input surprise | An input with no cable does something other than what a player expects (ADR-0043) |
 | Polyphony surprise | Voices, channels, or a poly cable behave unexpectedly |
 
-An item that fits none of the five (a missing patch-level feature, a hard-to-find route, a tool warning) goes under the nearest kind with a note saying why it does not fit, or under "Other" with one line on what kind it is. If several items land in "Other", say so in the report: the card's kinds may need a sixth, and that is a question for Brylie, not for this run.
+An item that fits none of the five (a missing patch-level feature, a hard-to-find route, a tool warning) goes under "Other", with one line on what kind it is. Never force it into a kind that does not fit, so new kinds can show up. If several items land in "Other", say so in the report: the card's kinds may need a sixth, and that is a question for Brylie, not for this run.
 
 For each item give: a number, a short title, the question it blocks, the kind, what happened, and the evidence. Then sort it:
 
