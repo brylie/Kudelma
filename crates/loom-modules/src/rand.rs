@@ -4,7 +4,7 @@ use crate::math::{DEFAULT_RANGE, WIDE_RANGES};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
@@ -334,13 +334,13 @@ struct Random {
 }
 
 impl Random {
-    const MODE: usize = RANDOM.param_index("mode").unwrap();
-    const LOW: usize = RANDOM.param_index("low").unwrap();
-    const HIGH: usize = RANDOM.param_index("high").unwrap();
-    const SHAPE: usize = RANDOM.param_index("distribution").unwrap();
-    const STEP: usize = RANDOM.param_index("walk_size").unwrap();
-    const GLIDE: usize = RANDOM.param_index("glide").unwrap();
-    const SEED: usize = RANDOM.param_index("seed").unwrap();
+    const MODE: usize = param_index!(RANDOM, "mode");
+    const LOW: usize = param_index!(RANDOM, "low");
+    const HIGH: usize = param_index!(RANDOM, "high");
+    const SHAPE: usize = param_index!(RANDOM, "distribution");
+    const STEP: usize = param_index!(RANDOM, "walk_size");
+    const GLIDE: usize = param_index!(RANDOM, "glide");
+    const SEED: usize = param_index!(RANDOM, "seed");
 
     /// A module with every parameter at its default, its outputs in the
     /// middle of the range, and its streams started from seed 1.
@@ -644,14 +644,14 @@ const CHANCE_LANES: usize = 4;
 // The lanes read their parameters and inputs by offset, so a reorder that
 // breaks a run must fail the build.
 const _: () = {
-    assert!(CHANCE.param_index("chance4").unwrap() == Chance::CHANCE1 + 3);
-    assert!(CHANCE.input_index("trigger4").unwrap() == Chance::TRIGGER1_IN + 3);
+    assert!(param_index!(CHANCE, "chance4") == Chance::CHANCE1 + 3);
+    assert!(input_index!(CHANCE, "trigger4") == Chance::TRIGGER1_IN + 3);
 };
 
 impl Chance {
-    const CHANCE1: usize = CHANCE.param_index("chance1").unwrap();
-    const SEED: usize = CHANCE.param_index("seed").unwrap();
-    const TRIGGER1_IN: usize = CHANCE.input_index("trigger1").unwrap();
+    const CHANCE1: usize = param_index!(CHANCE, "chance1");
+    const SEED: usize = param_index!(CHANCE, "seed");
+    const TRIGGER1_IN: usize = input_index!(CHANCE, "trigger1");
 
     /// A module with every parameter at its default, every lane low, and its
     /// streams started from seed 1.
@@ -823,7 +823,7 @@ struct SampleHold {
 }
 
 impl SampleHold {
-    const MODE: usize = SAMPLE_HOLD.param_index("mode").unwrap();
+    const MODE: usize = param_index!(SAMPLE_HOLD, "mode");
 }
 
 impl Module for SampleHold {

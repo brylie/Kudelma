@@ -7,8 +7,8 @@
 use crate::common;
 
 use common::{WRAP_FRAME, choice_failures, dsp_modules, in_part, in_parts, playing_short_bar};
-use loom_core::ModuleDescriptor;
-use loom_modules::time;
+use loom_core::{ModuleDescriptor, input, output, param};
+use loom_modules::{time, voice};
 use loom_test::{Harness, Signal};
 
 /// Long enough for the default delay time (0.2 s) to pass after the bad
@@ -29,9 +29,9 @@ fn playing(descriptor: &'static ModuleDescriptor) -> Harness {
 /// The check's busy signal on every input. All inputs move together, so each
 /// rising edge falls inside the bad frames.
 fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Harness {
-    descriptor.inputs.iter().fold(harness, |harness, port| {
-        harness.input(port.name, Signal::non_finite_busy())
-    })
+    descriptor
+        .input_keys()
+        .fold(harness, |harness, port| harness.input(port, Signal::non_finite_busy()))
 }
 
 /// Runs the check on a harness for every DSP module of part `part` of
@@ -108,14 +108,14 @@ in_parts!(
 fn delay_lines_do_not_keep_bad_values() {
     Harness::new(&time::DELAY)
         .seconds(SECONDS)
-        .param("time", 0.01)
-        .input("in", Signal::non_finite_busy())
+        .param(param!(time::DELAY, "time"), 0.01)
+        .input(input!(time::DELAY, "in"), Signal::non_finite_busy())
         .check_non_finite_recovery();
     Harness::new(&time::ALLPASS)
         .seconds(SECONDS)
-        .param("time", 0.001)
-        .param("feedback", 0.9)
-        .input("in", Signal::non_finite_busy())
+        .param(param!(time::ALLPASS, "time"), 0.001)
+        .param(param!(time::ALLPASS, "feedback"), 0.9)
+        .input(input!(time::ALLPASS, "in"), Signal::non_finite_busy())
         .check_non_finite_recovery();
 }
 
@@ -127,17 +127,19 @@ fn delay_lines_do_not_keep_bad_values() {
 #[test]
 fn voice_assigner_unison_survives_non_finite_values() {
     for (value, voices) in [(f32::NAN, 1), (f32::NEG_INFINITY, 1), (f32::INFINITY, 4)] {
-        let render = Harness::new(&loom_modules::voice::ASSIGN)
+        let render = Harness::new(&voice::ASSIGN)
             .frames(1024)
-            .param("voices", 8.0)
-            .param("mode", 0.0)
-            .param_clamped("unison", value)
+            .param(param!(voice::ASSIGN, "voices"), 8.0)
+            .param(param!(voice::ASSIGN, "mode"), 0.0)
+            .param_clamped(param!(voice::ASSIGN, "unison"), value)
             .input(
-                "gate",
+                input!(voice::ASSIGN, "gate"),
                 Signal::from_fn(|f| if (100..400).contains(&f) { 1.0 } else { 0.0 }),
             )
             .check_block_sizes();
-        let sounding = (0..8).filter(|&v| render.voice_output("gate", v, 0)[200] > 0.5).count();
+        let sounding = (0..8)
+            .filter(|&v| render.voice_output(output!(voice::ASSIGN, "gate"), v, 0)[200] > 0.5)
+            .count();
         assert_eq!(sounding, voices, "unison {value}");
     }
 }

@@ -7,7 +7,7 @@ use crate::fade::Fading;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, roles,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index, roles,
 };
 use loom_dsp::filter::butterworth::{Butterworth, Coefficients, Dampings, Response, section_dampings};
 use loom_rt::Smoothed;
@@ -195,9 +195,9 @@ struct Slope {
 }
 
 impl Slope {
-    const RESPONSE: usize = SLOPE.param_index("response").unwrap();
-    const SLOPE: usize = SLOPE.param_index("slope").unwrap();
-    const CUTOFF: usize = SLOPE.param_index("cutoff").unwrap();
+    const RESPONSE: usize = param_index!(SLOPE, "response");
+    const SLOPE: usize = param_index!(SLOPE, "slope");
+    const CUTOFF: usize = param_index!(SLOPE, "cutoff");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = SLOPE.params;

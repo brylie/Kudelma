@@ -8,7 +8,8 @@ use crate::ui_test::Ui;
 use crate::ui_test::announced::Listener;
 use accesskit::{Action, Role};
 use loom_canvas::CanvasEvent;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, param};
+use loom_modules::{note, test_modules};
 use loom_ui_core::UiId;
 
 /// The widget index of `test.sequence`'s Rows grid: eight gate lanes, 16
@@ -190,7 +191,7 @@ fn a_shorter_length_clamps_the_scroll() {
         .iter()
         .position(|w| w.data_slot() == Some("chords"))
         .unwrap();
-    let steps = d.param_index("steps").unwrap();
+    let steps = param!(note::CHORD, "steps").index();
     app.scroll_grid(1, widget, 48);
     assert_eq!(app.session.data_widgets.views().first(1, widget), 48);
     let set_steps = |app: &mut crate::App, value: f32| {
@@ -220,13 +221,13 @@ fn new_starts_every_grid_at_its_first_step() {
     assert_eq!(first(&ui, ROWS), 16);
     let _ = ui.app_mut().send(Message::File(crate::FileAction::New));
     let app = ui.app_mut();
-    app.add_module(&loom_modules::test_modules::SEQUENCE, loom_ui_core::Point::ORIGIN);
+    app.add_module(&test_modules::SEQUENCE, loom_ui_core::Point::ORIGIN);
     let (id, _) = app
         .session
         .controller
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "test.sequence")
+        .find(|(_, node)| node.descriptor.id == test_modules::SEQUENCE.id)
         .expect("the new sequence");
     assert_eq!(app.session.data_widgets.views().first(id.0, ROWS), 0);
 }

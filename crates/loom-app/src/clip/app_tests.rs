@@ -3,7 +3,8 @@ use crate::Message;
 use crate::monitor::Update;
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
-use loom_core::{MeterReading, ModuleId};
+use loom_core::{MeterReading, ModuleId, output};
+use loom_modules::{display, dynamics};
 use loom_ui_core::Point;
 
 /// A patch with one Level Meter, with its display on screen.
@@ -15,13 +16,7 @@ fn with_meter() -> (Ui, u32) {
 
 /// Adds a Level Meter to the open patch, in view, with its display on screen.
 fn add_meter(ui: &mut Ui) -> u32 {
-    let meter = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.display.meter")
-        .unwrap()
-        .0;
+    let meter = ui.app_mut().session.controller.add_module(&display::METER).unwrap().0;
     // Below the patch, clear of every tile and its ports, and in view.
     ui.app_mut().session.positions.insert(meter, (0.0, 1200.0));
     ui.app_mut().commit();
@@ -61,7 +56,11 @@ fn resets(ui: &Ui, meter: MeterWidget) -> u64 {
 
 /// The Level Meter's output.
 fn output(ui: &Ui, meter: u32) -> loom_core::OutputRef {
-    ui.app().session.controller.output_ref(ModuleId(meter), "out").unwrap()
+    ui.app()
+        .session
+        .controller
+        .output(ModuleId(meter), output!(display::METER, "out"))
+        .unwrap()
 }
 
 /// What the meter draws: the light, the readout.
@@ -243,7 +242,7 @@ fn a_meter_on_a_display_value_has_neither() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.fx.dynamics")
+        .add_module(&dynamics::DYNAMICS)
         .unwrap()
         .0;
     ui.app_mut().commit();
@@ -300,13 +299,7 @@ fn a_removed_module_forgets_its_state() {
 #[test]
 fn a_reset_of_one_meter_keeps_a_clip_on_another() {
     let (mut ui, first) = with_meter();
-    let second = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.display.meter")
-        .unwrap()
-        .0;
+    let second = ui.app_mut().session.controller.add_module(&display::METER).unwrap().0;
     ui.app_mut().session.positions.insert(second, (900.0, 0.0));
     ui.app_mut().commit();
     ui.redraw();
@@ -402,7 +395,7 @@ fn two_meters_on_one_output_keep_their_own_clips() {
     let mut registry = loom_core::Registry::new();
     registry.register(&TWO_METERS).unwrap();
     let mut parts = loom_core::create_engine(std::sync::Arc::new(registry), loom_core::EngineConfig::default());
-    let module = parts.controller.add_module(TWO_METERS.id).unwrap().0;
+    let module = parts.controller.add_module(&TWO_METERS).unwrap().0;
     parts.controller.commit().unwrap();
     let mut app = crate::tests::app_with_text("Patch(version: 1, modules: [])");
     app.session.controller = parts.controller;

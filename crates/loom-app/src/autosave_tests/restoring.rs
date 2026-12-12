@@ -5,6 +5,7 @@ use super::audio::{add_audio, boot, crash_with_audio, frames, keep};
 use super::*;
 use crate::dialogs::fake::{HeldWork, hold_work};
 use crate::question::{AfterDiscard, Answer as Pressed, Message as QuestionMessage};
+use loom_modules::filter;
 use std::path::Path;
 
 /// What is said of a copy that New, or another patch, took the place of.
@@ -210,7 +211,7 @@ fn an_edit_while_the_copy_waits_is_asked_about() {
     crash(&tmp);
     let (mut app, held) = restoring(&tmp);
     app.edit(|app| {
-        app.session.controller.add_module("loom.filter.multimode").unwrap();
+        app.session.controller.add_module(&filter::SVF).unwrap();
         app.commit();
     });
     assert!(app.run_held_work(0));

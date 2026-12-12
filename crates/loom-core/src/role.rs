@@ -315,6 +315,8 @@ impl FillsRole {
     /// kind, a map entry for a name the role does not have, a map to a name
     /// the module does not have, or two role names mapped onto one own
     /// name. The registry refuses the descriptor with this text (FR-SDK-08).
+    // edge: checks a role's port and parameter names against a module (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn check(&self, module: &ModuleDescriptor) -> Result<(), String> {
         let role = self.role.kind();
         let maps: [NameMap<'_>; 3] = [

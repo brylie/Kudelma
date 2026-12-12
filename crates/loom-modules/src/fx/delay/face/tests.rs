@@ -2,6 +2,7 @@
 //! mark, and its words.
 
 use super::*;
+use crate::fx;
 use crate::fx::delay::{CLEAN, DELAY, TAPE};
 
 /// 120 BPM in 4/4.
@@ -226,7 +227,7 @@ fn each_handle_names_the_stem_it_sits_on() {
     let held = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))]);
     let slow = Tempo { bpm: 20.0, ..TEMPO };
     assert_eq!(delay_stems(&held, slow, RATE).handle_stems[1], None, "held at 8 s");
-    let reverse = params(&[(Delay::MODE, crate::fx::delay::REVERSE as f32)]);
+    let reverse = params(&[(Delay::MODE, fx::delay::REVERSE as f32)]);
     assert_eq!(
         delay_stems(&reverse, TEMPO, RATE).handle_stems[2],
         None,

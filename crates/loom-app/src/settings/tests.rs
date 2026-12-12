@@ -2,8 +2,9 @@ use super::*;
 use crate::devices::fake::{self, Event, Fake};
 use crate::preferences::FILE_NAME;
 use crate::{Args, Source, undo};
-use loom_core::{EngineConfig, MidiInputId, create_engine};
+use loom_core::{EngineConfig, MidiInputId, create_engine, display, input, output, param};
 use loom_host_desktop::InputError;
+use loom_modules::{io, math, midi, mix, transport};
 use loom_test::TempDir;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -59,11 +60,11 @@ fn audio_input_follows_module_lifecycle() {
     };
     let mut app = start(args(&dir), &fake);
     assert_eq!(fake.input_opens.get(), 0);
-    let first = app.session.controller.add_module("loom.io.audio-in").unwrap();
+    let first = app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert_eq!(fake.input_opens.get(), 1);
     let tracker = app.rig.input.open().unwrap().1.clone();
-    let second = app.session.controller.add_module("loom.io.audio-in").unwrap();
+    let second = app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert_eq!(fake.input_opens.get(), 1);
     assert!(std::sync::Arc::ptr_eq(&tracker, app.rig.input.open().unwrap().1));
@@ -84,7 +85,7 @@ fn denied_audio_input_does_not_stop_the_patch() {
     let fake = two_devices();
     *fake.input_error.borrow_mut() = Some(InputError::PermissionDenied);
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert!(app.session.engine.stream.is_playing());
     assert!(app.alerts.status().contains("microphone was denied"));
@@ -104,7 +105,7 @@ fn permission_denied_after_input_opens_is_reported() {
         devices: vec!["Mic".into()],
     };
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert!(app.rig.input.port().is_some());
     fake.input_permission_denied.set(true);
@@ -138,18 +139,26 @@ fn unavailable_input_keeps_other_audio_playing() {
         let mut options = args(&dir);
         options.output_safety = Some(OutputSafety::Off);
         let mut app = start(options, &fake);
-        let input = app.session.controller.add_module("loom.io.audio-in").unwrap();
-        let output = app.session.controller.add_module("loom.io.audio-out").unwrap();
-        let constant = app.session.controller.add_module("loom.math.constant").unwrap();
-        let other_output = app.session.controller.add_module("loom.io.audio-out").unwrap();
-        app.session.controller.set_param_named(constant, "value", 0.2).unwrap();
+        let input = app.session.controller.add_module(&io::AUDIO_IN).unwrap();
+        let output = app.session.controller.add_module(&io::AUDIO_OUT).unwrap();
+        let constant = app.session.controller.add_module(&math::CONSTANT).unwrap();
+        let other_output = app.session.controller.add_module(&io::AUDIO_OUT).unwrap();
         app.session
             .controller
-            .connect_named(input, "out", output, "in")
+            .set(constant, param!(math::CONSTANT, "value"), 0.2)
             .unwrap();
         app.session
             .controller
-            .connect_named(constant, "out", other_output, "in")
+            .connect_ports(input, output!(io::AUDIO_IN, "out"), output, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        app.session
+            .controller
+            .connect_ports(
+                constant,
+                output!(math::CONSTANT, "out"),
+                other_output,
+                input!(io::AUDIO_OUT, "in"),
+            )
             .unwrap();
         assert!(app.commit());
         assert!(app.session.engine.stream.is_playing());
@@ -180,7 +189,7 @@ fn failed_audio_input_reopens() {
         devices: vec!["Microphone".into()],
     };
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     fake.input_writer.borrow().as_ref().unwrap().status().fail();
     let _ = app.send(crate::Message::InputAudio(crate::input_watch::Event {
@@ -219,7 +228,7 @@ fn input_recovery_preserves_other_status_and_permission_latch() {
     };
     fake.input_permission_denied.set(true);
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert!(app.alerts.status().contains("microphone was denied"));
     app.alerts.say("newer message");
@@ -254,7 +263,7 @@ fn permission_denial_after_a_device_error_and_failure_after_recovery_are_reporte
     };
     *fake.input_error.borrow_mut() = Some(InputError::Other("device busy".into()));
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert_eq!(app.alerts.status(), "Audio input: audio error: device busy.");
 
@@ -292,7 +301,7 @@ fn named_audio_input_waits_for_its_return() {
         devices: vec!["Microphone".into(), "Other".into()],
     };
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     *fake.audio_inputs.borrow_mut() = devices::Inputs {
         default: Some("Other".into()),
@@ -320,7 +329,7 @@ fn missing_saved_input_falls_back_without_saving() {
         devices: vec!["Microphone".into()],
     };
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert_eq!(app.rig.input.port().unwrap().name(), "Microphone");
     assert_eq!(app.rig.store.saved().audio.input, InputChoice::Named("Missing".into()));
@@ -349,7 +358,7 @@ fn audio_input_flags_do_not_change_saved_choice() {
             options.devices.input = Some("chosen".into());
         }
         let mut app = start(options, &fake);
-        app.session.controller.add_module("loom.io.audio-in").unwrap();
+        app.session.controller.add_module(&io::AUDIO_IN).unwrap();
         assert!(app.commit());
         if disabled {
             assert!(app.rig.input.port().is_none());
@@ -381,11 +390,11 @@ fn audio_input_plays_through_the_fake_host() {
     let mut options = args(&dir);
     options.output_safety = Some(OutputSafety::Off);
     let mut app = start(options, &fake);
-    let input = app.session.controller.add_module("loom.io.audio-in").unwrap();
-    let output = app.session.controller.add_module("loom.io.audio-out").unwrap();
+    let input = app.session.controller.add_module(&io::AUDIO_IN).unwrap();
+    let output = app.session.controller.add_module(&io::AUDIO_OUT).unwrap();
     app.session
         .controller
-        .connect_named(input, "out", output, "in")
+        .connect_ports(input, output!(io::AUDIO_IN, "out"), output, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     assert!(app.commit());
     {
@@ -462,18 +471,20 @@ fn fake_host_recorded_input_is_block_invariant() {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
         let controller = &mut parts.controller;
         controller.set_audio_input(Some(reader)).unwrap();
-        let input = controller.add_module("loom.io.audio-in").unwrap();
-        let split = controller.add_module("loom.mix.split").unwrap();
-        controller.set_param_named(input, "gain", 2.0).unwrap();
-        controller.connect_named(input, "out", split, "in").unwrap();
-        let probes = ["left", "right"].map(|name| {
-            let output = controller.output_ref(split, name).unwrap();
+        let input = controller.add_module(&io::AUDIO_IN).unwrap();
+        let split = controller.add_module(&mix::SPLIT).unwrap();
+        controller.set(input, param!(io::AUDIO_IN, "gain"), 2.0).unwrap();
+        controller
+            .connect_ports(input, output!(io::AUDIO_IN, "out"), split, input!(mix::SPLIT, "in"))
+            .unwrap();
+        let probes = [output!(mix::SPLIT, "left"), output!(mix::SPLIT, "right")].map(|side| {
+            let output = controller.output(split, side).unwrap();
             controller.add_probe(output, loom_core::ProbeKind::Scope).unwrap()
         });
         controller.commit().unwrap();
         let mut result = [Vec::new(), Vec::new()];
         for (start, end, mute) in [(0, 320, 0.0), (320, 640, 1.0), (640, 960, 0.0)] {
-            parts.controller.set_param_named(input, "mute", mute).unwrap();
+            parts.controller.set(input, param!(io::AUDIO_IN, "mute"), mute).unwrap();
             let mut position = start;
             while position < end {
                 let count = block.min(end - position);
@@ -572,7 +583,7 @@ fn same_audio_input_and_output_show_feedback_note() {
         devices: vec!["Fake A".into()],
     };
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     app.preferences(Message::Open);
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -596,7 +607,7 @@ fn audio_input_choice_is_saved_without_restarting_output() {
         devices: vec!["Microphone".into()],
     };
     let mut app = start(args(&dir), &fake);
-    let module = app.session.controller.add_module("loom.io.audio-in").unwrap();
+    let module = app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     app.preferences(Message::Input(InputChoice::Off));
     assert_eq!(fake.input_closes.get(), 1);
@@ -685,7 +696,7 @@ fn a_rate_the_device_does_not_offer_plays_at_its_default() {
 fn a_rate_change_keeps_the_patch_and_its_history() {
     let dir = folder("restart");
     let mut app = start(args(&dir), &two_devices());
-    let constant = loom_modules::registry().resolve("loom.math.constant").unwrap();
+    let constant = &math::CONSTANT;
     for x in [100.0, 200.0, 300.0] {
         app.add_module(constant, loom_ui_core::Point::new(x, 100.0));
     }
@@ -768,7 +779,7 @@ fn a_device_that_fails_to_start_hands_back_to_the_old_one() {
     fake.wont_start.borrow_mut().push("Fake B".into());
     let fake = Rc::new(fake);
     let mut app = start(args(&dir), &fake);
-    let constant = loom_modules::registry().resolve("loom.math.constant").unwrap();
+    let constant = &math::CONSTANT;
     app.add_module(constant, loom_ui_core::Point::new(100.0, 100.0));
     let modules = app.session.controller.graph().len();
 
@@ -812,7 +823,7 @@ fn when_neither_device_starts_audio_is_off_and_nothing_is_saved() {
     // The failed stream took its engine; an idle one takes its place,
     // so edits still work, well past the queue's size (#220).
     assert!(app.session.engine.stream.is_idle());
-    let constant = loom_modules::registry().resolve("loom.math.constant").unwrap();
+    let constant = &math::CONSTANT;
     app.add_module(constant, loom_ui_core::Point::new(100.0, 100.0));
     let id = *app.session.selection.first().unwrap();
     for i in 0..2_000 {
@@ -861,18 +872,10 @@ fn turning_an_input_off_releases_its_notes_and_is_saved() {
     let dir = folder("midi");
     let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad", "Keys"]));
     let mut app = start(args(&dir), &fake);
-    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
+    let note = &midi::NOTE_IN;
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = *app.session.selection.iter().next().unwrap();
-    let gate = app
-        .session
-        .controller
-        .graph()
-        .node(loom_core::ModuleId(id))
-        .unwrap()
-        .descriptor
-        .display_index("gate")
-        .unwrap();
+    let gate = display!(midi::NOTE_IN, "gate").index();
     let wait_for = |app: &App, value: f32| {
         for _ in 0..200 {
             if app.session.controller.display(loom_core::ModuleId(id), gate) == Some(value) {
@@ -908,18 +911,10 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
     let dir = folder("panic");
     let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad"]));
     let mut app = start(args(&dir), &fake);
-    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
+    let note = &midi::NOTE_IN;
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = loom_core::ModuleId(*app.session.selection.iter().next().unwrap());
-    let gate = app
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .display_index("gate")
-        .unwrap();
+    let gate = display!(midi::NOTE_IN, "gate").index();
     let wait_for = |app: &App, value: f32| {
         (0..400).any(|_| {
             std::thread::sleep(Duration::from_millis(5));
@@ -961,10 +956,10 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
 /// waits for its gate light to read a value.
 fn note_app(dir: &std::path::Path, fake: &Rc<Fake>) -> (App, impl Fn(&App, f32) -> bool + use<>) {
     let mut app = start(args(dir), fake);
-    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
+    let note = &midi::NOTE_IN;
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = loom_core::ModuleId(*app.session.selection.iter().next().unwrap());
-    let gate = note.display_index("gate").unwrap();
+    let gate = display!(midi::NOTE_IN, "gate").index();
     let wait_for = move |app: &App, value: f32| {
         (0..400).any(|_| {
             std::thread::sleep(Duration::from_millis(5));
@@ -1219,18 +1214,10 @@ fn turning_a_real_input_off_releases_its_notes_and_is_saved() {
     };
     assert_eq!(open(&app).len(), 2, "both ports open: {:?}", open(&app));
 
-    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
+    let note = &midi::NOTE_IN;
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = loom_core::ModuleId(*app.session.selection.iter().next().unwrap());
-    let gate = app
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .display_index("gate")
-        .unwrap();
+    let gate = display!(midi::NOTE_IN, "gate").index();
     let wait_for = |app: &App, value: f32| {
         (0..400).any(|_| {
             std::thread::sleep(Duration::from_millis(5));
@@ -1696,7 +1683,7 @@ fn failed_saves_say_why_and_keep_the_choice() {
 
     // A patch that uses the input opens it, so turning it off has
     // something to close.
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     assert_eq!(fake.input_opens.get(), 1);
     app.alerts.say(String::new());
@@ -1812,7 +1799,7 @@ fn opening_a_patch_drops_an_input_error_that_is_over() {
     };
     *fake.input_error.borrow_mut() = Some(InputError::Other("device busy".into()));
     let mut app = start(args(&dir), &fake);
-    app.session.controller.add_module("loom.io.audio-in").unwrap();
+    app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     app.sync_audio_input();
     assert_eq!(app.alerts.kept().len(), 1);
@@ -1921,15 +1908,7 @@ fn external_clock_disables_local_edits_and_reports_signal_loss() {
     app.preferences(Message::ClockSource(Some("Drums".into())));
     let transport = app.session.controller.transport_module().unwrap();
     app.session.selection.insert(transport.0);
-    let tempo = app
-        .session
-        .controller
-        .graph()
-        .node(transport)
-        .unwrap()
-        .descriptor
-        .param_index("tempo")
-        .unwrap();
+    let tempo = param!(transport::TRANSPORT, "tempo").index();
 
     app.set_param(transport.0, tempo, 160.0);
     app.toggle_run();
@@ -2045,7 +2024,7 @@ fn audio_restart_imports_midi_feedback_before_rebuilding() {
     });
     let mut app = start(args(&dir), &fake);
     let controller = &mut app.session.controller;
-    let module = controller.add_module("loom.math.constant").unwrap();
+    let module = controller.add_module(&math::CONSTANT).unwrap();
     let control = loom_core::MidiControl {
         channel: 0,
         controller: 7,
@@ -2076,15 +2055,7 @@ fn a_closed_midi_port_retries_its_release_when_the_queue_drains() {
     });
     let (mut app, _) = note_app(&dir, &fake);
     let module = loom_core::ModuleId(*app.session.selection.first().unwrap());
-    let gate = app
-        .session
-        .controller
-        .graph()
-        .node(module)
-        .unwrap()
-        .descriptor
-        .display_index("gate")
-        .unwrap();
+    let gate = display!(midi::NOTE_IN, "gate").index();
     let input = app.rig.midi.ports.iter().find(|p| p.name() == "Keys").unwrap().input();
     // Model a note the engine must release itself, with no note-off from the host.
     let note = loom_core::MidiEvent::from_bytes(0, &[0x90, 60, 100]).from_input(input);
@@ -2115,15 +2086,7 @@ fn a_replacement_engine_retries_tracking_connected_midi_inputs() {
     let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let (mut app, _) = note_app(&dir, &fake);
     let module = loom_core::ModuleId(*app.session.selection.first().unwrap());
-    let gate = app
-        .session
-        .controller
-        .graph()
-        .node(module)
-        .unwrap()
-        .descriptor
-        .display_index("gate")
-        .unwrap();
+    let gate = display!(midi::NOTE_IN, "gate").index();
     let config = EngineConfig {
         command_capacity: 1,
         ..EngineConfig::default()

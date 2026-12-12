@@ -1,11 +1,13 @@
 use super::*;
+use loom_core::ParamKey;
+use loom_core::param;
 use loom_core::testing::{BundleLayout, run_bundles};
 use loom_core::{ProcessContext, Width};
 
 const RATE: f32 = 48_000.0;
 
 /// A follower at [`RATE`] with its defaults and then `changes` set by name.
-fn make(changes: &[(&str, f32)]) -> EnvelopeFollower {
+fn make(changes: &[(ParamKey, f32)]) -> EnvelopeFollower {
     let mut follower = EnvelopeFollower::new(&ModuleConfig {
         sample_rate: RATE,
         max_block: 512,
@@ -13,9 +15,8 @@ fn make(changes: &[(&str, f32)]) -> EnvelopeFollower {
     for (index, param) in ENVELOPE_FOLLOWER.params.iter().enumerate() {
         follower.set_param(index, param.default);
     }
-    for &(name, value) in changes {
-        let index = ENVELOPE_FOLLOWER.param_index(name).unwrap();
-        follower.set_param(index, value);
+    for &(key, value) in changes {
+        follower.set_param(key.index(), value);
     }
     follower.reset();
     follower
@@ -56,8 +57,23 @@ fn sine(hz: f32, amplitude: f32, seconds: f32) -> Vec<f32> {
 #[test]
 fn a_sine_reads_one_in_peak_and_its_rms_in_rms() {
     let x = sine(200.0, 1.0, 2.0);
-    let [peak, _] = play(&mut make(&[("attack", 0.0001), ("release", 2.0)]), &x, &x);
-    let [rms, _] = play(&mut make(&[("detect", 1.0), ("attack", 0.2), ("release", 0.2)]), &x, &x);
+    let [peak, _] = play(
+        &mut make(&[
+            (param!(ENVELOPE_FOLLOWER, "attack"), 0.0001),
+            (param!(ENVELOPE_FOLLOWER, "release"), 2.0),
+        ]),
+        &x,
+        &x,
+    );
+    let [rms, _] = play(
+        &mut make(&[
+            (param!(ENVELOPE_FOLLOWER, "detect"), 1.0),
+            (param!(ENVELOPE_FOLLOWER, "attack"), 0.2),
+            (param!(ENVELOPE_FOLLOWER, "release"), 0.2),
+        ]),
+        &x,
+        &x,
+    );
     // Peak ripples between the sine's peaks; its top in the last cycle is 1.
     let top = peak[peak.len() - 240..].iter().copied().fold(0.0f32, f32::max);
     assert!((top - 1.0).abs() < 0.01, "{top}");
@@ -71,8 +87,12 @@ fn a_sine_reads_one_in_peak_and_its_rms_in_rms() {
 fn an_out_of_phase_pair_reads_as_loud_as_one_side() {
     let left = sine(200.0, 0.5, 1.0);
     let right: Vec<f32> = left.iter().map(|x| -x).collect();
-    let [pair, _] = play(&mut make(&[("release", 1.0)]), &left, &right);
-    let [one, _] = play(&mut make(&[("release", 1.0)]), &left, &vec![0.0; left.len()]);
+    let [pair, _] = play(&mut make(&[(param!(ENVELOPE_FOLLOWER, "release"), 1.0)]), &left, &right);
+    let [one, _] = play(
+        &mut make(&[(param!(ENVELOPE_FOLLOWER, "release"), 1.0)]),
+        &left,
+        &vec![0.0; left.len()],
+    );
     assert_eq!(pair.last(), one.last());
     assert!(*pair.last().unwrap() > 0.45);
 }
@@ -86,7 +106,11 @@ fn rms_follows_each_side_on_its_own() {
     let right: Vec<f32> = (0..left.len())
         .map(|n| (std::f32::consts::TAU * 200.0 * n as f32 / RATE).cos())
         .collect();
-    let settings = [("detect", 1.0), ("attack", 0.2), ("release", 0.2)];
+    let settings = [
+        (param!(ENVELOPE_FOLLOWER, "detect"), 1.0),
+        (param!(ENVELOPE_FOLLOWER, "attack"), 0.2),
+        (param!(ENVELOPE_FOLLOWER, "release"), 0.2),
+    ];
     let [level, _] = play(&mut make(&settings), &left, &right);
     let half = std::f32::consts::FRAC_1_SQRT_2;
     assert!((level.last().unwrap() - half).abs() < 0.01, "{}", level.last().unwrap());
@@ -98,7 +122,10 @@ fn the_right_side_reads_as_the_left() {
     let x = sine(200.0, 0.5, 1.0);
     let silence = vec![0.0; x.len()];
     for detect in [0.0, 1.0] {
-        let settings = [("detect", detect), ("release", 1.0)];
+        let settings = [
+            (param!(ENVELOPE_FOLLOWER, "detect"), detect),
+            (param!(ENVELOPE_FOLLOWER, "release"), 1.0),
+        ];
         let [left, _] = play(&mut make(&settings), &x, &silence);
         let [right, _] = play(&mut make(&settings), &silence, &x);
         assert_eq!(left, right, "detect {detect}");
@@ -130,7 +157,10 @@ fn switching_detect_keeps_the_level() {
 /// exactly 0, with nothing left from before (rule 8).
 #[test]
 fn the_filter_starts_at_rest_when_it_turns_on() {
-    let mut follower = make(&[("release", 0.001), ("filter", 1.0)]);
+    let mut follower = make(&[
+        (param!(ENVELOPE_FOLLOWER, "release"), 0.001),
+        (param!(ENVELOPE_FOLLOWER, "filter"), 1.0),
+    ]);
     let tenth = (0.1 * RATE) as usize;
     play(&mut follower, &vec![0.8; tenth], &vec![0.8; tenth]);
     follower.set_param(EnvelopeFollower::FILTER, 0.0);
@@ -155,7 +185,11 @@ fn the_gate_closes_six_db_below_the_threshold() {
     x.extend(vec![db(-25.5); 4_800]);
     x.extend(vec![db(-26.5); 4_800]);
     let [_, gate] = play(
-        &mut make(&[("threshold", -20.0), ("attack", 0.0001), ("release", 0.001)]),
+        &mut make(&[
+            (param!(ENVELOPE_FOLLOWER, "threshold"), -20.0),
+            (param!(ENVELOPE_FOLLOWER, "attack"), 0.0001),
+            (param!(ENVELOPE_FOLLOWER, "release"), 0.001),
+        ]),
         &x,
         &x,
     );
@@ -169,8 +203,15 @@ fn the_gate_closes_six_db_below_the_threshold() {
 #[test]
 fn the_high_pass_filter_hides_a_low_tone() {
     let x = sine(100.0, 1.0, 1.0);
-    let [plain, _] = play(&mut make(&[("release", 1.0)]), &x, &x);
-    let [filtered, _] = play(&mut make(&[("release", 1.0), ("filter", 3.0)]), &x, &x);
+    let [plain, _] = play(&mut make(&[(param!(ENVELOPE_FOLLOWER, "release"), 1.0)]), &x, &x);
+    let [filtered, _] = play(
+        &mut make(&[
+            (param!(ENVELOPE_FOLLOWER, "release"), 1.0),
+            (param!(ENVELOPE_FOLLOWER, "filter"), 3.0),
+        ]),
+        &x,
+        &x,
+    );
     let ratio = filtered.last().unwrap() / plain.last().unwrap();
     assert!(20.0 * ratio.log10() < -30.0, "{} dB", 20.0 * ratio.log10());
 }
@@ -179,14 +220,21 @@ fn the_high_pass_filter_hides_a_low_tone() {
 #[test]
 fn gain_scales_the_level() {
     let x = vec![0.25; 4_800];
-    let [level, _] = play(&mut make(&[("attack", 0.0001), ("gain", 2.0)]), &x, &x);
+    let [level, _] = play(
+        &mut make(&[
+            (param!(ENVELOPE_FOLLOWER, "attack"), 0.0001),
+            (param!(ENVELOPE_FOLLOWER, "gain"), 2.0),
+        ]),
+        &x,
+        &x,
+    );
     assert!((level.last().unwrap() - 0.5).abs() < 1e-3, "{}", level.last().unwrap());
 }
 
 /// The `gate` display lights with the gate, and the spoken line says so.
 #[test]
 fn the_display_and_spoken_line_follow_the_gate() {
-    let mut follower = make(&[("attack", 0.0001)]);
+    let mut follower = make(&[(param!(ENVELOPE_FOLLOWER, "attack"), 0.0001)]);
     play(&mut follower, &[0.5; 4_800], &[0.5; 4_800]);
     let mut values = [0.0];
     follower.displays(&mut values);

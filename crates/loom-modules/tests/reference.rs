@@ -5,11 +5,12 @@
 //! update the files with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules`,
 //! listen to them, and commit them.
 
+use crate::common;
 use loom_core::signal::trigger;
-use loom_core::{MidiEvent, TransportSettings};
+use loom_core::{MidiEvent, TransportSettings, input, param};
 use loom_modules::{
     ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
-    osc, phase, phys, pitch, rand, route, structure, time, transport, ui,
+    osc, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -50,9 +51,12 @@ fn square_120(frame: usize) -> f32 {
 fn slope() {
     Harness::new(&filter::slope::SLOPE)
         .seconds(0.1)
-        .input("in", Signal::from_fn(square_120))
-        .input("cutoff", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.2))
-        .param("cutoff", 400.0)
+        .input(input!(filter::slope::SLOPE, "in"), Signal::from_fn(square_120))
+        .input(
+            input!(filter::slope::SLOPE, "cutoff"),
+            Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.2),
+        )
+        .param(param!(filter::slope::SLOPE, "cutoff"), 400.0)
         .check(reference!("slope"));
 }
 
@@ -61,10 +65,10 @@ fn slope() {
 fn slope_high_48() {
     Harness::new(&filter::slope::SLOPE)
         .seconds(0.1)
-        .input("in", Signal::from_fn(square_120))
-        .param("response", 1.0)
-        .param("slope", 5.0)
-        .param("cutoff", 1_000.0)
+        .input(input!(filter::slope::SLOPE, "in"), Signal::from_fn(square_120))
+        .param(param!(filter::slope::SLOPE, "response"), 1.0)
+        .param(param!(filter::slope::SLOPE, "slope"), 5.0)
+        .param(param!(filter::slope::SLOPE, "cutoff"), 1_000.0)
         .check(reference!("slope_high_48"));
 }
 
@@ -74,9 +78,12 @@ fn slope_high_48() {
 fn comb() {
     Harness::new(&filter::comb::COMB)
         .seconds(0.2)
-        .input("in", Signal::from_fn(|frame| if frame < 20 { 0.5 } else { 0.0 }))
-        .param("feedback", 0.98)
-        .param("damping", 0.4)
+        .input(
+            input!(filter::comb::COMB, "in"),
+            Signal::from_fn(|frame| if frame < 20 { 0.5 } else { 0.0 }),
+        )
+        .param(param!(filter::comb::COMB, "feedback"), 0.98)
+        .param(param!(filter::comb::COMB, "damping"), 0.4)
         .check(reference!("comb"));
 }
 
@@ -86,10 +93,13 @@ fn comb() {
 fn comb_notches() {
     Harness::new(&filter::comb::COMB)
         .seconds(0.1)
-        .input("in", Signal::from_fn(square_120))
-        .input("frequency", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
-        .param("form", 1.0)
-        .param("frequency", 500.0)
+        .input(input!(filter::comb::COMB, "in"), Signal::from_fn(square_120))
+        .input(
+            input!(filter::comb::COMB, "frequency"),
+            Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1),
+        )
+        .param(param!(filter::comb::COMB, "form"), 1.0)
+        .param(param!(filter::comb::COMB, "frequency"), 500.0)
         .check(reference!("comb_notches"));
 }
 
@@ -99,10 +109,16 @@ fn comb_notches() {
 fn low_pass_gate() {
     Harness::new(&filter::low_pass_gate::LOW_PASS_GATE)
         .seconds(0.2)
-        .input("in", Signal::from_fn(square_120))
-        .input("trigger", Signal::from_fn(|frame| trigger(frame % 4_800 < 10)))
-        .param("decay", 0.05)
-        .param("resonance", 0.5)
+        .input(
+            input!(filter::low_pass_gate::LOW_PASS_GATE, "in"),
+            Signal::from_fn(square_120),
+        )
+        .input(
+            input!(filter::low_pass_gate::LOW_PASS_GATE, "trigger"),
+            Signal::from_fn(|frame| trigger(frame % 4_800 < 10)),
+        )
+        .param(param!(filter::low_pass_gate::LOW_PASS_GATE, "decay"), 0.05)
+        .param(param!(filter::low_pass_gate::LOW_PASS_GATE, "resonance"), 0.5)
         .check(reference!("low_pass_gate"));
 }
 
@@ -112,11 +128,17 @@ fn low_pass_gate() {
 fn all_pass_stage() {
     Harness::new(&filter::all_pass_stage::ALL_PASS_STAGE)
         .seconds(0.1)
-        .input("in", Signal::from_fn(square_120))
-        .input("frequency", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
-        .param("order", 1.0)
-        .param("frequency", 500.0)
-        .param("resonance", 0.6)
+        .input(
+            input!(filter::all_pass_stage::ALL_PASS_STAGE, "in"),
+            Signal::from_fn(square_120),
+        )
+        .input(
+            input!(filter::all_pass_stage::ALL_PASS_STAGE, "frequency"),
+            Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1),
+        )
+        .param(param!(filter::all_pass_stage::ALL_PASS_STAGE, "order"), 1.0)
+        .param(param!(filter::all_pass_stage::ALL_PASS_STAGE, "frequency"), 500.0)
+        .param(param!(filter::all_pass_stage::ALL_PASS_STAGE, "resonance"), 0.6)
         .check(reference!("all_pass_stage"));
 }
 
@@ -126,13 +148,16 @@ fn all_pass_stage() {
 fn biquad() {
     Harness::new(&filter::biquad::BIQUAD)
         .seconds(0.1)
-        .input("in", Signal::from_fn(square_120))
-        .input("back1", Signal::from_fn(|frame| 0.002 * (frame as f32 * 0.002).sin()))
-        .param("forward0", 0.002_669)
-        .param("forward1", 0.005_339)
-        .param("forward2", 0.002_669)
-        .param("back1", -1.938_39)
-        .param("back2", 0.949_067)
+        .input(input!(filter::biquad::BIQUAD, "in"), Signal::from_fn(square_120))
+        .input(
+            input!(filter::biquad::BIQUAD, "back1"),
+            Signal::from_fn(|frame| 0.002 * (frame as f32 * 0.002).sin()),
+        )
+        .param(param!(filter::biquad::BIQUAD, "forward0"), 0.002_669)
+        .param(param!(filter::biquad::BIQUAD, "forward1"), 0.005_339)
+        .param(param!(filter::biquad::BIQUAD, "forward2"), 0.002_669)
+        .param(param!(filter::biquad::BIQUAD, "back1"), -1.938_39)
+        .param(param!(filter::biquad::BIQUAD, "back2"), 0.949_067)
         .check(reference!("biquad"));
 }
 
@@ -142,7 +167,7 @@ fn biquad() {
 fn hilbert() {
     Harness::new(&filter::hilbert::HILBERT)
         .seconds(0.1)
-        .input("in", Signal::from_fn(square_120))
+        .input(input!(filter::hilbert::HILBERT, "in"), Signal::from_fn(square_120))
         .check(reference!("hilbert"));
 }
 
@@ -152,10 +177,13 @@ fn hilbert() {
 fn filter_bank() {
     Harness::new(&filter::bank::BANK)
         .seconds(0.2)
-        .input("in", Signal::from_fn(square_120))
-        .input("frequency", Signal::from_fn(|frame| frame as f32 / 9_600.0 * 0.1))
-        .param("bands", 6.0)
-        .param("resonance", 0.6)
+        .input(input!(filter::bank::BANK, "in"), Signal::from_fn(square_120))
+        .input(
+            input!(filter::bank::BANK, "frequency"),
+            Signal::from_fn(|frame| frame as f32 / 9_600.0 * 0.1),
+        )
+        .param(param!(filter::bank::BANK, "bands"), 6.0)
+        .param(param!(filter::bank::BANK, "resonance"), 0.6)
         .check(reference!("filter_bank"));
 }
 
@@ -165,24 +193,30 @@ fn filter_bank() {
 fn subharmonic() {
     Harness::new(&fx::subharmonic::SUBHARMONIC)
         .seconds(0.2)
-        .input("in", Signal::from_fn(square_120))
-        .param_at(0.1, "division", 3.0)
+        .input(input!(fx::subharmonic::SUBHARMONIC, "in"), Signal::from_fn(square_120))
+        .param_at(0.1, param!(fx::subharmonic::SUBHARMONIC, "division"), 3.0)
         .check(reference!("subharmonic"));
 }
 
 /// A harness for `loom.route.selector`: eight tones, one per input, and a step
 /// every 100 frames.
 fn selector_harness() -> Harness {
-    let harness = Harness::new(&route::SELECTOR).seconds(0.1).param("count", 8.0).input(
-        "clock",
-        Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
-    );
-    (1..=8).fold(harness, |harness, n| {
-        harness.input(
-            &format!("in{n}"),
-            Signal::from_fn(move |frame| (frame as f32 * n as f32 * 0.03).sin() * 0.5),
-        )
-    })
+    let harness = Harness::new(&route::SELECTOR)
+        .seconds(0.1)
+        .param(param!(route::SELECTOR, "count"), 8.0)
+        .input(
+            input!(route::SELECTOR, "clock"),
+            Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
+        );
+    common::selector_members()
+        .into_iter()
+        .zip(1..=8)
+        .fold(harness, |harness, (member, n)| {
+            harness.input(
+                member,
+                Signal::from_fn(move |frame| (frame as f32 * n as f32 * 0.03).sin() * 0.5),
+            )
+        })
 }
 
 /// Reference render for `loom.route.selector` in Step mode: each step lands on
@@ -197,7 +231,7 @@ fn selector_step() {
 #[test]
 fn selector_random() {
     selector_harness()
-        .param("mode", 2.0)
+        .param(param!(route::SELECTOR, "mode"), 2.0)
         .check(reference!("selector_random"));
 }
 
@@ -206,11 +240,11 @@ fn selector_random() {
 fn struct_sum() {
     Harness::new(&structure::modes::SUM)
         .seconds(0.02)
-        .input("in1", Signal::phase(100.0))
-        .input("in2", Signal::constant(0.5))
-        .input("in3", Signal::phase(130.0))
-        .param("factor", 0.5)
-        .param_at(0.01, "factor", 0.25)
+        .input(input!(structure::modes::SUM, "in1"), Signal::phase(100.0))
+        .input(input!(structure::modes::SUM, "in2"), Signal::constant(0.5))
+        .input(input!(structure::modes::SUM, "in3"), Signal::phase(130.0))
+        .param(param!(structure::modes::SUM, "factor"), 0.5)
+        .param_at(0.01, param!(structure::modes::SUM, "factor"), 0.25)
         .check(reference!("struct_sum"));
 }
 
@@ -220,12 +254,12 @@ fn struct_sum() {
 fn struct_spread_sum() {
     Harness::new(&structure::modes::SPREAD_SUM)
         .seconds(0.02)
-        .input("in1", Signal::phase(100.0))
-        .input("in2", Signal::constant(0.5))
-        .input("in3", Signal::phase(130.0))
-        .input("in4", Signal::constant(-0.25))
-        .param("copies", 3.0)
-        .param_at(0.01, "copies", 4.0)
+        .input(input!(structure::modes::SPREAD_SUM, "in1"), Signal::phase(100.0))
+        .input(input!(structure::modes::SPREAD_SUM, "in2"), Signal::constant(0.5))
+        .input(input!(structure::modes::SPREAD_SUM, "in3"), Signal::phase(130.0))
+        .input(input!(structure::modes::SPREAD_SUM, "in4"), Signal::constant(-0.25))
+        .param(param!(structure::modes::SPREAD_SUM, "copies"), 3.0)
+        .param_at(0.01, param!(structure::modes::SPREAD_SUM, "copies"), 4.0)
         .check(reference!("struct_spread_sum"));
 }
 
@@ -234,8 +268,8 @@ fn struct_spread_sum() {
 fn struct_member() {
     Harness::new(&structure::modes::MEMBER)
         .seconds(0.02)
-        .param("member", 3.0)
-        .param_at(0.01, "member", 1.0)
+        .param(param!(structure::modes::MEMBER, "member"), 3.0)
+        .param_at(0.01, param!(structure::modes::MEMBER, "member"), 1.0)
         .check(reference!("struct_member"));
 }
 
@@ -254,11 +288,11 @@ fn struct_select() {
     });
     Harness::new(&structure::modes::SELECT)
         .seconds(0.04)
-        .input("in1", Signal::phase(100.0))
-        .input("in2", Signal::constant(0.5))
-        .input("in3", Signal::constant(-0.75))
-        .input("member", member)
-        .param("members", 3.0)
+        .input(input!(structure::modes::SELECT, "in1"), Signal::phase(100.0))
+        .input(input!(structure::modes::SELECT, "in2"), Signal::constant(0.5))
+        .input(input!(structure::modes::SELECT, "in3"), Signal::constant(-0.75))
+        .input(input!(structure::modes::SELECT, "member"), member)
+        .param(param!(structure::modes::SELECT, "members"), 3.0)
         .check(reference!("struct_select"));
 }
 
@@ -327,17 +361,17 @@ fn every_dsp_module_has_a_reference_test() {
         &logic::STATE_MACHINE,
         &level::AMP,
         &midi::NOTE_IN,
-        &loom_modules::voice::MERGE,
-        &loom_modules::voice::SPLIT,
-        &loom_modules::voice::SPREAD,
-        &loom_modules::voice::ASSIGN,
-        &loom_modules::note::CHORD,
-        &loom_modules::note::FILTER,
-        &loom_modules::note::VARIATION,
-        &loom_modules::note::STRUM,
-        &loom_modules::note::HOLD,
-        &loom_modules::note::ARPEGGIATOR,
-        &loom_modules::note::REPEAT,
+        &voice::MERGE,
+        &voice::SPLIT,
+        &voice::SPREAD,
+        &voice::ASSIGN,
+        &note::CHORD,
+        &note::FILTER,
+        &note::VARIATION,
+        &note::STRUM,
+        &note::HOLD,
+        &note::ARPEGGIATOR,
+        &note::REPEAT,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,
@@ -431,10 +465,10 @@ fn shaper() {
     ] {
         Harness::new(&distort::shaper::SHAPER)
             .seconds(0.1)
-            .input("in", Signal::from_fn(falling_tone))
-            .param("curve", curve)
-            .param("drive", 0.5)
-            .param("bias", 0.1)
+            .input(input!(distort::shaper::SHAPER, "in"), Signal::from_fn(falling_tone))
+            .param(param!(distort::shaper::SHAPER, "curve"), curve)
+            .param(param!(distort::shaper::SHAPER, "drive"), 0.5)
+            .param(param!(distort::shaper::SHAPER, "bias"), 0.1)
             .check(path);
     }
 }
@@ -453,9 +487,9 @@ fn drive() {
     ] {
         Harness::new(&distort::drive::DRIVE)
             .seconds(0.1)
-            .input("in", Signal::from_fn(falling_tone))
-            .param("mode", mode)
-            .param("low_cut", 120.0)
+            .input(input!(distort::drive::DRIVE, "in"), Signal::from_fn(falling_tone))
+            .param(param!(distort::drive::DRIVE, "mode"), mode)
+            .param(param!(distort::drive::DRIVE, "low_cut"), 120.0)
             .check(path);
     }
 }
@@ -467,12 +501,12 @@ fn drive() {
 fn bit_reducer() {
     Harness::new(&distort::reducer::REDUCER)
         .seconds(0.1)
-        .input("in", Signal::from_fn(falling_tone))
-        .param("bits", 6.0)
-        .param("rate", 6_000.0)
-        .param("jitter", 0.5)
-        .param("dither", 1.0)
-        .param("smooth", 1.0)
+        .input(input!(distort::reducer::REDUCER, "in"), Signal::from_fn(falling_tone))
+        .param(param!(distort::reducer::REDUCER, "bits"), 6.0)
+        .param(param!(distort::reducer::REDUCER, "rate"), 6_000.0)
+        .param(param!(distort::reducer::REDUCER, "jitter"), 0.5)
+        .param(param!(distort::reducer::REDUCER, "dither"), 1.0)
+        .param(param!(distort::reducer::REDUCER, "smooth"), 1.0)
         .check(reference!("bit_reducer"));
 }
 
@@ -499,20 +533,20 @@ fn delay_effect() {
         };
         Harness::new(&fx::delay::DELAY)
             .seconds(0.25)
-            .stereo_input("in", [burst(0.05), burst(0.07)])
-            .param("mode", mode)
-            .param("time", 0.05)
-            .param("feedback", 0.6)
-            .param("tone", -0.3)
-            .param("spread", 0.4)
-            .param("mix", 0.5)
+            .stereo_input(input!(fx::delay::DELAY, "in"), [burst(0.05), burst(0.07)])
+            .param(param!(fx::delay::DELAY, "mode"), mode)
+            .param(param!(fx::delay::DELAY, "time"), 0.05)
+            .param(param!(fx::delay::DELAY, "feedback"), 0.6)
+            .param(param!(fx::delay::DELAY, "tone"), -0.3)
+            .param(param!(fx::delay::DELAY, "spread"), 0.4)
+            .param(param!(fx::delay::DELAY, "mix"), 0.5)
             .check(path);
     }
 }
 
 /// A stereo burst through a Reverb, at a short decay so the render holds its
 /// early taps and the start of its tail. `changes` sets parameters partway.
-fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
+fn reverb_burst(mode: f32, changes: &[(f64, loom_core::ParamKey, f32)]) -> Harness {
     let burst = |rate: f32| {
         Signal::from_fn(move |frame| {
             if frame < 2_400 {
@@ -524,13 +558,13 @@ fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
     };
     let mut harness = Harness::new(&fx::reverb::REVERB)
         .seconds(0.3)
-        .stereo_input("in", [burst(0.05), burst(0.07)])
-        .param("mode", mode)
-        .param("decay", 0.6)
-        .param("pre_delay", 0.01)
-        .param("damping", 0.5)
-        .param("modulation", 0.5)
-        .param("mix", 0.5);
+        .stereo_input(input!(fx::reverb::REVERB, "in"), [burst(0.05), burst(0.07)])
+        .param(param!(fx::reverb::REVERB, "mode"), mode)
+        .param(param!(fx::reverb::REVERB, "decay"), 0.6)
+        .param(param!(fx::reverb::REVERB, "pre_delay"), 0.01)
+        .param(param!(fx::reverb::REVERB, "damping"), 0.5)
+        .param(param!(fx::reverb::REVERB, "modulation"), 0.5)
+        .param(param!(fx::reverb::REVERB, "mix"), 0.5);
     for &(seconds, name, value) in changes {
         harness = harness.param_at(seconds, name, value);
     }
@@ -557,8 +591,15 @@ fn reverb() {
 /// and the early taps crossfade, at every block size alike.
 #[test]
 fn reverb_changes() {
-    reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 0.3), (0.2, "mode", 0.0)])
-        .check(reference!("reverb_changes"));
+    reverb_burst(
+        1.0,
+        &[
+            (0.08, param!(fx::reverb::REVERB, "mode"), 2.0),
+            (0.12, param!(fx::reverb::REVERB, "size"), 0.3),
+            (0.2, param!(fx::reverb::REVERB, "mode"), 0.0),
+        ],
+    )
+    .check(reference!("reverb_changes"));
 }
 
 /// A Reverb in Shimmer changing its interval, then changing to Hall, while
@@ -566,14 +607,28 @@ fn reverb_changes() {
 /// is cleared.
 #[test]
 fn reverb_shimmer_changes() {
-    reverb_burst(5.0, &[(0.08, "interval", 1.0), (0.2, "mode", 1.0)]).check(reference!("reverb_shimmer_changes"));
+    reverb_burst(
+        5.0,
+        &[
+            (0.08, param!(fx::reverb::REVERB, "interval"), 1.0),
+            (0.2, param!(fx::reverb::REVERB, "mode"), 1.0),
+        ],
+    )
+    .check(reference!("reverb_shimmer_changes"));
 }
 
 /// A Reverb changing from Hall to Cloud and back while its tail rings:
 /// Cloud's all-passes in the lines come in empty and fade in, then fade out.
 #[test]
 fn reverb_cloud_changes() {
-    reverb_burst(1.0, &[(0.08, "mode", 3.0), (0.2, "mode", 1.0)]).check(reference!("reverb_cloud_changes"));
+    reverb_burst(
+        1.0,
+        &[
+            (0.08, param!(fx::reverb::REVERB, "mode"), 3.0),
+            (0.2, param!(fx::reverb::REVERB, "mode"), 1.0),
+        ],
+    )
+    .check(reference!("reverb_cloud_changes"));
 }
 
 /// A Reverb changing from Hall to Spring and back while its tail rings: the
@@ -581,7 +636,14 @@ fn reverb_cloud_changes() {
 /// takes over again, at every block size alike.
 #[test]
 fn reverb_spring_changes() {
-    reverb_burst(1.0, &[(0.08, "mode", 4.0), (0.2, "mode", 1.0)]).check(reference!("reverb_spring_changes"));
+    reverb_burst(
+        1.0,
+        &[
+            (0.08, param!(fx::reverb::REVERB, "mode"), 4.0),
+            (0.2, param!(fx::reverb::REVERB, "mode"), 1.0),
+        ],
+    )
+    .check(reference!("reverb_spring_changes"));
 }
 
 /// C major over 12 equal, as the patch's only scale.

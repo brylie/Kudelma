@@ -4,7 +4,9 @@
 use super::*;
 use crate::Args;
 use crate::devices::fake::{self, Fake};
+use loom_core::{output, param};
 use loom_host_desktop::Tape;
+use loom_modules::{fx, lfo, transport};
 use loom_test::TempDir;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -215,11 +217,19 @@ fn a_tempo_the_faces_cap_held_back_keeps_the_live_frame_until_drawn() {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
-    let delay = c.add_module("loom.fx.delay").unwrap();
+    let delay = c.add_module(&fx::delay::DELAY).unwrap();
     let transport = c.transport_module().expect("the Transport");
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "rate", 2.0).unwrap();
-    let ramp = c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 2.0).unwrap();
+    let ramp = c
+        .assign(
+            lfo,
+            output!(lfo::LFO, "out"),
+            transport,
+            param!(transport::TRANSPORT, "tempo"),
+            0.3,
+        )
+        .unwrap();
     app.commit();
     app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);

@@ -199,7 +199,7 @@ impl Registry {
         }
         if descriptor.outputs.iter().any(|port| port.channels == Channels::Voices)
             && !descriptor.params.iter().any(|param| {
-                param.name == "voices"
+                param.name == crate::shared_names::VOICES
                     && param.options.integer
                     && param.options.shapes_graph
                     && param.min == 1.0
@@ -289,9 +289,11 @@ impl Registry {
             if self.transport().is_some() {
                 return Err(invalid("only one Transport type can be registered"));
             }
-            if descriptor.input_index("run") != Some(run_input)
-                || descriptor.inputs[run_input].signal != crate::SignalType::Gate
-            {
+            // An edge (ADR-0080): the Transport role's run input, on any
+            // Transport type.
+            #[allow(clippy::disallowed_methods)]
+            let run = descriptor.input_index(crate::shared_names::RUN);
+            if run != Some(run_input) || descriptor.inputs[run_input].signal != crate::SignalType::Gate {
                 return Err(invalid("the Transport needs a Run gate input at the declared index"));
             }
         }
@@ -456,6 +458,8 @@ impl Registry {
     /// Identifies a Transport by its registered role, regardless of the
     /// file version. The built-in ID remains reserved even in a registry
     /// without the module, for patch-wide placeholder checks.
+    // edge: resolves a module ID read from saved data (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn is_transport_kind(&self, kind: &str) -> bool {
         let id = kind.split('@').next().unwrap_or(kind);
         self.get(id).map_or(id == crate::TRANSPORT_MODULE, |descriptor| {
@@ -467,6 +471,8 @@ impl Registry {
     /// regardless of the file version (`docs/design/scale-and-tuning.md`).
     /// The built-in ID remains reserved even in a registry without the
     /// module, as the Transport's does.
+    // edge: resolves a module ID read from saved data (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn is_scale_kind(&self, kind: &str) -> bool {
         let id = kind.split('@').next().unwrap_or(kind);
         self.get(id)
@@ -502,6 +508,8 @@ impl Registry {
     /// A patch saved with an older version still resolves (migrations are
     /// the patch loader's job). A newer version than the registry knows is
     /// an error.
+    // edge: resolves a module ID read from saved data (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn resolve(&self, kind: &str) -> Result<&'static ModuleDescriptor, LoomError> {
         let parsed = ModuleKind::parse(kind)?;
         let descriptor = self

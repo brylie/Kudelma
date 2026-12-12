@@ -3,12 +3,15 @@
 //! reader does.
 
 use super::*;
-use loom_core::ModuleId;
+use loom_core::ParamKey;
+use loom_core::{ModuleId, param};
+use loom_modules::filter;
 
 /// The value of a parameter in the patch, by name.
-fn param(ui: &Ui, module: u32, name: &str) -> f32 {
+fn param(ui: &Ui, module: u32, key: ParamKey) -> f32 {
     let node = ui.app().session.controller.graph().node(ModuleId(module)).unwrap();
-    node.params[node.descriptor.param_index(name).unwrap()]
+    assert!(key.is_of(node.descriptor), "{key} is not on {}", node.descriptor.id);
+    node.params[key.index()]
 }
 
 /// The ID of the cutoff control, which shares its label with an input port.
@@ -60,9 +63,9 @@ fn a_missing_name_panics() {
 #[test]
 fn increment_moves_a_knob_and_the_tree_follows() {
     let mut ui = Ui::open("subtractive.ron");
-    let before = param(&ui, 4, "cutoff");
+    let before = param(&ui, 4, param!(filter::SVF, "cutoff"));
     ui.a11y_action(&cutoff_id(), Action::Increment);
-    let after = param(&ui, 4, "cutoff");
+    let after = param(&ui, 4, param!(filter::SVF, "cutoff"));
     assert!(after > before, "{before} -> {after}");
     let tree = ui.a11y_tree();
     let cutoff = tree.node_by_id(&cutoff_id());
@@ -84,10 +87,10 @@ fn increment_moves_a_knob_and_the_tree_follows() {
 fn set_value_sets_a_knob_and_a_field() {
     let mut ui = Ui::open("subtractive.ron");
     ui.a11y_set_value(&cutoff_id(), 1000.0);
-    assert_eq!(param(&ui, 4, "cutoff"), 1000.0);
+    assert_eq!(param(&ui, 4, param!(filter::SVF, "cutoff")), 1000.0);
     ui.a11y_action("SVF, Filters and effects", Action::Click);
     ui.a11y_set_value("Cutoff value", "2000");
-    assert_eq!(param(&ui, 4, "cutoff"), 2000.0);
+    assert_eq!(param(&ui, 4, param!(filter::SVF, "cutoff")), 2000.0);
 }
 
 /// Click on a toolbar button opens the module browser, which owns the

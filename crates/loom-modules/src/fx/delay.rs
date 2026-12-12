@@ -18,7 +18,7 @@ use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, input_index, output_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
@@ -437,22 +437,22 @@ struct Delay {
 }
 
 impl Delay {
-    const IN: usize = DELAY.input_index("in").unwrap();
-    const OUT: usize = DELAY.output_index("out").unwrap();
-    const MODE: usize = DELAY.param_index("mode").unwrap();
-    const TIME_MODE: usize = DELAY.param_index("time_mode").unwrap();
-    const TIME: usize = DELAY.param_index("time").unwrap();
-    const TIME_NOTE: usize = DELAY.param_index("note").unwrap();
-    const FEEDBACK: usize = DELAY.param_index("feedback").unwrap();
-    const TONE: usize = DELAY.param_index("tone").unwrap();
-    const WOBBLE: usize = DELAY.param_index("wobble").unwrap();
-    const DIFFUSION: usize = DELAY.param_index("diffusion").unwrap();
-    const CHANGE: usize = DELAY.param_index("change").unwrap();
-    const INTERVAL: usize = DELAY.param_index("interval").unwrap();
-    const TAPS: usize = DELAY.param_index("taps").unwrap();
-    const SPREAD: usize = DELAY.param_index("spread").unwrap();
-    const MIX: usize = DELAY.param_index("mix").unwrap();
-    const OUTPUT: usize = DELAY.param_index("output").unwrap();
+    const IN: usize = input_index!(DELAY, "in");
+    const OUT: usize = output_index!(DELAY, "out");
+    const MODE: usize = param_index!(DELAY, "mode");
+    const TIME_MODE: usize = param_index!(DELAY, "time_mode");
+    const TIME: usize = param_index!(DELAY, "time");
+    const TIME_NOTE: usize = param_index!(DELAY, "note");
+    const FEEDBACK: usize = param_index!(DELAY, "feedback");
+    const TONE: usize = param_index!(DELAY, "tone");
+    const WOBBLE: usize = param_index!(DELAY, "wobble");
+    const DIFFUSION: usize = param_index!(DELAY, "diffusion");
+    const CHANGE: usize = param_index!(DELAY, "change");
+    const INTERVAL: usize = param_index!(DELAY, "interval");
+    const TAPS: usize = param_index!(DELAY, "taps");
+    const SPREAD: usize = param_index!(DELAY, "spread");
+    const MIX: usize = param_index!(DELAY, "mix");
+    const OUTPUT: usize = param_index!(DELAY, "output");
 
     /// Allocates both sides' buffers and every mode's state, so nothing is
     /// allocated later (rule 7).

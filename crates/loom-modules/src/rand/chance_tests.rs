@@ -1,5 +1,7 @@
 use super::*;
 use loom_core::ModuleConfig;
+use loom_core::ParamKey;
+use loom_core::param;
 use loom_core::testing::run;
 
 /// The eight outputs of one render: `a[lane]` and `b[lane]`.
@@ -9,7 +11,7 @@ struct Lanes {
 }
 
 /// A module with these parameters, by name.
-fn chance(params: &[(&str, f32)]) -> Box<dyn Module> {
+fn chance(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = CHANCE.role else {
         unreachable!()
     };
@@ -17,8 +19,8 @@ fn chance(params: &[(&str, f32)]) -> Box<dyn Module> {
         sample_rate: 48_000.0,
         max_block: 64,
     });
-    for (name, value) in params {
-        m.set_param(CHANCE.param_index(name).unwrap(), *value);
+    for &(key, value) in params {
+        m.set_param(key.index(), value);
     }
     m
 }
@@ -56,7 +58,12 @@ fn fired(out: &[f32]) -> usize {
 #[test]
 fn chance_zero_never_picks_a_and_one_always_does() {
     let trigger = clock(10_000, 2);
-    let mut m = chance(&[("chance1", 0.0), ("chance2", 1.0), ("chance3", 0.0), ("chance4", 1.0)]);
+    let mut m = chance(&[
+        (param!(CHANCE, "chance1"), 0.0),
+        (param!(CHANCE, "chance2"), 1.0),
+        (param!(CHANCE, "chance3"), 0.0),
+        (param!(CHANCE, "chance4"), 1.0),
+    ]);
     let out = render(m.as_mut(), [Some(&trigger), None, None, None, None], 10_000, 64);
     assert_eq!(fired(&out.a[0]), 0);
     assert_eq!(fired(&out.b[0]), 5_000);
@@ -71,11 +78,11 @@ fn the_share_sent_to_a_follows_the_chance() {
     let trigger = clock(20_000, 2);
     for seed in [1.0, 2.0, 3.0, 65535.0] {
         let mut m = chance(&[
-            ("seed", seed),
-            ("chance1", 0.3),
-            ("chance2", 0.3),
-            ("chance3", 0.3),
-            ("chance4", 0.3),
+            (param!(CHANCE, "seed"), seed),
+            (param!(CHANCE, "chance1"), 0.3),
+            (param!(CHANCE, "chance2"), 0.3),
+            (param!(CHANCE, "chance3"), 0.3),
+            (param!(CHANCE, "chance4"), 0.3),
         ]);
         let out = render(m.as_mut(), [Some(&trigger), None, None, None, None], 20_000, 64);
         for (lane, a) in out.a.iter().enumerate() {
@@ -91,7 +98,7 @@ fn the_share_sent_to_a_follows_the_chance() {
 fn a_chosen_gate_keeps_its_length_and_value() {
     let mut gate = vec![0.0; 300];
     gate[50..150].fill(0.8);
-    let mut m = chance(&[("chance1", 1.0)]);
+    let mut m = chance(&[(param!(CHANCE, "chance1"), 1.0)]);
     let out = render(m.as_mut(), [Some(&gate), None, None, None, None], 300, 64);
     assert_eq!(out.a[0], gate);
     assert_eq!(fired(&out.b[0]), 0);
@@ -115,7 +122,7 @@ fn a_lane_with_no_cable_follows_the_lane_above() {
 #[test]
 fn lane_one_with_no_cable_gets_nothing() {
     let trigger = clock(1_000, 2);
-    let mut m = chance(&[("chance1", 1.0)]);
+    let mut m = chance(&[(param!(CHANCE, "chance1"), 1.0)]);
     let out = render(m.as_mut(), [None, Some(&trigger), None, None, None], 1_000, 64);
     assert_eq!(fired(&out.a[0]) + fired(&out.b[0]), 0);
     assert_eq!(fired(&out.a[1]) + fired(&out.b[1]), 500);
@@ -147,7 +154,7 @@ fn patching_another_lane_does_not_change_a_lanes_choices() {
 fn choices_depend_on_the_seed_and_not_the_block_size() {
     let trigger = clock(4_000, 3);
     let choices = |seed: f32, block: usize| {
-        let mut m = chance(&[("seed", seed)]);
+        let mut m = chance(&[(param!(CHANCE, "seed"), seed)]);
         render(m.as_mut(), [Some(&trigger), None, None, None, None], 4_000, block).a[0].clone()
     };
     let first = choices(1.0, 1);
@@ -174,7 +181,7 @@ fn a_reset_does_not_cut_a_held_gate() {
     let gate = vec![1.0; 100];
     let mut reset = vec![0.0; 100];
     reset[50] = 1.0;
-    let mut m = chance(&[("chance1", 1.0)]);
+    let mut m = chance(&[(param!(CHANCE, "chance1"), 1.0)]);
     let out = render(m.as_mut(), [Some(&gate), None, None, None, Some(&reset)], 100, 64);
     assert_eq!(fired(&out.a[0]), 100);
 }

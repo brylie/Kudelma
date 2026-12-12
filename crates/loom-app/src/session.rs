@@ -402,16 +402,16 @@ impl PatchSession {
         self.grid_cells.get(tile, widget)
     }
 
-    /// Adds a module of `kind` to the shown level, with its id from the
+    /// Adds a module of type `descriptor` to the shown level, with its id from the
     /// hierarchy's table: the only way the app gives out a module id
     /// (ADR-0039, invariant 1). The caller places it and commits.
-    pub(crate) fn new_module(&mut self, kind: &str) -> Result<ModuleId, String> {
+    pub(crate) fn new_module(&mut self, descriptor: &'static loom_core::ModuleDescriptor) -> Result<ModuleId, String> {
         // A module added straight to the controller (tests, generated
         // patches) is a top-level module the table must know first.
         self.hierarchy.adopt(self.controller.graph());
         let (_, id) = self.hierarchy.new_module(&self.level).map_err(|e| e.to_string())?;
         self.controller
-            .add_module_with_id(id, kind)
+            .add_module_with_id(id, descriptor)
             .map_err(|e| e.to_string())?;
         Ok(id)
     }

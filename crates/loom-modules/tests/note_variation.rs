@@ -4,9 +4,13 @@
 
 use crate::common::render;
 use loom_core::scale::{Scale, ScaleSet, Tuning};
-use loom_core::{EngineConfig, EngineParts, Lane, Pattern, Registry, ScaleTables, SlotData, Step, TimeSignature};
+use loom_core::{
+    EngineConfig, EngineParts, Lane, Pattern, Registry, ScaleTables, SlotData, Step, TimeSignature, data, data_index,
+    input, output, param,
+};
 use loom_modules::note::VARIATION;
 use loom_modules::pitch::SCALE;
+use loom_modules::{io, math, note, phase, pitch};
 use loom_test::{Harness, Render, Signal};
 use std::sync::Arc;
 
@@ -32,9 +36,15 @@ fn notes() -> Signal {
 fn played(harness: Harness) -> Harness {
     harness
         .frames(FRAMES)
-        .input("pitch", Signal::from_fn(|f| (f as f32 * 0.003).sin() * 0.05))
-        .input("velocity", Signal::from_fn(|f| 0.4 + (f / 300) as f32 * 0.04))
-        .input("gate", notes())
+        .input(
+            input!(VARIATION, "pitch"),
+            Signal::from_fn(|f| (f as f32 * 0.003).sin() * 0.05),
+        )
+        .input(
+            input!(VARIATION, "velocity"),
+            Signal::from_fn(|f| 0.4 + (f / 300) as f32 * 0.04),
+        )
+        .input(input!(VARIATION, "gate"), notes())
 }
 
 /// The patch tables of 12 equal with one scale of these classes.
@@ -77,13 +87,17 @@ fn every_amount_at_its_default_passes_the_notes_through() {
         } else {
             0.0
         };
-        assert_eq!(render.output("pitch")[frame].to_bits(), wave.to_bits(), "pitch {frame}");
         assert_eq!(
-            render.output("velocity")[frame].to_bits(),
+            render.output(output!(VARIATION, "pitch"))[frame].to_bits(),
+            wave.to_bits(),
+            "pitch {frame}"
+        );
+        assert_eq!(
+            render.output(output!(VARIATION, "velocity"))[frame].to_bits(),
             velocity.to_bits(),
             "velocity {frame}"
         );
-        assert_eq!(render.output("gate")[frame], on, "gate {frame}");
+        assert_eq!(render.output(output!(VARIATION, "gate"))[frame], on, "gate {frame}");
     }
 }
 
@@ -92,13 +106,16 @@ fn every_amount_at_its_default_passes_the_notes_through() {
 #[test]
 fn chance_zero_plays_nothing() {
     let render = played(Harness::new(&VARIATION))
-        .param("chance", 0.0)
-        .param("scale_steps", 3.0)
-        .param("velocity", 1.0)
+        .param(param!(VARIATION, "chance"), 0.0)
+        .param(param!(VARIATION, "scale_steps"), 3.0)
+        .param(param!(VARIATION, "velocity"), 1.0)
         .check_block_sizes();
-    assert!(render.output("gate").iter().all(|&x| x == 0.0));
+    assert!(render.output(output!(VARIATION, "gate")).iter().all(|&x| x == 0.0));
     for frame in 0..FRAMES {
-        assert_eq!(render.output("pitch")[frame], (frame as f32 * 0.003).sin() * 0.05);
+        assert_eq!(
+            render.output(output!(VARIATION, "pitch"))[frame],
+            (frame as f32 * 0.003).sin() * 0.05
+        );
     }
 }
 
@@ -108,13 +125,13 @@ fn varied(chance: f32) -> Render {
     Harness::new(&VARIATION)
         .frames(FRAMES)
         .scale_tables(tables(&MAJOR))
-        .param("chance", chance)
-        .param("delay", 0.002)
-        .param("scale_steps", 2.0)
-        .param("velocity", 0.5)
-        .param("seed", 7.0)
-        .input("pitch", Signal::constant(pitch(400.0)))
-        .input("gate", notes())
+        .param(param!(VARIATION, "chance"), chance)
+        .param(param!(VARIATION, "delay"), 0.002)
+        .param(param!(VARIATION, "scale_steps"), 2.0)
+        .param(param!(VARIATION, "velocity"), 0.5)
+        .param(param!(VARIATION, "seed"), 7.0)
+        .input(input!(VARIATION, "pitch"), Signal::constant(pitch(400.0)))
+        .input(input!(VARIATION, "gate"), notes())
         .check_block_sizes()
 }
 
@@ -125,8 +142,8 @@ fn a_lower_chance_keeps_the_notes_that_still_play() {
     // 48 kHz: a delay of 2 ms is up to 96 frames, under the 100-frame gap.
     let all = varied(1.0);
     let some = varied(0.5);
-    let every = note_spans(all.output("gate"));
-    let kept = note_spans(some.output("gate"));
+    let every = note_spans(all.output(output!(VARIATION, "gate")));
+    let kept = note_spans(some.output(output!(VARIATION, "gate")));
     assert_eq!(every.len(), 20);
     assert!(
         !kept.is_empty() && kept.len() < every.len(),
@@ -136,21 +153,32 @@ fn a_lower_chance_keeps_the_notes_that_still_play() {
     for &(start, end) in &kept {
         assert!(every.contains(&(start, end)), "note at {start} to {end}");
         assert_eq!(
-            some.output("pitch")[start],
-            all.output("pitch")[start],
+            some.output(output!(VARIATION, "pitch"))[start],
+            all.output(output!(VARIATION, "pitch"))[start],
             "pitch at {start}"
         );
-        assert_eq!(some.output("velocity")[start], all.output("velocity")[start]);
+        assert_eq!(
+            some.output(output!(VARIATION, "velocity"))[start],
+            all.output(output!(VARIATION, "velocity"))[start]
+        );
     }
     // The amounts do something: the notes are late, moved, and softer.
     assert!(every.iter().any(|&(start, _)| (start - 10) % 200 != 0));
     assert!(
         every
             .iter()
-            .any(|&(start, _)| all.output("pitch")[start] != pitch(400.0))
+            .any(|&(start, _)| all.output(output!(VARIATION, "pitch"))[start] != pitch(400.0))
     );
-    assert!(every.iter().all(|&(start, _)| all.output("velocity")[start] <= 1.0));
-    assert!(every.iter().any(|&(start, _)| all.output("velocity")[start] < 1.0));
+    assert!(
+        every
+            .iter()
+            .all(|&(start, _)| all.output(output!(VARIATION, "velocity"))[start] <= 1.0)
+    );
+    assert!(
+        every
+            .iter()
+            .any(|&(start, _)| all.output(output!(VARIATION, "velocity"))[start] < 1.0)
+    );
 }
 
 /// A moved note lands on the scale, within `scale_steps` of the input:
@@ -159,8 +187,8 @@ fn a_lower_chance_keeps_the_notes_that_still_play() {
 fn moved_notes_stay_on_the_scale() {
     let all = varied(1.0);
     let allowed = [0.0, 200.0, 400.0, 500.0, 700.0].map(pitch);
-    for (start, _) in note_spans(all.output("gate")) {
-        let moved = all.output("pitch")[start];
+    for (start, _) in note_spans(all.output(output!(VARIATION, "gate"))) {
+        let moved = all.output(output!(VARIATION, "pitch"))[start];
         assert!(allowed.iter().any(|&p| (p - moved).abs() < 1e-7), "{moved} at {start}");
     }
 }
@@ -169,7 +197,7 @@ fn moved_notes_stay_on_the_scale() {
 #[test]
 fn a_late_note_keeps_its_length() {
     let all = varied(1.0);
-    for (start, end) in note_spans(all.output("gate")) {
+    for (start, end) in note_spans(all.output(output!(VARIATION, "gate"))) {
         assert_eq!(end - start, 100, "note at {start}");
     }
 }
@@ -188,11 +216,11 @@ fn a_note_due_while_a_late_one_sounds_gets_a_low_sample() {
     let rises = (0..1_500).filter(|f| f % 6 == 0).count();
     let render = Harness::new(&VARIATION)
         .frames(2_000)
-        .param("delay", 0.001)
-        .param("seed", 3.0)
-        .input("gate", gate)
+        .param(param!(VARIATION, "delay"), 0.001)
+        .param(param!(VARIATION, "seed"), 3.0)
+        .input(input!(VARIATION, "gate"), gate)
         .check_block_sizes();
-    let spans = note_spans(render.output("gate"));
+    let spans = note_spans(render.output(output!(VARIATION, "gate")));
     assert_eq!(rises, 250);
     assert_eq!(spans.len(), rises, "{spans:?}");
     // Some notes were cut short by a note that fell due.
@@ -207,14 +235,20 @@ fn two_voices_vary_apart() {
         Harness::new(&VARIATION)
             .frames(FRAMES)
             .voice(v, 2)
-            .param("delay", 0.002)
-            .param("seed", 7.0)
-            .input("gate", notes())
+            .param(param!(VARIATION, "delay"), 0.002)
+            .param(param!(VARIATION, "seed"), 7.0)
+            .input(input!(VARIATION, "gate"), notes())
             .check_block_sizes()
     };
     let (one, two) = (voice(1), voice(2));
-    assert_ne!(note_spans(one.output("gate")), note_spans(two.output("gate")));
-    assert_eq!(note_spans(one.output("gate")), note_spans(voice(1).output("gate")));
+    assert_ne!(
+        note_spans(one.output(output!(VARIATION, "gate"))),
+        note_spans(two.output(output!(VARIATION, "gate")))
+    );
+    assert_eq!(
+        note_spans(one.output(output!(VARIATION, "gate"))),
+        note_spans(voice(1).output(output!(VARIATION, "gate")))
+    );
 }
 
 /// `reset` starts the streams again from the seed: the notes after a reset
@@ -223,16 +257,16 @@ fn two_voices_vary_apart() {
 fn reset_starts_the_choices_again() {
     let render = Harness::new(&VARIATION)
         .frames(FRAMES)
-        .param("delay", 0.002)
-        .param("seed", 7.0)
-        .input("gate", notes())
+        .param(param!(VARIATION, "delay"), 0.002)
+        .param(param!(VARIATION, "seed"), 7.0)
+        .input(input!(VARIATION, "gate"), notes())
         // Just before the eleventh note's rise at frame 2,010.
         .input(
-            "reset",
+            input!(VARIATION, "reset"),
             Signal::from_fn(|f| if (2_000..2_005).contains(&f) { 1.0 } else { 0.0 }),
         )
         .check_block_sizes();
-    let spans = note_spans(render.output("gate"));
+    let spans = note_spans(render.output(output!(VARIATION, "gate")));
     let delays: Vec<usize> = spans.iter().map(|&(start, _)| (start - 10) % 200).collect();
     assert_eq!(delays.len(), 20);
     assert_eq!(delays[..10], delays[10..], "{delays:?}");
@@ -245,16 +279,16 @@ fn reset_starts_the_choices_again() {
 fn a_reset_on_a_rise_acts_before_the_draw() {
     let render = Harness::new(&VARIATION)
         .frames(FRAMES)
-        .param("delay", 0.002)
-        .param("seed", 7.0)
-        .input("gate", notes())
+        .param(param!(VARIATION, "delay"), 0.002)
+        .param(param!(VARIATION, "seed"), 7.0)
+        .input(input!(VARIATION, "gate"), notes())
         // Rises on the eleventh note's rise, frame 2,010.
         .input(
-            "reset",
+            input!(VARIATION, "reset"),
             Signal::from_fn(|f| if (2_010..2_015).contains(&f) { 1.0 } else { 0.0 }),
         )
         .check_block_sizes();
-    let spans = note_spans(render.output("gate"));
+    let spans = note_spans(render.output(output!(VARIATION, "gate")));
     let delays: Vec<usize> = spans.iter().map(|&(start, _)| (start - 10) % 200).collect();
     assert_eq!(delays.len(), 20);
     assert_eq!(delays[..10], delays[10..], "{delays:?}");
@@ -293,24 +327,49 @@ fn moved_by_key(block: usize, variation_first: bool, from_scale: bool) -> Vec<f3
     c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
     c.set_tempo(180.0).unwrap();
     c.set_running(true).unwrap();
-    let early = variation_first.then(|| c.add_module("loom.note.variation").unwrap());
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    c.set_param_named(scale, "scales", 2.0).unwrap();
-    c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
+    let early = variation_first.then(|| c.add_module(&note::VARIATION).unwrap());
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
+    c.set_data(scale, data_index!(SCALE, "scales"), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
-    c.connect_named(bar, "trigger", scale, "clock").unwrap();
-    let variation = early.unwrap_or_else(|| c.add_module("loom.note.variation").unwrap());
-    c.set_param_named(variation, "scale_steps", 1.0).unwrap();
-    c.connect_named(bar, "trigger", variation, "gate").unwrap();
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", pitch(400.0)).unwrap();
-    c.connect_named(constant, "out", variation, "pitch").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    let variation = early.unwrap_or_else(|| c.add_module(&note::VARIATION).unwrap());
+    c.set(variation, param!(note::VARIATION, "scale_steps"), 1.0).unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        variation,
+        input!(note::VARIATION, "gate"),
+    )
+    .unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), pitch(400.0)).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        variation,
+        input!(note::VARIATION, "pitch"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     if from_scale {
-        c.connect_named(scale, "scale", out, "in").unwrap();
+        c.connect_ports(scale, output!(pitch::SCALE, "scale"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     } else {
-        c.connect_named(variation, "pitch", out, "in").unwrap();
+        c.connect_ports(
+            variation,
+            output!(note::VARIATION, "pitch"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     }
     c.commit().unwrap();
     render(&mut parts, 12_000, block, &[]).0
@@ -352,21 +411,28 @@ fn own_uses_the_slot_and_not_the_patch_scale() {
     let render = Harness::new(&VARIATION)
         .frames(FRAMES)
         .scale_tables(tables(&MAJOR))
-        .param("scale", 1.0)
-        .data("scale", lanes(&[&[0]]))
-        .param("scale_steps", 1.0)
-        .param("seed", 5.0)
-        .input("pitch", Signal::constant(pitch(400.0)))
-        .input("gate", notes())
+        .param(param!(VARIATION, "scale"), 1.0)
+        .data(data!(VARIATION, "scale"), lanes(&[&[0]]))
+        .param(param!(VARIATION, "scale_steps"), 1.0)
+        .param(param!(VARIATION, "seed"), 5.0)
+        .input(input!(VARIATION, "pitch"), Signal::constant(pitch(400.0)))
+        .input(input!(VARIATION, "gate"), notes())
         .check_block_sizes();
     let allowed = [-800.0, 400.0, 1_600.0].map(pitch);
-    let starts: Vec<usize> = note_spans(render.output("gate")).iter().map(|&(s, _)| s).collect();
+    let starts: Vec<usize> = note_spans(render.output(output!(VARIATION, "gate")))
+        .iter()
+        .map(|&(s, _)| s)
+        .collect();
     assert_eq!(starts.len(), 20);
     for &start in &starts {
-        let moved = render.output("pitch")[start];
+        let moved = render.output(output!(VARIATION, "pitch"))[start];
         assert!(allowed.iter().any(|&p| (p - moved).abs() < 1e-7), "{moved} at {start}");
     }
-    assert!(starts.iter().any(|&s| render.output("pitch")[s] != pitch(400.0)));
+    assert!(
+        starts
+            .iter()
+            .any(|&s| render.output(output!(VARIATION, "pitch"))[s] != pitch(400.0))
+    );
 }
 
 /// Renders a burst of 100 one-frame notes, then five later notes, with the
@@ -379,11 +445,11 @@ fn burst_then_notes(burst_on_time: bool) -> Render {
     });
     let mut harness = Harness::new(&VARIATION)
         .frames(10_000)
-        .param("delay", if burst_on_time { 0.0 } else { 0.05 })
-        .param("seed", 9.0)
-        .input("gate", gate);
+        .param(param!(VARIATION, "delay"), if burst_on_time { 0.0 } else { 0.05 })
+        .param(param!(VARIATION, "seed"), 9.0)
+        .input(input!(VARIATION, "gate"), gate);
     if burst_on_time {
-        harness = harness.param_at(0.05, "delay", 0.05);
+        harness = harness.param_at(0.05, param!(VARIATION, "delay"), 0.05);
     }
     harness.check_block_sizes()
 }
@@ -395,12 +461,15 @@ fn burst_then_notes(burst_on_time: bool) -> Render {
 fn a_full_queue_drops_the_note_but_keeps_its_draws() {
     let full = burst_then_notes(false);
     let on_time = burst_then_notes(true);
-    let burst = |render: &Render| note_spans(&render.output("gate")[..4_900]).len();
+    let burst = |render: &Render| note_spans(&render.output(output!(VARIATION, "gate"))[..4_900]).len();
     assert_eq!(burst(&on_time), 100);
     let played = burst(&full);
     assert!((32..100).contains(&played), "{played} of 100 burst notes play");
-    assert_eq!(&full.output("gate")[4_900..], &on_time.output("gate")[4_900..]);
-    assert!(full.output("gate")[4_900..].contains(&1.0));
+    assert_eq!(
+        &full.output(output!(VARIATION, "gate"))[4_900..],
+        &on_time.output(output!(VARIATION, "gate"))[4_900..]
+    );
+    assert!(full.output(output!(VARIATION, "gate"))[4_900..].contains(&1.0));
 }
 
 /// `reset` restarts the streams but does not end a note that sounds.
@@ -409,15 +478,15 @@ fn reset_does_not_end_a_note() {
     let render = Harness::new(&VARIATION)
         .frames(1_000)
         .input(
-            "gate",
+            input!(VARIATION, "gate"),
             Signal::from_fn(|f| if (10..900).contains(&f) { 1.0 } else { 0.0 }),
         )
         .input(
-            "reset",
+            input!(VARIATION, "reset"),
             Signal::from_fn(|f| if (400..410).contains(&f) { 1.0 } else { 0.0 }),
         )
         .check_block_sizes();
-    assert_eq!(note_spans(render.output("gate")), vec![(10, 900)]);
+    assert_eq!(note_spans(render.output(output!(VARIATION, "gate"))), vec![(10, 900)]);
 }
 
 /// Before a late note plays, the pitch output already carries its move
@@ -429,19 +498,19 @@ fn the_pitch_moves_before_a_late_note_starts() {
         let render = Harness::new(&VARIATION)
             .frames(400)
             .scale_tables(tables(&MAJOR))
-            .param("delay", 0.004)
-            .param("scale_steps", 2.0)
-            .param("seed", seed as f32)
-            .input("pitch", Signal::constant(pitch(400.0)))
+            .param(param!(VARIATION, "delay"), 0.004)
+            .param(param!(VARIATION, "scale_steps"), 2.0)
+            .param(param!(VARIATION, "seed"), seed as f32)
+            .input(input!(VARIATION, "pitch"), Signal::constant(pitch(400.0)))
             .input(
-                "gate",
+                input!(VARIATION, "gate"),
                 Signal::from_fn(|f| if (10..110).contains(&f) { 1.0 } else { 0.0 }),
             )
             .check_block_sizes();
-        let [(start, _)] = note_spans(render.output("gate"))[..] else {
+        let [(start, _)] = note_spans(render.output(output!(VARIATION, "gate")))[..] else {
             panic!("one note");
         };
-        let out = render.output("pitch");
+        let out = render.output(output!(VARIATION, "pitch"));
         assert_eq!(out[10], out[start], "seed {seed}");
         assert_eq!(out[9], pitch(400.0));
         if start > 10 && out[start] != pitch(400.0) {
@@ -457,18 +526,21 @@ fn the_pitch_moves_before_a_late_note_starts() {
 fn a_non_finite_value_keeps_the_last_finite_one() {
     let render = Harness::new(&VARIATION)
         .frames(200)
-        .input("pitch", Signal::from_fn(|f| if f < 100 { 0.25 } else { f32::NAN }))
         .input(
-            "velocity",
+            input!(VARIATION, "pitch"),
+            Signal::from_fn(|f| if f < 100 { 0.25 } else { f32::NAN }),
+        )
+        .input(
+            input!(VARIATION, "velocity"),
             Signal::from_fn(|f| if f < 100 { 0.5 } else { f32::INFINITY }),
         )
         .input(
-            "gate",
+            input!(VARIATION, "gate"),
             Signal::from_fn(|f| if (10..150).contains(&f) { 1.0 } else { 0.0 }),
         )
         .check_block_sizes();
-    assert!(render.output("pitch").iter().all(|&x| x == 0.25));
-    assert!(render.output("velocity").iter().all(|&x| x == 0.5));
+    assert!(render.output(output!(VARIATION, "pitch")).iter().all(|&x| x == 0.25));
+    assert!(render.output(output!(VARIATION, "velocity")).iter().all(|&x| x == 0.5));
 }
 
 /// The patch scale's root changes nothing (rule 5): the same classes with
@@ -482,12 +554,15 @@ fn every_root_of_the_patch_scale_moves_alike() {
                 tuning: Tuning::EQUAL_12,
                 scales: ScaleSet::new(&[Scale::from_classes(root, &MAJOR)]).unwrap(),
             })
-            .param("scale_steps", 3.0)
-            .param("seed", 4.0)
-            .input("pitch", Signal::from_fn(|f| (f as f32 * 0.003).sin() * 0.05))
-            .input("gate", notes())
+            .param(param!(VARIATION, "scale_steps"), 3.0)
+            .param(param!(VARIATION, "seed"), 4.0)
+            .input(
+                input!(VARIATION, "pitch"),
+                Signal::from_fn(|f| (f as f32 * 0.003).sin() * 0.05),
+            )
+            .input(input!(VARIATION, "gate"), notes())
             .check_block_sizes()
-            .output("pitch")
+            .output(output!(VARIATION, "pitch"))
             .to_vec()
     };
     let on_c = moved(0);

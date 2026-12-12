@@ -1,5 +1,6 @@
 use super::*;
 use crate::Patch;
+use loom_modules::osc;
 
 /// The spec's file example (`docs/design/sub-patches.md`, Patch file),
 /// without the fields later slices add.
@@ -89,7 +90,7 @@ fn a_flat_patch_writes_nothing_new() {
     let mut patch = Patch::new("Flat");
     patch.modules.push(PatchModule {
         id: 1,
-        kind: "loom.osc.sine@1".into(),
+        kind: osc::SINE.kind(),
         subpatch: None,
         slot: None,
         label: None,

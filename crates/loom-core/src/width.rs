@@ -71,9 +71,11 @@ fn can_copy(descriptor: &ModuleDescriptor) -> bool {
 /// Computes output widths from this module's current input and copy widths.
 fn outputs(graph: &Graph, widths: &Widths, id: ModuleId) -> Vec<Width> {
     let node = graph.node(id).expect("queued modules exist");
+    // An edge (ADR-0080): the copy count, on any module that has one.
+    #[allow(clippy::disallowed_methods)]
     let declared = node
         .descriptor
-        .param_index("voices")
+        .param_index(crate::shared_names::VOICES)
         .map_or(1, |i| node.params[i].round().clamp(1.0, 16.0) as usize);
     let bundle_sides = if bundles(node.descriptor) {
         node.descriptor

@@ -11,6 +11,9 @@
 //!
 //! Control thread only. Nothing here runs on the audio thread.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::level::LevelRef;
 use crate::{LoadWarning, Patch, PatchData, PatchError, PatchModule, RangeReason};
 use loom_core::{
@@ -151,7 +154,7 @@ impl ResolvedModule {
     pub fn add_to(&self, controller: &mut Controller, id: ModuleId) -> Result<(), PatchError> {
         match &self.unknown {
             Some(unknown) => controller.add_unknown_with_id(id, unknown.clone())?,
-            None => controller.add_module_with_id(id, &self.descriptor.kind())?,
+            None => controller.add_module_with_id(id, self.descriptor)?,
         }
         Ok(self.apply_to(controller, id)?)
     }

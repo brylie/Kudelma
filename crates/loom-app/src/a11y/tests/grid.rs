@@ -8,7 +8,8 @@ use crate::ui_test::Ui;
 use crate::ui_test::announced::Listener;
 use accesskit::{Action, Role, Toggled};
 use loom_canvas::CanvasEvent;
-use loom_core::{Chord, ChordRoot, ChordShape, ModuleId, NoteName, Pattern, SlotData, Step};
+use loom_core::{Chord, ChordRoot, ChordShape, ModuleId, NoteName, Pattern, SlotData, Step, data_index, param_index};
+use loom_modules::test_modules;
 use loom_ui_core::{Key, UiId};
 use std::sync::Arc;
 
@@ -42,7 +43,7 @@ fn on(value: f32) -> Step {
 pub(super) fn sequence(pattern: Pattern) -> Ui {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut app = crate::tests::app_with_text(text);
-    let slot = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     app.session
         .controller
         .set_data_all(vec![(ModuleId(1), slot, SlotData::Pattern(Arc::new(pattern)))])
@@ -80,7 +81,7 @@ fn filled() -> Pattern {
 /// The step of lane `lane` that the patch holds now.
 pub(super) fn step(ui: &Ui, lane: usize, at: usize) -> Step {
     let node = ui.app().session.controller.graph().node(ModuleId(1)).unwrap();
-    let slot = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     match node.data(slot) {
         Some(SlotData::Pattern(pattern)) => pattern.step(lane, at),
         _ => Step::DEFAULT,
@@ -214,7 +215,7 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
 #[test]
 fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     let mut ui = sequence(Pattern::empty());
-    let length = loom_modules::test_modules::SEQUENCE.param_index("length").unwrap();
+    let length = param_index!(test_modules::SEQUENCE, "length");
     ui.app_mut()
         .session
         .controller

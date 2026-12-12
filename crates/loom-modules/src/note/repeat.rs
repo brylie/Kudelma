@@ -20,7 +20,7 @@ use loom_core::scale::Scale;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    ProcessContext, Widget,
+    ProcessContext, Widget, data_index, input_index, output_index, param_index,
 };
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
 use pending::{Added, Event, Pending};
@@ -236,29 +236,29 @@ struct Repeat {
 }
 
 impl Repeat {
-    const PITCH_IN: usize = REPEAT.input_index("pitch").unwrap();
-    const GATE_IN: usize = REPEAT.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = REPEAT.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = REPEAT.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = REPEAT.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = REPEAT.input_index("level").unwrap();
-    const PITCH_OUT: usize = REPEAT.output_index("pitch").unwrap();
-    const GATE_OUT: usize = REPEAT.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = REPEAT.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = REPEAT.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = REPEAT.output_index("timbre").unwrap();
-    const PATTERN: usize = REPEAT.param_index("pattern").unwrap();
-    const TIME_MODE: usize = REPEAT.param_index("time_mode").unwrap();
-    const TIME: usize = REPEAT.param_index("time").unwrap();
-    const NOTE: usize = REPEAT.param_index("note").unwrap();
-    const REPEATS: usize = REPEAT.param_index("repeats").unwrap();
-    const VELOCITY: usize = REPEAT.param_index("velocity").unwrap();
-    const RATIO: usize = REPEAT.param_index("ratio").unwrap();
-    const SCALE_STEPS: usize = REPEAT.param_index("scale_steps").unwrap();
-    const GATE_LENGTH: usize = REPEAT.param_index("gate_length").unwrap();
-    const SCALE: usize = REPEAT.param_index("scale").unwrap();
-    const MODE: usize = REPEAT.param_index("mode").unwrap();
-    const SCALE_DATA: usize = REPEAT.data_index("scale").unwrap();
+    const PITCH_IN: usize = input_index!(REPEAT, "pitch");
+    const GATE_IN: usize = input_index!(REPEAT, "gate");
+    const VELOCITY_IN: usize = input_index!(REPEAT, "velocity");
+    const PRESSURE_IN: usize = input_index!(REPEAT, "pressure");
+    const TIMBRE_IN: usize = input_index!(REPEAT, "timbre");
+    const LEVEL_IN: usize = input_index!(REPEAT, "level");
+    const PITCH_OUT: usize = output_index!(REPEAT, "pitch");
+    const GATE_OUT: usize = output_index!(REPEAT, "gate");
+    const VELOCITY_OUT: usize = output_index!(REPEAT, "velocity");
+    const PRESSURE_OUT: usize = output_index!(REPEAT, "pressure");
+    const TIMBRE_OUT: usize = output_index!(REPEAT, "timbre");
+    const PATTERN: usize = param_index!(REPEAT, "pattern");
+    const TIME_MODE: usize = param_index!(REPEAT, "time_mode");
+    const TIME: usize = param_index!(REPEAT, "time");
+    const NOTE: usize = param_index!(REPEAT, "note");
+    const REPEATS: usize = param_index!(REPEAT, "repeats");
+    const VELOCITY: usize = param_index!(REPEAT, "velocity");
+    const RATIO: usize = param_index!(REPEAT, "ratio");
+    const SCALE_STEPS: usize = param_index!(REPEAT, "scale_steps");
+    const GATE_LENGTH: usize = param_index!(REPEAT, "gate_length");
+    const SCALE: usize = param_index!(REPEAT, "scale");
+    const MODE: usize = param_index!(REPEAT, "mode");
+    const SCALE_DATA: usize = data_index!(REPEAT, "scale");
     /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,

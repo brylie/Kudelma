@@ -1,6 +1,8 @@
 //! How controls sit on a tile: overlap, fit, focus rings, captions, and rows.
 
 use super::*;
+use loom_core::param;
+use loom_modules::{dynamics, fx, mix, test_modules};
 
 /// For every combination of mode values, no two widgets the panel shows
 /// overlap: a shared place holds one widget at a time (panels.md, A shared
@@ -38,7 +40,7 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
 /// built-in module does (#394; panels.md, Panel layout, principle 6).
 #[test]
 fn no_radio_or_segmented_option_is_cut() {
-    let d = &loom_modules::test_modules::PANEL;
+    let d = &test_modules::PANEL;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let mut checked = 0;
     loom_canvas::for_each_tile_text(&tile_of(d, &values), &loom_style::DARK, |item| {
@@ -76,7 +78,8 @@ fn every_select_choice_fits_its_box() {
                 }
             });
             let (room, size) = drawn.unwrap_or_else(|| panic!("{}.{}: no value text", d.id, w.bind()));
-            interval |= (d.id, w.bind()) == ("loom.fx.delay", "interval");
+            let delay_interval = param!(fx::delay::DELAY, "interval");
+            interval |= delay_interval.is_of(d) && w.bind() == delay_interval.name();
             for choice in param.options.choices {
                 checked += 1;
                 let shown = loom_canvas::fit_label(choice, room, size);
@@ -256,10 +259,11 @@ fn a_focused_value_shows_whole() {
     }
     assert!(checked > 10_000, "{checked} values");
     // A control hidden at the defaults, and a level.
-    assert!(shown.contains(&("loom.fx.dynamics", "range")), "{shown:?}");
+    let range = param!(dynamics::DYNAMICS, "range");
+    assert!(shown.contains(&(range.descriptor().id, range.name())), "{shown:?}");
     assert_eq!(
         cut,
-        VALUES_CUT.iter().copied().collect(),
+        VALUES_CUT.iter().map(|key| (key.descriptor().id, key.name())).collect(),
         "controls whose values are cut"
     );
 }
@@ -378,7 +382,7 @@ fn every_row_is_centred() {
 /// The Mixer's faders stand over their mutes (panels.md, A given size).
 #[test]
 fn the_mixers_faders_stand_over_their_mutes() {
-    let d = &loom_modules::mix::MIXER;
+    let d = &mix::MIXER;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let tile = tile_of(d, &values);
     for strip in 0..4 {

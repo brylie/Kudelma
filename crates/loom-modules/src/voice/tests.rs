@@ -2,6 +2,7 @@
 //! specs, and the assigner's port builders.
 
 use super::Assign;
+use loom_core::{input, param};
 
 /// `unison` becomes a voice count from 1 to 4 for any value, including the
 /// non-finite ones a direct `set_param` can send. The harness clamps a
@@ -32,12 +33,19 @@ fn mode_becomes_a_choice_with_nan_at_the_default() {
 #[test]
 fn note_input_and_voice_assigner_share_voices_and_mode() {
     use crate::midi::NOTE_IN;
-    for (spec, name) in [
-        (super::voices_param(1.0), "voices"),
-        (super::mode_param(super::LEGATO), "mode"),
+    for (spec, note, assign) in [
+        (
+            super::voices_param(1.0),
+            param!(NOTE_IN, "voices"),
+            param!(super::ASSIGN, "voices"),
+        ),
+        (
+            super::mode_param(super::LEGATO),
+            param!(NOTE_IN, "mode"),
+            param!(super::ASSIGN, "mode"),
+        ),
     ] {
-        let note = NOTE_IN.params[NOTE_IN.param_index(name).unwrap()];
-        let assign = super::ASSIGN.params[super::ASSIGN.param_index(name).unwrap()];
+        let (name, note, assign) = (spec.name, *note.spec(), *assign.spec());
         for other in [note, assign] {
             assert_eq!(other.name, spec.name);
             assert_eq!(
@@ -74,13 +82,13 @@ fn voice_assigners_ports_are_bundles_with_their_defaults() {
     );
     assert_eq!(built.channels, Channels::Voices);
     assert!(matches!(built.default, PortDefault::Value(v) if v == 0.25));
-    for (name, value) in [
-        ("pitch", Assign::DEFAULTS.pitch),
-        ("velocity", Assign::DEFAULTS.velocity),
-        ("pressure", Assign::DEFAULTS.pressure),
-        ("timbre", Assign::DEFAULTS.timbre),
+    for (key, value) in [
+        (input!(super::ASSIGN, "pitch"), Assign::DEFAULTS.pitch),
+        (input!(super::ASSIGN, "velocity"), Assign::DEFAULTS.velocity),
+        (input!(super::ASSIGN, "pressure"), Assign::DEFAULTS.pressure),
+        (input!(super::ASSIGN, "timbre"), Assign::DEFAULTS.timbre),
     ] {
-        let index = assign.input_index(name).unwrap();
+        let (index, name) = (key.index(), key.name());
         let PortDefault::Value(declared) = assign.inputs[index].default else {
             panic!("{name} has a fixed-value default");
         };

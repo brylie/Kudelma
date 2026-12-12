@@ -1,4 +1,5 @@
 use super::*;
+use crate::logic;
 use loom_core::testing::run;
 
 const RATE: f32 = 48_000.0;
@@ -270,7 +271,7 @@ fn a_copy_draws_changes_from_its_own_stream() {
 fn a_copy_from_another_module_is_refused() {
     let mut module = register(&[]);
     let stages = module.stages;
-    let create = crate::logic::STATE_MACHINE.role.factory().expect("a DSP module");
+    let create = logic::STATE_MACHINE.role.factory().expect("a DSP module");
     let other = create(&loom_core::ModuleConfig {
         sample_rate: RATE,
         max_block: 512,

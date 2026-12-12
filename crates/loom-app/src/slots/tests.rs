@@ -1,7 +1,8 @@
 use super::*;
 use crate::inspector::Inspector;
 use crate::{Loaded, Source};
-use loom_core::{EngineConfig, ModuleNames};
+use loom_core::{EngineConfig, param};
+use loom_modules::{filter, lfo, osc, structure, test_modules};
 use loom_patch::{ModulePath, hierarchy};
 
 mod displays;
@@ -119,14 +120,7 @@ fn midi_range_fields_follow_the_slot_part_and_mapping_mode() {
 
     let (mut app, slot, svf) = with_slot();
     let part = ModuleId(svf);
-    let cutoff = app
-        .session
-        .controller
-        .graph()
-        .node(part)
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     app.session
         .controller
         .map_midi(
@@ -238,7 +232,7 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     assert_eq!(items.last().map(String::as_str), Some("Dissolve slot"));
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(app.alerts.status(), "Swapped Filter to Ladder.");
     let ladder = app
@@ -256,13 +250,13 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
             .node(loom_core::ModuleId(ladder))
             .unwrap();
         (
-            node.parameter_index("drive").unwrap(),
+            param!(filter::LADDER, "drive").index(),
             node.descriptor.id,
-            node.params[node.parameter_index("cutoff").unwrap()],
-            node.params[node.parameter_index("resonance").unwrap()],
+            node.params[param!(filter::LADDER, "cutoff").index()],
+            node.params[param!(filter::LADDER, "resonance").index()],
         )
     };
-    assert_eq!(descriptor_id, "loom.filter.ladder");
+    assert_eq!(descriptor_id, filter::LADDER.id);
     assert_eq!(cutoff, 900.0);
     assert_eq!(resonance, 0.109482);
     let tile = app
@@ -306,8 +300,8 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     assert_eq!(back, svf, "the SVF comes back at its id");
     {
         let node = app.session.controller.graph().node(loom_core::ModuleId(svf)).unwrap();
-        assert_eq!(node.descriptor.id, "loom.filter.multimode");
-        assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.109482);
+        assert_eq!(node.descriptor.id, filter::SVF.id);
+        assert_eq!(node.params[param!(filter::SVF, "resonance").index()], 0.109482);
     }
     app.process(600);
     assert!(app.session.hierarchy.fading_slots().is_empty());
@@ -361,7 +355,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
     assert!(rows.other_params.iter().all(|(l, _, _)| l != "Cutoff"));
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.one-pole@1".to_string()),
+        to: SwapTarget::Module(filter::ONEPOLE.kind()),
     });
     let Inspector::Slot(rows) = app.inspector_model() else {
         panic!("a slot inspector");
@@ -377,19 +371,13 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
     app.process(600);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     let ladder = app.session.hierarchy.part_of_slot(loom_core::ModuleId(slot)).unwrap().0;
     let (slope, resonance) = {
-        let node = app
-            .session
-            .controller
-            .graph()
-            .node(loom_core::ModuleId(ladder))
-            .unwrap();
         (
-            node.parameter_index("slope").unwrap(),
-            node.parameter_index("resonance").unwrap(),
+            param!(filter::LADDER, "slope").index(),
+            param!(filter::LADDER, "resonance").index(),
         )
     };
     let _ = app.send(Message::Inspector(crate::inspector::Message::Expose {
@@ -427,7 +415,7 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
     assert!(items.contains(&"Swap Filter to Ladder".to_string()), "{items:?}");
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     let target = app
         .session
@@ -435,7 +423,7 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
         .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
         .unwrap();
     let node = app.session.controller.graph().node(target.module).unwrap();
-    assert_eq!(node.descriptor.id, "loom.filter.ladder");
+    assert_eq!(node.descriptor.id, filter::LADDER.id);
     assert_eq!(target.param, "cutoff");
     let surface = crate::surface::control_target(
         app.session.controller.graph(),
@@ -485,7 +473,7 @@ fn a_pasted_slot_swaps_independently_and_undoes_as_one_step() {
     assert_ne!(copy_part, ModuleId(svf));
     ui.send(Message::SwapSlot {
         slot: copy.0,
-        to: SwapTarget::Module("loom.filter.ladder@1".into()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(ui.app().session.hierarchy.part_of_slot(original), Some(ModuleId(svf)));
     assert_ne!(ui.app().session.hierarchy.part_of_slot(copy), Some(copy_part));
@@ -684,7 +672,7 @@ fn undo_restores_the_links_a_swap_removed() {
     );
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@2".to_string()),
+        to: SwapTarget::Module(filter::SVF.kind()),
     });
     assert_eq!(
         app.alerts.status(),
@@ -721,7 +709,7 @@ fn undo_of_a_swap_from_a_sub_patch_part_leaves_no_extra_modules() {
     let saved_before = app.current_patch().to_ron().unwrap();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(app.alerts.status(), "Swapped Filter to Ladder.");
     app.process(600);
@@ -744,13 +732,13 @@ fn a_refused_swap_during_a_fade_leaves_everything_in_step() {
     let (mut app, slot, svf) = with_slot();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(app.session.hierarchy.fading_slots().len(), 1);
     let steps = app.session.edits.history.len();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.osc.sine@1".to_string()),
+        to: SwapTarget::Module(osc::SINE.kind()),
     });
     assert_eq!(app.alerts.status(), "Cannot swap Filter: Sine does not fill Filter");
     assert!(
@@ -763,12 +751,12 @@ fn a_refused_swap_during_a_fade_leaves_everything_in_step() {
             .controller
             .graph()
             .nodes()
-            .all(|(_, n)| n.descriptor.id != "loom.struct.fade" && n.descriptor.id != "loom.osc.sine")
+            .all(|(_, n)| n.descriptor.id != structure::FADE.id && n.descriptor.id != osc::SINE.id)
     );
     assert_eq!(app.session.edits.history.len(), steps, "no step for a refused swap");
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(app.alerts.status(), "Cannot swap Filter: it holds that part already");
 }
@@ -781,7 +769,7 @@ fn swapping_back_to_a_held_sub_patch_from_the_app() {
     let slot = inside(&app, 9);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@2".to_string()),
+        to: SwapTarget::Module(filter::SVF.kind()),
     });
     app.process(600);
     app.session.selection = std::collections::BTreeSet::from([slot]);
@@ -816,7 +804,7 @@ fn swapping_back_to_a_held_sub_patch_from_the_app() {
         .graph()
         .node(loom_core::ModuleId(*module))
         .unwrap();
-    assert_eq!(inner.descriptor.id, "loom.filter.one-pole");
+    assert_eq!(inner.descriptor.id, filter::ONEPOLE.id);
     assert_eq!(
         rows.role_params.iter().map(|(l, _, _)| l.as_str()).collect::<Vec<_>>(),
         ["cutoff"]
@@ -832,7 +820,7 @@ fn the_slot_inspector_draws() {
     let (mut app, slot, _) = with_slot();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     app.session.selection = std::collections::BTreeSet::from([slot]);
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -881,11 +869,7 @@ fn restore_links_puts_moved_links_back() {
     let (id, assignment) = links.assignments[0];
     assert_eq!(assignment.target.0, ladder);
     // Move the assignment onto the LFO's own rate, drop the mapping.
-    let rate = loom_core::ModuleNames::parameter_index(
-        app.session.controller.graph().node(loom_core::ModuleId(lfo)).unwrap(),
-        "rate",
-    )
-    .unwrap();
+    let rate = param!(lfo::LFO, "rate").index();
     app.session
         .controller
         .retarget_assignment(id, assignment.source, loom_core::ModuleId(lfo), rate)
@@ -955,7 +939,7 @@ fn swapping_a_part_makes_its_controls_new_elements() {
     let (before_id, before_node, tile_before, _) = look(&mut app);
     assert_eq!(
         before_id,
-        part_id(slot, SlotPart::Module("loom.filter.multimode"))
+        part_id(slot, SlotPart::Module(filter::SVF.id))
             .with("param")
             .with("cutoff")
     );
@@ -963,13 +947,13 @@ fn swapping_a_part_makes_its_controls_new_elements() {
 
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.one-pole@1".to_string()),
+        to: SwapTarget::Module(filter::ONEPOLE.kind()),
     });
     let (after_id, after_node, tile_after, all) = look(&mut app);
 
     assert_eq!(
         after_id,
-        part_id(slot, SlotPart::Module("loom.filter.one-pole"))
+        part_id(slot, SlotPart::Module(filter::ONEPOLE.id))
             .with("param")
             .with("cutoff")
     );
@@ -980,8 +964,8 @@ fn swapping_a_part_makes_its_controls_new_elements() {
 
     // A sub-patch part is keyed apart from a module type of the same name.
     assert_ne!(
-        part_id(slot, SlotPart::SubPatch("loom.filter.multimode")),
-        part_id(slot, SlotPart::Module("loom.filter.multimode"))
+        part_id(slot, SlotPart::SubPatch(filter::SVF.id)),
+        part_id(slot, SlotPart::Module(filter::SVF.id))
     );
 }
 
@@ -1077,15 +1061,7 @@ fn tile_menu_items_are_keyed_by_what_they_do() {
 fn a_slot_value_field_takes_a_typed_value() {
     let (mut app, slot, svf) = with_slot();
     app.session.selection = std::collections::BTreeSet::from([slot]);
-    let cutoff = app
-        .session
-        .controller
-        .graph()
-        .node(loom_core::ModuleId(svf))
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.redraw();
     assert!(matches!(ui.app().inspector_model(), Inspector::Slot(_)));
@@ -1182,7 +1158,7 @@ fn the_canvas_focus_reaches_each_slot_row() {
     let (mut app, slot, _) = with_slot();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     app.session.selection = std::collections::BTreeSet::from([slot]);
     check(&app, slot);
@@ -1218,7 +1194,7 @@ fn the_part_only_rows_are_a_group_named_by_its_heading() {
     let (mut app, slot, _) = with_slot();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     app.session.selection = std::collections::BTreeSet::from([slot]);
     let Inspector::Slot(rows) = app.inspector_model() else {
@@ -1255,7 +1231,7 @@ fn a_slots_face_sits_under_its_part_and_a_swap_gives_it_new_ids() {
     use crate::a11y::tree::{SlotPart, part_id};
     let (app, slot, _) = with_slot();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    let svf = part_id(slot, SlotPart::Module("loom.filter.multimode")).with("face");
+    let svf = part_id(slot, SlotPart::Module(filter::SVF.id)).with("face");
     let tree = ui.a11y_tree();
     assert_eq!(tree.node_by_id(&svf).role(), accesskit::Role::Group);
     assert_eq!(
@@ -1265,9 +1241,9 @@ fn a_slots_face_sits_under_its_part_and_a_swap_gives_it_new_ids() {
     let before = (ui.node_of(&svf), ui.node_of(&svf.clone().with("cutoff")));
     let _ = ui.app_mut().send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
-    let ladder = part_id(slot, SlotPart::Module("loom.filter.ladder")).with("face");
+    let ladder = part_id(slot, SlotPart::Module(filter::LADDER.id)).with("face");
     let tree = ui.a11y_tree();
     assert!(!tree.has_part_under(&svf), "the old part's face is gone");
     assert_eq!(tree.node_by_id(&ladder).role(), accesskit::Role::Group);
@@ -1297,12 +1273,12 @@ fn slot_steps_in_a_row_come_back() {
     for sub_patch in [false, true] {
         let mut app = if sub_patch { app_with(COMB_SLOT) } else { app_of(sine) };
         let (slot, kinds) = if sub_patch {
-            (inside(&app, 9), ["loom.filter.ladder@1", "loom.filter.multimode@2"])
+            (inside(&app, 9), [&filter::LADDER.kind(), &filter::SVF.kind()])
         } else {
             let role = "loom.role.source".to_string();
             let _ = app.send(Message::MakeSlot { module: 2, role });
             let slot = app.session.hierarchy.slot_of_part(loom_core::ModuleId(2)).unwrap().0;
-            (slot, ["loom.osc.saw@1", "loom.osc.sine@1"])
+            (slot, [&osc::SAW.kind(), &osc::SINE.kind()])
         };
         for kind in kinds {
             let to = SwapTarget::Module(kind.to_string());
@@ -1348,7 +1324,7 @@ fn set_value_on_a_slot_s_grid_names_it_on_the_slot_s_tile() {
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
     ui.centre_on(9);
     ui.zoom_canvas(1.0);
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap();
     // A right-click on the value lane's fourth cell, then its Set value….
     let tile = ui.app().session.scene.module(9).expect("the slot's tile is drawn");

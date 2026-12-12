@@ -4,6 +4,7 @@
 use super::super::{Message, PatchBrowser, Row, licence_id, part_id, patch_files, patches_id, tag_id};
 use super::tags_id;
 use crate::ui_test::Ui;
+use loom_modules::osc;
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers, Point, UiId};
 use std::path::Path;
@@ -376,7 +377,7 @@ fn enter_that_opens_a_patch_does_not_answer_the_question_it_asks() {
     let dir = library("enter-question");
     let mut ui = open(&dir);
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     // The pad's row, by name: the folder's order differs between systems,

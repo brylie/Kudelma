@@ -3,9 +3,9 @@
 //! Every parameter can be a modulation target. A module that only reads the
 //! value `set_param` gave it ignores an assignment, and the knob lies.
 
-use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine};
-use loom_modules::register_all;
+use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, input, output, param};
 use loom_modules::test_modules;
+use loom_modules::{clock, display, distort, env, io, logic, math, mix, osc, phase, rand, register_all, voice};
 use std::sync::Arc;
 
 /// An engine with the built-in and test modules, and the safety stage off so
@@ -34,21 +34,33 @@ fn render(parts: &mut EngineParts, frames: usize) -> Vec<f32> {
 }
 
 /// Sends `port` of `module` to the left output.
-fn listen(controller: &mut Controller, module: ModuleId, port: &str) {
-    let audio = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(module, port, audio, "in").unwrap();
+fn listen(controller: &mut Controller, module: ModuleId, port: loom_core::OutputKey) {
+    let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(module, port, audio, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
 }
 
 /// Adds a module with one parameter set.
-fn module(controller: &mut Controller, kind: &str, param: &str, value: f32) -> ModuleId {
+fn module(
+    controller: &mut Controller,
+    kind: &'static loom_core::ModuleDescriptor,
+    param: loom_core::ParamKey,
+    value: f32,
+) -> ModuleId {
     let id = controller.add_module(kind).unwrap();
-    controller.set_param_named(id, param, value).unwrap();
+    controller.set(id, param, value).unwrap();
     id
 }
 
 /// Adds a constant source (`test.linear`) of the given level.
 fn source(controller: &mut Controller, level: f32) -> ModuleId {
-    module(controller, "test.linear", "level", level)
+    module(
+        controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        level,
+    )
 }
 
 /// A full-depth source of 1 on a choice moves it from its base to its top.
@@ -57,13 +69,27 @@ fn wrap_follows_a_modulated_mode() {
     let mut parts = engine();
     let input = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let wrap = parts.controller.add_module("loom.phase.wrap").unwrap();
-    parts.controller.connect_named(input, "out", wrap, "in").unwrap();
+    let wrap = parts.controller.add_module(&phase::WRAP).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", wrap, "mode", 1.0)
+        .connect_ports(
+            input,
+            output!(test_modules::LINEAR, "out"),
+            wrap,
+            input!(phase::WRAP, "in"),
+        )
         .unwrap();
-    listen(&mut parts.controller, wrap, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            wrap,
+            param!(phase::WRAP, "mode"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, wrap, output!(phase::WRAP, "out"));
     parts.controller.commit().unwrap();
     // Wrap sends 1.0 to 0; Fold keeps it at 1.
     assert_eq!(render(&mut parts, 16)[8], 1.0);
@@ -76,13 +102,27 @@ fn crossfade_follows_a_modulated_law() {
     let mut parts = engine();
     let a = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let fade = parts.controller.add_module("loom.mix.crossfade").unwrap();
-    parts.controller.connect_named(a, "out", fade, "a").unwrap();
+    let fade = parts.controller.add_module(&mix::CROSSFADE).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", fade, "law", 1.0)
+        .connect_ports(
+            a,
+            output!(test_modules::LINEAR, "out"),
+            fade,
+            input!(mix::CROSSFADE, "a"),
+        )
         .unwrap();
-    listen(&mut parts.controller, fade, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            fade,
+            param!(mix::CROSSFADE, "law"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, fade, output!(mix::CROSSFADE, "out"));
     parts.controller.commit().unwrap();
     assert!((render(&mut parts, 16)[8] - 0.5).abs() < 1e-6);
 }
@@ -93,13 +133,27 @@ fn mixer_follows_a_modulated_mute() {
     let mut parts = engine();
     let input = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let mixer = parts.controller.add_module("loom.mix.mixer").unwrap();
-    parts.controller.connect_named(input, "out", mixer, "in1").unwrap();
+    let mixer = parts.controller.add_module(&mix::MIXER).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", mixer, "mute1", 1.0)
+        .connect_ports(
+            input,
+            output!(test_modules::LINEAR, "out"),
+            mixer,
+            input!(mix::MIXER, "in1"),
+        )
         .unwrap();
-    listen(&mut parts.controller, mixer, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            mixer,
+            param!(mix::MIXER, "mute1"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, mixer, output!(mix::MIXER, "out"));
     parts.controller.commit().unwrap();
     let left = render(&mut parts, 960);
     assert!(left[0] > 0.9, "the fade starts near full level: {}", left[0]);
@@ -114,13 +168,32 @@ fn number_follows_a_modulated_show_as() {
     let mut parts = engine();
     let input = source(&mut parts.controller, 0.25);
     let amount = source(&mut parts.controller, 1.0);
-    let number = module(&mut parts.controller, "loom.display.number", "show", 0.0);
-    parts.controller.connect_named(input, "out", number, "in").unwrap();
+    let number = module(
+        &mut parts.controller,
+        &display::NUMBER,
+        param!(display::NUMBER, "show"),
+        0.0,
+    );
     parts
         .controller
-        .add_assignment_named(amount, "out", number, "show", 1.0)
+        .connect_ports(
+            input,
+            output!(test_modules::LINEAR, "out"),
+            number,
+            input!(display::NUMBER, "in"),
+        )
         .unwrap();
-    listen(&mut parts.controller, number, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            number,
+            param!(display::NUMBER, "show"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, number, output!(display::NUMBER, "out"));
     parts.controller.commit().unwrap();
     render(&mut parts, 64);
     let percent = 4.0;
@@ -135,15 +208,39 @@ fn number_follows_a_modulated_show_as() {
 #[test]
 fn number_reports_the_peak_for_a_modulated_peak_db() {
     let mut parts = engine();
-    let input = module(&mut parts.controller, "loom.math.constant", "value", -0.25);
+    let input = module(
+        &mut parts.controller,
+        &math::CONSTANT,
+        param!(math::CONSTANT, "value"),
+        -0.25,
+    );
     let amount = source(&mut parts.controller, 1.0);
-    let number = module(&mut parts.controller, "loom.display.number", "show", 0.0);
-    parts.controller.connect_named(input, "out", number, "in").unwrap();
+    let number = module(
+        &mut parts.controller,
+        &display::NUMBER,
+        param!(display::NUMBER, "show"),
+        0.0,
+    );
     parts
         .controller
-        .add_assignment_named(amount, "out", number, "show", 0.75)
+        .connect_ports(
+            input,
+            output!(math::CONSTANT, "out"),
+            number,
+            input!(display::NUMBER, "in"),
+        )
         .unwrap();
-    listen(&mut parts.controller, number, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            number,
+            param!(display::NUMBER, "show"),
+            0.75,
+        )
+        .unwrap();
+    listen(&mut parts.controller, number, output!(display::NUMBER, "out"));
     parts.controller.commit().unwrap();
     render(&mut parts, 64);
     let peak_db = 3.0;
@@ -164,14 +261,41 @@ fn modulated_compare(a: f32, b: f32, depth: f32) -> (EngineParts, ModuleId) {
     let a = source(&mut parts.controller, a);
     let b = source(&mut parts.controller, b);
     let amount = source(&mut parts.controller, 1.0);
-    let compare = module(&mut parts.controller, "loom.logic.compare", "width", 0.1);
-    parts.controller.connect_named(a, "out", compare, "a").unwrap();
-    parts.controller.connect_named(b, "out", compare, "b").unwrap();
+    let compare = module(
+        &mut parts.controller,
+        &logic::COMPARE,
+        param!(logic::COMPARE, "width"),
+        0.1,
+    );
     parts
         .controller
-        .add_assignment_named(amount, "out", compare, "mode", depth)
+        .connect_ports(
+            a,
+            output!(test_modules::LINEAR, "out"),
+            compare,
+            input!(logic::COMPARE, "a"),
+        )
         .unwrap();
-    listen(&mut parts.controller, compare, "gate");
+    parts
+        .controller
+        .connect_ports(
+            b,
+            output!(test_modules::LINEAR, "out"),
+            compare,
+            input!(logic::COMPARE, "b"),
+        )
+        .unwrap();
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            compare,
+            param!(logic::COMPARE, "mode"),
+            depth,
+        )
+        .unwrap();
+    listen(&mut parts.controller, compare, output!(logic::COMPARE, "gate"));
     parts.controller.commit().unwrap();
     (parts, a)
 }
@@ -209,12 +333,18 @@ fn compare_follows_a_modulated_mode_to_rises_and_falls() {
             render(&mut parts, 64).iter().all(|&v| v == 0.0),
             "depth {depth}: no crossing yet"
         );
-        parts.controller.set_param_named(a, "level", to).unwrap();
+        parts
+            .controller
+            .set(a, param!(test_modules::LINEAR, "level"), to)
+            .unwrap();
         parts.controller.commit().unwrap();
         let out = render(&mut parts, 64);
         assert_eq!(out.iter().filter(|&&v| v == 1.0).count(), 1, "depth {depth}: one pulse");
         // Back across B: the other direction gives nothing in this mode.
-        parts.controller.set_param_named(a, "level", from).unwrap();
+        parts
+            .controller
+            .set(a, param!(test_modules::LINEAR, "level"), from)
+            .unwrap();
         parts.controller.commit().unwrap();
         assert!(
             render(&mut parts, 64).iter().all(|&v| v == 0.0),
@@ -229,13 +359,27 @@ fn logic_follows_a_modulated_invert() {
     let mut parts = engine();
     let high = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let logic = parts.controller.add_module("loom.logic.logic").unwrap();
-    parts.controller.connect_named(high, "out", logic, "in1").unwrap();
+    let logic = parts.controller.add_module(&logic::LOGIC).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", logic, "invert", 1.0)
+        .connect_ports(
+            high,
+            output!(test_modules::LINEAR, "out"),
+            logic,
+            input!(logic::LOGIC, "in1"),
+        )
         .unwrap();
-    listen(&mut parts.controller, logic, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            logic,
+            param!(logic::LOGIC, "invert"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, logic, output!(logic::LOGIC, "out"));
     parts.controller.commit().unwrap();
     assert_eq!(render(&mut parts, 16)[8], 0.0);
 }
@@ -247,14 +391,36 @@ fn logic_follows_a_modulated_op() {
     let one = source(&mut parts.controller, 1.0);
     let two = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let logic = parts.controller.add_module("loom.logic.logic").unwrap();
-    parts.controller.connect_named(one, "out", logic, "in1").unwrap();
-    parts.controller.connect_named(two, "out", logic, "in2").unwrap();
+    let logic = parts.controller.add_module(&logic::LOGIC).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", logic, "mode", 1.0)
+        .connect_ports(
+            one,
+            output!(test_modules::LINEAR, "out"),
+            logic,
+            input!(logic::LOGIC, "in1"),
+        )
         .unwrap();
-    listen(&mut parts.controller, logic, "out");
+    parts
+        .controller
+        .connect_ports(
+            two,
+            output!(test_modules::LINEAR, "out"),
+            logic,
+            input!(logic::LOGIC, "in2"),
+        )
+        .unwrap();
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            logic,
+            param!(logic::LOGIC, "mode"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, logic, output!(logic::LOGIC, "out"));
     parts.controller.commit().unwrap();
     assert_eq!(render(&mut parts, 16)[8], 0.0);
 }
@@ -268,14 +434,36 @@ fn memory_follows_a_modulated_mode() {
     let data = source(&mut parts.controller, 1.0);
     let clock = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let memory = parts.controller.add_module("loom.logic.memory").unwrap();
-    parts.controller.connect_named(data, "out", memory, "a").unwrap();
-    parts.controller.connect_named(clock, "out", memory, "b").unwrap();
+    let memory = parts.controller.add_module(&logic::MEMORY).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", memory, "mode", 1.0)
+        .connect_ports(
+            data,
+            output!(test_modules::LINEAR, "out"),
+            memory,
+            input!(logic::MEMORY, "a"),
+        )
         .unwrap();
-    listen(&mut parts.controller, memory, "out");
+    parts
+        .controller
+        .connect_ports(
+            clock,
+            output!(test_modules::LINEAR, "out"),
+            memory,
+            input!(logic::MEMORY, "b"),
+        )
+        .unwrap();
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            memory,
+            param!(logic::MEMORY, "mode"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, memory, output!(logic::MEMORY, "out"));
     parts.controller.commit().unwrap();
     // Both inputs rise on frame 0 (sources are 1.0 from the start). In Set
     // and reset, reset wins and the output stays low. In Data it goes high.
@@ -288,17 +476,39 @@ fn memory_follows_a_modulated_mode() {
 #[test]
 fn sample_hold_follows_a_modulated_mode() {
     let mut parts = engine();
-    let ramp = parts.controller.add_module("loom.phase.generator").unwrap();
+    let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
     let trigger = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let hold = parts.controller.add_module("loom.mod.sample-hold").unwrap();
-    parts.controller.connect_named(ramp, "phase", hold, "in").unwrap();
-    parts.controller.connect_named(trigger, "out", hold, "trigger").unwrap();
+    let hold = parts.controller.add_module(&rand::SAMPLE_HOLD).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", hold, "mode", 1.0)
+        .connect_ports(
+            ramp,
+            output!(phase::PHASE, "phase"),
+            hold,
+            input!(rand::SAMPLE_HOLD, "in"),
+        )
         .unwrap();
-    listen(&mut parts.controller, hold, "out");
+    parts
+        .controller
+        .connect_ports(
+            trigger,
+            output!(test_modules::LINEAR, "out"),
+            hold,
+            input!(rand::SAMPLE_HOLD, "trigger"),
+        )
+        .unwrap();
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            hold,
+            param!(rand::SAMPLE_HOLD, "mode"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, hold, output!(rand::SAMPLE_HOLD, "out"));
     parts.controller.commit().unwrap();
     let left = render(&mut parts, 128);
     assert!(left[100] > 0.3, "{}", left[100]);
@@ -310,23 +520,44 @@ fn sample_hold_follows_a_modulated_mode() {
 #[test]
 fn a_random_walk_stays_in_a_modulated_range() {
     let mut parts = engine();
-    let ramp = parts.controller.add_module("loom.phase.generator").unwrap();
-    let clock = parts.controller.add_module("loom.phase.trigger").unwrap();
-    parts.controller.connect_named(ramp, "phase", clock, "phase").unwrap();
+    let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
+    let clock = parts.controller.add_module(&phase::PHASE_TRIGGER).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            ramp,
+            output!(phase::PHASE, "phase"),
+            clock,
+            input!(phase::PHASE_TRIGGER, "phase"),
+        )
+        .unwrap();
     let amount = source(&mut parts.controller, 1.0);
-    let random = parts.controller.add_module("loom.mod.random").unwrap();
+    let random = parts.controller.add_module(&rand::RANDOM).unwrap();
     parts
         .controller
-        .connect_named(clock, "trigger", random, "trigger")
+        .connect_ports(
+            clock,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            random,
+            input!(rand::RANDOM, "trigger"),
+        )
         .unwrap();
-    let param = |name: &str| loom_modules::rand::RANDOM.param_index(name).unwrap();
-    parts.controller.set_param(random, param("mode"), 1.0).unwrap();
-    parts.controller.set_param(random, param("walk_size"), 0.5).unwrap();
+    parts.controller.set(random, param!(rand::RANDOM, "mode"), 1.0).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", random, "low", 0.25)
+        .set(random, param!(rand::RANDOM, "walk_size"), 0.5)
         .unwrap();
-    listen(&mut parts.controller, random, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            random,
+            param!(rand::RANDOM, "low"),
+            0.25,
+        )
+        .unwrap();
+    listen(&mut parts.controller, random, output!(rand::RANDOM, "out"));
     parts.controller.commit().unwrap();
     let left = render(&mut parts, 48_000);
     // The assignment moves `low` by a quarter of its -1 to 1 control: to 0.5.
@@ -340,21 +571,35 @@ fn a_random_walk_stays_in_a_modulated_range() {
 
 /// What `output` of a seeded module plays on a fast clock, with or without an
 /// assignment on its seed.
-fn seeded_on_a_clock(kind: &str, trigger: &str, output: &str, modulate_seed: bool) -> Vec<f32> {
+fn seeded_on_a_clock(
+    trigger: loom_core::InputKey,
+    seed: loom_core::ParamKey,
+    output: loom_core::OutputKey,
+    modulate_seed: bool,
+) -> Vec<f32> {
+    let kind = trigger.descriptor();
     let mut parts = engine();
-    let ramp = parts.controller.add_module("loom.phase.generator").unwrap();
-    let clock = parts.controller.add_module("loom.phase.trigger").unwrap();
-    parts.controller.connect_named(ramp, "phase", clock, "phase").unwrap();
+    let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
+    let clock = parts.controller.add_module(&phase::PHASE_TRIGGER).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            ramp,
+            output!(phase::PHASE, "phase"),
+            clock,
+            input!(phase::PHASE_TRIGGER, "phase"),
+        )
+        .unwrap();
     let module = parts.controller.add_module(kind).unwrap();
     parts
         .controller
-        .connect_named(clock, "trigger", module, trigger)
+        .connect_ports(clock, output!(phase::PHASE_TRIGGER, "trigger"), module, trigger)
         .unwrap();
     if modulate_seed {
         let amount = source(&mut parts.controller, 1.0);
         parts
             .controller
-            .add_assignment_named(amount, "out", module, "seed", 0.5)
+            .assign(amount, output!(test_modules::LINEAR, "out"), module, seed, 0.5)
             .unwrap();
     }
     listen(&mut parts.controller, module, output);
@@ -366,14 +611,25 @@ fn seeded_on_a_clock(kind: &str, trigger: &str, output: &str, modulate_seed: boo
 /// knob's seed is (M2 modules, rule 1).
 #[test]
 fn a_modulated_seed_picks_another_repeatable_sequence() {
-    for (kind, trigger, output) in [
-        ("loom.mod.random", "trigger", "out"),
-        ("loom.gate.chance", "trigger1", "a1"),
+    use loom_core::{input, output, param};
+    use loom_modules::rand::{CHANCE, RANDOM};
+    for (trigger, seed, output) in [
+        (
+            input!(RANDOM, "trigger"),
+            param!(RANDOM, "seed"),
+            output!(RANDOM, "out"),
+        ),
+        (
+            input!(CHANCE, "trigger1"),
+            param!(CHANCE, "seed"),
+            output!(CHANCE, "a1"),
+        ),
     ] {
-        let base = seeded_on_a_clock(kind, trigger, output, false);
-        let modulated = seeded_on_a_clock(kind, trigger, output, true);
+        let kind = trigger.descriptor();
+        let base = seeded_on_a_clock(trigger, seed, output, false);
+        let modulated = seeded_on_a_clock(trigger, seed, output, true);
         assert_ne!(base, modulated, "{kind}");
-        assert_eq!(modulated, seeded_on_a_clock(kind, trigger, output, true), "{kind}");
+        assert_eq!(modulated, seeded_on_a_clock(trigger, seed, output, true), "{kind}");
     }
 }
 
@@ -384,15 +640,21 @@ fn a_modulated_seed_picks_another_repeatable_sequence() {
 fn a_modulated_octave_rounds_to_whole_octaves() {
     let play = |depth: Option<f32>| {
         let mut parts = engine();
-        let saw = module(&mut parts.controller, "loom.osc.saw", "octave", 1.0);
+        let saw = module(&mut parts.controller, &osc::SAW, param!(osc::SAW, "octave"), 1.0);
         if let Some(depth) = depth {
             let amount = source(&mut parts.controller, 1.0);
             parts
                 .controller
-                .add_assignment_named(amount, "out", saw, "octave", depth)
+                .assign(
+                    amount,
+                    output!(test_modules::LINEAR, "out"),
+                    saw,
+                    param!(osc::SAW, "octave"),
+                    depth,
+                )
                 .unwrap();
         }
-        listen(&mut parts.controller, saw, "out");
+        listen(&mut parts.controller, saw, output!(osc::SAW, "out"));
         parts.controller.commit().unwrap();
         render(&mut parts, 2_000)
     };
@@ -407,23 +669,39 @@ fn a_modulated_octave_rounds_to_whole_octaves() {
 /// sine is above 0, so it changes several times in one block. Voice split's
 /// `out1`, with `first` 2, goes to the left side, and the gate to the right.
 /// Returns one block of each side, and the input of voice 2.
-fn spread_under_a_gate(mode: f32, param: &str, depth: f32) -> (Vec<f32>, Vec<f32>, f32) {
+fn spread_under_a_gate(mode: f32, param: loom_core::ParamKey, depth: f32) -> (Vec<f32>, Vec<f32>, f32) {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let voices = module(c, "test.voices", "voices", 8.0);
-    let spread = module(c, "loom.voice.spread", "mode", mode);
-    c.set_param_named(spread, "amount", 0.1).unwrap();
-    let split = module(c, "loom.voice.split", "first", 2.0);
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let compare = c.add_module("loom.logic.compare").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(voices, "out", spread, "in").unwrap();
-    c.connect_named(spread, "out", split, "in").unwrap();
-    c.connect_named(sine, "out", compare, "a").unwrap();
-    c.add_assignment_named(compare, "gate", spread, param, depth).unwrap();
-    c.connect_named(split, "out1", join, "left").unwrap();
-    c.connect_named(compare, "gate", join, "right").unwrap();
-    listen(c, join, "out");
+    let voices = module(c, &test_modules::VOICES, param!(test_modules::VOICES, "voices"), 8.0);
+    let spread = module(c, &voice::SPREAD, param!(voice::SPREAD, "mode"), mode);
+    c.set(spread, param!(voice::SPREAD, "amount"), 0.1).unwrap();
+    let split = module(c, &voice::SPLIT, param!(voice::SPLIT, "first"), 2.0);
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let compare = c.add_module(&logic::COMPARE).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        spread,
+        input!(voice::SPREAD, "in"),
+    )
+    .unwrap();
+    c.connect_ports(spread, output!(voice::SPREAD, "out"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), compare, input!(logic::COMPARE, "a"))
+        .unwrap();
+    c.assign(compare, output!(logic::COMPARE, "gate"), spread, param, depth)
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(
+        compare,
+        output!(logic::COMPARE, "gate"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    listen(c, join, output!(mix::JOIN, "out"));
     c.commit().unwrap();
     let (mut left, mut right) = (vec![0.0; 512], vec![0.0; 512]);
     for _ in 0..2 {
@@ -445,7 +723,7 @@ fn edges(gate: &[f32]) -> usize {
 /// while it is high, inside the same block.
 #[test]
 fn voice_spread_follows_a_modulated_mode_and_seed() {
-    let (out, gate, input) = spread_under_a_gate(0.0, "mode", 0.5);
+    let (out, gate, input) = spread_under_a_gate(0.0, param!(voice::SPREAD, "mode"), 0.5);
     assert!(edges(&gate) >= 4, "the gate changes inside the block: {}", edges(&gate));
     let even = 0.1 * loom_dsp::blend::spread_offset(1, 8);
     let series = 0.1 * (1.0 / 7.0);
@@ -460,7 +738,7 @@ fn voice_spread_follows_a_modulated_mode_and_seed() {
     }
 
     // The seed spans 1 to 65535, so this depth adds 1 to it.
-    let (out, gate, input) = spread_under_a_gate(2.0, "seed", 1.0 / 65_534.0);
+    let (out, gate, input) = spread_under_a_gate(2.0, param!(voice::SPREAD, "seed"), 1.0 / 65_534.0);
     let offset_where = |high: bool| {
         (0..512)
             .find(|&frame| (gate[frame] > 0.5) == high)
@@ -478,20 +756,33 @@ fn voice_spread_follows_a_modulated_mode_and_seed() {
 /// An Envelope with its gate held high from a source of 1, short stages, a
 /// sustain of 0.2, and `param` moved by an assignment of `depth` from a
 /// source of 1.
-fn modulated_envelope(param: &str, depth: f32, mode: f32) -> EngineParts {
+fn modulated_envelope(param: loom_core::ParamKey, depth: f32, mode: f32) -> EngineParts {
     let mut parts = engine();
     let gate = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let envelope = parts.controller.add_module("loom.mod.envelope").unwrap();
-    for (name, value) in [("attack", 0.001), ("decay", 0.001), ("sustain", 0.2), ("mode", mode)] {
-        parts.controller.set_param_named(envelope, name, value).unwrap();
+    let envelope = parts.controller.add_module(&env::ENVELOPE).unwrap();
+    for (key, value) in [
+        (param!(env::ENVELOPE, "attack"), 0.001),
+        (param!(env::ENVELOPE, "decay"), 0.001),
+        (param!(env::ENVELOPE, "sustain"), 0.2),
+        (param!(env::ENVELOPE, "mode"), mode),
+    ] {
+        parts.controller.set(envelope, key, value).unwrap();
     }
-    parts.controller.connect_named(gate, "out", envelope, "gate").unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", envelope, param, depth)
+        .connect_ports(
+            gate,
+            output!(test_modules::LINEAR, "out"),
+            envelope,
+            input!(env::ENVELOPE, "gate"),
+        )
         .unwrap();
-    listen(&mut parts.controller, envelope, "out");
+    parts
+        .controller
+        .assign(amount, output!(test_modules::LINEAR, "out"), envelope, param, depth)
+        .unwrap();
+    listen(&mut parts.controller, envelope, output!(env::ENVELOPE, "out"));
     parts.controller.commit().unwrap();
     parts
 }
@@ -501,11 +792,11 @@ fn modulated_envelope(param: &str, depth: f32, mode: f32) -> EngineParts {
 /// has fallen to 0.
 #[test]
 fn envelope_follows_a_modulated_mode() {
-    let mut adsr = modulated_envelope("mode", 0.0, 0.0);
+    let mut adsr = modulated_envelope(param!(env::ENVELOPE, "mode"), 0.0, 0.0);
     assert!((render(&mut adsr, 960)[959] - 0.2).abs() < 1e-6);
-    let mut ar = modulated_envelope("mode", 1.0, 0.0);
+    let mut ar = modulated_envelope(param!(env::ENVELOPE, "mode"), 1.0, 0.0);
     assert_eq!(render(&mut ar, 960)[959], 1.0);
-    let mut ad = modulated_envelope("mode", 0.5, 0.0);
+    let mut ad = modulated_envelope(param!(env::ENVELOPE, "mode"), 0.5, 0.0);
     assert_eq!(render(&mut ad, 960)[959], 0.0);
 }
 
@@ -513,7 +804,7 @@ fn envelope_follows_a_modulated_mode() {
 /// reaches 1 again and again.
 #[test]
 fn envelope_follows_a_modulated_loop() {
-    let mut parts = modulated_envelope("loop", 1.0, 1.0);
+    let mut parts = modulated_envelope(param!(env::ENVELOPE, "loop"), 1.0, 1.0);
     let out = render(&mut parts, 960);
     let peaks = out.windows(2).filter(|w| w[0] < 1.0 && w[1] == 1.0).count();
     assert!(peaks >= 5, "{peaks} peaks");
@@ -528,12 +819,18 @@ fn envelope_follows_a_modulated_loop() {
 fn clock_follows_a_modulated_ratio2() {
     let mut parts = engine();
     let amount = source(&mut parts.controller, 1.0);
-    let clock = parts.controller.add_module("loom.clock.clock").unwrap();
+    let clock = parts.controller.add_module(&clock::CLOCK).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", clock, "ratio2", 2.0 / 30.0)
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            clock,
+            param!(clock::CLOCK, "ratio2"),
+            2.0 / 30.0,
+        )
         .unwrap();
-    listen(&mut parts.controller, clock, "gate2");
+    listen(&mut parts.controller, clock, output!(clock::CLOCK, "gate2"));
     parts.controller.commit().unwrap();
     let gate2 = render(&mut parts, 3 * 24_000);
     let rises: Vec<usize> = (1..gate2.len())
@@ -548,25 +845,44 @@ fn clock_follows_a_modulated_ratio2() {
     }
 }
 
+/// The Drive's mode.
+const DRIVE_MODE: loom_core::ParamKey = param!(distort::drive::DRIVE, "mode");
+
+/// The Drive's level match.
+const DRIVE_MATCH: loom_core::ParamKey = param!(distort::drive::DRIVE, "match");
+
 /// Drive on a sine at drive 1, with `set` parameters set and, when given,
 /// one parameter moved by an assignment of a depth from a source of 1.
 /// Returns 0.3 s of its output.
-fn drive_on_a_sine(set: &[(&str, f32)], modulated: Option<(&str, f32)>) -> Vec<f32> {
+fn drive_on_a_sine(set: &[(loom_core::ParamKey, f32)], modulated: Option<(loom_core::ParamKey, f32)>) -> Vec<f32> {
     let mut parts = engine();
-    let sine = parts.controller.add_module("loom.osc.sine").unwrap();
-    let drive = module(&mut parts.controller, "loom.distort.drive", "drive", 1.0);
-    for &(name, value) in set {
-        parts.controller.set_param_named(drive, name, value).unwrap();
+    let sine = parts.controller.add_module(&osc::SINE).unwrap();
+    let drive = module(
+        &mut parts.controller,
+        &distort::drive::DRIVE,
+        param!(distort::drive::DRIVE, "drive"),
+        1.0,
+    );
+    for &(key, value) in set {
+        parts.controller.set(drive, key, value).unwrap();
     }
-    parts.controller.connect_named(sine, "out", drive, "in").unwrap();
-    if let Some((name, depth)) = modulated {
+    parts
+        .controller
+        .connect_ports(
+            sine,
+            output!(osc::SINE, "out"),
+            drive,
+            input!(distort::drive::DRIVE, "in"),
+        )
+        .unwrap();
+    if let Some((key, depth)) = modulated {
         let amount = source(&mut parts.controller, 1.0);
         parts
             .controller
-            .add_assignment_named(amount, "out", drive, name, depth)
+            .assign(amount, output!(test_modules::LINEAR, "out"), drive, key, depth)
             .unwrap();
     }
-    listen(&mut parts.controller, drive, "out");
+    listen(&mut parts.controller, drive, output!(distort::drive::DRIVE, "out"));
     parts.controller.commit().unwrap();
     render(&mut parts, 14_400)
 }
@@ -587,9 +903,9 @@ fn after_the_fade(a: &[f32], b: &[f32]) -> f32 {
 /// gives, and not what Overdrive gives (shapers.md, rule 41).
 #[test]
 fn drive_follows_a_modulated_mode() {
-    let moved = drive_on_a_sine(&[("mode", 3.0)], Some(("mode", 0.4)));
-    let fuzz = drive_on_a_sine(&[("mode", 5.0)], None);
-    let overdrive = drive_on_a_sine(&[("mode", 3.0)], None);
+    let moved = drive_on_a_sine(&[(DRIVE_MODE, 3.0)], Some((DRIVE_MODE, 0.4)));
+    let fuzz = drive_on_a_sine(&[(DRIVE_MODE, 5.0)], None);
+    let overdrive = drive_on_a_sine(&[(DRIVE_MODE, 3.0)], None);
     assert!(
         after_the_fade(&moved, &fuzz) < 1e-5,
         "{}",
@@ -602,9 +918,9 @@ fn drive_follows_a_modulated_mode() {
 /// drive 1 that leaves out the row's gain, so the output is louder.
 #[test]
 fn drive_follows_a_modulated_match() {
-    let moved = drive_on_a_sine(&[("mode", 5.0), ("match", 1.0)], Some(("match", -1.0)));
-    let off = drive_on_a_sine(&[("mode", 5.0), ("match", 0.0)], None);
-    let on = drive_on_a_sine(&[("mode", 5.0), ("match", 1.0)], None);
+    let moved = drive_on_a_sine(&[(DRIVE_MODE, 5.0), (DRIVE_MATCH, 1.0)], Some((DRIVE_MATCH, -1.0)));
+    let off = drive_on_a_sine(&[(DRIVE_MODE, 5.0), (DRIVE_MATCH, 0.0)], None);
+    let on = drive_on_a_sine(&[(DRIVE_MODE, 5.0), (DRIVE_MATCH, 1.0)], None);
     assert!(after_the_fade(&moved, &off) < 1e-5, "{}", after_the_fade(&moved, &off));
     assert!(after_the_fade(&moved, &on) > 0.01);
 }

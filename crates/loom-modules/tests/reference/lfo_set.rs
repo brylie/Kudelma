@@ -1,15 +1,20 @@
 //! Reference renders of the lfo set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
 
 /// Reference render for `loom.mod.lfo`: a free triangle at 40 Hz.
 #[test]
 fn lfo_free() {
     Harness::new(&lfo::LFO)
         .seconds(0.05)
-        .param("rate", 40.0)
-        .param("shape", 1.0)
-        .reference_outputs(&["out", "out90", "phase"])
+        .param(param!(lfo::LFO, "rate"), 40.0)
+        .param(param!(lfo::LFO, "shape"), 1.0)
+        .reference_outputs(&[
+            output!(lfo::LFO, "out"),
+            output!(lfo::LFO, "out90"),
+            output!(lfo::LFO, "phase"),
+        ])
         .check(reference!("lfo_free"));
 }
 
@@ -20,10 +25,14 @@ fn lfo_free() {
 fn lfo_amount_offset() {
     Harness::new(&lfo::LFO)
         .seconds(0.05)
-        .param("rate", 40.0)
-        .param("amount", -0.5)
-        .param("offset", 0.5)
-        .reference_outputs(&["out", "out180", "phase"])
+        .param(param!(lfo::LFO, "rate"), 40.0)
+        .param(param!(lfo::LFO, "amount"), -0.5)
+        .param(param!(lfo::LFO, "offset"), 0.5)
+        .reference_outputs(&[
+            output!(lfo::LFO, "out"),
+            output!(lfo::LFO, "out180"),
+            output!(lfo::LFO, "phase"),
+        ])
         .check(reference!("lfo_amount_offset"));
 }
 
@@ -33,11 +42,11 @@ fn lfo_amount_offset() {
 fn lfo_reset() {
     Harness::new(&lfo::LFO)
         .seconds(0.1)
-        .param("rate", 30.0)
-        .param("shape", 2.0)
+        .param(param!(lfo::LFO, "rate"), 30.0)
+        .param(param!(lfo::LFO, "shape"), 2.0)
         // High from 21 ms to 40 ms and from 60 ms to 80 ms: two rises.
         .input(
-            "reset",
+            input!(lfo::LFO, "reset"),
             Signal::from_fn(|i| {
                 if (1_008..1_920).contains(&i) || (2_880..3_840).contains(&i) {
                     1.0
@@ -54,10 +63,14 @@ fn lfo_reset() {
 fn lfo_synced() {
     Harness::new(&lfo::LFO)
         .seconds(0.05)
-        .input("phase", Signal::phase(50.0))
-        .param("sync", 1.0)
-        .param("cycles", 2.0)
-        .param("shape", 4.0)
-        .reference_outputs(&["out", "out90", "phase"])
+        .input(input!(lfo::LFO, "phase"), Signal::phase(50.0))
+        .param(param!(lfo::LFO, "sync"), 1.0)
+        .param(param!(lfo::LFO, "cycles"), 2.0)
+        .param(param!(lfo::LFO, "shape"), 4.0)
+        .reference_outputs(&[
+            output!(lfo::LFO, "out"),
+            output!(lfo::LFO, "out90"),
+            output!(lfo::LFO, "phase"),
+        ])
         .check(reference!("lfo_synced"));
 }

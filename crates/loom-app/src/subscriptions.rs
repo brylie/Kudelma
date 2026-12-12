@@ -3,8 +3,12 @@
 //! screen the telemetry watches. The watcher threads are in `watching.rs`,
 //! and the timers and frames are deadlines (`timers.rs`).
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::{App, FileAction, Message, lights};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, display};
+use loom_modules::pitch;
 use loom_ui_core::{Event, Key, KeyEvent};
 
 /// A light to watch before its source is known: its key, the module and
@@ -210,9 +214,10 @@ impl App {
         }
         let id = graph.scale_module()?;
         let d = graph.node(id)?.descriptor;
-        let display = d.display_index("active")?;
+        let active = display!(pitch::SCALE, "active");
+        let display = active.is_of(d).then(|| active.index())?;
         let (index, w) =
-            (d.panel.widgets.iter().enumerate()).find(|(_, w)| w.reads_display() && w.bind() == "active")?;
+            (d.panel.widgets.iter().enumerate()).find(|(_, w)| w.reads_display() && w.bind() == active.name())?;
         Some((
             (id.0, index, 0),
             (id, display),

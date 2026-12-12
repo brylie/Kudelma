@@ -1,14 +1,16 @@
 //! Checks over every built-in module's parameter ranges, mappings, and units.
 
 use super::*;
+use crate::{distort, env, filter, io, level, mix, osc};
+use loom_core::{param, param_index};
 
 /// Amplifier gain and Audio In gain are level trims, so a player reads
 /// them in decibels: unity gain is 0 dB and silence is minus infinity
 /// (#646, modulation.md, Parameter mapping).
 #[test]
 fn level_trims_read_in_decibels() {
-    for (descriptor, name) in [(&crate::level::AMP, "gain"), (&crate::io::AUDIO_IN, "gain")] {
-        let param = &descriptor.params[descriptor.param_index(name).unwrap()];
+    for key in [param!(level::AMP, "gain"), param!(io::AUDIO_IN, "gain")] {
+        let (descriptor, name, param) = (key.descriptor(), key.name(), key.spec());
         assert_eq!(param.value_text(1.0), "0.0 dB", "{}.{name}", descriptor.id);
         assert_eq!(param.value_text(0.0), "−∞ dB", "{}.{name}", descriptor.id);
         assert_eq!(param.default_text(), "0.0 dB", "{}.{name}", descriptor.id);
@@ -24,9 +26,8 @@ fn level_trims_read_in_decibels() {
 #[test]
 fn times_that_reach_0_use_the_time_mapping() {
     use loom_core::ParamMapping;
-    for &(id, name) in TIMES_FROM_0 {
-        let descriptor = crate::ALL.iter().find(|d| d.id == id).expect(id);
-        let param = &descriptor.params[descriptor.param_index(name).expect(name)];
+    for &key in TIMES_FROM_0 {
+        let (id, name, param) = (key.descriptor().id, key.name(), key.spec());
         assert_eq!(
             param.options.mapping,
             ParamMapping::Time {
@@ -50,21 +51,27 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
         for param in descriptor.params {
             // The times that reach 0 are on the time mapping, checked by
             // `times_that_reach_0_use_the_time_mapping`.
-            if TIMES_FROM_0.contains(&(descriptor.id, param.name)) {
+            if listed(TIMES_FROM_0, descriptor, param.name) {
                 continue;
             }
             // The Envelope's delay and hold start at 0 (instant): linear with
             // a range switch (envelope.md, Ports and parameters), so the short range
             // gives short times the travel.
-            if [("loom.mod.envelope", "delay"), ("loom.mod.envelope", "hold")].contains(&(descriptor.id, param.name)) {
+            if listed(
+                &[param!(env::ENVELOPE, "delay"), param!(env::ENVELOPE, "hold")],
+                descriptor,
+                param.name,
+            ) {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
             // The two Mixers' levels, Amplifier gain, Audio In gain, the
             // Envelope follower's gain, and every effect's Output read in
             // decibels (modulation.md, Parameter mapping; ADR-0076, rule 2).
-            let trim = TRIMS_IN_DB.contains(&(descriptor.id, param.name)) || param.name == "output";
-            let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
+            let trim = listed(TRIMS_IN_DB, descriptor, param.name) || param.name == "output";
+            let mixer = [&mix::MIXER, &mix::STEREO_MIXER]
+                .iter()
+                .any(|m| std::ptr::eq(*m, *descriptor));
             if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
@@ -73,7 +80,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // so is Brownian's speed: it sets how far the particle moves per
             // second, a rate over three decades like a frequency.
             let multiple = MULTIPLES;
-            let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
+            let expected = if matches!(param.unit, "Hz" | "s") || listed(multiple, descriptor, param.name) {
                 ParamMapping::Logarithmic
             } else {
                 ParamMapping::Linear
@@ -119,10 +126,10 @@ fn logarithmic_parameters_map_to_a_millionth() {
 /// continuous (filters.md, Filter Bank).
 #[test]
 fn octaves_are_whole_numbers() {
-    let distances = [("loom.filter.bank", "spacing")];
+    let distances = [param!(filter::bank::BANK, "spacing")];
     for descriptor in crate::ALL {
         for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
-            if distances.contains(&(descriptor.id, param.name)) {
+            if listed(&distances, descriptor, param.name) {
                 continue;
             }
             assert!(param.options.integer, "{} {}", descriptor.id, param.name);
@@ -134,7 +141,7 @@ fn octaves_are_whole_numbers() {
 /// octave down reads "-1 oct" (module audit A-22).
 #[test]
 fn a_whole_octave_reads_whole() {
-    let octave = &crate::osc::SINE.params[crate::osc::SINE.param_index("octave").unwrap()];
+    let octave = &osc::SINE.params[param_index!(osc::SINE, "octave")];
     assert_eq!(octave.value_text(-1.0), "-1 oct");
     assert_eq!(octave.value_text(0.0), "0 oct");
 }
@@ -146,10 +153,10 @@ fn a_whole_octave_reads_whole() {
 /// 96 kHz (shapers.md, Bit Reducer parameters).
 #[test]
 fn frequencies_stop_at_20_khz() {
-    let exceptions = [("loom.distort.reducer", "rate")];
+    let exceptions = [param!(distort::reducer::REDUCER, "rate")];
     for descriptor in crate::ALL {
         for param in descriptor.params.iter().filter(|p| p.unit == "Hz") {
-            if exceptions.contains(&(descriptor.id, param.name)) {
+            if listed(&exceptions, descriptor, param.name) {
                 continue;
             }
             assert!(param.max <= 20_000.0, "{} {}: {}", descriptor.id, param.name, param.max);
@@ -237,12 +244,12 @@ fn saved_values_follow_their_unit() {
             if p.unit == "%" {
                 problems.push(format!("{}.{}: the unit \"%\"", d.id, p.name));
             }
-            if p.options.percent && (p.min < -1.0 || p.max > 1.0) && !PERCENT_PAST_ONE.contains(&(d.id, p.name)) {
+            if p.options.percent && (p.min < -1.0 || p.max > 1.0) && !listed(PERCENT_PAST_ONE, d, p.name) {
                 problems.push(format!("{}.{}: a percent from {} to {}", d.id, p.name, p.min, p.max));
             }
             if names_a_level(p.label) {
                 let mapped = matches!(p.options.mapping, loom_core::ParamMapping::Decibels { .. });
-                let in_db = p.unit == "dB" && NUMBERS_OF_DB.contains(&(d.id, p.name));
+                let in_db = p.unit == "dB" && listed(NUMBERS_OF_DB, d, p.name);
                 if !(mapped || in_db) {
                     problems.push(format!("{}.{} \"{}\": does not read in dB", d.id, p.name, p.label));
                 }

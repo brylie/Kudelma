@@ -9,7 +9,7 @@ use crate::fade::Fading;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::filter::{one_pole, svf};
 use loom_rt::Smoothed;
@@ -184,9 +184,9 @@ struct AllPassStage {
 }
 
 impl AllPassStage {
-    const ORDER: usize = ALL_PASS_STAGE.param_index("order").unwrap();
-    const FREQUENCY: usize = ALL_PASS_STAGE.param_index("frequency").unwrap();
-    const RESONANCE: usize = ALL_PASS_STAGE.param_index("resonance").unwrap();
+    const ORDER: usize = param_index!(ALL_PASS_STAGE, "order");
+    const FREQUENCY: usize = param_index!(ALL_PASS_STAGE, "frequency");
+    const RESONANCE: usize = param_index!(ALL_PASS_STAGE, "resonance");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = ALL_PASS_STAGE.params;

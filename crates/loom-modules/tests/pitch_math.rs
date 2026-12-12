@@ -4,9 +4,11 @@
 use crate::common::render;
 use loom_core::scale::{Scale, ScaleSet, Tuning};
 use loom_core::{
-    EngineConfig, EngineParts, Lane, ModuleId, Pattern, Registry, ScaleTables, SlotData, Step, TimeSignature,
+    EngineConfig, EngineParts, Lane, ModuleId, Pattern, Registry, ScaleTables, SlotData, Step, TimeSignature, data,
+    data_index, input, output, param,
 };
 use loom_modules::pitch::{MATH, SCALE};
+use loom_modules::{io, phase, pitch};
 use loom_test::{Harness, Render, Signal};
 use std::sync::Arc;
 
@@ -45,7 +47,7 @@ fn lanes(on: &[&[usize]]) -> SlotData {
 
 /// Asserts that every frame of `port` is within a millionth of a cent's
 /// worth of `expected`.
-fn all_near(render: &Render, port: &str, expected: f32) {
+fn all_near(render: &Render, port: loom_core::OutputKey, expected: f32) {
     for (frame, &x) in render.output(port).iter().enumerate() {
         assert!(
             (x - expected).abs() < 1e-7,
@@ -62,10 +64,10 @@ fn two_scale_steps_move_e_to_g_and_keep_a_bend() {
         let render = Harness::new(&MATH)
             .frames(64)
             .scale_tables(tables(&MAJOR))
-            .param("scale_steps", 2.0)
-            .input("pitch", Signal::constant(pitch(cents)))
+            .param(param!(MATH, "scale_steps"), 2.0)
+            .input(input!(MATH, "pitch"), Signal::constant(pitch(cents)))
             .check_block_sizes();
-        all_near(&render, "pitch", pitch(expected));
+        all_near(&render, output!(MATH, "pitch"), pitch(expected));
     }
 }
 
@@ -84,9 +86,9 @@ fn no_moves_leave_the_pitch_unchanged_to_the_bit() {
     let render = Harness::new(&MATH)
         .frames(300)
         .scale_tables(tables(&MAJOR))
-        .input("pitch", Signal::from_fn(wave))
+        .input(input!(MATH, "pitch"), Signal::from_fn(wave))
         .check_block_sizes();
-    for (frame, &x) in render.output("pitch").iter().enumerate() {
+    for (frame, &x) in render.output(output!(MATH, "pitch")).iter().enumerate() {
         assert_eq!(x.to_bits(), wave(frame).to_bits(), "frame {frame}");
     }
 }
@@ -96,10 +98,10 @@ fn no_moves_leave_the_pitch_unchanged_to_the_bit() {
 fn a_ratio_of_three_over_two_adds_a_just_fifth() {
     let render = Harness::new(&MATH)
         .frames(64)
-        .param("ratio_top", 3.0)
-        .param("ratio_bottom", 2.0)
+        .param(param!(MATH, "ratio_top"), 3.0)
+        .param(param!(MATH, "ratio_bottom"), 2.0)
         .check_block_sizes();
-    all_near(&render, "pitch", (1.5f64.log2() / 10.0) as f32);
+    all_near(&render, output!(MATH, "pitch"), (1.5f64.log2() / 10.0) as f32);
 }
 
 /// Criterion 2: `spread` 100 gives `low` and `high` 100 cents apart, centred
@@ -108,12 +110,12 @@ fn a_ratio_of_three_over_two_adds_a_just_fifth() {
 fn spread_sets_low_and_high_apart_around_the_pitch() {
     let render = Harness::new(&MATH)
         .frames(64)
-        .param("spread", 100.0)
-        .input("pitch", Signal::constant(pitch(300.0)))
+        .param(param!(MATH, "spread"), 100.0)
+        .input(input!(MATH, "pitch"), Signal::constant(pitch(300.0)))
         .check_block_sizes();
-    all_near(&render, "pitch", pitch(300.0));
-    all_near(&render, "low", pitch(250.0));
-    all_near(&render, "high", pitch(350.0));
+    all_near(&render, output!(MATH, "pitch"), pitch(300.0));
+    all_near(&render, output!(MATH, "low"), pitch(250.0));
+    all_near(&render, output!(MATH, "high"), pitch(350.0));
 }
 
 /// Octaves and semitones are plain offsets, and `add` is summed in: one
@@ -122,18 +124,18 @@ fn spread_sets_low_and_high_apart_around_the_pitch() {
 fn octave_semitones_and_add_are_offsets() {
     let render = Harness::new(&MATH)
         .frames(64)
-        .param("octave", 1.0)
-        .param("semitones", -12.0)
-        .input("pitch", Signal::constant(pitch(200.0)))
-        .input("add", Signal::constant(pitch(700.0)))
+        .param(param!(MATH, "octave"), 1.0)
+        .param(param!(MATH, "semitones"), -12.0)
+        .input(input!(MATH, "pitch"), Signal::constant(pitch(200.0)))
+        .input(input!(MATH, "add"), Signal::constant(pitch(700.0)))
         .check_block_sizes();
-    all_near(&render, "pitch", pitch(900.0));
+    all_near(&render, output!(MATH, "pitch"), pitch(900.0));
     let up = Harness::new(&MATH)
         .frames(64)
-        .param("octave", -2.0)
-        .param("semitones", 7.0)
+        .param(param!(MATH, "octave"), -2.0)
+        .param(param!(MATH, "semitones"), 7.0)
         .check_block_sizes();
-    all_near(&up, "pitch", pitch(-1_700.0));
+    all_near(&up, output!(MATH, "pitch"), pitch(-1_700.0));
 }
 
 /// Scale steps come first, counted on the input's own note: with 1 scale
@@ -144,11 +146,11 @@ fn scale_steps_count_on_the_input_note() {
     let render = Harness::new(&MATH)
         .frames(64)
         .scale_tables(tables(&MAJOR))
-        .param("scale_steps", 1.0)
-        .param("semitones", 1.0)
-        .input("pitch", Signal::constant(pitch(200.0)))
+        .param(param!(MATH, "scale_steps"), 1.0)
+        .param(param!(MATH, "semitones"), 1.0)
+        .input(input!(MATH, "pitch"), Signal::constant(pitch(200.0)))
         .check_block_sizes();
-    all_near(&render, "pitch", pitch(500.0));
+    all_near(&render, output!(MATH, "pitch"), pitch(500.0));
 }
 
 /// One scale step from F5, as the `f32` pitch a keyboard sends, gives G5.
@@ -160,10 +162,10 @@ fn one_step_from_f5_gives_g5() {
     let render = Harness::new(&MATH)
         .frames(64)
         .scale_tables(tables(&MAJOR))
-        .param("scale_steps", 1.0)
-        .input("pitch", Signal::constant(tuning.pitch_of(5, 1)))
+        .param(param!(MATH, "scale_steps"), 1.0)
+        .input(input!(MATH, "pitch"), Signal::constant(tuning.pitch_of(5, 1)))
         .check_block_sizes();
-    all_near(&render, "pitch", tuning.pitch_of(7, 1));
+    all_near(&render, output!(MATH, "pitch"), tuning.pitch_of(7, 1));
 }
 
 /// With `scale` Own, the slot's scale is used and the patch scale is not:
@@ -173,19 +175,19 @@ fn own_uses_the_slot_and_not_the_patch_scale() {
     let render = Harness::new(&MATH)
         .frames(64)
         .scale_tables(tables(&MAJOR))
-        .param("scale", 1.0)
-        .data("scale", lanes(&[&MINOR]))
-        .param("scale_steps", 2.0)
+        .param(param!(MATH, "scale"), 1.0)
+        .data(data!(MATH, "scale"), lanes(&[&MINOR]))
+        .param(param!(MATH, "scale_steps"), 2.0)
         .check_block_sizes();
-    all_near(&render, "pitch", pitch(300.0));
+    all_near(&render, output!(MATH, "pitch"), pitch(300.0));
     // A slot never set has every class in: 2 steps are 2 semitones.
     let every = Harness::new(&MATH)
         .frames(64)
         .scale_tables(tables(&MAJOR))
-        .param("scale", 1.0)
-        .param("scale_steps", 2.0)
+        .param(param!(MATH, "scale"), 1.0)
+        .param(param!(MATH, "scale_steps"), 2.0)
         .check_block_sizes();
-    all_near(&every, "pitch", pitch(200.0));
+    all_near(&every, output!(MATH, "pitch"), pitch(200.0));
 }
 
 /// A non-finite `pitch` or `add` reads as 0 for that frame (rule 6).
@@ -193,11 +195,11 @@ fn own_uses_the_slot_and_not_the_patch_scale() {
 fn a_non_finite_input_reads_as_zero() {
     let render = Harness::new(&MATH)
         .frames(64)
-        .param("semitones", 1.0)
-        .input("pitch", Signal::constant(f32::NAN))
-        .input("add", Signal::constant(f32::INFINITY))
+        .param(param!(MATH, "semitones"), 1.0)
+        .input(input!(MATH, "pitch"), Signal::constant(f32::NAN))
+        .input(input!(MATH, "add"), Signal::constant(f32::INFINITY))
         .check_block_sizes();
-    all_near(&render, "pitch", pitch(100.0));
+    all_near(&render, output!(MATH, "pitch"), pitch(100.0));
 }
 
 /// An engine at 1 kHz with output safety off, running one beat to the bar
@@ -223,15 +225,25 @@ const SETTLED: usize = 20;
 /// A patch whose key switches between C major and C minor on each bar, with
 /// `module` added before or after the Scale and Tuning module. Gives the
 /// module, so the caller can set it up, and the Scale module.
-fn key_changes(parts: &mut EngineParts, kind: &str, module_first: bool) -> (ModuleId, ModuleId) {
+fn key_changes(
+    parts: &mut EngineParts,
+    kind: &'static loom_core::ModuleDescriptor,
+    module_first: bool,
+) -> (ModuleId, ModuleId) {
     let c = &mut parts.controller;
     let early = module_first.then(|| c.add_module(kind).unwrap());
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    c.set_param_named(scale, "scales", 2.0).unwrap();
-    c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
+    c.set_data(scale, data_index!(SCALE, "scales"), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
-    c.connect_named(bar, "trigger", scale, "clock").unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
     let module = early.unwrap_or_else(|| c.add_module(kind).unwrap());
     (module, scale)
 }
@@ -240,14 +252,16 @@ fn key_changes(parts: &mut EngineParts, kind: &str, module_first: bool) -> (Modu
 /// bar, and the Scale module's `scale` output beside it.
 fn moved_by_key(block: usize, math_first: bool, from_scale: bool) -> Vec<f32> {
     let mut parts = engine();
-    let (math, scale) = key_changes(&mut parts, "loom.pitch.math", math_first);
+    let (math, scale) = key_changes(&mut parts, &pitch::MATH, math_first);
     let c = &mut parts.controller;
-    c.set_param_named(math, "scale_steps", 2.0).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set(math, param!(pitch::MATH, "scale_steps"), 2.0).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     if from_scale {
-        c.connect_named(scale, "scale", out, "in").unwrap();
+        c.connect_ports(scale, output!(pitch::SCALE, "scale"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     } else {
-        c.connect_named(math, "pitch", out, "in").unwrap();
+        c.connect_ports(math, output!(pitch::MATH, "pitch"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     }
     c.commit().unwrap();
     render(&mut parts, 1_200, block, &[]).0
@@ -291,10 +305,13 @@ fn every_root_of_the_patch_scale_moves_alike() {
                 tuning: Tuning::EQUAL_12,
                 scales: ScaleSet::new(&[Scale::from_classes(root, &MAJOR)]).unwrap(),
             })
-            .param("scale_steps", -3.0)
-            .input("pitch", Signal::from_fn(|f| (f as f32 * 0.021).sin() * 0.2))
+            .param(param!(MATH, "scale_steps"), -3.0)
+            .input(
+                input!(MATH, "pitch"),
+                Signal::from_fn(|f| (f as f32 * 0.021).sin() * 0.2),
+            )
             .check_block_sizes()
-            .output("pitch")
+            .output(output!(MATH, "pitch"))
             .to_vec()
     };
     let on_c = moved(0);

@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::{display, env};
 
 /// The window at its default size, run and drawn as `--screenshot-window`
 /// draws it (`window_pixels`). `None` on a machine without a GPU adapter.
@@ -124,8 +125,8 @@ fn a_window_drag_draws_over_the_inspector() {
 #[test]
 fn pointer_and_center_find_lights_and_meters() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap().0;
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap().0;
+    let meter = app.session.controller.add_module(&display::METER).unwrap().0;
     app.commit();
     let named = |s: String| s.parse::<Named>().unwrap();
     let bounds = |module: u32, widget: usize| app.session.scene.module(module).unwrap().widget_bounds(widget).unwrap();

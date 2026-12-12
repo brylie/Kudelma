@@ -2,7 +2,8 @@ use super::super::tests::{load, registry, through_the_graph};
 use super::super::{MAX_ALL_RAW_DATA, MAX_RAW_DATA};
 use super::*;
 use crate::{Held, LoadWarning, PartKey, Patch, PatchData, PatchModule, Slot, SubPatch};
-use loom_core::{Curve, CurvePoint, ModuleId, Note, Notes, Pattern, Step};
+use loom_core::{Curve, CurvePoint, ModuleId, Note, Notes, Pattern, Step, data, data_index};
+use loom_modules::{pitch, test_modules};
 use std::collections::BTreeMap;
 
 /// A patch with one `test.sequence` whose `data` map is `entries`.
@@ -49,7 +50,7 @@ fn lost(slot: &str, cut: &str) -> String {
 fn pattern(entries: &str) -> Pattern {
     let (parts, _) = load(&sequence(entries));
     let node = parts.controller.graph().node(ModuleId(4)).unwrap();
-    let index = node.descriptor.data_index("pattern").unwrap();
+    let index = data!(test_modules::SEQUENCE, "pattern").index();
     match node.data(index).unwrap() {
         SlotData::Pattern(pattern) => Pattern::clone(pattern),
         SlotData::Empty => Pattern::empty(),
@@ -531,7 +532,7 @@ fn held_parts_and_sub_patches_are_cut_too() {
         role: "loom.role.source@1".into(),
         part: None,
         held: BTreeMap::from([(
-            PartKey::Module("test.sequence@1".into()),
+            PartKey::Module(test_modules::SEQUENCE.kind()),
             Held {
                 data: data(),
                 ..Held::default()
@@ -577,8 +578,8 @@ fn one_value_is_shared() {
     let curve = Arc::new(curve);
     let mut patch = sequence("");
     let value = SlotData::Curve(Arc::clone(&curve));
-    let index = loom_modules::test_modules::SEQUENCE.data_index("curve").unwrap();
-    let spec = &loom_modules::test_modules::SEQUENCE.data[index];
+    let index = data_index!(test_modules::SEQUENCE, "curve");
+    let spec = &test_modules::SEQUENCE.data[index];
     let entry = PatchData::from_slot(&value, spec).unwrap();
     patch.modules[0].data.insert("curve".into(), entry);
     let (parts, _) = load(&through_the_graph(&patch));
@@ -667,7 +668,7 @@ fn a_patch_past_the_room_for_values_opens_whole() {
     let (parts, _) = load(&patch);
     let (other, _) = load(&whole);
     let data = |parts: &loom_core::EngineParts| {
-        let index = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
+        let index = data_index!(test_modules::SEQUENCE, "pattern");
         parts.controller.graph().node(ModuleId(4)).unwrap().data(index).cloned()
     };
     assert_eq!(data(&parts), data(&other));
@@ -696,7 +697,7 @@ fn scale_messages(entries: &str) -> Vec<String> {
 fn imported_of(entries: &str) -> Option<Arc<loom_core::ImportedTuning>> {
     let (parts, _) = load(&scale_and_tuning(entries));
     let node = parts.controller.graph().node(ModuleId(3)).unwrap();
-    let index = node.descriptor.data_index("tuning").unwrap();
+    let index = data!(pitch::SCALE, "tuning").index();
     node.data(index).unwrap().tuning().cloned()
 }
 

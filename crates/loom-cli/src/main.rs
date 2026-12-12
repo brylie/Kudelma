@@ -14,10 +14,13 @@ mod render;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
-use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
+use loom_core::{
+    Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry, input, output, param,
+};
 use loom_host_desktop::opening::ReadPatch;
 use loom_host_desktop::patch_file::FolderLibrary;
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
+use loom_modules::{io, level, osc};
 use loom_patch::{Library, Patch, PreparedPatch};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -776,12 +779,12 @@ impl Stressor {
     fn edit(&mut self, c: &mut Controller) -> Result<()> {
         let choice = self.random() % 3;
         if choice == 0 || self.chains.is_empty() {
-            let noise = c.add_module("loom.osc.noise")?;
-            let gain = c.add_module("loom.level.amplifier")?;
-            let out = c.add_module("loom.io.audio-out")?;
-            c.set_param_named(gain, "gain", 0.0)?;
-            c.connect_named(noise, "out", gain, "in")?;
-            c.connect_named(gain, "out", out, "in")?;
+            let noise = c.add_module(&osc::NOISE)?;
+            let gain = c.add_module(&level::AMP)?;
+            let out = c.add_module(&io::AUDIO_OUT)?;
+            c.set(gain, param!(level::AMP, "gain"), 0.0)?;
+            c.connect_ports(noise, output!(osc::NOISE, "out"), gain, input!(level::AMP, "in"))?;
+            c.connect_ports(gain, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))?;
             self.chains.push([noise, gain, out]);
         } else if choice == 1 || self.chains.len() > 32 {
             let index = self.random() as usize % self.chains.len();
@@ -791,9 +794,9 @@ impl Stressor {
         } else {
             let index = self.random() as usize % self.chains.len();
             let [noise, gain, _] = self.chains[index];
-            let input = c.input_ref(gain, "in")?;
+            let input = c.input(gain, input!(level::AMP, "in"))?;
             if c.disconnect(input)?.is_none() {
-                c.connect_named(noise, "out", gain, "in")?;
+                c.connect_ports(noise, output!(osc::NOISE, "out"), gain, input!(level::AMP, "in"))?;
             }
         }
         c.commit()?;

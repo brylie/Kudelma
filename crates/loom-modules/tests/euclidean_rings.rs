@@ -8,6 +8,7 @@ use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_modules::{gate, io};
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 /// One bar and a half at 120 BPM in 4/4, so every hit of the bar plays and
@@ -36,7 +37,7 @@ fn patch_with(from: (u32, &str), extra: Option<PatchModule>, phase: Phase) -> Pa
         .modules
         .retain(|m| m.id == TRANSPORT || (extra.is_none() && m.id == RINGS));
     patch.modules.extend(extra);
-    patch.modules.push(PatchModule::new(OUT, "loom.io.audio-out@1"));
+    patch.modules.push(PatchModule::new(OUT, io::AUDIO_OUT.kind()));
     patch.cables = vec![PatchCable {
         from: (from.0, from.1.to_string()),
         to: (OUT, "in".to_string()),
@@ -73,7 +74,7 @@ fn lone_ring(ring: usize) -> PatchModule {
         .iter()
         .find(|m| m.label.as_deref() == Some(label.as_str()))
         .expect("the ring");
-    let mut module = PatchModule::new(RINGS, "loom.gate.euclidean@1");
+    let mut module = PatchModule::new(RINGS, gate::EUCLID.kind());
     module.params = inner.params.clone();
     module
 }

@@ -11,7 +11,7 @@ use loom_core::signal::EdgeDetector;
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FillsRole,
     Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, roles,
+    ProcessContext, SignalType, Widget, data_index, input_index, param_index, roles,
 };
 use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
 use loom_rt::{Smoothed, Smoothed64};
@@ -284,14 +284,14 @@ struct Reader {
 }
 
 impl Reader {
-    const PHASE_IN: usize = READER.input_index("phase").unwrap();
-    const START: usize = READER.param_index("start").unwrap();
-    const END: usize = READER.param_index("end").unwrap();
-    const CROSSFADE: usize = READER.param_index("crossfade").unwrap();
-    const TUNE: usize = READER.param_index("tune").unwrap();
-    const OCTAVE: usize = READER.param_index("octave").unwrap();
-    const LEVEL: usize = READER.param_index("level").unwrap();
-    const AUDIO: usize = READER.data_index("audio").unwrap();
+    const PHASE_IN: usize = input_index!(READER, "phase");
+    const START: usize = param_index!(READER, "start");
+    const END: usize = param_index!(READER, "end");
+    const CROSSFADE: usize = param_index!(READER, "crossfade");
+    const TUNE: usize = param_index!(READER, "tune");
+    const OCTAVE: usize = param_index!(READER, "octave");
+    const LEVEL: usize = param_index!(READER, "level");
+    const AUDIO: usize = data_index!(READER, "audio");
 
     /// A reader at its defaults, with no audio seen.
     fn new(sample_rate: f32) -> Self {

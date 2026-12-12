@@ -1,6 +1,7 @@
 //! Reference renders of the rand set's modules.
 
 use super::*;
+use loom_core::{input, param};
 
 /// Reference render for `loom.gate.chance`: one clock into lane 1 drives all
 /// four lanes, each with its own chance. Every lane fires on the same frames
@@ -10,12 +11,12 @@ fn chance() {
     Harness::new(&rand::CHANCE)
         .seconds(0.1)
         .input(
-            "trigger1",
+            input!(rand::CHANCE, "trigger1"),
             Signal::from_fn(|frame| if frame % 120 < 40 { 1.0 } else { 0.0 }),
         )
-        .param("chance2", 0.25)
-        .param("chance3", 0.75)
-        .param("chance4", 1.0)
+        .param(param!(rand::CHANCE, "chance2"), 0.25)
+        .param(param!(rand::CHANCE, "chance3"), 0.75)
+        .param(param!(rand::CHANCE, "chance4"), 1.0)
         .check(reference!("chance"));
 }
 
@@ -25,11 +26,11 @@ fn random_step() {
     Harness::new(&rand::RANDOM)
         .seconds(0.1)
         .input(
-            "trigger",
+            input!(rand::RANDOM, "trigger"),
             Signal::from_fn(|frame| if frame % 200 == 0 { 1.0 } else { 0.0 }),
         )
-        .param("low", -0.5)
-        .param("high", 0.5)
+        .param(param!(rand::RANDOM, "low"), -0.5)
+        .param(param!(rand::RANDOM, "high"), 0.5)
         .check(reference!("random_step"));
 }
 
@@ -40,14 +41,17 @@ fn random_walk() {
     Harness::new(&rand::RANDOM)
         .seconds(0.1)
         .input(
-            "trigger",
+            input!(rand::RANDOM, "trigger"),
             Signal::from_fn(|frame| if frame % 100 == 0 { 1.0 } else { 0.0 }),
         )
-        .input("reset", Signal::from_fn(|frame| if frame == 2400 { 1.0 } else { 0.0 }))
-        .param("mode", 1.0)
-        .param("distribution", 1.0)
-        .param("walk_size", 0.3)
-        .param("glide", 0.001)
+        .input(
+            input!(rand::RANDOM, "reset"),
+            Signal::from_fn(|frame| if frame == 2400 { 1.0 } else { 0.0 }),
+        )
+        .param(param!(rand::RANDOM, "mode"), 1.0)
+        .param(param!(rand::RANDOM, "distribution"), 1.0)
+        .param(param!(rand::RANDOM, "walk_size"), 0.3)
+        .param(param!(rand::RANDOM, "glide"), 0.001)
         .check(reference!("random_walk"));
 }
 
@@ -56,9 +60,9 @@ fn random_walk() {
 fn sample_hold() {
     Harness::new(&rand::SAMPLE_HOLD)
         .seconds(0.02)
-        .input("in", ramp())
+        .input(input!(rand::SAMPLE_HOLD, "in"), ramp())
         .input(
-            "trigger",
+            input!(rand::SAMPLE_HOLD, "trigger"),
             Signal::from_fn(|frame| if frame % 200 == 0 { 1.0 } else { 0.0 }),
         )
         .check(reference!("sample_hold"));
@@ -71,9 +75,12 @@ fn sample_hold() {
 fn fractal_noise() {
     Harness::new(&rand::FRACTAL_NOISE)
         .seconds(0.1)
-        .input("reset", Signal::from_fn(|frame| trigger(frame == 2_400)))
-        .param("rate", 20.0)
-        .param("layers", 5.0)
+        .input(
+            input!(rand::FRACTAL_NOISE, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 2_400)),
+        )
+        .param(param!(rand::FRACTAL_NOISE, "rate"), 20.0)
+        .param(param!(rand::FRACTAL_NOISE, "layers"), 5.0)
         .tolerance(0.0)
         .check(reference!("fractal_noise"));
 }

@@ -23,6 +23,7 @@
 
 use crate::ui_test::{A11yNode, Ui};
 use crate::{FileAction, Message};
+use loom_modules::osc;
 use loom_ui_core::{Key, Modifiers, Point, UiId};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -404,7 +405,7 @@ const VIEWS: &[View] = &[
     ("15-question", || {
         let mut ui = Ui::open("subtractive.ron");
         ui.app_mut().edit(|app| {
-            app.session.controller.add_module("loom.osc.sine").unwrap();
+            app.session.controller.add_module(&osc::SINE).unwrap();
             app.commit();
         });
         ui.send(Message::File(FileAction::Close));

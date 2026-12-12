@@ -2,6 +2,9 @@
 //! descriptor, and its points and line from the node's curve, read with
 //! [`Curve::value_at`] so the canvas draws the bend the module plays.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use loom_canvas::{CurveData, CurveView};
 use loom_core::{Curve, CurveWidget, Node, SlotData, Widget, WidgetKind};
 use std::sync::Arc;

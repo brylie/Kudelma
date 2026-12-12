@@ -4,7 +4,7 @@ use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, hold_finite};
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::random::Rng;
 
@@ -195,11 +195,11 @@ struct Selector {
 }
 
 impl Selector {
-    const MODE: usize = SELECTOR.param_index("mode").unwrap();
-    const COUNT: usize = SELECTOR.param_index("count").unwrap();
-    const FADE: usize = SELECTOR.param_index("fade").unwrap();
-    const REPEATS: usize = SELECTOR.param_index("repeats").unwrap();
-    const SEED: usize = SELECTOR.param_index("seed").unwrap();
+    const MODE: usize = param_index!(SELECTOR, "mode");
+    const COUNT: usize = param_index!(SELECTOR, "count");
+    const FADE: usize = param_index!(SELECTOR, "fade");
+    const REPEATS: usize = param_index!(SELECTOR, "repeats");
+    const SEED: usize = param_index!(SELECTOR, "seed");
 
     /// A module with every parameter at its default, on input 1.
     fn new(config: &ModuleConfig) -> Self {

@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{EngineConfig, EngineParts, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, OutputSafety, create_engine, input, output, param};
+use loom_modules::{io, math, midi};
 
 /// Two inputs with the same name are told apart by order.
 #[test]
@@ -67,9 +68,11 @@ fn a_full_midi_queue_still_releases_the_right_key() {
     let pad = loom_core::MidiInputId(2);
     controller.open_midi_input(keys).unwrap();
     controller.open_midi_input(pad).unwrap();
-    let source = controller.add_module("loom.io.midi-note").unwrap();
-    let out = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(source, "gate", out, "in").unwrap();
+    let source = controller.add_module(&midi::NOTE_IN).unwrap();
+    let out = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(source, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     controller.commit().unwrap();
     let midi = share_midi(midi);
     let mut keyboard = MidiInputState::for_input(midi.clone(), keys);
@@ -223,10 +226,16 @@ fn held_offset_at(rate: u32) -> EngineParts {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", 0.5).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(constant, "out", out, "in").unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     parts
 }
@@ -395,10 +404,16 @@ fn a_stepped_stop_with_large_blocks_plays_the_whole_fade_out() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", 0.5).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(constant, "out", out, "in").unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let audio = AudioOutput::stepped(44_100, 4096, &tape).start(parts.engine).unwrap();
     tape.step(4096);
@@ -459,9 +474,10 @@ fn closing_an_input_releases_its_held_notes() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(note, "gate", out, "in").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut state = MidiInputState::new(share_midi(parts.midi));
     let gate = |engine: &mut Engine| {
@@ -626,9 +642,10 @@ fn mpe_pitch_engine() -> (EngineParts, loom_core::ModuleId) {
     );
     let c = &mut parts.controller;
     c.open_midi_input(loom_core::MidiInputId(1)).unwrap();
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(note, "pitch", out, "in").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "pitch"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     (parts, out)
 }
@@ -669,8 +686,10 @@ fn mpe_zone_survives_engine_replacement_and_new_modules() {
     play();
     let expected = 24.0 * loom_core::signal::pitch::PER_SEMITONE;
     assert_eq!(mpe_pitch(&mut next.engine), expected);
-    let later = next.controller.add_module("loom.io.midi-note").unwrap();
-    next.controller.connect_named(later, "pitch", out, "in").unwrap();
+    let later = next.controller.add_module(&midi::NOTE_IN).unwrap();
+    next.controller
+        .connect_ports(later, output!(midi::NOTE_IN, "pitch"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     next.controller.commit().unwrap();
     play();
     assert_eq!(
@@ -732,10 +751,14 @@ fn mpe_snapshot_survives_tracking_after_the_first_audio_callback() {
                 ..EngineConfig::default()
             },
         );
-        let note = next.controller.add_module("loom.io.midi-note").unwrap();
-        next.controller.set_param_named(note, "channel", listen).unwrap();
-        let out = next.controller.add_module("loom.io.audio-out").unwrap();
-        next.controller.connect_named(note, "pitch", out, "in").unwrap();
+        let note = next.controller.add_module(&midi::NOTE_IN).unwrap();
+        next.controller
+            .set(note, param!(midi::NOTE_IN, "channel"), listen)
+            .unwrap();
+        let out = next.controller.add_module(&io::AUDIO_OUT).unwrap();
+        next.controller
+            .connect_ports(note, output!(midi::NOTE_IN, "pitch"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         next.controller.commit().unwrap();
         midi.lock().unwrap().replace(next.midi);
         // PatchSession::start can start audio before settle_session re-tracks ports.

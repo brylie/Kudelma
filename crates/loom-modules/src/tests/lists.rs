@@ -3,6 +3,8 @@
 //! its own set's file, and its set to a list's parts here if the set has none
 //! yet (CONTRIBUTING.md, Lists Git can merge).
 
+use super::AnyKey;
+use loom_core::ParamKey;
 use loom_test::lists::{count, join};
 
 mod clock;
@@ -34,10 +36,10 @@ mod ui;
 mod voice;
 
 /// The entries of [`INSPECTOR_ONLY`]'s sets.
-pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &join::<_, { count(INSPECTOR_ONLY_PARTS) }>(INSPECTOR_ONLY_PARTS);
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY_PARTS) }>(INSPECTOR_ONLY_PARTS);
 
 /// The sets' parts of [`INSPECTOR_ONLY`], one line each.
-const INSPECTOR_ONLY_PARTS: &[&[(&str, &str)]] = &[
+const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     display::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
@@ -55,10 +57,10 @@ const INSPECTOR_ONLY_PARTS: &[&[(&str, &str)]] = &[
 ];
 
 /// The entries of [`NON_KNOB`]'s sets.
-pub(super) const NON_KNOB: &[(&str, &str)] = &join::<_, { count(NON_KNOB_PARTS) }>(NON_KNOB_PARTS);
+pub(super) const NON_KNOB: &[ParamKey] = &join::<_, { count(NON_KNOB_PARTS) }>(NON_KNOB_PARTS);
 
 /// The sets' parts of [`NON_KNOB`], one line each.
-const NON_KNOB_PARTS: &[&[(&str, &str)]] = &[
+const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     clock::NON_KNOB,
     display::NON_KNOB,
@@ -89,10 +91,10 @@ const NON_KNOB_PARTS: &[&[(&str, &str)]] = &[
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-pub(super) const TIMES_FROM_0: &[(&str, &str)] = &join::<_, { count(TIMES_FROM_0_PARTS) }>(TIMES_FROM_0_PARTS);
+pub(super) const TIMES_FROM_0: &[ParamKey] = &join::<_, { count(TIMES_FROM_0_PARTS) }>(TIMES_FROM_0_PARTS);
 
 /// The sets' parts of [`TIMES_FROM_0`], one line each.
-const TIMES_FROM_0_PARTS: &[&[(&str, &str)]] = &[
+const TIMES_FROM_0_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     clock::TIMES_FROM_0,
     fx::TIMES_FROM_0,
@@ -105,10 +107,10 @@ const TIMES_FROM_0_PARTS: &[&[(&str, &str)]] = &[
 ];
 
 /// The entries of [`TRIMS_IN_DB`]'s sets.
-pub(super) const TRIMS_IN_DB: &[(&str, &str)] = &join::<_, { count(TRIMS_IN_DB_PARTS) }>(TRIMS_IN_DB_PARTS);
+pub(super) const TRIMS_IN_DB: &[ParamKey] = &join::<_, { count(TRIMS_IN_DB_PARTS) }>(TRIMS_IN_DB_PARTS);
 
 /// The sets' parts of [`TRIMS_IN_DB`], one line each.
-const TRIMS_IN_DB_PARTS: &[&[(&str, &str)]] = &[
+const TRIMS_IN_DB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     env::TRIMS_IN_DB,
     io::TRIMS_IN_DB,
@@ -117,10 +119,10 @@ const TRIMS_IN_DB_PARTS: &[&[(&str, &str)]] = &[
 ];
 
 /// The entries of [`MULTIPLES`]'s sets.
-pub(super) const MULTIPLES: &[(&str, &str)] = &join::<_, { count(MULTIPLES_PARTS) }>(MULTIPLES_PARTS);
+pub(super) const MULTIPLES: &[ParamKey] = &join::<_, { count(MULTIPLES_PARTS) }>(MULTIPLES_PARTS);
 
 /// The sets' parts of [`MULTIPLES`], one line each.
-const MULTIPLES_PARTS: &[&[(&str, &str)]] = &[
+const MULTIPLES_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     dynamics::MULTIPLES,
     eq::MULTIPLES,
@@ -129,10 +131,10 @@ const MULTIPLES_PARTS: &[&[(&str, &str)]] = &[
 ];
 
 /// The entries of [`SWITCHES`]'s sets.
-pub(super) const SWITCHES: &[(&str, &str)] = &join::<_, { count(SWITCHES_PARTS) }>(SWITCHES_PARTS);
+pub(super) const SWITCHES: &[ParamKey] = &join::<_, { count(SWITCHES_PARTS) }>(SWITCHES_PARTS);
 
 /// The sets' parts of [`SWITCHES`], one line each.
-const SWITCHES_PARTS: &[&[(&str, &str)]] = &[
+const SWITCHES_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     display::SWITCHES,
     io::SWITCHES,
@@ -145,11 +147,11 @@ const SWITCHES_PARTS: &[&[(&str, &str)]] = &[
 
 /// Keys that use other words than their labels, each for a reason
 /// (port-and-parameter-text.md, Keys).
-pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] =
+pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] =
     &join::<_, { count(KEYS_NOT_FROM_LABELS_PARTS) }>(KEYS_NOT_FROM_LABELS_PARTS);
 
 /// The sets' parts of [`KEYS_NOT_FROM_LABELS`], one line each.
-const KEYS_NOT_FROM_LABELS_PARTS: &[&[(&str, &str)]] = &[
+const KEYS_NOT_FROM_LABELS_PARTS: &[&[AnyKey]] = &[
     // keep-sorted start
     clock::KEYS_NOT_FROM_LABELS,
     display::KEYS_NOT_FROM_LABELS,
@@ -164,10 +166,10 @@ const KEYS_NOT_FROM_LABELS_PARTS: &[&[(&str, &str)]] = &[
 /// The parameters labelled Gain or Level that are saved as a number of dB,
 /// because the value is itself a boost or a level of a made signal
 /// (ADR-0076, rule 2).
-pub(super) const NUMBERS_OF_DB: &[(&str, &str)] = &join::<_, { count(NUMBERS_OF_DB_PARTS) }>(NUMBERS_OF_DB_PARTS);
+pub(super) const NUMBERS_OF_DB: &[ParamKey] = &join::<_, { count(NUMBERS_OF_DB_PARTS) }>(NUMBERS_OF_DB_PARTS);
 
 /// The sets' parts of [`NUMBERS_OF_DB`], one line each.
-const NUMBERS_OF_DB_PARTS: &[&[(&str, &str)]] = &[
+const NUMBERS_OF_DB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     eq::NUMBERS_OF_DB,
     level::NUMBERS_OF_DB,

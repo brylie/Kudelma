@@ -312,10 +312,10 @@ fn bounds_before_637(tile: &ModuleView, index: usize) -> Option<loom_ui_core::Re
 /// A scene with one tile of each kind in `kinds`, every one resized to
 /// `size` grid units, or its minimum if that is larger. Returns the scene
 /// and the module IDs, in order.
-fn resized_tiles(kinds: &[&str], size: (u8, u8)) -> (Scene, Vec<u32>) {
+fn resized_tiles(kinds: &[&'static loom_core::ModuleDescriptor], size: (u8, u8)) -> (Scene, Vec<u32>) {
     let mut parts = loom_core::create_engine(crate::registry(true), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let ids: Vec<u32> = kinds.iter().map(|kind| c.add_module(kind).unwrap().0).collect();
+    let ids: Vec<u32> = kinds.iter().map(|&kind| c.add_module(kind).unwrap().0).collect();
     c.commit().unwrap();
     let sizes = ids.iter().map(|&id| (id, size)).collect();
     (build_flat(c, &BTreeMap::new(), &sizes), ids)

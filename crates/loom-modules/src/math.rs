@@ -7,7 +7,7 @@ use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget,
+    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget, param_index,
 };
 
 /// The grid columns a number line face takes: the tile's own minimum, so
@@ -505,7 +505,7 @@ struct Constant {
 }
 
 impl Constant {
-    const VALUE: usize = CONSTANT.param_index("value").unwrap();
+    const VALUE: usize = param_index!(CONSTANT, "value");
 }
 
 impl Module for Constant {
@@ -663,7 +663,7 @@ struct Convert {
 }
 
 impl Convert {
-    const MODE: usize = CONVERT.param_index("mode").unwrap();
+    const MODE: usize = param_index!(CONVERT, "mode");
 
     /// Converts one value in the current mode.
     fn convert(&self, x: f32) -> f32 {
@@ -753,7 +753,7 @@ struct PitchConstant {
 }
 
 impl PitchConstant {
-    const SEMITONES: usize = PITCH_CONSTANT.param_index("semitones").unwrap();
+    const SEMITONES: usize = param_index!(PITCH_CONSTANT, "semitones");
 }
 
 impl Module for PitchConstant {

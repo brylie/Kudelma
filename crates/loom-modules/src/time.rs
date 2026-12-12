@@ -11,6 +11,7 @@
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::blend::{Law, MemberFade};
@@ -328,8 +329,8 @@ struct Delay {
 }
 
 impl Delay {
-    const TIME: usize = DELAY.param_index("time").unwrap();
-    const QUALITY: usize = DELAY.param_index("quality").unwrap();
+    const TIME: usize = param_index!(DELAY, "time");
+    const QUALITY: usize = param_index!(DELAY, "quality");
 
     /// Creates a `Delay` with its buffer sized for `DELAY.params[Self::TIME].max`.
     fn new(config: &ModuleConfig) -> Self {
@@ -429,9 +430,9 @@ struct Allpass {
 }
 
 impl Allpass {
-    const TIME: usize = ALLPASS.param_index("time").unwrap();
-    const GAIN: usize = ALLPASS.param_index("feedback").unwrap();
-    const QUALITY: usize = ALLPASS.param_index("quality").unwrap();
+    const TIME: usize = param_index!(ALLPASS, "time");
+    const GAIN: usize = param_index!(ALLPASS, "feedback");
+    const QUALITY: usize = param_index!(ALLPASS, "quality");
 
     /// Creates an `Allpass` with its buffer sized for `ALLPASS.params[Self::TIME].max`.
     fn new(config: &ModuleConfig) -> Self {

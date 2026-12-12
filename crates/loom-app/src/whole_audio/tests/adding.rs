@@ -4,6 +4,7 @@
 use super::*;
 use crate::inspector::Inspector;
 use loom_host_desktop::audio_file::Limit;
+use loom_modules::osc;
 
 /// Sets the limit of files to what the patch holds now, so no more files fit.
 fn no_room_for_files(app: &mut App) {
@@ -45,7 +46,7 @@ fn a_library_part_past_a_limit_is_not_put_in() {
     app.session.audio.store.limits = Default::default();
     swap(&mut app, part("Part"));
     assert_eq!(app.current_patch().subpatches.len(), 2, "{}", app.alerts.status());
-    swap(&mut app, SwapTarget::Module("loom.osc.sine@1".to_string()));
+    swap(&mut app, SwapTarget::Module(osc::SINE.kind()));
     no_room_for_files(&mut app);
     app.session.selection = [9].into();
     let Inspector::Slot(rows) = app.inspector_model() else {
