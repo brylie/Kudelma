@@ -3,7 +3,7 @@
 How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, and how a phase modulation input moves the phase they read.
 
 - **Kind:** living specification.
-- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06.
+- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06. [Hard sync](#hard-sync) and [the sub output](#the-sub-output) ([#547](https://github.com/brylie/LoomDSP/issues/547)) Proposed (draft for Brylie), 2026-12-12.
 - **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) (phase modulation in cycles, added after the phase is chosen) supersedes one sentence of it. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
@@ -85,6 +85,30 @@ Phase modulation moves where the wave is read without changing how fast the phas
 16. **Unplugged, `phase_mod` reads 0, and for a finite phase the wave is the same, bit for bit, as without the input.** It is an ordinary modulation input with a default value (ADR-0043). So plugging or pulling a `phase_mod` cable ramps over 5 ms, and the read position does not jump ([live patching](live-patching.md), rule 9). A `phase_mod` cable that carries a wrapping phase can click once during that ramp, because a part of a wrap is not a whole cycle. When every `phase_mod` value of a block is 0, the oscillator skips the sum, which gives the same bits. The skip looks at the values only, never at whether a cable is in, so the ramp after a pull still plays. *Why:* existing patches sound the same, a replug does not jump, and an unplugged `phase_mod` costs almost nothing.
 17. **The Sound source role has an optional `phase_mod` input.** *Why:* a slot that swaps a Saw for a Sine keeps the cable into `phase_mod`, as rule 9 keeps `pitch`. Noise fills the role with no `phase_mod`.
 
+## Hard sync
+
+**Status:** Proposed (draft for Brylie), 2026-12-12 ([#547](https://github.com/brylie/LoomDSP/issues/547)). The algorithm in `loom-dsp` is Agreed ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)); the input on the modules waits for Brylie's answers on the edge (rule 21) and on the input's kind (rule 18).
+
+Hard sync restarts an oscillator's own phase each time another phase, the master, wraps. The oscillator keeps its own pitch, but its wave starts again at the master's rate, so the sound has the master's pitch and a bright, vocal edge that moves as the oscillator's own pitch moves ([hard sync](../learn/hard-sync.md)).
+
+| | Name | Signal | With no cable | What it does |
+|---|---|---|---|---|
+| Input | `sync` | phase | 0, never syncs | Each wrap of this phase restarts the own phase at the moment the wrap fell. |
+
+18. **`sync` takes a phase, not a trigger.** Patch a Phase module's output, the master, into it. A wrap is a jump of more than half a cycle from one frame to the next, in either direction, as `WrapDetector` finds every wrap in LoomDSP. *Why a phase:* a phase tells where inside the sample the master wrapped (`edge_fraction`), and the band limit needs that share. A trigger tells only the sample, and an edge rounded to a whole sample makes the period wobble by up to a sample, which is heard as roughness on a high note. A gate patched here syncs only where it falls by more than half, so it does not do what it seems to: the help says so.
+19. **Unpatched, `sync` reads 0, which never wraps, and the wave is the same, bit for bit, as without the input.** It is an ordinary input with a default value (ADR-0043). When no frame of a block wraps, the oscillator runs its usual code. *Why:* existing patches sound the same, and an unpatched `sync` costs almost nothing.
+20. **`sync` restarts the own phase only.** While a `phase` cable is in, `sync` does nothing, and the help says so. *Why:* a phase from a cable belongs to its source, as the LFO restarts only its own phase ([phase and cycles](../learn/phase-and-cycles.md)). To restart a shared phase, put Phase Reset in its path; that restart is not band-limited.
+21. **The edge is band-limited on both sides, and the oscillator plays one sample late while `sync` is patched.** The correction for an edge covers the sample before it and the sample after it, and the sample before has been played when the edge is found. Playing one sample late lets the oscillator add both parts (`Tick::before`). Unpatched, nothing is delayed (rule 19). Plugging or pulling `sync` changes the delay on the swap frame, and the replug fade covers it ([live patching](live-patching.md), rule 9). *Why:* measured against a naive synced wave, both sides leave about 4% of the alias power on every shape; the side after the edge alone leaves about 10% on Saw and Pulse and about 40% on Sine and Triangle ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)). One sample is 21 µs at 48 kHz. **Open for Brylie:** (a) this; (b) no delay, the side after the edge only; (c) one sample late always, so plugging `sync` never shifts the output. Recommended: (a).
+22. **The jump is whatever the wave was doing.** At the restart, the wave jumps from its value at the edge to its value at phase 0, and a Sine or Triangle also changes slope there. Both are corrected (`step_edge`, `ramp_edge`). A restart that comes before an edge the oscillator expected takes that edge's correction back. *Why:* a sync jump is not a fixed size, unlike a wrap.
+23. **An own phase running backward restarts towards the end of its cycle.** A negative pitch runs the phase backward; after a restart it leaves 0 downward, so it reads the wave just below 1. *Why:* the same restart, read in the direction the phase moves.
+24. **A master that falls syncs as one that rises.** A falling master wraps when it passes 0, and the share since is `(1 - now) / step`. *Why:* Phase Reverse and a negative pitch make a falling phase, and the sync must still land on the wrap.
+25. **The restart lands on the master's wrap whatever the block size.** The edge and the phase are worked out per frame. *Why:* hard rule 2.
+26. **Wavetable takes the same input once it is built,** reading its table in place of a shape, with the step correction only. *Why:* one rule for every oscillator.
+
+### The sub output
+
+There is no sub output port. A square one or two octaves down comes from patching: a Phase module into the oscillator's `phase`, and the same Phase into Phase Ratio (Divide 2, or 4) into a Pulse at width 0.5. Phase Ratio counts the input's wraps, so the two stay locked for as long as the patch plays, and the Pulse band-limits its edges from its own step. *Why:* the sub is the same job as any other shape read from a slower phase, and one phase driving many shapes is how LoomDSP builds it ([ADR-0081](../adr/0081-a-module-does-its-job-once.md), rule 6). **This departs from common practice:** many hardware and software synthesizers put a sub output on the oscillator. **Open for Brylie:** the recipe (recommended), or a `sub` output on each shape module.
+
 ## The Phase module
 
 **Status:** Implemented ([#712](https://github.com/brylie/LoomDSP/issues/712)). `loom.phase.generator` (MT-PHASE-01) makes a phase at a pitch. It is for a phase that is **shared** between shapes, or **bent** before one reads it. A single oscillator does not need one (rule 1).
@@ -142,7 +166,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
 
 ## Out of scope
 
-- **Hard sync and a sub output.** [#547](https://github.com/brylie/LoomDSP/issues/547). Both work on the own phase, so they build on this.
+- **A sub output port.** A patch gives it ([the sub output](#the-sub-output)).
 - **A linear FM input with a depth in Hz.** Phase modulation gives the same sounds (rule 12), and it already runs through zero.
 - **A depth knob on `phase_mod`.** Rule 13 says why. A knob can be added later, with a default of 1, without changing any render.
 - **Oversampling.** Rule 14 says why.

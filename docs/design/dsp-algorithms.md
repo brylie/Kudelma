@@ -38,7 +38,7 @@ See [phase and cycles](../learn/phase-and-cycles.md).
 
 ### Hard sync
 
-**Status:** Agreed with the navigator on the plan for [#547](https://github.com/brylie/LoomDSP/issues/547), 2026-12-12, for `loom-dsp` only. The `sync` input on the oscillator modules is Proposed in [oscillators](oscillators.md).
+**Status:** Agreed with the navigator on the plan for [#547](https://github.com/brylie/LoomDSP/issues/547), 2026-12-12, for `loom-dsp` only. The `sync` input on the oscillator modules is Proposed in [oscillators](oscillators.md#hard-sync).
 
 A shape under hard sync runs its own phase and restarts it each time a master phase wraps. `hard_sync::Synced` owns that phase, because a restart needs what a cable does not carry.
 
@@ -46,7 +46,7 @@ A shape under hard sync runs its own phase and restarts it each time a master ph
 - **How big the jump is.** `Synced` knows its own phase at the edge, so the jump is the wave just after the restart less the wave there. A phase running backward restarts towards the end of its cycle, so it takes the value there.
 - **The correction.** `step_edge(jump, late)` is the two-sample polynomial step scaled by the jump, as `poly_blep` is for a jump of 2. `ramp_edge(bend, late)` is its integral, scaled by the change of slope per sample, as `poly_blamp` is: a sine or a triangle cut part way up a slope has a corner as well as a jump. Each returns the part for the sample before the edge and the part for the sample after it.
 - **Edges a restart cuts off.** The sample before the edge already made the part of its correction for the jumps it expected next. A restart that comes first means some of those never happen. `Synced::tick` takes their part back from the sample before, and adds the part after for the jumps the old phase met before the edge and the new phase met after it.
-- **Both sides, one API.** `Synced::tick` returns `Tick { value, before }`: `value` is the sample now, and `before` is what to add to the sample before it, which is not 0 only on a sample with a restart. A caller that plays one sample late adds `before`; one that does not drops it. *Why:* the module decides between a one-sample delay and a correction after the edge only, with no second API ([oscillators](oscillators.md)).
+- **Both sides, one API.** `Synced::tick` returns `Tick { value, before }`: `value` is the sample now, and `before` is what to add to the sample before it, which is not 0 only on a sample with a restart. A caller that plays one sample late adds `before`; one that does not drops it. *Why:* the module decides between a one-sample delay and a correction after the edge only, with no second API ([oscillators](oscillators.md#hard-sync), rule 21).
 - **How much it removes.** Against a naive synced shape, with the master at 1100 Hz and the slave 2.7 times faster at 48 kHz, both sides together leave 3.6 to 4.6% of the alias power on every shape. The side after the edge alone leaves about 10% on the saw and the pulse and about 40% on the sine and the triangle. `a_synced_shape_has_far_less_aliasing_than_a_naive_one` and `the_side_after_the_edge_alone_removes_less` check it.
 - **With no restart** each shape is its band-limited function, within 1e-4 (`with_no_edge_each_shape_is_its_function`). A master in step with the slave changes nothing (`a_master_in_step_changes_nothing`).
 
