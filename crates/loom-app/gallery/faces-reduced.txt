@@ -142,7 +142,9 @@ Canvas.text text "Sync" style=TextStyle { size: 9.0, line_height: 1.2, weight: R
 Canvas.text text "Free" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Shape" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Amount" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Rate" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Offset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Phase Scale" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -276,8 +278,12 @@ canvas.controls.arcs 52.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 
 canvas.controls.arcs 52.5 308.78 11 2.1 -2.3561945 2.51651 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 0.9223889 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 1042.5 293.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
+canvas.controls.arcs 1042.5 293.78 11 2.1 -2.3561945 4.712389 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1102.5 293.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 1102.5 293.78 11 2.1 -2.3561945 2.1644425 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 1162.5 293.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
+canvas.controls.arcs 1162.5 293.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 742.5 653.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 742.5 653.78 11 2.1 -2.3561945 4.712389 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 112.5 1838.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
@@ -318,8 +324,12 @@ canvas.controls.shapes 1113 261 84 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
 canvas.controls.shapes 1186 265.875 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.controls.shapes 1187.25 267.625 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.controls.shapes 1188.5 269.375 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 1034.56 285.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
+canvas.controls.shapes 1044.8885 293.65857 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 2.3561945 0 0 0 0
 canvas.controls.shapes 1094.56 285.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 1100.7772 285.92395 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 -0.19175196 0 0 0 0
+canvas.controls.shapes 1154.56 285.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
+canvas.controls.shapes 1161.65 285.84003 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
 canvas.controls.shapes 2.25 457.5 160.5 75 #22252bff #00000000 6 0 1 0 0 0 0 0
 canvas.controls.shapes 80.49684 470.59625 6.9431386 4 #3a2f4fff #00000000 2 0 1 0.06545475 0 0 0 0
 canvas.controls.shapes 83.40856 470.97958 6.9431367 4 #3a2f4fff #00000000 2 0 1 0.19634269 0 0 0 0

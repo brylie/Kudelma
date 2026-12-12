@@ -163,6 +163,20 @@ const ALL_PASS: &[Case] = &[
     Case::of("Feedback 0.95", &[("feedback", Number(0.95))]),
 ];
 
+/// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
+/// place, and Amount and Offset at their main use, upside down, flat, and
+/// pushed past 1, where the preview draws the part past 1 at its edge.
+const LFO: &[Case] = &[
+    Case::of("Synced", &[("sync", Choice("Synced"))]),
+    Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
+    Case::of(
+        "Upside down, 0 to 1",
+        &[("amount", Number(-0.5)), ("offset", Number(0.5))],
+    ),
+    Case::of("Flat at 0.25", &[("amount", Number(0.0)), ("offset", Number(0.25))]),
+    Case::of("Past 1", &[("amount", Number(1.0)), ("offset", Number(0.5))]),
+];
+
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
 /// of the Reduced step (68%), where the panel's text is smallest, so a look review sees whether a
 /// long number fits its readout.
@@ -193,6 +207,7 @@ pub(super) fn of(id: &str) -> &'static [Case] {
         "loom.fx.delay-line" => DELAY_LINE,
         "loom.filter.all-pass" => ALL_PASS,
         "loom.display.number" => NUMBER,
+        "loom.mod.lfo" => LFO,
         _ => &[],
     }
 }

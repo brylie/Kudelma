@@ -1,5 +1,5 @@
-//! Tests for choice lists in the Panel pane (panels.md, The Panel pane,
-//! Choice lists).
+//! Tests for choice lists in the Panel pane (panels.md, The Panel pane, Choice
+//! lists).
 
 use super::{FRONT_PANEL, controls_id, focused, go_inside, named, patch, tap, toggle, value};
 use crate::a11y::tree::{list_id, tile_id};

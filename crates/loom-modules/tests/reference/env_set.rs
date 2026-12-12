@@ -1,0 +1,224 @@
+//! Reference renders of the env set's modules.
+
+use super::*;
+
+/// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
+/// curve.
+#[test]
+fn envelope() {
+    Harness::new(&env::ENVELOPE)
+        .seconds(0.2)
+        .input("gate", Signal::gate(0.01, 0.12))
+        .param("attack", 0.02)
+        .param("decay", 0.03)
+        .param("sustain", 0.5)
+        .param("release", 0.05)
+        .param("curve", 0.5)
+        .check(reference!("envelope"));
+}
+
+/// Reference render for `loom.mod.envelope` in AD mode: three triggers, the
+/// second in the middle of the attack and the third in the middle of the
+/// decay (envelope.md, Retrigger).
+#[test]
+fn envelope_ad() {
+    // Attack 20 ms, decay 40 ms, at 48 kHz. Triggers at 10 ms, at 20 ms (in
+    // the attack, which then runs to 40 ms), and at 60 ms (in the decay from
+    // 40 to 80 ms).
+    let triggers = [480, 960, 2_880];
+    Harness::new(&env::ENVELOPE)
+        .seconds(0.15)
+        .input(
+            "gate",
+            Signal::from_fn(move |frame| if triggers.contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .param("mode", 1.0)
+        .param("attack", 0.02)
+        .param("decay", 0.04)
+        .param("curve", -0.3)
+        .check(reference!("envelope_ad"));
+}
+
+/// Reference render for `loom.mod.envelope` with all six stages: a delay of
+/// 10 ms, a hold of 15 ms, and a bent curve, with a second note that rises
+/// during the first note's release, so the release goes on falling through
+/// the delay (envelope.md, Delay).
+#[test]
+fn envelope_dahdsr() {
+    Harness::new(&env::ENVELOPE)
+        .seconds(0.25)
+        .input(
+            "gate",
+            Signal::from_fn(|frame| {
+                let high = (480..5_280).contains(&frame) || (6_240..9_600).contains(&frame);
+                if high { 1.0 } else { 0.0 }
+            }),
+        )
+        .param("delay", 0.01)
+        .param("attack", 0.02)
+        .param("hold", 0.015)
+        .param("decay", 0.03)
+        .param("sustain", 0.5)
+        .param("release", 0.05)
+        .param("curve", 0.4)
+        .check(reference!("envelope_dahdsr"));
+}
+
+/// Reference render for `loom.mod.envelope` in AR mode: a rise, a held 1,
+/// a release, and a retrigger in the middle of the release.
+#[test]
+fn envelope_ar() {
+    Harness::new(&env::ENVELOPE)
+        .seconds(0.2)
+        .input(
+            "gate",
+            Signal::from_fn(|frame| {
+                let high = (480..3_360).contains(&frame) || (4_320..7_200).contains(&frame);
+                if high { 1.0 } else { 0.0 }
+            }),
+        )
+        .param("mode", 2.0)
+        .param("attack", 0.02)
+        .param("release", 0.04)
+        .param("curve", -0.3)
+        .check(reference!("envelope_ar"));
+}
+
+/// Reference render for `loom.mod.envelope-follower`: a 220 Hz tone that
+/// swells and falls, followed in RMS with the band-pass on, and its gate, which opens
+/// on the swell and closes on the quiet tail.
+#[test]
+fn envelope_follower() {
+    let tone = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let swell = (t * 10.0).min(1.0) * if t < 0.12 { 1.0 } else { 0.1 };
+            swell * (std::f32::consts::TAU * 220.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.3)
+        .stereo_input("in", [tone(), tone()])
+        .param("detect", 1.0)
+        .param("attack", 0.005)
+        .param("release", 0.04)
+        .param("filter", 2.0)
+        .param("cutoff", 220.0)
+        .param("threshold", -12.0)
+        .check(reference!("envelope_follower"));
+}
+
+/// Reference render for `loom.mod.envelope-follower` in Peak with the
+/// high-pass at 1 kHz: a loud 80 Hz tone all through, and a quiet 4 kHz
+/// burst in the middle, which is all the follower reads.
+#[test]
+fn envelope_follower_peak_high_pass() {
+    let mix = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let burst = if (0.08..0.16).contains(&t) { 0.3 } else { 0.0 };
+            0.8 * (std::f32::consts::TAU * 80.0 * t).sin() + burst * (std::f32::consts::TAU * 4_000.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.25)
+        .stereo_input("in", [mix(), mix()])
+        .param("attack", 0.001)
+        .param("release", 0.03)
+        .param("filter", 3.0)
+        .param("cutoff", 1_000.0)
+        .param("threshold", -20.0)
+        .check(reference!("envelope_follower_peak_high_pass"));
+}
+
+/// Reference render for `loom.mod.function-generator` in Notes with Hold:
+/// a 1/16 rise at 300 BPM, the tempo halved part way up, so the rest of the
+/// rise takes twice as long, then the top held, and a second trigger at the
+/// top that starts nothing new.
+#[test]
+fn function_generator_notes_hold() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .transport_at(
+            0.035,
+            TransportSettings {
+                tempo: 150.0,
+                ..TransportSettings::default()
+            },
+        )
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (7_200..7_680).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .param("time_mode", 1.0)
+        .param("after", 1.0)
+        .param("curve", -0.3)
+        .check(reference!("function_generator_notes_hold"));
+}
+
+/// Reference render for `loom.mod.function-generator`: a trigger, a
+/// retrigger in the middle of the fall, then Loop with `in` at 0.2, with a
+/// bent curve.
+#[test]
+fn function_generator() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (2_400..2_880).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .input("in", Signal::constant(0.2))
+        .param("rise", 0.01)
+        .param("fall", 0.03)
+        .param("curve", 0.4)
+        .param("loop", 1.0)
+        .check(reference!("function_generator"));
+}
+
+/// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
+/// while the gate is high, a retrigger during the delay, one during the
+/// hold, and one in the middle of a looped cycle; the cycle running when the
+/// gate falls finishes.
+#[test]
+fn envelope_loop() {
+    // At 48 kHz: delay 5 ms (240 frames), attack 10 ms (480), hold 5 ms
+    // (240), decay 15 ms (720). The gate rises at 480, falls at 560 and
+    // rises again at 600, during the delay, which starts again: the attack
+    // runs from 840 to 1_319 and the hold from 1_320 to 1_559. The gate
+    // falls at 1_380 and rises at 1_420, during the hold, which waits a
+    // delay at 1 before a new attack. It falls at 4_000 and rises at 4_100,
+    // in a looped cycle, and falls for good at 7_200.
+    let edges = [(480, 560), (600, 1_380), (1_420, 4_000), (4_100, 7_200)];
+    Harness::new(&env::ENVELOPE)
+        .seconds(0.25)
+        .input(
+            "gate",
+            Signal::from_fn(move |frame| {
+                let high = edges.iter().any(|&(on, off)| (on..off).contains(&frame));
+                if high { 1.0 } else { 0.0 }
+            }),
+        )
+        .param("mode", 1.0)
+        .param("loop", 1.0)
+        .param("delay", 0.005)
+        .param("attack", 0.01)
+        .param("hold", 0.005)
+        .param("decay", 0.015)
+        .check(reference!("envelope_loop"));
+}

@@ -479,7 +479,7 @@ Pitch quantiser:
 - [x] In C major, every output is a scale note. A pitch rising from C moves to D only after it passes the C to D midpoint by 10% of the gap, and falling back moves to C only after passing the midpoint by 10% the other way (unit tests: `every_output_is_a_scale_note_and_moves_past_the_margin` in `crates/loom-modules/src/pitch/quantise/tests.rs`).
 - [x] A slow ramp across one octave in C major gives exactly 7 `changed` triggers after the first frame, which fires none (test: `a_ramp_over_one_octave_gives_seven_changes_after_the_first_frame`).
 - [x] On trigger mode holds between rising edges (tests: `on_trigger_samples_and_holds`, and `each_voice_holds_on_its_own_edges` in `crates/loom-modules/tests/quantise.rs`).
-- [x] Output is the same at block sizes 1, 77, and 512 (reference tests: `pitch_quantise` and `pitch_quantise_on_trigger` in `crates/loom-modules/tests/reference.rs`).
+- [x] Output is the same at block sizes 1, 77, and 512 (reference tests: `pitch_quantise` and `pitch_quantise_on_trigger` in `crates/loom-modules/tests/reference/`).
 
 Multi-lane sequencer:
 
@@ -506,7 +506,7 @@ Chord:
 - [x] A 4-voice cable into `phase` is read from voice 1 (test: `a_bundle_into_phase_is_read_from_voice_one`).
 - [x] `velocity` is taken at each note-on; a non-finite `velocity` or `select` reads its port default; a pitch that is twice in a chord sounds once (tests: `velocity_is_taken_at_each_note_on` and `a_pitch_twice_in_a_chord_sounds_once`).
 - [x] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads each kind of cell as listed, including a scale step, a scale shape on a name, and "module setting"; choosing Continue announces "Cleared, continues A minor" and keeps focus in the list; with Continue or Rest, Shape and Inversion are read-only, say "Not used", and give the reason as their description and hover text; a new module says "Pick a root for step 1"; each pick is one undo step; the lane saves and reloads unchanged (tests in `crates/loom-app/src/chord_lists/picker_tests.rs`: `the_keys_alone_write_a_minor_first_inversion_at_step_3`, `a_screen_reader_reads_each_kind_of_cell_in_the_lists`, `continue_by_keys_says_what_plays_and_keeps_the_focus`, `an_inert_list_is_read_only_and_named_by_its_step`, `an_empty_grid_asks_for_a_chord`, `arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape`, `a_lane_edited_by_the_lists_saves_and_loads_unchanged`; the busy engine in `delete_then_a_pick_on_a_full_queue_join_one_step` and its siblings; the words and the module agree in `every_cell_plays_what_its_words_name` in `crates/loom-modules/tests/chord.rs`).
-- [x] With a filled lane, a chord change allocates nothing (`chord_changes_never_allocate` in `tests/no_alloc.rs`), and the output is the same at block sizes 1, 77, and 512 (reference test: `note_chord` in `tests/reference.rs`).
+- [x] With a filled lane, a chord change allocates nothing (`chord_changes_never_allocate` in `tests/no_alloc.rs`), and the output is the same at block sizes 1, 77, and 512 (reference test: `note_chord` in `tests/reference/`).
 - [x] The Chord sequencer library item plays its four chords over four bars, keeping the pitches its table lists (test: `the_chord_sequencer_plays_its_progression`).
 
 Gate shaper:

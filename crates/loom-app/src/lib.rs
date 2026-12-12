@@ -9,6 +9,8 @@
 
 mod a11y;
 mod alerts;
+#[cfg(test)]
+mod all_modules_tests;
 mod app_lists;
 mod audio_data;
 mod audio_watch;

@@ -37,6 +37,8 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 | **Rate** (`rate`) | 0.01 to 50 Hz, logarithmic | 1 Hz | How many waves per second in free mode, while the phase input has no cable. |
 | **Cycles** (`cycles`) | 1 to 16, whole numbers | 1 | How many waves fit in one cycle of the phase input, in synced mode or with a cable in it. |
 | **Shape** (`shape`) | Sine, Triangle, Ramp up, Ramp down, or Square | Sine | The wave: sine, triangle, ramp up, ramp down, or square. |
+| **Amount** (`amount`) | -1 to 1 | 1 | How much of the wave the four wave outputs give. Below 0 turns it upside down; 0 leaves a flat line at Offset. |
+| **Offset** (`offset`) | -1 to 1 | 0 | Added to the four wave outputs after Amount. Amount 0.5 and Offset 0.5 give a wave from 0 to 1. Nothing is clipped. |
 
 ## Panel
 
@@ -45,8 +47,10 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 - Shape preview: **Wave** (`out`) (read-only)
 - Select: **Sync** (`sync`)
 - Select: **Shape** (`shape`)
+- Knob: **Amount** (`amount`)
 - Knob: **Rate** (`rate`)
 - Number: **Cycles** (`cycles`)
+- Knob: **Offset** (`offset`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

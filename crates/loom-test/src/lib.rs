@@ -29,6 +29,7 @@
 
 #![warn(missing_docs)]
 
+pub mod lists;
 mod reference;
 mod signal;
 mod temp_dir;

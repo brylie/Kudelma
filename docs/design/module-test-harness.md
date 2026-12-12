@@ -8,7 +8,7 @@ A test harness for module authors: render one module with given inputs and param
 - **Background:** [Block-size invariance](../learn/block-size-invariance.md): why a module must sound the same at any block size, and what breaks it.
 - **Use case and requirements:** FR-SDK-02, NFR-OSS-05.
 - **Issues:** [#42](https://github.com/brylie/LoomDSP/issues/42), [#208](https://github.com/brylie/LoomDSP/issues/208) (test modules), [#127](https://github.com/brylie/LoomDSP/issues/127) (non-finite inputs), [#552](https://github.com/brylie/LoomDSP/issues/552) (huge inputs), [#564](https://github.com/brylie/LoomDSP/issues/564), [#632](https://github.com/brylie/LoomDSP/issues/632), [#575](https://github.com/brylie/LoomDSP/issues/575), [#96](https://github.com/brylie/LoomDSP/issues/96), [#675](https://github.com/brylie/LoomDSP/issues/675)
-- **Code:** `crates/loom-test`; the built-in modules use it in `crates/loom-modules/tests/reference.rs`.
+- **Code:** `crates/loom-test`; the built-in modules use it in `crates/loom-modules/tests/reference/`.
 
 ## Goal
 
