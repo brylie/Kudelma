@@ -417,3 +417,172 @@ fn pulling_the_cable_in_phase_mode_waits_for_the_next_boundary() {
     let out = process_running(m.as_mut(), &[0.6, 0.6, 0.8], &silent, &silent);
     assert_eq!(Outputs::high(&out.trigger), [2], "silent in step 2, then step 3 fires");
 }
+
+/// `module` over the inputs in blocks of `block` frames, with a cable in
+/// `phase`, so a fall is checked across block boundaries.
+fn process_blocks(m: &mut dyn Module, block: usize, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
+    let mut all = Outputs {
+        trigger: Vec::new(),
+        gate: Vec::new(),
+        accent: Vec::new(),
+    };
+    for start in (0..phase.len()).step_by(block) {
+        let end = (start + block).min(phase.len());
+        let out = process_cabled(m, &phase[start..end], &clock[start..end], &reset[start..end]);
+        all.trigger.extend(out.trigger);
+        all.gate.extend(out.gate);
+        all.accent.extend(out.accent);
+    }
+    all
+}
+
+/// The frames where `samples` rises from low to high, the first frame
+/// counting as a rise when it is high.
+fn rises(samples: &[f32]) -> Vec<usize> {
+    (0..samples.len())
+        .filter(|&i| samples[i] > 0.5 && (i == 0 || samples[i - 1] <= 0.5))
+        .collect()
+}
+
+/// The block sizes the reference tests use.
+const BLOCKS: [usize; 3] = [1, 77, 512];
+
+/// At the default length of 100%, the gate is high for the whole of each hit
+/// step and low on each rest, in both modes, as before `length` existed.
+#[test]
+fn the_default_length_holds_the_whole_step() {
+    let silent = vec![0.0; 800];
+    let mut phased = module(&[(Euclid::STEPS, 8.0), (Euclid::HITS, 3.0)]);
+    assert_eq!(phased.as_ref().param_glide(Euclid::LENGTH), None);
+    let out = process_cabled(phased.as_mut(), &ramp(800, 1.0), &silent, &silent);
+    let hits: Vec<usize> = (0..800).filter(|&i| [0, 3, 6].contains(&(i / 100))).collect();
+    assert_eq!(Outputs::high(&out.gate), hits);
+
+    let mut clock_mode = clocked(8.0, 3.0, 0.0);
+    let out = process_unpatched(clock_mode.as_mut(), &silent, &clock_pulses(800, 0), &silent);
+    let hits: Vec<usize> = (0..800).filter(|&i| [0, 3, 6].contains(&(i / 10 % 8))).collect();
+    assert_eq!(Outputs::high(&out.gate), hits);
+}
+
+/// At 100% hits next to each other join into one gate; at 99% each hit has
+/// its own gate, with a drop before the next.
+#[test]
+fn adjacent_hits_join_only_at_full_length() {
+    let silent = vec![0.0; 400];
+    for (length, gates) in [(1.0, 1), (0.99, 4)] {
+        let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, length)]);
+        let out = process_cabled(m.as_mut(), &ramp(400, 1.0), &silent, &silent);
+        assert_eq!(rises(&out.gate).len(), gates, "length {length}");
+        assert_eq!(Outputs::high(&out.trigger), [0, 100, 200, 300]);
+    }
+}
+
+/// In Phase mode the gate falls on the frame where the phase has moved the
+/// length of a step from where the hit started, at every block size.
+#[test]
+fn a_phase_gate_falls_at_its_length() {
+    // 512 frames over one cycle of 4 steps: 128 frames a step, so 25% is
+    // 32 frames, and every value is exact in binary.
+    let phase: Vec<f32> = (0..512).map(|i| i as f32 / 512.0).collect();
+    let silent = vec![0.0; 512];
+    for block in BLOCKS {
+        let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.25)]);
+        let out = process_blocks(m.as_mut(), block, &phase, &silent, &silent);
+        let high: Vec<usize> = (0..512).filter(|i| i % 128 < 32).collect();
+        assert_eq!(Outputs::high(&out.gate), high, "block {block}");
+    }
+}
+
+/// A phase running backwards enters each step at its top, and the gate falls
+/// the length of a step below that.
+#[test]
+fn a_backwards_phase_gate_falls_at_its_length() {
+    let phase: Vec<f32> = (0..512).map(|i| (511.5 - i as f32) / 512.0).collect();
+    let silent = vec![0.0; 512];
+    for block in BLOCKS {
+        let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.25)]);
+        let out = process_blocks(m.as_mut(), block, &phase, &silent, &silent);
+        let high: Vec<usize> = (0..512).filter(|i| i % 128 < 32).collect();
+        assert_eq!(Outputs::high(&out.gate), high, "block {block}");
+    }
+}
+
+/// A cabled first frame in the middle of a hit step starts the gate there,
+/// and the length is measured from that point.
+#[test]
+fn a_gate_that_starts_mid_step_falls_from_where_it_started() {
+    // Half way into step 0 of 4: the gate falls a quarter step later.
+    let phase: Vec<f32> = (0..64).map(|i| 0.125 + i as f32 / 512.0).collect();
+    let silent = vec![0.0; 64];
+    let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.25)]);
+    let out = process_cabled(m.as_mut(), &phase, &silent, &silent);
+    assert_eq!(Outputs::high(&out.gate), (0..32).collect::<Vec<_>>());
+}
+
+/// In Clock mode the first hit has no measurement and holds its step; later
+/// hits fall at the length of the time between the last two clocks, and a
+/// reset keeps that time.
+#[test]
+fn a_clock_gate_falls_at_its_length_of_the_last_clock_time() {
+    let mut m = module(&[
+        (Euclid::SOURCE, 1.0),
+        (Euclid::STEPS, 4.0),
+        (Euclid::HITS, 4.0),
+        (Euclid::LENGTH, 0.5),
+    ]);
+    let clock = clock_pulses(60, 0);
+    let mut reset = vec![0.0; 60];
+    reset[35] = 1.0;
+    let out = process_unpatched(m.as_mut(), &vec![0.0; 60], &clock, &reset);
+    // Frames 0 to 9 are the first step, whole; then 5 frames of each 10.
+    // The reset at 35 ends the step, and the clock at 40 plays step 0 with
+    // the time it kept.
+    let mut high: Vec<usize> = (0..10).collect();
+    for start in [10, 20, 30, 40, 50] {
+        high.extend(start..start + 5);
+    }
+    assert_eq!(Outputs::high(&out.gate), high);
+}
+
+/// After a long pause in the clock, the old time does not hold a gate past
+/// its step: the next clock ends it, and the clock after that measures anew.
+#[test]
+fn a_long_pause_never_holds_a_gate_past_its_step() {
+    // 1 hit in 2 steps: step 0 a hit, step 1 a rest.
+    let mut m = module(&[
+        (Euclid::SOURCE, 1.0),
+        (Euclid::STEPS, 2.0),
+        (Euclid::HITS, 1.0),
+        (Euclid::LENGTH, 0.5),
+    ]);
+    let mut clock = vec![0.0; 1100];
+    for at in [0, 10, 1010, 1020, 1030] {
+        clock[at] = 1.0;
+    }
+    let silent = vec![0.0; 1100];
+    let out = process_unpatched(m.as_mut(), &silent, &clock, &silent);
+    // The first hit has no measurement and holds its step.
+    let mut high: Vec<usize> = (0..10).collect();
+    // The hit at 1010, after the pause, would last 500 frames; the rest at
+    // 1020 ends it. The hit at 1030 uses the 10 frames between the last two
+    // clocks.
+    high.extend(1010..1020);
+    high.extend(1030..1035);
+    assert_eq!(Outputs::high(&out.gate), high);
+}
+
+/// The length is read as a hit starts, so turning it mid-step changes the
+/// next hit, not the one playing.
+#[test]
+fn a_change_of_length_waits_for_the_next_hit() {
+    let phase: Vec<f32> = (0..512).map(|i| i as f32 / 512.0).collect();
+    let silent = vec![0.0; 512];
+    let mut m = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0), (Euclid::LENGTH, 0.25)]);
+    let first = process_cabled(m.as_mut(), &phase[..16], &silent[..16], &silent[..16]);
+    m.set_param(Euclid::LENGTH, 0.5);
+    let rest = process_cabled(m.as_mut(), &phase[16..256], &silent[16..256], &silent[16..256]);
+    let gate: Vec<f32> = first.gate.into_iter().chain(rest.gate).collect();
+    let mut high: Vec<usize> = (0..32).collect();
+    high.extend(128..192);
+    assert_eq!(Outputs::high(&gate), high);
+}

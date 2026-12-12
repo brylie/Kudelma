@@ -24,7 +24,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | unipolar | Fires once on entering each hit. |
-| **Gate** (`gate`) | gate | unipolar | High for the whole of each hit step. |
+| **Gate** (`gate`) | gate | unipolar | Rises on each hit and falls after the length, or when the step ends. |
 | **Accent** (`accent`) | gate | unipolar | Fires once on the pattern's first hit. |
 
 ## Parameters
@@ -35,16 +35,18 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 | **Steps** (`steps`) | 1 to 32, whole numbers | 16 | How many steps the pattern has. |
 | **Hits** (`hits`) | 0 to 32, whole numbers | 4 | How many of the steps are hits. Above the steps, every step is one. |
 | **Rotation** (`rotation`) | 0 to 31, whole numbers | 0 | How many steps later the pattern plays. |
+| **Length** (`length`) | 0.01 to 1 (shown as 1% to 100%) | 100% | How much of each hit step the gate is high, read as the hit starts. At 100% hits next to each other join into one gate; lower it, or use Trigger, to start each hit again. |
 
 ## Panel
 
-12 by 10 grid units.
+12 by 13 grid units.
 
 - Phase ring face
 - Select: **Source** (`source`)
 - Number: **Steps** (`steps`)
 - Number: **Hits** (`hits`)
 - Number: **Rotation** (`rotation`)
+- Knob: **Length** (`length`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

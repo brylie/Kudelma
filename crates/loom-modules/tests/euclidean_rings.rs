@@ -107,3 +107,31 @@ fn the_rings_are_the_same_at_every_block_size() {
         assert_eq!(play(&patch, block), first, "block {block}");
     }
 }
+
+/// Each ring has its own length: a ring's gate with `ring N length` set falls
+/// as a lone Euclidean Rhythm's does with that length, and the other rings
+/// keep theirs.
+#[test]
+fn each_ring_has_its_own_length() {
+    for ring in 1..=4 {
+        let mut patch = patch_with((RINGS, &format!("gate{ring}")), None, Phase::Unpatched);
+        let rings = patch.modules.iter_mut().find(|m| m.id == RINGS).expect("the rings");
+        rings.params.insert(format!("ring {ring} length"), 0.25);
+        let ours = play(&patch, 512);
+        let mut lone = lone_ring(ring);
+        lone.params.insert("length".to_string(), 0.25);
+        assert_eq!(
+            ours,
+            play(&patch_with((RINGS, "gate"), Some(lone), Phase::Unpatched), 512),
+            "ring {ring}"
+        );
+        let full = play(
+            &patch_with((RINGS, &format!("gate{ring}")), None, Phase::Unpatched),
+            512,
+        );
+        assert!(
+            ours.iter().filter(|&&v| v > 0.5).count() < full.iter().filter(|&&v| v > 0.5).count(),
+            "ring {ring}'s length shortens its gate"
+        );
+    }
+}

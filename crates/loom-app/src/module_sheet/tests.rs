@@ -273,8 +273,8 @@ fn each_cell_holds_what_its_label_says() {
             ("Driven, seen with tritanopia", 1.0, Tritanopia, plain),
         ],
     );
-    let plain: &[f32] = &[0.0, 16.0, 4.0, 0.0];
-    let widest: &[f32] = &[0.0, 10.0, 10.0, 10.0];
+    let plain: &[f32] = &[0.0, 16.0, 4.0, 0.0, 1.0];
+    let widest: &[f32] = &[0.0, 10.0, 10.0, 10.0, 0.996_132_8];
     holds(
         &sheet("loom.gate.euclidean", SHORT),
         &[
@@ -284,13 +284,19 @@ fn each_cell_holds_what_its_label_says() {
             ("Reduced, 68%", reduced, Normal, plain),
             ("Header and jacks, 51%", header, Normal, plain),
             ("Source hover text", 1.0, Normal, plain),
-            ("Steps focused, widest text 10", 1.0, Normal, &[0.0, 10.0, 4.0, 0.0]),
+            // The first value that reads 100%, where every letter is as wide.
+            (
+                "Length focused, widest text 100%",
+                1.0,
+                Normal,
+                &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
+            ),
             ("Phase port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
-            ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0]),
-            ("Every control at maximum", 1.0, Normal, &[0.0, 32.0, 32.0, 31.0]),
+            ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0, 0.01]),
+            ("Every control at maximum", 1.0, Normal, &[0.0, 32.0, 32.0, 31.0, 1.0]),
             ("Source: Phase (default)", 1.0, Normal, plain),
-            ("Source: Clock", 1.0, Normal, &[1.0, 16.0, 4.0, 0.0]),
+            ("Source: Clock", 1.0, Normal, &[1.0, 16.0, 4.0, 0.0, 1.0]),
             ("Every control at its widest text: Steps 10", 1.0, Normal, widest),
             ("Every control modulated", 1.0, Normal, plain),
             ("Driven", 1.0, Normal, plain),
