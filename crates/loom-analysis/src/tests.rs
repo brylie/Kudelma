@@ -271,3 +271,77 @@ fn reads_16_24_and_32_bit_files() {
         }
     }
 }
+
+/// Stereo audio at 1 kHz.
+fn stereo(left: Vec<f32>, right: Vec<f32>) -> Audio {
+    Audio {
+        sample_rate: 1000,
+        channels: vec![left, right],
+    }
+}
+
+/// The longest quiet stretch gives its length and its start, at -60 dBFS
+/// by default: 0.0005 is below it (about -66 dBFS), 0.01 is not.
+#[test]
+fn finds_the_longest_quiet_stretch() {
+    let mut samples = vec![0.5; 3000];
+    for s in &mut samples[200..400] {
+        *s = 0.0;
+    }
+    for s in &mut samples[1000..2500] {
+        *s = 0.0005;
+    }
+    let q = analyze(&mono(samples), None, None).quiet;
+    assert_eq!(q.level_dbfs, QUIET_LEVEL_DBFS);
+    assert_eq!(q.seconds, 1.5);
+    assert_eq!(q.at, 1.0);
+}
+
+/// One loud sample splits a stretch, and a NaN is never quiet.
+#[test]
+fn a_loud_or_broken_sample_breaks_the_stretch() {
+    let mut samples = vec![0.0; 1000];
+    samples[600] = 0.01;
+    let q = analyze(&mono(samples.clone()), None, None).quiet;
+    assert_eq!((q.seconds, q.at), (0.6, 0.0));
+    samples[600] = 0.0;
+    samples[300] = f32::NAN;
+    let q = analyze(&mono(samples), None, None).quiet;
+    assert_eq!((q.seconds, q.at), (0.699, 0.301));
+}
+
+/// The level moves what counts as quiet: a tone at peak 0.0005 is quiet
+/// at -60 dBFS and not at -80 dBFS.
+#[test]
+fn the_quiet_level_can_be_set() {
+    let samples = vec![0.0005; 1000];
+    assert_eq!(analyze(&mono(samples.clone()), None, None).quiet.seconds, 1.0);
+    let q = analyze_with_quiet_level(&mono(samples), None, None, -80.0).quiet;
+    assert_eq!((q.level_dbfs, q.seconds, q.at), (-80.0, 0.0, 0.0));
+}
+
+/// A frame is quiet only when every channel is: one channel playing
+/// keeps the file from reading as silent.
+#[test]
+fn every_channel_must_be_quiet() {
+    let mut right = vec![0.0; 1000];
+    for s in &mut right[..500] {
+        *s = 0.3;
+    }
+    let q = analyze(&stereo(vec![0.0; 1000], right), None, None).quiet;
+    assert_eq!((q.seconds, q.at), (0.5, 0.5));
+}
+
+/// A part measures only its own frames, and with no quiet frame the
+/// stretch is 0 s long and starts where the part does.
+#[test]
+fn the_quiet_stretch_of_a_part() {
+    let mut samples = vec![0.0; 1000];
+    for s in &mut samples[400..] {
+        *s = 0.2;
+    }
+    let q = analyze(&mono(samples.clone()), Some(0.25), None).quiet;
+    assert_eq!((q.seconds, q.at), (0.15, 0.25));
+    let q = analyze(&mono(samples), Some(0.5), Some(0.9)).quiet;
+    assert_eq!((q.seconds, q.at), (0.0, 0.5));
+}
