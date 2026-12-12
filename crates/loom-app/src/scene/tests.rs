@@ -1,5 +1,8 @@
 use super::*;
 
+mod lists;
+use lists::{ROWS_OFF_CENTRE, VALUES_CUT};
+
 /// Builds a descriptor's panel at its declared parameter defaults.
 fn panel_view(d: &ModuleDescriptor) -> PanelView {
     super::panel_view(d, &d.params.iter().map(|param| param.default).collect::<Vec<_>>())
@@ -563,19 +566,6 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
     }
 }
 
-/// The controls whose longest values are cut in their caption's place while
-/// they have the focus: a Clock note length's dotted and triplet names, which
-/// Gate Shaper's two note knobs, Note Repeat's note knob, and Repeater's note
-/// knob share. The value field and the inspector show them whole. An octave is
-/// a whole number, so its value fits.
-const VALUES_CUT: [(&str, &str); 5] = [
-    ("loom.clock.clock", "note"),
-    ("loom.gate.repeater", "note"),
-    ("loom.gate.shaper", "delay_note"),
-    ("loom.gate.shaper", "note"),
-    ("loom.note.repeat", "note"),
-];
-
 /// Every built-in module's parameter values at their defaults, and again at
 /// each choice of every parameter that decides what its panel shows
 /// (ADR-0030), so that each control is shown in one of them.
@@ -635,7 +625,11 @@ fn a_focused_value_shows_whole() {
     assert!(checked > 10_000, "{checked} values");
     // A control hidden at the defaults, and a level.
     assert!(shown.contains(&("loom.fx.dynamics", "range")), "{shown:?}");
-    assert_eq!(cut, VALUES_CUT.into_iter().collect(), "controls whose values are cut");
+    assert_eq!(
+        cut,
+        VALUES_CUT.iter().copied().collect(),
+        "controls whose values are cut"
+    );
 }
 
 /// One caption of a tile: its widget and where its line stands.
@@ -789,20 +783,6 @@ fn the_caption_of_a_box_stands_over_it() {
     assert!(boxes > 50, "{boxes} boxes");
 }
 
-/// The rows that are not centred, each with its reason: they keep the columns
-/// of the row over them, or centring would make two captions touch. Module
-/// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
-    ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
-    ("loom.io.midi-note", 2), // Voices under Mode, beside the light.
-    // The knobs and the gate light end at the level meter, which stands the
-    // panel's full height on the right.
-    ("loom.mod.envelope-follower", 2),
-    ("loom.note.strum", 2),   // Voices and Seed under the lists, beside the knob.
-    ("loom.voice.assign", 2), // Voices under Mode, beside the light.
-    ("loom.voice.assign", 4), // Unison under Voices.
-];
-
 /// The row a widget belongs to: its own grid row, except that a number one
 /// grid row below a row of knobs joins that row. It stands lower so its
 /// caption is level with their dials and its box with their captions, and
@@ -842,7 +822,9 @@ fn every_row_is_centred() {
     }
     off.sort_unstable();
     off.dedup();
-    assert_eq!(off, ROWS_OFF_CENTRE, "rows that are not centred");
+    let mut expected = ROWS_OFF_CENTRE.to_vec();
+    expected.sort_unstable();
+    assert_eq!(off, expected, "rows that are not centred");
 }
 
 /// The Mixer's faders stand over their mutes (panels.md, A given size).

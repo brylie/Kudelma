@@ -1,3 +1,8 @@
+mod lists;
+use lists::{
+    INSPECTOR_ONLY, KEYS_NOT_FROM_LABELS, MULTIPLES, NON_KNOB, NUMBERS_OF_DB, SWITCHES, TIMES_FROM_0, TRIMS_IN_DB,
+};
+
 /// Unipolar modulation outputs declare their range explicitly.
 #[test]
 fn envelope_and_velocity_are_unipolar() {
@@ -17,43 +22,7 @@ fn panels_follow_the_spec() {
     // docs/design/panels.md, Module panels on tiles: a knob for every
     // parameter except these, and lights on MIDI Note and Envelope. Button's
     // `on` is the button itself. Its `mode` stays in the inspector.
-    let inspector_only = [
-        ("loom.osc.noise", "seed"),
-        ("loom.gate.chance", "seed"),
-        ("loom.mod.random", "seed"),
-        ("loom.mod.fractal-noise", "seed"),
-        ("loom.phys.brownian", "seed"),
-        ("loom.phase.coupled", "seed"),
-        ("loom.route.selector", "seed"),
-        ("loom.route.selector", "repeats"),
-        ("loom.voice.spread", "seed"),
-        ("loom.io.midi-note", "channel"),
-        ("loom.io.midi-note", "bend_range"),
-        ("loom.control.button", "mode"),
-        ("loom.display.scope", "edge"),
-        ("loom.display.meter", "view"),
-        ("loom.display.meter", "window"),
-        ("loom.display.spectrum", "tilt"),
-        ("loom.display.spectrum", "peak_hold"),
-        // The roots are marked on the keys grid (scale-and-tuning.md), which
-        // is not built yet; until then they are set in the inspector.
-        ("loom.pitch.scale", "root1"),
-        ("loom.pitch.scale", "root2"),
-        ("loom.pitch.scale", "root3"),
-        ("loom.pitch.scale", "root4"),
-        ("loom.pitch.scale", "root5"),
-        ("loom.pitch.scale", "root6"),
-        ("loom.pitch.scale", "root7"),
-        ("loom.pitch.scale", "root8"),
-        // Chord's scale setting and root are in the inspector (p2-modules.md,
-        // Chord, Panel).
-        ("loom.note.chord", "scale"),
-        ("loom.note.chord", "root"),
-        ("loom.pitch.math", "scale"),
-        ("loom.note.variation", "scale"),
-        ("loom.note.repeat", "scale"),
-        ("loom.logic.shift-register", "seed"),
-    ];
+    let inspector_only = INSPECTOR_ONLY;
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
         // are never on the canvas (sub-patches.md, The modules the
@@ -115,108 +84,7 @@ fn panels_follow_the_spec() {
                 continue;
             }
             // Choice controls that stand in for a knob on these modules.
-            let non_knob = [
-                ("loom.io.midi-note", "mode"),
-                ("loom.voice.assign", "mode"),
-                ("loom.voice.merge", "mode"),
-                ("loom.voice.merge", "hand_off"),
-                ("loom.voice.spread", "mode"),
-                ("loom.io.audio-in", "pair"),
-                ("loom.io.audio-in", "mute"),
-                ("loom.gate.euclidean", "source"),
-                ("loom.clock.quantise", "source"),
-                ("loom.route.selector", "mode"),
-                ("loom.phase.wrap", "mode"),
-                ("loom.phase.warp", "shape"),
-                ("loom.mix.crossfade", "law"),
-                ("loom.mix.mixer", "mute1"),
-                ("loom.mix.mixer", "mute2"),
-                ("loom.mix.mixer", "mute3"),
-                ("loom.mix.mixer", "mute4"),
-                ("loom.mix.stereo", "mute1"),
-                ("loom.mix.stereo", "mute2"),
-                ("loom.mix.stereo", "mute3"),
-                ("loom.mix.stereo", "mute4"),
-                ("loom.logic.compare", "mode"),
-                ("loom.logic.logic", "mode"),
-                ("loom.logic.logic", "invert"),
-                ("loom.logic.memory", "mode"),
-                ("loom.mod.sample-hold", "mode"),
-                ("loom.mod.random", "mode"),
-                ("loom.mod.random", "distribution"),
-                ("loom.osc.noise", "colour"),
-                ("loom.mod.lfo", "sync"),
-                ("loom.mod.lfo", "shape"),
-                ("loom.mod.envelope", "mode"),
-                ("loom.filter.ladder", "slope"),
-                ("loom.io.midi-controller", "source"),
-                ("loom.clock.transport", "run"),
-                ("loom.filter.crossover", "bands"),
-                ("loom.fx.dynamics", "mode"),
-                ("loom.fx.dynamics", "detect"),
-                ("loom.fx.dynamics", "match"),
-                ("loom.filter.eq", "low_slope"),
-                ("loom.filter.eq", "high_slope"),
-                ("loom.display.xy", "range"),
-                ("loom.display.xy", "rotate"),
-                ("loom.gate.shaper", "length_mode"),
-                ("loom.gate.shaper", "delay_mode"),
-                ("loom.gate.shaper", "retrigger"),
-                ("loom.fx.delay", "mode"),
-                ("loom.fx.delay", "time_mode"),
-                ("loom.fx.delay", "note"),
-                ("loom.fx.delay", "change"),
-                ("loom.fx.delay", "interval"),
-                ("loom.fx.reverb", "mode"),
-                ("loom.fx.reverb", "interval"),
-                ("loom.distort.shaper", "curve"),
-                ("loom.distort.shaper", "match"),
-                ("loom.distort.reducer", "dither"),
-                ("loom.distort.drive", "mode"),
-                ("loom.distort.drive", "match"),
-                ("loom.distort.reducer", "smooth"),
-                ("loom.pitch.scale", "tuning"),
-                ("loom.pitch.scale", "mode"),
-                ("loom.pitch.quantise", "mode"),
-                ("loom.pitch.quantise", "scale"),
-                ("loom.mod.envelope", "loop"),
-                ("loom.note.chord", "read"),
-                // Chord's step reader, shared, so it keeps Chord's key.
-                ("loom.note.arpeggiator", "read"),
-                ("loom.note.chord", "mode"),
-                ("loom.note.strum", "direction"),
-                ("loom.note.strum", "mode"),
-                ("loom.note.hold", "length_mode"),
-                ("loom.note.hold", "latch"),
-                ("loom.note.hold", "mode"),
-                ("loom.note.arpeggiator", "read"),
-                ("loom.note.arpeggiator", "pattern"),
-                ("loom.note.arpeggiator", "mode"),
-                ("loom.note.repeat", "pattern"),
-                ("loom.note.repeat", "time_mode"),
-                ("loom.note.repeat", "mode"),
-                ("loom.display.number", "show"),
-                ("loom.fx.delay-line", "quality"),
-                ("loom.filter.all-pass", "quality"),
-                ("loom.mod.envelope-follower", "detect"),
-                ("loom.mod.envelope-follower", "filter"),
-                ("loom.mod.function-generator", "time_mode"),
-                ("loom.mod.function-generator", "rise_note"),
-                ("loom.mod.function-generator", "fall_note"),
-                ("loom.mod.function-generator", "after"),
-                ("loom.mod.function-generator", "loop"),
-                ("loom.math.function", "function"),
-                ("loom.logic.shift-register", "mode"),
-                ("loom.logic.shift-register", "source"),
-                ("loom.gate.repeater", "mode"),
-                ("loom.gate.repeater", "time_mode"),
-                ("loom.filter.slope", "response"),
-                ("loom.filter.slope", "slope"),
-                ("loom.filter.comb", "form"),
-                ("loom.filter.low-pass-gate", "mode"),
-                ("loom.filter.all-pass-stage", "order"),
-                ("loom.filter.bank", "tuning"),
-            ];
+            let non_knob = NON_KNOB;
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
                     matches!(
@@ -360,19 +228,6 @@ fn level_trims_read_in_decibels() {
     }
 }
 
-/// The times that must reach 0, so they are on the time mapping: 0 at the
-/// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 8] = [
-    ("loom.route.selector", "fade"),
-    ("loom.note.strum", "time"),
-    ("loom.note.variation", "delay"),
-    ("loom.io.midi-controller", "smoothing"),
-    ("loom.mod.random", "glide"),
-    ("loom.gate.shaper", "delay"),
-    ("loom.fx.reverb", "pre_delay"),
-    ("loom.clock.start-reset", "delay"),
-];
-
 /// Every time that reaches 0 is on the time mapping, and the short times a
 /// player wants get the travel: 10 ms sits at 20% or more of each knob, and
 /// Fade's and Smoothing's defaults sit between 10% and 50% (module audit
@@ -382,7 +237,7 @@ const TIMES_FROM_0: [(&str, &str); 8] = [
 #[test]
 fn times_that_reach_0_use_the_time_mapping() {
     use loom_core::ParamMapping;
-    for (id, name) in TIMES_FROM_0 {
+    for &(id, name) in TIMES_FROM_0 {
         let descriptor = super::ALL.iter().find(|d| d.id == id).expect(id);
         let param = &descriptor.params[descriptor.param_index(name).expect(name)];
         assert_eq!(
@@ -421,13 +276,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // The two Mixers' levels, Amplifier gain, Audio In gain, the
             // Envelope follower's gain, and every effect's Output read in
             // decibels (modulation.md, Parameter mapping; ADR-0076, rule 2).
-            let trim = [
-                ("loom.level.amplifier", "gain"),
-                ("loom.io.audio-in", "gain"),
-                ("loom.mod.envelope-follower", "gain"),
-            ]
-            .contains(&(descriptor.id, param.name))
-                || param.name == "output";
+            let trim = TRIMS_IN_DB.contains(&(descriptor.id, param.name)) || param.name == "output";
             let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
             if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
@@ -436,11 +285,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // A ratio and a Q are heard as multiples, as a frequency is, and
             // so is Brownian's speed: it sets how far the particle moves per
             // second, a rate over three decades like a frequency.
-            let multiple = [
-                ("loom.fx.dynamics", "ratio"),
-                ("loom.filter.eq", "mid_q"),
-                ("loom.phys.brownian", "speed"),
-            ];
+            let multiple = MULTIPLES;
             let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
                 ParamMapping::Logarithmic
             } else {
@@ -596,22 +441,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     let mut lists = 0;
     // The on and off parameters of module audit A-21: each keeps a Toggle
     // or a Button on its tile.
-    let mut switches = vec![
-        ("loom.clock.transport", "run"),
-        ("loom.control.button", "on"),
-        ("loom.mix.mixer", "mute1"),
-        ("loom.mix.mixer", "mute2"),
-        ("loom.mix.mixer", "mute3"),
-        ("loom.mix.mixer", "mute4"),
-        ("loom.mix.stereo", "mute1"),
-        ("loom.mix.stereo", "mute2"),
-        ("loom.mix.stereo", "mute3"),
-        ("loom.mix.stereo", "mute4"),
-        ("loom.io.audio-in", "mute"),
-        ("loom.display.scope", "auto"),
-        ("loom.display.xy", "rotate"),
-        ("loom.logic.logic", "invert"),
-    ];
+    let mut switches = SWITCHES.to_vec();
     for d in crate::registry().iter() {
         for w in d.panel.widgets {
             assert!(
@@ -1006,43 +836,6 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
     keys
 }
 
-/// Keys that use other words than their labels, each for a reason
-/// (port-and-parameter-text.md, Keys).
-const KEYS_NOT_FROM_LABELS: [(&str, &str); 15] = [
-    // Lights named for their event, captioned with the event's verb.
-    ("loom.clock.counter", "wrapped"),
-    ("loom.clock.start-reset", "started"),
-    ("loom.clock.start-reset", "stopped"),
-    // The echo time now, a display; its label is what a player calls it.
-    ("loom.fx.delay", "time_now"),
-    // Named for the phase they move; the labels give the number.
-    ("loom.phase.warp", "quarter"),
-    ("loom.phase.warp", "three_quarters"),
-    // The scale in use, captioned "Scale" beside the scale it shows.
-    ("loom.pitch.scale", "active"),
-    // Left as they are by the audit's ruling (ADR-0076, Q9).
-    ("loom.note.chord", "read"),
-    // Chord's step reader, shared, so it keeps Chord's key.
-    ("loom.note.arpeggiator", "read"),
-    ("loom.display.number", "show"),
-    // A sharp note name: the label writes `#`, which a key cannot hold.
-    ("loom.mod.note-values", "c_sharp"),
-    ("loom.mod.note-values", "d_sharp"),
-    ("loom.mod.note-values", "f_sharp"),
-    ("loom.mod.note-values", "g_sharp"),
-    ("loom.mod.note-values", "a_sharp"),
-];
-
-/// The parameters labelled Gain or Level that are saved as a number of dB,
-/// because the value is itself a boost or a level of a made signal
-/// (ADR-0076, rule 2).
-const NUMBERS_OF_DB: &[(&str, &str)] = &[
-    ("loom.filter.eq", "low_gain"),
-    ("loom.filter.eq", "mid_gain"),
-    ("loom.filter.eq", "high_gain"),
-    ("loom.level.constant", "level"),
-];
-
 /// Factors whose convention is read in percent past 100, such as a stereo
 /// width shown 0 to 200% (ADR-0076, rule 1). None is built yet: the module
 /// that adds one adds its entry.
@@ -1055,7 +848,7 @@ const PERCENT_PAST_ONE: &[(&str, &str)] = &[];
 fn every_allowlist_entry_names_a_real_key() {
     let registry = crate::registry();
     let lists: [(&str, &[(&str, &str)]); 3] = [
-        ("KEYS_NOT_FROM_LABELS", &KEYS_NOT_FROM_LABELS),
+        ("KEYS_NOT_FROM_LABELS", KEYS_NOT_FROM_LABELS),
         ("NUMBERS_OF_DB", NUMBERS_OF_DB),
         ("PERCENT_PAST_ONE", PERCENT_PAST_ONE),
     ];

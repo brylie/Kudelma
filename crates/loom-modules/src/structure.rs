@@ -236,5 +236,20 @@ impl Module for PatchOutput {
     }
 }
 
+/// The modules of this family, in the order the registry lists them
+/// ([`crate::FAMILIES`]). A new module of the family goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &INPUT,
+    &OUTPUT,
+    &FADE,
+    &modes::SUM,
+    &modes::SPREAD_SUM,
+    &modes::MEMBER,
+    &modes::SELECT,
+];
+
 #[cfg(test)]
 mod tests;

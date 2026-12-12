@@ -21,3 +21,19 @@ pub use repeat::REPEAT;
 pub use strum::STRUM;
 pub use values::NOTE_VALUES;
 pub use variation::VARIATION;
+
+/// The modules of this family, in the order the registry lists them
+/// ([`crate::FAMILIES`]). A new module of the family goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &NOTE_VALUES,
+    &CHORD,
+    &FILTER,
+    &VARIATION,
+    &STRUM,
+    &HOLD,
+    &ARPEGGIATOR,
+    &REPEAT,
+];

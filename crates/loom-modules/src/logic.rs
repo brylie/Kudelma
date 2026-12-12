@@ -669,6 +669,22 @@ impl Module for Memory {
     }
 }
 
+/// The modules of this family, in the order the registry lists them
+/// ([`crate::FAMILIES`]). A new module of the family goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &DIVIDE,
+    &COMPARE,
+    &LOGIC,
+    &MEMORY,
+    &COUNTER,
+    &STEP_SELECT,
+    &SHIFT_REGISTER,
+    &STATE_MACHINE,
+];
+
 #[cfg(test)]
 mod tests;
 

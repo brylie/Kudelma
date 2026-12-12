@@ -878,6 +878,27 @@ impl Module for PhaseReverse {
     }
 }
 
+/// The modules of this family, in the order the registry lists them
+/// ([`crate::FAMILIES`]). A new module of the family goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &PHASE,
+    &PHASE_TRIGGER,
+    &WRAP,
+    &SCALE,
+    &RESET,
+    &SHIFT,
+    &REVERSE,
+    &WARP,
+    &MIRROR,
+    &FROM_CLOCK,
+    &SPLIT,
+    &SPAN,
+    &COUPLED,
+];
+
 #[cfg(test)]
 mod tests;
 

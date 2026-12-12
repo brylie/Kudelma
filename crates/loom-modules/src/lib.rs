@@ -49,127 +49,91 @@ pub mod transport;
 pub mod ui;
 pub mod voice;
 
-/// Every built-in module.
-pub static ALL: &[&ModuleDescriptor] = &[
-    &phase::PHASE,
-    &phase::PHASE_TRIGGER,
-    &phase::WRAP,
-    &phase::SCALE,
-    &phase::RESET,
-    &phase::SHIFT,
-    &phase::REVERSE,
-    &phase::WARP,
-    &phase::MIRROR,
-    &phase::FROM_CLOCK,
-    &phase::SPLIT,
-    &phase::SPAN,
-    &phase::COUPLED,
-    &lfo::LFO,
-    &osc::SINE,
-    &osc::SAW,
-    &osc::PULSE,
-    &osc::TRIANGLE,
-    &osc::NOISE,
-    &filter::SVF,
-    &filter::ONEPOLE,
-    &filter::LADDER,
-    &filter::CROSSOVER,
-    &filter::slope::SLOPE,
-    &filter::all_pass_stage::ALL_PASS_STAGE,
-    &filter::comb::COMB,
-    &filter::low_pass_gate::LOW_PASS_GATE,
-    &filter::biquad::BIQUAD,
-    &filter::hilbert::HILBERT,
-    &filter::bank::BANK,
-    &eq::EQ,
-    &dynamics::DYNAMICS,
-    &fx::delay::DELAY,
-    &fx::reverb::REVERB,
-    &fx::subharmonic::SUBHARMONIC,
-    &distort::shaper::SHAPER,
-    &distort::reducer::REDUCER,
-    &distort::drive::DRIVE,
-    &env::ENVELOPE,
-    &env::ENVELOPE_FOLLOWER,
-    &env::FUNCTION_GENERATOR,
-    &note::NOTE_VALUES,
-    &math::ADD,
-    &math::MUL,
-    &math::SUB,
-    &math::DIV,
-    &math::CONSTANT,
-    &math::PITCH_CONSTANT,
-    &math::CONVERT,
-    &math::FUNCTION,
-    &level::AMP,
-    &level::CONSTANT,
-    &level::CLAMP,
-    &level::SCALE,
-    &level::REMAP,
-    &mix::MIXER,
-    &mix::STEREO_MIXER,
-    &mix::CROSSFADE,
-    &mix::JOIN,
-    &mix::SPLIT,
-    &route::SELECTOR,
-    &io::UNIT_DELAY,
-    &io::AUDIO_OUT,
-    &io::AUDIO_IN,
-    &midi::NOTE_IN,
-    &voice::MERGE,
-    &voice::SPLIT,
-    &voice::SPREAD,
-    &voice::ASSIGN,
-    &note::CHORD,
-    &note::FILTER,
-    &note::VARIATION,
-    &note::STRUM,
-    &note::HOLD,
-    &note::ARPEGGIATOR,
-    &note::REPEAT,
-    &midi::CONTROLLER_IN,
-    &display::METER,
-    &display::NUMBER,
-    &display::SCOPE,
-    &display::SPECTRUM,
-    &display::XY,
-    &clock::CLOCK,
-    &clock::QUANTISE,
-    &clock::START_RESET,
-    &transport::TRANSPORT,
-    &pitch::SCALE,
-    &pitch::QUANTISE,
-    &pitch::MATH,
-    &gate::EUCLID,
-    &gate::SHAPER,
-    &gate::REPEATER,
-    &logic::DIVIDE,
-    &logic::COMPARE,
-    &logic::LOGIC,
-    &logic::MEMORY,
-    &logic::COUNTER,
-    &logic::STEP_SELECT,
-    &logic::SHIFT_REGISTER,
-    &logic::STATE_MACHINE,
-    &rand::SAMPLE_HOLD,
-    &rand::CHANCE,
-    &rand::RANDOM,
-    &rand::FRACTAL_NOISE,
-    &phys::BOUNCE,
-    &phys::BROWNIAN,
-    &level::SLEW,
-    &ui::BUTTON,
-    &ui::MACRO,
-    &time::DELAY,
-    &time::ALLPASS,
-    &structure::INPUT,
-    &structure::OUTPUT,
-    &structure::FADE,
-    &structure::modes::SUM,
-    &structure::modes::SPREAD_SUM,
-    &structure::modes::MEMBER,
-    &structure::modes::SELECT,
+/// Every family of built-in modules, one line each, in name order. A
+/// family is a module of this crate, and lists its own modules in its
+/// `MODULES`, so a new module touches only its family's file (CONTRIBUTING.md,
+/// Lists Git can merge).
+pub static FAMILIES: &[Family] = &[
+    // keep-sorted start
+    Family::new("clock", clock::MODULES),
+    Family::new("display", display::MODULES),
+    Family::new("distort", distort::MODULES),
+    Family::new("dynamics", dynamics::MODULES),
+    Family::new("env", env::MODULES),
+    Family::new("eq", eq::MODULES),
+    Family::new("filter", filter::MODULES),
+    Family::new("fx", fx::MODULES),
+    Family::new("gate", gate::MODULES),
+    Family::new("io", io::MODULES),
+    Family::new("level", level::MODULES),
+    Family::new("lfo", lfo::MODULES),
+    Family::new("logic", logic::MODULES),
+    Family::new("math", math::MODULES),
+    Family::new("midi", midi::MODULES),
+    Family::new("mix", mix::MODULES),
+    Family::new("note", note::MODULES),
+    Family::new("osc", osc::MODULES),
+    Family::new("phase", phase::MODULES),
+    Family::new("phys", phys::MODULES),
+    Family::new("pitch", pitch::MODULES),
+    Family::new("rand", rand::MODULES),
+    Family::new("route", route::MODULES),
+    Family::new("structure", structure::MODULES),
+    Family::new("time", time::MODULES),
+    Family::new("transport", transport::MODULES),
+    Family::new("ui", ui::MODULES),
+    Family::new("voice", voice::MODULES),
+    // keep-sorted end
 ];
+
+/// A family of built-in modules: a module of this crate and the modules it
+/// defines.
+pub struct Family {
+    /// The family's name, the name of its Rust module.
+    pub name: &'static str,
+    /// The family's modules, in the order the registry lists them.
+    pub modules: &'static [&'static ModuleDescriptor],
+}
+
+impl Family {
+    /// The family `name` with its `modules`.
+    const fn new(name: &'static str, modules: &'static [&'static ModuleDescriptor]) -> Self {
+        Self { name, modules }
+    }
+}
+
+/// The number of modules in all of `families`.
+const fn count(families: &[Family]) -> usize {
+    let (mut n, mut i) = (0, 0);
+    while i < families.len() {
+        n += families[i].modules.len();
+        i += 1;
+    }
+    n
+}
+
+/// The modules of all of `families`, one family after another. `N` is their
+/// [`count`].
+const fn join<const N: usize>(families: &[Family]) -> [&'static ModuleDescriptor; N] {
+    let mut out = [&structure::INPUT; N];
+    let (mut n, mut i) = (0, 0);
+    while i < families.len() {
+        let mut j = 0;
+        while j < families[i].modules.len() {
+            out[n] = families[i].modules[j];
+            n += 1;
+            j += 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// [`ALL`] as an array.
+static JOINED: [&ModuleDescriptor; count(FAMILIES)] = join(FAMILIES);
+
+/// Every built-in module, family by family ([`FAMILIES`]).
+pub static ALL: &[&ModuleDescriptor] = &JOINED;
 
 // Every built-in port and parameter has a label and a description, or this
 // crate does not compile.
