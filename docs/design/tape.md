@@ -3,7 +3,7 @@
 A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and the shared tape algorithm in `loom-dsp` that it and the Delay's Tape mode both use.
 
 - **Kind:** living specification.
-- **Status:** Draft. Its questions are settled; it becomes Agreed after review.
+- **Status:** Agreed.
 - **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals). No new ADR: the choices below are rules with their reasons.
 - **Use case and requirements:** [FR-LIB-15](../product/requirements.md#5-module-library-lib), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-02](../product/non-functional-requirements.md#sound-quality-and-determinism-snd). Catalogue: MT-FX-18, trait Mix and output.
 - **Evidence:** [Tape processing, 2026-12-12](../research/2026-12-12-tape-processing.md), a research snapshot of the theory and of what tape effects offer.
@@ -41,12 +41,13 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 | `wow` | Wow | 0 to 1, shown as 0 to 100% | 0 | Linear. The amount moves toward it at a set rate ([rule 11](#wow-and-flutter)) |
 | `flutter` | Flutter | 0 to 1, shown as 0 to 100% | 0 | Linear. The amount moves toward it at a set rate |
 | `bump` | Head bump | 0 to 1, shown as 0 to 100% | 0.5 | Linear, smoothed 10 ms. 0 to +6 dB at the bump |
-| `hiss` | Hiss | 0 to 1, shown as Off to -36 dB | 0 (Off) | Linear in dB above 0: -84 dB at the smallest step to -36 dB at 1, before the speed's offset ([rule 13](#hiss)). Smoothed 10 ms |
+| `hiss` | Hiss | 0 to 1, shown as Off to -36 dB | 0 (Off) | Linear in dB above 0: -84 dB RMS just above 0 to -36 dB RMS at 1, before the speed's offset ([rule 13](#hiss)). Smoothed 10 ms |
 | `dropouts` | Dropouts | 0 to 1, shown as 0 to 100% | 0 | Linear. How often the tape lifts from the head ([rule 15](#dropouts)) |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend ([rule 18](#mix-and-output)) |
+| `seed` | Seed | 1 to 65,535 | 1 | Whole number. Picks the hiss and the dropouts ([rule 16](#seeds-state-and-safety)). In the inspector |
 | `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | As the Shaper's |
 
-Every parameter takes modulation (ADR-0014), the choices too, one value per frame: a modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Shaper's does.
+Every parameter takes modulation (ADR-0014), the choices too, one value per frame. **Every value, saved or modulated, is clamped to its range on each frame, before any smoothing or glide,** as the Delay does: a modulated Wow of 3 is read as 1, and a modulated Head bump of 5 as 1. a modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Shaper's does.
 
 ### Signal path
 
@@ -58,14 +59,14 @@ For each side, every frame:
 4. **Playback.** The playback de-emphasis, the shelf's exact inverse, then the head bump's bell ([rule 10](#head-bump)).
 5. **Write** to a short buffer.
 6. **Read** the buffer at the base delay plus the wobble ([rules 11 and 12](#wow-and-flutter)). With Wow and Flutter at 0 both are 0, and the read is the sample just written. A dropout, if one runs, dips the read ([rule 15](#dropouts)).
-7. **Out.** `out = output × ((1 - mix) × dry + mix × wet)`, where `dry` is the input read from its own buffer at the base delay, with the same read.
+7. **Out.** `out = output × ((1 - mix) × dry + mix × wet)`, where `dry` is the input read from its own buffer at the same fractional base delay `B` as the wet read, on the same frame, from the same amounts, with the same read (rule 11).
 
 ## Rules
 
 ### Both sides
 
-1. **`in` and `out` are `Stereo`.** A mono cable reads on both sides, and `out` is always stereo ([stereo, rules 5, 7, and 12](stereo.md#rules)). *Why:* each side's hiss has its own seed, so a mono input with hiss comes out with a little width, as a two-track tape gives.
-2. **Both sides share one transport.** One wobble moves both reads, and one dropout lifts both. Hiss has its own seed on each side. *Why:* a tape's tracks pass the same capstan and the same heads, so their speed is the same and the image stays still. Their noise is not the same.
+1. **`in` and `out` are `Stereo`.** A mono cable reads on both sides, and `out` is always stereo ([stereo, rules 5, 7, and 12](stereo.md#rules)). *Why:* each side's hiss has its own random stream, so a mono input with hiss comes out with a little width, as a two-track tape gives.
+2. **Both sides share one transport.** One wobble moves both reads, and one dropout lifts both. Hiss has its own random stream on each side. *Why:* a tape's tracks pass the same capstan and the same heads, so their speed is the same and the image stays still. Their noise is not the same.
 
 ### Saturation
 
@@ -103,7 +104,7 @@ For each side, every frame:
 
 ### Wow and flutter
 
-11. **Wow and flutter move the read, as in the Delay.** The read is `B + a_w × w(t) + a_f × f(t)` samples, where `w(t)` and `f(t)` are the shared `tape::Wobble`'s two parts in samples, `a_w` and `a_f` the gliding amounts of Wow and Flutter (below), and `B` the base delay (rule 12).
+11. **Wow and flutter move the read, as in the Delay.** The read is `B + a_w × w(t) + a_f × f(t)` samples, where `w(t)` and `f(t)` are the shared `tape::Wobble`'s two parts, which it gives in seconds, times f_s, `a_w` and `a_f` the gliding amounts of Wow and Flutter (below), and `B` the base delay (rule 12).
     - **The parts are the Delay's, unchanged:** wow is a 0.4 Hz sine of 1.5 ms plus a seeded drift of 1.5 ms with a new value each second, and flutter a 6 Hz sine of 0.05 ms ([delay effect, rule 20](delay-effect.md#tape)). At 100% the wow changes the pitch by about 0.85% and the flutter by about 0.19%.
     - *Why the same numbers:* the Delay at Wobble 100% and the Tape at Wow and Flutter 100% wobble alike, so a player who knows one knows the other, and the two never drift apart.
     - **Two knobs,** where the Delay has one. *Why:* separate wow and flutter is the common convention in detailed tape effects ([research](../research/2026-12-12-tape-processing.md#conventions)), and a player often wants the slow drift without the fast waver.
@@ -116,7 +117,7 @@ For each side, every frame:
 
 ### Hiss
 
-13. **Hiss is seeded white noise through the shared loss.** Each side has its own `noise::Noise` with a fixed seed. Its level in dBFS is `-84 + 48 × hiss` plus the speed's offset (rule 8), whatever Drive and Match say, and 0 is off: no noise is drawn and nothing is added. It passes its own copy of the loss at the speed's settings, so it is darker at a lower speed, then the de-emphasis and the head bump with the signal.
+13. **Hiss is seeded white noise through the shared loss.** Each side has its own `noise::Noise` on its own random stream (rule 16). Its level `L` in dBFS RMS is `-84 + 48 × hiss` plus the speed's offset (rule 8), whatever Drive and Match say. The noise's white output, even from -1 to 1, is -4.77 dBFS RMS (`1 / √3`), so it is scaled by `10^((L + 4.77) / 20)`. 0 is off: no noise is drawn and nothing is added. It passes its own copy of the loss at the speed's settings, so it is darker at a lower speed, then the de-emphasis and the head bump with the signal.
     - **It is steady.** It does not follow or duck under the input, and it does not stop in silence. *Why:* a tape's hiss is steady. A gate is an effect of its own, and a Gate after the Tape gives one.
     - *Why white through the loss:* the noise is laid down on the tape, so it passes the playback chain as the signal does (Mikkonen et al. 2023, section 2).
 14. **The module is never silent with Hiss on.** A patch with Tape and Hiss above 0 is not silent with no input. Off is the default, so a new module adds no noise.
@@ -124,21 +125,24 @@ For each side, every frame:
 ### Dropouts
 
 15. **A dropout is a short rise in head spacing.** The spacing loss is `e^(-k d)` (Chowdhury 2019, eq. 13), so a lift dips the level and darkens the read at once, more in the treble.
-    - **When:** each frame with no dropout running, a seeded random draw starts one with a probability of `dropouts × 2 / f_s`. So at 100% the wait averages 0.5 s, and with the mean length of 85 ms there are about 103 dropouts a minute.
+    - **When:** each frame with no dropout running, a seeded draw of a whole 32-bit number starts one when it is below `round(dropouts × 2 / f_s × 2^32)`, a probability of `dropouts × 2 / f_s`. *Why a whole number:* at 192 kHz the probability is about 1e-5, near the step of an `f32` in 0 to 1. So at 100% the wait averages 0.5 s, and with the mean length of 85 ms there are about 103 dropouts a minute.
     - **How long and how deep:** each draws a length from 20 to 150 ms and a depth from 0.2 to 1. Over its length a raised-cosine envelope `e` rises from 0 to the depth and falls back.
-    - **What it does:** the read passes a 12 dB/octave low-pass whose cutoff moves from 20 kHz (held at 0.45 f_s) down to 2 kHz at `e = 1`, along a straight line in log frequency, and a gain of `10^(-12 e / 20)`, -12 dB at `e = 1`. The low-pass runs at every frame, at its top cutoff between dropouts, so a dropout has no step at its start.
+    - **What it does:** the read passes a 12 dB/octave low-pass, Q 0.707, whose cutoff moves from 20 kHz (held at 0.45 f_s) down to 2 kHz at `e = 1`, along a straight line in log frequency, and a gain of `10^(-12 e / 20)`, -12 dB at `e = 1`. The low-pass runs at every frame, at its top cutoff between dropouts, so a dropout has no step at its start. At its top cutoff it takes at most 0.05 dB below 16 kHz at 44.1 and 48 kHz. The speed table's -6 dB points (rule 8) and their acceptance criterion measure the stage alone, without it.
     - *Why:* dropouts are the main thing a physical model without wear misses (Chowdhury 2019, section 5.2), and most colour effects offer them ([research](../research/2026-12-12-tape-processing.md#how-common-each-feature-is)). The numbers are starting values, to be tuned by listening.
 
 ### Seeds, state, and safety
 
-16. **Every random part has a fixed internal seed.** The wobble's drift, each side's hiss, and the dropouts' draws each have their own. There is no Seed parameter. *Why:* the output is bit-identical on every run (hard rule 3).
-17. **Memory is allocated at `new`.** Two buffers per side, the wet and the dry, each of `2 × 3.05 ms × f_s + 4` samples, the longest read plus room: about 1.2 KB per side at 48 kHz. `process` allocates nothing (hard rule 1). Block-size invariant: every smoother, the wobble, the dropout, and the glide step once per frame (hard rule 2).
+16. **Every random part is seeded.** The output is bit-identical on every run (hard rule 3).
+    - **The hiss and the dropouts take `seed`,** on the module's own random streams in the per-module scheme of #1140: the hiss on lane 0, one stream per side through the channel, and the dropouts on lane 1, channel 0 only, as both sides share them. The scheme keys each stream by the module's ID, so Tape never shares a stream with another kind of module.
+    - *Why a Seed:* two Tape modules with one fixed seed would hiss identically, so on a patch with Tape on several tracks their hiss would sum 6 dB louder than separate noises, 3 dB. A different seed on each gives separate noise. It sits in the inspector, as the living systems' seeds do.
+    - **The wobble's drift keeps the Delay's fixed seed,** the Delay's left side's, outside the scheme, as the Reverb's seeds are. *Why:* the two modules wobble alike, and every Tape in a patch shares one transport's character.
+17. **Memory is allocated at `new`.** Two buffers per side, the wet and the dry, each of `ceil(2 × 3.05 ms × f_s) + 4` samples, the longest read, `2B` at full amounts, plus room for the 4-point read: about 1.2 KB per side at 48 kHz. `process` allocates nothing (hard rule 1). Block-size invariant: every smoother, the wobble, the dropout, and the glide step once per frame (hard rule 2).
 
 ### Mix and output
 
-18. **`mix` is a linear blend.** *Why:* the wet sound stays close in phase with the dry, read at the same base delay, so their amplitudes add at every amount, as in the Shaper ([shapers, rule 13](shapers.md#shaper-rules)). With Wow or Flutter on, a partial mix moves the two apart and back: a slow chorus, which is a known use of tape.
-19. **`reset` clears the buffers, the filters, the stage, and the dropout, restarts every seed, and snaps every smoother.** `param_glide` gives each smoothed parameter its time. `copy_state_from` takes over the buffers and every running state, so a replacement keeps the sound.
-20. **A non-finite input is read as 0** before the stage, so it never reaches a filter's memory.
+18. **`mix` is a linear blend.** *Why:* the wet and dry are read at the same base delay `B`, whatever the amounts, so they stay close in phase and their amplitudes add, as in the Shaper ([shapers, rule 13](shapers.md#shaper-rules)). With Wow or Flutter on, a partial mix moves the two apart and back: a slow chorus, which is a known use of tape.
+19. **`reset` clears the buffers, the filters, the stage, and the dropout, restarts every stream from its seed, and snaps every smoother, the speed's glide, and the Wow and Flutter amounts to their knobs.** `param_glide` gives each its time: 10 ms for Drive, Head bump, and Hiss, 100 ms for Speed, and 0.6 s for Wow and Flutter, a full turn of their amounts. `copy_state_from` takes over the buffers and every running state, so a replacement keeps the sound.
+20. **A non-finite input is read as 0** before the stage, so it never reaches a filter's memory. A non-finite modulated value is read as the parameter's default before the clamp.
 
 ## The shared algorithm
 
@@ -146,16 +150,19 @@ For each side, every frame:
 
 | Item | What it is |
 |---|---|
-| `Wobble` | The wow and the flutter as a read offset in seconds, from a seed and a start phase. `tick_parts` gives them apart. With `WOBBLE_MOST`, 3.05 ms |
+| `Wobble` | The wow and the flutter as a read offset in seconds, from a seed and a start phase. `tick_parts` gives them apart. With `WOBBLE_MOST`, 3.05 ms. The Delay's Analog mode uses it too, so the move changes Analog's import, not its sound |
 | `Saturation` | `tanh` by the antiderivative method (`shaper::Waveshaper` with `Curve::Saturate`), started from 0 |
-| `LossCoefficients::new(low_pass_hz, high_pass_hz, sample_rate)` | The 12 dB/octave low-pass with the make-up for the saturation's two-sample average in its damping, held at 0.45 f_s and at Q 0.707 at most, and the 6 dB/octave high-pass ([delay effect, rule 20](delay-effect.md#tape)) |
+| `LossCoefficients::new(low_pass_hz, high_pass_hz, sample_rate)` | The 12 dB/octave low-pass with the make-up for the saturation's two-sample average in its damping, held at 0.45 f_s and at Q 0.707 at most, so the make-up holds up to f_s / 4, and the 6 dB/octave one-pole high-pass ([delay effect, rule 20](delay-effect.md#tape)) |
 | `Loss` | The two filters' state |
 | `Stage` | `Saturation`, then `Loss`: the Delay's Tape colour stage |
 
 - **The Delay's Tape colour stage is `tape::Stage`,** with a low-pass at 6 kHz and a high-pass at 40 Hz. The Delay's wobble is `tape::Wobble`.
-- **Same arithmetic, so the same sound.** `Stage::tick` runs the same operations in the same order as the Delay's stage: the shaper's output in `f64` cast to `f32`, the low-pass's low output, then the high-pass's high output. The Delay's reference render `delay_effect_tape` is bit-identical through the shared code.
+- **Same arithmetic, so the same sound.** `Stage::tick` runs the same operations in the same order as the Delay's stage: the shaper's output in `f64` cast to `f32`, the low-pass's low output, then the high-pass's high output. The Delay's reference renders `delay_effect_tape` and `delay_effect_analog` are bit-identical through the shared code. Three things keep it so:
+  - `LossCoefficients::new` holds the low-pass at 0.45 f_s **before** it computes the damping, as the Delay does today;
+  - the high-pass is the one-pole, `filter::one_pole`, not another section;
+  - `Stage` resets its saturation with `reset_to(0.0)`, as the Delay's stage does, not with `Waveshaper::reset`, which would take the first input as its memory.
 - **What stays out of `Stage`.** The emphasis shelves, the drive gain, the match, the head bump, the hiss, and the dropouts belong to the Tape module. *Why:* a shelf at 0 dB or a gain of exactly 1 is not guaranteed to leave a sample bit for bit, so the Delay must not run them at all.
-- **New, for the Tape module:** `Dropout` (the seeded events of rule 15, with its envelope) and `tape::speed`, the table of rule 8. The hiss is `noise::Noise` through a `Loss`, and the head bump is two `filter::eq` sections, so neither needs a type of its own.
+- **New, for the Tape module:** `Dropout` (the seeded events of rule 15, with its envelope) and `tape::speed`, the table of rule 8. The hiss is `noise::Noise` through a `Loss`, and the head bump is one `filter::eq` bell with the loss's high-pass, so neither needs a type of its own.
 - **Tests against theory** in `tape/tests.rs`: the loss with its average is 6 dB down at its cutoff and has no peak (moved from the Delay's tests), the wobble's bound and slope, the dropout's rate over a long run and its envelope's bound, and the same seed giving the same output.
 
 ## Panel
@@ -163,6 +170,7 @@ For each side, every frame:
 - **The order:** header; the ports, `in` on the left and `out` on the right; the face; a row with Speed and Match; then two rows of knobs.
 - **First knob row:** Drive, Wow, Flutter, Head bump.
 - **Second knob row:** Hiss, Dropouts, Mix, Output.
+- **Seed** is in the inspector only.
 - **Spoken line:** "Tape, 15 ips. Drive +6 dB, wow 20%, flutter 10%, hiss off." Wow, flutter, and dropouts are left out at 0. Hiss is always said, "hiss off" or "hiss -60 dB", so a player knows whether the module adds noise. With Match off it ends ", match off".
 - **The face** is the Transfer curve archetype, as Drive's: the tape's curve at the current Drive, emphasis included. It is built with Drive's face ([module faces, The archetypes](module-faces.md#the-archetypes)). *Why not a tape loop:* here the heads' gap is at most 6 ms, with no time control, so a loop would show almost nothing that changes. The knobs move the curve. A tape-loop form may come later, once the Delay's Tape face exists.
 
@@ -174,10 +182,12 @@ For each side, every frame:
 - [ ] With Match on, a -6 dBFS 100 Hz sine keeps its level within 0.5 dB across the Drive range. (unit test)
 - [ ] The stage at each speed is 6 dB down at the table's setting, within 0.1 dB, where the setting is at most f_s / 4, and at the table's -6 dB point within 2% at 48 kHz otherwise. It has no peak, at 44.1 and 48 kHz. (unit test)
 - [ ] At each open-reel speed, the output at `f_b` with `bump` 1 is 6 dB above the output with `bump` 0, within 0.1 dB. (unit test)
-- [ ] Wow and Flutter at 100%: the read is never more than 6.1 ms behind the write and never ahead of it. The offset from `B` is the same as the Delay's wobble offset for the same seed and amount. Turning Wow and Flutter from 0 to 100% at once keeps the read's slope within 2.1% and has no step. (unit test)
+- [ ] Wow and Flutter at 100%: the read is never more than 6.1 ms behind the write and never ahead of it. With Wow and Flutter at 100%, the offset from `B` is within 1e-9 samples of the Delay's Tape offset at Wobble 100%, depth 1, with the Delay's left side's seed and start. Turning Wow and Flutter from 0 to 100% at once keeps the read's slope within 2.1% and has no step. (unit test)
 - [ ] A change of speed while a sine plays has no step larger than the sine's own largest step plus 1e-3. (unit test)
 - [ ] Hiss at 1, 30 ips, silent input, any Drive: the noise source's level is -36 dBFS within 1 dB before its loss, and each side's noise differs. Hiss at 0: the output of silence is exactly 0. (unit test)
 - [ ] Dropouts at 1 over 60 s: between 80 and 125 dropouts, none deeper than -12 dB, none longer than 150 ms. (unit test)
+- [ ] Wow modulated to 5 reads as 1: the read is never ahead of the write and never more than 6.1 ms behind. Head bump modulated to 5 lifts at most 6 dB. (unit test)
+- [ ] Two Tapes with different seeds hiss apart; with the same seed, identically. (unit test)
 - [ ] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)
 - [ ] No allocation in `process`; `tape` items in `crates/loom-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
 - [ ] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
