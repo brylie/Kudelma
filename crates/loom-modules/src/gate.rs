@@ -75,7 +75,11 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         gate_output("trigger", "Trigger", "Fires once on entering each hit."),
-        gate_output("gate", "Gate", "High for the whole of each hit step."),
+        gate_output(
+            "gate",
+            "Gate",
+            "Rises on each hit and falls after the length, or when the step ends.",
+        ),
         gate_output("accent", "Accent", "Fires once on the pattern's first hit."),
     ],
     params: &[
@@ -125,17 +129,29 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer(),
+        ParamSpec {
+            name: "length",
+            label: "Length",
+            description: "How much of each hit step the gate is high, read as the hit starts. At 100% hits next to each other join into one gate; lower it, or use Trigger, to start each hit again.",
+            min: 0.01,
+            max: 1.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
     panel: Panel::new(
         12,
-        4 + crate::phase::RING_STEP_ROWS,
+        7 + crate::phase::RING_STEP_ROWS,
         &[
             Widget::face(0, 0, 12, crate::phase::RING_STEP_ROWS, &EUCLID_FACE),
             Widget::select(0, crate::phase::RING_STEP_ROWS, "source"),
             Widget::number(6, crate::phase::RING_STEP_ROWS, "steps").wide(6),
             Widget::number(0, crate::phase::RING_STEP_ROWS + 2, "hits").wide(6),
             Widget::number(6, crate::phase::RING_STEP_ROWS + 2, "rotation").wide(6),
+            Widget::knob(4, crate::phase::RING_STEP_ROWS + 4, "length"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -189,6 +205,33 @@ fn count(value: f32) -> u32 {
     value.round().max(0.0) as u32
 }
 
+/// When the gate of the hit playing now falls, taken as the hit starts
+/// (p2-modules.md, Euclidean rhythm, Length).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Fall {
+    /// It holds to the end of the step: a length that reads 100%, or a Clock mode hit
+    /// with no measurement yet.
+    AtStepEnd,
+    /// It falls once the phase is this far from `entry`, both in steps.
+    Phase {
+        /// The phase times the steps, where the hit started.
+        entry: f32,
+        /// The steps the hit started with.
+        steps: f32,
+        /// The share of a step.
+        length: f32,
+    },
+    /// It falls once this many frames have passed since the entering clock.
+    /// It counts its own frames, so a clock that enters no step, after a
+    /// change to Phase mode, does not restart it.
+    Clock {
+        /// Length times the time between the last two clocks, in frames.
+        frames: f64,
+        /// Frames since the hit started.
+        elapsed: u64,
+    },
+}
+
 /// State for `loom.gate.euclidean`.
 #[derive(Clone)]
 struct Euclid {
@@ -196,6 +239,16 @@ struct Euclid {
     steps: u32,
     hits: u32,
     rotation: u32,
+    /// The gate's share of a step, 0.01 to 1.
+    length: f32,
+    /// How the gate of the hit playing now falls.
+    fall: Fall,
+    /// Frames since the last rising edge on `clock`, or `None` before the
+    /// first one since start.
+    since_clock: Option<u64>,
+    /// The frames between the last two clocks, or `None` before two clocks
+    /// since start. A `reset` keeps it.
+    clock_interval: Option<u64>,
     /// The steps, from the phase or the clock (shared with Quantise to Clock).
     follower: StepFollower,
     /// The gate's level, held for the whole step.
@@ -209,6 +262,7 @@ impl Euclid {
     const STEPS: usize = EUCLID.param_index("steps").unwrap();
     const HITS: usize = EUCLID.param_index("hits").unwrap();
     const ROTATION: usize = EUCLID.param_index("rotation").unwrap();
+    const LENGTH: usize = EUCLID.param_index("length").unwrap();
     const PHASE_IN: usize = EUCLID.input_index("phase").unwrap();
 
     /// A module with every parameter at its default, before its first step.
@@ -218,10 +272,54 @@ impl Euclid {
             steps: 16,
             hits: 4,
             rotation: 0,
+            length: 1.0,
+            fall: Fall::AtStepEnd,
+            since_clock: None,
+            clock_interval: None,
             follower: StepFollower::new(),
             gate: false,
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
+        }
+    }
+}
+
+impl Euclid {
+    /// How a hit that starts on this frame falls, with `length` of a step.
+    fn fall_for(&self, clocked: bool, phase: f32, steps: u32, length: f32) -> Fall {
+        // Every value the knob reads as 100% holds the step, so the panel and
+        // the help text agree with what plays.
+        if loom_core::percent_points(length) >= 100.0 {
+            Fall::AtStepEnd
+        } else if clocked {
+            self.clock_interval.map_or(Fall::AtStepEnd, |frames| Fall::Clock {
+                frames: f64::from(length) * frames as f64,
+                elapsed: 0,
+            })
+        } else {
+            // The entry frame has a finite phase: a bad one enters no step.
+            let steps = steps as f32;
+            Fall::Phase {
+                entry: loom_dsp::phase::wrap(phase) * steps,
+                steps,
+                length,
+            }
+        }
+    }
+
+    /// Whether the gate falls on this frame, inside its step. Called once
+    /// for each frame after the hit's first while its gate is high.
+    fn falls(&mut self, phase: f32) -> bool {
+        match &mut self.fall {
+            Fall::AtStepEnd => false,
+            // A bad phase holds the step, and the gate with it.
+            Fall::Phase { entry, steps, length } => {
+                phase.is_finite() && (loom_dsp::phase::wrap(phase) * *steps - *entry).abs() >= *length
+            }
+            Fall::Clock { frames, elapsed } => {
+                *elapsed = elapsed.saturating_add(1);
+                *elapsed as f64 >= *frames
+            }
         }
     }
 }
@@ -238,6 +336,7 @@ impl Module for Euclid {
         let steps = io.param(Self::STEPS);
         let hits = io.param(Self::HITS);
         let rotation = io.param(Self::ROTATION);
+        let length = io.param(Self::LENGTH);
         // A cable in `phase` drives the module in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged. Plugging and
         // pulling follow the rules for changing the source.
@@ -249,6 +348,18 @@ impl Module for Euclid {
             // The detectors see every frame, so a change of source is no event.
             let clock_rose = self.clock.rising(clock[i]);
             let reset_rose = self.reset.rising(reset[i]);
+            // Every clock is measured, in every mode, and a reset keeps the
+            // measurement, so a reset on each bar does not lose it.
+            if clock_rose {
+                // `since` counts the frames after the last clock, so the
+                // time from clock to clock is one more.
+                if let Some(since) = self.since_clock {
+                    self.clock_interval = Some(since.saturating_add(1));
+                }
+                self.since_clock = Some(0);
+            } else if let Some(since) = self.since_clock.as_mut() {
+                *since = since.saturating_add(1);
+            }
             let step_source = if clocked {
                 StepSource::Clock {
                     clock: clock_rose,
@@ -282,6 +393,12 @@ impl Module for Euclid {
                 self.gate = pattern.is_hit(step) && !silent;
                 fired = self.gate;
                 accent = pattern.is_first_hit(step) && !silent;
+                if self.gate {
+                    let length = length.map_or(i, self.length, |v| v).clamp(0.01, 1.0);
+                    self.fall = self.fall_for(clocked, phase[i], steps, length);
+                }
+            } else if self.gate && self.falls(phase[i]) {
+                self.gate = false;
             }
             trigger_out[i] = trigger(fired);
             gate_out[i] = trigger(self.gate);
@@ -302,6 +419,7 @@ impl Module for Euclid {
             Self::STEPS => self.steps = count(value),
             Self::HITS => self.hits = count(value),
             Self::ROTATION => self.rotation = count(value),
+            Self::LENGTH => self.length = value,
             _ => {}
         }
     }
@@ -310,6 +428,9 @@ impl Module for Euclid {
     fn reset(&mut self) {
         self.follower.reset();
         self.gate = false;
+        self.fall = Fall::AtStepEnd;
+        self.since_clock = None;
+        self.clock_interval = None;
         self.clock.reset();
         self.reset.reset();
     }

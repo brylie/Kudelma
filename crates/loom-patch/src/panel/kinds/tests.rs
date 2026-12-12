@@ -267,11 +267,13 @@ fn a_path_that_is_no_instance_has_no_items() {
     assert!(hierarchy.exposed_items(ModuleId(9)).next().is_none());
 }
 
-/// No example has a hand-made panel, so each opens with nothing put right and
-/// saves with none.
+/// An example with no hand-made panel opens with nothing put right and saves
+/// with none. Euclidean rings carries its built-in's designed panel, so it is
+/// left out here.
 #[test]
 fn an_example_without_a_panel_saves_without_one() {
-    for patch in examples() {
+    let designed = |patch: &Patch| patch.panel.is_some() || patch.subpatches.values().any(|sub| sub.panel.is_some());
+    for patch in examples().into_iter().filter(|patch| !designed(patch)) {
         let (mut controller, mut hierarchy) = load(&patch);
         hierarchy.sync(&mut controller).unwrap();
         assert!(hierarchy.take_panel_notes().is_empty(), "{}", patch.metadata.name);
