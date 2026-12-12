@@ -108,7 +108,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "rate",
             label: "Rate",
-            description: "How many waves per second in free mode, while the phase input has no cable.",
+            description: "How many waves per second in free mode, while the phase input has no cable. An assignment on it speeds the wave up and slows it down.",
             min: 0.01,
             max: 50.0,
             default: 1.0,

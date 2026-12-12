@@ -577,7 +577,7 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         12,
         5,
         &[
-            Widget::select(0, 0, "mode"),
+            Widget::select(3, 0, "mode"),
             // Each lane is labelled once, by its number (principle 10).
             Widget::knob(0, 2, "chance1").captioned("1"),
             Widget::knob(3, 2, "chance2").captioned("2"),

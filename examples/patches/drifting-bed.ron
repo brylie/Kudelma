@@ -14,10 +14,12 @@
 //   Each chord swells in over 4 s and sinks to a fifth over 10 s, so the
 //   bed breathes between changes.
 // - Arpeggio: the same notes one at a time, in random order. Every 4 bars
-//   Chance sets or clears a Memory, so the arpeggio plays or rests for whole
-//   phrases, fading over 3 seconds.
+//   Chance, in Latch, picks play or rest and holds it. A Slew turns that
+//   into a 3 second fade on the arpeggio's Amplifier, so it plays or rests
+//   for whole phrases.
 // - Bass: Voice Merge picks the chord's lowest note, an octave down. A
-//   Counter flips a Memory every 8 bars, so the bass fades in and out.
+//   Counter flips a Memory every 8 bars, and a Slew fades the bass in and
+//   out over 8 seconds.
 // The drone, bottom row: the scale's root two octaves down, from the start.
 // One reverb holds everything.
 //
@@ -62,15 +64,14 @@ Patch(
         PatchModule(id: 14, kind: "loom.level.amplifier@1", params: {"gain": 0.15}, position: Some((1275.0, 570.0))),
         PatchModule(id: 15, kind: "loom.voice.merge@1", position: Some((1485.0, 570.0))),
         // Arpeggio with long chance rests
-        PatchModule(id: 16, kind: "loom.note.arpeggiator@1", params: {"division": 8.0, "pattern": 4.0, "octaves": 2.0, "seed": 5.0}, position: Some((1155.0, 975.0))),
-        PatchModule(id: 17, kind: "loom.osc.sine@1", params: {"octave": 1.0}, position: Some((1470.0, 975.0))),
-        PatchModule(id: 18, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 0.01, "decay": 0.8}, position: Some((1680.0, 975.0))),
-        PatchModule(id: 19, kind: "loom.level.amplifier@1", params: {"gain": 0.25}, position: Some((2040.0, 975.0))),
-        PatchModule(id: 20, kind: "loom.level.amplifier@1", position: Some((2250.0, 975.0))),
+        PatchModule(id: 16, kind: "loom.note.arpeggiator@1", params: {"division": 8.0, "pattern": 4.0, "octaves": 2.0, "seed": 5.0}, position: Some((945.0, 975.0))),
+        PatchModule(id: 17, kind: "loom.osc.sine@1", params: {"octave": 1.0}, position: Some((1260.0, 975.0))),
+        PatchModule(id: 18, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 0.01, "decay": 0.8}, position: Some((1470.0, 975.0))),
+        PatchModule(id: 19, kind: "loom.level.amplifier@1", params: {"gain": 0.25}, position: Some((1830.0, 975.0))),
+        PatchModule(id: 20, kind: "loom.level.amplifier@1", position: Some((2040.0, 975.0))),
+        PatchModule(id: 24, kind: "loom.level.slew@1", params: {"rise": 3.0, "fall": 3.0}, position: Some((735.0, 975.0))),
         PatchModule(id: 21, kind: "loom.clock.divide@1", params: {"division": 4.0}, position: Some((270.0, 975.0))),
-        PatchModule(id: 22, kind: "loom.gate.chance@1", params: {"chance1": 0.5, "seed": 9.0}, position: Some((510.0, 975.0))),
-        PatchModule(id: 23, kind: "loom.logic.memory@1", position: Some((735.0, 975.0))),
-        PatchModule(id: 24, kind: "loom.level.slew@1", params: {"rise": 3.0, "fall": 3.0}, position: Some((945.0, 975.0))),
+        PatchModule(id: 22, kind: "loom.gate.chance@1", params: {"chance1": 0.5, "seed": 9.0, "mode": 1.0}, position: Some((510.0, 975.0))),
         // Bass: lowest chord note, fading in and out every 8 bars
         PatchModule(id: 25, kind: "loom.voice.merge@1", params: {"mode": 3.0}, position: Some((915.0, 1395.0))),
         PatchModule(id: 26, kind: "loom.pitch.math@1", params: {"octave": -1.0}, position: Some((1125.0, 1395.0))),
@@ -85,9 +86,9 @@ Patch(
         PatchModule(id: 35, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.1}, position: Some((795.0, 1665.0))),
         PatchModule(id: 36, kind: "loom.level.amplifier@1", params: {"gain": 0.2}, position: Some((1005.0, 1665.0))),
         // Mix and space
-        PatchModule(id: 30, kind: "loom.mix.stereo@1", params: {"pan1": -0.2, "pan2": 0.35, "pan3": 0.0, "pan4": 0.0, "level1": 0.6, "level2": 0.6, "level3": 0.6, "level4": 0.6}, position: Some((2505.0, 570.0))),
-        PatchModule(id: 37, kind: "loom.fx.reverb@2", params: {"decay": 14.0, "size": 0.9, "mix": 0.45}, position: Some((2730.0, 570.0))),
-        PatchModule(id: 38, kind: "loom.io.audio-out@1", position: Some((3000.0, 570.0))),
+        PatchModule(id: 30, kind: "loom.mix.stereo@1", params: {"pan1": -0.2, "pan2": 0.35, "pan3": 0.0, "pan4": 0.0, "level1": 0.6, "level2": 0.6, "level3": 0.6, "level4": 0.6}, position: Some((2295.0, 570.0))),
+        PatchModule(id: 37, kind: "loom.fx.reverb@2", params: {"decay": 14.0, "size": 0.9, "mix": 0.45}, position: Some((2520.0, 570.0))),
+        PatchModule(id: 38, kind: "loom.io.audio-out@1", position: Some((2790.0, 570.0))),
     ],
     cables: [
         // Heartbeat loop
@@ -115,12 +116,10 @@ Patch(
         PatchCable(from: (17, "out"), to: (19, "in")),
         PatchCable(from: (18, "out"), to: (19, "level")),
         PatchCable(from: (19, "out"), to: (20, "in")),
+        PatchCable(from: (22, "a1"), to: (24, "in")),
+        PatchCable(from: (24, "out"), to: (20, "level")),
         PatchCable(from: (1, "on_bar"), to: (21, "clock")),
         PatchCable(from: (21, "trigger"), to: (22, "trigger1")),
-        PatchCable(from: (22, "a1"), to: (23, "a")),
-        PatchCable(from: (22, "b1"), to: (23, "b")),
-        PatchCable(from: (23, "out"), to: (24, "in")),
-        PatchCable(from: (24, "out"), to: (20, "level")),
         PatchCable(from: (20, "out"), to: (30, "in2")),
         // Bass
         PatchCable(from: (9, "pitch"), to: (25, "in")),

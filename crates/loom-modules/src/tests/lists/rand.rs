@@ -12,6 +12,7 @@ pub(super) const NON_KNOB: &[(&str, &str)] = &[
     ("loom.mod.sample-hold", "mode"),
     ("loom.mod.random", "mode"),
     ("loom.mod.random", "distribution"),
+    ("loom.gate.chance", "mode"),
 ];
 
 /// The rand set's part of [`super::TIMES_FROM_0`].
