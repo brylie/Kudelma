@@ -528,14 +528,14 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     outputs: &[
-        chance_output("a1", "A 1", "Carries lane 1's input when the choice was A."),
-        chance_output("a2", "A 2", "Carries lane 2's input when the choice was A."),
-        chance_output("a3", "A 3", "Carries lane 3's input when the choice was A."),
-        chance_output("a4", "A 4", "Carries lane 4's input when the choice was A."),
-        chance_output("b1", "B 1", "Carries lane 1's input when the choice was B."),
-        chance_output("b2", "B 2", "Carries lane 2's input when the choice was B."),
-        chance_output("b3", "B 3", "Carries lane 3's input when the choice was B."),
-        chance_output("b4", "B 4", "Carries lane 4's input when the choice was B."),
+        chance_output("a1", "A 1", "Carries lane 1's input when the choice was A, or stays high in Latch."),
+        chance_output("a2", "A 2", "Carries lane 2's input when the choice was A, or stays high in Latch."),
+        chance_output("a3", "A 3", "Carries lane 3's input when the choice was A, or stays high in Latch."),
+        chance_output("a4", "A 4", "Carries lane 4's input when the choice was A, or stays high in Latch."),
+        chance_output("b1", "B 1", "Carries lane 1's input when the choice was B, or stays high in Latch."),
+        chance_output("b2", "B 2", "Carries lane 2's input when the choice was B, or stays high in Latch."),
+        chance_output("b3", "B 3", "Carries lane 3's input when the choice was B, or stays high in Latch."),
+        chance_output("b4", "B 4", "Carries lane 4's input when the choice was B, or stays high in Latch."),
     ],
     params: &[
         chance_param(
@@ -559,17 +559,30 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
             "How likely lane 4 is to pick A. At 0 it never does; at 1 it always does.",
         ),
         seed_param("Picks the sequence of choices. The same seed gives the same choices."),
+        ParamSpec {
+            name: "mode",
+            label: "Mode",
+            description: "Follow: the chosen output carries the input. Latch: the chosen output stays high until the lane's next choice.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Follow", "Latch"]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Chance::new())),
     panel: Panel::new(
         12,
-        3,
+        5,
         &[
+            Widget::select(0, 0, "mode"),
             // Each lane is labelled once, by its number (principle 10).
-            Widget::knob(0, 0, "chance1").captioned("1"),
-            Widget::knob(3, 0, "chance2").captioned("2"),
-            Widget::knob(6, 0, "chance3").captioned("3"),
-            Widget::knob(9, 0, "chance4").captioned("4"),
+            Widget::knob(0, 2, "chance1").captioned("1"),
+            Widget::knob(3, 2, "chance2").captioned("2"),
+            Widget::knob(6, 2, "chance3").captioned("3"),
+            Widget::knob(9, 2, "chance4").captioned("4"),
         ],
     ),
     displays: &[],
@@ -580,7 +593,8 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
 /// Where a lane's input is going.
 #[derive(Clone, Copy, PartialEq)]
 enum Route {
-    /// The input is low, so both outputs are 0.
+    /// The input is low in Follow, or nothing is chosen yet in Latch, so
+    /// both outputs are 0.
     Off,
     /// The last rising edge picked A.
     A,
@@ -610,6 +624,9 @@ struct Chance {
     active: u32,
     /// The stereo channel the streams last started for.
     channel: usize,
+    /// Latch mode: the chosen output stays high until the lane's next
+    /// rising edge.
+    latch: bool,
 }
 
 /// The number of lanes in Chance.
@@ -625,6 +642,7 @@ const _: () = {
 impl Chance {
     const CHANCE1: usize = CHANCE.param_index("chance1").unwrap();
     const SEED: usize = CHANCE.param_index("seed").unwrap();
+    const MODE: usize = CHANCE.param_index("mode").unwrap();
     const TRIGGER1_IN: usize = CHANCE.input_index("trigger1").unwrap();
 
     /// A module with every parameter at its default, every lane low, and its
@@ -641,6 +659,7 @@ impl Chance {
             seed: 1,
             active: 1,
             channel: 0,
+            latch: false,
         };
         chance.restart(1);
         chance
@@ -690,23 +709,32 @@ impl Module for Chance {
                 self.active = next;
                 self.restart(next);
             }
+            // In Latch, a reset also drops every lane low until its next
+            // choice.
+            if restart && self.latch {
+                self.lanes.iter_mut().for_each(|lane| lane.route = Route::Off);
+            }
             for n in 0..CHANCE_LANES {
                 let lane = &mut self.lanes[n];
                 let input = inputs[n][i];
                 if lane.edge.rising(input) {
                     let chance = chances[n].at_or(i, self.chances[n]);
                     lane.route = if lane.rng.draw() < chance { Route::A } else { Route::B };
-                } else if !lane.edge.is_high() {
+                } else if !lane.edge.is_high() && !self.latch {
                     lane.route = Route::Off;
                 }
-                a[n][i] = if lane.route == Route::A { input } else { 0.0 };
-                b[n][i] = if lane.route == Route::B { input } else { 0.0 };
+                // Follow carries the input; Latch holds the chosen side high.
+                let level = if self.latch { 1.0 } else { input };
+                a[n][i] = if lane.route == Route::A { level } else { 0.0 };
+                b[n][i] = if lane.route == Route::B { level } else { 0.0 };
             }
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::SEED {
+        if index == Self::MODE {
+            self.latch = value >= 0.5;
+        } else if index == Self::SEED {
             self.seed = seed_from(value);
             self.active = self.seed;
             self.restart(self.seed);

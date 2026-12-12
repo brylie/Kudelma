@@ -25,14 +25,14 @@ Four lanes that pass each trigger or gate to output A with a set chance, and to 
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **A 1** (`a1`) | gate | unipolar | Carries lane 1's input when the choice was A. |
-| **A 2** (`a2`) | gate | unipolar | Carries lane 2's input when the choice was A. |
-| **A 3** (`a3`) | gate | unipolar | Carries lane 3's input when the choice was A. |
-| **A 4** (`a4`) | gate | unipolar | Carries lane 4's input when the choice was A. |
-| **B 1** (`b1`) | gate | unipolar | Carries lane 1's input when the choice was B. |
-| **B 2** (`b2`) | gate | unipolar | Carries lane 2's input when the choice was B. |
-| **B 3** (`b3`) | gate | unipolar | Carries lane 3's input when the choice was B. |
-| **B 4** (`b4`) | gate | unipolar | Carries lane 4's input when the choice was B. |
+| **A 1** (`a1`) | gate | unipolar | Carries lane 1's input when the choice was A, or stays high in Latch. |
+| **A 2** (`a2`) | gate | unipolar | Carries lane 2's input when the choice was A, or stays high in Latch. |
+| **A 3** (`a3`) | gate | unipolar | Carries lane 3's input when the choice was A, or stays high in Latch. |
+| **A 4** (`a4`) | gate | unipolar | Carries lane 4's input when the choice was A, or stays high in Latch. |
+| **B 1** (`b1`) | gate | unipolar | Carries lane 1's input when the choice was B, or stays high in Latch. |
+| **B 2** (`b2`) | gate | unipolar | Carries lane 2's input when the choice was B, or stays high in Latch. |
+| **B 3** (`b3`) | gate | unipolar | Carries lane 3's input when the choice was B, or stays high in Latch. |
+| **B 4** (`b4`) | gate | unipolar | Carries lane 4's input when the choice was B, or stays high in Latch. |
 
 ## Parameters
 
@@ -43,11 +43,13 @@ Four lanes that pass each trigger or gate to output A with a set chance, and to 
 | **Chance 3** (`chance3`) | 0 to 1 | 0.5 | How likely lane 3 is to pick A. At 0 it never does; at 1 it always does. |
 | **Chance 4** (`chance4`) | 0 to 1 | 0.5 | How likely lane 4 is to pick A. At 0 it never does; at 1 it always does. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sequence of choices. The same seed gives the same choices. |
+| **Mode** (`mode`) | Follow or Latch | Follow | Follow: the chosen output carries the input. Latch: the chosen output stays high until the lane's next choice. |
 
 ## Panel
 
-12 by 3 grid units.
+12 by 5 grid units.
 
+- Select: **Mode** (`mode`)
 - Knob: **Chance 1** (`chance1`)
 - Knob: **Chance 2** (`chance2`)
 - Knob: **Chance 3** (`chance3`)

@@ -130,7 +130,7 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // the key change, in bar 2, is checked by the engine tests in
         // `tests/quantise.rs`, not by this render.
         Some("wandering-in-key") => (38_400, &[]),
-        // 2 s holds the drone and the start of the pad's 3 s swell. The
+        // 2 s holds the drone and the start of the pad's 4 s swell. The
         // hour-long run of this patch was checked once by hand, in the
         // practitioner review of 2026-12-12, not by this render.
         Some("drifting-bed") => (96_000, &[]),

@@ -230,3 +230,61 @@ fn another_module_gives_no_state_to_copy() {
     });
     assert!(!chance(&[]).copy_state_from(other.as_ref()));
 }
+
+/// In Latch, a one-frame trigger holds the chosen output at 1 until the
+/// lane's next trigger, and exactly one side is high after the first.
+#[test]
+fn latch_holds_the_choice_until_the_next_trigger() {
+    let trigger = clock(4_000, 400);
+    let mut m = chance(&[("mode", 1.0)]);
+    let out = render(m.as_mut(), [Some(&trigger), None, None, None, None], 4_000, 64);
+    for i in 0..4_000 {
+        let (a, b) = (out.a[0][i], out.b[0][i]);
+        assert!((a == 1.0) ^ (b == 1.0), "frame {i}: a {a}, b {b}");
+        assert!(a == 0.0 || a == 1.0);
+    }
+    // Each choice holds for the whole step.
+    for step in 0..10 {
+        let first = out.a[0][step * 400];
+        assert!(out.a[0][step * 400..(step + 1) * 400].iter().all(|&v| v == first));
+    }
+}
+
+/// Latch makes the same choices as Follow: only what the outputs carry
+/// between triggers changes.
+#[test]
+fn latch_makes_the_same_choices_as_follow() {
+    let trigger = clock(4_000, 100);
+    let mut follow = chance(&[]);
+    let mut latch = chance(&[("mode", 1.0)]);
+    let f = render(follow.as_mut(), [Some(&trigger), None, None, None, None], 4_000, 64);
+    let l = render(latch.as_mut(), [Some(&trigger), None, None, None, None], 4_000, 64);
+    for step in 0..40 {
+        assert_eq!(f.a[0][step * 100], l.a[0][step * 100]);
+    }
+}
+
+/// In Latch, a reset drops every lane low until its next choice, and Latch
+/// gives the same output at any block size.
+#[test]
+fn latch_reset_drops_the_lanes_and_block_size_does_not_matter() {
+    let trigger = clock(2_000, 500);
+    let mut reset = vec![0.0; 2_000];
+    reset[700] = 1.0;
+    let mut m = chance(&[("mode", 1.0), ("chance1", 1.0)]);
+    let out = render(m.as_mut(), [Some(&trigger), None, None, None, Some(&reset)], 2_000, 64);
+    assert_eq!(fired(&out.a[0][..700]), 700);
+    assert_eq!(fired(&out.a[0][700..1_000]), 0);
+    assert_eq!(fired(&out.a[0][1_000..]), 1_000);
+    let mut one = chance(&[("mode", 1.0)]);
+    let mut many = chance(&[("mode", 1.0)]);
+    let a = render(one.as_mut(), [Some(&trigger), None, None, None, Some(&reset)], 2_000, 1);
+    let b = render(
+        many.as_mut(),
+        [Some(&trigger), None, None, None, Some(&reset)],
+        2_000,
+        64,
+    );
+    assert_eq!(a.a, b.a);
+    assert_eq!(a.b, b.b);
+}
