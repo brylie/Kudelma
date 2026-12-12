@@ -19,6 +19,7 @@ use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{biquad, butterworth, comb, crossover, eq, hilbert, ladder, one_pole, svf};
 use loom_dsp::gradient_noise::Fbm;
+use loom_dsp::hard_sync::{Shape, Synced, edge_fraction};
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
@@ -203,6 +204,22 @@ fn shapes_never_allocate() {
         saw.reset();
         pulse.reset(0.3);
         triangle.reset();
+    });
+}
+
+/// Every synced shape, with and without restarts.
+#[test]
+fn synced_shapes_never_allocate() {
+    let mut synced = Synced::new();
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let phase = (i as f32 * 0.013).fract();
+            let edge = (i % 37 == 0).then(|| edge_fraction(0.99, phase));
+            for shape in [Shape::Sine, Shape::Saw, Shape::Triangle, Shape::Pulse { width: 0.3 }] {
+                synced.tick(shape, 0.021, edge);
+            }
+        }
+        synced.reset();
     });
 }
 

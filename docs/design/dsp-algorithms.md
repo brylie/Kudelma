@@ -34,7 +34,21 @@ A band limit needs the phase step. Each shape has a function that takes it (`saw
 - **An edge that a parameter moves has its own step.** Pulse keeps the last place of its falling edge apart from the phase, so when the width moves under modulation, that edge is smoothed at the speed it really moves.
 - **Corrections that overlap stay in range.** Under audio-rate modulation the two edges of `pulse` can fall within one window, so it clamps its sum to -1 to 1.
 
-The sync API itself waits for its own specification. See [phase and cycles](../learn/phase-and-cycles.md).
+See [phase and cycles](../learn/phase-and-cycles.md).
+
+### Hard sync
+
+**Status:** Agreed with the navigator on the plan for [#547](https://github.com/brylie/LoomDSP/issues/547), 2026-12-12, for `loom-dsp` only. The `sync` input on the oscillator modules is Proposed in [oscillators](oscillators.md).
+
+A shape under hard sync runs its own phase and restarts it each time a master phase wraps. `hard_sync::Synced` owns that phase, because a restart needs what a cable does not carry.
+
+- **Where the edge fell.** `edge_fraction(previous, now)` says how long before `now` the master wrapped, as a share of a sample, from 0 up to but not including 1: `now / step` for a rising master and `(1 - now) / step` for a falling one, with the step from `phase::shortest_step`. The caller finds the frame of the wrap with loom-core's `WrapDetector`, the rule every wrap in LoomDSP uses. *Why a phase and not a trigger:* a trigger tells only the sample, and the correction needs the share of it.
+- **How big the jump is.** `Synced` knows its own phase at the edge, so the jump is the wave just after the restart less the wave there. A phase running backward restarts towards the end of its cycle, so it takes the value there.
+- **The correction.** `step_edge(jump, late)` is the two-sample polynomial step scaled by the jump, as `poly_blep` is for a jump of 2. `ramp_edge(bend, late)` is its integral, scaled by the change of slope per sample, as `poly_blamp` is: a sine or a triangle cut part way up a slope has a corner as well as a jump. Each returns the part for the sample before the edge and the part for the sample after it.
+- **Edges a restart cuts off.** The sample before the edge already made the part of its correction for the jumps it expected next. A restart that comes first means some of those never happen. `Synced::tick` takes their part back from the sample before, and adds the part after for the jumps the old phase met before the edge and the new phase met after it.
+- **Both sides, one API.** `Synced::tick` returns `Tick { value, before }`: `value` is the sample now, and `before` is what to add to the sample before it, which is not 0 only on a sample with a restart. A caller that plays one sample late adds `before`; one that does not drops it. *Why:* the module decides between a one-sample delay and a correction after the edge only, with no second API ([oscillators](oscillators.md)).
+- **How much it removes.** Against a naive synced shape, with the master at 1100 Hz and the slave 2.7 times faster at 48 kHz, both sides together leave 3.6 to 4.6% of the alias power on every shape. The side after the edge alone leaves about 10% on the saw and the pulse and about 40% on the sine and the triangle. `a_synced_shape_has_far_less_aliasing_than_a_naive_one` and `the_side_after_the_edge_alone_removes_less` check it.
+- **With no restart** each shape is its band-limited function, within 1e-4 (`with_no_edge_each_shape_is_its_function`). A master in step with the slave changes nothing (`a_master_in_step_changes_nothing`).
 
 ## Keeping coefficients
 
@@ -132,6 +146,9 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `warp::bend`, `warp::s_curve` | C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", in *Graphics Gems IV*, Academic Press, 1994, pages 401 to 403 | Record | Publisher record, DOI 10.1016/b978-0-12-336156-1.50050-1, ISBN 9780123361561. It gives the series name, *Graphics Gems*, and Open Library gives the volume for that ISBN. We found no open copy of the text. Tests check the curves' values, and that the opposite amount undoes them |
 | `saw`, `pulse`, `triangle` (two-sample step) | V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing Magazine 24(2), 2007, pages 116 to 125 | Record | Publisher record, DOI 10.1109/msp.2007.323276. We found no open copy of the text. Tests check the aliasing |
 | `triangle` (ramp, `poly_blamp`) | None | First principles | Half the integral of `poly_blep`, with time counted in samples |
+| `hard_sync::step_edge`, `hard_sync::ramp_edge` | V. Välimäki, J. Pekonen, and J. Nam, "Perceptually informed synthesis of bandlimited classical waveforms using integrated polynomial interpolation", *J. Acoust. Soc. Am.* 131(1), 2012, pages 974 to 986, DOI 10.1121/1.3651227 | Read | Section II: each discontinuity's size and direction are estimated, and the correction is placed at its fractional delay (equation 13); section III.A scales it by the height. Tables I to III give the polynomial residuals. The paper does not name hard sync. The ramp is the step's integral, from first principles. Tests check that each cancels its jump or corner |
+| `hard_sync::Synced`, `edge_fraction` | E. Brandt, "Hard Sync Without Aliasing", ICMC 2001, pages 365 to 368 | Read | Section 6.3: at a sync, a band-limited step is mixed in instead of a plain jump. Section 4.2: an edge between samples is placed by its fraction past the last sample. Brandt uses a minimum-phase step from a table; the code uses the two-sample polynomial one of the row above |
+| `hard_sync::Synced` (edges a restart cuts off, a backward slave) | None | First principles | Tests check the alias power against a naive synced shape, a backward slave, and a falling master |
 | `SlowWave`, `sine` | None | First principles | Not applicable |
 | `blend::balance` | None | First principles | The pan law's quarter cosine on the far side only, so the centre stays at unity. Tests check the centre, the ends, the mirror, and that the far side only falls |
 | `Noise` (pink) | R. F. Voss and J. Clarke, "1/f noise in music and speech", Nature 258(5533), 1975, pages 317 to 318 | Record | Publisher record, DOI 10.1038/258317a0. We found no open copy of the text. Background only |

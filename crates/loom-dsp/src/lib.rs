@@ -24,6 +24,7 @@ pub mod euclid;
 pub mod fft;
 pub mod filter;
 pub mod gradient_noise;
+pub mod hard_sync;
 pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
