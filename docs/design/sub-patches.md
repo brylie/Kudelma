@@ -57,7 +57,7 @@ How a player collapses part of a patch into one module with its own ports and pa
 
 1. Every cable from outside the selection into it becomes one **Patch input** inside, and one input port on the tile. Several inner inputs fed from the same outside output share one Patch input.
 2. Every cable from the selection to outside becomes one **Patch output** inside, and one output port. One inner output feeding several outside inputs uses one Patch output.
-3. A port takes the inner port's label, made unique with a number if needed ("in", "in 2").
+3. A port takes the inner port's label, made unique with a number if needed ("in", "in 2"). That name is the port's ID: the file and every cable keep it as written. The tile, its hover text, the inspector, the modulation matrix, and a screen reader show it with a capital first letter ("In", "In 2"), as every module's port label is. *Why:* the IDs stay what the file says, and a sub-patch's ports read like any module's.
 4. A modulation assignment from outside to a parameter inside exposes that parameter, and the assignment targets the exposed parameter on the tile. An assignment from inside to outside gets a Patch output for its source, and targets from the tile's new port. *Why:* assignments never cross a level (modulation rule 10).
 5. MIDI mappings, probes, and data move with their modules.
 6. The Transport and the Scale and Tuning module stay outside, even when selected (rule 8). They count as outside the selection, so their cables become ports by points 1 and 2. If only they are selected, collapse does nothing and the status bar says why.
