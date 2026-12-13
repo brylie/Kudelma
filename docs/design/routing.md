@@ -65,7 +65,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in1` to `in4` (audio, default 0, each side of a stereo cable on its own). `rotate` and `reset` (gate, default 0, downmixed) |
 | Outputs | `out1` to `out4` |
 | Parameters | For each crossing, `in<i>_to_out<o>`, "In *i* to out *o*": the Mixer's level, 0 to 2 on the decibel mapping, smoothed over 5 ms. The default is 1 where *i* = *o* and 0 elsewhere. `mute_in<i>_to_out<o>`, "Mute in *i* to out *o*": the Mixer's mute, Off (default) or On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping, as the Distributor's |
-| Panel | A grid of four rows (inputs) by four columns (outputs). Each cell is the crossing's level knob with its mute toggle under it. `fade` is in the inspector only |
+| Panel | A grid of four rows (inputs) by four columns (outputs). Each cell is the crossing's level knob with its mute toggle under it. Labels head the grid: "Out 1" to "Out 4" across the top, "In 1" to "In 4" down the left, beside each row's knobs ([Label](panel-widgets.md#label)), so a crossing reads without hovering. The knobs and mutes carry no captions of their own. `fade` is in the inspector only |
 
 - **A crossing is a Mixer strip.** Output *o* is the sum over the inputs of `in_i × level × open`, where `open` fades from 1 to 0 over 5 ms when the crossing is muted. The levels and mutes behave as the Mixer's, rule for rule, and the module uses the Mixer's strips in code. *Why:* a player who knows the Mixer knows each column of the Matrix, and one strip cannot drift into two behaviours.
 - **A new Matrix passes each input straight to its own output.** In 1 reaches Out 1, and so on; every other crossing is at 0.
