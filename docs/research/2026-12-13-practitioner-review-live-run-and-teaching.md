@@ -46,7 +46,7 @@ The practice can be performed live: five voices joined a playing piece with no c
 
 1. **`connect` could not reach a sub-patch tile** (L2; Other: the control channel). The Chord sequencer from the browser is a sub-patch tile. `connect` from `43:pitch` answered "no module 43", though `locate` found the port and a pointer `drag` made the cable. **Fixed here:** `connect` and `disconnect` reach the ports of sub-patch tiles, slots, and port tiles, as a dragged cable does, with a spec line and a test.
 2. **Settings cost more than modules** (L2; default fights the idiom, mildly). The envelope's defaults suit a pluck, not a pad; every slow voice needed its envelope set by hand. A note: defaults serve every kind of patch.
-3. **Tile names, mixer channels, and patch notes are not shown** (L3, T3; Other: canvas). #526 draws labels, #512 shows the patch's notes, and #953 groups tiles on the canvas. Naming a mixer's channels has no issue; a draft for Brylie is below.
+3. **Tile names, mixer channels, and patch notes are not shown** (L3, T3; Other: canvas). #526 draws labels, #512 shows the patch's notes, and #953 groups tiles on the canvas. Naming a mixer's channels is the same need, a listener telling the voices apart, so it joins #526.
 4. **No help for a bipolar signal into Level** (T6; minor). A note, and a candidate for a short line in the Amplifier's help in a later pass.
 5. **Load spikes after additions** (L1; not judged). See Limits.
 
@@ -54,7 +54,7 @@ The practice can be performed live: five voices joined a playing piece with no c
 
 - **Fixed in this pull request:** item 1; T1 (Counter, Compare), T2 and T7 (the new explainer), T4 (Getting started).
 - **Already filed:** #526 (labels), #512 (patch notes), #953 (canvas groups).
-- **Issue draft for Brylie (item 3):** *Name a mixer's channels.* A player building a piece voice by voice cannot tell which mixer input carries which voice: Mixer and Stereo Mixer show In 1 to In 4. Each channel gets a name, saved in the patch, shown on the tile beside its input and its level, read by a screen reader, and offered as the default name when the channel's level is mapped or exposed. Until then, the name of the module feeding the input could be shown. Found in the live run of the generative lens card (L3).
+- **Added to #526 (item 3):** a mixer's channels get names, saved in the patch, shown beside each input and level, and read by a screen reader. Until then the tile could show the name of the module feeding each input.
 - **For Brylie to try on a real device:** add a module to a playing patch and watch the load figure, to see whether the spike in Limits is real.
 - **Notes:** items 2 and 4.
 
