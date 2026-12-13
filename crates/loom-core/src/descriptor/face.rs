@@ -505,36 +505,48 @@ pub enum FaceDraw {
     },
 }
 
-/// The most notes a chain face draws.
-pub const CHAIN_NOTES: usize = 16;
+/// The most notes a chain face draws: as many as a Markov register holds.
+pub const CHAIN_NOTES: usize = 32;
 
 /// What a chain face draws, decoded from a module's read-out: plain data,
 /// so the app needs no module's word layout (module-faces.md, The chain
 /// form).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChainState {
-    /// How many notes it has learned, at most [`CHAIN_NOTES`].
+    /// How many notes the register has, at most [`CHAIN_NOTES`].
     pub notes: usize,
-    /// Each learned note in cents from middle C, in the order learned.
+    /// Each register note in cents from middle C, lowest first.
     pub cents: [i32; CHAIN_NOTES],
-    /// `counts[from][to]`: how many times note `to` followed note `from`.
+    /// The chance of each move out of the note now, in thousandths: the
+    /// style and the learned moves together, as the pick used them.
+    pub chances: [u16; CHAIN_NOTES],
+    /// `counts[from][to]`: how many times note `to` was learned after note
+    /// `from`. All 0 while the learned moves are set aside.
     pub counts: [[u16; CHAIN_NOTES]; CHAIN_NOTES],
-    /// The note playing now, by its place in the order learned.
+    /// The note playing now, by its place in the register.
     pub now: Option<usize>,
     /// The note just heard while learning, until the next one.
     pub heard: Option<usize>,
     /// True while Learn is on.
     pub learning: bool,
-    /// The take number, counted from 1; 0 before the first.
-    pub take: u32,
-    /// True from the start of a take until its first note.
-    pub take_started: bool,
-    /// The last note refused because the table was full, in cents, until
-    /// the table changes.
-    pub refused: Option<i32>,
-    /// How many notes the last Clear forgot, until the next note is
-    /// learned.
-    pub cleared: Option<usize>,
+    /// True when the last step found no scale note in the register.
+    pub empty: bool,
+}
+
+impl Default for ChainState {
+    /// An empty register with nothing playing.
+    fn default() -> Self {
+        Self {
+            notes: 0,
+            cents: [0; CHAIN_NOTES],
+            chances: [0; CHAIN_NOTES],
+            counts: [[0; CHAIN_NOTES]; CHAIN_NOTES],
+            now: None,
+            heard: None,
+            learning: false,
+            empty: false,
+        }
+    }
 }
 
 impl PartialEq for FaceDraw {

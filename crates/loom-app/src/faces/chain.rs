@@ -49,17 +49,16 @@ pub(crate) fn note_name(cents: i32) -> String {
     }
 }
 
-/// "1 note", "3 notes".
-fn counted(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}
+/// The smallest chance, in thousandths, that the face draws as an arc out
+/// of the note now (module-faces.md, The chain form).
+const SHOWN_CHANCE: u16 = 20;
 
 /// The picture and words of `state`, for a module running `voices` voices
 /// (module-faces.md, The chain form).
 pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
     let notes = state.notes.min(CHAIN_NOTES);
     let cents = &state.cents[..notes];
-    // Lowest pitch first, by each note's place in the order learned.
+    // Lowest pitch first; the register is, but a tuning need not be.
     let mut order: Vec<usize> = (0..notes).collect();
     order.sort_by_key(|&i| (cents[i], i));
     let mut place = [0usize; CHAIN_NOTES];
@@ -74,55 +73,42 @@ pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
         })
         .collect();
     let mut arcs = Vec::new();
-    let mut moves = 0usize;
+    // The learned moves, as decoration.
     for from in 0..notes {
         let row = &state.counts[from][..notes];
         let total: u32 = row.iter().map(|&c| u32::from(c)).sum();
-        moves += total as usize;
         for (to, &count) in row.iter().enumerate().filter(|(_, c)| **c > 0) {
             arcs.push(ChainArc {
                 from: place[from],
                 to: place[to],
                 share: f32::from(count) / total as f32,
-                bright: state.now == Some(from),
+                bright: false,
             });
         }
     }
-    let tally = format!(
-        "{}, {}",
-        counted(notes, "note", "notes"),
-        counted(moves, "move", "moves")
-    );
-    let readout = if notes == 0 {
-        match state.cleared {
-            Some(n) => format!("Cleared {}", counted(n, "note", "notes")),
-            None => "Nothing learned yet".to_string(),
+    // The next-note choices out of the note now, by their chance.
+    if let Some(now) = state.now.filter(|&n| n < notes) {
+        let most = state.chances[..notes].iter().copied().max().unwrap_or(0).max(1);
+        for (to, &chance) in state.chances[..notes].iter().enumerate() {
+            if chance >= SHOWN_CHANCE {
+                arcs.push(ChainArc {
+                    from: place[now],
+                    to: place[to],
+                    share: f32::from(chance) / f32::from(most),
+                    bright: true,
+                });
+            }
         }
-    } else if let Some(refused) = state.refused {
-        format!("{} not learned: full", note_name(refused))
-    } else if state.learning && state.take_started {
-        format!("Take {} started · {tally}", state.take)
-    } else if let Some(heard) = state.heard.filter(|_| state.learning) {
-        format!("Heard {} · {tally}", note_name(cents[heard]))
-    } else if let Some(now) = state.now {
-        next_words(state, notes, now)
-    } else {
-        tally
+    }
+    let readout = match state.now.filter(|&n| n < notes) {
+        _ if state.empty => "No scale notes in this range".to_string(),
+        Some(now) => next_words(state, notes, now),
+        None => "Waiting for the first step".to_string(),
     };
     let readout = if voices > 1 {
         format!("{readout} · voice 1 of {voices}")
     } else {
         readout
-    };
-    let full = notes >= CHAIN_NOTES;
-    let corner = if state.learning {
-        Some(format!("Take {}", state.take.max(1)))
-    } else if full {
-        Some(format!("{notes} of {CHAIN_NOTES}, not saved"))
-    } else if notes > 0 {
-        Some("not saved".to_string())
-    } else {
-        None
     };
     ChainWords {
         picture: ChainPicture {
@@ -130,42 +116,39 @@ pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
             arcs,
             now_name: state.now.filter(|&n| n < notes).map(|n| note_name(cents[n])),
             chip: state.learning.then(|| "Learning".to_string()),
-            corner,
-            empty: (notes == 0).then(|| {
-                [
-                    "Turn on Learn, then play".to_string(),
-                    "into Pitch and Played".to_string(),
-                ]
-            }),
+            corner: None,
+            empty: state
+                .empty
+                .then(|| ["No scale notes".to_string(), "in this range".to_string()]),
         },
         readout,
-        unsaved: notes > 0,
+        unsaved: false,
     }
 }
 
-/// "D4 → E4 50%, G4 25%, C4 25%": the note now and the shares of its
-/// moves out, largest first, at most four, then "…".
+/// "D4, next: E4 40%, C4 25%, F4 15%, …": the note now and its largest
+/// next-note chances, at most four, then "…".
 fn next_words(state: &ChainState, notes: usize, now: usize) -> String {
     let name = note_name(state.cents[now]);
-    let row = &state.counts[now][..notes];
-    let total: u32 = row.iter().map(|&c| u32::from(c)).sum();
-    if total == 0 {
-        return format!("{name}, no move out: it repeats");
-    }
-    let mut next: Vec<(usize, u16)> = row.iter().copied().enumerate().filter(|(_, c)| *c > 0).collect();
+    let mut next: Vec<(usize, u16)> = state.chances[..notes]
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, c)| *c >= SHOWN_CHANCE)
+        .collect();
     next.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut parts: Vec<String> = next
         .iter()
         .take(SHOWN_MOVES)
-        .map(|&(to, count)| {
-            let share = (f64::from(count) * 100.0 / f64::from(total)).round();
+        .map(|&(to, chance)| {
+            let share = (f64::from(chance) / 10.0).round();
             format!("{} {share}%", note_name(state.cents[to]))
         })
         .collect();
     if next.len() > SHOWN_MOVES {
         parts.push("…".to_string());
     }
-    format!("{name} → {}", parts.join(", "))
+    format!("{name}, next: {}", parts.join(", "))
 }
 
 /// The face's value: its picture, its readout row, and its spoken line in
@@ -181,7 +164,6 @@ pub(crate) fn value(name: String, words: ChainWords) -> FaceValue {
     }
     FaceValue {
         line: parts.join(" "),
-        readouts: vec![(String::new(), words.readout)],
         key: hasher.finish(),
         parts,
         picture: FacePicture::Chain(words.picture),

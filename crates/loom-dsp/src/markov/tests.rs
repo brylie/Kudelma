@@ -117,3 +117,16 @@ fn a_blended_pick_stays_inside_the_prior_row() {
     assert_eq!(chain.pick_blended(0, &[1.0, 1.0], 0.0, 0.5), None);
     assert_eq!(chain.pick_blended(0, &[f64::NAN, 1.0], 1.0, 0.0), Some(1));
 }
+
+/// The blended weights are the prior scaled to `weight` plus the counts,
+/// and are 0 past the prior row.
+#[test]
+fn blended_weights_add_the_counts_to_the_scaled_prior() {
+    let mut chain = Chain::EMPTY;
+    chain.add(0, 1);
+    chain.add(0, 1);
+    let mut out = [9.0; 4];
+    let total = chain.blended_weights(0, &[1.0, 3.0, 0.0], 4.0, &mut out);
+    assert_eq!(out, [1.0, 5.0, 0.0, 0.0]);
+    assert_eq!(total, 6.0);
+}

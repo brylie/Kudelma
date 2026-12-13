@@ -13,34 +13,73 @@ fn notes_are_named_by_their_nearest_semitone() {
     assert_eq!(note_name(1250), "C#5 -50¢");
 }
 
-/// An empty chain says so, and a cleared one says how many it forgot.
+/// An empty register says so, and a module before its first step waits.
 #[test]
-fn an_empty_chain_says_what_to_do() {
-    let words = words(&ChainState::default(), 1);
-    assert_eq!(words.readout, "Nothing learned yet");
-    assert!(words.picture.empty.is_some());
-    let cleared = ChainState {
-        cleared: Some(7),
+fn an_empty_register_says_so() {
+    let empty = ChainState {
+        empty: true,
         ..ChainState::default()
     };
-    assert_eq!(super::words(&cleared, 1).readout, "Cleared 7 notes");
+    let words = words(&empty, 1);
+    assert_eq!(words.readout, "No scale notes in this range");
+    assert!(words.picture.empty.is_some());
+    let first = super::words(&ChainState::default(), 1);
+    assert_eq!(first.readout, "Waiting for the first step");
+    assert!(first.picture.empty.is_none());
+    let mut waiting = ChainState {
+        notes: 3,
+        ..ChainState::default()
+    };
+    waiting.cents[..3].copy_from_slice(&[0, 200, 400]);
+    let words = super::words(&waiting, 1);
+    assert_eq!(words.readout, "Waiting for the first step");
+    assert!(words.picture.arcs.is_empty());
 }
 
-/// Playing, the readout names the note now and its moves out by share.
+/// Playing, the readout names the note now and its largest next-note
+/// chances; the bright arcs are those chances, and a chance below 2% is
+/// not drawn.
 #[test]
-fn playing_names_the_next_notes_by_share() {
+fn playing_names_the_next_notes_by_chance() {
     let mut state = ChainState {
         notes: 4,
-        now: Some(0),
+        now: Some(1),
         ..ChainState::default()
     };
-    state.cents[..4].copy_from_slice(&[200, 400, 700, 0]);
-    state.counts[0][1] = 2;
-    state.counts[0][2] = 1;
-    state.counts[0][3] = 1;
+    state.cents[..4].copy_from_slice(&[0, 200, 400, 700]);
+    state.chances[..4].copy_from_slice(&[300, 150, 540, 10]);
     let words = words(&state, 4);
-    assert_eq!(words.readout, "D4 → E4 50%, G4 25%, C4 25% · voice 1 of 4");
-    assert_eq!(words.picture.dots.len(), 4);
-    assert!(words.picture.dots[1].now, "D4 is second lowest");
-    assert_eq!(words.picture.corner.as_deref(), Some("not saved"));
+    assert_eq!(words.readout, "D4, next: E4 54%, C4 30%, D4 15% · voice 1 of 4");
+    assert!(words.picture.dots[1].now);
+    let bright: Vec<_> = words.picture.arcs.iter().filter(|a| a.bright).map(|a| a.to).collect();
+    assert_eq!(bright, [0, 1, 2]);
+    assert_eq!(words.picture.now_name.as_deref(), Some("D4"));
+}
+
+/// Learned moves are dim arcs by their share of the moves out of their
+/// note, and the note heard has its ring only while learning.
+#[test]
+fn learned_moves_are_dim_arcs() {
+    let mut state = ChainState {
+        notes: 3,
+        heard: Some(2),
+        learning: true,
+        ..ChainState::default()
+    };
+    state.cents[..3].copy_from_slice(&[0, 200, 400]);
+    state.counts[0][1] = 3;
+    state.counts[0][2] = 1;
+    let words = words(&state, 1);
+    let dim: Vec<_> = words
+        .picture
+        .arcs
+        .iter()
+        .filter(|a| !a.bright)
+        .map(|a| (a.from, a.to, a.share))
+        .collect();
+    assert_eq!(dim, [(0, 1, 0.75), (0, 2, 0.25)]);
+    assert!(words.picture.dots[2].heard);
+    assert_eq!(words.picture.chip.as_deref(), Some("Learning"));
+    state.learning = false;
+    assert!(!super::words(&state, 1).picture.dots[2].heard);
 }
