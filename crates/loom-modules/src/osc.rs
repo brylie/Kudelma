@@ -10,13 +10,15 @@
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md)).
 
 use crate::own_phase::{
-    self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, TUNING_KNOBS,
+    self, HardSync, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
+    TUNING_KNOBS,
 };
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
+use loom_dsp::hard_sync::Shape;
 use loom_dsp::noise::Colour;
 use loom_dsp::{noise, oscillator};
 use loom_rt::Smoothed;
@@ -28,8 +30,8 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     name: "Sine",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -43,6 +45,7 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| {
         Box::new(Sine {
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::default(),
         })
     }),
     panel: Panel::new(6, 3, &TUNING_KNOBS),
@@ -55,6 +58,7 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct Sine {
     phase: PitchedPhase,
+    sync: HardSync,
 }
 
 impl Sine {
@@ -69,9 +73,19 @@ impl Module for Sine {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() {
+            return self.sync.run(
+                &phase_in,
+                &mut self.phase,
+                out,
+                |_| Shape::Sine,
+                |_, p| oscillator::sine(p),
+            );
+        }
         for (i, out) in out.iter_mut().enumerate() {
             *out = oscillator::sine(phase_in.at(i, &mut self.phase));
         }
+        self.sync.rest(out);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -80,6 +94,7 @@ impl Module for Sine {
 
     fn reset(&mut self) {
         self.phase.reset();
+        self.sync = HardSync::default();
     }
 }
 
@@ -90,8 +105,8 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     name: "Saw",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -106,6 +121,7 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
         Box::new(Saw {
             osc: oscillator::Saw::new(),
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::default(),
         })
     }),
     panel: Panel::new(6, 3, &TUNING_KNOBS),
@@ -119,10 +135,12 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
 struct Saw {
     osc: oscillator::Saw,
     phase: PitchedPhase,
+    sync: HardSync,
 }
 
 impl Saw {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&SAW);
+    const SHAPE: Shape = Shape::Saw;
 }
 
 impl Module for Saw {
@@ -133,9 +151,16 @@ impl Module for Saw {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() {
+            let osc = &mut self.osc;
+            return self
+                .sync
+                .run(&phase_in, &mut self.phase, out, |_| Self::SHAPE, |_, p| osc.tick(p));
+        }
         for (i, out) in out.iter_mut().enumerate() {
             *out = self.osc.tick(phase_in.at(i, &mut self.phase));
         }
+        self.sync.rest(out);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -145,6 +170,7 @@ impl Module for Saw {
     fn reset(&mut self) {
         self.osc.reset();
         self.phase.reset();
+        self.sync = HardSync::default();
     }
 }
 
@@ -155,8 +181,8 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     name: "Pulse",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -185,6 +211,7 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
         Box::new(Pulse {
             osc: oscillator::Pulse::new(),
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::default(),
             width: Smoothed::new(
                 0.5,
                 config.sample_rate,
@@ -203,6 +230,7 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
 struct Pulse {
     osc: oscillator::Pulse,
     phase: PitchedPhase,
+    sync: HardSync,
     width: Smoothed,
 }
 
@@ -220,10 +248,22 @@ impl Module for Pulse {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let modulated = io.param(Self::WIDTH);
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() {
+            let (width, osc) = (&mut self.width, &mut self.osc);
+            let wave = |i| Shape::Pulse {
+                width: modulated.at_or(i, width.tick()).clamp(0.01, 0.99),
+            };
+            let plain = |shape: &Shape, p| match *shape {
+                Shape::Pulse { width } => osc.tick(p, width),
+                _ => unreachable!("Pulse reads a pulse"),
+            };
+            return self.sync.run(&phase_in, &mut self.phase, out, wave, plain);
+        }
         for (i, out) in out.iter_mut().enumerate() {
             let width = modulated.at_or(i, self.width.tick()).clamp(0.01, 0.99);
             *out = self.osc.tick(phase_in.at(i, &mut self.phase), width);
         }
+        self.sync.rest(out);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -245,6 +285,7 @@ impl Module for Pulse {
         self.width.reset(target);
         self.osc.reset(target.clamp(0.01, 0.99));
         self.phase.reset();
+        self.sync = HardSync::default();
     }
 }
 
@@ -255,8 +296,8 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
     name: "Triangle",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -271,6 +312,7 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
         Box::new(Triangle {
             osc: oscillator::Triangle::new(),
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::default(),
         })
     }),
     panel: Panel::new(6, 3, &TUNING_KNOBS),
@@ -284,10 +326,12 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
 struct Triangle {
     osc: oscillator::Triangle,
     phase: PitchedPhase,
+    sync: HardSync,
 }
 
 impl Triangle {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&TRIANGLE);
+    const SHAPE: Shape = Shape::Triangle;
 }
 
 impl Module for Triangle {
@@ -298,9 +342,16 @@ impl Module for Triangle {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() {
+            let osc = &mut self.osc;
+            return self
+                .sync
+                .run(&phase_in, &mut self.phase, out, |_| Self::SHAPE, |_, p| osc.tick(p));
+        }
         for (i, out) in out.iter_mut().enumerate() {
             *out = self.osc.tick(phase_in.at(i, &mut self.phase));
         }
+        self.sync.rest(out);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -310,6 +361,7 @@ impl Module for Triangle {
     fn reset(&mut self) {
         self.osc.reset();
         self.phase.reset();
+        self.sync = HardSync::default();
     }
 }
 

@@ -1,16 +1,16 @@
 # Oscillators Specification
 
-How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, and how a phase modulation input moves the phase they read.
+How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, how a phase modulation input moves the phase they read, and how another phase restarts theirs (hard sync).
 
 - **Kind:** living specification.
-- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06. [Hard sync](#hard-sync) and [the sub output](#the-sub-output) ([#547](https://github.com/brylie/LoomDSP/issues/547)) Proposed (draft for Brylie), 2026-12-12.
+- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06. [Hard sync](#hard-sync) ([#547](https://github.com/brylie/LoomDSP/issues/547)) Implemented, 2026-12-13. [The sub output](#the-sub-output) Proposed (draft for Brylie), 2026-12-12.
 - **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) (phase modulation in cycles, added after the phase is chosen) supersedes one sentence of it. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains what a phase is. [Pitch at 0.1 per octave](../learn/pitch.md) explains the pitch scale. [Phase modulation and FM](../learn/phase-modulation.md) explains phase modulation, linear FM, and exponential FM.
 - **Prior art:** a Eurorack VCO takes a 1 V per octave input and has its own tuning knobs. The phase input is a **normalled** jack, in Eurorack terms: wired inside to a default source (the own phase), which a cable replaces. Bitwig Grid makes phase a signal type of its own. A phase amount control on an oscillator does not say whether a cable replaces the oscillator's own phase or adds to it, so it is no evidence either way (ADR-0066 withdraws ADR-0042's reading of it). We take the conventions, not their designs.
 - **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712). Phase modulation is [#711](https://github.com/brylie/LoomDSP/issues/711).
-- **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, `split`, `PM_PORT`, and `shift` (shared with Phase Shift) in `crates/loom-modules/src/own_phase.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
+- **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, `split`, `PM_PORT`, `SYNC_PORT`, `HardSync`, and `shift` (shared with Phase Shift) in `crates/loom-modules/src/own_phase.rs`; the sync algorithm in `crates/loom-dsp/src/hard_sync.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
 
 ## Goal
 
@@ -27,6 +27,7 @@ Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable
 | Input | `pitch` | pitch | 0, middle C | Sets the frequency, at 0.1 per octave. |
 | Input | `phase` | phase | own phase | Position in the wave, from 0 to 1. A cable replaces the own phase. |
 | Input | `phase_mod` | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. It adds to the own phase or to a phase cable. A modulator with no net phase advance, such as a sine, keeps the pitch; a wrapping phase ramp adds its own speed (rule 12). |
+| Input | `sync` | phase | 0, never syncs | Hard sync: each wrap of this phase restarts the own phase ([hard sync](#hard-sync)). |
 | Output | `out` | audio | | The wave, from -1 to 1. Wavetable plays its table as stored, which can pass 1 ([wavetables](wavetables.md#output)). |
 
 | Knob | Range | Default | What it does |
@@ -87,7 +88,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
 
 ## Hard sync
 
-**Status:** Proposed (draft for Brylie), 2026-12-12 ([#547](https://github.com/brylie/LoomDSP/issues/547)). The algorithm in `loom-dsp` is Agreed ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)); the input on the modules waits for Brylie's answers on the edge (rule 21) and on the input's kind (rule 18).
+**Status:** Agreed with the navigator on Brylie's answer of 2026-12-13 ("Continue with hard sync code, making it cross-purpose if possible so multiple modules can use it"), which settled the edge (rule 21) and the input's kind (rule 18). Implemented, 2026-12-13 ([#547](https://github.com/brylie/LoomDSP/issues/547)). The algorithm is in `loom-dsp` ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)).
 
 Hard sync restarts an oscillator's own phase each time another phase, the master, wraps. The oscillator keeps its own pitch, but its wave starts again at the master's rate, so the sound has the master's pitch and a bright, vocal edge that moves as the oscillator's own pitch moves ([hard sync](../learn/hard-sync.md)).
 
@@ -95,15 +96,18 @@ Hard sync restarts an oscillator's own phase each time another phase, the master
 |---|---|---|---|---|
 | Input | `sync` | phase | 0, never syncs | Each wrap of this phase restarts the own phase at the moment the wrap fell. |
 
+Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, the Buffer Reader, and Phase do not: the LFO and the Buffer Reader restart their own phase from a trigger, and Phase Reset restarts any phase.
+
 18. **`sync` takes a phase, not a trigger.** Patch a Phase module's output, the master, into it. A wrap is a jump of more than half a cycle from one frame to the next, in either direction, as `WrapDetector` finds every wrap in LoomDSP. *Why a phase:* a phase tells where inside the sample the master wrapped (`edge_fraction`), and the band limit needs that share. A trigger tells only the sample, and an edge rounded to a whole sample makes the period wobble by up to a sample, which is heard as roughness on a high note. A gate patched here syncs only where it falls by more than half, so it does not do what it seems to: the help says so.
-19. **Unpatched, `sync` reads 0, which never wraps, and the wave is the same, bit for bit, as without the input.** It is an ordinary input with a default value (ADR-0043). When no frame of a block wraps, the oscillator runs its usual code. *Why:* existing patches sound the same, and an unpatched `sync` costs almost nothing.
-20. **`sync` restarts the own phase only.** While a `phase` cable is in, `sync` does nothing, and the help says so. *Why:* a phase from a cable belongs to its source, as the LFO restarts only its own phase ([phase and cycles](../learn/phase-and-cycles.md)). To restart a shared phase, put Phase Reset in its path; that restart is not band-limited.
-21. **The edge is band-limited on both sides, and the oscillator plays one sample late while `sync` is patched.** The correction for an edge covers the sample before it and the sample after it, and the sample before has been played when the edge is found. Playing one sample late lets the oscillator add both parts (`Tick::before`). Unpatched, nothing is delayed (rule 19). Plugging or pulling `sync` changes the delay on the swap frame, and the replug fade covers it ([live patching](live-patching.md), rule 9). *Why:* measured against a naive synced wave, both sides leave about 4% of the alias power on every shape; the side after the edge alone leaves about 10% on Saw and Pulse and about 40% on Sine and Triangle ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)). One sample is 21 µs at 48 kHz. **Open for Brylie:** (a) this; (b) no delay, the side after the edge only; (c) one sample late always, so plugging `sync` never shifts the output. Recommended: (a).
+19. **A `sync` that never wraps changes nothing, bit for bit.** Unpatched, `sync` reads 0, and a cable at 0, or at any phase that holds still, plays the same as no cable (ADR-0043). The oscillator runs its usual code until the master first wraps. *Why:* existing patches sound the same, an unpatched `sync` costs almost nothing, and an input's normal must sound like a cable carrying it.
+20. **`sync` restarts the own phase only.** While a `phase` cable is in, `sync` does nothing, and the help says so. *Why:* a phase from a cable belongs to its source, as the LFO restarts only its own phase ([phase and cycles](../learn/phase-and-cycles.md)). To sync a shared phase, put Phase Reset in its path; that restart is not band-limited.
+21. **The edge is band-limited on both sides, and the oscillator plays one sample late from the master's first wrap until the cable is pulled.** The correction for an edge covers the sample before it and the sample after it, and the sample before has been played when the edge is found. Playing one sample late lets the oscillator add both parts (`Tick::before`). At the first wrap the oscillator plays its last sample again, inside that restart; when the cable is pulled it skips one sample and goes back to its usual code. A phase input switches on the swap frame, with no cable fade ([live patching](live-patching.md), rule 9), so these are what is heard: measured on a Sine 10 semitones above its master, the largest step across the plug is 0.766, below the 0.771 of the synced wave's own restarts, and the step at the pull is 0.050, below the free wave's own 0.061. *Why:* measured against a naive synced wave, both sides leave about 4% of the alias power on every shape; the side after the edge alone leaves about 10% on Saw and Pulse and about 40% on Sine and Triangle ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)). One sample is 21 µs at 48 kHz.
 22. **The jump is whatever the wave was doing.** At the restart, the wave jumps from its value at the edge to its value at phase 0, and a Sine or Triangle also changes slope there. Both are corrected (`step_edge`, `ramp_edge`). A restart that comes before an edge the oscillator expected takes that edge's correction back. *Why:* a sync jump is not a fixed size, unlike a wrap.
 23. **An own phase running backward restarts towards the end of its cycle.** A negative pitch runs the phase backward; after a restart it leaves 0 downward, so it reads the wave just below 1. *Why:* the same restart, read in the direction the phase moves.
 24. **A master that falls syncs as one that rises.** A falling master wraps when it passes 0, and the share since is `(1 - now) / step`. *Why:* Phase Reverse and a negative pitch make a falling phase, and the sync must still land on the wrap.
-25. **The restart lands on the master's wrap whatever the block size.** The edge and the phase are worked out per frame. *Why:* hard rule 2.
-26. **Wavetable takes the same input once it is built,** reading its table in place of a shape, with the step correction only. *Why:* one rule for every oscillator.
+25. **The restart lands on the master's wrap whatever the block size.** The edge, the phase, and the switch to sync are worked out per frame. *Why:* hard rule 2.
+26. **Wavetable takes the same input once it is built,** reading its table in place of a shape, with the step and slope corrections at the restart only. *Why:* one rule for every oscillator. The algorithm takes any wave read from a phase (`Wave`), so this is one line in the module.
+27. **Under sync, `phase_mod` still moves the read.** The own phase restarts at 0, and the wave is read at that phase plus `phase_mod`, as without sync (rule 10). So the restart lands where `phase_mod` puts the read, the jump is measured there, and the wave's own edges are found on the read phase, moving at the own step plus the change in `phase_mod`, as the band limit finds them without sync (rule 7). Agreed with the navigator, 2026-12-13. *Why:* FM under sync stays band-limited, and patching `sync` does not change what `phase_mod` means.
 
 ### The sub output
 
@@ -163,6 +167,16 @@ There is no sub output port. A square one or two octaves down comes from patchin
 - [x] A slot swap from Saw to Sine keeps the `phase_mod` cable.
 - [x] `examples/patches/phase-mod.ron` renders to its reference.
 - [x] The help pages show `phase_mod` on each oscillator. The Sound source role lists `phase_mod`.
+- [x] Every module with `sync` plays the same, bit for bit, with no cable as with a cable at 0, 0.3, or 0.999 (`tests/sync.rs`; the shared normals test checks it too).
+- [x] Synced to a 200 Hz master, each module's wave repeats every 240 samples within 1e-3, whatever its own pitch.
+- [x] Synced, with a moving `phase_mod`, each module gives the same output at block sizes 1, 77, and 512.
+- [x] With a phase cable in, a `sync` cable changes no bit.
+- [x] A falling master gives the same wave as a rising one wrapping at the same moments, within 1e-3.
+- [x] Each module synced to 1,100 Hz at 2.7 times that keeps under 6 % of a naive synced wave's alias power. Measured on 2026-12-13: Sine 2.9 %, Saw 3.5 %, Triangle 3.3 %, Pulse at width 0.3 4.5 %.
+- [x] Patching `sync` mid-note makes no step larger than the synced wave's own restarts, at block sizes 1, 77, and 512, and pulling it makes no step larger than twice the free wave's.
+- [x] A huge value on `sync` is a real wrap: the extreme-input test checks `sync` stays bounded, with that reason.
+- [x] Reference renders of all four synced to 220 Hz while their own pitch glides match at block sizes 1, 77, and 512 (`tests/reference/*_synced.wav`).
+- [x] The help pages show `sync` on each oscillator, say it plays one sample late, and send a player with a phase cable to Phase Reset. The Sound source role lists `sync`, so a slot swap from Saw to Sine keeps the cable.
 
 ## Out of scope
 

@@ -32,7 +32,7 @@ The correction reaches into the sample before the jump and the sample after it. 
 - **Play one sample late.** Then both parts can be added. In LoomDSP's measurements this leaves about 4% of the aliasing of a plain restart, on every shape.
 - **Correct only the sample after.** No delay, but it leaves about 10% on a saw and about 40% on a sine or a triangle.
 
-One sample is 21 µs, far too short to hear as a delay. It only matters when the slave must line up with another sound to the sample.
+LoomDSP's oscillators play one sample late, from the master's first wrap until the sync cable is pulled. One sample is 21 µs, far too short to hear as a delay. It only matters when the slave must line up with another sound to the sample.
 
 ## Further reading
 

@@ -68,6 +68,7 @@ mod stereo_mixer;
 mod stereo_tools;
 mod strum;
 mod subpatches;
+mod sync;
 mod synth_voice;
 mod transport;
 mod vibrato;

@@ -216,7 +216,7 @@ fn synced_shapes_never_allocate() {
             let phase = (i as f32 * 0.013).fract();
             let edge = (i % 37 == 0).then(|| edge_fraction(0.99, phase));
             for shape in [Shape::Sine, Shape::Saw, Shape::Triangle, Shape::Pulse { width: 0.3 }] {
-                synced.tick(shape, 0.021, edge);
+                synced.tick(&shape, 0.021, edge);
             }
         }
         synced.reset();
