@@ -94,7 +94,7 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "steps",
             label: "Steps",
-            description: "How many steps the playhead passes. The row itself takes the new length when it next grows, and a lower value wraps the playhead at its next step.",
+            description: "How many steps the playhead passes, at once. The row itself takes the new length when it next grows. In Clock mode, a playhead already past a lower value wraps at the next clock.",
             min: 1.0,
             max: MAX_STEPS as f32,
             default: 16.0,

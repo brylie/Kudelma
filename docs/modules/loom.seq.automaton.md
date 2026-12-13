@@ -32,7 +32,7 @@ Plays a row of steps as gates, and each time round grows the next row from it by
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Source** (`source`) | Phase or Clock | Phase | Phase: the step comes from the phase. Clock: each clock moves one step, while the phase input has no cable. |
-| **Steps** (`steps`) | 1 to 32, whole numbers | 16 | How many steps the playhead passes. The row itself takes the new length when it next grows, and a lower value wraps the playhead at its next step. |
+| **Steps** (`steps`) | 1 to 32, whole numbers | 16 | How many steps the playhead passes, at once. The row itself takes the new length when it next grows. In Clock mode, a playhead already past a lower value wraps at the next clock. |
 | **Rule** (`rule`) | 0 to 255, whole numbers | 30 | Which of the 256 rules grows the next row: each bit says whether a step lives for one pattern of the step and its two neighbours. Read when the next row grows. |
 | **Start** (`start`) | One cell or Random | One cell | The row it starts from, and goes back to on a reset or when a row dies out. One cell: step 1 alone is live. Random: each step is live with even odds, from the seed. |
 | **Length** (`length`) | 0.01 to 1 (shown as 1% to 100%) | 100% | How much of each live step the gate is high, read as the step starts. At 100% live steps next to each other join into one gate; lower it, or use Trigger, to start each one again. |
@@ -65,7 +65,7 @@ Rule picks how the row grows. Each step of the next row looks at three steps of 
 
 A rule that empties the row starts again from the start row, so the module never falls silent. This is not part of the theory: it keeps a rule like 0 or 8 from leaving a silent tile on stage. Reset goes back to the start row too, so a phrase clock on Reset makes the rows repeat every few bars.
 
-Rule is read when the next row grows, so turning it never changes the row that is playing. Steps acts on the playhead at once: more steps play dead steps past the end of the row, and fewer wrap the playhead at its next step, which grows the next row early. The row itself takes the new length when it grows: more steps add dead steps at the end, and fewer cut it from the end.
+Rule is read when the next row grows, so turning it never changes the row that is playing. Steps acts on the playhead at once: more steps play dead steps past the end of the row. With fewer steps in Clock mode, a playhead already past the new length wraps at the next clock, which grows the next row early; a playhead before it plays on. In Phase mode the phase picks the step out of the new count, and the row still grows only when the phase wraps. The row itself takes the new length when it grows: more steps add cells at the end that start dead before the rule runs, so the rule can make them live, and fewer cut it from the end.
 
 ## Example patch
 
