@@ -1,5 +1,8 @@
 //! Builds the canvas scene from the engine graph.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::clip::ClipHolds;
 use loom_canvas::{
     CableView, CableWidth, HoverText, ModulationView, ModuleView, PanelValues, PanelView, PartText, PartValue,
@@ -7,9 +10,11 @@ use loom_canvas::{
 };
 use loom_core::ModuleNames;
 use loom_core::{
-    Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, OutputRef, ParamSpec, PortDefault, PortSpec,
-    SignalType, WidgetKind,
+    Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, ParamKey, ParamSpec,
+    PortDefault, PortSpec, SignalType, WidgetKind, display, param,
 };
+use loom_modules::{display, transport};
+use loom_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
 use loom_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
 use loom_style::SignalRole;
 use loom_ui_core::Point;
@@ -1240,9 +1245,7 @@ pub fn tempo_ramps_a_face(controller: &Controller, hierarchy: &Hierarchy, scope:
     let Some(transport) = controller.transport_module() else {
         return false;
     };
-    let tempo = graph
-        .node(transport)
-        .and_then(|node| node.descriptor.param_index("tempo"));
+    let tempo = controller.param(transport, crate::TRANSPORT_TEMPO).ok();
     let ramped = graph
         .assignments()
         .any(|(_, a)| a.enabled && a.target == transport && Some(a.param) == tempo);
@@ -1427,7 +1430,10 @@ pub fn update_panel_values_dragging(
                         });
                         // While a cable drives the Transport's run input, the
                         // Run toggle shows the state it sets (clock.md).
-                        let value = if controller.follows_midi_clock() && d.role.is_transport() && w.binds("tempo") {
+                        let value = if controller.follows_midi_clock()
+                            && d.role.is_transport()
+                            && w.binds(crate::TRANSPORT_TEMPO.name())
+                        {
                             ((controller.rendered_tempo().unwrap_or(f64::from(value)) * 10.0).round() / 10.0) as f32
                         } else {
                             driven_run(controller, id, w).unwrap_or(value)
@@ -1545,7 +1551,7 @@ fn both_values_text(kind: WidgetKind, first: String, second: Option<&PartValue>)
 /// For the Transport's Run toggle while a cable drives its `run` input:
 /// 1 or 0, from the module's `running` display value. `None` otherwise.
 fn driven_run(controller: &Controller, id: ModuleId, w: &loom_core::Widget) -> Option<f32> {
-    if controller.transport_module() != Some(id) || !w.binds("run") {
+    if controller.transport_module() != Some(id) || !w.binds(crate::TRANSPORT_RUN.name()) {
         return None;
     }
     let driven = controller
@@ -1555,8 +1561,12 @@ fn driven_run(controller: &Controller, id: ModuleId, w: &loom_core::Widget) -> O
     if !driven && !controller.follows_midi_clock() {
         return None;
     }
-    let d = controller.graph().node(id)?.descriptor;
-    let running = controller.display(id, d.display_index("running")?)?;
+    let running = controller.display(
+        id,
+        controller
+            .display_slot(id, display!(transport::TRANSPORT, "running"))
+            .ok()?,
+    )?;
     Some(if running >= 0.5 { 1.0 } else { 0.0 })
 }
 
@@ -1669,7 +1679,7 @@ fn tempo_of(controller: &Controller, live: bool) -> loom_core::Tempo {
     // An assignment on the Transport's tempo moves the tempo the engine plays.
     let modulated = controller.transport_module().filter(|_| live).and_then(|id| {
         let node = controller.graph().node(id)?;
-        let index = node.descriptor.param_index("tempo")?;
+        let index = controller.param(id, crate::TRANSPORT_TEMPO).ok()?;
         Some(f64::from(
             node.spec(index)?.denormalize(controller.modulated(id, index)?),
         ))
@@ -1798,9 +1808,13 @@ pub fn history_outputs(controller: &Controller, modules: &[u32]) -> Vec<HistoryO
             continue;
         };
         let d = node.descriptor;
-        let window = d.param_index("window").map_or(HISTORY_WINDOWS[1], |i| {
-            HISTORY_WINDOWS[(node.params[i].round().max(0.0) as usize).min(HISTORY_WINDOWS.len() - 1)]
-        });
+        let window = param!(display::METER, "window");
+        let window = window
+            .is_of(d)
+            .then(|| node.params[window.index()])
+            .map_or(HISTORY_WINDOWS[1], |value| {
+                HISTORY_WINDOWS[(value.round().max(0.0) as usize).min(HISTORY_WINDOWS.len() - 1)]
+            });
         for (index, w) in d.panel.widgets.iter().enumerate() {
             if w.kind != WidgetKind::LevelHistory || !d.is_widget_shown(w, &node.params) {
                 continue;
@@ -1852,7 +1866,7 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
             continue;
         };
         let d = node.descriptor;
-        let param = |name: &str, default: f32| d.param_index(name).map_or(default, |i| node.params[i]);
+        let param = |key: ParamKey, default: f32| key_value(node, key).unwrap_or(default);
         let module = ModuleId(id);
         for (index, w) in d.panel.widgets.iter().enumerate() {
             let WidgetKind::XyScope { y } = w.kind else {
@@ -1862,15 +1876,15 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
             let (Some(x_port), Some(y_port)) = (port(w.bind()), port(y)) else {
                 continue;
             };
-            let choice = param("range", 1.0).round().max(0.0) as usize;
+            let choice = param(param!(display::XY, "range"), 1.0).round().max(0.0) as usize;
             scopes.push(XyOutput {
                 widget: (id, index),
                 x: OutputRef { module, port: x_port },
                 y: OutputRef { module, port: y_port },
                 y_input: (y_port < d.inputs.len()).then_some(loom_core::InputRef { module, port: y_port }),
-                time: param("window", 0.02),
+                time: param(param!(display::XY, "window"), 0.02),
                 range: XY_RANGES[choice.min(XY_RANGES.len() - 1)],
-                rotate: param("rotate", 0.0) >= 0.5,
+                rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
             });
         }
     }
@@ -1899,7 +1913,7 @@ pub fn spectrum_outputs(controller: &Controller, modules: &[u32]) -> Vec<Spectru
             continue;
         };
         let d = node.descriptor;
-        let on = |name: &str| d.param_index(name).is_some_and(|i| node.params[i] >= 0.5);
+        let on = |key: ParamKey| key_value(node, key).is_some_and(|value| value >= 0.5);
         for (index, w) in d.panel.widgets.iter().enumerate() {
             // The Spectrum widget, or a face that measures, as Spectrum's
             // does from the same probe (module-faces.md, Spectrum's face).
@@ -1919,8 +1933,8 @@ pub fn spectrum_outputs(controller: &Controller, modules: &[u32]) -> Vec<Spectru
                     module: ModuleId(id),
                     port,
                 },
-                tilt: on("tilt"),
-                hold: on("hold"),
+                tilt: on(param!(display::SPECTRUM, "tilt")),
+                hold: on(param!(display::SPECTRUM, "peak_hold")),
             });
         }
     }
@@ -1943,25 +1957,31 @@ pub struct ScopeOutput {
     pub slope: crate::live::Slope,
 }
 
+/// The value of parameter `key` of `node`, when `node` is of the key's
+/// module type.
+fn key_value(node: &Node, key: ParamKey) -> Option<f32> {
+    key.is_of(node.descriptor).then(|| node.params[key.index()])
+}
+
 /// The scopes on these tiles (`docs/design/panels.md`, Scope module). The
-/// window and trigger come from the `window`, `auto`, `level`, and `slope`
-/// parameters of the module it reads, when that has them, so a scope on a
-/// sub-patch's surface shows what the inner one shows.
+/// window and trigger come from the `window`, `auto`, `threshold`, and `edge`
+/// parameters of the Scope it reads, so a scope on a sub-patch's surface
+/// shows what the inner one shows.
 pub fn scope_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u32]) -> Vec<ScopeOutput> {
     crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
         .filter(|display| display.widget.kind == WidgetKind::Scope)
         .filter_map(|display| {
             let node = display.node;
-            let param = |name: &str, default: f32| {
-                let index = node.descriptor.param_index(name);
-                index.map_or(default, |i| node.params[i])
-            };
+            let param = |key: ParamKey, default: f32| key_value(node, key).unwrap_or(default);
             Some(ScopeOutput {
                 widget: display.key,
                 output: display.output()?,
-                window: param("window", 0.02),
-                trigger: crate::live::Trigger::from_params(param("auto", 1.0), param("level", 0.0)),
-                slope: crate::live::Slope::from_param(param("slope", 0.0)),
+                window: param(param!(display::SCOPE, "window"), 0.02),
+                trigger: crate::live::Trigger::from_params(
+                    param(param!(display::SCOPE, "auto"), 1.0),
+                    param(param!(display::SCOPE, "threshold"), 0.0),
+                ),
+                slope: crate::live::Slope::from_param(param(param!(display::SCOPE, "edge"), 0.0)),
             })
         })
         .collect()
@@ -2117,7 +2137,7 @@ pub fn build_with_clock(
                     for (w, view) in d.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                         if clock_source.is_some()
                             && d.role.is_transport()
-                            && ["tempo", "run", "reset"].iter().any(|param| w.binds(param))
+                            && crate::MIDI_CLOCK_OWNS.iter().any(|key| w.binds(key.name()))
                         {
                             view.inert = true;
                             view.hover.description = "Controlled by MIDI clock".into();
@@ -2228,16 +2248,20 @@ pub fn build_with_clock(
                 let (inputs, outputs) = match direction {
                     Direction::Input => (
                         Vec::new(),
-                        vec![tile_port("out", signal_into(&(lid, "out".to_string())), description)],
+                        vec![tile_port(
+                            INPUT_OUT,
+                            signal_into(&(lid, INPUT_OUT.to_string())),
+                            description,
+                        )],
                     ),
                     Direction::Output => (
                         vec![
                             level_cables
                                 .iter()
-                                .find(|cable| cable.to == (lid, "in".to_string()))
+                                .find(|cable| cable.to == (lid, OUTPUT_IN.to_string()))
                                 .map_or_else(
-                                    || tile_port("in", SignalType::Modulation, description),
-                                    |cable| output_port("in", &cable.from, description),
+                                    || tile_port(OUTPUT_IN, SignalType::Modulation, description),
+                                    |cable| output_port(OUTPUT_IN, &cable.from, description),
                                 ),
                         ],
                         Vec::new(),
@@ -2399,8 +2423,8 @@ pub fn build_with_clock(
             }
             Tile::Port(direction, _) => {
                 let fits = match direction {
-                    Direction::Input => !input && end.1 == "out",
-                    Direction::Output => input && end.1 == "in",
+                    Direction::Input => !input && end.1 == INPUT_OUT,
+                    Direction::Output => input && end.1 == OUTPUT_IN,
                 };
                 fits.then(|| (id.0, 0, if input { signal_from(end) } else { signal_into(end) }))
             }

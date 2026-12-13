@@ -12,6 +12,9 @@
 //! that does not settle the grid first: every other edit runs the settle
 //! hub, which sends what waits, or ends a held step, before it begins.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::App;
 use crate::alerts::Cause;
 use crate::edits::{ClickEvent, ClickGroup, GridCell};

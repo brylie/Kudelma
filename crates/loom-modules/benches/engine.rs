@@ -68,7 +68,8 @@
 //! lists the cases ([`fixed_blocks`]).
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group};
-use loom_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, create_engine, input, output, param};
+use loom_modules::{dynamics, env, filter, fx, gate, io, lfo, math, midi, mix, osc, phase, time, voice};
 use loom_patch::Patch;
 use std::hint::black_box;
 use std::time::Instant;
@@ -77,24 +78,27 @@ const BLOCK: usize = 128;
 
 /// `n` add modules in a chain, fed by a constant, ending at the audio output.
 /// With `feedback`, the last adder also feeds the first adder's `b` input.
-fn chain(n: usize, feedback: bool, kind: &str) -> EngineParts {
+fn chain(n: usize, feedback: bool) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let source = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(source, "value", 0.001).unwrap();
-    let mut previous = (source, "out");
+    let source = c.add_module(&math::CONSTANT).unwrap();
+    c.set(source, param!(math::CONSTANT, "value"), 0.001).unwrap();
+    let mut previous = (source, output!(math::CONSTANT, "out"));
     let mut first = None;
     for _ in 0..n {
-        let module = c.add_module(kind).unwrap();
-        c.connect_named(previous.0, previous.1, module, "a").unwrap();
+        let module = c.add_module(&math::ADD).unwrap();
+        c.connect_ports(previous.0, previous.1, module, input!(math::ADD, "a"))
+            .unwrap();
         first.get_or_insert(module);
-        previous = (module, "out");
+        previous = (module, output!(math::ADD, "out"));
     }
     if feedback {
-        c.connect_named(previous.0, previous.1, first.unwrap(), "b").unwrap();
+        c.connect_ports(previous.0, previous.1, first.unwrap(), input!(math::ADD, "b"))
+            .unwrap();
     }
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(previous.0, previous.1, out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(previous.0, previous.1, out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     let report = c.commit().unwrap();
     assert_eq!(report.loops.len(), usize::from(feedback));
     parts
@@ -103,18 +107,18 @@ fn chain(n: usize, feedback: bool, kind: &str) -> EngineParts {
 fn feedback_regions(c: &mut Criterion) {
     let mut left = vec![0.0f32; BLOCK];
     let mut right = vec![0.0f32; BLOCK];
-    for kind in ["loom.math.add", "loom.filter.multimode"] {
-        let short = kind.rsplit('.').next().unwrap();
+    for kind in [&math::ADD, &filter::SVF] {
+        let short = kind.id.rsplit('.').next().unwrap();
         let mut group = c.benchmark_group(format!("feedback/{short}"));
         for n in [1usize, 10, 50] {
             group.throughput(Throughput::Elements((n * BLOCK) as u64));
             for feedback in [false, true] {
                 // The SVF's input is named "in", not "a"; use the add chain
                 // shape with a mul in front for it.
-                let mut parts = if kind == "loom.filter.multimode" {
+                let mut parts = if kind.id == filter::SVF.id {
                     svf_chain(n, feedback)
                 } else {
-                    chain(n, feedback, kind)
+                    chain(n, feedback)
                 };
                 let label = if feedback { "loop" } else { "chain" };
                 group.bench_with_input(BenchmarkId::new(label, n), &n, |b, _| {
@@ -133,22 +137,26 @@ fn feedback_regions(c: &mut Criterion) {
 fn svf_chain(n: usize, feedback: bool) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let source = c.add_module("loom.osc.noise").unwrap();
-    let mix = c.add_module("loom.math.add").unwrap();
-    c.connect_named(source, "out", mix, "a").unwrap();
+    let source = c.add_module(&osc::NOISE).unwrap();
+    let mix = c.add_module(&math::ADD).unwrap();
+    c.connect_ports(source, output!(osc::NOISE, "out"), mix, input!(math::ADD, "a"))
+        .unwrap();
     let mut previous = mix;
-    let mut last_port = "out";
+    let mut last_port = output!(math::ADD, "out");
     for _ in 0..n {
-        let module = c.add_module("loom.filter.multimode").unwrap();
-        c.connect_named(previous, last_port, module, "in").unwrap();
+        let module = c.add_module(&filter::SVF).unwrap();
+        c.connect_ports(previous, last_port, module, input!(filter::SVF, "in"))
+            .unwrap();
         previous = module;
-        last_port = "low_pass";
+        last_port = output!(filter::SVF, "low_pass");
     }
     if feedback {
-        c.connect_named(previous, last_port, mix, "b").unwrap();
+        c.connect_ports(previous, last_port, mix, input!(math::ADD, "b"))
+            .unwrap();
     }
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(previous, last_port, out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(previous, last_port, out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     parts
 }
@@ -243,26 +251,33 @@ enum Cutoff {
 fn modulated_svf(cutoff: Cutoff) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    c.set_param_named(svf, "cutoff", 800.0).unwrap();
-    c.connect_named(noise, "out", svf, "in").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    c.set_param_named(phase, "octave", -7.0).unwrap();
-    let lfo = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", lfo, "phase").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
-    c.connect_named(svf, "low_pass", join, "left").unwrap();
-    c.connect_named(lfo, "out", join, "right").unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    c.set(svf, param!(filter::SVF, "cutoff"), 800.0).unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), svf, input!(filter::SVF, "in"))
+        .unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
+    let lfo = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
+        .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.connect_ports(svf, output!(filter::SVF, "low_pass"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(lfo, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
     match cutoff {
         Cutoff::Still => {}
         Cutoff::Cable => {
-            c.connect_named(lfo, "out", svf, "cutoff").unwrap();
+            c.connect_ports(lfo, output!(osc::SINE, "out"), svf, input!(filter::SVF, "cutoff"))
+                .unwrap();
         }
         Cutoff::Assigned => {
-            c.add_assignment_named(lfo, "out", svf, "cutoff", 0.1).unwrap();
+            c.assign(lfo, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.1)
+                .unwrap();
         }
     }
     c.commit().unwrap();
@@ -275,17 +290,26 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
 fn assigned_svf(n: usize) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    c.set_param_named(svf, "cutoff", 800.0).unwrap();
-    c.connect_named(noise, "out", svf, "in").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(svf, "low_pass", out, "in").unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    c.set(svf, param!(filter::SVF, "cutoff"), 800.0).unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), svf, input!(filter::SVF, "in"))
+        .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     for i in 0..16 {
-        let source = c.add_module("loom.math.constant").unwrap();
-        c.set_param_named(source, "value", 0.5).unwrap();
+        let source = c.add_module(&math::CONSTANT).unwrap();
+        c.set(source, param!(math::CONSTANT, "value"), 0.5).unwrap();
         if i < n {
-            c.add_assignment_named(source, "out", svf, "cutoff", 0.01).unwrap();
+            c.assign(
+                source,
+                output!(math::CONSTANT, "out"),
+                svf,
+                param!(filter::SVF, "cutoff"),
+                0.01,
+            )
+            .unwrap();
         }
     }
     c.commit().unwrap();
@@ -307,28 +331,37 @@ enum Move {
 /// 2 Hz that moves parameter `param`. The LFO runs in every case, as in
 /// [`modulated_svf`]. Returns the module and the parameter's index, for
 /// [`turn_knob`].
-fn modulated(kind: &str, input: &str, param: &str, how: Move) -> (EngineParts, ModuleId, usize) {
+fn modulated(
+    input: loom_core::InputKey,
+    output: loom_core::OutputKey,
+    param: loom_core::ParamKey,
+    how: Move,
+) -> (EngineParts, ModuleId, usize) {
+    let kind = input.descriptor();
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
     let module = c.add_module(kind).unwrap();
-    c.connect_named(noise, "out", module, input).unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    c.set_param_named(phase, "octave", -7.0).unwrap();
-    let lfo = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", lfo, "phase").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
-    c.connect_named(module, "out", join, "left").unwrap();
-    c.connect_named(lfo, "out", join, "right").unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), module, input)
+        .unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
+    let lfo = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
+        .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.connect_ports(module, output, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(lfo, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
     if how != Move::Still {
-        c.add_assignment_named(lfo, "out", module, param, 0.1).unwrap();
+        c.assign(lfo, output!(osc::SINE, "out"), module, param, 0.1).unwrap();
     }
     c.commit().unwrap();
-    let descriptor = c.graph().node(module).unwrap().descriptor;
-    let index = descriptor.param_index(param).unwrap();
-    (parts, module, index)
+    (parts, module, param.index())
 }
 
 /// Turns a knob between a quarter and half of its travel, a little on each block.
@@ -341,29 +374,43 @@ fn turn_knob(parts: &mut EngineParts, module: ModuleId, param: usize, block: u32
 /// 50 modules of type `kind` in a chain from noise, with every input in `inputs`
 /// cabled: the first to the module before, the rest to a constant of 1, so a
 /// product neither grows nor dies out.
-fn finite_chain(kind: &str, inputs: &[&str]) -> EngineParts {
+fn finite_chain(inputs: &[loom_core::InputKey], chain_out: loom_core::OutputKey) -> EngineParts {
+    let kind = chain_out.descriptor();
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    let one = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(one, "value", 1.0).unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    let one = c.add_module(&math::CONSTANT).unwrap();
+    c.set(one, param!(math::CONSTANT, "value"), 1.0).unwrap();
     let mut previous = noise;
     for _ in 0..50 {
         let module = c.add_module(kind).unwrap();
-        c.connect_named(previous, "out", module, inputs[0]).unwrap();
-        for input in &inputs[1..] {
-            c.connect_named(one, "out", module, input).unwrap();
+        let previous_out = if previous == noise {
+            output!(osc::NOISE, "out")
+        } else {
+            chain_out
+        };
+        c.connect_ports(previous, previous_out, module, inputs[0]).unwrap();
+        for &input in &inputs[1..] {
+            c.connect_ports(one, output!(math::CONSTANT, "out"), module, input)
+                .unwrap();
         }
-        if kind == "loom.mix.mixer" {
+        if std::ptr::eq(kind, &mix::MIXER) {
             // A quarter of each, so the chain neither grows nor dies out.
-            for level in ["level1", "level2", "level3", "level4"] {
-                c.set_param_named(module, level, 0.25).unwrap();
+            use loom_modules::mix::MIXER;
+            for level in [
+                param!(MIXER, "level1"),
+                param!(MIXER, "level2"),
+                param!(MIXER, "level3"),
+                param!(MIXER, "level4"),
+            ] {
+                c.set(module, level, 0.25).unwrap();
             }
         }
         previous = module;
     }
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(previous, "out", out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(previous, chain_out, out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     parts
 }
@@ -435,7 +482,12 @@ impl Case {
         }
     }
 
-    fn moving(group: &str, kind: &'static str, input: &'static str, param: &'static str) -> [Self; 3] {
+    fn moving(
+        group: &str,
+        input: loom_core::InputKey,
+        output: loom_core::OutputKey,
+        param: loom_core::ParamKey,
+    ) -> [Self; 3] {
         [
             ("still", Move::Still),
             ("assigned", Move::Assigned),
@@ -444,7 +496,7 @@ impl Case {
         .map(|(label, how)| Self {
             name: format!("{group}/{label}"),
             make: Box::new(move || {
-                let (parts, module, index) = modulated(kind, input, param, how);
+                let (parts, module, index) = modulated(input, output, param, how);
                 Player::new(parts, (how == Move::Gliding).then_some((module, index)))
             }),
         })
@@ -456,32 +508,60 @@ impl Case {
 /// With no mode, the join goes straight to the audio out: the same graph with
 /// no Delay.
 fn delay_on_noise(mode: Option<f32>) -> EngineParts {
-    effect_on_noise("loom.fx.delay", mode, EngineConfig::default()).0
+    effect_on_noise(DELAY, mode, EngineConfig::default()).0
 }
 
-/// An effect of type `kind` in mode number `mode`, at its other defaults, on
-/// stereo noise, with the engine's `config`, and the effect's ID. With no
-/// mode, the noise goes straight to the audio out: the same graph with no
-/// effect, and the ID is the join's.
-fn effect_on_noise(kind: &str, mode: Option<f32>, config: EngineConfig) -> (EngineParts, ModuleId) {
+/// The ports and the mode of an effect [`effect_on_noise`] plays.
+#[derive(Clone, Copy)]
+struct Effect {
+    /// The effect's mode parameter.
+    mode: loom_core::ParamKey,
+    /// Its audio input.
+    input: loom_core::InputKey,
+    /// Its audio output.
+    output: loom_core::OutputKey,
+}
+
+/// The Delay as [`effect_on_noise`] plays it.
+const DELAY: Effect = Effect {
+    mode: param!(fx::delay::DELAY, "mode"),
+    input: input!(fx::delay::DELAY, "in"),
+    output: output!(fx::delay::DELAY, "out"),
+};
+
+/// The Reverb as [`effect_on_noise`] plays it.
+const REVERB: Effect = Effect {
+    mode: param!(fx::reverb::REVERB, "mode"),
+    input: input!(fx::reverb::REVERB, "in"),
+    output: output!(fx::reverb::REVERB, "out"),
+};
+
+/// An `effect` in mode number `mode`, at its other defaults, on stereo
+/// noise, with the engine's `config`, and the effect's ID. With no mode,
+/// the noise goes straight to the audio out: the same graph with no effect,
+/// and the ID is the join's.
+fn effect_on_noise(effect: Effect, mode: Option<f32>, config: EngineConfig) -> (EngineParts, ModuleId) {
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let join = c.add_module("loom.mix.join").unwrap();
-    for (seed, side) in [(1.0, "left"), (2.0, "right")] {
-        let noise = c.add_module("loom.osc.noise").unwrap();
-        c.set_param_named(noise, "seed", seed).unwrap();
-        c.connect_named(noise, "out", join, side).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    for (seed, side) in [(1.0, input!(mix::JOIN, "left")), (2.0, input!(mix::JOIN, "right"))] {
+        let noise = c.add_module(&osc::NOISE).unwrap();
+        c.set(noise, param!(osc::NOISE, "seed"), seed).unwrap();
+        c.connect_ports(noise, output!(osc::NOISE, "out"), join, side).unwrap();
     }
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let mut id = join;
     if let Some(mode) = mode {
-        let effect = c.add_module(kind).unwrap();
-        c.set_param_named(effect, "mode", mode).unwrap();
-        c.connect_named(join, "out", effect, "in").unwrap();
-        c.connect_named(effect, "out", out, "in").unwrap();
-        id = effect;
+        let module = c.add_module(effect.mode.descriptor()).unwrap();
+        c.set(module, effect.mode, mode).unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), module, effect.input)
+            .unwrap();
+        c.connect_ports(module, effect.output, out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        id = module;
     } else {
-        c.connect_named(join, "out", out, "in").unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     }
     c.commit().unwrap();
     (parts, id)
@@ -505,13 +585,6 @@ fn flip_blocks(rate: f32) -> u32 {
 /// every change is from or to long lines.
 const FLIP_MODES: [f32; 12] = [1.0, 4.0, 1.0, 3.0, 2.0, 1.0, 0.0, 4.0, 3.0, 5.0, 4.0, 5.0];
 
-/// The index of the Reverb's parameter `name`.
-fn reverb_param(name: &str) -> usize {
-    loom_modules::fx::reverb::REVERB
-        .param_index(name)
-        .expect("a Reverb parameter")
-}
-
 /// The Reverb (`loom.fx.reverb`) cases: `fx-reverb/none`, the graph with no
 /// Reverb; one for each mode, named from its descriptor; `moving`, Hall with
 /// its Size knob turned on every block, so its lengths glide all the time
@@ -525,33 +598,41 @@ fn reverb_param(name: &str) -> usize {
 /// 0.42 µs for `spring-96k`. They come from its build plan; no spec rule
 /// states them.
 fn reverb_cases() -> Vec<Case> {
-    let spec = &loom_modules::fx::reverb::REVERB.params[reverb_param("mode")];
+    let spec = &fx::reverb::REVERB.params[param!(fx::reverb::REVERB, "mode").index()];
     let modes = (0..=spec.max as u32).map(|mode| {
         let name = spec.choice_name(mode as f32).expect("a named mode").to_lowercase();
         Case::new(&format!("fx-reverb/{name}"), move || {
-            effect_on_noise("loom.fx.reverb", Some(mode as f32), EngineConfig::default()).0
+            effect_on_noise(REVERB, Some(mode as f32), EngineConfig::default()).0
         })
     });
     let none = Case::new("fx-reverb/none", || {
-        effect_on_noise("loom.fx.reverb", None, EngineConfig::default()).0
+        effect_on_noise(REVERB, None, EngineConfig::default()).0
     });
     let moving = Case {
         name: "fx-reverb/moving".to_string(),
         make: Box::new(|| {
-            let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
-            Player::new(parts, Some((reverb, reverb_param("size"))))
+            let (parts, reverb) = effect_on_noise(REVERB, Some(1.0), EngineConfig::default());
+            Player::new(parts, Some((reverb, param!(fx::reverb::REVERB, "size").index())))
         }),
     };
     let assigned = Case {
         name: "fx-reverb/assigned".to_string(),
         make: Box::new(|| {
-            let (mut parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
+            let (mut parts, reverb) = effect_on_noise(REVERB, Some(1.0), EngineConfig::default());
             let c = &mut parts.controller;
-            let phase = c.add_module("loom.phase.generator").unwrap();
-            c.set_param_named(phase, "octave", -7.0).unwrap();
-            let lfo = c.add_module("loom.osc.sine").unwrap();
-            c.connect_named(phase, "phase", lfo, "phase").unwrap();
-            c.add_assignment_named(lfo, "out", reverb, "size", 0.1).unwrap();
+            let phase = c.add_module(&phase::PHASE).unwrap();
+            c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
+            let lfo = c.add_module(&osc::SINE).unwrap();
+            c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
+                .unwrap();
+            c.assign(
+                lfo,
+                output!(osc::SINE, "out"),
+                reverb,
+                param!(fx::reverb::REVERB, "size"),
+                0.1,
+            )
+            .unwrap();
             c.commit().unwrap();
             Player::new(parts, None)
         }),
@@ -559,12 +640,12 @@ fn reverb_cases() -> Vec<Case> {
     let changing = Case {
         name: "fx-reverb/changing".to_string(),
         make: Box::new(|| {
-            let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
-            Player::new(parts, None).flipping(reverb, reverb_param("mode"), FLIP_BLOCKS)
+            let (parts, reverb) = effect_on_noise(REVERB, Some(1.0), EngineConfig::default());
+            Player::new(parts, None).flipping(reverb, param!(fx::reverb::REVERB, "mode").index(), FLIP_BLOCKS)
         }),
     };
     let spring_96k = Case::new("fx-reverb/spring-96k", || {
-        effect_on_noise("loom.fx.reverb", Some(4.0), EngineConfig::with_sample_rate(96_000.0)).0
+        effect_on_noise(REVERB, Some(4.0), EngineConfig::with_sample_rate(96_000.0)).0
     });
     core::iter::once(none)
         .chain(modes)
@@ -584,9 +665,9 @@ fn reverb_changing_worst() {
         return;
     }
     for rate in [48_000.0f32, 192_000.0] {
-        let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::with_sample_rate(rate));
+        let (parts, reverb) = effect_on_noise(REVERB, Some(1.0), EngineConfig::with_sample_rate(rate));
         let every = flip_blocks(rate);
-        let mut player = Player::new(parts, None).flipping(reverb, reverb_param("mode"), every);
+        let mut player = Player::new(parts, None).flipping(reverb, param!(fx::reverb::REVERB, "mode").index(), every);
         for _ in 0..WARM_UP_BLOCKS {
             player.play();
         }
@@ -617,13 +698,7 @@ fn reverb_changing_worst() {
 /// with no Delay. They show what each mode costs, and what work that runs in
 /// every mode adds to Clean.
 fn delay_cases() -> Vec<Case> {
-    let spec = loom_modules::registry()
-        .get("loom.fx.delay")
-        .expect("the Delay is registered")
-        .params
-        .iter()
-        .find(|p| p.name == "mode")
-        .expect("the Delay has a mode");
+    let spec = DELAY.mode.spec();
     let modes = (0..=spec.max as u32).map(|mode| {
         let name = spec.choice_name(mode as f32).expect("a named mode").to_lowercase();
         Case::new(&format!("fx-delay/{name}"), move || delay_on_noise(Some(mode as f32)))
@@ -638,24 +713,40 @@ fn new_groups() -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
     cases.extend(delay_cases());
     cases.extend(reverb_cases());
+    use loom_core::{input, output, param};
+    use loom_modules::{
+        math::{ADD, MUL},
+        mix::MIXER,
+        time::DELAY,
+    };
     cases.extend(Case::moving(
         "modulation/mixer_level",
-        "loom.mix.mixer",
-        "in1",
-        "level1",
+        input!(MIXER, "in1"),
+        output!(MIXER, "out"),
+        param!(MIXER, "level1"),
     ));
     cases.extend(Case::moving(
         "modulation/delay_time",
-        "loom.fx.delay-line",
-        "in",
-        "time",
+        input!(DELAY, "in"),
+        output!(DELAY, "out"),
+        param!(DELAY, "time"),
     ));
-    cases.push(Case::new("finite/add", || finite_chain("loom.math.add", &["a", "b"])));
+    cases.push(Case::new("finite/add", || {
+        finite_chain(&[input!(ADD, "a"), input!(ADD, "b")], output!(ADD, "out"))
+    }));
     cases.push(Case::new("finite/multiply", || {
-        finite_chain("loom.math.multiply", &["a", "b"])
+        finite_chain(&[input!(MUL, "a"), input!(MUL, "b")], output!(MUL, "out"))
     }));
     cases.push(Case::new("finite/mixer", || {
-        finite_chain("loom.mix.mixer", &["in1", "in2", "in3", "in4"])
+        finite_chain(
+            &[
+                input!(MIXER, "in1"),
+                input!(MIXER, "in2"),
+                input!(MIXER, "in3"),
+                input!(MIXER, "in4"),
+            ],
+            output!(MIXER, "out"),
+        )
     }));
     cases
 }
@@ -688,9 +779,7 @@ fn fixed_blocks() -> bool {
     let blocks: u32 = blocks.parse().expect("a number of blocks");
     let mut cases = new_groups();
     for n in [1usize, 10, 50] {
-        cases.push(Case::new(&format!("feedback/add/chain/{n}"), move || {
-            chain(n, false, "loom.math.add")
-        }));
+        cases.push(Case::new(&format!("feedback/add/chain/{n}"), move || chain(n, false)));
     }
     for (label, cutoff) in [
         ("still", Cutoff::Still),
@@ -778,13 +867,26 @@ fn modulation(c: &mut Criterion) {
 fn dynamics_on_a_sine() -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    let dynamics = c.add_module("loom.fx.dynamics").unwrap();
-    c.connect_named(sine, "out", dynamics, "in").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(dynamics, "out", out, "in").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    let dynamics = c.add_module(&dynamics::DYNAMICS).unwrap();
+    c.connect_ports(
+        sine,
+        output!(osc::SINE, "out"),
+        dynamics,
+        input!(dynamics::DYNAMICS, "in"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        dynamics,
+        output!(dynamics::DYNAMICS, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     parts
 }
@@ -1078,16 +1180,24 @@ fn polysynth_share() {
     let parts = example("polysynth.ron");
     let report = parts.controller.last_report();
     assert!(report.loops.is_empty(), "the shipped polysynth has no feedback loop");
-    let pitch = parts.controller.output_ref(POLYSYNTH_NOTE, "pitch").unwrap();
+    let pitch = parts
+        .controller
+        .output(POLYSYNTH_NOTE, output!(midi::NOTE_IN, "pitch"))
+        .unwrap();
     assert_eq!(report.width(pitch).voices, 8, "MIDI Note's pitch is 8 voices");
     time_polysynth("polysynth", parts);
 
     let mut parts = example("polysynth.ron");
     let c = &mut parts.controller;
-    c.connect_named(POLYSYNTH_ENVELOPE, "out", POLYSYNTH_NOTE, "level")
-        .unwrap();
+    c.connect_ports(
+        POLYSYNTH_ENVELOPE,
+        output!(env::ENVELOPE, "out"),
+        POLYSYNTH_NOTE,
+        input!(midi::NOTE_IN, "level"),
+    )
+    .unwrap();
     // Quietest, the second of MIDI Note's modes.
-    c.set_param_named(POLYSYNTH_NOTE, "mode", 1.0).unwrap();
+    c.set(POLYSYNTH_NOTE, param!(midi::NOTE_IN, "mode"), 1.0).unwrap();
     let report = c.commit().unwrap();
     assert_eq!(report.loops.len(), 1, "the level cable closes one loop");
     time_polysynth("polysynth (Quietest, level loop)", parts);
@@ -1110,7 +1220,10 @@ fn polysynth_large_share() {
         report.loops.is_empty(),
         "the large reference patch has no feedback loop"
     );
-    let pitch = parts.controller.output_ref(LARGE_ASSIGN, "pitch").unwrap();
+    let pitch = parts
+        .controller
+        .output(LARGE_ASSIGN, output!(voice::ASSIGN, "pitch"))
+        .unwrap();
     assert_eq!(report.width(pitch).voices, 8, "the Voice Assigner's pitch is 8 voices");
     time_polysynth("polysynth-large", parts);
 }
@@ -1131,16 +1244,20 @@ fn delay_widening() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let source = c.add_module("loom.math.constant").unwrap();
-    let delay = c.add_module("loom.fx.delay-line").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "value", 0.25).unwrap();
-    c.set_param_named(delay, "time", 2.0).unwrap();
-    c.connect_named(source, "out", join, "left").unwrap();
-    c.connect_named(source, "out", join, "right").unwrap();
-    c.connect_named(source, "out", delay, "in").unwrap();
-    c.connect_named(delay, "out", out, "in").unwrap();
+    let source = c.add_module(&math::CONSTANT).unwrap();
+    let delay = c.add_module(&time::DELAY).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(math::CONSTANT, "value"), 0.25).unwrap();
+    c.set(delay, param!(time::DELAY, "time"), 2.0).unwrap();
+    c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
+    c.connect_ports(source, output!(math::CONSTANT, "out"), delay, input!(time::DELAY, "in"))
+        .unwrap();
+    c.connect_ports(delay, output!(time::DELAY, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut left = [0.0; BLOCK];
     let mut right = [0.0; BLOCK];
@@ -1149,13 +1266,15 @@ fn delay_widening() {
     }
     let mut times = Vec::with_capacity(TRIALS);
     for _ in 0..TRIALS {
-        c.connect_named(join, "out", delay, "in").unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), delay, input!(time::DELAY, "in"))
+            .unwrap();
         assert!(c.commit().unwrap().runs_per_channel(delay));
         let started = Instant::now();
         parts.engine.process(&mut left, &mut right);
         times.push(started.elapsed().as_secs_f64() * 1e6);
         assert!(left.iter().chain(&right).all(|sample| (sample - 0.25).abs() < 1e-5));
-        c.connect_named(source, "out", delay, "in").unwrap();
+        c.connect_ports(source, output!(math::CONSTANT, "out"), delay, input!(time::DELAY, "in"))
+            .unwrap();
         assert!(!c.commit().unwrap().runs_per_channel(delay));
         parts.engine.process(&mut left, &mut right);
     }
@@ -1179,7 +1298,7 @@ const BURST_NOTES: [u8; 16] = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 7
 fn gate_shaper_edges(rate: f32) -> f64 {
     let frames = rate as usize / BLOCK * BLOCK;
     let mut fewest = f64::INFINITY;
-    for voice in ["out1", "out2", "out3", "out4", "out5", "out6", "out7", "out8"] {
+    for voice in voice::SPLIT.output_keys().take(8) {
         let mut parts = create_engine(
             loom_modules::registry(),
             EngineConfig {
@@ -1188,15 +1307,22 @@ fn gate_shaper_edges(rate: f32) -> f64 {
             },
         );
         let c = &mut parts.controller;
-        let note = c.add_module("loom.io.midi-note").unwrap();
-        c.set_param_named(note, "voices", 16.0).unwrap();
-        let edges = c.add_module("loom.phase.generator").unwrap();
-        c.set_param_named(edges, "octave", 10.0).unwrap();
-        c.connect_named(note, "pitch", edges, "pitch").unwrap();
-        let split = c.add_module("loom.voice.split").unwrap();
-        c.connect_named(edges, "phase", split, "in").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(split, voice, out, "in").unwrap();
+        let note = c.add_module(&midi::NOTE_IN).unwrap();
+        c.set(note, param!(midi::NOTE_IN, "voices"), 16.0).unwrap();
+        let edges = c.add_module(&phase::PHASE).unwrap();
+        c.set(edges, param!(phase::PHASE, "octave"), 10.0).unwrap();
+        c.connect_ports(
+            note,
+            output!(midi::NOTE_IN, "pitch"),
+            edges,
+            input!(phase::PHASE, "pitch"),
+        )
+        .unwrap();
+        let split = c.add_module(&voice::SPLIT).unwrap();
+        c.connect_ports(edges, output!(phase::PHASE, "phase"), split, input!(voice::SPLIT, "in"))
+            .unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(split, voice, out, input!(io::AUDIO_OUT, "in")).unwrap();
         c.commit().unwrap();
         hold(&mut parts, &BURST_NOTES);
         let (mut left, mut right) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
@@ -1240,31 +1366,49 @@ fn gate_shaper_burst() {
     // and the ramp at 0.5 from the top moves 2 s down to about 45 ms.
     let cases = [
         ("one delay", 0.02, None),
-        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.1))),
-        ("falling delay", 2.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
+        ("random delay", 0.02, Some((output!(osc::NOISE, "out"), None, 0.1))),
+        (
+            "falling delay",
+            2.0,
+            Some((output!(lfo::LFO, "out"), Some((param!(lfo::LFO, "shape"), 3.0)), 0.5)),
+        ),
     ];
     for (name, delay, source) in cases {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));
         let c = &mut parts.controller;
-        let note = c.add_module("loom.io.midi-note").unwrap();
-        c.set_param_named(note, "voices", 16.0).unwrap();
-        let edges = c.add_module("loom.phase.generator").unwrap();
-        c.set_param_named(edges, "octave", 10.0).unwrap();
-        c.connect_named(note, "pitch", edges, "pitch").unwrap();
-        let shaper = c.add_module("loom.gate.shaper").unwrap();
-        c.connect_named(edges, "phase", shaper, "gate").unwrap();
-        c.set_param_named(shaper, "length_mode", 2.0).unwrap();
-        c.set_param_named(shaper, "delay", delay).unwrap();
-        if let Some((kind, param, depth)) = source {
-            let source = c.add_module(kind).unwrap();
+        let note = c.add_module(&midi::NOTE_IN).unwrap();
+        c.set(note, param!(midi::NOTE_IN, "voices"), 16.0).unwrap();
+        let edges = c.add_module(&phase::PHASE).unwrap();
+        c.set(edges, param!(phase::PHASE, "octave"), 10.0).unwrap();
+        c.connect_ports(
+            note,
+            output!(midi::NOTE_IN, "pitch"),
+            edges,
+            input!(phase::PHASE, "pitch"),
+        )
+        .unwrap();
+        let shaper = c.add_module(&gate::SHAPER).unwrap();
+        c.connect_ports(
+            edges,
+            output!(phase::PHASE, "phase"),
+            shaper,
+            input!(gate::SHAPER, "gate"),
+        )
+        .unwrap();
+        c.set(shaper, param!(gate::SHAPER, "length_mode"), 2.0).unwrap();
+        c.set(shaper, param!(gate::SHAPER, "delay"), delay).unwrap();
+        if let Some((source_out, param, depth)) = source {
+            let source = c.add_module(source_out.descriptor()).unwrap();
             if let Some((param, value)) = param {
-                c.set_param_named(source, param, value).unwrap();
+                c.set(source, param, value).unwrap();
             }
-            c.add_assignment_named(source, "out", shaper, "delay", depth).unwrap();
+            c.assign(source, source_out, shaper, param!(gate::SHAPER, "delay"), depth)
+                .unwrap();
         }
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(shaper, "gate", out, "in").unwrap();
-        let shaped = c.output_ref(shaper, "gate").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(shaper, output!(gate::SHAPER, "gate"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        let shaped = c.output(shaper, output!(gate::SHAPER, "gate")).unwrap();
         let report = c.commit().unwrap();
         assert_eq!(report.width(shaped).voices, 16, "every voice has a shaper");
         hold(&mut parts, &BURST_NOTES);

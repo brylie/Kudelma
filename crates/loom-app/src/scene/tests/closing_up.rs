@@ -1,6 +1,8 @@
 //! How a tile closes up hidden controls and resizes, and patches without overlap.
 
 use super::*;
+use loom_core::param_index;
+use loom_modules::{distort, env, midi, test_modules};
 
 #[test]
 fn every_built_in_panel_reaches_the_canvas() {
@@ -20,7 +22,7 @@ fn every_built_in_panel_reaches_the_canvas() {
 /// where they were declared.
 #[test]
 fn a_mode_hides_the_controls_it_does_not_use() {
-    let d = &loom_modules::env::ENVELOPE;
+    let d = &env::ENVELOPE;
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let adsr = panel_for(d, &values);
     assert!(adsr.widgets.iter().all(|w| !w.hidden));
@@ -42,7 +44,7 @@ fn a_mode_hides_the_controls_it_does_not_use() {
             .collect()
     };
 
-    values[d.param_index("mode").unwrap()] = 1.0;
+    values[param_index!(env::ENVELOPE, "mode")] = 1.0;
     let ad = panel_for(d, &values);
     assert_eq!((ad.width, ad.height), (adsr.width, adsr.height), "same size");
     // Fifteen units of knobs, centred in the row's twenty-one.
@@ -55,7 +57,7 @@ fn a_mode_hides_the_controls_it_does_not_use() {
     );
     assert_eq!(hidden(&ad), ["Sustain", "Release"]);
 
-    values[d.param_index("mode").unwrap()] = 2.0;
+    values[param_index!(env::ENVELOPE, "mode")] = 2.0;
     let ar = panel_for(d, &values);
     assert_eq!((ar.width, ar.height), (adsr.width, adsr.height), "same size");
     assert_eq!(
@@ -237,7 +239,7 @@ fn the_all_modules_patch_has_every_module_without_overlap() {
 /// its size (shapers.md, Shaper panel).
 #[test]
 fn the_shaper_closes_up_without_harmonic() {
-    let d = &loom_modules::distort::shaper::SHAPER;
+    let d = &distort::shaper::SHAPER;
     let place = |panel: &PanelView, name: &str| {
         let i = d
             .panel
@@ -249,7 +251,7 @@ fn the_shaper_closes_up_without_harmonic() {
         (w.hidden, w.x, w.y)
     };
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let curve = d.param_index("curve").unwrap();
+    let curve = param_index!(distort::shaper::SHAPER, "curve");
     for c in 0..6 {
         values[curve] = c as f32;
         let panel = panel_for(d, &values);
@@ -274,7 +276,7 @@ fn the_shaper_closes_up_without_harmonic() {
 /// because the frame fills the widget. Its hover text keeps the label.
 #[test]
 fn framed_displays_have_no_caption() {
-    let d = &loom_modules::test_modules::PANEL;
+    let d = &test_modules::PANEL;
     let panel = panel_view(d);
     for (widget, view) in d.panel.widgets.iter().zip(&panel.widgets) {
         if matches!(
@@ -290,9 +292,9 @@ fn framed_displays_have_no_caption() {
 /// Count changes rebuild the offered choices without renumbering stored mode values.
 #[test]
 fn note_mode_choices_follow_voice_count() {
-    let descriptor = &loom_modules::midi::NOTE_IN;
+    let descriptor = &midi::NOTE_IN;
     let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
-    let voices = descriptor.param_index("voices").unwrap();
+    let voices = param_index!(midi::NOTE_IN, "voices");
     let choices = |values: &[f32]| {
         let panel = panel_for(descriptor, values);
         let WidgetViewKind::Select { options, .. } = &panel.widgets[0].kind else {
@@ -303,7 +305,7 @@ fn note_mode_choices_follow_voice_count() {
     assert_eq!(choices(&values), ["Legato", "Retrigger"]);
     values[voices] = 8.0;
     assert_eq!(choices(&values), ["Oldest", "Quietest"]);
-    let mode = descriptor.param_index("mode").unwrap();
+    let mode = param_index!(midi::NOTE_IN, "mode");
     assert_eq!(
         descriptor.params[mode].options.choices,
         &["Oldest", "Quietest", "Legato", "Retrigger"]
@@ -316,7 +318,7 @@ fn note_mode_choices_follow_voice_count() {
 /// or beside one (panels.md, Resizable tiles).
 #[test]
 fn every_built_in_panel_lays_out_as_before_when_resized() {
-    let kinds: Vec<&str> = loom_modules::registry().browsable().map(|d| d.id).collect();
+    let kinds: Vec<&'static loom_core::ModuleDescriptor> = loom_modules::registry().browsable().collect();
     for size in [(64, 20), (20, 64), (64, 64)] {
         let (scene, ids) = resized_tiles(&kinds, size);
         for (kind, id) in kinds.iter().zip(ids) {
@@ -341,7 +343,7 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
 #[test]
 fn the_test_panel_widened_grows_only_its_far_edge_displays() {
     use loom_canvas::{GRID, WidgetViewKind};
-    let (scene, ids) = resized_tiles(&["test.panel"], (64, 64));
+    let (scene, ids) = resized_tiles(&[&test_modules::PANEL], (64, 64));
     let tile = scene.module(ids[0]).unwrap();
     let extra = tile.bounds().size() - tile.minimum_size();
     assert!(extra.width > 0.0 && extra.height > 0.0);

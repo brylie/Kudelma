@@ -7,6 +7,7 @@
 
 use crate::ui_test::{Ui, key_press};
 use crate::{FileAction, Message};
+use loom_modules::osc;
 use loom_ui_core::{Key, Modifiers};
 
 /// Cmd+. (Ctrl+. off a Mac), the panic key (panic.md).
@@ -34,7 +35,7 @@ fn modules(ui: &Ui) -> usize {
 fn asking() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     ui.send(Message::File(FileAction::Close));

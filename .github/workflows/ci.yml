@@ -50,6 +50,9 @@ jobs:
       - uses: jdx/mise-action@v5
       - name: Format
         run: mise run fmt
+      - name: Names through descriptors
+        if: ${{ !cancelled() }}
+        run: mise run names
       - name: Spelling
         if: ${{ !cancelled() }}
         run: mise run typos

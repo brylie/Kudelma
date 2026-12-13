@@ -1,6 +1,9 @@
 //! The lists of a widget in the inspector: what it is shown as, and its
 //! controller slot (panels.md, Edit, The inspector in Edit).
 
+// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::Message;
 use super::inspect::Row;
 use super::menu::kind_words;

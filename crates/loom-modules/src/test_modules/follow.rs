@@ -2,6 +2,7 @@
 //! pitch quantiser in engine tests (scale-and-tuning.md).
 
 use super::*;
+use loom_core::param_index;
 use loom_core::scale::Scale;
 
 /// Follows the patch scale, or its own, and writes what it read.
@@ -83,8 +84,8 @@ struct Follow {
 }
 
 impl Follow {
-    const SCALE: usize = FOLLOW.param_index("scale").unwrap();
-    const OWN_ROOT: usize = FOLLOW.param_index("own_root").unwrap();
+    const SCALE: usize = param_index!(FOLLOW, "scale");
+    const OWN_ROOT: usize = param_index!(FOLLOW, "own_root");
 }
 
 impl Module for Follow {

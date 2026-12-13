@@ -1,6 +1,6 @@
 use super::*;
 use loom_core::testing::run_with_transport;
-use loom_core::{ModuleConfig, TimeSignature, TransportInfo, TransportSettings};
+use loom_core::{ModuleConfig, TimeSignature, TransportInfo, TransportSettings, output, param};
 
 const SAMPLE_RATE: f32 = 48_000.0;
 /// Frames per beat at 120 BPM and 48 kHz.
@@ -536,16 +536,29 @@ fn the_descriptor_entries_are_as_the_spec_says() {
     fn light(spec: &DisplaySpec) {
         assert!(matches!(spec.kind, DisplayKind::Trigger), "{}", spec.name);
     }
-    for name in ["swing", "swing2", "swing3", "swing4"] {
-        swing(&CLOCK.params[CLOCK.param_index(name).unwrap()], name);
+    for key in [
+        param!(CLOCK, "swing"),
+        param!(CLOCK, "swing2"),
+        param!(CLOCK, "swing3"),
+        param!(CLOCK, "swing4"),
+    ] {
+        swing(key.spec(), key.name());
     }
     swing(&black_box(swing_param)("s", "S", ""), "swing_param");
-    for name in ["ratio2", "ratio3", "ratio4"] {
-        ratio(&CLOCK.params[CLOCK.param_index(name).unwrap()], name);
+    for key in [
+        param!(CLOCK, "ratio2"),
+        param!(CLOCK, "ratio3"),
+        param!(CLOCK, "ratio4"),
+    ] {
+        ratio(key.spec(), key.name());
     }
     ratio(&black_box(ratio_param)("r", "R", ""), "ratio_param");
-    for name in ["gate2", "gate3", "gate4"] {
-        gate(&CLOCK.outputs[CLOCK.output_index(name).unwrap()], name);
+    for key in [
+        output!(CLOCK, "gate2"),
+        output!(CLOCK, "gate3"),
+        output!(CLOCK, "gate4"),
+    ] {
+        gate(key.spec(), key.name());
     }
     gate(&black_box(gate_port)("g", "G", ""), "gate_port");
     CLOCK.displays.iter().for_each(light);

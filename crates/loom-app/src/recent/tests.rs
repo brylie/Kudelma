@@ -4,6 +4,7 @@ use crate::question::{Answer, Message as QuestionMessage};
 use crate::tests::{app, app_args};
 use crate::ui_test::Ui;
 use crate::{App, FileAction, Message as AppMessage};
+use loom_modules::osc;
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 
@@ -25,7 +26,7 @@ fn patches(dir: &Path, count: usize) -> Vec<PathBuf> {
 /// An app that makes one edit, so that dropping the patch asks.
 fn changed(app: &mut App) {
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     assert!(app.unsaved());

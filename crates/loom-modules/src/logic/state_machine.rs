@@ -6,6 +6,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    output_index, param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -222,10 +223,10 @@ struct StateMachine {
 }
 
 impl StateMachine {
-    const STATES: usize = STATE_MACHINE.param_index("states").unwrap();
-    const FIRST_MOVE: usize = STATE_MACHINE.param_index("state1_event1").unwrap();
-    const STATE_OUT: usize = STATE_MACHINE.output_index("state").unwrap();
-    const CHANGED: usize = STATE_MACHINE.output_index("changed").unwrap();
+    const STATES: usize = param_index!(STATE_MACHINE, "states");
+    const FIRST_MOVE: usize = param_index!(STATE_MACHINE, "state1_event1");
+    const STATE_OUT: usize = output_index!(STATE_MACHINE, "state");
+    const CHANGED: usize = output_index!(STATE_MACHINE, "changed");
 
     /// In State 1, with the default moves.
     fn new() -> Self {

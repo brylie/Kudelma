@@ -2,8 +2,8 @@
 //! module API and the engine (`docs/design/dynamics-eq-crossover.md`). The
 //! algorithms have their own tests against theory in `loom-dsp`.
 
-use loom_core::{EngineConfig, ProbeKind, create_engine};
-use loom_modules::{dynamics::DYNAMICS, eq::EQ, filter::CROSSOVER};
+use loom_core::{EngineConfig, ModuleDescriptor, ParamKey, ProbeKind, create_engine, input, output, param};
+use loom_modules::{dynamics, dynamics::DYNAMICS, eq::EQ, filter::CROSSOVER, math, mix};
 use loom_test::{Harness, Signal};
 
 const RATE: f32 = 48_000.0;
@@ -31,15 +31,15 @@ fn compression_settles_on_the_curve() {
     for (threshold, ratio, level) in [(-20.0f32, 4.0f32, -6.0f32), (-30.0, 2.0, -12.0), (-12.0, 20.0, 0.0)] {
         let render = Harness::new(&DYNAMICS)
             .seconds(1.0)
-            .input("in", sine(10.0f32.powf(level / 20.0)))
-            .param("threshold", threshold)
-            .param("ratio", ratio)
-            .param("knee", 0.0)
-            .param("attack", 0.000_1)
-            .param("release", 2.0)
+            .input(input!(DYNAMICS, "in"), sine(10.0f32.powf(level / 20.0)))
+            .param(param!(DYNAMICS, "threshold"), threshold)
+            .param(param!(DYNAMICS, "ratio"), ratio)
+            .param(param!(DYNAMICS, "knee"), 0.0)
+            .param(param!(DYNAMICS, "attack"), 0.000_1)
+            .param(param!(DYNAMICS, "release"), 2.0)
             .render();
         let expected = threshold + (level - threshold) / ratio;
-        let measured = db(peak(render.output("out"), 4_800));
+        let measured = db(peak(render.output(output!(DYNAMICS, "out")), 4_800));
         assert!(
             (measured - expected).abs() < 0.1,
             "{threshold} {ratio} {level}: {measured} against {expected}"
@@ -52,13 +52,16 @@ fn compression_settles_on_the_curve() {
 fn limit_holds_its_ceiling_at_any_block_size() {
     let harness = Harness::new(&DYNAMICS)
         .seconds(0.2)
-        .input("in", sine(8.0))
-        .param("mode", 1.0)
-        .param("threshold", -6.0);
+        .input(input!(DYNAMICS, "in"), sine(8.0))
+        .param(param!(DYNAMICS, "mode"), 1.0)
+        .param(param!(DYNAMICS, "threshold"), -6.0);
     let ceiling = 10.0f32.powf(-6.0 / 20.0) * (1.0 + 1e-5);
     for block in [1, 77, 512] {
         let render = harness.render_with_block(block);
-        let top = peak(render.output("out"), render.output("out").len());
+        let top = peak(
+            render.output(output!(DYNAMICS, "out")),
+            render.output(output!(DYNAMICS, "out")).len(),
+        );
         assert!(top <= ceiling, "block {block}: {top} against {ceiling}");
     }
 }
@@ -68,18 +71,18 @@ fn limit_holds_its_ceiling_at_any_block_size() {
 fn the_sidechain_sets_the_gain() {
     let render = Harness::new(&DYNAMICS)
         .seconds(0.5)
-        .input("in", sine(0.01))
+        .input(input!(DYNAMICS, "in"), sine(0.01))
         .input(
-            "sidechain",
+            input!(DYNAMICS, "sidechain"),
             Signal::from_fn(|frame| if frame < 12_000 { 0.0 } else { 1.0 }),
         )
-        .param("mode", 4.0)
-        .param("threshold", -20.0)
-        .param("range", 20.0)
-        .param("attack", 0.001)
-        .param("release", 0.01)
+        .param(param!(DYNAMICS, "mode"), 4.0)
+        .param(param!(DYNAMICS, "threshold"), -20.0)
+        .param(param!(DYNAMICS, "range"), 20.0)
+        .param(param!(DYNAMICS, "attack"), 0.001)
+        .param(param!(DYNAMICS, "release"), 0.01)
         .render();
-    let gain = render.output("factor");
+    let gain = render.output(output!(DYNAMICS, "factor"));
     assert_eq!(gain[11_000], 1.0, "a quiet key leaves it alone");
     assert!((db(gain[gain.len() - 1]) - -20.0).abs() < 0.01, "a loud key ducks it");
 }
@@ -89,10 +92,10 @@ fn the_sidechain_sets_the_gain() {
 fn with_no_sidechain_the_input_sets_the_gain() {
     let render = Harness::new(&DYNAMICS)
         .seconds(0.5)
-        .input("in", sine(1.0))
-        .param("attack", 0.001)
+        .input(input!(DYNAMICS, "in"), sine(1.0))
+        .param(param!(DYNAMICS, "attack"), 0.001)
         .render();
-    assert!(peak(render.output("factor"), 1) < 1.0);
+    assert!(peak(render.output(output!(DYNAMICS, "factor")), 1) < 1.0);
 }
 
 /// With level match on, a compressed signal comes back to the loudness of the input.
@@ -101,16 +104,19 @@ fn level_match_restores_the_loudness() {
     let harness = |on: f32| {
         Harness::new(&DYNAMICS)
             .seconds(4.0)
-            .input("in", sine(0.5))
-            .param("threshold", -30.0)
-            .param("ratio", 8.0)
-            .param("match", on)
+            .input(input!(DYNAMICS, "in"), sine(0.5))
+            .param(param!(DYNAMICS, "threshold"), -30.0)
+            .param(param!(DYNAMICS, "ratio"), 8.0)
+            .param(param!(DYNAMICS, "match"), on)
             .render()
     };
     let (plain, matched) = (harness(0.0), harness(1.0));
     let tail = 48_000;
-    assert!(db(peak(plain.output("out"), tail) / 0.5) < -10.0, "it compresses");
-    let change = db(peak(matched.output("out"), tail) / 0.5);
+    assert!(
+        db(peak(plain.output(output!(DYNAMICS, "out")), tail) / 0.5) < -10.0,
+        "it compresses"
+    );
+    let change = db(peak(matched.output(output!(DYNAMICS, "out")), tail) / 0.5);
     assert!(change.abs() < 0.5, "{change} dB from the input");
 }
 
@@ -119,11 +125,11 @@ fn level_match_restores_the_loudness() {
 fn mix_of_zero_is_the_input() {
     let render = Harness::new(&DYNAMICS)
         .seconds(0.1)
-        .input("in", sine(0.9))
-        .param("threshold", -40.0)
-        .param("mix", 0.0)
+        .input(input!(DYNAMICS, "in"), sine(0.9))
+        .param(param!(DYNAMICS, "threshold"), -40.0)
+        .param(param!(DYNAMICS, "mix"), 0.0)
         .render();
-    for (frame, y) in render.output("out").iter().enumerate() {
+    for (frame, y) in render.output(output!(DYNAMICS, "out")).iter().enumerate() {
         assert_eq!(*y, 0.9 * (frame as f32 * 0.05).sin(), "frame {frame}");
     }
 }
@@ -131,13 +137,13 @@ fn mix_of_zero_is_the_input() {
 /// Bad input is 0 for its frame and the module recovers, in every module.
 #[test]
 fn every_module_recovers_from_bad_input() {
-    for (descriptor, port) in [
-        (&DYNAMICS, "in"),
-        (&DYNAMICS, "sidechain"),
-        (&EQ, "in"),
-        (&CROSSOVER, "in"),
+    for port in [
+        input!(DYNAMICS, "in"),
+        input!(DYNAMICS, "sidechain"),
+        input!(EQ, "in"),
+        input!(CROSSOVER, "in"),
     ] {
-        Harness::new(descriptor)
+        Harness::new(port.descriptor())
             .seconds(0.1)
             .input(port, sine(0.5))
             .check_non_finite_recovery();
@@ -160,9 +166,9 @@ fn huge_then_sine(huge: f32) -> Signal {
 /// back to a normal level. Spec, rule 3 of all three modules.
 #[test]
 fn every_module_recovers_from_huge_samples() {
-    let check = |name: String, render: &loom_test::Render, ports: &[&str], most: f32| {
+    let check = |name: String, render: &loom_test::Render, ports: &[loom_core::OutputKey], most: f32| {
         for port in ports {
-            let out = render.output(port);
+            let out = render.output(*port);
             assert!(out.iter().all(|x| x.is_finite()), "{name} {port}: not finite");
             let top = peak(out, 4_800);
             assert!(top <= most, "{name} {port}: still {top}");
@@ -174,33 +180,47 @@ fn every_module_recovers_from_huge_samples() {
                 for level_match in [0.0, 1.0] {
                     let render = Harness::new(&DYNAMICS)
                         .seconds(4.0)
-                        .input("in", huge_then_sine(huge))
-                        .param("mode", mode as f32)
-                        .param("detect", detect)
-                        .param("match", level_match)
+                        .input(input!(DYNAMICS, "in"), huge_then_sine(huge))
+                        .param(param!(DYNAMICS, "mode"), mode as f32)
+                        .param(param!(DYNAMICS, "detect"), detect)
+                        .param(param!(DYNAMICS, "match"), level_match)
                         .render();
                     let name = format!("{huge} mode {mode} detect {detect} match {level_match}");
-                    check(name.clone(), &render, &["out", "factor"], 1.0);
+                    check(
+                        name.clone(),
+                        &render,
+                        &[output!(DYNAMICS, "out"), output!(DYNAMICS, "factor")],
+                        1.0,
+                    );
                     // Quiet input, below the default threshold: it passes
                     // unless Expand or Gate has closed. Either way the gain is
                     // not stuck at nothing or at a bad value.
-                    let gain = *render.output("factor").last().unwrap();
+                    let gain = *render.output(output!(DYNAMICS, "factor")).last().unwrap();
                     assert!((0.0..=1.0).contains(&gain), "{name}: gain {gain}");
                 }
             }
         }
         let eq = Harness::new(&EQ)
             .seconds(4.0)
-            .input("in", huge_then_sine(huge))
-            .param("mid_gain", 12.0)
-            .param("low_cut", 100.0)
+            .input(input!(EQ, "in"), huge_then_sine(huge))
+            .param(param!(EQ, "mid_gain"), 12.0)
+            .param(param!(EQ, "low_cut"), 100.0)
             .render();
-        check(format!("EQ {huge}"), &eq, &["out"], 1.0);
+        check(format!("EQ {huge}"), &eq, &[output!(EQ, "out")], 1.0);
         let crossover = Harness::new(&CROSSOVER)
             .seconds(4.0)
-            .input("in", huge_then_sine(huge))
+            .input(input!(CROSSOVER, "in"), huge_then_sine(huge))
             .render();
-        check(format!("Crossover {huge}"), &crossover, &["low", "mid", "high"], 1.0);
+        check(
+            format!("Crossover {huge}"),
+            &crossover,
+            &[
+                output!(CROSSOVER, "low"),
+                output!(CROSSOVER, "mid"),
+                output!(CROSSOVER, "high"),
+            ],
+            1.0,
+        );
     }
 }
 
@@ -210,18 +230,18 @@ fn a_gate_stays_open_for_its_hold() {
     let open_for = |hold: f32| {
         let render = Harness::new(&DYNAMICS)
             .seconds(1.0)
-            .param("mode", 3.0)
-            .param("threshold", -20.0)
-            .param("hold", hold)
-            .param("attack", 0.000_1)
-            .param("release", 0.01)
+            .param(param!(DYNAMICS, "mode"), 3.0)
+            .param(param!(DYNAMICS, "threshold"), -20.0)
+            .param(param!(DYNAMICS, "hold"), hold)
+            .param(param!(DYNAMICS, "attack"), 0.000_1)
+            .param(param!(DYNAMICS, "release"), 0.01)
             .input(
-                "in",
+                input!(DYNAMICS, "in"),
                 // Loud for 100 ms, then 40 dB under the threshold.
                 Signal::from_fn(|frame| if frame < 4_800 { 0.5 } else { 0.001 }),
             )
             .render();
-        let out = render.output("out");
+        let out = render.output(output!(DYNAMICS, "out"));
         // The first frame after the loud part where the gate has clearly begun to close.
         let closing = out[4_800..].iter().position(|x| *x < 0.000_9).expect("the gate closes");
         closing as f32 / RATE
@@ -238,8 +258,11 @@ fn a_gate_stays_open_for_its_hold() {
 /// With every gain at 0 and both cuts off, the EQ leaves the input bit for bit.
 #[test]
 fn a_flat_eq_leaves_the_input_untouched() {
-    let render = Harness::new(&EQ).seconds(0.2).input("in", sine(0.7)).render();
-    for (frame, y) in render.output("out").iter().enumerate() {
+    let render = Harness::new(&EQ)
+        .seconds(0.2)
+        .input(input!(EQ, "in"), sine(0.7))
+        .render();
+    for (frame, y) in render.output(output!(EQ, "out")).iter().enumerate() {
         let x = 0.7 * (frame as f32 * 0.05).sin();
         if x != 0.0 {
             assert_eq!(y.to_bits(), x.to_bits(), "frame {frame}");
@@ -260,25 +283,27 @@ fn eq_magnitude() -> loom_core::Magnitude {
 #[test]
 fn the_eq_curve_agrees_with_the_sound() {
     let magnitude = eq_magnitude();
-    let param = |name: &str, fallback: f32| match name {
-        "low_gain" => 6.0,
-        "mid_gain" => -9.0,
-        "mid_q" => 2.0,
-        "low_slope" => 1.0,
-        "low_cut" => 60.0,
-        _ => fallback,
-    };
-    let values: Vec<f32> = EQ.params.iter().map(|p| param(p.name, p.default)).collect();
+    let values = settings(
+        &EQ,
+        &[
+            (param!(EQ, "low_gain"), 6.0),
+            (param!(EQ, "mid_gain"), -9.0),
+            (param!(EQ, "mid_q"), 2.0),
+            (param!(EQ, "low_slope"), 1.0),
+            (param!(EQ, "low_cut"), 60.0),
+        ],
+    );
     for hz in [100.0f32, 300.0, 1_000.0, 3_000.0] {
         let step = std::f32::consts::TAU * hz / RATE;
-        let mut harness = Harness::new(&EQ)
-            .seconds(1.0)
-            .input("in", Signal::from_fn(move |f| 0.1 * (f as f32 * step).sin()));
-        for (spec, value) in EQ.params.iter().zip(&values) {
-            harness = harness.param(spec.name, *value);
+        let mut harness = Harness::new(&EQ).seconds(1.0).input(
+            input!(EQ, "in"),
+            Signal::from_fn(move |f| 0.1 * (f as f32 * step).sin()),
+        );
+        for (key, value) in EQ.param_keys().zip(&values) {
+            harness = harness.param(key, *value);
         }
         let render = harness.render();
-        let measured = db(peak(render.output("out"), 24_000) / 0.1);
+        let measured = db(peak(render.output(output!(EQ, "out")), 24_000) / 0.1);
         let drawn = magnitude(&values, 0, hz, RATE);
         // A sine's peak between samples reads a little low.
         assert!(
@@ -294,27 +319,25 @@ fn the_eq_curve_agrees_with_the_sound() {
 #[test]
 fn the_eq_curve_agrees_with_the_sound_near_the_top_of_the_range() {
     let magnitude = eq_magnitude();
-    let values: Vec<f32> = EQ
-        .params
-        .iter()
-        .map(|p| match p.name {
-            "mid_freq" => 16_000.0,
-            "mid_gain" => 12.0,
-            _ => p.default,
-        })
-        .collect();
+    let values = settings(
+        &EQ,
+        &[(param!(EQ, "mid_freq"), 16_000.0), (param!(EQ, "mid_gain"), 12.0)],
+    );
     for rate in [44_100.0f32, 48_000.0, 96_000.0] {
         for hz in [8_000.0f32, 16_000.0, 20_000.0] {
             let step = std::f64::consts::TAU * f64::from(hz) / f64::from(rate);
             let render = Harness::new(&EQ)
                 .sample_rate(rate)
                 .seconds(1.0)
-                .param("mid_freq", 16_000.0)
-                .param("mid_gain", 12.0)
-                .input("in", Signal::from_fn(move |f| 0.1 * (f as f64 * step).sin() as f32))
+                .param(param!(EQ, "mid_freq"), 16_000.0)
+                .param(param!(EQ, "mid_gain"), 12.0)
+                .input(
+                    input!(EQ, "in"),
+                    Signal::from_fn(move |f| 0.1 * (f as f64 * step).sin() as f32),
+                )
                 .render();
             let tail = (rate / 2.0) as usize;
-            let out = render.output("out");
+            let out = render.output(output!(EQ, "out"));
             let power: f32 = out[out.len() - tail..].iter().map(|x| x * x).sum::<f32>() / tail as f32;
             // A sine of amplitude 0.1 has a power of 0.005.
             let measured = 10.0 * (power / 0.005).log10();
@@ -331,15 +354,15 @@ fn the_eq_curve_agrees_with_the_sound_near_the_top_of_the_range() {
 #[test]
 fn the_eq_curve_stays_finite_at_a_low_sample_rate() {
     let magnitude = eq_magnitude();
-    let values: Vec<f32> = EQ
-        .params
-        .iter()
-        .map(|p| match p.name {
-            "low_slope" | "high_slope" => 2.0,
-            "mid_gain" | "high_gain" => 12.0,
-            _ => p.default,
-        })
-        .collect();
+    let values = settings(
+        &EQ,
+        &[
+            (param!(EQ, "low_slope"), 2.0),
+            (param!(EQ, "high_slope"), 2.0),
+            (param!(EQ, "mid_gain"), 12.0),
+            (param!(EQ, "high_gain"), 12.0),
+        ],
+    );
     for step in 0..=100 {
         let hz = 20.0 * 1_000.0f32.powf(step as f32 / 100.0);
         let db = magnitude(&values, 0, hz, 22_050.0);
@@ -354,34 +377,30 @@ fn the_dynamics_curve_agrees_with_the_sound() {
         panic!("the first widget is the curve");
     };
     for (mode, level) in [(0.0f32, -6.0f32), (1.0, -3.0), (2.0, -30.0), (3.0, -30.0), (4.0, -3.0)] {
-        let param = |name: &str, fallback: f32| match name {
-            "mode" => mode,
-            "threshold" => -12.0,
-            "ratio" => 3.0,
-            "knee" => 4.0,
-            "range" => 18.0,
-            "attack" => 0.000_1,
-            // A slow release holds a compressor at the sine's peak. Expand, Gate,
-            // and Duck sit at their range, so they can settle fast.
-            "release" => {
-                if mode < 2.0 {
-                    2.0
-                } else {
-                    0.01
-                }
-            }
-            _ => fallback,
-        };
-        let values: Vec<f32> = DYNAMICS.params.iter().map(|p| param(p.name, p.default)).collect();
+        // A slow release holds a compressor at the sine's peak. Expand, Gate,
+        // and Duck sit at their range, so they can settle fast.
+        let release = if mode < 2.0 { 2.0 } else { 0.01 };
+        let values = settings(
+            &DYNAMICS,
+            &[
+                (param!(DYNAMICS, "mode"), mode),
+                (param!(DYNAMICS, "threshold"), -12.0),
+                (param!(DYNAMICS, "ratio"), 3.0),
+                (param!(DYNAMICS, "knee"), 4.0),
+                (param!(DYNAMICS, "range"), 18.0),
+                (param!(DYNAMICS, "attack"), 0.000_1),
+                (param!(DYNAMICS, "release"), release),
+            ],
+        );
         let mut harness = Harness::new(&DYNAMICS).seconds(2.0).input(
-            "in",
+            input!(DYNAMICS, "in"),
             Signal::from_fn(move |frame| 10.0f32.powf(level / 20.0) * (frame as f32 * 0.05).sin()),
         );
-        for (spec, value) in DYNAMICS.params.iter().zip(&values) {
-            harness = harness.param(spec.name, *value);
+        for (key, value) in DYNAMICS.param_keys().zip(&values) {
+            harness = harness.param(key, *value);
         }
         let render = harness.render();
-        let measured = level + db(peak(render.output("factor"), 4_800));
+        let measured = level + db(peak(render.output(output!(DYNAMICS, "factor")), 4_800));
         let drawn = sample(&values, (level + 60.0) / 60.0, RATE) * 60.0 - 60.0;
         assert!(
             (measured - drawn).abs() < 0.1,
@@ -398,10 +417,17 @@ fn the_crossover_sums_flat() {
             let step = std::f32::consts::TAU * hz / RATE;
             let render = Harness::new(&CROSSOVER)
                 .seconds(1.0)
-                .input("in", Signal::from_fn(move |f| 0.5 * (f as f32 * step).sin()))
-                .param("bands", bands)
+                .input(
+                    input!(CROSSOVER, "in"),
+                    Signal::from_fn(move |f| 0.5 * (f as f32 * step).sin()),
+                )
+                .param(param!(CROSSOVER, "bands"), bands)
                 .render();
-            let (low, mid, high) = (render.output("low"), render.output("mid"), render.output("high"));
+            let (low, mid, high) = (
+                render.output(output!(CROSSOVER, "low")),
+                render.output(output!(CROSSOVER, "mid")),
+                render.output(output!(CROSSOVER, "high")),
+            );
             let (mut sum, mut input) = (0.0f64, 0.0f64);
             for i in 24_000..48_000 {
                 let y = low[i] + mid[i] + high[i];
@@ -420,10 +446,10 @@ fn the_crossover_sums_flat() {
 fn two_bands_silence_the_mid() {
     let render = Harness::new(&CROSSOVER)
         .seconds(0.1)
-        .input("in", sine(0.5))
-        .param("bands", 0.0)
+        .input(input!(CROSSOVER, "in"), sine(0.5))
+        .param(param!(CROSSOVER, "bands"), 0.0)
         .render();
-    assert!(render.output("mid").iter().all(|&x| x == 0.0));
+    assert!(render.output(output!(CROSSOVER, "mid")).iter().all(|&x| x == 0.0));
 }
 
 /// One gain for both sides: a loud left turns a quiet right down by the same
@@ -437,22 +463,36 @@ fn a_loud_side_turns_both_sides_down() {
         };
         let mut parts = create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let left = c.add_module("loom.math.constant").unwrap();
-        let right = c.add_module("loom.math.constant").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        let dynamics = c.add_module("loom.fx.dynamics").unwrap();
-        let split = c.add_module("loom.mix.split").unwrap();
-        c.set_param_named(left, "value", 1.0).unwrap();
-        c.set_param_named(right, "value", 0.01).unwrap();
-        c.set_param_named(dynamics, "threshold", -20.0).unwrap();
-        c.set_param_named(dynamics, "knee", 0.0).unwrap();
-        c.set_param_named(dynamics, "attack", 0.000_1).unwrap();
-        c.connect_named(left, "out", join, "left").unwrap();
-        c.connect_named(right, "out", join, "right").unwrap();
-        c.connect_named(join, "out", dynamics, "in").unwrap();
-        c.connect_named(dynamics, "out", split, "in").unwrap();
-        let left_out = c.output_ref(split, "left").unwrap();
-        let right_out = c.output_ref(split, "right").unwrap();
+        let left = c.add_module(&math::CONSTANT).unwrap();
+        let right = c.add_module(&math::CONSTANT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let dynamics = c.add_module(&dynamics::DYNAMICS).unwrap();
+        let split = c.add_module(&mix::SPLIT).unwrap();
+        c.set(left, param!(math::CONSTANT, "value"), 1.0).unwrap();
+        c.set(right, param!(math::CONSTANT, "value"), 0.01).unwrap();
+        c.set(dynamics, param!(dynamics::DYNAMICS, "threshold"), -20.0).unwrap();
+        c.set(dynamics, param!(dynamics::DYNAMICS, "knee"), 0.0).unwrap();
+        c.set(dynamics, param!(dynamics::DYNAMICS, "attack"), 0.000_1).unwrap();
+        c.connect_ports(left, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(right, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(
+            join,
+            output!(mix::JOIN, "out"),
+            dynamics,
+            input!(dynamics::DYNAMICS, "in"),
+        )
+        .unwrap();
+        c.connect_ports(
+            dynamics,
+            output!(dynamics::DYNAMICS, "out"),
+            split,
+            input!(mix::SPLIT, "in"),
+        )
+        .unwrap();
+        let left_out = c.output(split, output!(mix::SPLIT, "left")).unwrap();
+        let right_out = c.output(split, output!(mix::SPLIT, "right")).unwrap();
         let left_probe = c.add_probe(left_out, ProbeKind::Scope).unwrap();
         let right_probe = c.add_probe(right_out, ProbeKind::Scope).unwrap();
         c.commit().unwrap();
@@ -481,4 +521,18 @@ fn a_loud_side_turns_both_sides_down() {
         let right_gain = db(last_right / 0.01);
         assert!((right_gain - expected).abs() < 0.1, "block {block}: right {right_gain}");
     }
+}
+
+/// Every parameter value of `descriptor`, in descriptor order: its default,
+/// or the value `changes` gives it.
+fn settings(descriptor: &'static ModuleDescriptor, changes: &[(ParamKey, f32)]) -> Vec<f32> {
+    descriptor
+        .param_keys()
+        .map(|key| {
+            changes
+                .iter()
+                .find(|(changed, _)| *changed == key)
+                .map_or(key.spec().default, |(_, value)| *value)
+        })
+        .collect()
 }

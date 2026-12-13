@@ -4,7 +4,7 @@
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use loom_dsp::euclid::Pattern;
 
@@ -40,6 +40,7 @@ pub(crate) mod step_follower;
 
 use step_follower::{StepFollower, StepFrame, StepSource};
 
+use crate::phase;
 pub use repeater::REPEATER;
 pub use shaper::SHAPER;
 
@@ -144,14 +145,14 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
     panel: Panel::new(
         12,
-        7 + crate::phase::RING_STEP_ROWS,
+        7 + phase::RING_STEP_ROWS,
         &[
-            Widget::face(0, 0, 12, crate::phase::RING_STEP_ROWS, &EUCLID_FACE),
-            Widget::select(0, crate::phase::RING_STEP_ROWS, "source"),
-            Widget::number(6, crate::phase::RING_STEP_ROWS, "steps").wide(6),
-            Widget::number(0, crate::phase::RING_STEP_ROWS + 2, "hits").wide(6),
-            Widget::number(6, crate::phase::RING_STEP_ROWS + 2, "rotation").wide(6),
-            Widget::knob(4, crate::phase::RING_STEP_ROWS + 4, "length"),
+            Widget::face(0, 0, 12, phase::RING_STEP_ROWS, &EUCLID_FACE),
+            Widget::select(0, phase::RING_STEP_ROWS, "source"),
+            Widget::number(6, phase::RING_STEP_ROWS, "steps").wide(6),
+            Widget::number(0, phase::RING_STEP_ROWS + 2, "hits").wide(6),
+            Widget::number(6, phase::RING_STEP_ROWS + 2, "rotation").wide(6),
+            Widget::knob(4, phase::RING_STEP_ROWS + 4, "length"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -258,12 +259,12 @@ struct Euclid {
 }
 
 impl Euclid {
-    const SOURCE: usize = EUCLID.param_index("source").unwrap();
-    const STEPS: usize = EUCLID.param_index("steps").unwrap();
-    const HITS: usize = EUCLID.param_index("hits").unwrap();
-    const ROTATION: usize = EUCLID.param_index("rotation").unwrap();
-    const LENGTH: usize = EUCLID.param_index("length").unwrap();
-    const PHASE_IN: usize = EUCLID.input_index("phase").unwrap();
+    const SOURCE: usize = param_index!(EUCLID, "source");
+    const STEPS: usize = param_index!(EUCLID, "steps");
+    const HITS: usize = param_index!(EUCLID, "hits");
+    const ROTATION: usize = param_index!(EUCLID, "rotation");
+    const LENGTH: usize = param_index!(EUCLID, "length");
+    const PHASE_IN: usize = input_index!(EUCLID, "phase");
 
     /// A module with every parameter at its default, before its first step.
     fn new() -> Self {

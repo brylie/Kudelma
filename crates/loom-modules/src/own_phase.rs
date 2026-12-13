@@ -183,23 +183,26 @@ impl OwnPhasePorts {
     /// The indices in `descriptor`. Fails the build unless `pitch` is input
     /// 0, `phase` input 1, and `phase_mod` input 2, which [`split`] needs, and the
     /// module has `tune` and `octave`.
+    // An edge (ADR-0080): the own-phase names any oscillator shares.
+    #[allow(clippy::disallowed_methods)]
     pub(crate) const fn of(descriptor: &ModuleDescriptor) -> Self {
+        use loom_core::shared_names::own_phase::{OCTAVE, PHASE, PHASE_MOD, PITCH, TUNE};
         assert!(
-            matches!(descriptor.input_index("pitch"), Some(0)),
+            matches!(descriptor.input_index(PITCH), Some(0)),
             "pitch must be input 0"
         );
         assert!(
-            matches!(descriptor.input_index("phase"), Some(1)),
+            matches!(descriptor.input_index(PHASE), Some(1)),
             "phase must be input 1"
         );
         assert!(
-            matches!(descriptor.input_index("phase_mod"), Some(2)),
+            matches!(descriptor.input_index(PHASE_MOD), Some(2)),
             "phase_mod must be input 2"
         );
         Self {
             phase_in: 1,
-            tune: descriptor.param_index("tune").unwrap(),
-            octave: descriptor.param_index("octave").unwrap(),
+            tune: descriptor.param_index(TUNE).unwrap(),
+            octave: descriptor.param_index(OCTAVE).unwrap(),
         }
     }
 

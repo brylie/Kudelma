@@ -8,8 +8,8 @@ use crate::common;
 
 use common::{SAMPLE_RATE, changed, slot_data};
 use loom_core::testing::run_with_context;
-use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext};
-use loom_modules::{ALL, test_modules};
+use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext, param};
+use loom_modules::{ALL, dynamics, eq, filter, mix, sample, test_modules};
 use loom_rt::Smoothed;
 
 /// Frames per call to a module, the largest block the harness uses.
@@ -30,7 +30,7 @@ fn modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
 
 /// A new instance of `descriptor`, started as the `Controller` starts one:
 /// every parameter at its default, then `reset()` once.
-fn start(descriptor: &ModuleDescriptor) -> Box<dyn Module> {
+fn start(descriptor: &'static ModuleDescriptor) -> Box<dyn Module> {
     let Some(create) = descriptor.role.factory() else {
         panic!("{} is not a DSP module", descriptor.id);
     };
@@ -47,7 +47,7 @@ fn start(descriptor: &ModuleDescriptor) -> Box<dyn Module> {
 
 /// Runs `module` for `frames` frames on silent, unconnected inputs, with the
 /// shared test audio in any audio slot (buffer-reader.md, rule 22).
-fn advance(module: &mut dyn Module, descriptor: &ModuleDescriptor, frames: usize) {
+fn advance(module: &mut dyn Module, descriptor: &'static ModuleDescriptor, frames: usize) {
     let data = slot_data(descriptor);
     let silence = vec![0.0; BLOCK];
     let unconnected = vec![false; descriptor.inputs.len()];
@@ -164,19 +164,19 @@ fn modules_glide_on_the_curve_the_engine_uses() {
 #[test]
 fn the_run_covers_the_modules_that_smooth() {
     let names: Vec<_> = smoothed_params()
-        .map(|(descriptor, _, spec)| (descriptor.id, spec.name))
+        .map(|(descriptor, index, _)| descriptor.param_keys().nth(index).expect("a parameter"))
         .collect();
     for wanted in [
-        ("loom.filter.eq", "mid_q"),
-        ("loom.filter.crossover", "low_split"),
-        ("loom.fx.dynamics", "threshold"),
-        ("loom.mix.mixer", "mute1"),
-        ("loom.mix.stereo", "pan1"),
-        ("test.smooth", "level"),
-        ("test.panel", "glide"),
+        param!(eq::EQ, "mid_q"),
+        param!(filter::CROSSOVER, "low_split"),
+        param!(dynamics::DYNAMICS, "threshold"),
+        param!(mix::MIXER, "mute1"),
+        param!(mix::STEREO_MIXER, "pan1"),
+        param!(test_modules::SMOOTH, "level"),
+        param!(test_modules::PANEL, "glide"),
         // The reader's `level` glides on its test audio. Its markers and
         // `crossfade` set no `smooth` (buffer-reader.md, rule 4).
-        ("loom.sample.reader", "level"),
+        param!(sample::READER, "level"),
     ] {
         assert!(names.contains(&wanted), "{wanted:?} is not in {names:?}");
     }

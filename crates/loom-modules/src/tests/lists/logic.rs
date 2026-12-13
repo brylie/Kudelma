@@ -1,29 +1,32 @@
 //! The logic set's entries in the lists of `tests.rs`.
 
+use super::AnyKey;
+use crate::logic;
+use loom_core::{ParamKey, display, param};
 /// The logic set's part of [`super::INSPECTOR_ONLY`].
-pub(super) const INSPECTOR_ONLY: &[(&str, &str)] = &[("loom.logic.shift-register", "seed")];
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(logic::SHIFT_REGISTER, "seed")];
 
 /// The logic set's part of [`super::NON_KNOB`].
-pub(super) const NON_KNOB: &[(&str, &str)] = &[
-    ("loom.logic.compare", "mode"),
-    ("loom.logic.logic", "mode"),
-    ("loom.logic.logic", "invert"),
-    ("loom.logic.memory", "mode"),
-    ("loom.logic.shift-register", "mode"),
-    ("loom.logic.shift-register", "source"),
+pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(logic::COMPARE, "mode"),
+    param!(logic::LOGIC, "mode"),
+    param!(logic::LOGIC, "invert"),
+    param!(logic::MEMORY, "mode"),
+    param!(logic::SHIFT_REGISTER, "mode"),
+    param!(logic::SHIFT_REGISTER, "source"),
 ];
 
 /// The logic set's part of [`super::SWITCHES`].
-pub(super) const SWITCHES: &[(&str, &str)] = &[("loom.logic.logic", "invert")];
+pub(super) const SWITCHES: &[ParamKey] = &[param!(logic::LOGIC, "invert")];
 
 /// The logic set's part of [`super::KEYS_NOT_FROM_LABELS`].
-pub(super) const KEYS_NOT_FROM_LABELS: &[(&str, &str)] = &[
+pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // Lights named for their event, captioned with the event's verb.
-    ("loom.clock.counter", "wrapped"),
+    AnyKey::Display(display!(logic::COUNTER, "wrapped")),
 ];
 
 /// The logic set's part of [`super::STREAMS`].
 #[rustfmt::skip]
 pub(super) const STREAMS: &[&crate::rand::Streams] = &[
-    &crate::logic::shift_register::SHIFT_REGISTER_STREAMS,
+    &logic::shift_register::SHIFT_REGISTER_STREAMS,
 ];

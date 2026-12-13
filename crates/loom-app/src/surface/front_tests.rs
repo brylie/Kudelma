@@ -7,7 +7,8 @@ use super::{WidgetIndex, item_target, widget_named};
 use crate::inspector::{Inspector, ids};
 use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Message};
-use loom_core::{EngineConfig, ModuleId, ModuleNames};
+use loom_core::{EngineConfig, ModuleId, ModuleNames, param};
+use loom_modules::filter;
 use loom_patch::{FRONT_PANEL, ItemIndex, Patch};
 
 /// A sine through a filter to the output, with `exposed` as the front panel.
@@ -39,6 +40,8 @@ fn shown(app: &App, name: &str) -> loom_canvas::WidgetValue {
 }
 
 /// The value of `param` of module `id` now.
+// edge: reads a parameter by name on whichever module a test gives it (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn value(app: &App, id: u32, param: &str) -> f32 {
     let node = app.session.controller.graph().node(ModuleId(id)).expect("the module");
     node.params[node.parameter_index(param).expect("the parameter")]
@@ -121,8 +124,7 @@ fn a_value_outside_the_front_panels_range_is_left_alone() {
         let widget = shown(&app, "Cutoff");
         assert_eq!((widget.position, widget.beyond), (position, beyond));
         assert_eq!(widget.text, text);
-        let index = app.session.controller.graph().node(ModuleId(2)).unwrap();
-        let index = index.parameter_index("cutoff").unwrap();
+        let index = param!(filter::SVF, "cutoff").index();
         app.set_param(2, index, 7000.0);
         assert_eq!(value(&app, 2, "cutoff"), 1000.0, "the inner control brings it in");
         app.refresh_values();
@@ -403,8 +405,7 @@ fn expose_on_a_full_front_panel_is_refused() {
     let panel = |app: &App| app.session.hierarchy.panel_of(FRONT_PANEL).cloned().expect("a panel");
     let before = panel(&app);
     assert_eq!(before.size, (64, 64));
-    let node = app.session.controller.graph().node(ModuleId(2)).expect("the filter");
-    let cutoff = node.parameter_index("cutoff").expect("its cutoff");
+    let cutoff = param!(filter::SVF, "cutoff").index();
     app.expose(2, cutoff);
     assert_eq!(app.alerts.status(), "Cannot expose: The panel is full");
     assert_eq!(names(&app), ["Wave"]);

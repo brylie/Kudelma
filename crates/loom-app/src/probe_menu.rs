@@ -4,6 +4,7 @@
 
 use loom_canvas::{GRID, PortRef, tile_size};
 use loom_core::ModuleDescriptor;
+use loom_modules::display;
 use loom_ui_core::{Point, Rect, Size};
 
 /// Width of the menu.
@@ -34,8 +35,8 @@ impl Probe {
     /// The module kind it adds.
     pub fn id(self) -> &'static str {
         match self {
-            Self::Scope => "loom.display.scope",
-            Self::Meter => "loom.display.meter",
+            Self::Scope => display::SCOPE.id,
+            Self::Meter => display::METER.id,
         }
     }
 

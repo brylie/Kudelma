@@ -23,7 +23,9 @@ use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use common::*;
 use loom_core::{
     EngineConfig, InputRef, MidiControl, MidiEvent, OutputRef, OutputSafety, ProbeKind, TimeSignature, create_engine,
+    input, output, param,
 };
+use loom_modules::{filter, io, lfo, math, midi, transport, voice};
 use std::io::Write;
 
 #[path = "no_alloc/edits.rs"]
@@ -36,6 +38,8 @@ static ALLOCATOR: AllocDisabler = AllocDisabler;
 
 /// Unknown-module processing and schedule swaps never allocate on the audio thread.
 #[test]
+// edge: an unknown module has no descriptor, so its ports go by name (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn unknown_module_never_allocates() {
     let mut parts = load("subtractive.ron");
     let id = parts
@@ -111,8 +115,8 @@ fn audio_thread_never_allocates() {
         for i in 0..400usize {
             // Control thread: allocation allowed here.
             if i % 7 == 0 {
-                let id = parts.controller.add_module("loom.filter.multimode").unwrap();
-                let lowpass = parts.controller.output_ref(id, "low_pass").unwrap();
+                let id = parts.controller.add_module(&filter::SVF).unwrap();
+                let lowpass = parts.controller.output(id, output!(filter::SVF, "low_pass")).unwrap();
                 parts.controller.add_probe(lowpass, ProbeKind::Scope).unwrap();
                 // A pair comes and goes too, with the queue drained and full.
                 let pair = parts.controller.add_probe_pair(lowpass, lowpass, None).unwrap();
@@ -127,7 +131,10 @@ fn audio_thread_never_allocates() {
             if i % 7 == 1
                 && let Some(&id) = extra.last()
             {
-                parts.controller.connect_named(id, "low_pass", id, "in").unwrap();
+                parts
+                    .controller
+                    .connect_ports(id, output!(filter::SVF, "low_pass"), id, input!(filter::SVF, "in"))
+                    .unwrap();
             }
             if i % 11 == 0
                 && let Some(id) = extra.pop()
@@ -142,7 +149,13 @@ fn audio_thread_never_allocates() {
             {
                 parts
                     .controller
-                    .add_assignment_named(id, "low_pass", id, "cutoff", 0.2)
+                    .assign(
+                        id,
+                        output!(filter::SVF, "low_pass"),
+                        id,
+                        param!(filter::SVF, "cutoff"),
+                        0.2,
+                    )
                     .unwrap();
             }
             // MIDI mappings compile into the schedule too, and control
@@ -154,21 +167,17 @@ fn audio_thread_never_allocates() {
                     channel: 0,
                     controller: (i / 9 % 128) as u8,
                 };
-                parts.controller.map_midi_named(control, id, "cutoff").unwrap();
+                parts
+                    .controller
+                    .map_midi_param(control, id, param!(filter::SVF, "cutoff"))
+                    .unwrap();
                 // Each mode has its own path through the engine's tables.
                 let mode = match i / 9 % 3 {
                     0 => loom_core::MidiMode::Absolute,
                     1 => loom_core::MidiMode::Pickup,
                     _ => loom_core::MidiMode::Relative(loom_core::MidiEncoding::Offset64),
                 };
-                let index = parts
-                    .controller
-                    .graph()
-                    .node(id)
-                    .unwrap()
-                    .descriptor
-                    .param_index("cutoff")
-                    .unwrap();
+                let index = param!(filter::SVF, "cutoff").index();
                 parts
                     .controller
                     .set_midi_options(
@@ -222,19 +231,43 @@ fn audio_thread_never_allocates() {
             // blocks on the transport grid (clock.md, rule 11).
             if let Some(transport) = parts.controller.transport_module() {
                 match i % 29 {
-                    2 => drop(
+                    2 => drop(parts.controller.set(
+                        transport,
+                        param!(transport::TRANSPORT, "tempo"),
+                        90.0 + i as f32 % 50.0,
+                    )),
+                    6 => drop(parts.controller.set(
+                        transport,
+                        param!(transport::TRANSPORT, "beats"),
+                        (1 + i % 7) as f32,
+                    )),
+                    9 => drop(
                         parts
                             .controller
-                            .set_param_named(transport, "tempo", 90.0 + i as f32 % 50.0),
+                            .set(transport, param!(transport::TRANSPORT, "reset"), (i % 2) as f32),
                     ),
-                    6 => drop(parts.controller.set_param_named(transport, "beats", (1 + i % 7) as f32)),
-                    9 => drop(parts.controller.set_param_named(transport, "reset", (i % 2) as f32)),
                     12 => {
-                        let lfo = parts.controller.add_module("loom.mod.lfo").unwrap();
-                        parts.controller.set_param_named(lfo, "shape", 4.0).unwrap();
-                        parts.controller.set_param_named(lfo, "rate", 40.0).unwrap();
-                        parts.controller.connect_named(lfo, "out", transport, "run").unwrap();
-                        parts.controller.connect_named(lfo, "out", transport, "reset").unwrap();
+                        let lfo = parts.controller.add_module(&lfo::LFO).unwrap();
+                        parts.controller.set(lfo, param!(lfo::LFO, "shape"), 4.0).unwrap();
+                        parts.controller.set(lfo, param!(lfo::LFO, "rate"), 40.0).unwrap();
+                        parts
+                            .controller
+                            .connect_ports(
+                                lfo,
+                                output!(lfo::LFO, "out"),
+                                transport,
+                                input!(transport::TRANSPORT, "run"),
+                            )
+                            .unwrap();
+                        parts
+                            .controller
+                            .connect_ports(
+                                lfo,
+                                output!(lfo::LFO, "out"),
+                                transport,
+                                input!(transport::TRANSPORT, "reset"),
+                            )
+                            .unwrap();
                     }
                     20 => {
                         // The run cable goes, so blocks stop splitting.
@@ -306,8 +339,8 @@ fn audio_input_never_allocates_on_the_audio_thread() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let (mut writer, reader) = loom_core::audio_input::input_ring(128, 2);
     let c = &mut parts.controller;
-    let input = c.add_module("loom.io.audio-in").unwrap();
-    let output = c.output_ref(input, "out").unwrap();
+    let input = c.add_module(&io::AUDIO_IN).unwrap();
+    let output = c.output(input, output!(io::AUDIO_IN, "out")).unwrap();
     c.add_probe(output, ProbeKind::Meter).unwrap();
     c.set_audio_input(Some(reader)).unwrap();
     c.commit().unwrap();
@@ -328,18 +361,29 @@ fn audio_input_never_allocates_on_the_audio_thread() {
 fn polyphonic_midi_and_merge_never_allocate() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    c.set_param_named(note, "voices", 8.0).unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
     c.open_midi_input(loom_core::MidiInputId(1)).unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(note, "pitch", merge, "in").unwrap();
-    c.connect_named(note, "gate", merge, "gate").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "pitch"), merge, input!(voice::MERGE, "in"))
+        .unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "gate"),
+        merge,
+        input!(voice::MERGE, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     for mode in 0..5 {
-        parts.controller.set_param_named(merge, "mode", mode as f32).unwrap();
+        parts
+            .controller
+            .set(merge, param!(voice::MERGE, "mode"), mode as f32)
+            .unwrap();
         for (controller, value) in [(101, 0), (100, 6), (6, 8)] {
             assert!(
                 parts
@@ -369,7 +413,7 @@ fn polyphonic_midi_and_merge_never_allocate() {
 #[test]
 fn queued_mapped_controls_never_allocate_on_the_audio_thread() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    let target = parts.controller.add_module("loom.math.constant").unwrap();
+    let target = parts.controller.add_module(&math::CONSTANT).unwrap();
     let control = MidiControl {
         channel: 0,
         controller: 74,

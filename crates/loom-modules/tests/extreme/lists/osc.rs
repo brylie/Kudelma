@@ -1,11 +1,13 @@
 //! The osc set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
+use loom_core::input;
+use loom_modules::osc;
 
 /// The osc set's part of [`super::EXCEPTIONS`].
-pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
-    ("loom.osc.pulse", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.saw", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.sine", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.triangle", "pitch", OWN_PHASE_PITCH),
+pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
+    (input!(osc::PULSE, "pitch"), OWN_PHASE_PITCH),
+    (input!(osc::SAW, "pitch"), OWN_PHASE_PITCH),
+    (input!(osc::SINE, "pitch"), OWN_PHASE_PITCH),
+    (input!(osc::TRIANGLE, "pitch"), OWN_PHASE_PITCH),
 ];

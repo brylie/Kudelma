@@ -1,15 +1,19 @@
 //! Reference renders of the phase set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
 
 #[test]
 fn phase() {
     Harness::new(&phase::PHASE)
         .seconds(0.1)
         // Middle C, a fifth up, gliding up an octave.
-        .input("pitch", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
-        .input("reset", Signal::gate(0.05, 0.06))
-        .param("tune", 7.0)
+        .input(
+            input!(phase::PHASE, "pitch"),
+            Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1),
+        )
+        .input(input!(phase::PHASE, "reset"), Signal::gate(0.05, 0.06))
+        .param(param!(phase::PHASE, "tune"), 7.0)
         .check(reference!("phase"));
 }
 
@@ -19,10 +23,10 @@ fn phase_trigger() {
     // 1200 frames.
     let render = Harness::new(&phase::PHASE_TRIGGER)
         .seconds(0.1)
-        .input("phase", Signal::phase(40.0))
+        .input(input!(phase::PHASE_TRIGGER, "phase"), Signal::phase(40.0))
         .check(reference!("phase_trigger"));
     let fired: Vec<usize> = render
-        .output("trigger")
+        .output(output!(phase::PHASE_TRIGGER, "trigger"))
         .iter()
         .enumerate()
         .filter(|&(_, &value)| value == 1.0)
@@ -39,14 +43,18 @@ fn phase_reset() {
     const RESETS: [usize; 2] = [500, 1700];
     let render = Harness::new(&phase::RESET)
         .seconds(0.1)
-        .input("phase", Signal::phase(40.0))
+        .input(input!(phase::RESET, "phase"), Signal::phase(40.0))
         .input(
-            "reset",
+            input!(phase::RESET, "reset"),
             Signal::from_fn(|frame| if RESETS.contains(&frame) { 1.0 } else { 0.0 }),
         )
         .check(reference!("phase_reset"));
     for frame in RESETS {
-        assert_eq!(render.output("phase")[frame], 0.0, "frame {frame}");
+        assert_eq!(
+            render.output(output!(phase::RESET, "phase"))[frame],
+            0.0,
+            "frame {frame}"
+        );
     }
 }
 
@@ -56,10 +64,10 @@ fn phase_reset() {
 fn phase_shift() {
     Harness::new(&phase::SHIFT)
         .seconds(0.1)
-        .param("offset", 0.25)
-        .input("phase", Signal::phase(40.0))
+        .param(param!(phase::SHIFT, "offset"), 0.25)
+        .input(input!(phase::SHIFT, "phase"), Signal::phase(40.0))
         .input(
-            "offset",
+            input!(phase::SHIFT, "offset"),
             Signal::from_fn(|frame| 0.1 * (frame as f32 * std::f32::consts::TAU * 15.0 / 48_000.0).sin()),
         )
         .check(reference!("phase_shift"));
@@ -70,7 +78,7 @@ fn phase_shift() {
 fn phase_reverse() {
     Harness::new(&phase::REVERSE)
         .seconds(0.1)
-        .input("phase", Signal::phase(40.0))
+        .input(input!(phase::REVERSE, "phase"), Signal::phase(40.0))
         .check(reference!("phase_reverse"));
 }
 
@@ -79,8 +87,8 @@ fn phase_reverse() {
 fn phase_warp() {
     Harness::new(&phase::WARP)
         .seconds(0.1)
-        .param("amount", 0.6)
-        .input("phase", Signal::phase(40.0))
+        .param(param!(phase::WARP, "amount"), 0.6)
+        .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
         .check(reference!("phase_warp"));
 }
 
@@ -89,9 +97,9 @@ fn phase_warp() {
 fn phase_warp_s_curve() {
     Harness::new(&phase::WARP)
         .seconds(0.1)
-        .param("shape", 1.0)
-        .param("amount", -0.8)
-        .input("phase", Signal::phase(40.0))
+        .param(param!(phase::WARP, "shape"), 1.0)
+        .param(param!(phase::WARP, "amount"), -0.8)
+        .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
         .check(reference!("phase_warp_s_curve"));
 }
 
@@ -100,9 +108,9 @@ fn phase_warp_s_curve() {
 fn phase_warp_skew() {
     Harness::new(&phase::WARP)
         .seconds(0.1)
-        .param("shape", 2.0)
-        .param("amount", 0.3)
-        .input("phase", Signal::phase(40.0))
+        .param(param!(phase::WARP, "shape"), 2.0)
+        .param(param!(phase::WARP, "amount"), 0.3)
+        .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
         .check(reference!("phase_warp_skew"));
 }
 
@@ -111,7 +119,7 @@ fn phase_warp_skew() {
 fn phase_mirror() {
     Harness::new(&phase::MIRROR)
         .seconds(0.1)
-        .input("phase", Signal::phase(40.0))
+        .input(input!(phase::MIRROR, "phase"), Signal::phase(40.0))
         .check(reference!("phase_mirror"));
 }
 
@@ -123,7 +131,7 @@ fn from_clock() {
     Harness::new(&phase::FROM_CLOCK)
         .frames(14_400)
         .input(
-            "clock",
+            input!(phase::FROM_CLOCK, "clock"),
             Signal::from_fn(|frame| trigger(TICKS.iter().any(|&t| (t..t + 50).contains(&frame)))),
         )
         .check(reference!("from_clock"));
@@ -135,8 +143,8 @@ fn from_clock() {
 fn phase_split() {
     let harness = Harness::new(&phase::SPLIT)
         .seconds(0.1)
-        .param("parts", 5.0)
-        .input("phase", Signal::phase(20.0));
+        .param(param!(phase::SPLIT, "parts"), 5.0)
+        .input(input!(phase::SPLIT, "phase"), Signal::phase(20.0));
     harness.check_reset();
     assert!(harness.check_copy_state(1_000));
     harness.check(reference!("phase_split"));
@@ -155,7 +163,7 @@ fn span_phase() {
         .sample_rate(16_000.0)
         .seconds(3.0)
         .transport(running)
-        .param("bars", 1.0);
+        .param(param!(phase::SPAN, "bars"), 1.0);
     // A reset or a copy cannot replay a schedule of changes, so they are
     // checked on the steady transport.
     steady.check_reset();
@@ -199,7 +207,10 @@ fn span_phase() {
 fn phase_wrap() {
     Harness::new(&phase::WRAP)
         .seconds(0.02)
-        .input("in", Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0))
+        .input(
+            input!(phase::WRAP, "in"),
+            Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0),
+        )
         .check(reference!("phase_wrap"));
 }
 
@@ -208,8 +219,11 @@ fn phase_wrap() {
 fn phase_fold() {
     Harness::new(&phase::WRAP)
         .seconds(0.02)
-        .input("in", Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0))
-        .param("mode", 1.0)
+        .input(
+            input!(phase::WRAP, "in"),
+            Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0),
+        )
+        .param(param!(phase::WRAP, "mode"), 1.0)
         .check(reference!("phase_fold"));
 }
 
@@ -218,9 +232,9 @@ fn phase_fold() {
 fn phase_scale() {
     Harness::new(&phase::SCALE)
         .seconds(0.05)
-        .input("phase", Signal::phase(100.0))
-        .param("multiply", 3.0)
-        .param("divide", 2.0)
+        .input(input!(phase::SCALE, "phase"), Signal::phase(100.0))
+        .param(param!(phase::SCALE, "multiply"), 3.0)
+        .param(param!(phase::SCALE, "divide"), 2.0)
         .check(reference!("phase_scale"));
 }
 
@@ -231,9 +245,9 @@ fn phase_scale() {
 fn coupled_phases() {
     Harness::new(&phase::COUPLED)
         .seconds(0.1)
-        .param("rate", 15.0)
-        .param("spread", 0.3)
-        .param("pull", 0.3)
+        .param(param!(phase::COUPLED, "rate"), 15.0)
+        .param(param!(phase::COUPLED, "spread"), 0.3)
+        .param(param!(phase::COUPLED, "pull"), 0.3)
         .tolerance(0.0)
         .check(reference!("coupled_phases"));
 }

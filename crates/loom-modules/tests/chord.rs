@@ -7,11 +7,13 @@ use crate::common;
 use loom_core::scale::BuiltIn;
 use loom_core::scale::{Scale, ScaleSet, Tuning};
 use loom_core::{
-    Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, ScaleTables, SlotData, TransportSettings,
+    Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, ScaleTables, SlotData, TransportSettings, data,
+    data_index, display, input, output, param,
 };
 use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Step, TimeSignature};
 use loom_modules::note::CHORD;
 use loom_modules::pitch::SCALE;
+use loom_modules::{io, math, midi, note, phase, pitch, voice};
 use loom_test::{Harness, Render, Signal};
 use std::sync::Arc;
 
@@ -87,16 +89,16 @@ fn clocked(entries: &[(usize, ChordEntry)], clocks: &[usize]) -> Harness {
     Harness::new(&CHORD)
         .sample_rate(1_000.0)
         .frames(FRAMES)
-        .data("chords", lane(entries))
-        .param("read", 1.0)
-        .input("clock", pulses(clocks))
-        .input("gate", Signal::constant(1.0))
+        .data(data!(CHORD, "chords"), lane(entries))
+        .param(param!(CHORD, "read"), 1.0)
+        .input(input!(CHORD, "clock"), pulses(clocks))
+        .input(input!(CHORD, "gate"), Signal::constant(1.0))
 }
 
 /// The output voices whose gate is high at `frame`.
 fn high(render: &Render, voices: usize, frame: usize) -> Vec<usize> {
     (0..voices)
-        .filter(|&v| render.voice_output("gate", v, 0)[frame] > 0.5)
+        .filter(|&v| render.voice_output(output!(CHORD, "gate"), v, 0)[frame] > 0.5)
         .collect()
 }
 
@@ -104,7 +106,7 @@ fn high(render: &Render, voices: usize, frame: usize) -> Vec<usize> {
 fn sounding(render: &Render, voices: usize, frame: usize) -> Vec<f32> {
     let mut pitches: Vec<f32> = high(render, voices, frame)
         .into_iter()
-        .map(|v| render.voice_output("pitch", v, 0)[frame])
+        .map(|v| render.voice_output(output!(CHORD, "pitch"), v, 0)[frame])
         .collect();
     pitches.sort_by(|a, b| b.total_cmp(a));
     pitches
@@ -114,7 +116,7 @@ fn sounding(render: &Render, voices: usize, frame: usize) -> Vec<f32> {
 fn voice_of(render: &Render, voices: usize, pitch: f32, frame: usize) -> Option<usize> {
     high(render, voices, frame)
         .into_iter()
-        .find(|&v| render.voice_output("pitch", v, 0)[frame] == pitch)
+        .find(|&v| render.voice_output(output!(CHORD, "pitch"), v, 0)[frame] == pitch)
 }
 
 /// How many times an output gate rises over frames `from..to`, counting a
@@ -122,7 +124,7 @@ fn voice_of(render: &Render, voices: usize, pitch: f32, frame: usize) -> Option<
 fn rises(render: &Render, voices: usize, from: usize, to: usize) -> usize {
     (0..voices)
         .map(|v| {
-            let gate = render.voice_output("gate", v, 0);
+            let gate = render.voice_output(output!(CHORD, "gate"), v, 0);
             (from.max(1)..to)
                 .filter(|&f| gate[f] > 0.5 && gate[f - 1] <= 0.5)
                 .count()
@@ -134,7 +136,7 @@ fn rises(render: &Render, voices: usize, from: usize, to: usize) -> usize {
 fn falls(render: &Render, voices: usize, from: usize, to: usize) -> usize {
     (0..voices)
         .map(|v| {
-            let gate = render.voice_output("gate", v, 0);
+            let gate = render.voice_output(output!(CHORD, "gate"), v, 0);
             (from.max(1)..to)
                 .filter(|&f| gate[f] <= 0.5 && gate[f - 1] > 0.5)
                 .count()
@@ -158,14 +160,18 @@ fn shared_pitches_keep_their_voices() {
     for pitch in [p(4, 1), p(0, 1)] {
         let voice = voice_of(&render, VOICES, pitch, 400).unwrap();
         assert_eq!(voice_of(&render, VOICES, pitch, 600), Some(voice));
-        let gate = render.voice_output("gate", voice, 0);
+        let gate = render.voice_output(output!(CHORD, "gate"), voice, 0);
         assert!(gate[10..FRAMES].iter().all(|&g| g == 1.0), "{pitch} stays held");
     }
     let g4 = voice_of(&render, VOICES, p(7, 0), 400).unwrap();
-    assert_eq!(render.voice_output("gate", g4, 0)[500], 0.0);
+    assert_eq!(render.voice_output(output!(CHORD, "gate"), g4, 0)[500], 0.0);
     let a4 = voice_of(&render, VOICES, p(9, 0), 600).unwrap();
     assert_ne!(a4, g4);
-    assert!(render.voice_output("gate", a4, 0)[..500].iter().all(|&g| g == 0.0));
+    assert!(
+        render.voice_output(output!(CHORD, "gate"), a4, 0)[..500]
+            .iter()
+            .all(|&g| g == 0.0)
+    );
     assert_eq!(rises(&render, VOICES, 11, FRAMES), 1);
     assert_eq!(falls(&render, VOICES, 11, FRAMES), 1);
 }
@@ -183,7 +189,7 @@ fn only_a_change_sends_events() {
         .sample_rate(1_000.0)
         .frames(FRAMES)
         .data(
-            "chords",
+            data!(CHORD, "chords"),
             SlotData::Pattern(Arc::new(
                 Pattern::new(
                     vec![Lane::Chords(
@@ -205,10 +211,10 @@ fn only_a_change_sends_events() {
                 .0,
             )),
         )
-        .param("read", 1.0)
-        .param("steps", 8.0)
-        .input("clock", pulses(&[10, 100, 200, 300, 400, 500]))
-        .input("gate", Signal::constant(1.0))
+        .param(param!(CHORD, "read"), 1.0)
+        .param(param!(CHORD, "steps"), 8.0)
+        .input(input!(CHORD, "clock"), pulses(&[10, 100, 200, 300, 400, 500]))
+        .input(input!(CHORD, "gate"), Signal::constant(1.0))
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 50), [p(7, 0), p(4, 0), p(0, 0)]);
     assert_eq!(rises(&render, VOICES, 11, 400), 0);
@@ -232,8 +238,8 @@ fn an_empty_step_plays_the_entry_before_it() {
     // Select mode: step 0 wraps round to step 3's G; step 2 plays step 1's F.
     let select = |value: f32| {
         let render = clocked(&entries, &[])
-            .param("read", 2.0)
-            .input("select", Signal::constant(value))
+            .param(param!(CHORD, "read"), 2.0)
+            .input(input!(CHORD, "select"), Signal::constant(value))
             .check_block_sizes();
         sounding(&render, VOICES, 100)
     };
@@ -242,17 +248,17 @@ fn an_empty_step_plays_the_entry_before_it() {
     // After `reset` in Phase mode on a cable: step 0, which wraps to G.
     let phase = Signal::from_fn(|f| (f as f32 / 1_000.0 + 0.55).fract());
     let render = clocked(&entries, &[])
-        .param("division", 4.0)
-        .input("phase", phase)
-        .input("reset", pulses(&[300]))
+        .param(param!(CHORD, "division"), 4.0)
+        .input(input!(CHORD, "phase"), phase)
+        .input(input!(CHORD, "reset"), pulses(&[300]))
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 100), f, "phase 0.65 is step 2");
     assert_eq!(sounding(&render, VOICES, 350), g, "the reset makes step 0");
     // A backward phase from step 2 into step 1 and on into step 0.
     let backward = Signal::from_fn(|f| 0.74 - f as f32 / 1_000.0);
     let render = clocked(&entries, &[])
-        .param("division", 4.0)
-        .input("phase", backward)
+        .param(param!(CHORD, "division"), 4.0)
+        .input(input!(CHORD, "phase"), backward)
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 10), f);
     assert_eq!(sounding(&render, VOICES, 600), g, "step 0 wraps round to step 3");
@@ -282,9 +288,9 @@ fn every_cell_plays_what_its_words_name() {
     let played = |entries: &[(usize, ChordEntry)], step: usize| {
         let select = (step as f32 + 0.5) / steps as f32;
         let render = clocked(entries, &[])
-            .param("read", 2.0)
-            .param("steps", steps as f32)
-            .input("select", Signal::constant(select))
+            .param(param!(CHORD, "read"), 2.0)
+            .param(param!(CHORD, "steps"), steps as f32)
+            .input(input!(CHORD, "select"), Signal::constant(select))
             .check_block_sizes();
         sounding(&render, VOICES, 100)
     };
@@ -300,8 +306,8 @@ fn every_cell_plays_what_its_words_name() {
 #[test]
 fn one_legato_voice_plays_the_bass() {
     let render = clocked(&[(0, named("G", "major")), (1, named("C", "major"))], &[10, 500])
-        .param("voices", 1.0)
-        .param("mode", 2.0)
+        .param(param!(CHORD, "voices"), 1.0)
+        .param(param!(CHORD, "mode"), 2.0)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(7, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(0, 0)]);
@@ -313,12 +319,12 @@ fn one_legato_voice_plays_the_bass() {
 #[test]
 fn a_legato_voice_falls_back_to_a_held_pitch() {
     let render = clocked(&[(0, named("C", "maj7")), (1, named("E", "minor"))], &[10, 500])
-        .param("voices", 1.0)
-        .param("mode", 2.0)
+        .param(param!(CHORD, "voices"), 1.0)
+        .param(param!(CHORD, "mode"), 2.0)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(0, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(4, 0)]);
-    let gate = render.voice_output("gate", 0, 0);
+    let gate = render.voice_output(output!(CHORD, "gate"), 0, 0);
     assert!(gate[10..FRAMES].iter().all(|&g| g == 1.0));
 }
 
@@ -329,17 +335,17 @@ fn a_legato_voice_falls_back_to_a_held_pitch() {
 #[test]
 fn a_stolen_pitch_stays_silent_until_a_rise() {
     let render = clocked(&[(0, named("C", "7")), (1, named("G", "minor"))], &[10, 500])
-        .param("voices", 3.0)
+        .param(param!(CHORD, "voices"), 3.0)
         .input(
-            "gate",
+            input!(CHORD, "gate"),
             Signal::from_fn(|f| if (800..820).contains(&f) { 0.0 } else { 1.0 }),
         )
         .check_block_sizes();
     assert_eq!(sounding(&render, 3, 400), [p(7, 0), p(4, 0), p(0, 0)]);
     let stolen = voice_of(&render, 3, p(0, 0), 400).unwrap();
-    let gate = render.voice_output("gate", stolen, 0);
+    let gate = render.voice_output(output!(CHORD, "gate"), stolen, 0);
     assert_eq!((gate[10], gate[11]), (0.0, 1.0), "one low sample on the steal");
-    assert_eq!(render.voice_output("pitch", stolen, 0)[11], p(0, 0));
+    assert_eq!(render.voice_output(output!(CHORD, "pitch"), stolen, 0)[11], p(0, 0));
     assert_eq!(sounding(&render, 3, 600), [p(2, 1), p(7, 0)]);
     let after = sounding(&render, 3, 900);
     assert!(after.contains(&p(10, 0)), "Bb4 sounds after the rise: {after:?}");
@@ -360,9 +366,9 @@ fn quietest_steals_by_this_frames_level() {
             })
         };
         let render = clocked(&[(0, named("C", "major"))], &[10])
-            .param("voices", 2.0)
-            .param("mode", 1.0)
-            .bundle_input("level", vec![level(0), level(1)])
+            .param(param!(CHORD, "voices"), 2.0)
+            .param(param!(CHORD, "mode"), 1.0)
+            .bundle_input(input!(CHORD, "level"), vec![level(0), level(1)])
             .check_block_sizes();
         voice_of(&render, 2, p(0, 0), 100)
     };
@@ -391,10 +397,10 @@ fn the_gate_strikes_and_releases() {
     let render = Harness::new(&CHORD)
         .sample_rate(1_000.0)
         .frames(FRAMES)
-        .data("chords", lane(&entries))
-        .param("read", 1.0)
-        .input("clock", pulses(&[0, 500, 700]))
-        .input("gate", gate)
+        .data(data!(CHORD, "chords"), lane(&entries))
+        .param(param!(CHORD, "read"), 1.0)
+        .input(input!(CHORD, "clock"), pulses(&[0, 500, 700]))
+        .input(input!(CHORD, "gate"), gate)
         .check_block_sizes();
     assert_eq!(
         sounding(&render, VOICES, 0),
@@ -431,7 +437,7 @@ fn stopping_the_transport_releases_the_chord() {
     let render = Harness::new(&CHORD)
         .sample_rate(1_000.0)
         .frames(FRAMES)
-        .data("chords", lane(&[(0, named("C", "major"))]))
+        .data(data!(CHORD, "chords"), lane(&[(0, named("C", "major"))]))
         .transport(TransportSettings::default())
         .transport_at(0.5, stopped)
         .check_block_sizes();
@@ -456,17 +462,17 @@ fn each_source_picks_the_step() {
     assert_eq!(sounding(&render, VOICES, 250)[2], p(2, 0));
     assert_eq!(sounding(&render, VOICES, 350)[2], p(4, 0));
     let select = clocked(&entries, &[])
-        .param("read", 2.0)
-        .input("select", Signal::constant(0.74))
+        .param(param!(CHORD, "read"), 2.0)
+        .input(input!(CHORD, "select"), Signal::constant(0.74))
         .check_block_sizes();
     assert_eq!(sounding(&select, VOICES, 50)[2], p(4, 0), "floor(0.74 × 4) is step 2");
     for read in [1.0, 2.0] {
         let cabled = clocked(&entries, &[100, 200])
-            .param("read", read)
-            .param("division", 4.0)
-            .input("select", Signal::constant(0.9))
-            .input("phase", Signal::constant(0.3))
-            .input("reset", pulses(&[500]))
+            .param(param!(CHORD, "read"), read)
+            .param(param!(CHORD, "division"), 4.0)
+            .input(input!(CHORD, "select"), Signal::constant(0.9))
+            .input(input!(CHORD, "phase"), Signal::constant(0.3))
+            .input(input!(CHORD, "reset"), pulses(&[500]))
             .check_block_sizes();
         assert_eq!(
             sounding(&cabled, VOICES, 300)[2],
@@ -486,7 +492,7 @@ fn each_source_picks_the_step() {
 #[test]
 fn a_clock_reset_releases_and_waits() {
     let render = clocked(&[(0, named("C", "major")), (1, named("D", "minor"))], &[10, 200, 600])
-        .input("reset", pulses(&[400]))
+        .input(input!(CHORD, "reset"), pulses(&[400]))
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 300)[2], p(2, 0));
     assert!(sounding(&render, VOICES, 500).is_empty());
@@ -517,22 +523,36 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
         };
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let notes = c.add_module("loom.io.midi-note").unwrap();
-        c.set_param_named(notes, "voices", 4.0).unwrap();
-        let spread = c.add_module("loom.voice.spread").unwrap();
-        common::set_wide(c, spread, "amount", 0.4);
-        c.connect_named(notes, "gate", spread, "in").unwrap();
-        let chord = c.add_module("loom.note.chord").unwrap();
-        c.set_param_named(chord, "division", 4.0).unwrap();
-        c.set_data(chord, CHORD.data_index("chords").unwrap(), lane(&entries))
+        let notes = c.add_module(&midi::NOTE_IN).unwrap();
+        c.set(notes, param!(midi::NOTE_IN, "voices"), 4.0).unwrap();
+        let spread = c.add_module(&voice::SPREAD).unwrap();
+        common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.4);
+        c.connect_ports(
+            notes,
+            output!(midi::NOTE_IN, "gate"),
+            spread,
+            input!(voice::SPREAD, "in"),
+        )
+        .unwrap();
+        let chord = c.add_module(&note::CHORD).unwrap();
+        c.set(chord, param!(note::CHORD, "division"), 4.0).unwrap();
+        c.set_data(chord, data_index!(CHORD, "chords"), lane(&entries)).unwrap();
+        c.connect_ports(
+            spread,
+            output!(voice::SPREAD, "out"),
+            chord,
+            input!(note::CHORD, "phase"),
+        )
+        .unwrap();
+        let merge = c.add_module(&voice::MERGE).unwrap();
+        c.set(merge, param!(voice::MERGE, "mode"), 4.0).unwrap();
+        c.connect_ports(chord, output!(note::CHORD, "pitch"), merge, input!(voice::MERGE, "in"))
             .unwrap();
-        c.connect_named(spread, "out", chord, "phase").unwrap();
-        let merge = c.add_module("loom.voice.merge").unwrap();
-        c.set_param_named(merge, "mode", 4.0).unwrap();
-        c.connect_named(chord, "pitch", merge, "in").unwrap();
-        c.connect_named(chord, "gate", merge, "gate").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(merge, "out", out, "in").unwrap();
+        c.connect_ports(chord, output!(note::CHORD, "gate"), merge, input!(voice::MERGE, "gate"))
+            .unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.set_running(true).unwrap();
         c.commit().unwrap();
         let (left, _) = common::render(&mut parts, 300, block, &[]);
@@ -551,19 +571,23 @@ fn velocity_is_taken_at_each_note_on() {
         _ => 0.75,
     });
     let render = clocked(&[(0, named("C", "major")), (1, named("E", "minor"))], &[10, 500])
-        .input("velocity", velocity)
+        .input(input!(CHORD, "velocity"), velocity)
         .check_block_sizes();
     let b4 = voice_of(&render, VOICES, p(11, 0), 600).unwrap();
     assert_eq!(
-        render.voice_output("velocity", b4, 0)[600],
+        render.voice_output(output!(CHORD, "velocity"), b4, 0)[600],
         1.0,
         "struck at 500 with NaN"
     );
     let e4 = voice_of(&render, VOICES, p(4, 0), 600).unwrap();
-    assert_eq!(render.voice_output("velocity", e4, 0)[600], 0.25, "kept from 10");
+    assert_eq!(
+        render.voice_output(output!(CHORD, "velocity"), e4, 0)[600],
+        0.25,
+        "kept from 10"
+    );
     let select = clocked(&[(0, named("C", "major")), (3, named("F", "major"))], &[])
-        .param("read", 2.0)
-        .input("select", Signal::constant(f32::NAN))
+        .param(param!(CHORD, "read"), 2.0)
+        .input(input!(CHORD, "select"), Signal::constant(f32::NAN))
         .check_block_sizes();
     assert_eq!(sounding(&select, VOICES, 100)[2], p(0, 0));
 }
@@ -576,7 +600,7 @@ fn velocity_is_taken_at_each_note_on() {
 fn a_pitch_twice_in_a_chord_sounds_once() {
     let render = clocked(&[(0, degree(1, "scale7"))], &[10])
         .scale_tables(tables(&[0, 7]))
-        .param("octave", 4.0)
+        .param(param!(CHORD, "octave"), 4.0)
         .check_block_sizes();
     let pitches = sounding(&render, VOICES, 100);
     let mut unique = pitches.clone();
@@ -624,15 +648,17 @@ fn engine() -> EngineParts {
 /// merge into the audio output.
 fn summed_chord(parts: &mut EngineParts, entries: &[(usize, ChordEntry)], voices: f32) -> ModuleId {
     let c = &mut parts.controller;
-    let chord = c.add_module("loom.note.chord").unwrap();
-    c.set_param_named(chord, "voices", voices).unwrap();
-    c.set_data(chord, CHORD.data_index("chords").unwrap(), lane(entries))
+    let chord = c.add_module(&note::CHORD).unwrap();
+    c.set(chord, param!(note::CHORD, "voices"), voices).unwrap();
+    c.set_data(chord, data_index!(CHORD, "chords"), lane(entries)).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    c.connect_ports(chord, output!(note::CHORD, "pitch"), merge, input!(voice::MERGE, "in"))
         .unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    c.connect_named(chord, "pitch", merge, "in").unwrap();
-    c.connect_named(chord, "gate", merge, "gate").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
+    c.connect_ports(chord, output!(note::CHORD, "gate"), merge, input!(voice::MERGE, "gate"))
+        .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     chord
 }
 
@@ -655,19 +681,27 @@ fn major_then_minor(parts: &mut EngineParts, multiply: f32) {
     )
     .0;
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    c.set_param_named(scale, "scales", 2.0).unwrap();
-    c.set_data(
-        scale,
-        SCALE.data_index("scales").unwrap(),
-        SlotData::Pattern(Arc::new(scales)),
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
+    c.set_data(scale, data_index!(SCALE, "scales"), SlotData::Pattern(Arc::new(scales)))
+        .unwrap();
+    let times = c.add_module(&phase::SCALE).unwrap();
+    c.set(times, param!(phase::SCALE, "multiply"), multiply).unwrap();
+    let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.connect_ports(
+        times,
+        output!(phase::SCALE, "phase"),
+        trigger,
+        input!(phase::PHASE_TRIGGER, "phase"),
     )
     .unwrap();
-    let times = c.add_module("loom.phase.ratio").unwrap();
-    c.set_param_named(times, "multiply", multiply).unwrap();
-    let trigger = c.add_module("loom.phase.trigger").unwrap();
-    c.connect_named(times, "phase", trigger, "phase").unwrap();
-    c.connect_named(trigger, "trigger", scale, "clock").unwrap();
+    c.connect_ports(
+        trigger,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
 }
 
 /// The sum of these pitches, as close as a sum in another order.
@@ -695,7 +729,7 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
         let run_on = |voices: f32, multiply: f32, entry: ChordEntry| {
             let mut parts = engine();
             let chord = summed_chord(&mut parts, &[(0, entry)], voices);
-            parts.controller.set_param_named(chord, "steps", 1.0).unwrap();
+            parts.controller.set(chord, param!(note::CHORD, "steps"), 1.0).unwrap();
             major_then_minor(&mut parts, multiply);
             parts.controller.commit().unwrap();
             common::render(&mut parts, 1_500, block, &[]).0
@@ -742,13 +776,16 @@ fn a_tuning_change_waits_for_the_next_entry() {
     let mut parts = engine();
     let chord = summed_chord(&mut parts, &[(0, named("C", "major"))], 3.0);
     let c = &mut parts.controller;
-    c.set_param_named(chord, "steps", 1.0).unwrap();
-    let scale = c.add_module("loom.pitch.scale").unwrap();
+    c.set(chord, param!(note::CHORD, "steps"), 1.0).unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
     c.commit().unwrap();
     let just = BuiltIn::ALL.iter().position(|&t| t == BuiltIn::Just5Limit).unwrap() as f32;
     let (out, _) = common::render_with(&mut parts, 1_000, 100, &[], |start, parts| {
         if start == 300 {
-            parts.controller.set_param_named(scale, "tuning", just).unwrap();
+            parts
+                .controller
+                .set(scale, param!(pitch::SCALE, "tuning"), just)
+                .unwrap();
             parts.controller.commit().unwrap();
         }
     });
@@ -771,12 +808,18 @@ fn the_gate_light_names_its_state() {
         let c = &mut parts.controller;
         c.set_running(running).unwrap();
         if gate_cable {
-            let constant = c.add_module("loom.math.constant").unwrap();
-            c.connect_named(constant, "out", chord, "gate").unwrap();
+            let constant = c.add_module(&math::CONSTANT).unwrap();
+            c.connect_ports(
+                constant,
+                output!(math::CONSTANT, "out"),
+                chord,
+                input!(note::CHORD, "gate"),
+            )
+            .unwrap();
         }
         c.commit().unwrap();
         common::render(&mut parts, 200, 100, &[]);
-        let index = common::display_index(&parts, chord, "gate");
+        let index = common::display_index(&parts, chord, display!(note::CHORD, "gate"));
         parts.controller.display(chord, index)
     };
     let c_major = [(0, named("C", "major"))];
@@ -798,7 +841,7 @@ fn the_chord_sequencer_plays_its_progression() {
     let module = patch
         .modules
         .iter()
-        .find(|m| m.kind == "loom.note.chord@1")
+        .find(|m| m.kind == note::CHORD.kind())
         .expect("one Chord");
     let Some(loom_patch::PatchData::Inline(chords)) = module.data.get("chords") else {
         panic!("the chords are written in the patch");
@@ -806,10 +849,15 @@ fn the_chord_sequencer_plays_its_progression() {
     let mut harness = Harness::new(&CHORD)
         .sample_rate(1_000.0)
         .frames(9_000)
-        .data("chords", chords.value())
+        .data(data!(CHORD, "chords"), chords.value())
         .transport(TransportSettings::default());
+    // The patch names its parameters, as data.
     for (name, &value) in &module.params {
-        harness = harness.param(name, value);
+        let key = CHORD
+            .param_keys()
+            .find(|key| key.name() == name)
+            .expect("a Chord parameter");
+        harness = harness.param(key, value);
     }
     let render = harness.check_block_sizes();
     // The middle of each bar, then the first bar again.

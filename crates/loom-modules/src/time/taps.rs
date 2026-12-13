@@ -3,15 +3,15 @@
 //! its `process` runs.
 
 use super::{ALLPASS, DELAY};
-use loom_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo};
+use loom_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo, param_index};
 use loom_dsp::delay::{Allpass, DelayLine};
 
 /// The Delay Line's Time parameter.
-const LINE_TIME: usize = DELAY.param_index("time").unwrap();
+const LINE_TIME: usize = param_index!(DELAY, "time");
 /// The All-Pass's Time parameter.
-const PASS_TIME: usize = ALLPASS.param_index("time").unwrap();
+const PASS_TIME: usize = param_index!(ALLPASS, "time");
 /// The All-Pass's Feedback parameter.
-const PASS_FEEDBACK: usize = ALLPASS.param_index("feedback").unwrap();
+const PASS_FEEDBACK: usize = param_index!(ALLPASS, "feedback");
 /// The smallest echo a face counts: -60 dB of the input (module-faces.md,
 /// Counting echoes).
 const FLOOR: f32 = 0.001;

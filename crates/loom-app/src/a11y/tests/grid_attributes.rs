@@ -10,6 +10,7 @@ use crate::ui_test::Ui;
 use accesskit::{Action, Role, Toggled};
 use loom_canvas::GridAttribute;
 use loom_core::{Pattern, Step};
+use loom_modules::test_modules;
 use loom_ui_core::{Key, Modifiers};
 
 /// A pattern with the gate lane's first step off, at a chance of 0.5 and
@@ -33,14 +34,14 @@ fn marked() -> Pattern {
 
 /// The widget index of the pattern grid.
 fn pattern_grid() -> usize {
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap()
 }
 
 /// Makes the pattern grid on module 1 show `attribute`, as its picker
 /// does.
 fn show(ui: &mut Ui, attribute: GridAttribute) {
-    let picker = loom_modules::test_modules::SEQUENCE
+    let picker = test_modules::SEQUENCE
         .panel
         .widgets
         .iter()

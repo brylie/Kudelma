@@ -2,7 +2,7 @@
 
 use super::{HELD, HOLD, Held, Hold};
 use loom_core::testing::{BundleLayout, run_bundles};
-use loom_core::{Module, ModuleConfig, ProcessContext, Width};
+use loom_core::{Module, ModuleConfig, ProcessContext, Width, param_index};
 use loom_dsp::voice::NoteId;
 
 /// A sounding note of id `id` that rose on frame `rise`.
@@ -103,8 +103,8 @@ fn a_key_past_a_narrowed_cable_does_not_keep_the_latch() {
         sample_rate: 48_000.0,
         max_block: 64,
     });
-    hold.set_param(HOLD.param_index("latch").unwrap(), 1.0);
-    hold.set_param(HOLD.param_index("voices").unwrap(), VOICES as f32);
+    hold.set_param(param_index!(HOLD, "latch"), 1.0);
+    hold.set_param(param_index!(HOLD, "voices"), VOICES as f32);
     // Two voices: voice 0 rises and falls, voice 1 stays down.
     let first = call(
         &mut hold,

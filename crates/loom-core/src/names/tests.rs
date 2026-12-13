@@ -1,3 +1,6 @@
+// edge: these tests check the name lookups themselves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 use crate::descriptor::fixtures::NAMED;
 use std::collections::BTreeMap;

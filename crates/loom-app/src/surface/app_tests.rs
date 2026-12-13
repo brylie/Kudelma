@@ -7,7 +7,8 @@ use crate::monitor::Update;
 use crate::targets::{self, Part};
 use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Loaded, Message, Source};
-use loom_core::{EngineConfig, ModuleId};
+use loom_core::{EngineConfig, ModuleId, input, param};
+use loom_modules::{display, env, fx, math, test_modules, transport};
 use loom_patch::ModulePath;
 use loom_style::SignalRole;
 
@@ -235,7 +236,11 @@ fn a_surface_scope_has_the_signal_of_the_scope_inside() {
 
     // Pulled out, the cable gives its signal to neither.
     let scope = ModuleId(at(&app, &[1, 5]));
-    let input = app.session.controller.input_ref(scope, "in").unwrap();
+    let input = app
+        .session
+        .controller
+        .input(scope, input!(display::SCOPE, "in"))
+        .unwrap();
     app.session.controller.disconnect(input).unwrap();
     assert_eq!(scope_signals(&scene_at(&app, &[]), tile)[2], Audio);
     assert_eq!(scope_signals(&scene_at(&app, &[1]), scope.0), [Audio]);
@@ -262,7 +267,9 @@ fn a_front_panel_scope_has_the_signal_of_its_scope() {
     let pane = |ui: &crate::ui_test::Ui| scope_signals(&ui.app().session.pane.scene, front);
     let tile = |ui: &crate::ui_test::Ui| scope_signals(&ui.app().session.scene, 2);
     assert_eq!((pane(&ui), tile(&ui)), (vec![Gate], vec![Gate]));
-    let input = (ui.app().session.controller).input_ref(ModuleId(2), "in").unwrap();
+    let input = (ui.app().session.controller)
+        .input(ModuleId(2), input!(display::SCOPE, "in"))
+        .unwrap();
     ui.app_mut().edit(|app| {
         app.session.controller.disconnect(input).unwrap();
         app.commit();
@@ -277,7 +284,7 @@ fn a_front_panel_scope_has_the_signal_of_its_scope() {
 #[test]
 fn a_surface_readout_shows_the_inner_number() {
     let text = KIT
-        .replace("loom.display.meter@1", "test.readout@1")
+        .replace(&display::METER.kind(), &test_modules::READOUT.kind())
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -298,7 +305,7 @@ fn a_surface_readout_shows_the_inner_number() {
 #[test]
 fn a_surface_readout_keeps_its_own_text() {
     let text = KIT
-        .replace("loom.display.meter@1", "loom.fx.delay@2")
+        .replace(&display::METER.kind(), &fx::delay::DELAY.kind())
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -318,7 +325,7 @@ fn a_surface_readout_keeps_its_own_text() {
 #[test]
 fn a_surface_says_the_delays_hold_in_its_own_words() {
     let text = KIT
-        .replace("loom.display.meter@1", "loom.fx.delay@2")
+        .replace(&display::METER.kind(), &fx::delay::DELAY.kind())
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -326,16 +333,22 @@ fn a_surface_says_the_delays_hold_in_its_own_words() {
         );
     let mut app = app_of(&text);
     let delay = loom_core::ModuleId(at(&app, &[1, 3]));
-    let spec = loom_modules::ALL.iter().find(|d| d.id == "loom.fx.delay").unwrap();
+    let spec = &fx::delay::DELAY;
     assert!(spec.displays[0].text.is_some(), "the Echo time has its own words");
     let note = spec.params.iter().find(|p| p.name == "note").unwrap();
     let bar = note.options.choices.iter().position(|&name| name == "1 bar").unwrap();
     // The patch's Transport sets the tempo.
     let transport = loom_core::ModuleId(at(&app, &[2]));
     let controller = &mut app.session.controller;
-    controller.set_param_named(delay, "time_mode", 1.0).unwrap();
-    controller.set_param_named(delay, "note", bar as f32).unwrap();
-    controller.set_param_named(transport, "tempo", 20.0).unwrap();
+    controller
+        .set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0)
+        .unwrap();
+    controller
+        .set(delay, param!(fx::delay::DELAY, "note"), bar as f32)
+        .unwrap();
+    controller
+        .set(transport, param!(transport::TRANSPORT, "tempo"), 20.0)
+        .unwrap();
     controller.commit().unwrap();
     app.run_engine(4_800);
     let kit = at(&app, &[1]);
@@ -712,9 +725,7 @@ fn an_exposed_light_follows_the_inner_light() {
     press(&mut ui, &button(env, "display", "level"));
     ui.send(Message::OpenLevel(ModulePath::root()));
     let light = |ui: &mut Ui, value: f32| {
-        let graph = ui.app().session.controller.graph();
-        let descriptor = graph.node(ModuleId(gate)).unwrap().descriptor;
-        let index = descriptor.param_index("value").unwrap();
+        let index = param!(math::CONSTANT, "value").index();
         ui.app_mut().set_param(gate, index, value);
         ui.app_mut().run_engine(4 * 48_000);
         let _ = ui.redraw();
@@ -1034,8 +1045,7 @@ fn a_full_panel_grows_for_an_edit_and_refuses_expose() {
     let kit = at(ui.app(), &[1]);
     let height = |ui: &Ui| ui.app().session.hierarchy.panel_of(ModuleId(kit)).unwrap().size.1;
     let before = height(&ui);
-    let decay = ui.app().session.controller.graph().node(ModuleId(envelope)).unwrap();
-    let index = decay.descriptor.param_index("decay").unwrap();
+    let index = param!(env::ENVELOPE, "decay").index();
     ui.app_mut().expose(envelope, index);
     assert_eq!(ui.app().alerts.status(), "Cannot expose: The panel is full");
     assert_eq!(height(&ui), before, "Expose never grows it");

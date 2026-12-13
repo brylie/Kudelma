@@ -7,6 +7,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::systems::bounce::Bounce as Ball;
 use loom_dsp::systems::brownian::{Brownian as Particle, Settings};
@@ -123,8 +124,8 @@ struct Bounce {
 }
 
 impl Bounce {
-    const FALL: usize = BOUNCE.param_index("fall").unwrap();
-    const KEEP: usize = BOUNCE.param_index("keep").unwrap();
+    const FALL: usize = param_index!(BOUNCE, "fall");
+    const KEEP: usize = param_index!(BOUNCE, "keep");
 
     /// A ball at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -281,9 +282,9 @@ struct Brownian {
 }
 
 impl Brownian {
-    const SPEED: usize = BROWNIAN.param_index("speed").unwrap();
-    const GLIDE: usize = BROWNIAN.param_index("glide").unwrap();
-    const SEED: usize = BROWNIAN.param_index("seed").unwrap();
+    const SPEED: usize = param_index!(BROWNIAN, "speed");
+    const GLIDE: usize = param_index!(BROWNIAN, "glide");
+    const SEED: usize = param_index!(BROWNIAN, "seed");
 
     /// A particle at rest in the middle, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {

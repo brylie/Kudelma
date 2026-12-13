@@ -1,5 +1,8 @@
 //! Preparing a patch before its engine is attached to an audio stream.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::{FlatIds, Hierarchy, INPUT_KIND, Library, LoadWarning, OUTPUT_KIND, Patch, PatchError, PatchModule};
 use loom_core::{EngineConfig, EngineParts, LoomError, Registry, create_engine};
 use std::collections::BTreeSet;
