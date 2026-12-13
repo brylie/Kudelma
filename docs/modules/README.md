@@ -22,6 +22,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [All-Pass Stage](loom.filter.all-pass-stage.md) | `loom.filter.all-pass-stage` | Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser. |
 | [Biquad](loom.filter.biquad.md) | `loom.filter.biquad` | A general two-pole, two-zero filter set by its five coefficients, for filters you design yourself or read from a book. |
 | [Bit Reducer](loom.distort.reducer.md) | `loom.distort.reducer` | Lowers the bit depth and the sample rate for digital grit, like a bit crusher. |
+| [Buffer Repeat](loom.fx.buffer-repeat.md) | `loom.fx.buffer-repeat` | Loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high. |
 | [Comb Filter](loom.filter.comb.md) | `loom.filter.comb` | A short tuned delay that boosts or cuts a series of harmonics; with feedback near 100% it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave. |
 | [Crossover](loom.filter.crossover.md) | `loom.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |
 | [Delay](loom.fx.delay.md) | `loom.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides. |

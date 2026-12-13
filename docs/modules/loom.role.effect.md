@@ -28,6 +28,7 @@ ID `loom.role.effect` · Version 1
 
 - [All-Pass](loom.filter.all-pass.md)
 - [Bit Reducer](loom.distort.reducer.md)
+- [Buffer Repeat](loom.fx.buffer-repeat.md)
 - [Delay](loom.fx.delay.md)
 - [Delay Line](loom.fx.delay-line.md)
 - [Drive](loom.distort.drive.md)

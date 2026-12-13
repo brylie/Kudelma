@@ -12,7 +12,7 @@ Part of the [module catalogue](../module-catalogue.md), which says how to read a
 | MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Built (`loom.fx.reverb`: all six modes, [reverb](../../design/reverb.md); the Taps face to come) |
 | MT-FX-02 | Phaser | Swept all-pass stages that move notches through the sound. | Mix and output | M3 | FR-LIB-15 | Planned |
 | MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Planned modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Planned |
-| MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
+| MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Built (`loom.fx.buffer-repeat`; [spec](../../design/buffer-repeat.md)) |
 | MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3.5 | FR-LIB-15 | Planned |
 | MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3.5 | FR-LIB-15 | Planned |
 | MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. Proposed: its wobble is the shared tape wobble of the Tape module (MT-FX-18), so the two move alike. | Mix and output | M3.5 | New | Planned |

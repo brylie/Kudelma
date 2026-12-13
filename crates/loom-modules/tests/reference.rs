@@ -377,6 +377,7 @@ fn every_dsp_module_has_a_reference_test() {
         &distort::shaper::SHAPER,
         &distort::reducer::REDUCER,
         &distort::drive::DRIVE,
+        &fx::buffer_repeat::BUFFER_REPEAT,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &fx::ring::RING,
@@ -620,6 +621,42 @@ fn delay_effect() {
             .param(param!(fx::delay::DELAY, "mix"), 0.5)
             .check(path);
     }
+}
+
+/// A sine sweep through Buffer Repeat: a forward or backward repeat from
+/// 0.1 s to 0.35 s, then a stop from 0.4 s. `reverse` is 0 or 1.
+fn buffer_repeat_render(reverse: f32) -> Harness {
+    let sweep =
+        |rate: f32| Signal::from_fn(move |frame| 0.4 * (frame as f32 * rate * (1.0 + frame as f32 / 24_000.0)).sin());
+    let gate = |from: f32, to: f32| {
+        Signal::from_fn(move |frame| {
+            let t = frame as f32 / 48_000.0;
+            if t >= from && t < to { 1.0 } else { 0.0 }
+        })
+    };
+    Harness::new(&fx::buffer_repeat::BUFFER_REPEAT)
+        .seconds(0.6)
+        .stereo_input(
+            input!(fx::buffer_repeat::BUFFER_REPEAT, "in"),
+            [sweep(0.03), sweep(0.04)],
+        )
+        .input(input!(fx::buffer_repeat::BUFFER_REPEAT, "repeat"), gate(0.1, 0.35))
+        .input(input!(fx::buffer_repeat::BUFFER_REPEAT, "stop"), gate(0.4, 1.0))
+        .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "length"), 0.04)
+        .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "reverse"), reverse)
+        .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "stop_time"), 0.15)
+}
+
+/// Buffer Repeat, forwards: the slice loops, then the sound slows to a halt.
+#[test]
+fn buffer_repeat_forward() {
+    buffer_repeat_render(0.0).check(reference!("buffer_repeat_forward"));
+}
+
+/// Buffer Repeat, backwards: each repeat after the first plays end to start.
+#[test]
+fn buffer_repeat_reverse() {
+    buffer_repeat_render(1.0).check(reference!("buffer_repeat_reverse"));
 }
 
 /// A stereo burst through a Reverb, at a short decay so the render holds its
