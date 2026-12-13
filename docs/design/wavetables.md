@@ -89,7 +89,7 @@ A file holds no mark that says how long its frames are, so the player says it. T
 
 - **The default** is One cycle when the file is shorter than 2,048 samples, or when it is not a whole number of frames of 2,048 and is at most 65,536 samples long. Otherwise it is 2,048. *Why:* a single cycle of 3,000 samples must not be cut into a frame whose end does not meet its start, and a table of 64 frames of 1,024 is also a whole number of frames of 2,048.
 - **The list** keeps the order of the table above, and offers only the choices that hold at least one frame of the file. A power of two that is the file's whole length is not offered, as One cycle is the same table. A file whose frame length is its whole length shows One cycle, also a file of exactly 2,048 samples at the default.
-- **The original is kept whole,** up to 256 frames of 4,096 (1,048,576 samples), or the whole file for One cycle. It is counted and saved whole. Only the build of the levels cuts it to whole frames. *Why:* a later change of frame length needs the samples that the first length did not use, and the file it came from may be gone.
+- **The original is kept whole,** up to 1,048,576 samples (256 frames of 4,096) whatever its frame length, or the whole file for One cycle. The limit is in samples, not in frames: a table of frames of 2,048 keeps 1,048,576 samples too, and plays its first 256 frames. It is counted and saved whole. Only the build of the levels cuts it to whole frames. *Why:* a later change of frame length needs the samples that the first length did not use, and the file it came from may be gone.
 - **A change** builds the levels again from the original, and is one undo step: **change frame length of Wavetable**. *Why:* a wrong length plays an octave off, or a sub-octave, with nothing to warn. The player can hear that and fix it in one step.
 
 ### In the inspector
@@ -117,7 +117,7 @@ The Table row's words, which are also the slot node's value for a screen reader:
 |---|---|---|
 | A file was loaded | `Loaded "pad.wav" into "Table": 32 frames of 2,048. Change Frame length if it sounds wrong.` With One cycle: `Loaded "cycle.wav" into "Table": One cycle: 1 frame of 600. Change Frame length if it sounds wrong.` | Spoken info |
 | A file was loaded, and its end is not a whole frame | The same, then ` The last 952 samples are not played.` | Spoken info |
-| A loaded file is longer than 256 frames of 4,096 | The cut among the load's changes, in frames of 4,096: `kept the first 256 frames of 312` | Spoken info |
+| A loaded file is longer than 1,048,576 samples | The cut among the load's changes, in frames of the table's length, the file's last one counted when it is not whole: `kept the first 512 frames of 624` for frames of 2,048 | Spoken info |
 | A loaded file has 1 sample | `Could not load "click.wav": it is shorter than one frame of 2 samples.` | Warning |
 | A build after a change of frame length or of table takes more than 250 ms | `Building "Table"`, then `Built "Table"` | Spoken info |
 | A stated frame length cannot be read | `Could not read "Song.audio/a-6-table.1.flac": its frame length, 1,024, is longer than the file. "Table" plays Basic.` | Warning |

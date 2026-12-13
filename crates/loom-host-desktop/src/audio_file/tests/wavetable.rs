@@ -56,10 +56,12 @@ fn a_chosen_file_is_kept_whole_at_the_default_length() {
     assert_eq!(chosen(2_048), (2_048, Some(2_048)), "One cycle, as the list shows it");
 }
 
-/// A file longer than 256 frames of 4,096 keeps that much, and says so in
-/// those frames.
+/// A file longer than 1,048,576 samples keeps that many, whatever its frame
+/// length, and says the cut in the table's own frames: 512 frames of 2,048 of
+/// the 515 the file holds, the last not whole (`docs/design/wavetables.md`,
+/// Frame length and Words).
 #[test]
-fn a_long_file_keeps_256_frames_of_4096() {
+fn a_long_file_keeps_1048576_samples_and_says_so_in_its_frames() {
     let dir = TempDir::new("wavetable");
     let path = dir.path().join("t.flac");
     write_flac(&path, 48_000, &ramp(MAX_WAVETABLE_SAMPLES + 5_000));
@@ -68,13 +70,23 @@ fn a_long_file_keeps_256_frames_of_4096() {
     assert_eq!(loaded.buffer.frame_length(), Some(2_048));
     // What a FLAC file states is only checked when all of it is read, so the
     // frames in the file are not said.
-    assert_eq!(loaded.changes.kept, Some(Kept::Frames(256, None)), "in frames of 4,096");
-    assert_eq!(loaded.changes.texts()[0], "kept the first 256 frames");
+    assert_eq!(loaded.changes.texts()[0], "kept the first 512 frames");
     // A WAV file's length is known.
     let wav = dir.path().join("t.wav");
     write(&wav, 48_000, &[vec![0.25; MAX_WAVETABLE_SAMPLES + 5_000]]);
     let loaded = load_chosen(&wav, &load_for(table_slot(), 48_000.0)).unwrap();
-    assert_eq!(loaded.changes.texts()[0], "kept the first 256 frames of 258");
+    assert_eq!(loaded.changes.texts()[0], "kept the first 512 frames of 515");
+    for (length, text) in [
+        (4_096, "kept the first 256 frames of 258"),
+        (256, "kept the first 4096 frames of 4116"),
+    ] {
+        let kept = Kept::Frames(MAX_WAVETABLE_SAMPLES as u64, Some(MAX_WAVETABLE_SAMPLES as u64 + 5_000));
+        let changes = Changes {
+            kept: Some(kept.in_frames_of(length)),
+            ..Changes::default()
+        };
+        assert_eq!(changes.texts()[0], text, "{length}");
+    }
 }
 
 /// A file of 1 sample is shorter than one frame of 2, the shortest One cycle.
