@@ -68,7 +68,7 @@ Patch(
         PatchModule(id: 15, kind: "loom.clock.divide@1", params: {"division": 3.0}, position: Some((270.0, 1290.0))),
         PatchModule(id: 16, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 1.5, "decay": 3.0}, position: Some((495.0, 1290.0))),
         PatchModule(id: 22, kind: "loom.math.constant@1", params: {"value": 0.05}, position: Some((855.0, 1290.0))),
-        PatchModule(id: 23, kind: "loom.logic.compare@1", label: Some("Filter closed"), params: {"mode": 1.0}, position: Some((855.0, 1425.0))),
+        PatchModule(id: 23, kind: "loom.logic.compare@1", label: Some("Filter closed"), params: {"mode": 1.0}, position: Some((855.0, 1500.0))),
         PatchModule(id: 17, kind: "loom.pitch.quantise@1", label: Some("Low note, held"), params: {"mode": 1.0}, position: Some((1065.0, 1290.0))),
         PatchModule(id: 18, kind: "loom.pitch.math@1", params: {"octave": -1.0}, position: Some((1275.0, 1290.0))),
         PatchModule(id: 19, kind: "loom.osc.triangle@1", label: Some("Low voice"), position: Some((1590.0, 1290.0))),
@@ -87,7 +87,7 @@ Patch(
         PatchModule(id: 32, kind: "loom.mod.lfo@1", label: Some("Noise drift"), params: {"rate": 0.03}, position: Some((1425.0, 1700.0))),
         PatchModule(id: 33, kind: "loom.mod.random@1", label: Some("Run Random"), params: {"low": -1.0, "high": 1.0, "seed": 31.0}, position: Some((270.0, 1950.0))),
         // Mix and space
-        PatchModule(id: 34, kind: "loom.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.3, "level1": 0.8, "level2": 0.8, "level3": 0.8, "level4": 0.7}, position: Some((2400.0, 840.0))),
+        PatchModule(id: 34, kind: "loom.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.3, "level1": 0.8, "level2": 0.8, "level3": 0.55, "level4": 0.7}, position: Some((2400.0, 840.0))),
         PatchModule(id: 35, kind: "loom.fx.reverb@2", params: {"decay": 9.0, "size": 0.85, "mix": 0.4}, position: Some((2625.0, 840.0))),
         PatchModule(id: 36, kind: "loom.io.audio-out@1", position: Some((2895.0, 840.0))),
     ],
