@@ -268,7 +268,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Markov::new())),
     panel: Panel::new(
         12,
-        14,
+        15,
         &[
             Widget::select(0, 0, "style"),
             Widget::select(6, 0, "source"),
@@ -277,10 +277,10 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(1, 4, "lowest"),
             Widget::knob(4, 4, "span"),
             Widget::knob(7, 4, "length"),
-            Widget::toggle(0, 7, "learn"),
-            Widget::number(6, 7, "weight").wide(6),
-            Widget::momentary(3, 9, "clear"),
-            Widget::readout_text(0, 12, 12, "degree", degree_text),
+            Widget::toggle(1, 8, "learn"),
+            Widget::number(5, 8, "weight").wide(6),
+            Widget::momentary(3, 10, "clear"),
+            Widget::readout_text(0, 13, 12, "degree", degree_text),
         ],
     ),
     displays: &[
