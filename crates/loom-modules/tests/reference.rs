@@ -485,6 +485,7 @@ fn every_dsp_module_has_a_reference_test() {
         &env::FUNCTION_GENERATOR,
         &note::NOTE_VALUES,
         &ui::XY_PAD,
+        &ui::KEYBOARD,
         &midi::KEY_STATE,
     ]
     .map(|descriptor| descriptor.id);

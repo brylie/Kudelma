@@ -3,7 +3,7 @@
 Modules that change notes on their way to a synth, and modules a player plays or reads to check a setup: pitch math, note filters, random variation, and the shared rules they follow.
 
 - **Kind:** living specification.
-- **Status:** Implemented: the shared rules, the rules for sources, the shared halves of a note source, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, Note repeat, XY pad, Key state, and Note monitor. Agreed with the M3 navigator on 2026-12-08, and the players and monitors on 2026-12-13 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
+- **Status:** Implemented: the shared rules, the rules for sources, the shared halves of a note source, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, Note repeat, XY pad, Keyboard, Key state, and Note monitor. Agreed with the M3 navigator on 2026-12-08, and the players and monitors on 2026-12-13 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
 - **Decision behind it:** [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes are per-voice signals), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals).
 - **Use case and requirements:** UC2 (live play), UC10 (sequence chords and note clips). FR-LIB-13, FR-VOICE-02 to FR-VOICE-04.
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).

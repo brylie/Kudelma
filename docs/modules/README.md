@@ -160,6 +160,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Audio Out](loom.io.audio-out.md) | `loom.io.audio-out` | Sends a mono or stereo signal to the audio output. |
 | [Button](loom.control.button.md) | `loom.control.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
 | [Key State](loom.io.key-state.md) | `loom.io.key-state` | Reports whether one key is held on the MIDI input, whether any key is, and how many are. |
+| [Keyboard](loom.control.keyboard.md) | `loom.control.keyboard` | A piano keyboard on the tile. Pressing keys plays notes on its own voices. |
 | [Level Meter](loom.display.meter.md) | `loom.display.meter` | Shows the peak and RMS level of its input. Passes the input through unchanged. |
 | [MIDI Controller](loom.io.midi-controller.md) | `loom.io.midi-controller` | Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Controllers and aftertouch go from 0 to 1, bend from -1 to 1. |
 | [MIDI Note](loom.io.midi-note.md) | `loom.io.midi-note` | Allocates MIDI notes to voices, with pitch bend, pressure, and timbre. |
