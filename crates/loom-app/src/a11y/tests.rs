@@ -14,6 +14,7 @@ use loom_core::{data_index, input, output, param};
 use loom_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
 mod announced;
+mod curve;
 mod grid;
 mod grid_attributes;
 mod grid_scroll;
@@ -741,6 +742,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             limit: None,
             resets_clip: false,
             grid: None,
+            curve: None,
             about: None,
         },
     );
@@ -6376,9 +6378,10 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     let ids = app.a11y_widget_ids(&snapshot);
     let update = canvas_update(&mut app, &snapshot, &ids);
     let node = node(&update, bare_widget_node(&app, id.0, index));
-    // A picture until it has something to edit, so no Tab stop.
-    assert_eq!(node.role(), Role::Image);
-    assert!(!node.supports_action(Action::Focus), "no Tab stop");
+    // A group the keys edit, so a Tab stop (panel-widgets.md, Curve,
+    // Screen reader).
+    assert_eq!(node.role(), Role::Group);
+    assert!(node.supports_action(Action::Focus), "a Tab stop");
     assert_eq!(node.label(), Some("Curve"), "its slot's label, not its name");
     assert_eq!(node.description(), Some(widget.text.as_str()));
 }

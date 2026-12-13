@@ -155,6 +155,24 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
     })
 }
 
+/// The words that say why a remove of `point` did nothing, when the point
+/// holds a marker of `curve` in a slot with `spec`, odd symmetry's twin
+/// counted: "This point holds the hold marker." `None` for any other
+/// point (panel-widgets.md, Curve, Pointer).
+pub(crate) fn kept_for_marker(curve: &Curve, spec: &CurveSpec, point: usize) -> Option<String> {
+    let point = if spec.odd {
+        match on_right_half(curve.points(), &CurveEdit::Remove { point })? {
+            CurveEdit::Remove { point } => point,
+            _ => return None,
+        }
+    } else {
+        point
+    };
+    let (id, _) = curve.markers().iter().find(|&&(_, index)| index == point)?;
+    let label = spec.marker(id).map_or(id.as_str(), |marker| marker.label);
+    Some(format!("This point holds the {} marker.", label.to_lowercase()))
+}
+
 impl App {
     /// The module and curve slot the curve `widget` drawn on `tile` edits,
     /// with the slot's options: a slot's part, for a curve on a slot's
@@ -218,10 +236,19 @@ impl App {
         if bare {
             self.curve_press(tile, widget);
         }
-        if let Some(curve) = self.shown_curve(module, slot)
-            && let Some(next) = edited(&curve, spec, edit)
-        {
-            self.put_unsent(module, slot, SlotData::Curve(Arc::new(next)), moving);
+        if let Some(curve) = self.shown_curve(module, slot) {
+            match edited(&curve, spec, edit) {
+                Some(next) => self.put_unsent(module, slot, SlotData::Curve(Arc::new(next)), moving),
+                // A point the module reads is kept, and the status line says
+                // why, so a press that does nothing is never silent.
+                None => {
+                    if let CurveEdit::Remove { point } = *edit
+                        && let Some(why) = kept_for_marker(&curve, spec, point)
+                    {
+                        self.alerts.announce(why);
+                    }
+                }
+            }
         }
         if bare {
             self.grid_release(true, std::time::Duration::ZERO);

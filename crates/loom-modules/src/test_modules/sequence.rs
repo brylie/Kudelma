@@ -1,10 +1,10 @@
 //! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
-    Channels, ChordRoot, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
-    DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor,
-    ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, data_index, input_index, output_index, roles,
+    Channels, ChordRoot, CurveMarker, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module,
+    ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault,
+    PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`] but the Rows slot, and the
@@ -97,7 +97,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 DataKind::Curve(CurveSpec {
                     wrap: false,
                     odd: false,
-                    markers: &["hold"],
+                    markers: &[CurveMarker::new("hold", "Hold")],
                 }),
                 DataDefault::Empty,
             )

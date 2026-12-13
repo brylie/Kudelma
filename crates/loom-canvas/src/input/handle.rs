@@ -29,6 +29,11 @@ impl CanvasModel<'_> {
                 step,
                 grab: false,
             }));
+        if let Some(part) = still.curve {
+            state
+                .focus
+                .set_curve_part(Some(focus::CurveFocus { part, grab: false }));
+        }
         if still.open
             && let Some((module, widget)) = still.focus
             && matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Select { .. }))
@@ -335,6 +340,13 @@ impl CanvasModel<'_> {
                                 }
                                 // A Focus on a cell of a step grid puts
                                 // the keys inside on that cell.
+                                // A Focus on a curve's point or segment
+                                // selects it.
+                                if let Some(part) = self.focus_curve {
+                                    state
+                                        .focus
+                                        .set_curve_part(Some(super::focus::CurveFocus { part, grab: false }));
+                                }
                                 if let Some((lane, step)) = self.focus_cell {
                                     state.focus.set_grid_cell(Some(super::focus::GridFocus {
                                         lane,
@@ -406,6 +418,14 @@ impl CanvasModel<'_> {
             }
             Event::Key(KeyEvent::ModifiersChanged(modifiers)) => {
                 state.set_modifiers(*modifiers, now);
+                // A point's drag shows the snap grid while the key is held.
+                if let Interaction::Curve {
+                    drag: super::curve_input::CurveDrag::Point { .. },
+                    ..
+                } = state.interaction
+                {
+                    out.redraw();
+                }
             }
             Event::Key(KeyEvent::Pressed {
                 key,

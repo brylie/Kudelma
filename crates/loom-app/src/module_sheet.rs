@@ -126,6 +126,8 @@ struct Pose {
     handle: Option<usize>,
     /// The cell the keys are on, inside a step grid, as (lane, step).
     cell: Option<(usize, usize)>,
+    /// The point or segment the keys are on, inside a curve.
+    curve: Option<loom_canvas::CurvePart>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
     /// The focused select list's list is open, as after Enter.
@@ -370,6 +372,21 @@ impl Sheet {
             self.cells.push(Cell::new("Step grid cell focused", plain).posed(Pose {
                 widget: Some(grid),
                 cell: Some((0, 1)),
+                ..focused
+            }));
+        }
+        // A curve's second point with the keys on it, so its selection
+        // mark shows against the line.
+        if let Some(curve) = self
+            .module
+            .panel
+            .widgets
+            .iter()
+            .position(|w| matches!(w.kind, WidgetKind::Curve { .. }))
+        {
+            self.cells.push(Cell::new("Curve point focused", plain).posed(Pose {
+                widget: Some(curve),
+                curve: Some(loom_canvas::CurvePart::Point(1)),
                 ..focused
             }));
         }
@@ -667,6 +684,7 @@ impl Sheet {
             focus: pose.widget.map(|widget| (MODULE, widget)),
             handle: pose.handle,
             cell: pose.cell,
+            curve: pose.curve,
             pointer: pose
                 .hover
                 .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))

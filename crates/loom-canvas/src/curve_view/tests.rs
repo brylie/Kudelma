@@ -180,13 +180,13 @@ fn a_curve_builds_only_when_its_data_changes() {
     assert_eq!(frame.data.as_ref().map(|d| d.lines.len()), Some(4));
 }
 
-/// A curve is no control and takes no modulation, the keyboard passes it
-/// by while it has nothing to edit, and it is the size its panel gives it.
+/// A curve is no control and takes no modulation, but the keyboard stops
+/// on it, since its keys edit it, and it is the size its panel gives it.
 #[test]
-fn a_curve_is_no_focus_stop_and_no_control() {
+fn a_curve_is_a_focus_stop_and_no_control() {
     let widget = &tile(1, 0.0).panel.widgets[0];
     assert!(!widget.is_control());
-    assert!(!widget.is_focus_stop());
+    assert!(widget.is_focus_stop());
     assert_eq!(widget.size(), (9, 6));
 }
 

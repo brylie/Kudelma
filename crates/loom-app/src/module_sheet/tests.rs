@@ -196,7 +196,7 @@ fn each_pose_shows() {
             ],
         ),
         (note::CHORD.id, &["Step grid cell focused"]),
-        (test_modules::SEQUENCE.id, &["Curve hover text"]),
+        (test_modules::SEQUENCE.id, &["Curve hover text", "Curve point focused"]),
     ];
     for &(id, words) in poses {
         let mut sheet = sheet(id, SHORT);
@@ -535,8 +535,8 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
-        // A curve's hover text has a cell of its own.
-        let curve = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
+        // A curve's hover text and its focused point have a cell each.
+        let curve = 2 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
         let cases = cases::of(module).len();
         // A taps face also shows at two small sizes, with and without its readouts.
         let small = 2 * usize::from(

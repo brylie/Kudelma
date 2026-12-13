@@ -397,6 +397,11 @@ pub enum CanvasEvent {
     /// the cell as the focused part, with the grab in its description
     /// (panel-widgets.md, Step grid, Screen reader).
     CellFocused(Option<FocusedCell>),
+    /// The point or segment selected inside the focused curve changed, or
+    /// a grab on it began or ended, or the selection ended; sent after
+    /// `FocusChanged` when both change. The tree reports the part's slider
+    /// as the focused part (panel-widgets.md, Curve, Screen reader).
+    CurveFocused(Option<FocusedCurve>),
     /// The frame budget stepped the first moving face down, or the last
     /// one back up: true while any face is simplified, so the app's status
     /// line says so (module-faces.md, rule 5).
@@ -658,6 +663,25 @@ pub enum GridEdit {
         /// The step.
         step: usize,
     },
+}
+
+/// The part selected inside a curve, as the app hears of it: a point or a
+/// segment, and true while a grab lets the arrows change it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FocusedCurve {
+    /// The point or the segment.
+    pub part: super::CurvePart,
+    /// True while the part is grabbed.
+    pub grab: bool,
+}
+
+impl From<super::focus::CurveFocus> for FocusedCurve {
+    fn from(focus: super::focus::CurveFocus) -> Self {
+        Self {
+            part: focus.part,
+            grab: focus.grab,
+        }
+    }
 }
 
 /// The cell the keyboard is on inside a step grid, as the app hears of it:

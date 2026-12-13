@@ -12,7 +12,7 @@ use crate::scene::WidgetViewKind;
 use event::CurveEdit;
 
 /// The part of a curve under the pointer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CurvePart {
     /// A point, from the left, counted from 0.
     Point(usize),
@@ -125,6 +125,13 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// How many points the curve at `widget` has: 0 before the app has
+    /// given its data.
+    pub(super) fn curve_points(&self, module: u32, widget: usize) -> usize {
+        self.curve_parts(module, widget)
+            .map_or(0, |(_, _, data)| data.points.len())
+    }
+
     /// A press on a curve. It selects the tile. On a point or a segment the
     /// curve's drag starts, and a second press of a double-click removes
     /// the point or straightens the segment. On empty space the tile's
@@ -139,7 +146,9 @@ impl CanvasModel<'_> {
         out: &mut Reaction,
     ) {
         self.select_for_edit(module, out);
-        state.focus.clear();
+        // The curve takes the keyboard focus, so the keys act on what the
+        // press selects next.
+        state.focus.set(module, widget, false);
         let click = state.last_curve_click.take().filter(|click| {
             (click.module, click.widget) == (module, widget)
                 && now.saturating_duration_since(click.at) < DOUBLE_CLICK
@@ -173,7 +182,9 @@ impl CanvasModel<'_> {
         let Some((_, _, data)) = self.curve_parts(module, widget) else {
             return;
         };
-        state.curve_selected = Some((module, widget, part));
+        state
+            .focus
+            .set_curve_part(Some(focus::CurveFocus { part, grab: false }));
         let again = click.is_some_and(|click| click.part == part);
         let mut pressed = false;
         let drag = match part {
@@ -392,7 +403,7 @@ fn distance_to_piece(point: Point, from: Point, to: Point) -> f32 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// How far across point `point` of `points` may go: from its left
 /// neighbour to its right one. An end point stays where it is across.

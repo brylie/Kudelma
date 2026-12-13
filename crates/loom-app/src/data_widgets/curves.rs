@@ -23,17 +23,15 @@ const MOST_SPLITS: u32 = 10;
 /// (panel-widgets.md, Curve, Screen reader).
 const LISTED: usize = 8;
 
-/// How many steps a snapped point takes across and up a curve
-/// (panel-widgets.md, Curve, Snap: 16 divisions by default).
-const SNAP: u16 = 16;
-
 /// The canvas view of a curve widget with `spec`.
 pub(crate) fn curve_view(spec: &CurveWidget) -> CurveView {
     CurveView {
         size: spec.size(),
         x_word: spec.x_word.to_owned(),
         y_word: spec.y_word.to_owned(),
-        snap: SNAP,
+        snap: match spec.snap {
+            loom_core::CurveSnap::Even(steps) => u16::from(steps),
+        },
     }
 }
 

@@ -141,6 +141,27 @@ impl App {
                 }
                 self.a11y.cell = cell;
             }
+            CanvasEvent::CurveFocused(curve) => {
+                // A grab and its let-go on the same part are spoken, as on
+                // a step grid's cell (ui-layer.md, section 7, rule 33). A
+                // move that says nothing gives the line back to the keys'
+                // hint.
+                use crate::canvas::access::{curve_grab_said, curve_said};
+                match curve_grab_said(self.a11y.curve, curve) {
+                    Some(said) => self.alerts.announce(said),
+                    None => self
+                        .alerts
+                        .uncover_hint_from(&curve_said().each_ref().map(String::as_str)),
+                }
+                // Keys that move from one part to another report the new
+                // part's first slider.
+                if let (Some(before), Some(after)) = (self.a11y.curve, curve)
+                    && before.part != after.part
+                {
+                    self.a11y.curve_level = None;
+                }
+                self.a11y.curve = curve;
+            }
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).
@@ -160,6 +181,11 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
+                // Keys that leave a curve take back its grab's line too.
+                if self.a11y.curve.take().is_some() {
+                    let said = crate::canvas::access::curve_said();
+                    self.alerts.uncover_hint_from(&said.each_ref().map(String::as_str));
+                }
                 // Keys that leave a grid's cell take back the line its grab
                 // or let-go said, in the words of the view they left.
                 if let Some(left) = self.a11y.cell.take() {
