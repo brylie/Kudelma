@@ -9,8 +9,9 @@
 // abstractions).
 //
 // Tasks:
-// 1. Turn Learn off, set Style to Even, and listen: every note of the
-//    register alike. Then try Folk, Hymn, and Wide. Which moves by step?
+// 1. Turn Learn off and press Clear, so the style plays alone. Set Style
+//    to Even and listen: every note of the register alike. Then try Folk,
+//    Hymn, and Wide. Which moves by step?
 // 2. Set Weight to 0 and Learn on: now a note it has learned plays only
 //    what it learned. Press Clear and listen to the style come back.
 // 3. In the Scale and Tuning module, turn E, A, and B off and E flat,
