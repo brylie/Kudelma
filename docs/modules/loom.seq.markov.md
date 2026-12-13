@@ -65,15 +65,17 @@ Plays a line in the patch scale that moves the way melodies do, each note picked
 
 ## Notes
 
-**Teach it.** Cable a line's pitch to **Pitch** and its gate to **Played**, then turn **Learn** on. Each note adds one move from the note before. Turn Learn off to keep what it has, or press **Clear** to forget it. Turning Learn on again starts a new take, so the last note of one take never leads into the first of the next.
+**It plays at once.** With nothing cabled it plays a line in the patch scale from its first step, in the style you pick: Folk moves mostly by step in a narrow range, Wide leaps more, and Even plays every note of the register alike. **Lowest** and **Span** set the register, at most 32 notes.
 
-**What it learned is not saved yet.** It lives while the patch is open, and an edit elsewhere in the patch keeps it. Closing the patch, reopening it, or **Panic** clears it. Saving it comes later.
+**Teach it.** Cable a line's pitch to **Pitch** and its gate to **Played**, then turn **Learn** on. Each note adds one move from the note before. A note outside the register is moved by octaves into it and learned as the nearest scale note. **Weight** says how many learned moves the style counts as. Turn Learn off to keep what it has, or press **Clear** to go back to the style alone. Turning Learn on again starts a new take, so the last note of one take never leads into the first of the next.
 
-**Silent until it learns.** Before its first note it sends no gate and no trigger, and Pitch is 0.
+**What it learned is not saved yet.** It lives while the patch is open, and an edit elsewhere in the patch keeps it. Closing the patch, reopening it, or **Panic** forgets it, and the style plays on. Saving it comes later.
 
-**Notes, not scale steps.** It plays back the exact notes it heard, to the cent, so a line taught in a key stays in it. It holds up to 16 notes; a 17th new note is not learned, and the readout starts with "Full:".
+**Scale degrees.** It learns moves by place in the register, so a key change carries them with it. When the number of notes in the register changes, the learned moves are set aside, and the readout says so; they come back when the number matches again.
 
-Open `examples/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table.
+**Voices.** On a polyphonic cable each voice has its own copy, which learns its own voice.
+
+Open `examples/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table and the styles.
 
 A random line in the patch scale teaches Markov, and Markov plays a sine pluck from what it learned:
 
