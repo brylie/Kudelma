@@ -40,12 +40,12 @@ Loops a slice of the sound while its Repeat gate is high, forwards or backwards,
 
 ## Panel
 
-16 by 8 grid units.
+19 by 5 grid units.
 
 - Select: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)
-- Knob: **Length** (`length`)
 - Toggle: **Reverse** (`reverse`)
+- Knob: **Length** (`length`)
 - Knob: **Stop time** (`stop_time`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)

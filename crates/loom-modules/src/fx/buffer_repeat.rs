@@ -153,16 +153,16 @@ pub static BUFFER_REPEAT: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(BufferRepeat::new(config))),
     panel: Panel::new(
-        16,
-        8,
+        19,
+        5,
         &[
             Widget::select(1, 0, "time_mode"),
-            Widget::select(9, 0, "note"),
+            Widget::select(8, 0, "note"),
+            Widget::toggle(15, 0, "reverse"),
             Widget::knob(2, 2, "length"),
-            Widget::toggle(7, 2, "reverse"),
-            Widget::knob(11, 2, "stop_time"),
-            Widget::knob(4, 5, "mix"),
-            Widget::knob(9, 5, "output"),
+            Widget::knob(6, 2, "stop_time"),
+            Widget::knob(10, 2, "mix"),
+            Widget::knob(14, 2, "output"),
         ],
     )
     .spoken(spoken_line),
