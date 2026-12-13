@@ -293,7 +293,11 @@ impl Reading {
             // Rule 6: a release from before or at the hold point or in the
             // loop moves to that point and plays on from the present level.
             if let Some(release) = turns.release() {
-                if self.x <= release {
+                if release >= 1.0 {
+                    // A loop or hold on the last point leaves nothing to
+                    // release into: the present pass plays on, unlooped.
+                    self.stage = Stage::Releasing;
+                } else if self.x <= release {
                     self.start_at(curve, release, Stage::Releasing);
                 } else {
                     self.stage = Stage::Releasing;
@@ -316,6 +320,10 @@ impl Reading {
                     (true, Some(hold), None) if self.x <= hold && next >= hold => {
                         self.x = hold;
                         self.stage = Stage::Holding;
+                        // Held, the level is the point's: a fade that has
+                        // not run out, as from a hold on the first point,
+                        // ends here.
+                        self.fade = 0.0;
                     }
                     _ => self.x = next.min(1.0),
                 }
@@ -351,6 +359,9 @@ struct SegmentEnvelope {
     length: f32,
     length_note: f32,
     notes: bool,
+    /// The last good length in seconds, which a non-finite or non-positive
+    /// one keeps (spec rule 1).
+    seconds: f64,
 }
 
 impl SegmentEnvelope {
@@ -372,6 +383,7 @@ impl SegmentEnvelope {
             length: params[Self::LENGTH].default,
             length_note: params[Self::LENGTH_NOTE].default,
             notes: false,
+            seconds: f64::from(params[Self::LENGTH].default),
         }
     }
 }
@@ -395,13 +407,17 @@ impl Module for SegmentEnvelope {
         // Adding a module, step 6).
         let ([gate], [out, end_out]) = io.split::<1, 2>();
         for i in 0..out.len() {
-            // Rule 1: the length is read on every frame.
+            // Rule 1: the length is read on every frame, and one that is not
+            // a finite time above zero keeps the last good one.
             let seconds = if time_mode.map_or(i, self.notes, |v| v >= 0.5) {
                 rate_seconds(rate_index(length_note.at_or(i, self.length_note)), tempo, quarters)
             } else {
                 f64::from(length.at_or(i, self.length))
             };
-            let frames = (seconds * self.sample_rate).max(1.0);
+            if seconds.is_finite() && seconds > 0.0 {
+                self.seconds = seconds;
+            }
+            let frames = (self.seconds * self.sample_rate).max(1.0);
             let high = self.gate.read(gate[i]);
             let (rose, fell) = (high && !self.was_high, !high && self.was_high);
             self.was_high = high;
@@ -424,6 +440,10 @@ impl Module for SegmentEnvelope {
         self.gate.reset();
         self.was_high = false;
         self.reading = Reading::at_rest();
+        let length = f64::from(self.length);
+        if length.is_finite() && length > 0.0 {
+            self.seconds = length;
+        }
     }
 
     fn displays(&self, values: &mut [f32]) {

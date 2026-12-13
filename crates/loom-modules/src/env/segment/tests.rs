@@ -260,3 +260,43 @@ fn the_displays_and_the_spoken_line() {
     });
     assert_eq!(line, "Segment envelope. Length 1.0 s. Holding.");
 }
+
+/// A hold on the first point holds that point's value, not the level the
+/// gate found (rule 4).
+#[test]
+fn a_hold_on_the_first_point_holds_its_value() {
+    let data = shape(&[(0.0, 0.4), (0.5, 1.0), (1.0, 0.0)], &[(HOLD, 0)]);
+    let mut envelope = make(&[]);
+    let mut gate_in = gate(1, 60);
+    gate_in.extend(gate(40, 40));
+    let [out, _] = play(&mut envelope, &data, &gate_in);
+    assert!(out[60..100].iter().all(|&v| v == 0.4), "{:?}", &out[60..100]);
+}
+
+/// A loop that ends on the last point leaves nothing after it: the release
+/// plays the present pass on to the end, with no jump (rule 6).
+#[test]
+fn a_loop_ending_on_the_last_point_releases_without_a_jump() {
+    let data = shape(&[(0.0, 0.0), (0.2, 1.0), (1.0, 0.2)], &[(LOOP_START, 1), (LOOP_END, 2)]);
+    let [out, end] = play(&mut make(&[]), &data, &gate(150, 300));
+    let largest = out[140..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(largest < 0.011, "no jump after the release: {largest}");
+    assert_eq!(ends(&end).len(), 1);
+}
+
+/// A length that turns non-finite mid-curve keeps the last good one, so the
+/// curve does not jump to its end in one frame (rule 1).
+#[test]
+fn a_non_finite_length_keeps_the_last_good_one() {
+    let data = shape(&[(0.0, 0.0), (1.0, 1.0)], &[]);
+    let mut envelope = make(&[]);
+    let [first, _] = play(&mut envelope, &data, &gate(1, 50));
+    for bad in [f32::NAN, f32::INFINITY, 0.0, -1.0] {
+        envelope.set_param(SegmentEnvelope::LENGTH, bad);
+        let [_, end] = play(&mut envelope, &data, &gate(0, 10));
+        assert!(ends(&end).is_empty(), "{bad} ends the curve at once");
+    }
+    let [rest, end] = play(&mut envelope, &data, &gate(0, 60));
+    assert!(first.iter().chain(&rest).all(|v| v.is_finite()));
+    assert_eq!(ends(&end), vec![10], "the curve ends on frame 100, at full speed");
+}
