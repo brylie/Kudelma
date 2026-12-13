@@ -245,8 +245,9 @@ pub struct PanelValues {
     /// marks, or a step grid's playing step change: what the draw key reads
     /// for them, and the control buffer's key does not.
     marks: u64,
-    /// Moves when a step grid's playing step changes: the draw key reads it
-    /// at every motion setting, so a new step wakes the window.
+    /// Moves when a step grid's playing step or a curve's live position
+    /// changes: the draw key reads it at every motion setting, so a new step
+    /// wakes the window.
     playing: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
@@ -415,8 +416,9 @@ impl PanelValues {
     }
 
     /// Sets or clears the live position of the curve at widget `widget`,
-    /// as a live mark: only the marks generation moves, and only when it
-    /// changed, so no picture is built again (rule 7).
+    /// as a live mark: only the marks and playing generations move, and
+    /// only when it changed, so no picture is built again (rule 7), and the
+    /// window wakes for it at every motion setting.
     pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<f32>) {
         let key = (module, widget);
         if self.curve_position.get(&key).copied() == position {
@@ -427,6 +429,7 @@ impl PanelValues {
             None => self.curve_position.remove(&key),
         };
         self.marks += 1;
+        self.playing += 1;
     }
 
     /// Every curve's live position the app gave, by tile and curve widget.
@@ -579,9 +582,10 @@ impl PanelValues {
         self.marks
     }
 
-    /// Moves whenever a step grid's playing step changes. The draw key
-    /// reads it at every motion setting: no tick asks for a grid's frame, so
-    /// without it a new step would wait for something else to draw.
+    /// Moves whenever a step grid's playing step or a curve's live position
+    /// changes. The draw key reads it at every motion setting: no tick asks
+    /// for their frame, so without it a new step would wait for something
+    /// else to draw.
     pub fn playing_generation(&self) -> u64 {
         self.playing
     }

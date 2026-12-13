@@ -144,16 +144,15 @@ impl App {
                             .collect::<Vec<_>>();
                     }
                     // A curve reads its live position, a display value
-                    // from 0 to 1, under its own widget (panel-widgets.md,
-                    // Curve, Live position).
+                    // from 0 to 1, under its own widget, as a light at its
+                    // brightness is read: 256 steps, and while motion is
+                    // reduced at most once a quarter second
+                    // (panel-widgets.md, Curve, Live position).
                     if let loom_core::WidgetKind::Curve { spec } = w.kind {
                         return spec
                             .position
                             .and_then(|name| d.display_index(name))
-                            .map(|display| {
-                                let range = Some(d.displays[display].range);
-                                ((id, index, 0), (module, display), range, None, false)
-                            })
+                            .map(|display| ((id, index, 0), (module, display), None, None, false))
                             .into_iter()
                             .collect::<Vec<_>>();
                     }

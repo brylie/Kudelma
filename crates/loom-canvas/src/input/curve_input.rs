@@ -256,7 +256,7 @@ impl CanvasModel<'_> {
         *moved = true;
         let delta = Vector::new(screen.x - last.x, screen.y - last.y);
         *last = screen;
-        let Some((view, layout, _)) = self.curve_parts(module, widget) else {
+        let Some((view, layout, data)) = self.curve_parts(module, widget) else {
             return;
         };
         let area = layout.area();
@@ -276,6 +276,11 @@ impl CanvasModel<'_> {
                 };
                 at[0] += across * fine;
                 at[1] += up * fine;
+                // Held where the point can go, between its neighbours and
+                // inside the curve, so a drag back moves it at once.
+                let (low, high) = neighbours(&data.points, *point);
+                at[0] = at[0].clamp(low, high);
+                at[1] = at[1].clamp(0.0, 1.0);
                 let to = if snap { snapped(*at, view.snap) } else { *at };
                 CurveEdit::Move { point: *point, to }
             }
@@ -388,3 +393,13 @@ fn distance_to_piece(point: Point, from: Point, to: Point) -> f32 {
 
 #[cfg(test)]
 mod tests;
+
+/// How far across point `point` of `points` may go: from its left
+/// neighbour to its right one. An end point stays where it is across.
+fn neighbours(points: &[[f32; 2]], point: usize) -> (f32, f32) {
+    let own = points.get(point).map_or(0.0, |p| p[0]);
+    if point == 0 || point + 1 >= points.len() {
+        return (own, own);
+    }
+    (points[point - 1][0], points[point + 1][0])
+}

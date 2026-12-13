@@ -191,3 +191,39 @@ fn a_curve_shows_where_its_module_reads_it() {
     assert_eq!(position(&app, curve), Some(0.0), "read at the start");
     assert_eq!(position(&app, shape), None);
 }
+
+/// While motion is reduced, a curve's live position moves at most once a
+/// quarter second, as a playing step does; with full motion, at every read
+/// that moves it by a step that shows.
+#[test]
+fn reduced_motion_steps_a_curve_s_position() {
+    use crate::lights::{INTERVAL, Tracker};
+    let (app, id, _) = sequence();
+    let curve = test_modules::SEQUENCE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("curve"))
+        .unwrap();
+    let entry = *app
+        .watched_lights()
+        .unwrap()
+        .lights
+        .iter()
+        .find(|entry| entry.light == (id, curve, 0))
+        .unwrap();
+    let reduced = crate::lights::Entry { reduced: true, ..entry };
+    let start = std::time::Instant::now();
+    for (list, moves) in [(entry, 10), (reduced, 2)] {
+        let mut tracker = Tracker::default();
+        let mut sent = 0;
+        // Ten places across the curve, one every read, over 297 ms.
+        for read in 0..10u32 {
+            if let Some(change) = tracker.read(&[list], &[read as f32 / 10.0], start + INTERVAL * read) {
+                tracker.sent(&change);
+                sent += 1;
+            }
+        }
+        assert_eq!(sent, moves, "reduced: {}", list.reduced);
+    }
+}

@@ -49,3 +49,19 @@ fn a_position_draws_a_line_and_a_ring() {
     let now = Shape::new(rect, 0.0, DARK.faces.now, Color::TRANSPARENT, 0.0);
     assert_eq!(shapes[0].fill(), now.fill(), "the line is in the colour of now");
 }
+
+/// A new position moves the playing generation, which wakes the window at
+/// every motion setting, and the same position again moves nothing.
+#[test]
+fn a_new_position_wakes_the_window_once() {
+    let mut values = crate::PanelValues::new();
+    let before = values.playing_generation();
+    values.set_curve_position(1, 0, Some(0.25));
+    let moved = values.playing_generation();
+    assert_ne!(moved, before);
+    values.set_curve_position(1, 0, Some(0.25));
+    assert_eq!(values.playing_generation(), moved);
+    values.set_curve_position(1, 0, None);
+    assert_ne!(values.playing_generation(), moved);
+    assert_eq!(values.curve_positions().count(), 0);
+}

@@ -362,3 +362,91 @@ fn escape_cancels_a_drag() {
     press(&canvas, &mut state, at, now);
     assert!(escape(&mut state).is_empty());
 }
+
+/// A tile far enough out to draw only its header and jacks draws no
+/// curve, so a press there is the tile's and edits nothing.
+#[test]
+fn a_curve_that_is_not_drawn_takes_no_press() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let at = place(&canvas, [0.5, 1.0]);
+    let mut far = state();
+    far.camera.zoom = 0.05;
+    assert_eq!(canvas.steps(&far).of(TILE), crate::Detail::HeaderAndJacks);
+    assert!(!matches!(canvas.hit(&far, at), Hit::Curve { .. }));
+    assert!(matches!(canvas.hit(&state(), at), Hit::Curve { .. }));
+}
+
+/// Over a curve the hover text is the curve's own, the cursor says what a
+/// drag does there, and the context menu is for the curve.
+#[test]
+fn a_curve_has_its_hover_text_cursor_and_menu() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let point = place(&canvas, [0.5, 1.0]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, point, now);
+    assert_eq!(
+        canvas.hover_target(&state),
+        Some(crate::hover::HoverTarget::Control(TILE, CURVE))
+    );
+    assert_eq!(state.cursor(&canvas, true), Cursor::Crosshair);
+    let segment = place(&canvas, [0.75, 0.5]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, segment, now);
+    assert_eq!(state.cursor(&canvas, true), Cursor::ResizeVertical);
+    let space = place(&canvas, [0.75, 0.0]) + Vector::new(0.0, -2.0);
+    pointer(&canvas, &mut state, PointerEvent::Moved, space, now);
+    assert_eq!(state.cursor(&canvas, true), Cursor::Grab);
+    pointer(&canvas, &mut state, PointerEvent::Moved, point, now);
+    let mut menu = pointer(
+        &canvas,
+        &mut state,
+        PointerEvent::Pressed(PointerButton::Right),
+        point,
+        now,
+    );
+    menu.extend(pointer(
+        &canvas,
+        &mut state,
+        PointerEvent::Released(PointerButton::Right),
+        point,
+        now,
+    ));
+    assert!(
+        menu.iter().any(|event| matches!(
+            event,
+            CanvasEvent::TileMenu {
+                module: TILE,
+                widget: Some(CURVE),
+                ..
+            }
+        )),
+        "{menu:?}"
+    );
+}
+
+/// A point dragged past where it can go stops there, so a drag back moves
+/// it at once: across it stays between its neighbours, and up inside the
+/// curve.
+#[test]
+fn a_point_dragged_past_its_limits_comes_back_at_once() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = place(&canvas, [0.5, 1.0]);
+    press(&canvas, &mut state, at, now);
+    let (_, layout, _) = canvas.curve_parts(TILE, CURVE).unwrap();
+    let area = layout.area();
+    let far = at + Vector::new(-area.width * 2.0, -area.height * 2.0);
+    let CurveEdit::Move { to, .. } = the_edit(&curve_events(drag(&canvas, &mut state, far, now))) else {
+        panic!("a move");
+    };
+    assert_eq!(to, [0.0, 1.0], "held at the left neighbour and the top");
+    let back = far + Vector::new(area.width * 0.1, area.height * 0.1);
+    let CurveEdit::Move { to, .. } = the_edit(&curve_events(drag(&canvas, &mut state, back, now))) else {
+        panic!("a move");
+    };
+    assert!((to[0] - 0.1).abs() < 1e-4 && (to[1] - 0.9).abs() < 1e-4, "{to:?}");
+}
