@@ -43,14 +43,13 @@ fn family_and_category_names_both_match() {
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
     assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
-    // "Phaser", "Phase", "Phase Mirror", "Phase Reset", and the others all
-    // start with "phase". Ties keep the empty-search order, family first, so
-    // the Phaser (Filters and effects) comes before the Phase family, and the
-    // Phase family sorts by name.
+    // "Phase", "Phase Mirror", "Phase Reset", and the others begin with
+    // "phase" as a whole word, and sort after it by name. "Phaser" only
+    // starts with it, so it comes after them all.
+    let found = ids(&search(&modules(), "phase"));
     assert_eq!(
-        ids(&search(&modules(), "phase"))[..10],
+        found[..9],
         [
-            fx::phaser::PHASER.id,
             phase::PHASE.id,
             phase::MIRROR.id,
             phase::RESET.id,
@@ -62,6 +61,21 @@ fn a_name_that_starts_with_the_query_comes_first() {
             phase::WARP.id
         ]
     );
+    let phaser = found.iter().position(|&id| id == fx::phaser::PHASER.id).unwrap();
+    let warp = found.iter().position(|&id| id == phase::WARP.id).unwrap();
+    assert!(phaser > warp, "{found:?}");
+}
+
+/// A query that is a whole word later in a name ranks above a name that
+/// only starts with it: "meter" is a whole word of "Level Meter".
+#[test]
+fn a_whole_word_ranks_above_a_bare_start() {
+    assert_eq!(rank("Phase", "phase"), 4);
+    assert_eq!(rank("Phase Mirror", "phase"), 4);
+    assert_eq!(rank("Level Meter", "meter"), 3);
+    assert_eq!(rank("Phaser", "phase"), 2);
+    assert_eq!(rank("Phase Trigger", "trig"), 1);
+    assert_eq!(rank("Sine", "phase"), 0);
 }
 
 #[test]
