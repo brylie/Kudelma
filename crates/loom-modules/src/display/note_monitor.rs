@@ -35,9 +35,9 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
         12,
         5,
         &[
-            Widget::readout(0, 0, 6, "note").empty(NO_NOTES),
+            Widget::readout(0, 0, 6, "note").empty(NONE_YET),
             Widget::readout(6, 0, 6, "velocity").empty(""),
-            Widget::readout_text(0, 3, 6, "controller", controller_text).empty(NO_CONTROLLERS),
+            Widget::readout_text(0, 3, 6, "controller", controller_text).empty(NONE_YET),
             Widget::readout_text(6, 3, 6, "value", value_text).empty(""),
         ],
     )
@@ -100,10 +100,15 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// What the note row says before any note arrives.
+/// What the first box of each row says before anything arrives, under its
+/// caption: "Note, None yet". Short, so it fits a 6-unit box at every zoom.
+pub const NONE_YET: &str = "None yet";
+
+/// What the spoken line says of the note row before any note arrives.
 pub const NO_NOTES: &str = "No notes yet";
 
-/// What the controller row says before any controller arrives.
+/// What the spoken line says of the controller row before any controller
+/// arrives.
 pub const NO_CONTROLLERS: &str = "No controllers yet";
 
 /// "--" for a value that has not arrived (NaN), else the whole number.

@@ -19,6 +19,8 @@ pub(crate) const SURFACES: Surfaces = Surfaces {
     key_black: hex(0x262A31),
     key_held_white: hex(0x7C4E06),
     key_held_black: hex(0xF5A623),
+    key_away_white: hex(0x6A5A44),
+    key_away_black: hex(0xA8956F),
     text: hex(0xECEEF2),
     text_dim: hex(0x9AA0AD),
 };

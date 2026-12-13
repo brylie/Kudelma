@@ -409,3 +409,40 @@ fn held_keys_build_no_new_picture_each_frame() {
         "no frame moves the values"
     );
 }
+
+/// A key latched in another octave still holds its place: after Up, a
+/// press or Space on it plays nothing new and lets go of nothing, its fill
+/// is dimmed, and Enter releases the latch (panel-widgets.md, Keys, One
+/// hold per key place).
+#[test]
+fn a_key_latched_in_another_octave_holds_its_place() {
+    let mut ui = keyboard();
+    let c = key_point(&mut ui, 0);
+    ui.move_to(c);
+    ui.press();
+    ui.release();
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 1), 1.0, "C4 is latched");
+    let keys = |ui: &Ui| {
+        ui.app()
+            .session
+            .values
+            .get(KEYS_MODULE, 0)
+            .and_then(|v| v.keys.clone())
+            .expect("the keys")
+    };
+    assert!(keys(&ui).is_away(0), "its fill says it sounds in another octave");
+    ui.move_to(c);
+    ui.press();
+    ui.release();
+    let _ = ui.key_down(Key::Space, false);
+    let _ = ui.key_up(Key::Space);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 1), 1.0, "a press and Space leave the latch");
+    assert!(keys(&ui).is_latched(0) && keys(&ui).is_away(0));
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 1), 0.0, "Enter lets go of it");
+}

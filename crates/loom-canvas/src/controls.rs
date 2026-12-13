@@ -141,6 +141,13 @@ impl KeysValue {
         self.held & (1 << key) != 0
     }
 
+    /// True while key `key` is held in another octave than the keys play
+    /// now, as after Up with a key latched: its fill is dimmed
+    /// (panel-widgets.md, Keys).
+    pub fn is_away(&self, key: usize) -> bool {
+        self.is_held(key) && i32::from(self.sounding[key.min(crate::keys::KEYS - 1)]) != self.octave
+    }
+
     /// True while key `key` is latched.
     pub fn is_latched(&self, key: usize) -> bool {
         self.latched & (1 << key) != 0
@@ -1752,11 +1759,14 @@ fn keys_shapes(rect: Rect, keys: Option<&crate::KeysValue>, style: &Style) -> Ve
     for key in order {
         let black = crate::keys::is_black(key);
         let held = keys.is_some_and(|k| k.is_held(key));
-        let fill = match (black, held) {
-            (false, false) => surfaces.key_white,
-            (true, false) => surfaces.key_black,
-            (false, true) => surfaces.key_held_white,
-            (true, true) => surfaces.key_held_black,
+        let away = keys.is_some_and(|k| k.is_away(key));
+        let fill = match (black, held, away) {
+            (false, false, _) => surfaces.key_white,
+            (true, false, _) => surfaces.key_black,
+            (false, true, false) => surfaces.key_held_white,
+            (true, true, false) => surfaces.key_held_black,
+            (false, true, true) => surfaces.key_away_white,
+            (true, true, true) => surfaces.key_away_black,
         };
         let body = crate::keys::key_rect(rect, key, style);
         shapes.push(Shape::new(body, controls.key_radius, fill, fill, 0.0));

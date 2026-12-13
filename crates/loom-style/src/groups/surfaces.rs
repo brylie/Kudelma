@@ -35,6 +35,11 @@ crate::group! {
         /// A held black key: the amber of an on toggle, light, so it stands
         /// out from the dark key.
         key_held_black: Colour,
+        /// A held white key whose note sounds in another octave than the
+        /// keys play now: the held amber, dimmed (panel-widgets.md, Keys).
+        key_away_white: Colour,
+        /// A held black key whose note sounds in another octave.
+        key_away_black: Colour,
         /// Titles and bright text on the canvas.
         text: Colour,
         /// Port labels and quieter text on the canvas.

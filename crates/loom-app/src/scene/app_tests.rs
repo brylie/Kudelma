@@ -189,13 +189,13 @@ fn a_readout_says_its_words_before_a_value_arrives() {
     let note = value(&ui, 0);
     assert_eq!(
         (note.text.as_str(), note.empty),
-        (loom_modules::display::NO_NOTES, true)
+        (loom_modules::display::NONE_YET, true)
     );
     assert_eq!((value(&ui, 1).text.as_str(), value(&ui, 1).empty), ("", true));
     let controller = value(&ui, 2);
     assert_eq!(
         (controller.text.as_str(), controller.empty),
-        (loom_modules::display::NO_CONTROLLERS, true)
+        (loom_modules::display::NONE_YET, true)
     );
     assert_eq!(value(&ui, 3).text, "");
 }

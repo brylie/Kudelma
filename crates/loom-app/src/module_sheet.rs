@@ -647,9 +647,10 @@ impl Sheet {
         }
     }
 
-    /// A Keys widget with keys held and one latched, and the keyboard on
-    /// it: the held fills on a white and a black key, the latch dot, the C
-    /// name while C is held, and the focused key's ring and bar
+    /// A Keys widget with keys held and one latched an octave below, and
+    /// the keyboard on it: the held fills on a white and a black key, the
+    /// latched key's dimmed fill and dot, the C name while C is held, and
+    /// the focused key's ring and bar
     /// (panel-widgets.md, Keys).
     fn add_keys(&mut self, frames: usize) -> Result<(), String> {
         let Some(widget) = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Keys { .. }))
@@ -659,16 +660,21 @@ impl Sheet {
         let patch = self.add(module_view::hollow(self.module), frames)?;
         let app = &mut self.patches[patch];
         let view = crate::canvas::View::Canvas;
+        // G latched in the octave below, so it shows dimmed.
+        app.latch_key(view, MODULE, widget, 7);
+        if let Some((module, _, octave)) = app.keys_target(MODULE, widget) {
+            app.set_param(module.0, octave, 1.0);
+        }
         app.press_key(view, MODULE, widget, 0);
         app.press_key(view, MODULE, widget, 3);
-        app.latch_key(view, MODULE, widget, 7);
         app.run_engine(frames.min(STILL));
-        self.cells
-            .push(Cell::new("C and D sharp held, G latched, focused", patch).posed(Pose {
+        self.cells.push(
+            Cell::new("G latched at C4, then up: C5 and D sharp held, focused", patch).posed(Pose {
                 selected: true,
                 widget: Some(widget),
                 ..Pose::default()
-            }));
+            }),
+        );
         Ok(())
     }
 

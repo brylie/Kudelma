@@ -214,6 +214,18 @@ pub const COLOUR_USES: &[ColourUse] = &[
         Use::Mark,
         &[("surfaces.key_black", Floor::Mark)],
     ),
+    // A held key in another octave: dimmed, still read against its key,
+    // with the white key's dot and C name on it.
+    colour(
+        "surfaces.key_away_white",
+        Use::Mark,
+        &[("surfaces.key_white", Floor::Text)],
+    ),
+    colour(
+        "surfaces.key_away_black",
+        Use::Mark,
+        &[("surfaces.key_black", Floor::Mark)],
+    ),
     // Text on a tile, and a curve widget's line and dots, which lie on
     // the tile's colour in the curve's box: the text floor there covers
     // them (panel-widgets.md, Curve, On a tile).

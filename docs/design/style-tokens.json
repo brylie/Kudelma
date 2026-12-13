@@ -459,6 +459,32 @@
         }
       }
     },
+    "key_away_white": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4157, 0.3529, 0.2667], "alpha": 1.0000, "hex": "#6a5a44" },
+      "$description": "A held white key whose note sounds in another octave than the keys play now: the held amber, dimmed (panel-widgets.md, Keys).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_white", "floor": "text 4.5:1", "contrast": 4.60 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 9.1, "vision": "protanopia" }
+        }
+      }
+    },
+    "key_away_black": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.6588, 0.5843, 0.4353], "alpha": 1.0000, "hex": "#a8956f" },
+      "$description": "A held black key whose note sounds in another octave.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_black", "floor": "mark 3:1", "contrast": 4.93 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 14.5, "vision": "deuteranopia" }
+        }
+      }
+    },
     "text": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },

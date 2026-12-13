@@ -118,6 +118,13 @@ impl App {
         let Some((module, param)) = self.hold_of(tile, widget, Some(key)) else {
             return;
         };
+        // A latched key holds its place, in whatever octave it sounds: a
+        // press there plays nothing new until the latch is let go
+        // (panel-widgets.md, Keys, One hold per key place).
+        let latched = |hold: &Hold| hold.latched && (hold.module, hold.param) == (module, param);
+        if self.session.holds.iter().any(latched) {
+            return;
+        }
         let octave = self.keys_octave(tile, widget);
         self.set_param(module.0, param, 1.0);
         self.note_hold(Hold {
