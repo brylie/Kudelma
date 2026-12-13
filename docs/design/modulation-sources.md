@@ -199,7 +199,7 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 - A second, sidechain input on the follower (the follower is the detector).
 - A curve on the Function generator's slew (rule 7).
 - One gate per pitch class of a tuning that is not 12 notes (rule 4).
-- Reading a curve by value (MT-MOD-02's second way), where an input from 0 to 1 is held at its ends, not wrapped, so a velocity of 1 reads the curve's end. Curve reads by phase only.
+- Reading a curve by value (MT-MOD-02's second way), where an input from 0 to 1 is held at its ends, not wrapped, so a velocity of 1 reads the curve's end. Curve reads by phase only, and takes no parameter to switch. *Why:* a held input read as `x` is a transfer curve, which is a shaper's job, not a modulation source's (decided by the navigator for #952, 2026-12-14).
 - The Segment envelope (MT-ENV-02), which waits for the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)), and the Parameter sequencer (MT-SEQ-02), which goes with the multi-lane sequencer (MT-SEQ-01).
 
 ## Open points
