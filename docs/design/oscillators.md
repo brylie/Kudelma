@@ -3,7 +3,7 @@
 How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, how a phase modulation input moves the phase they read, and how another phase restarts theirs (hard sync).
 
 - **Kind:** living specification.
-- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06. [Hard sync](#hard-sync) ([#547](https://github.com/brylie/LoomDSP/issues/547)) Implemented, 2026-12-13. [The sub output](#the-sub-output) Proposed (draft for Brylie), 2026-12-12.
+- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06. [Hard sync](#hard-sync) ([#547](https://github.com/brylie/LoomDSP/issues/547)) Implemented, 2026-12-13. The sub output waits for its own decision ([#547](https://github.com/brylie/LoomDSP/issues/547)).
 - **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) (phase modulation in cycles, added after the phase is chosen) supersedes one sentence of it. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
@@ -109,10 +109,6 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 26. **Wavetable takes the same input once it is built,** reading its table in place of a shape, with the step and slope corrections at the restart only. *Why:* one rule for every oscillator. The algorithm takes any wave read from a phase (`Wave`), so this is one line in the module.
 27. **Under sync, `phase_mod` still moves the read.** The own phase restarts at 0, and the wave is read at that phase plus `phase_mod`, as without sync (rule 10). So the restart lands where `phase_mod` puts the read, the jump is measured there, and the wave's own edges are found on the read phase, moving at the own step plus the change in `phase_mod`, as the band limit finds them without sync (rule 7). Agreed with the navigator, 2026-12-13. *Why:* FM under sync stays band-limited, and patching `sync` does not change what `phase_mod` means.
 
-### The sub output
-
-There is no sub output port. A square one or two octaves down comes from patching: a Phase module into the oscillator's `phase`, and the same Phase into Phase Ratio (Divide 2, or 4) into a Pulse at width 0.5. Phase Ratio counts the input's wraps, so the two stay locked for as long as the patch plays, and the Pulse band-limits its edges from its own step. *Why:* the sub is the same job as any other shape read from a slower phase, and one phase driving many shapes is how LoomDSP builds it ([ADR-0081](../adr/0081-a-module-does-its-job-once.md), rule 6). **This departs from common practice:** many hardware and software synthesizers put a sub output on the oscillator. **Open for Brylie:** the recipe (recommended), or a `sub` output on each shape module.
-
 ## The Phase module
 
 **Status:** Implemented ([#712](https://github.com/brylie/LoomDSP/issues/712)). `loom.phase.generator` (MT-PHASE-01) makes a phase at a pitch. It is for a phase that is **shared** between shapes, or **bent** before one reads it. A single oscillator does not need one (rule 1).
@@ -180,7 +176,7 @@ There is no sub output port. A square one or two octaves down comes from patchin
 
 ## Out of scope
 
-- **A sub output port.** A patch gives it ([the sub output](#the-sub-output)).
+- **A sub output.** [#547](https://github.com/brylie/LoomDSP/issues/547). It waits for its own decision: a port on the shape modules, or a patch of Phase, Phase Ratio, and Pulse.
 - **A linear FM input with a depth in Hz.** Phase modulation gives the same sounds (rule 12), and it already runs through zero.
 - **A depth knob on `phase_mod`.** Rule 13 says why. A knob can be added later, with a default of 1, without changing any render.
 - **Oversampling.** Rule 14 says why.

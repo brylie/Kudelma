@@ -56,9 +56,6 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 | [Distortion and aliasing](distortion-and-aliasing.md) | Why a curve adds harmonics, why symmetry decides odd or even, why harmonics above half the sample rate fold back, how the antiderivative method cuts it, why oversampling waits, and how a Chebyshev curve picks one harmonic. |
 | [Hard sync](hard-sync.md) | Why restarting one oscillator from another keeps the master's pitch, why the restart must fall between samples, and why its jump needs a correction on both sides. |
-| [Additive synthesis](additive-synthesis.md) | How a tone is a sum of sines, why a saw and a square are set levels of them, why stretched partials need their own phase, and why partials near half the sample rate fade. |
-| [Modal synthesis](modal-synthesis.md) | Why a struck body rings in modes, why their ratios tell a bar from a drum, and why a resonator that turns on a circle can be retuned while it rings. |
-| [The endless glissando](endless-glissando.md) | How octave-spaced sines under a fixed bell seem to rise for ever, and how a stack of eight copies builds it. |
 
 ## Reading for module authors
 
