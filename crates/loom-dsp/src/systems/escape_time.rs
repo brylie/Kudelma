@@ -68,8 +68,8 @@ pub struct EscapeTime {
     z: (f64, f64),
     /// The number the orbit adds each step.
     c: (f64, f64),
-    /// The square of this orbit's escape radius: 2 for the Mandelbrot set,
-    /// the larger of 2 and `|c|` for a Julia set.
+    /// The square of the escape radius. The radius is 2 for the Mandelbrot
+    /// set, and the larger of 2 and `|c|` for a Julia set.
     escape: f64,
     /// Steps taken in this orbit.
     steps: u32,

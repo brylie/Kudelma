@@ -79,7 +79,7 @@ fn the_middle_is_inside() {
 #[test]
 fn julia_reads_its_own_constant() {
     let julia = [
-        (param!(ESCAPE_TIME, "set"), 1.0),
+        (param!(ESCAPE_TIME, "set"), OWN_C as f32),
         (param!(ESCAPE_TIME, "centre_x"), 0.0),
         (param!(ESCAPE_TIME, "julia_x"), 0.0),
         (param!(ESCAPE_TIME, "julia_y"), 0.0),
@@ -89,4 +89,43 @@ fn julia_reads_its_own_constant() {
     assert!(!escape.iter().any(|&v| output_high(v)));
     let [_, escape, _, _] = render(make(&julia).as_mut(), 0.55, 0.0, 9_600);
     assert!(escape.iter().any(|&v| output_high(v)));
+}
+
+/// A named Julia set uses its own number, whatever Julia X and Y say. The
+/// Dendrite adds `i`: from 0 the orbit is 0, i, -1 + i, -i, -1 + i, ... and
+/// never escapes; from 1 it is 1, 1 + i, 3i, -9 + i and escapes.
+#[test]
+fn a_named_set_uses_its_own_number() {
+    let dendrite = [
+        (param!(ESCAPE_TIME, "set"), 2.0),
+        (param!(ESCAPE_TIME, "centre_x"), 0.0),
+        (param!(ESCAPE_TIME, "julia_x"), 0.0),
+        (param!(ESCAPE_TIME, "julia_y"), 0.0),
+        (param!(ESCAPE_TIME, "rate"), 2_000.0),
+    ];
+    let [count, escape, _, _] = render(make(&dendrite).as_mut(), 0.0, 0.0, 9_600);
+    assert!(!escape.iter().any(|&v| output_high(v)));
+    assert_eq!(*count.last().unwrap(), 1.0);
+    let [_, escape, _, _] = render(make(&dendrite).as_mut(), 0.5, 0.0, 9_600);
+    assert!(escape.iter().any(|&v| output_high(v)));
+}
+
+/// The Count readout writes two decimals, and "1.00, inside" for an orbit
+/// that stayed inside.
+#[test]
+fn the_count_readout_says_inside() {
+    let read = |count: f32| {
+        let displays = [0.0, count];
+        let params: Vec<f32> = ESCAPE_TIME.params.iter().map(|p| p.default).collect();
+        count_text(&PanelRead {
+            displays: &displays,
+            params: &params,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+        })
+    };
+    assert_eq!(read(0.421_875), "0.42");
+    assert_eq!(read(1.0), "1.00, inside");
+    assert_eq!(read(f32::NAN), "--");
 }

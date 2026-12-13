@@ -150,10 +150,10 @@ Rules:
 
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
-| Set (`set`) | Mandelbrot, Julia | Mandelbrot | A select list. |
+| Set (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, Own c | Mandelbrot | A select list. The four names are Julia sets with a fixed `c`: Rabbit `-0.123 + 0.745i`, Dendrite `i`, San Marco `-0.75`, Siegel disk `-0.391 - 0.587i`. Own c is a Julia set with `c` from Julia X and Y. |
 | Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | -0.5, 0 | The middle of the view. In the inspector. |
 | Zoom (`zoom`) | 0.5 to 10,000, logarithmic | 1 | At 1 the inputs span 4 units each way, the whole Mandelbrot set. |
-| Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of a Julia set. Shown only for Julia (ADR-0030), in the inspector. |
+| Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of Own c. Shown only for Own c (ADR-0030), in the inspector. |
 | Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
 | Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 20 | |
 
@@ -162,10 +162,11 @@ Rules:
 1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
 2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
 3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
-4. **One light** flashes at each escape.
-5. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
-6. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
-7. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built.
+4. **The panel** (13 by 12): an XY scope of Orbit X and Orbit Y at the top left, where the face goes later; the Escape light, and a Count readout under it ("0.42", or "1.00, inside" when the orbit reached Limit); the Set list; Zoom and Rate knobs and the Limit number box. Centre and Julia X and Y stay in the inspector. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
+5. **A named set is a choice, not a write.** Picking Rabbit uses Rabbit's `c` and leaves Julia X and Y as they are. *Why:* one parameter holds the choice, so an undo or a modulated Set needs no second write.
+6. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
+7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
+8. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built, in the scope's place.
 
 ## Acceptance criteria
 
@@ -174,7 +175,7 @@ Rules:
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
-- [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
+- [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; a named set uses its own `c`; the Count readout says inside; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).
 - [x] Each has a help page in `docs/modules/`.
 

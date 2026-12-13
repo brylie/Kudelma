@@ -31,7 +31,7 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Set** (`set`) | Mandelbrot or Julia | Mandelbrot | Mandelbrot: the orbit starts at 0 and adds the point each step. Julia: the orbit starts at the point and adds Julia X and Y each step. |
+| **Set** (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, or Own c | Mandelbrot | Mandelbrot: the orbit starts at 0 and adds the point each step. The other choices are Julia sets: the orbit starts at the point and adds a fixed number each step. Rabbit, Dendrite, San Marco, and Siegel disk are named sets; Own c adds Julia X and Y. |
 | **Centre X** (`centre_x`) | -2 to 2 | -0.5 | The middle of the view, left and right. |
 | **Centre Y** (`centre_y`) | -2 to 2 | 0 | The middle of the view, down and up. |
 | **Zoom** (`zoom`) | 0.5 to 10000, logarithmic | 1 | How close the view is. At 1 the inputs span 4 units, the whole Mandelbrot set; at 100 they span 0.04. |
@@ -42,10 +42,12 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 ## Panel
 
-11 by 5 grid units.
+13 by 12 grid units.
 
+- XY scope: **Orbit X** (`orbit_x`) across, **Orbit Y** (`orbit_y`) up
+- Light: **Escape** (`escape`): Flashes each time an orbit escapes.
+- Readout: **Count** (`count`): The Count output: how many steps the last orbit took to escape, as a share of Limit, or 1 when it stayed inside.
 - Select: **Set** (`set`)
-- Light: **Escaped** (`escaped`): Flashes each time an orbit escapes.
 - Knob: **Zoom** (`zoom`)
 - Knob: **Rate** (`rate`)
 - Number: **Limit** (`limit`)
@@ -58,7 +60,9 @@ Each point of the plane has an orbit: start somewhere and apply `z <- z^2 + c` a
 
 With X and Y unpatched the point sits at **Centre**, in the inspector. Patch slow LFOs or a Brownian particle into X and Y to move the point along the edge: Count turns into a melody of sudden jumps, and Escape into an uneven rhythm. **Zoom** brings the view closer, so the same input moves the point less. **Rate** is how many steps per second the orbit takes: slow rates give an audible walk through each orbit, fast ones a quick reading of each point.
 
-**Julia** keeps the added number fixed at **Julia X** and **Julia Y** and starts each orbit at the point instead. Each pair of numbers gives a different set.
+The other choices in **Set** are Julia sets: each keeps the added number fixed and starts each orbit at the point instead. **Rabbit**, **Dendrite**, **San Marco**, and **Siegel disk** are classic shapes, each with its own number. **Own c** adds **Julia X** and **Julia Y**, in the inspector, so any pair of numbers gives a set of your own.
+
+The scope at the top shows the orbit hopping, and the readout under the Escape light shows the Count you hear: "1.00, inside" means the last orbit never escaped.
 
 ## Example patch
 

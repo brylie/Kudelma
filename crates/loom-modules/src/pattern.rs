@@ -4,9 +4,9 @@
 
 use loom_core::signal::trigger;
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
-    param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    SignalType, TriggerFlag, Widget, param_index,
 };
 use loom_dsp::systems::escape_time::{EscapeTime as Orbit, Set};
 
@@ -83,16 +83,17 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "set",
             label: "Set",
-            description: "Mandelbrot: the orbit starts at 0 and adds the point each step. Julia: the orbit starts at \
-                          the point and adds Julia X and Y each step.",
+            description: "Mandelbrot: the orbit starts at 0 and adds the point each step. The other choices are \
+                          Julia sets: the orbit starts at the point and adds a fixed number each step. Rabbit, \
+                          Dendrite, San Marco, and Siegel disk are named sets; Own c adds Julia X and Y.",
             min: 0.0,
-            max: 1.0,
+            max: OWN_C as f32,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Mandelbrot", "Julia"]),
+        .choices(&["Mandelbrot", "Rabbit", "Dendrite", "San Marco", "Siegel disk", "Own c"]),
         ParamSpec {
             name: "centre_x",
             label: "Centre X",
@@ -135,7 +136,7 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .shown_when("set", &[1]),
+        .shown_when("set", &[OWN_C]),
         ParamSpec {
             name: "julia_y",
             label: "Julia Y",
@@ -146,7 +147,7 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .shown_when("set", &[1]),
+        .shown_when("set", &[OWN_C]),
         ParamSpec {
             name: "limit",
             label: "Limit",
@@ -173,27 +174,68 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(EscapeTimeFractal::new(config))),
     panel: Panel::new(
-        11,
-        5,
+        13,
+        12,
         &[
-            Widget::select(0, 0, "set"),
-            Widget::light(8, 0, "escaped"),
-            Widget::knob(0, 2, "zoom"),
-            Widget::knob(3, 2, "rate"),
-            Widget::number(6, 3, "limit"),
+            Widget::xy_scope(0, 0, "orbit_x", "orbit_y").captioned(""),
+            Widget::light(7, 0, "escape"),
+            Widget::readout_text(7, 3, 6, "count", count_text),
+            Widget::select(0, 6, "set"),
+            Widget::knob(0, 8, "zoom"),
+            Widget::knob(3, 8, "rate"),
+            Widget::number(7, 9, "limit"),
         ],
     ),
-    displays: &[DisplaySpec {
-        name: "escaped",
-        label: "Escaped",
-        description: "Flashes each time an orbit escapes.",
-        kind: DisplayKind::Trigger,
-        range: DisplayRange::UNIT,
-        text: None,
-    }],
+    displays: &[
+        DisplaySpec {
+            name: "escape",
+            label: "Escape",
+            description: "Flashes each time an orbit escapes.",
+            kind: DisplayKind::Trigger,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "count",
+            label: "Count",
+            description: "The Count output: how many steps the last orbit took to escape, as a share of Limit, \
+                          or 1 when it stayed inside.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 1.0,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 2 },
+            },
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
 };
+
+/// The Set choice that adds Julia X and Y: the last.
+const OWN_C: u32 = 5;
+
+/// The fixed numbers of the named Julia sets, in Set's order after
+/// Mandelbrot, as (real, imaginary). Each is a classic point of the
+/// Mandelbrot set's plane: the Rabbit in the period-3 bulb, the Dendrite at
+/// `i`, San Marco at `-3/4`, where two bulbs meet, and a Siegel disk on the
+/// main cardioid's edge.
+const NAMED: [(f64, f64); 4] = [(-0.123, 0.745), (0.0, 1.0), (-0.75, 0.0), (-0.391, -0.587)];
+
+/// The Count readout: "0.42", or "1.00, inside" when the last orbit
+/// reached Limit without escaping.
+fn count_text(read: &PanelRead<'_>) -> String {
+    let count = read.displays[EscapeTimeFractal::COUNT_DISPLAY];
+    if !count.is_finite() {
+        "--".to_string()
+    } else if count >= 1.0 {
+        "1.00, inside".to_string()
+    } else {
+        format!("{count:.2}")
+    }
+}
 
 /// State for `loom.pattern.escape-time`.
 #[derive(Clone)]
@@ -204,6 +246,8 @@ struct EscapeTimeFractal {
     sample_rate: f32,
     /// Whether an orbit escaped since the light last read it.
     escaped: TriggerFlag,
+    /// The last frame's Count, for the readout.
+    count: f32,
 }
 
 impl EscapeTimeFractal {
@@ -215,6 +259,8 @@ impl EscapeTimeFractal {
     const JULIA_Y: usize = param_index!(ESCAPE_TIME, "julia_y");
     const LIMIT: usize = param_index!(ESCAPE_TIME, "limit");
     const RATE: usize = param_index!(ESCAPE_TIME, "rate");
+    /// The Count readout's display value.
+    const COUNT_DISPLAY: usize = 1;
 
     /// An orbit not yet started, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -223,6 +269,7 @@ impl EscapeTimeFractal {
             params: core::array::from_fn(|i| ESCAPE_TIME.params[i].default),
             sample_rate: config.sample_rate,
             escaped: TriggerFlag::default(),
+            count: 0.0,
         }
     }
 }
@@ -255,10 +302,13 @@ impl Module for EscapeTimeFractal {
         for i in 0..x.len() {
             let at = |k: usize| readers[k].at_or(i, self.params[k]);
             let value = |k: usize| guarded(at(k), spec(k).min, spec(k).max, spec(k).default);
-            let set = if at(Self::SET) >= 0.5 {
-                Set::Julia(value(Self::JULIA_X), value(Self::JULIA_Y))
-            } else {
-                Set::Mandelbrot
+            let set = match value(Self::SET).round() as u32 {
+                0 => Set::Mandelbrot,
+                OWN_C => Set::Julia(value(Self::JULIA_X), value(Self::JULIA_Y)),
+                named => {
+                    let (x, y) = NAMED[(named as usize - 1).min(NAMED.len() - 1)];
+                    Set::Julia(x, y)
+                }
             };
             let span = 2.0 / value(Self::ZOOM);
             let point = (
@@ -269,6 +319,7 @@ impl Module for EscapeTimeFractal {
             let tick = self.orbit.tick(value(Self::RATE) / rate, set, point, limit);
             self.escaped.record(tick.escaped);
             count[i] = tick.count as f32;
+            self.count = count[i];
             escape[i] = trigger(tick.escaped);
             orbit_x[i] = (tick.z.0 * 0.5).clamp(-1.0, 1.0) as f32;
             orbit_y[i] = (tick.z.1 * 0.5).clamp(-1.0, 1.0) as f32;
@@ -277,6 +328,7 @@ impl Module for EscapeTimeFractal {
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.escaped.take();
+        values[Self::COUNT_DISPLAY] = self.count;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -290,6 +342,7 @@ impl Module for EscapeTimeFractal {
     fn reset(&mut self) {
         self.orbit.reset();
         self.escaped.clear();
+        self.count = 0.0;
     }
 }
 

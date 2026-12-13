@@ -402,6 +402,8 @@ fn labels_are_in_sentence_case() {
         "Hz",
         "LFO",
         "MIDI",
+        // San Marco, a named Julia set (a place name).
+        "Marco",
         "Q",
         "RMS",
         "SVF",
