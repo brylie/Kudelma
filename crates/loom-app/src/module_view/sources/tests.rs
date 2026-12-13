@@ -188,9 +188,11 @@ fn every_input_gets_a_source_of_its_own() {
             let reader = descriptor.id == sample::READER.id;
             let hub = descriptor.id == clock::START_RESET.id;
             let bounce = descriptor.id == phys::BOUNCE.id;
+            let pendulum = descriptor.id == phys::PENDULUM.id;
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],
+                _ if pendulum => &["release"],
                 (_, true, ..) => &["reset", "velocity"],
                 (_, _, true, _) => &["trigger"],
                 (.., true) => &["drop"],
