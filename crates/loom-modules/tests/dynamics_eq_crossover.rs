@@ -618,12 +618,15 @@ fn auto_makeup_is_compress_only() {
 /// Switching `make_up` from Manual to Auto make-up while a tone plays glides
 /// over about 5 ms instead of stepping: no sample-to-sample change in the
 /// 20 ms after the switch is larger than the tone's own once it has settled.
+/// The switch lands on a crest of the tone, where a step would be largest.
 #[test]
 fn switching_to_auto_makeup_does_not_step() {
+    // The tone is at a crest where 0.05·frame is π/2 past a whole turn.
+    let switch = 24_033;
     let render = Harness::new(&DYNAMICS)
         .seconds(1.0)
         .input(input!(DYNAMICS, "in"), sine(0.5))
-        .param_at(0.5, param!(DYNAMICS, "make_up"), 1.0)
+        .param_at(switch as f64 / f64::from(RATE), param!(DYNAMICS, "make_up"), 1.0)
         .render();
     let out = render.output(output!(DYNAMICS, "out"));
     let largest_step = |from: usize, to: usize| {
@@ -631,7 +634,6 @@ fn switching_to_auto_makeup_does_not_step() {
             .windows(2)
             .fold(0.0f32, |top, pair| top.max((pair[1] - pair[0]).abs()))
     };
-    let switch = 24_000;
     let around = largest_step(switch - 10, switch + 960);
     let settled = largest_step(out.len() - 4_800, out.len());
     assert!(around <= 1.1 * settled, "{around} around the switch, {settled} settled");

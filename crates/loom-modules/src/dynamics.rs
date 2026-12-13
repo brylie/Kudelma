@@ -533,3 +533,6 @@ impl Module for Dynamics {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &DYNAMICS,
 ];
+
+#[cfg(test)]
+mod tests;

@@ -42,7 +42,7 @@ The EQ's bell is not bilinear. It is a matched bell (Vicanek's design): its pole
 
 It runs on the same state variable filter as the other sections. That filter can run any stable second-order filter, with another cutoff, damping, and mix of its outputs. The filter stays stable while a knob moves at audio rate as long as its cutoff gain and damping stay positive, and a matched bell always has them positive. The published proof of that is written for another arrangement of the filter's state than ours, so it is strong evidence, not a proof for our code, and a test that sweeps every knob at audio rate stays bounded.
 
-Two costs come with it. The design divides by a very small number for a low bell at a high rate, so its coefficients are worked out in double precision. And working them out takes about five times as long as a bilinear bell's, which matters only while a knob moves.
+Two costs come with it. The design divides by a very small number for a low bell at a high rate, so its coefficients are worked out in double precision. And working them out takes several times as long as a bilinear bell's, which matters only while a knob moves.
 
 The shelves and cuts are still bilinear. A shelf does not narrow, but its slope is squeezed near the top too, less than a bell's.
 
