@@ -308,6 +308,23 @@ impl Registry {
             {
                 return Err(invalid("an audio output needs one stereo input and no outputs"));
             }
+            ModuleRole::Link { end, .. } => {
+                let (inputs, outputs) = match end {
+                    crate::LinkEnd::Send => (1, 0),
+                    crate::LinkEnd::Receive => (0, 1),
+                };
+                if descriptor.inputs.len() != inputs || descriptor.outputs.len() != outputs {
+                    return Err(invalid(
+                        "a Send needs one input and no outputs, and a Receive no inputs and one output",
+                    ));
+                }
+                if !matches!(
+                    descriptor.data.first().map(|slot| slot.kind),
+                    Some(crate::DataKind::Text(_))
+                ) {
+                    return Err(invalid("a link's first data slot must be a text slot, its name"));
+                }
+            }
             _ => {}
         }
         // The compiler binds input defaults only for DSP modules. On a unit

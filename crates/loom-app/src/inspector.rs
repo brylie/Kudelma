@@ -872,19 +872,47 @@ impl App {
         let Some(text) = self.session.gestures.formula_draft(module, index).map(str::to_string) else {
             return;
         };
-        if loom_core::formula::compile(&text).is_err() {
+        let graph = self.session.controller.graph();
+        let Some(node) = graph.node(ModuleId(module)) else {
+            return;
+        };
+        let is_formula = matches!(
+            node.descriptor.data.get(index).map(|spec| spec.kind),
+            Some(loom_core::DataKind::Text(limits)) if limits.formula
+        );
+        if is_formula && loom_core::formula::compile(&text).is_err() {
             return;
         }
         self.session.gestures.clear_formula();
-        let node = self.session.controller.graph().node(ModuleId(module));
-        if node
-            .and_then(|node| node.data(index))
-            .and_then(loom_core::SlotData::text)
-            == Some(text.as_str())
-        {
+        // What the field showed before: the slot's text, or the declared
+        // default while the slot is at its default.
+        let declared = match node.descriptor.data.get(index).map(|spec| spec.default) {
+            Some(loom_core::DataDefault::Text(text)) => text,
+            _ => "",
+        };
+        let shown = node.data(index).and_then(loom_core::SlotData::text).unwrap_or(declared);
+        if shown == text {
             return;
         }
-        match self.set_module_data(ModuleId(module), index, loom_core::SlotData::Text(text.into())) {
+        // A Send's Receives take its new name with it, in the same undo
+        // step, so the links hold (routing.md, Send and receive, rule 9).
+        let followers = graph.receives_of(ModuleId(module));
+        let value = loom_core::SlotData::Text(text.into());
+        let sent = if followers.is_empty() || index != 0 {
+            self.set_module_data(ModuleId(module), index, value)
+        } else {
+            // Each with its stack copies, as `set_module_data` does.
+            let hierarchy = &self.session.hierarchy;
+            let changes = std::iter::once(ModuleId(module))
+                .chain(followers)
+                .flat_map(|id| std::iter::once(id).chain(hierarchy.copies_of(id).iter().map(|&(copy, _)| copy)))
+                .map(|id| (id, index, value.clone()))
+                .collect();
+            let mut sent = Ok(());
+            self.edit(|app| sent = app.session.controller.set_data_all(changes));
+            sent
+        };
+        match sent {
             // The tile's readout reads the formula, and no display value
             // changes with it, so the scene is built again now.
             Ok(()) => self.refresh(),
@@ -1779,9 +1807,6 @@ impl App {
                 let loom_core::DataKind::Text(limits) = spec.kind else {
                     return None;
                 };
-                if !limits.formula {
-                    return None;
-                }
                 let saved = node.data(index).and_then(loom_core::SlotData::text);
                 let draft = self.session.gestures.formula_draft(id, index);
                 // At its default the slot holds nothing, and shows the text
@@ -1791,7 +1816,11 @@ impl App {
                     _ => "",
                 };
                 let text = draft.or(saved).unwrap_or(declared).to_string();
-                let error = loom_core::formula::compile(&text).err().map(|error| error.to_string());
+                // Only a formula can have an error: a link's name is any text.
+                let error = limits
+                    .formula
+                    .then(|| loom_core::formula::compile(&text).err().map(|error| error.to_string()))
+                    .flatten();
                 Some(FormulaRow {
                     index,
                     name: spec.name,
@@ -2033,6 +2062,9 @@ mod tests;
 
 #[cfg(test)]
 mod formula_tests;
+
+#[cfg(test)]
+mod link_tests;
 
 /// Why parameter `index` of module `id` does nothing now, as the inspector
 /// and a sub-patch's surface say it: "Not used in AD" while the module's

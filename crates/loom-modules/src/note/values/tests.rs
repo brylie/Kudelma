@@ -116,6 +116,7 @@ fn the_words_name_the_notes() {
             params: &[],
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            link: None,
         })
     };
     let read = |displays: &[f32]| panel(displays, spoken_line);
@@ -170,6 +171,7 @@ fn a_non_finite_display_reads_as_nothing() {
         params: &[],
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        link: None,
     });
     assert_eq!(line, "Note values. No notes.");
 }

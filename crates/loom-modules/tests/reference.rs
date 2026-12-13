@@ -482,6 +482,11 @@ fn every_dsp_module_has_a_reference_test() {
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
         &note::NOTE_VALUES,
+        // Joined as cables before the graph compiles, so a link is heard
+        // only in a patch: `examples/patches/named-links.ron`, checked by
+        // `patches::every_example_patch_matches_its_reference`.
+        &route::SEND,
+        &route::RECEIVE,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {

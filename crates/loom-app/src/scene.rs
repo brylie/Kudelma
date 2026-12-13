@@ -364,6 +364,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         HoverText::new(p.label, p.description, p.name).titled(p.label),
                     )
                 })
+            } else if let Some(slot) = d.data.iter().find(|s| s.name == w.bind()) {
+                // A readout of a data slot, such as a Send's name, takes the
+                // slot's label and description (panel-widgets.md, Readout).
+                (slot.label, HoverText::new(slot.label, slot.description, slot.name))
             } else {
                 let display = d.displays.iter().find(|v| v.name == w.bind());
                 display.map_or((w.bind(), HoverText::default()), |v| {
@@ -1636,6 +1640,7 @@ pub(crate) fn panel_text(
         tempo: tempo.bpm,
         quarters_per_bar: tempo.quarters_per_bar,
         inputs_cabled,
+        link: graph.link_state(module),
     })
 }
 

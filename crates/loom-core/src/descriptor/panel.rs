@@ -649,6 +649,10 @@ pub struct PanelRead<'a> {
     /// The module's data, one value per data slot in the descriptor's order,
     /// such as the Expression's formula. Empty where the reader has none.
     pub data: &'a [crate::SlotData],
+    /// What a Send or a Receive is joined to (ADR-0083), which only the
+    /// graph knows. `None` for another module, or where the reader has no
+    /// graph.
+    pub link: Option<crate::LinkState>,
 }
 
 impl PanelRead<'_> {
@@ -1078,6 +1082,13 @@ impl ModuleDescriptor {
         spec.takes_modulation() && (bound.peek().is_none() || bound.any(|w| control_takes_modulation(&w.kind, spec)))
     }
 
+    /// Whether `widget` is a readout with its own text bound to a data slot,
+    /// such as a link's name (panel-widgets.md, Readout). Its text is formed
+    /// again at each refresh, so it needs no display value to follow.
+    pub fn reads_data(&self, widget: &Widget) -> bool {
+        matches!(widget.kind, WidgetKind::Readout { text: Some(_), .. }) && self.data_index(widget.bind).is_some()
+    }
+
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
         let choices = self
@@ -1458,11 +1469,12 @@ impl ModuleDescriptor {
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
             } else if let WidgetKind::Readout { width, text } = widget.kind {
-                let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
-                    return Err(name("a readout needs a display value"));
-                };
+                let display = self.displays.iter().find(|display| display.name == widget.bind);
+                if display.is_none() && !self.reads_data(widget) {
+                    return Err(name("a readout needs a display value, or its own text and a data slot"));
+                }
                 // Reading a trigger takes it, so only the watcher may.
-                if display.kind == DisplayKind::Trigger {
+                if display.is_some_and(|display| display.kind == DisplayKind::Trigger) {
                     return Err(name("a readout cannot show a trigger, because reading one takes it"));
                 }
                 // Text a module forms itself may join several values, so it

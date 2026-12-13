@@ -277,6 +277,7 @@ fn the_spoken_line_says_what_it_is_doing() {
             params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            link: None,
         })
     };
     let line = read(&params, 1.0);

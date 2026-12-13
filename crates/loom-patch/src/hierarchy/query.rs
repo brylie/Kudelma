@@ -63,6 +63,22 @@ impl Hierarchy {
         })
     }
 
+    /// Gives each Send and Receive of the graph the level it is on, so a
+    /// named link joins on one level only (ADR-0083). The app calls it
+    /// before each commit: a module added, pasted, or moved into a level
+    /// takes its level here.
+    pub fn set_link_scopes(&self, controller: &mut loom_core::Controller) {
+        let links: Vec<ModuleId> = controller
+            .graph()
+            .nodes()
+            .filter(|(_, node)| node.descriptor.role.link().is_some())
+            .map(|(id, _)| id)
+            .collect();
+        for id in links {
+            controller.set_scope(id, &self.level_of(id).0);
+        }
+    }
+
     /// The level a tile is shown on.
     pub fn level_of(&self, id: ModuleId) -> ModulePath {
         self.path_of(id).parent().unwrap_or_else(ModulePath::root)

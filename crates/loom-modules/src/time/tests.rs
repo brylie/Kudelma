@@ -602,6 +602,7 @@ fn a_lines_time_now_reads_in_the_one_format() {
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         };
         assert_eq!(text(&read), "200 ms", "{}", d.id);
     }

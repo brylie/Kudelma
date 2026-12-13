@@ -74,6 +74,7 @@ fn read_with<'a>(data: &'a [SlotData], displays: &'a [f32]) -> PanelRead<'a> {
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        link: None,
     }
 }
 
