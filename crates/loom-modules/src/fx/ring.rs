@@ -235,6 +235,8 @@ impl Module for Ring {
         if !self.started {
             self.source.reset(target);
             self.started = true;
+            // The first source is no change, so it gets no offset.
+            self.target = target;
         }
         let (mix_p, frequency_p) = (io.param(Self::MIX), io.param(Self::FREQUENCY));
         // `split` binds by position: `in`, then `modulator`, then `out`.

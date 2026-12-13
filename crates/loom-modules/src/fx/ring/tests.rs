@@ -253,12 +253,15 @@ fn a_narrowing_bundle_fades_from_the_last_cable_value() {
 
 /// A module whose first call has a cable in `modulator`, as a patch that loads
 /// with one does, plays the cable from its first frame with no fade, after
-/// `new` and after `reset` (shapers.md, rule 28).
+/// `new` and after `reset` (shapers.md, rule 28). Both signals start away
+/// from 0, so a fade or an offset on the first frame would show.
 #[test]
 fn a_cable_at_the_first_call_starts_with_no_fade() {
     let frames = 960;
-    let input = sine_wave(300.0, 0.5, frames);
-    let modulator = sine_wave(1_000.0, 0.8, frames);
+    let input = vec![0.5; frames];
+    let modulator: Vec<f32> = (0..frames)
+        .map(|n| (0.8 * (TAU * 1_000.0 * n as f64 / f64::from(RATE)).cos()) as f32)
+        .collect();
     let expected: Vec<f32> = input.iter().zip(&modulator).map(|(i, m)| i * m).collect();
     let mut module = ring(&[]);
     assert_eq!(process(&mut module, &input, &modulator, 64, &[true]), expected);
