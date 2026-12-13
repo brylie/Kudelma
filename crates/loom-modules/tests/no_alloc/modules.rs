@@ -17,13 +17,13 @@ use super::*;
 #[test]
 fn every_module_never_allocates() {
     let trace = std::env::var_os("LOOM_TRACE_NO_ALLOC").is_some();
-    // The Buffer Reader is added by its ID while it is a test module, with
-    // the shared test audio in its slot (buffer-reader.md, rule 22).
-    let reader = &loom_modules::sample::READER;
+    // The modules that wait in the test modules are added by their IDs, the
+    // reader with the shared test audio in its slot (buffer-reader.md,
+    // rule 22).
     let modules = loom_modules::ALL
         .iter()
         .copied()
-        .chain(std::iter::once(reader))
+        .chain(WAITING)
         .filter(|descriptor| descriptor.role.factory().is_some());
     for descriptor in modules {
         // Not `eprintln!`: the test harness captures that, and an abort

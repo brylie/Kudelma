@@ -3,14 +3,14 @@
 How a player cuts a recording into slices and plays one slice at a time.
 
 - **Kind:** living specification.
-- **Status:** Slice Map: Agreed with the navigator on Brylie's answers of 2026-12-13. Not built.
+- **Status:** Slice Map: Agreed with the navigator on Brylie's answers of 2026-12-13, and built as a test module (rule 8). Its help page waits with the reader's for the rights of each audio file.
 - **Decisions behind it:** [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) (a reader owns its audio), [ADR-0081](../adr/0081-a-module-does-its-job-once.md) (one job per module), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables).
 - **Use case and requirements:** FR-LIB-15 (a sampler). Catalogue entry MT-SAMPLE-04, [Slice map](../product/module-catalogue/samples-buffers-and-loops.md).
 - **Builds on:** [Buffer Reader](buffer-reader.md) (its Start and End markers, rules 4 to 6, and its fades, rule 12), [Modulation](modulation.md) (assignments run per sample, rule 6, and in graph order, rule 8).
 - **Background:** [Playing recorded audio](../learn/playing-recorded-audio.md).
 - **Prior art:** samplers split a recording into equal slices and play one slice per key or per step. We take that idea, not any product's design, names, or panel.
 - **Issues:** [#1001](https://github.com/brylie/LoomDSP/issues/1001) (Slice Map).
-- **Code:** none yet.
+- **Code:** `SLICES` in [`crates/loom-modules/src/sample/slices.rs`](../../crates/loom-modules/src/sample/slices.rs), registered with the test modules. Its tests are in `src/sample/slices/tests.rs` and `crates/loom-modules/tests/slice_map.rs`; the shared walks reach it through `WAITING` in `tests/common/mod.rs`.
 
 ## Goal
 
@@ -30,7 +30,7 @@ How a player cuts a recording into slices and plays one slice at a time.
 |---|---|---|---|---|
 | `count` | Slices | whole number, 1 to 64 | 8 | How many equal slices the recording has. |
 
-**Panel.** A number for `count`, and a readout of the slice that plays now, "3 of 8". **Display value:** `slice`, the slice number counted from 1.
+**Panel.** 11 by 2 grid units: a number for `count`, and a readout of the slice chosen now, "3 of 8". **Display value:** `slice`, the slice number counted from 1. **Channels:** `slice` is per channel, so each voice of a polyphonic cable chooses its own slice.
 
 ### Rules
 
@@ -45,15 +45,16 @@ How a player cuts a recording into slices and plays one slice at a time.
 
 ### Using it with a Buffer Reader
 
-Assign the Slice Map's `start` to the reader's Start and its `end` to the reader's End, each at depth 100 %, with both knobs at 0. A trigger into the reader's `trigger` starts the slice from its start. A slice change and a trigger on the same sample work together: the assignment runs before the reader (modulation rule 8), so the trigger restarts the read inside the new slice.
+Assign the Slice Map's `start` to the reader's Start and its `end` to the reader's End, each at depth 100 %, with both knobs at 0. A trigger into the reader's `trigger` starts the slice from its start. A slice change and a trigger on the same sample work together: the assignment runs before the reader (modulation rule 8), so the trigger restarts the read inside the new slice. A slice change while a slice plays fades as any marker jump does.
 
 ## Acceptance criteria
 
-- [ ] For `slice` values across 0 to 1 and each `count` from 1 to 64, `start` and `end` are $k / n$ and $(k + 1) / n$, with $k$ as rule 1 says, at block sizes 1, 77, and 512, checked by the module test harness against a reference render.
-- [ ] A `slice` of exactly 1 gives the last slice, one below 0 gives the first, and NaN or infinity holds the slice before it (rule 3).
-- [ ] With a Buffer Reader from the test modules, a recording that is a ramp, and the assignments of "Using it with a Buffer Reader", a trigger plays exactly the samples of slice $k$.
-- [ ] Never allocates in `process`.
-- [ ] The module has a help page, a module sheet, and its catalogue status.
+- [x] For `slice` values across 0 to 1 and each `count` from 1 to 64, `start` and `end` are $k / n$ and $(k + 1) / n$, with $k$ as rule 1 says, at block sizes 1, 77, and 512, checked by the module test harness against a reference render.
+- [x] A `slice` of exactly 1 gives the last slice, one below 0 gives the first, and NaN or infinity holds the slice before it (rule 3).
+- [x] With a Buffer Reader from the test modules, a recording that is a ramp, and the assignments of "Using it with a Buffer Reader", a trigger plays exactly the samples of slice $k$.
+- [x] Never allocates in `process`.
+- [x] The module has a module sheet and its catalogue status.
+- [ ] The module has a help page from `loom modules --markdown`. Waits for the rights of each audio file, with the reader's.
 
 ## Out of scope
 

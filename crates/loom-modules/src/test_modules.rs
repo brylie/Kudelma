@@ -5,7 +5,8 @@
 //! own descriptor. Their IDs start with `test.`, so they never clash with a
 //! real module, except the Buffer Reader, `loom.sample.reader`, which waits
 //! here until each audio file can state its rights (buffer-reader.md,
-//! rule 18). Add them to a registry with [`register`]. They build only
+//! rule 18), and the Slice Map, `loom.sample.slices`, which waits beside it
+//! (sampling.md, rule 8). Add them to a registry with [`register`]. They build only
 //! with the `test-modules` feature, so a plugin build does not carry them.
 //!
 //! - [`PANEL`] (`test.panel`) has every widget kind on its panel, every
@@ -52,6 +53,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &FOLLOW,
     &MODULATOR,
     &crate::sample::READER,
+    &crate::sample::SLICES,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.

@@ -156,19 +156,26 @@ pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
         .filter(|descriptor| descriptor.role.factory().is_some())
 }
 
-/// The modules the shared walks of buffer-reader.md, rule 22 reach: the DSP
-/// modules in [`ALL`], and the Buffer Reader by its ID while it is a test
-/// module (rule 18). Feed each with [`fed`].
+/// The modules that wait in the test modules until each audio file can
+/// state its rights: the Buffer Reader (buffer-reader.md, rule 18) and the
+/// Slice Map beside it (sampling.md, rule 8). The shared walks add them by
+/// their IDs, so the walks still reach them (buffer-reader.md, rule 22).
+pub const WAITING: [&ModuleDescriptor; 2] = [&loom_modules::sample::READER, &loom_modules::sample::SLICES];
+
+/// The modules the shared walks reach: the DSP modules in [`ALL`], and the
+/// [`WAITING`] ones. Feed each with [`fed`].
 pub fn walked_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
-    dsp_modules().chain(std::iter::once(&loom_modules::sample::READER))
+    dsp_modules().chain(WAITING)
 }
 
-/// The built-in registry with the Buffer Reader added, for the walks that
-/// build an engine (rule 22).
+/// The built-in registry with the [`WAITING`] modules added, for the walks
+/// that build an engine (buffer-reader.md, rule 22).
 pub fn registry_with_reader() -> std::sync::Arc<loom_core::Registry> {
     let mut registry = loom_core::Registry::new();
     loom_modules::register_all(&mut registry).unwrap();
-    registry.register(&loom_modules::sample::READER).unwrap();
+    for descriptor in WAITING {
+        registry.register(descriptor).unwrap();
+    }
     std::sync::Arc::new(registry)
 }
 
