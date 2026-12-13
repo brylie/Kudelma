@@ -63,7 +63,7 @@ pub enum SlotData {
     /// Text the player typed, such as a formula. The engine never reads it.
     Text(Arc<str>),
     /// A compiled formula, as the engine reads it. Never in the graph:
-    /// [`SlotData::for_engine`] makes it from a formula slot's text.
+    /// [`SlotData::formula_program`] makes it from a formula slot's text.
     Program(Arc<formula::Program>),
 }
 
