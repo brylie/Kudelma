@@ -1492,6 +1492,13 @@ impl App {
                     .filter_map(|(item, exposed)| {
                         let index = item.0;
                         let target = crate::surface::item_target(graph, hierarchy, ModuleId(id), item)?;
+                        // A transient parameter, such as a momentary
+                        // button's hold, has no row here either: it is
+                        // played on its panel widget only
+                        // (transient-params.md).
+                        if target.spec.is_transient() {
+                            return None;
+                        }
                         let member = loom_patch::Hierarchy::is_member_entry(exposed);
                         let mut exposure = self.exposure_row(id, index, &exposed.name);
                         let outer = exposure.as_mut().filter(|_| !member);

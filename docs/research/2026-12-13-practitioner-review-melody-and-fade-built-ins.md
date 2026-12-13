@@ -27,7 +27,7 @@ The first voice is now one tile and three cables, in key, in a range set in semi
 | Q11 | The whole piece fades out from one control; an hour with no silence or stuck state | **Yes**, with the stuck check as a test, not a measure | Fade's button fades everything after it. One hour of `changing-melody.ron`: peak 0.5 (−6.02 dBFS), DC 0.000000, nothing over the ceiling, longest quiet 0.046 s (the gaps between notes). The command-line tool still cannot measure a stuck set of pitches (the pilot's finding); `changing_melody_repeats_then_drifts` shows the loop changes at Change 50%. |
 | Q14 | Some choices change per note and others per run, from one seed, saved in the patch | **Yes, but** the seed is per built-in, not per patch | Each melody's Seed is on its panel and saved in the patch. Notes change on every clock; a new seed gives a new line (`scale_melody_plays_semitones_in_its_range` checks seeds 1 and 2 differ). A patch-level seed is still missing (the pilot's finding). |
 | Q15 | A voice rests for long stretches | **Not answered here** | A chance gate into Fade's `cue` would rest a voice with a fade, not a cut, but this review built no such patch. |
-| Q17 | A shared patch plays when it opens | **Yes** | Fade's button starts on, so `fade.ron` fades in when opened, with no trigger (`the_fade_fades_in_when_the_patch_opens`). A 20 s render of `fade.ron` peaks at 0.5 (−6.02 dBFS) at 4.05 s, the end of the fade in, and is quiet only for its first 0.402 s. The melody clocks follow the transport, which runs on load. |
+| Q17 | A shared patch plays when it opens | **Yes** | Fade starts faded in, so `fade.ron` fades in when opened, with no trigger (`the_fade_fades_in_when_the_patch_opens`). A 20 s render of `fade.ron` peaks at 0.5 (−6.02 dBFS) at 4.05 s, the end of the fade in, and is quiet only for its first 0.402 s. The melody clocks follow the transport, which runs on load. |
 
 ## Stuck log
 
@@ -35,7 +35,7 @@ Sorted into the card's five kinds.
 
 | Kind | What | Fixed here? |
 |---|---|---|
-| A default that fights the idiom | A Fade that starts silent looks broken in a shared patch. | **Yes.** The Fade button now starts on, so the patch fades in on load. |
+| A default that fights the idiom | A Fade that starts silent looks broken in a shared patch. | **Yes.** Fade now starts faded in, so the patch fades in on load. |
 | A default that fights the idiom | The first melody range was a value from −0.5 to 0.5, which a player cannot read as notes. | **Yes.** Lowest and Span are now in semitones (Pitch Constants inside). |
 | A default that fights the idiom | Lowest reads "0.000 st", not "C4". A player thinks of the lowest note by name. | No. A note-name display for a pitch knob is a general widget question, not one built-in's. |
 | A missing module | Ambient fades often last 30 s or more; Fade stops at 10 s, the Envelope's longest time. Slew also stops at 10 s. | No. Longer times change the Envelope's range, which is its own change. |
