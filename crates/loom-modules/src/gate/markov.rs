@@ -170,7 +170,6 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Off", "On"])
         .transient(),
         ParamSpec {
             name: "length",

@@ -36,7 +36,7 @@ Learns which note follows which from a line you play, then plays a line that kee
 | **Source** (`source`) | Phase or Clock | Phase | Phase: the steps come from the phase. Clock: each clock plays one step, while the phase input has no cable. |
 | **Steps** (`steps`) | 1 to 32, whole numbers | 8 | How many steps one phase cycle plays: 8 in a bar plays eighth notes in 4/4. |
 | **Learn** (`learn`) | Off or On | Off | On: each note played on Pitch and Played adds one move from the note before. Turning it on starts a new take, so no move joins two takes. |
-| **Clear** (`clear`) | Off or On, not saved | Off | Forgets every note and move it learned, once per press. Never saved. |
+| **Clear** (`clear`) | 0 to 1, whole numbers, not saved | 0 | Forgets every note and move it learned, once per press. Never saved. |
 | **Length** (`length`) | 0.01 to 1 (shown as 1% to 100%) | 50% | How much of each step the gate is high, read as the step starts. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the line it plays from what it learned. The same seed and the same moves give the same line. |
 
