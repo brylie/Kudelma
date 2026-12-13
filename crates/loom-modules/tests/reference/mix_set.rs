@@ -77,3 +77,54 @@ fn split() {
         )
         .check(reference!("split"));
 }
+
+/// Reference render for `loom.mix.pan`: a mono tone swept by a slow ramp on
+/// the `pan` jack from the knob's place half left.
+#[test]
+fn pan() {
+    Harness::new(&mix::PAN)
+        .seconds(0.02)
+        .input(
+            input!(mix::PAN, "in"),
+            Signal::from_fn(|frame| (frame as f32 * 0.03).sin()),
+        )
+        .input(input!(mix::PAN, "pan"), Signal::from_fn(|frame| frame as f32 / 480.0))
+        .param(param!(mix::PAN, "pan"), -0.5)
+        .check(reference!("pan"));
+}
+
+/// Reference render for `loom.mix.mid-side-split` and `loom.mix.mid-side-join`:
+/// a stereo pair split into mid and side, and two tones joined into a stereo
+/// cable.
+#[test]
+fn mid_side() {
+    Harness::new(&mix::MID_SIDE_SPLIT)
+        .seconds(0.02)
+        .stereo_input(
+            input!(mix::MID_SIDE_SPLIT, "in"),
+            [Signal::phase(100.0), Signal::phase(150.0)],
+        )
+        .check(reference!("mid_side_split"));
+    Harness::new(&mix::MID_SIDE_JOIN)
+        .seconds(0.02)
+        .input(
+            input!(mix::MID_SIDE_JOIN, "mid"),
+            Signal::from_fn(|frame| (frame as f32 * 0.03).sin() * 0.5),
+        )
+        .input(
+            input!(mix::MID_SIDE_JOIN, "side"),
+            Signal::from_fn(|frame| (frame as f32 * 0.07).sin() * 0.25),
+        )
+        .check(reference!("mid_side_join"));
+}
+
+/// Reference render for `loom.mix.width`: a stereo pair of two phases made
+/// half again as wide.
+#[test]
+fn width() {
+    Harness::new(&mix::WIDTH)
+        .seconds(0.02)
+        .stereo_input(input!(mix::WIDTH, "in"), [Signal::phase(100.0), Signal::phase(150.0)])
+        .param(param!(mix::WIDTH, "width"), 1.5)
+        .check(reference!("width"));
+}

@@ -14,6 +14,12 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     ),
 ];
 
+/// The env set's part of [`super::FINITE_ONLY`].
+pub(super) const FINITE_ONLY: &[(loom_core::InputKey, &str)] = &[(
+    input!(env::SLOPE, "in"),
+    "A step that overflows is a real slope, held at the largest finite value (ADR-0037). It decays through Smoothing, which takes about 85 time constants from f32::MAX, longer than the recovery window. `env::slope_tests::an_overflowing_slope_comes_back` checks that it does.",
+)];
+
 /// The env set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {

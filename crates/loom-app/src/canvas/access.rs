@@ -611,6 +611,11 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         text.push_str(", ");
         text.push_str(beyond);
     }
+    // A control its inner mode does not use says so after its value, and
+    // still takes edits (panels.md, Designed panels).
+    if let Some(why) = &widget.unused {
+        description = Some(description.map_or_else(|| why.clone(), |text| format!("{text}. {why}")));
+    }
     let role = control_role(&detail.kind);
     let access = match &detail.kind {
         // A face is a group named by its module, its kind, and its mode,

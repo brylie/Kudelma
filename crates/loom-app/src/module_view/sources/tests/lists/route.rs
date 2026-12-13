@@ -1,0 +1,12 @@
+//! The route set's entries in the lists of `sources/tests.rs`.
+
+use loom_core::{OutputKey, output};
+use loom_modules::route;
+
+/// The route set's part of [`super::QUIET`].
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
+    (output!(route::DISTRIBUTOR, "out5"), "it picks between four outputs"),
+    (output!(route::DISTRIBUTOR, "out6"), "it picks between four outputs"),
+    (output!(route::DISTRIBUTOR, "out7"), "it picks between four outputs"),
+    (output!(route::DISTRIBUTOR, "out8"), "it picks between four outputs"),
+];

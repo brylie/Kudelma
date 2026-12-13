@@ -1249,6 +1249,20 @@ fn an_exposed_rows_field_stays_on_its_label_line() {
     );
 }
 
+/// A sub-patch that exposes a momentary button has no inspector row for
+/// it, as a module has none for its hold: Fade's times have rows and its
+/// Fade button does not (transient-params.md).
+#[test]
+fn an_exposed_momentary_button_has_no_row() {
+    let patch = include_str!("../../../../../examples/patches/fade.ron");
+    let mut ui = Ui::with_app(crate::tests::app_with_text(patch));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
+    let _ = ui.redraw();
+    let shown = |name: &str| ui.runtime().bounds(&ids::row(3, ids::Kind::Exposed, name)).is_some();
+    assert!(shown("fade in"), "a time has its row");
+    assert!(!shown("fade"), "the button has none");
+}
+
 /// The port list's lines are about 18 px apart, and the Outputs group
 /// sits 8 px further down than its lines' spacing, so the two groups read
 /// apart (#901).

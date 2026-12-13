@@ -243,6 +243,7 @@ fn a_surface_wraps_at_twelve_units() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     };
@@ -904,6 +905,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: kind.takes_modulation(),
         };
@@ -932,6 +934,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: false,
         };

@@ -8,7 +8,7 @@ Modules that make melodies and rhythms from a rule and a seed, so a living patch
 - **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
 - **Background:** [Cellular automata](../learn/cellular-automata.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
-- **Code:** `loom_dsp::automaton`; `loom.seq.automaton` in `loom-modules/src/gate/automaton.rs`, with the gate length in `gate/hit_length.rs`.
+- **Code:** `loom_dsp::automaton`; `loom.seq.automaton` in `loom-modules/src/gate/automaton.rs`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/loom-app/library/`, listed in `crates/loom-app/src/builtin.rs`, with their behaviour tests in `crates/loom-modules/tests/melody_builtins.rs`.
 
 ## Goal
 
@@ -74,6 +74,66 @@ Acceptance criteria:
 - [x] Random start with the same seed gives the same rows on every load, and each voice and side draws its own row (test).
 - [x] A state copy keeps the row and the step (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+
+## Scale melody and Changing melody (MT-SEQ-04)
+
+**Status:** Implemented. Agreed with Brylie on 2026-12-13: the Generator ships as built-in sub-patches, not a new module, when each has a clear panel. Its jobs are chains of modules that exist already (ADR-0081, rule 6). Rewriting systems are their own entry, MT-SEQ-11.
+
+Two built-in abstractions ([built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)): each is a patch of existing modules with its own designed panel, listed first in the module browser and inserted as a copy. A player can open one to learn how it is made, or change it.
+
+Both have the same outer ports and the same first steps:
+
+- **Ports:** input `reset`; outputs `pitch` (0.1 per octave), `gate`, and `trigger`.
+- **A Clock inside, locked to the transport,** sets the note length (`note`, default 1/8). Its trigger makes each new note; its gate and trigger go out with it, so a sound plays with three cables: pitch, a trigger or gate into an envelope, and out.
+- **The range is in semitones:** `lowest` (Lowest, −36 to 36 st from middle C, default 0) and `span` (Span, 1 to 48 st, default 24). A value from 0 to 1 is multiplied by the span and raised by the lowest note, two Pitch Constants, and then Pitch Quantise snaps it to the patch scale. *Why semitones:* a player thinks of a range as "two octaves up from middle C", not as a number on a cable.
+- **The patch scale decides the notes** (Pitch Quantise in Continuous mode, Patch scale), so a change of scale changes the melody at once.
+- **`reset`** restarts the random choices from the seed, so a phrase clock in `reset` repeats the line.
+- **The panel** shows Note with a Step light that flashes on each note, then the controls below.
+
+### Scale melody
+
+A new random note on each clock.
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Clock | `loom.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
+| Notes | `loom.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
+| Span | `loom.pitch.constant` | 24 st | into Spread `b` |
+| Spread | `loom.math.multiply` | | into Raise `a` |
+| Lowest | `loom.pitch.constant` | 0 st | into Raise `b` |
+| Raise | `loom.math.add` | | into Pitch Quantiser `in` |
+| Pitch Quantiser | `loom.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
+
+- **Surface, in order:** `note`, `lowest`, `span`, `mode` (Move: Jump or Walk), `walk size` (Walk: the largest move, as a share of the span), `seed`.
+- **Jump** picks any note in the range each time. **Walk** moves at most Walk from the last note, which gives a line that wanders, as a random walk does.
+
+### Changing melody
+
+A loop of notes that slowly changes as it goes round.
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Clock | `loom.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
+| Loop | `loom.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
+| Span, Spread, Lowest, Raise, Pitch Quantiser | as in Scale melody | | |
+
+- **Surface, in order:** `note`, `length` (1 to 16 notes), `change` (the chance that the note coming round is replaced), `lowest`, `span`, `seed`.
+- **At Change 0% the loop repeats** every Length notes for ever; above 0 it drifts away from itself, one note at a time.
+
+### Acceptance criteria
+
+- [x] Both read, flatten, credit LoomDSP contributors under CC0-1.0, hold no link, and equal their example patches (`builtin/tests.rs`: `every_builtin_reads_flattens_and_has_no_links`).
+- [x] Inside and on the canvas, no tile overlaps another, and no caption on the panel is cut (`builtins_have_no_overlap_and_no_cut_caption`).
+- [x] Scale melody plays a whole semitone within its range on each eighth, the same at buffer sizes 77 and 512, and another line from another seed (`melody_builtins.rs`: `scale_melody_plays_semitones_in_its_range`).
+- [x] Lowest and Span set the range, and a walk moves at most Walk of the span (`scale_melody_follows_lowest_and_span_and_walks`).
+- [x] Changing melody at Change 0% repeats every Length notes, and drifts above 0 (`changing_melody_repeats_then_drifts`), within Lowest and Span (`changing_melody_follows_lowest_and_span`).
+- [x] A trigger in `reset` each bar makes both play the same eight notes every bar, even with Change at 50% (`reset_repeats_the_line`).
+
+## Fugue (MT-SEQ-08)
+
+**Status:** Waiting for the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)), in M4. Agreed with Brylie on 2026-12-13 as a built-in sub-patch, not a module.
+
+The goal, in Brylie's words: "like a piano roll with multiple playheads bouncing back and forth", each moved by phase. It is several Note cycles read from one phase, each through Phase reverse, ratio, and shift, with Pitch math for transposition. Its panel matters more than how few modules it takes: the player sees the stored phrase once, as a piano roll, with every playhead moving over it. That view is specified with the Note cycle's editor.
 
 ## Out of scope
 

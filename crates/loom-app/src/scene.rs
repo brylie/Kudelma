@@ -386,6 +386,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: (w.width.is_some() || w.beside_knobs).then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
             }
@@ -2365,6 +2366,7 @@ pub fn build_with_clock(
                                     hidden: false,
                                     exposed: false,
                                     inert: false,
+                                    unused: None,
                                     given_size: None,
                                 })
                                 .collect(),

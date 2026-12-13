@@ -85,6 +85,7 @@ fn hiding_a_whole_row_shortens_the_panel() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     };
@@ -113,6 +114,7 @@ fn a_row_closes_up_keeping_its_spacing() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     };
@@ -151,6 +153,7 @@ fn a_number_beside_knobs_closes_up_with_them() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     };
@@ -189,6 +192,7 @@ fn a_shared_place_keeps_the_rows_spacing() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     };

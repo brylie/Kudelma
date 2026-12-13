@@ -13,8 +13,10 @@ mod level;
 mod logic;
 mod math;
 mod midi;
+mod mix;
 mod note;
 mod phase;
+mod route;
 mod structure;
 mod test_modules;
 mod transport;
@@ -32,8 +34,10 @@ const QUIET_PARTS: &[&[(OutputKey, &str)]] = &[
     logic::QUIET,
     math::QUIET,
     midi::QUIET,
+    mix::QUIET,
     note::QUIET,
     phase::QUIET,
+    route::QUIET,
     structure::QUIET,
     test_modules::QUIET,
     voice::QUIET,

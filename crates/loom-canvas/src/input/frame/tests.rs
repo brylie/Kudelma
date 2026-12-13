@@ -30,6 +30,7 @@ fn scene() -> Scene {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    unused: None,
                     given_size: None,
                     takes_modulation: true,
                 }],
@@ -214,6 +215,7 @@ fn restyle_scene() -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     };
     let tile = |id: u32, x: f32, kind| ModuleView {

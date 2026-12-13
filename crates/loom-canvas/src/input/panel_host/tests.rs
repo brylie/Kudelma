@@ -28,6 +28,7 @@ fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
         hidden: false,
         exposed: true,
         inert: false,
+        unused: None,
         given_size: None,
     }
 }

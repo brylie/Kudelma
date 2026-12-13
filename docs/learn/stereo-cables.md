@@ -120,6 +120,16 @@ A stereo sound is different: it already has its place on each side. Panning it w
 
 One more thing follows from constant power. If the stereo mix is summed back to mono, a centred sound gives 0.707 + 0.707 = 1.41, 3 dB more than a sound panned hard to one side, which gives 1.
 
+## Mid and side
+
+A stereo pair can be written another way: as what the two sides share and how they differ. The **mid** is the mean, `(left + right) / 2`, and the **side** is half the difference, `(left − right) / 2`. Adding them gives the left side back, and taking the side from the mid gives the right.
+
+A sound in the centre is the same on both sides, so it is all mid and has no side. A sound on one side only is half mid and half side. Reverb and room sound, which differ on each side, live mostly in the side.
+
+This is what Width works on. It keeps the mid and scales the side: at 0 there is no side left, so both speakers play the mid and the sound is mono; at 100% nothing changes; above it the differences grow and the sound spreads out, while a centred voice stays where it is. A mono cable has no side at all, so Width cannot widen it: there is no difference to make bigger.
+
+LoomDSP takes the mean, not the sum divided by √2, so the mid is the same number a stereo cable [downmixes](#when-stereo-meets-a-mono-input) to. Mid/Side Split gives the two parts on mono cables, so a filter or a compressor can work on one of them, and Mid/Side Join puts them back together. The idea is old: A. D. Blumlein patented sum and difference stereo in 1931.
+
 ## How other systems do it
 
 - **Eurorack:** two cables and dual modules. Nothing is automatic, and nothing is hidden.

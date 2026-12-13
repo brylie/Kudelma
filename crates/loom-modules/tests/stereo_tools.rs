@@ -1,7 +1,19 @@
 //! End-to-end checks for the stereo channel tools (stereo spec, rule 21).
 
+use loom_core::OutputKey;
 use loom_core::{EngineConfig, ProbeKind, create_engine, input, output, param};
-use loom_modules::{filter, math, mix, osc};
+use loom_modules::{filter, io, math, mix, osc};
+
+/// A Constant's output.
+const CONSTANT_OUT: OutputKey = output!(math::CONSTANT, "out");
+/// A Join's stereo output.
+const JOIN_OUT: OutputKey = output!(mix::JOIN, "out");
+/// Mid/Side Split's mid output.
+const SPLIT_MID: OutputKey = output!(mix::MID_SIDE_SPLIT, "mid");
+/// Mid/Side Split's side output.
+const SPLIT_SIDE: OutputKey = output!(mix::MID_SIDE_SPLIT, "side");
+/// Audio Out's input.
+const AUDIO_IN: loom_core::InputKey = input!(io::AUDIO_OUT, "in");
 
 /// Join and Split preserve each mono input at every supported block size.
 #[test]
@@ -322,4 +334,271 @@ fn seeded_noise_turns_stereo_deterministically() {
     assert_ne!(first[0], first[1]);
     assert_eq!(first, render(77));
     assert_eq!(first, render(512));
+}
+
+/// An engine with the safety stage off and past its fade-in, so its output
+/// reads as exact values.
+fn quiet_engine() -> loom_core::EngineParts {
+    let config = EngineConfig {
+        output_safety: loom_core::OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    let mut silence = [0.0; 1024];
+    parts.engine.process(&mut silence.clone(), &mut silence);
+    parts
+}
+
+/// A constant source at `value`.
+fn constant(controller: &mut loom_core::Controller, value: f32) -> loom_core::ModuleId {
+    let id = controller.add_module(&math::CONSTANT).unwrap();
+    controller.set(id, param!(math::CONSTANT, "value"), value).unwrap();
+    id
+}
+
+/// A stereo cable of two constants.
+fn pair(controller: &mut loom_core::Controller, left: f32, right: f32) -> loom_core::ModuleId {
+    let (l, r) = (constant(controller, left), constant(controller, right));
+    let join = controller.add_module(&mix::JOIN).unwrap();
+    controller
+        .connect_ports(l, CONSTANT_OUT, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    controller
+        .connect_ports(r, CONSTANT_OUT, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    join
+}
+
+/// Commits, then the last frame of the output after the cable fades and the
+/// smoothing have settled, left and right.
+fn settle(parts: &mut loom_core::EngineParts) -> (f32, f32) {
+    parts.controller.commit().unwrap();
+    let (mut l, mut r) = (vec![0.0; 4_800], vec![0.0; 4_800]);
+    parts.engine.process(&mut l, &mut r);
+    (l[4_799], r[4_799])
+}
+
+/// A Pan at `knob`, fed by output `from` of `source`, into Audio Out.
+fn pan_into_out(
+    parts: &mut loom_core::EngineParts,
+    (source, from): (loom_core::ModuleId, OutputKey),
+    knob: f32,
+) -> loom_core::ModuleId {
+    let c = &mut parts.controller;
+    let pan = c.add_module(&mix::PAN).unwrap();
+    c.set(pan, param!(mix::PAN, "pan"), knob).unwrap();
+    c.connect_ports(source, from, pan, input!(mix::PAN, "in")).unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(pan, output!(mix::PAN, "out"), audio, AUDIO_IN).unwrap();
+    pan
+}
+
+/// A mono cable is panned with the constant-power law (stereo.md, the stereo
+/// tool, Pan).
+#[test]
+fn pan_places_a_mono_cable_with_constant_power() {
+    for knob in [-1.0f32, -0.5, 0.0, 0.5, 1.0] {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 1.0);
+        pan_into_out(&mut parts, (source, CONSTANT_OUT), knob);
+        let (l, r) = settle(&mut parts);
+        let theta = (knob + 1.0) * std::f32::consts::FRAC_PI_4;
+        assert!(
+            (l - theta.cos()).abs() < 1e-5 && (r - theta.sin()).abs() < 1e-5,
+            "{knob}: {l}, {r}"
+        );
+        assert!((l * l + r * r - 1.0).abs() < 1e-4, "power is kept at {knob}");
+    }
+}
+
+/// A stereo cable is balanced: unity at the centre, and the far side lowered
+/// by `cos(pan·π/2)` (stereo.md, the stereo tool, Pan).
+#[test]
+fn pan_balances_a_stereo_cable() {
+    for (knob, want) in [
+        (0.0f32, (0.3f32, -0.6f32)),
+        (0.5, (0.3 * (0.25f32 * std::f32::consts::PI).cos(), -0.6)),
+        (-0.5, (0.3, -0.6 * (0.25f32 * std::f32::consts::PI).cos())),
+    ] {
+        let mut parts = quiet_engine();
+        let source = pair(&mut parts.controller, 0.3, -0.6);
+        pan_into_out(&mut parts, (source, JOIN_OUT), knob);
+        let (l, r) = settle(&mut parts);
+        assert!(
+            (l - want.0).abs() < 1e-5 && (r - want.1).abs() < 1e-5,
+            "{knob}: {l}, {r}"
+        );
+    }
+}
+
+/// The `pan` jack adds to the knob after the assignments, and the sum is
+/// clamped to -1 to 1 (stereo.md, the stereo tool, Pan).
+#[test]
+fn the_pan_jack_adds_and_is_clamped() {
+    for (knob, jack, place) in [
+        (0.0f32, 0.5f32, 0.5f32),
+        (0.5, 0.75, 1.0),
+        (-0.5, -0.75, -1.0),
+        (0.25, -0.5, -0.25),
+    ] {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 1.0);
+        let pan = pan_into_out(&mut parts, (source, CONSTANT_OUT), knob);
+        let offset = constant(&mut parts.controller, jack);
+        parts
+            .controller
+            .connect_ports(offset, CONSTANT_OUT, pan, input!(mix::PAN, "pan"))
+            .unwrap();
+        let (l, r) = settle(&mut parts);
+        let theta = (place + 1.0) * std::f32::consts::FRAC_PI_4;
+        assert!(
+            (l - theta.cos()).abs() < 1e-5 && (r - theta.sin()).abs() < 1e-5,
+            "{knob} + {jack}: {l}, {r}"
+        );
+    }
+}
+
+/// Mid/Side Split then Join gives a stereo cable back within one rounding
+/// step (stereo.md, the stereo tool, Mid/Side).
+#[test]
+fn mid_side_split_then_join_round_trips() {
+    for (left, right) in [(0.3f32, -0.7f32), (1.0, 1.0), (0.1234, 0.9876), (-0.5, 0.0)] {
+        let mut parts = quiet_engine();
+        let c = &mut parts.controller;
+        let source = pair(c, left, right);
+        let split = c.add_module(&mix::MID_SIDE_SPLIT).unwrap();
+        let join = c.add_module(&mix::MID_SIDE_JOIN).unwrap();
+        c.connect_ports(source, JOIN_OUT, split, input!(mix::MID_SIDE_SPLIT, "in"))
+            .unwrap();
+        c.connect_ports(split, SPLIT_MID, join, input!(mix::MID_SIDE_JOIN, "mid"))
+            .unwrap();
+        c.connect_ports(split, SPLIT_SIDE, join, input!(mix::MID_SIDE_JOIN, "side"))
+            .unwrap();
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(join, output!(mix::MID_SIDE_JOIN, "out"), audio, AUDIO_IN)
+            .unwrap();
+        let (l, r) = settle(&mut parts);
+        assert!((l - left).abs() <= f32::EPSILON * left.abs().max(1.0), "{left}: {l}");
+        assert!((r - right).abs() <= f32::EPSILON * right.abs().max(1.0), "{right}: {r}");
+    }
+}
+
+/// The mid of a mono source is the source itself, and its side is 0: the
+/// factor is 1/2, the mean a stereo cable downmixes to (stereo.md, the stereo
+/// tool, Mid/Side).
+#[test]
+fn the_mid_of_a_mono_source_is_the_source() {
+    let mut parts = quiet_engine();
+    let c = &mut parts.controller;
+    let source = constant(c, 0.37);
+    let split = c.add_module(&mix::MID_SIDE_SPLIT).unwrap();
+    c.connect_ports(source, CONSTANT_OUT, split, input!(mix::MID_SIDE_SPLIT, "in"))
+        .unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(split, SPLIT_MID, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(split, SPLIT_SIDE, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(join, JOIN_OUT, audio, AUDIO_IN).unwrap();
+    assert_eq!(settle(&mut parts), (0.37, 0.0));
+}
+
+/// A Width at `width`, fed by output `from` of `source`, into Audio Out.
+fn width_into_out(parts: &mut loom_core::EngineParts, (source, from): (loom_core::ModuleId, OutputKey), width: f32) {
+    let c = &mut parts.controller;
+    let module = c.add_module(&mix::WIDTH).unwrap();
+    c.set(module, param!(mix::WIDTH, "width"), width).unwrap();
+    c.connect_ports(source, from, module, input!(mix::WIDTH, "in")).unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(module, output!(mix::WIDTH, "out"), audio, AUDIO_IN)
+        .unwrap();
+}
+
+/// A width of 1 gives the stereo input back exactly (stereo.md, the stereo
+/// tool, Width).
+#[test]
+fn width_one_is_bit_identical() {
+    for (left, right) in [(0.3f32, -0.7f32), (0.1234, 0.9876), (1e-7, -0.35)] {
+        let mut parts = quiet_engine();
+        let source = pair(&mut parts.controller, left, right);
+        width_into_out(&mut parts, (source, JOIN_OUT), 1.0);
+        assert_eq!(settle(&mut parts), (left, right));
+    }
+}
+
+/// A width of 0 gives the mean on both sides, the downmix of rule 11
+/// (stereo.md, the stereo tool, Width).
+#[test]
+fn width_zero_is_the_mono_mean() {
+    let mut parts = quiet_engine();
+    let source = pair(&mut parts.controller, 0.3, -0.7);
+    width_into_out(&mut parts, (source, JOIN_OUT), 0.0);
+    let (l, r) = settle(&mut parts);
+    let mean = 0.3f32 * 0.5 + -0.7 * 0.5;
+    assert!((l - mean).abs() < 1e-6 && (r - mean).abs() < 1e-6, "{l}, {r}");
+}
+
+/// A mono cable has no side part, so Width passes it unchanged at any width
+/// (stereo.md, the stereo tool, Width).
+#[test]
+fn a_mono_cable_is_unchanged_at_any_width() {
+    for width in [0.0f32, 0.37, 1.0, 2.0] {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 0.1234);
+        width_into_out(&mut parts, (source, CONSTANT_OUT), width);
+        assert_eq!(settle(&mut parts), (0.1234, 0.1234), "{width}");
+    }
+}
+
+/// The mid part never changes, and the side part scales by the width
+/// (stereo.md, the stereo tool, Width).
+#[test]
+fn width_keeps_the_mid_and_scales_the_side() {
+    // Small enough that Audio Out's limit of 1 never cuts the widest.
+    let (left, right) = (0.15f32, -0.35f32);
+    for width in [0.0f32, 0.5, 1.5, 2.0] {
+        let mut parts = quiet_engine();
+        let source = pair(&mut parts.controller, left, right);
+        width_into_out(&mut parts, (source, JOIN_OUT), width);
+        let (l, r) = settle(&mut parts);
+        let (mid, side) = ((left + right) * 0.5, (left - right) * 0.5);
+        assert!(((l + r) * 0.5 - mid).abs() < 1e-6, "mid at {width}");
+        assert!(((l - r) * 0.5 - width * side).abs() < 1e-6, "side at {width}");
+    }
+}
+
+/// The place a mono cable at 1 was panned to, read back from the gains of
+/// the constant-power law.
+fn place_of((l, r): (f32, f32)) -> f32 {
+    r.atan2(l) / std::f32::consts::FRAC_PI_4 - 1.0
+}
+
+/// The jack adds after the assignments: the knob with its assignment, plus
+/// the jack, then clamped (naming rule 13).
+#[test]
+fn the_pan_jack_adds_after_the_assignments() {
+    let assigned = |jack: Option<f32>| {
+        let mut parts = quiet_engine();
+        let source = constant(&mut parts.controller, 1.0);
+        let pan = pan_into_out(&mut parts, (source, CONSTANT_OUT), 0.0);
+        let modulator = constant(&mut parts.controller, 1.0);
+        parts
+            .controller
+            .assign(modulator, CONSTANT_OUT, pan, param!(mix::PAN, "pan"), 0.25)
+            .unwrap();
+        if let Some(jack) = jack {
+            let offset = constant(&mut parts.controller, jack);
+            parts
+                .controller
+                .connect_ports(offset, CONSTANT_OUT, pan, input!(mix::PAN, "pan"))
+                .unwrap();
+        }
+        place_of(settle(&mut parts))
+    };
+    let alone = assigned(None);
+    assert!(alone > 0.05 && alone < 0.95, "the assignment moves the pan: {alone}");
+    let with_jack = assigned(Some(0.3));
+    assert!((with_jack - (alone + 0.3)).abs() < 1e-4, "{alone} + 0.3 != {with_jack}");
+    assert!((assigned(Some(1.0)) - 1.0).abs() < 1e-4, "clamped at the right");
 }
