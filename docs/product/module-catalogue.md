@@ -111,7 +111,7 @@ A role is a contract: a set of port names and core parameter names that a module
 | Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
 | Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. Later: Segment envelope, Function generator |
-| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO. Later: Curve reader |
+| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
 | Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 

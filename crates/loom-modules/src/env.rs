@@ -11,9 +11,11 @@ use loom_core::{
 use loom_core::{FillsRole, roles};
 use loom_dsp::envelope::{self, Mode, Settings, fall, power};
 
+mod curve;
 mod follower;
 mod function;
 mod slope;
+pub use curve::CURVE;
 pub use follower::ENVELOPE_FOLLOWER;
 pub use function::FUNCTION_GENERATOR;
 pub use slope::SLOPE;
@@ -402,6 +404,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &ENVELOPE_FOLLOWER,
     &FUNCTION_GENERATOR,
     &SLOPE,
+    &CURVE,
 ];
 
 #[cfg(test)]

@@ -47,7 +47,7 @@ PatchModule(id: 4, kind: "loom.seq.lanes@1", data: {
     ]),
 }),
 PatchModule(id: 5, kind: "loom.mod.curve@1", data: {
-    "shape": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.0, 0.0)], markers: {"hold": 1}),
+    "curve": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.0, 0.0)]),
 }),
 PatchModule(id: 6, kind: "loom.osc.wavetable@1", data: {
     "table": Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(1024)),

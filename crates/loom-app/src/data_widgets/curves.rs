@@ -23,9 +23,14 @@ const MOST_SPLITS: u32 = 10;
 /// (panel-widgets.md, Curve, Screen reader).
 const LISTED: usize = 8;
 
-/// The canvas view of a curve widget with `spec`.
-pub(crate) fn curve_view(spec: &CurveWidget) -> CurveView {
+/// The canvas view of a curve widget with `spec`, on a module whose
+/// outputs are `outputs`: its colour is the signal of the output it names.
+pub(crate) fn curve_view(spec: &CurveWidget, outputs: &[loom_core::PortSpec]) -> CurveView {
     CurveView {
+        signal: spec
+            .signal_of
+            .and_then(|name| outputs.iter().find(|port| port.name == name))
+            .map(|port| crate::scene::signal_role(port.signal)),
         size: spec.size(),
         x_word: spec.x_word.to_owned(),
         y_word: spec.y_word.to_owned(),

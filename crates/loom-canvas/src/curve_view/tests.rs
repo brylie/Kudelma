@@ -12,6 +12,7 @@ fn view() -> CurveView {
         x_word: "time".into(),
         y_word: "level".into(),
         snap: 0,
+        signal: None,
     }
 }
 
@@ -90,15 +91,17 @@ fn a_layout_maps_the_curve_and_back() {
     assert_eq!(layout.to_curve(Point::new(1e4, 1e4)), [1.0, 0.0]);
 }
 
-/// The picture is a box and a dot on each point, and one piece of line
-/// between each two places of the line, from the first point to the last.
+/// The picture is a box under the line, one piece of line between each two
+/// places of the line, from the first point to the last, and a dot on each
+/// point over the line.
 #[test]
 fn a_picture_is_its_box_its_points_and_its_line() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let layout = CurveLayout::new(rect, &DARK);
-    let picture = curve_picture(&data(1.0), &layout, &DARK);
-    assert_eq!(picture.shapes.len(), 1 + 4);
+    let picture = curve_picture(&data(1.0), None, &layout, &DARK);
+    assert_eq!(picture.shapes.len(), 1);
     assert_eq!(picture.lines.len(), 4);
+    assert_eq!(picture.over.len(), 4);
     assert_eq!(picture.len(), 9);
     let (start, _) = picture.lines[0].ends();
     let (_, end) = picture.lines[3].ends();
@@ -109,8 +112,8 @@ fn a_picture_is_its_box_its_points_and_its_line() {
     assert_eq!(from.x, to.x);
     assert!(to.y < from.y);
     // An empty curve draws its box alone.
-    let empty = curve_picture(&CurveData::default(), &layout, &DARK);
-    assert_eq!((empty.shapes.len(), empty.lines.len()), (1, 0));
+    let empty = curve_picture(&CurveData::default(), None, &layout, &DARK);
+    assert_eq!((empty.shapes.len(), empty.lines.len(), empty.over.len()), (1, 0, 0));
 }
 
 /// Points closer across than `curve_point_room` on average draw no dots,
@@ -126,15 +129,15 @@ fn close_points_draw_their_line_alone() {
         flags: Vec::new(),
     };
     let small = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
-    let picture = curve_picture(&many, &CurveLayout::new(small, &DARK), &DARK);
+    let picture = curve_picture(&many, None, &CurveLayout::new(small, &DARK), &DARK);
     assert_eq!(
-        (picture.shapes.len(), picture.lines.len()),
-        (1, 63),
+        (picture.shapes.len(), picture.lines.len(), picture.over.len()),
+        (1, 63, 0),
         "the box and the line"
     );
     let wide = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 400.0));
-    let picture = curve_picture(&many, &CurveLayout::new(wide, &DARK), &DARK);
-    assert_eq!(picture.shapes.len(), 1 + 64, "the box and a dot on each point");
+    let picture = curve_picture(&many, None, &CurveLayout::new(wide, &DARK), &DARK);
+    assert_eq!(picture.over.len(), 64, "a dot on each point");
 }
 
 /// Rule 7: a curve's picture is built when its data changes, never per
@@ -160,7 +163,10 @@ fn a_curve_builds_only_when_its_data_changes() {
     let frame = state.frame(&model, size, &cache);
     assert_eq!(builds() - before, 2);
     let geometry = frame.data.as_ref().expect("data geometry");
-    assert_eq!((geometry.shapes.len(), geometry.lines.len()), (2 * 5, 2 * 4));
+    assert_eq!(
+        (geometry.shapes.len(), geometry.lines.len(), geometry.over.len()),
+        (2, 2 * 4, 2 * 4)
+    );
     let before = builds();
     let _ = state.frame(&model, size, &cache);
     state.camera.origin = Point::new(30.0, 10.0);
@@ -338,8 +344,43 @@ fn a_flag_off_the_curve_has_no_place() {
 fn a_picture_draws_each_flag() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let layout = CurveLayout::new(rect, &DARK);
-    let plain = curve_picture(&data(1.0), &layout, &DARK).shapes.len();
+    let plain = curve_picture(&data(1.0), None, &layout, &DARK).over.len();
     let data = flagged(&[(0, FlagShape::Point), (1, FlagShape::Starts), (1, FlagShape::Ends)]);
-    let flagged = curve_picture(&data, &layout, &DARK).shapes.len();
+    let flagged = curve_picture(&data, None, &layout, &DARK).over.len();
     assert!(flagged >= plain + 3 * 2, "{plain} then {flagged}");
+}
+
+/// A curve that names the signal its module plays draws its line in that
+/// signal's colour and its points as square handles in the value colour;
+/// one that names none draws both in the text colour.
+#[test]
+fn a_curve_takes_its_colour_from_its_signal() {
+    use loom_ui::paint::packed;
+    let layout = flag_layout();
+    let played = curve_picture(&data(1.0), Some(SignalRole::Modulation), &layout, &DARK);
+    assert!(
+        played
+            .lines
+            .iter()
+            .all(|line| line.colour() == packed(DARK.roles.modulation))
+    );
+    let points = &played.over;
+    assert_eq!(points.len(), 4);
+    assert!(points.iter().all(|point| point.fill() == packed(DARK.roles.value)));
+    // The edge is inside the square, so the fill is as wide as a dot.
+    let side = DARK.canvas.controls.curve_point + 2.0 * DARK.canvas.controls.handle_edge_width;
+    assert!(points.iter().all(|point| point.rect()[2] == side));
+    let plain = curve_picture(&data(1.0), None, &layout, &DARK);
+    assert!(
+        plain
+            .lines
+            .iter()
+            .all(|line| line.colour() == packed(DARK.surfaces.text))
+    );
+    assert!(
+        plain
+            .over
+            .iter()
+            .all(|point| point.fill() == packed(DARK.surfaces.text))
+    );
 }

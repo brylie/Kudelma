@@ -295,7 +295,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .map(|port| signal_role(port.signal)),
                 },
                 WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
-                WidgetKind::Curve { spec } => WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec))),
+                WidgetKind::Curve { spec } => {
+                    WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec, d.outputs)))
+                }
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 kind if w.is_control() => {

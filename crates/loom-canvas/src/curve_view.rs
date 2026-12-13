@@ -6,7 +6,7 @@
 use crate::scene::GRID;
 use crate::stats::{Counter, count};
 use crate::trace::Segment;
-use loom_style::Style;
+use loom_style::{SignalRole, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 
@@ -23,6 +23,11 @@ pub struct CurveView {
     /// How many steps a snapped point takes across and up the curve
     /// (panel-widgets.md, Curve, Snap).
     pub snap: u16,
+    /// The signal of the output that plays the curve, which colours its
+    /// line as that output's cable is coloured, with its points drawn as
+    /// handles. `None` draws both in the text colour (panel-widgets.md,
+    /// Curve, On a tile).
+    pub signal: Option<SignalRole>,
 }
 
 /// What a curve shows now. Both axes run from 0 to 1, with `y` up. The app
@@ -298,16 +303,19 @@ impl CurveLayout {
 /// pieces drawn like a scope trace, so the line stays smooth at every zoom.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CurvePicture {
-    /// The box, then a dot on each point.
+    /// The box, under the line.
     pub shapes: Vec<Shape>,
     /// The line through the points.
     pub lines: Vec<Segment>,
+    /// A dot or a handle on each point, then each marker's flag: drawn
+    /// over the line, so the line never cuts a point a player drags.
+    pub over: Vec<Shape>,
 }
 
 impl CurvePicture {
     /// How many shapes and pieces it holds: what the frame budget counts.
     pub fn len(&self) -> usize {
-        self.shapes.len() + self.lines.len()
+        self.shapes.len() + self.lines.len() + self.over.len()
     }
 }
 
@@ -315,18 +323,23 @@ impl CurvePicture {
 /// text colour, and a dot of the same colour on each point, while the
 /// points lie at least `curve_point_room` apart across on average. Closer,
 /// the dots would merge, and the line shows alone.
-pub(crate) fn curve_picture(data: &CurveData, layout: &CurveLayout, style: &Style) -> CurvePicture {
+pub(crate) fn curve_picture(
+    data: &CurveData,
+    signal: Option<SignalRole>,
+    layout: &CurveLayout,
+    style: &Style,
+) -> CurvePicture {
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
     let plot = layout.plot();
-    let mut shapes = vec![Shape::new(
+    let shapes = vec![Shape::new(
         plot,
         controls.display_radius,
         style.surfaces.tile,
         style.surfaces.tile_edge,
         controls.edge,
     )];
-    let colour = style.surfaces.text;
+    let colour = signal.map_or(style.surfaces.text, |role| style.signal(role));
     let (width, min_px) = (controls.curve_line, style.canvas.trace.min_px);
     let lines = data
         .line
@@ -337,27 +350,48 @@ pub(crate) fn curve_picture(data: &CurveData, layout: &CurveLayout, style: &Styl
         })
         .collect();
     let side = controls.curve_point;
+    // A handle's edge is drawn inside its square, so a handle is wider by
+    // its edge on each side, and its fill is as wide as a dot.
+    let handle = side + 2.0 * controls.handle_edge_width;
     let gaps = data.points.len().saturating_sub(1).max(1) as f32;
     let roomy = layout.area.width / gaps >= controls.curve_point_room;
-    shapes.extend(data.points.iter().filter(|_| roomy).map(|&at| {
-        let centre = layout.to_world(at);
-        let dot = Rect::new(
+    let square = |centre: Point, side: f32| {
+        Rect::new(
             Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
             Size::new(side, side),
-        );
-        Shape::new(dot, side * 0.5, colour, colour, 0.0)
-    }));
+        )
+    };
+    let mut over: Vec<Shape> = data
+        .points
+        .iter()
+        .filter(|_| roomy)
+        .map(|&at| {
+            let centre = layout.to_world(at);
+            match signal {
+                // A point the module plays is a handle: square, in the value
+                // colour, with a handle's edge.
+                Some(_) => Shape::new(
+                    square(centre, handle),
+                    0.0,
+                    style.roles.value,
+                    controls.handle_edge,
+                    controls.handle_edge_width,
+                ),
+                None => Shape::new(square(centre, side), side * 0.5, colour, colour, 0.0),
+            }
+        })
+        .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;
     for place in flag_places(data, layout, style) {
         let flag = &data.flags[place.index];
-        shapes.push(Shape::new(place.stem, 0.0, dim, dim, 0.0));
+        over.push(Shape::new(place.stem, 0.0, dim, dim, 0.0));
         match flag.shape {
-            FlagShape::Point => shapes.push(Shape::new(place.flag, 0.0, dim, dim, 0.0)),
-            FlagShape::Starts | FlagShape::Ends => shapes.extend(pennant(place, dim, style)),
+            FlagShape::Point => over.push(Shape::new(place.flag, 0.0, dim, dim, 0.0)),
+            FlagShape::Starts | FlagShape::Ends => over.extend(pennant(place, dim, style)),
         }
     }
-    CurvePicture { shapes, lines }
+    CurvePicture { shapes, lines, over }
 }
 
 #[cfg(test)]
