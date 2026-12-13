@@ -11,7 +11,7 @@ Part of the [module catalogue](../module-catalogue.md), which says how to read a
 | MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Planned modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Built (`loom.fx.reverb`: all six modes, [reverb](../../design/reverb.md); the Taps face to come) |
 | MT-FX-02 | Phaser | Swept all-pass stages that move notches through the sound. | Mix and output | M3 | FR-LIB-15 | Planned |
-| MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Planned modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Planned |
+| MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Planned modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Built as three built-ins, Tremolo, Harmonic tremolo, and Auto-pan (`crates/loom-app/library/`; [effect built-ins](../../design/effect-built-ins.md#tremolo-harmonic-tremolo-and-auto-pan-mt-fx-03)) |
 | MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
 | MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3.5 | FR-LIB-15 | Planned |
 | MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3.5 | FR-LIB-15 | Planned |

@@ -78,6 +78,7 @@ mod sync;
 mod synth_voice;
 mod transport;
 mod transport_readers;
+mod tremolo;
 mod vibrato;
 mod voice_assign;
 mod voice_merge;

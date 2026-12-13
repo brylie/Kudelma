@@ -705,6 +705,7 @@ Points settled while building slice 6 (2026-11-09), beyond what the proposal put
 - Saving a sub-patch with a mode to the library, a sub-patch with a mode filling a role, one surface control across members, and pausing unselected members: follow-ups of slice 6.
 - Follow-ups of [#700](https://github.com/brylie/LoomDSP/issues/700): swapping a nested slot from the outer tile's menu ([#765](https://github.com/brylie/LoomDSP/issues/765)); and a stack filling the roles its inside fills, so the Synth voice can declare Voice ([#766](https://github.com/brylie/LoomDSP/issues/766)).
 - Sharing the library online (M4, FR-SHARE).
+- A built-in that switches between paths by a named choice. A built-in can expose a module's own choice, but no module picks a path by name: the Selector picks by a number, and Select mode gives each member its own inside, so the members cannot share one surface control. So Tremolo, Harmonic tremolo, and Auto-pan are three built-ins ([effect built-ins](effect-built-ins.md#tremolo-harmonic-tremolo-and-auto-pan-mt-fx-03)). Higher-order panels ([#1168](https://github.com/brylie/LoomDSP/issues/1168)) are where this is solved.
 
 ## Open points
 

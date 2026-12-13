@@ -171,7 +171,10 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Scale melody",
             "Changing melody",
             "Fade",
-            "Envelope filter"
+            "Envelope filter",
+            "Tremolo",
+            "Harmonic tremolo",
+            "Auto-pan"
         ]
     );
 }
