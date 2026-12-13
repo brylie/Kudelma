@@ -114,6 +114,9 @@ mod scale_tests;
 mod scene;
 mod screenshot;
 mod script_vars;
+mod seeds;
+#[cfg(test)]
+mod seeds_tests;
 mod seen;
 #[cfg(test)]
 mod select_list_tests;
@@ -2713,6 +2716,8 @@ impl App {
         }
         self.edit(|app| match app.session.new_module(descriptor) {
             Ok(id) => {
+                // A second copy of a seeded module starts on a seed of its own.
+                seeds::fresh_seeds(&mut app.session.controller, &[id]);
                 app.commit_added_tile(id, placement);
             }
             Err(e) => app.alerts.warn(format!("Could not add {}: {e}", descriptor.name)),

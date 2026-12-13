@@ -52,7 +52,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 **Step** picks a new value on each trigger, for a part that jumps. **Walk** moves a little from the last value, for a part that wanders. **Step** sets the largest move of a walk, as a fraction of the range.
 
-For two values that do not follow each other, such as a pitch and a level, patch the same trigger into two Randoms and give the second a different **Seed** in the inspector: two Randoms at the same seed play the same values. To send one value to several places, drag several cables from one output.
+For two values that do not follow each other, such as a pitch and a level, patch the same trigger into two Randoms. A Random you add, duplicate, or paste starts on a **Seed** that no other Random in the patch uses, so the two differ. Two Randoms set to the same seed play the same values. To send one value to several places, drag several cables from one output.
 
 Turn up **Glide** to slide to each new value instead of jumping. Put a bar clock on **Reset** to make a phrase repeat. In Walk mode a reset also returns to the middle at once, so the same walk replays.
 

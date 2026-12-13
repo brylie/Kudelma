@@ -86,7 +86,7 @@ A pasted module with no position (text written by hand) goes in a row starting a
 
 - The new modules are selected, and nothing else is. *Why:* the user can drag them away at once, and the inspector follows.
 - Pan and zoom do not change.
-- The new modules start from their reset state, like a module added from the browser. Only parameter values are copied, not delay lines or envelope stages.
+- The new modules start from their reset state, like a module added from the browser. Only parameter values are copied, not delay lines or envelope stages. A seeded module whose seed another module of its kind in the patch already uses gets the lowest free seed instead, so a copy differs from its source ([P2 modules](p2-modules.md), rule 1).
 
 ### The clipboard text
 

@@ -1156,6 +1156,10 @@ impl App {
             match added {
                 Ok(added) => {
                     app.session.hierarchy = candidate;
+                    // A pasted or duplicated seeded module gets a seed no
+                    // other module of its kind uses (p2-modules.md, rule 1).
+                    let ids: Vec<ModuleId> = added.ids.iter().map(|&id| ModuleId(id)).collect();
+                    crate::seeds::fresh_seeds(&mut app.session.controller, &ids);
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.iter().copied().collect();
                     let committed = app.commit();
