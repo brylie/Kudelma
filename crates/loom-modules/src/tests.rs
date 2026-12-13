@@ -1,9 +1,9 @@
 mod lists;
-use crate::{env, lfo};
+use crate::{env, lfo, mix};
 use lists::{
     INSPECTOR_ONLY, KEYS_NOT_FROM_LABELS, MULTIPLES, NON_KNOB, NUMBERS_OF_DB, SWITCHES, TIMES_FROM_0, TRIMS_IN_DB,
 };
-use loom_core::{DisplayKey, ModuleDescriptor, OutputKey, ParamKey};
+use loom_core::{DisplayKey, ModuleDescriptor, OutputKey, ParamKey, param};
 
 mod mappings;
 mod panels;
@@ -191,9 +191,8 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 }
 
 /// Factors whose convention is read in percent past 100, such as a stereo
-/// width shown 0 to 200% (ADR-0076, rule 1). None is built yet: the module
-/// that adds one adds its entry.
-const PERCENT_PAST_ONE: &[ParamKey] = &[];
+/// width shown 0 to 200% (ADR-0076, rule 1).
+const PERCENT_PAST_ONE: &[ParamKey] = &[param!(mix::WIDTH, "width")];
 
 /// A key of the kinds the key-word allowlist names: outputs, parameters,
 /// and displays.
@@ -243,6 +242,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "beat",
     "bend",
     "bias",
+    "bit",
     "bits",
     "c",
     "cut",
@@ -257,6 +257,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "fall",
     "fire",
     "form",
+    "full",
     "g",
     "gain",
     "gate",
@@ -289,8 +290,10 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "part",
     "pass",
     "peak",
+    "pop",
     "pre",
     "pull",
+    "push",
     "rate",
     "read",
     "real",
@@ -302,6 +305,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "run",
     "seed",
     "show",
+    "side",
     "size",
     "step",
     "stop",

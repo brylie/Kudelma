@@ -1,5 +1,5 @@
-//! Both sides of a stereo signal make the same picks through a Selector
-//! (ADR-0036). This needs the engine, because each side is its own instance,
+//! Both sides of a stereo signal make the same picks through a Selector or a
+//! Distributor (ADR-0036). This needs the engine, because each side is its own instance,
 //! which the harness does not run.
 
 use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, input, output, param};
@@ -178,4 +178,90 @@ fn a_stereo_modulation_source_can_part_the_sides() {
     parts.controller.commit().unwrap();
     let (left, right) = render(&mut parts);
     assert_ne!(left, right);
+}
+
+/// A random Distributor on a stereo signal, its eight outputs mixed back at
+/// eight levels, so the output names the pick. Both sides must pick alike
+/// (routing.md, Distributor, stereo).
+#[test]
+fn a_stereo_distributor_sends_both_sides_to_the_same_output() {
+    let mut parts = engine();
+    let controller = &mut parts.controller;
+    let distributor = controller.add_module(&route::DISTRIBUTOR).unwrap();
+    controller
+        .set(distributor, param!(route::DISTRIBUTOR, "mode"), 2.0)
+        .unwrap();
+    controller
+        .set(distributor, param!(route::DISTRIBUTOR, "count"), 8.0)
+        .unwrap();
+    controller
+        .set(distributor, param!(route::DISTRIBUTOR, "fade"), 0.0)
+        .unwrap();
+    let source = constant(controller, 0.5);
+    let join = controller.add_module(&mix::JOIN).unwrap();
+    controller
+        .connect_ports(source, CONSTANT_OUT, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    controller
+        .connect_ports(source, CONSTANT_OUT, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    controller
+        .connect_ports(
+            join,
+            output!(mix::JOIN, "out"),
+            distributor,
+            input!(route::DISTRIBUTOR, "in"),
+        )
+        .unwrap();
+    let phase = controller.add_module(&phase::PHASE).unwrap();
+    let fired = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
+    controller
+        .connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            fired,
+            input!(phase::PHASE_TRIGGER, "phase"),
+        )
+        .unwrap();
+    controller
+        .connect_ports(
+            fired,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            distributor,
+            input!(route::DISTRIBUTOR, "clock"),
+        )
+        .unwrap();
+    let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
+    let sum = controller.add_module(&mix::MIXER).unwrap();
+    controller
+        .connect_ports(sum, output!(mix::MIXER, "out"), audio, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    // Output n goes to a mixer slot at level n × 0.2: two outputs on each of
+    // four mixers, and the four mixers into `sum`.
+    let slots = [
+        (input!(mix::MIXER, "in1"), param!(mix::MIXER, "level1")),
+        (input!(mix::MIXER, "in2"), param!(mix::MIXER, "level2")),
+    ];
+    let sums = [
+        input!(mix::MIXER, "in1"),
+        input!(mix::MIXER, "in2"),
+        input!(mix::MIXER, "in3"),
+        input!(mix::MIXER, "in4"),
+    ];
+    let outs: Vec<_> = route::DISTRIBUTOR.output_keys().collect();
+    for (strip, sum_in) in sums.into_iter().enumerate() {
+        let mixer = controller.add_module(&mix::MIXER).unwrap();
+        for (slot, (input, level)) in slots.into_iter().enumerate() {
+            let n = strip * 2 + slot;
+            controller.connect_ports(distributor, outs[n], mixer, input).unwrap();
+            controller.set(mixer, level, (n + 1) as f32 * 0.2).unwrap();
+        }
+        controller
+            .connect_ports(mixer, output!(mix::MIXER, "out"), sum, sum_in)
+            .unwrap();
+    }
+    parts.controller.commit().unwrap();
+    let (left, right) = render(&mut parts);
+    assert!(distinct(&left) >= 4, "it must really pick: {}", distinct(&left));
+    assert_eq!(left, right);
 }

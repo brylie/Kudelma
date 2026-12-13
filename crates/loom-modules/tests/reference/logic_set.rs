@@ -191,3 +191,52 @@ fn state_machine() {
     assert!(harness.check_copy_state(1_000));
     harness.check(reference!("state_machine"));
 }
+
+/// Reference render for `loom.logic.value-stack`: a slow sine pushed on one
+/// clock and popped on another, as a Queue of 4, with a clear part way.
+#[test]
+fn value_stack() {
+    Harness::new(&logic::VALUE_STACK)
+        .frames(2_400)
+        .param(param!(logic::VALUE_STACK, "size"), 4.0)
+        .input(
+            input!(logic::VALUE_STACK, "in"),
+            Signal::from_fn(|frame| (frame as f32 * 0.004).sin()),
+        )
+        .input(
+            input!(logic::VALUE_STACK, "push"),
+            Signal::from_fn(|frame| trigger(frame % 60 < 5)),
+        )
+        .input(
+            input!(logic::VALUE_STACK, "pop"),
+            Signal::from_fn(|frame| trigger(frame >= 400 && frame % 90 < 5)),
+        )
+        .input(
+            input!(logic::VALUE_STACK, "clear"),
+            Signal::from_fn(|frame| trigger(frame == 1_500)),
+        )
+        .check(reference!("value_stack"));
+}
+
+/// Reference renders for `loom.logic.to-bits` and `loom.logic.from-bits`: a
+/// ramp to 5 bits, and five square waves of different rates back to a number.
+#[test]
+fn bits() {
+    Harness::new(&logic::TO_BITS)
+        .frames(2_400)
+        .param(param!(logic::TO_BITS, "bits"), 5.0)
+        .input(
+            input!(logic::TO_BITS, "in"),
+            Signal::from_fn(|frame| frame as f32 / 2_000.0 - 0.1),
+        )
+        .check(reference!("to_bits"));
+    let mut harness = Harness::new(&logic::FROM_BITS)
+        .frames(2_400)
+        .param(param!(logic::FROM_BITS, "bits"), 5.0);
+    // The bit inputs come first, from bit 1.
+    for (bit, key) in logic::FROM_BITS.input_keys().take(5).enumerate() {
+        let period = 40 << bit;
+        harness = harness.input(key, Signal::from_fn(move |frame| trigger(frame % period >= period / 2)));
+    }
+    harness.check(reference!("from_bits"));
+}

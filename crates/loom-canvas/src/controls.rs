@@ -1245,13 +1245,15 @@ impl ControlGeometry {
         }
         // A control with nothing behind it goes under a veil of the tile's
         // colour, drawn after every control shape and arc, so it reads as
-        // out of use (sub-patches.md, Empty slots).
+        // out of use (sub-patches.md, Empty slots). So does a control its
+        // inner mode does not use on a designed panel, which keeps its
+        // value and its edits (panels.md, Designed panels).
         for module in scene.modules() {
-            for index in 0..module.panel.widgets.len() {
+            for (index, widget) in module.panel.widgets.iter().enumerate() {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
-                if values.get(module.id, index).is_some_and(|v| v.dimmed) {
+                if widget.unused.is_some() || values.get(module.id, index).is_some_and(|v| v.dimmed) {
                     let veil = style.veil();
                     shapes.push(Shape::new(
                         rect,

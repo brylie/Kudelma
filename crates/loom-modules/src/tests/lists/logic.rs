@@ -14,6 +14,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(logic::MEMORY, "mode"),
     param!(logic::SHIFT_REGISTER, "mode"),
     param!(logic::SHIFT_REGISTER, "source"),
+    param!(logic::VALUE_STACK, "order"),
 ];
 
 /// The logic set's part of [`super::SWITCHES`].

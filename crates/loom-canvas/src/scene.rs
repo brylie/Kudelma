@@ -383,6 +383,14 @@ pub struct WidgetView {
     /// control, so Tab, the arrow keys, and the pointer pass it by
     /// (sub-patches.md, Empty slots).
     pub inert: bool,
+    /// Why a control on a sub-patch's designed panel does nothing now, such
+    /// as "Not used in Jump", while the inner module's mode does not use
+    /// it. It is drawn under the veil but keeps its value and still takes
+    /// edits, so a player can set it ahead of time; its accessible
+    /// description ends with the reason (panels.md, Designed panels, A
+    /// control the mode does not use). Not ADR-0030's hiding on a module's
+    /// own panel. `None` while it is in use.
+    pub unused: Option<String>,
     /// The size a module's own panel gave a widget, or a designed panel gave
     /// one that can grow, in grid units, or `None` for its kind's own.
     pub given_size: Option<(u8, u8)>,

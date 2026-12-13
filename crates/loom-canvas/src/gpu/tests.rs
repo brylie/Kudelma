@@ -212,6 +212,7 @@ fn only_a_small_title_leaves_a_bar() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: true,
             }],

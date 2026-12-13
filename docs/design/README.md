@@ -70,7 +70,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | Specification | Decision | Status |
 |---|---|---|
 | [App preferences](preferences.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, M1; reduced motion Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)) |
-| [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/LoomDSP/issues/175)) and Step Select ([#49](https://github.com/brylie/LoomDSP/issues/49)) Implemented (M3); rest Draft, M3 |
+| [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/LoomDSP/issues/175)) and Step Select ([#49](https://github.com/brylie/LoomDSP/issues/49)) and the Fade built-in Implemented (M3); rest Draft, M3 |
 | [Audio codecs](audio-codecs.md) | [ADR-0061](../adr/0061-our-own-audio-codecs.md) | Implemented, M3 |
 | [Audio input](audio-input.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md)) | Agreed, M1 |
 | [Audio QA harness](audio-qa.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, developer tooling |
@@ -82,6 +82,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Changing a running patch](live-patching.md) | [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md) | Rules 1 to 5, 7, 8, and 9 (cable fades) Implemented; rule 9's assignment changes Implemented ([#762](https://github.com/brylie/LoomDSP/issues/762)); phase cable changes Implemented ([#763](https://github.com/brylie/LoomDSP/issues/763)); empty-slot swaps inside a stack Implemented ([#768](https://github.com/brylie/LoomDSP/issues/768)); rule 6 Agreed, M1; rule 10 (staged retry) Agreed, M2 |
 | [Clock and transport](clock.md) | [ADR-0015](../adr/0015-one-transport-per-patch.md) | Engine sections, Clock Divide, and Phase Trigger Implemented (M1); Transport, Clock, Phase Scale, and rules 10 and 11 Agreed (M1); MIDI clock Implemented (M2, [#77](https://github.com/brylie/LoomDSP/issues/77)); Clock to phase Implemented (M3, [#116](https://github.com/brylie/LoomDSP/issues/116)); rest Draft |
 | [Control channel](control-channel.md) | None (builds on [ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md)) | Implemented, developer tooling, with `stats.telemetry_dropped` after a `--frames` run counting only real drops and lead-in clips lighting (M2, [#637](https://github.com/brylie/LoomDSP/issues/637)) |
+| [Control modules](control-modules.md) | None (builds on [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) and [ADR-0072](../adr/0072-math-modules-are-single-purpose.md)) | Agreed, M3 |
 | [Control ranges](control-ranges.md) | None (extends parameter mapping) | Agreed, M1 |
 | [Copy, paste, and duplicate](clipboard.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md)) | Implemented, M1 |
 | [Delay line and all-pass](delay.md) | [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md), [ADR-0020](../adr/0020-inferred-channel-count.md) | Implemented, M1 |
@@ -92,7 +93,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Dynamics, EQ, and Crossover](dynamics-eq-crossover.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented, M2 |
 | [Filters](filters.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)) | Agreed, M3 |
 | [Frame meter](frame-meter.md) | None (extends the [M1 canvas benchmarks](../benchmarks/p1-canvas.md)) | Implemented, developer tooling, with the `lights` cause (M2, [#730](https://github.com/brylie/LoomDSP/issues/730)) |
-| [Generators](generators.md) | None (builds on [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Automaton Implemented, M3 |
+| [Generators](generators.md) | None (builds on [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Automaton, Scale melody, and Changing melody Implemented, M3; Fugue waits for the Note cycle, M4 |
 | [Living systems](living-systems.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [M1 module ports and parameters](p1-modules.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Agreed, M1 |
 | [M2 module ports and parameters](p2-modules.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Random, Chance, Phase reset, Euclidean rhythm, Selector, Phase shift and reverse, Macro, Spectrum Implemented, M2; Gate shaper ([#521](https://github.com/brylie/LoomDSP/issues/521)), Phase warp and mirror ([#576](https://github.com/brylie/LoomDSP/issues/576)) Implemented, M3; Pitch quantiser and Multi-lane sequencer Agreed, M3 |
@@ -117,6 +118,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Port ranges](port-ranges.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Tier 1 Agreed (M1), Tiers 2 and 3 Agreed (M3.5) |
 | [Release downloads](releases.md) | [ADR-0027](../adr/0027-prebuilt-release-downloads.md) | Agreed, M1 |
 | [Reverb](reverb.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)) | Agreed, M3 |
+| [Routing modules](routing.md) | None (builds on [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sampling](sampling.md) | None (builds on [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) and [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Slice Map: Agreed, M3 |
 | [Scale and tuning](scale-and-tuning.md) | [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) | Agreed, M3 |
 | [Shapers and Drive](shapers.md) | None (builds on [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |

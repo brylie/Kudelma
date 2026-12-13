@@ -32,6 +32,7 @@ fn scene() -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: false,
     };

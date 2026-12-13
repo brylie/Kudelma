@@ -10,15 +10,19 @@ use loom_core::{
     ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
+mod bits;
 mod counter;
 pub(crate) mod shift_register;
 mod state_machine;
 mod step_select;
+mod value_stack;
 
+pub use bits::{FROM_BITS, TO_BITS};
 pub use counter::COUNTER;
 pub use shift_register::SHIFT_REGISTER;
 pub use state_machine::STATE_MACHINE;
 pub use step_select::STEP_SELECT;
+pub use value_stack::VALUE_STACK;
 
 /// `loom.clock.divide`: fires on the first trigger after a reset, then on
 /// every Nth.
@@ -683,6 +687,9 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &STEP_SELECT,
     &SHIFT_REGISTER,
     &STATE_MACHINE,
+    &VALUE_STACK,
+    &TO_BITS,
+    &FROM_BITS,
 ];
 
 #[cfg(test)]
@@ -690,6 +697,12 @@ mod tests;
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod value_stack_tests;
+
+#[cfg(test)]
+mod bits_tests;
 
 #[cfg(test)]
 mod compare_tests;

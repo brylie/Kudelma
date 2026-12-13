@@ -13,7 +13,7 @@ Part of the [module catalogue](../module-catalogue.md), which says how to read a
 | MT-ARR-03 | Looper group (abstraction) | Rotates through its cycles, N loops each, and fires a trigger when a round completes. | | M3 | FR-LIB-21 | Specified ([arrangement](../../design/arrangement.md)) |
 | MT-ARR-04 | Part (abstraction) | A looper group plus a rounds counter. | | M3 | FR-LIB-24 | Specified ([arrangement](../../design/arrangement.md)) |
 | MT-ARR-05 | Song sequencer (abstraction) | Steps through parts as each one finishes. | | M3 | FR-LIB-24 | Specified ([arrangement](../../design/arrangement.md)) |
-| MT-ARR-06 | Fade controller (abstraction) | Fades the whole patch in or out on cue, and can start and stop a recorder. | | M3 | New | Planned |
+| MT-ARR-06 | Fade controller (abstraction) | Fades the whole patch in or out on cue, and can start and stop a recorder. | | M3 | New | Built as the built-in Fade (`crates/loom-app/library/Fade.ron`; [arrangement](../../design/arrangement.md#fade-mt-arr-06)); starting and stopping a recorder waits for one ([#311](https://github.com/brylie/LoomDSP/issues/311)), and its `recording` gate is ready for it |
 | MT-ARR-07 | Conductor (abstraction) | A list of sections with lengths in bars. Each section switches sequencer patterns and recalls scenes. | | M3 | New | Planned |
 | MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M3 | New | Planned |
 | MT-STATE-01 | Scene | Stores the state of chosen modules and recalls it on a trigger, with an optional morph time. | | M3 | FR-LIB-23 | Planned |

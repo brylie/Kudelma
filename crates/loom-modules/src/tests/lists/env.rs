@@ -15,5 +15,12 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(env::FUNCTION_GENERATOR, "loop"),
 ];
 
+/// The env set's part of [`super::TIMES_FROM_0`].
+pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(env::SLOPE, "smoothing")];
+
+/// The env set's part of [`super::MULTIPLES`]: the Slope Detector's
+/// threshold, a rate over five decades, is heard as a multiple.
+pub(super) const MULTIPLES: &[ParamKey] = &[param!(env::SLOPE, "threshold")];
+
 /// The env set's part of [`super::TRIMS_IN_DB`].
 pub(super) const TRIMS_IN_DB: &[ParamKey] = &[param!(env::ENVELOPE_FOLLOWER, "gain")];

@@ -7,8 +7,8 @@ use loom_core::{
     input, output, output_index, param, param_index,
 };
 use loom_modules::{
-    dynamics, env, filter, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand, register_all, test_modules,
-    voice,
+    dynamics, env, filter, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand, register_all, route,
+    test_modules, voice,
 };
 use std::sync::Arc;
 
@@ -2258,5 +2258,45 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
     assert!(apart(voices[0][24_000], voices[0][48_000], 0.25) < 1e-4);
     for block in [1, 77] {
         assert_eq!(all(block), voices, "block size {block}");
+    }
+}
+
+/// Mute's gate decides only for the voices its cable carries: a voice past a
+/// narrower gate bundle reads the default, counts as unplugged, and follows
+/// the button (naming rule 16; ADR-0043, decision 1). The gate bundle has two
+/// voices, since a one-voice cable feeds every copy (polyphony spec, rule 6).
+/// The signal's voices are 0.1, 0.11, and 0.12, so each case's sum tells
+/// which voices played, and the gate's are `gate` and `gate + 0.01`, both
+/// high or both low.
+#[test]
+fn a_voice_past_a_narrower_mute_gate_follows_the_button() {
+    // Gate high and button off: voices 1 and 2 are muted, voice 3 plays.
+    // Gate low and button on: voices 1 and 2 play, voice 3 is muted.
+    for (gate, button, want) in [(1.0f32, 0.0f32, 0.12f32), (0.0, 1.0, 0.21)] {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let signal = c.add_module(&test_modules::VOICES).unwrap();
+        let gates = c.add_module(&test_modules::VOICES).unwrap();
+        let mute = c.add_module(&route::MUTE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(signal, param!(test_modules::VOICES, "voices"), 3.0).unwrap();
+        c.set(signal, param!(test_modules::VOICES, "value"), 0.1).unwrap();
+        c.set(gates, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+        c.set(gates, param!(test_modules::VOICES, "value"), gate).unwrap();
+        c.set(mute, param!(route::MUTE, "mute"), button).unwrap();
+        let voices_out = output!(test_modules::VOICES, "out");
+        c.connect_ports(signal, voices_out, mute, input!(route::MUTE, "in"))
+            .unwrap();
+        c.connect_ports(gates, voices_out, mute, input!(route::MUTE, "gate"))
+            .unwrap();
+        c.connect_ports(mute, output!(route::MUTE, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        let played = render(&mut parts);
+        assert!(
+            played.iter().all(|&v| (v - want).abs() < 1e-6),
+            "gate {gate}, button {button}: {} != {want}",
+            played[0]
+        );
     }
 }

@@ -235,6 +235,58 @@ fn selector_random() {
         .check(reference!("selector_random"));
 }
 
+/// A harness for `loom.route.distributor`: a tone, sent on by a step every 100
+/// frames to eight outputs, with a short fade so the switches overlap.
+fn distributor_harness() -> Harness {
+    Harness::new(&route::DISTRIBUTOR)
+        .seconds(0.1)
+        .param(param!(route::DISTRIBUTOR, "count"), 8.0)
+        .param(param!(route::DISTRIBUTOR, "fade"), 0.001)
+        .input(
+            input!(route::DISTRIBUTOR, "in"),
+            Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5),
+        )
+        .input(
+            input!(route::DISTRIBUTOR, "clock"),
+            Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
+        )
+}
+
+/// Reference render for `loom.route.distributor` in Step mode: each step
+/// lands on the same sample at every block size.
+#[test]
+fn distributor_step() {
+    distributor_harness().check(reference!("distributor_step"));
+}
+
+/// Reference render for `loom.route.distributor` in Random mode: the picks
+/// are the same at every block size.
+#[test]
+fn distributor_random() {
+    distributor_harness()
+        .param(param!(route::DISTRIBUTOR, "mode"), 2.0)
+        .check(reference!("distributor_random"));
+}
+
+/// Reference render for `loom.route.mute`: a tone muted by a gate that opens
+/// and closes, with a 2 ms fade out and a 5 ms fade in.
+#[test]
+fn mute() {
+    Harness::new(&route::MUTE)
+        .seconds(0.05)
+        .param(param!(route::MUTE, "fade_out"), 0.002)
+        .param(param!(route::MUTE, "fade_in"), 0.005)
+        .input(
+            input!(route::MUTE, "in"),
+            Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5),
+        )
+        .input(
+            input!(route::MUTE, "gate"),
+            Signal::from_fn(|frame| if (600..1_500).contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("mute"));
+}
+
 /// Reference render for `loom.struct.sum`: three members at gain 0.5.
 #[test]
 fn struct_sum() {
@@ -389,6 +441,16 @@ fn every_dsp_module_has_a_reference_test() {
         &phase::SPLIT,
         &phase::SPAN,
         &route::SELECTOR,
+        &route::DISTRIBUTOR,
+        &route::MUTE,
+        &mix::PAN,
+        &mix::WIDTH,
+        &mix::MID_SIDE_SPLIT,
+        &mix::MID_SIDE_JOIN,
+        &env::SLOPE,
+        &logic::VALUE_STACK,
+        &logic::TO_BITS,
+        &logic::FROM_BITS,
         &phase::SHIFT,
         &phase::REVERSE,
         &phase::WARP,

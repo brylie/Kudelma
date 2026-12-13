@@ -585,8 +585,15 @@ impl Module for Split {
     }
 }
 
+mod mid_side;
+mod pan;
 mod stereo;
+mod strip;
+mod width;
+pub use mid_side::{MID_SIDE_JOIN, MID_SIDE_SPLIT};
+pub use pan::PAN;
 pub use stereo::STEREO_MIXER;
+pub use width::WIDTH;
 
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
@@ -599,6 +606,10 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &CROSSFADE,
     &JOIN,
     &SPLIT,
+    &PAN,
+    &WIDTH,
+    &MID_SIDE_SPLIT,
+    &MID_SIDE_JOIN,
 ];
 
 #[cfg(test)]
