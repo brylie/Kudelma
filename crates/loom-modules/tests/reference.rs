@@ -481,10 +481,14 @@ fn every_dsp_module_has_a_reference_test() {
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
         &note::NOTE_VALUES,
+        &ui::XY_PAD,
+        &midi::KEY_STATE,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {
-        if descriptor.role.factory().is_some() {
+        // A module with no outputs has nothing to render: Note Monitor
+        // only shows what arrives, and `players.rs` checks what it shows.
+        if descriptor.role.factory().is_some() && !descriptor.outputs.is_empty() {
             assert!(
                 tested.contains(&descriptor.id),
                 "{} has no reference test",

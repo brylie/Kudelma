@@ -67,7 +67,7 @@ pub(super) fn parse_decibels(text: &str) -> Option<f32> {
 
 /// A pitch as a note name and cents. Pitch is 0.1 per octave, with 0.0 as
 /// middle C (ADR-0007), which is C4, or note 60 in MIDI.
-pub(super) fn note_text(pitch: f32) -> String {
+pub fn note_text(pitch: f32) -> String {
     const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     let semitones = 60.0 + f64::from(pitch) * 120.0;
     let nearest = semitones.round();
