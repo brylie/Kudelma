@@ -272,6 +272,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "knee",
     "law",
     "left",
+    "lift",
     "loop",
     "low",
     "make",

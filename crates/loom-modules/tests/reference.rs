@@ -462,6 +462,7 @@ fn every_dsp_module_has_a_reference_test() {
         &rand::FRACTAL_NOISE,
         &phys::BOUNCE,
         &phys::BROWNIAN,
+        &phys::PENDULUM,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,

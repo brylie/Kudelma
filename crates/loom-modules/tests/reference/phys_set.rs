@@ -31,3 +31,21 @@ fn brownian() {
         .param(param!(phys::BROWNIAN, "seed"), 3.0)
         .check(reference!("brownian"));
 }
+
+/// Reference render for `loom.phys.pendulum`: a fast release from near the
+/// top that tumbles. Exact arithmetic only, sine and cosine included, so
+/// every platform gives the same bits (living-systems.md, shared rule 1).
+#[test]
+fn pendulum() {
+    Harness::new(&phys::PENDULUM)
+        .seconds(0.25)
+        .input(
+            input!(phys::PENDULUM, "release"),
+            Signal::from_fn(|frame| trigger(frame == 0)),
+        )
+        .param(param!(phys::PENDULUM, "rate"), 10.0)
+        .param(param!(phys::PENDULUM, "lift"), 0.9)
+        .param(param!(phys::PENDULUM, "friction"), 0.05)
+        .tolerance(0.0)
+        .check(reference!("pendulum"));
+}
