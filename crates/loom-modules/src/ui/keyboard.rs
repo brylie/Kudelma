@@ -190,7 +190,7 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
             "Held while the B of the upper octave is pressed. Never saved.",
         ),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(Keyboard::default())),
+    role: ModuleRole::Dsp(|config| Box::new(Keyboard::new(config.sample_rate))),
     panel: Panel::new(
         18,
         3,
@@ -246,12 +246,30 @@ struct Keyboard {
     fell: [bool; KEYS],
     /// Each key's note is on the allocator.
     sounding: [bool; KEYS],
-    /// Taps, a bit per key: notes that started on the last frame and end
-    /// on this one.
+    /// Taps, a bit per key: notes from a press and a release before one
+    /// buffer, which end after `tap_left` frames.
     taps: u32,
+    /// Frames each tap still sounds for.
+    tap_left: [u32; KEYS],
+    /// How many frames a tap lasts: [`TAP_SECONDS`] at the sample rate.
+    tap_frames: u32,
     octave: f32,
     velocity: f32,
     mode: usize,
+}
+
+/// The shortest note a tap plays, in seconds: long enough for an envelope
+/// to rise (note-effects.md, Keyboard).
+pub const TAP_SECONDS: f32 = 0.01;
+
+impl Keyboard {
+    /// A Keyboard at `sample_rate`, with every key up.
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            tap_frames: ((TAP_SECONDS * sample_rate).round() as u32).max(1),
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for Keyboard {
@@ -263,6 +281,8 @@ impl Default for Keyboard {
             fell: [false; KEYS],
             sounding: [false; KEYS],
             taps: 0,
+            tap_left: [0; KEYS],
+            tap_frames: 1,
             octave: 0.0,
             velocity: 0.8,
             mode: LEGATO as usize,
@@ -314,6 +334,7 @@ impl Keyboard {
             if self.sounding[key] {
                 self.writer.allocator().note_off(NoteId(key as u64));
                 self.sounding[key] = false;
+                self.taps &= !(1 << key);
             }
             if self.held[key] || rose {
                 starts |= 1 << key;
@@ -324,17 +345,23 @@ impl Keyboard {
             self.sounding[key] = true;
             if !self.held[key] {
                 self.taps |= 1 << key;
+                self.tap_left[key] = self.tap_frames;
             }
         }
     }
 
-    /// Ends every tap.
-    fn end_taps(&mut self) {
-        while self.taps != 0 {
-            let key = self.taps.trailing_zeros() as usize;
-            self.taps &= self.taps - 1;
-            self.writer.allocator().note_off(NoteId(key as u64));
-            self.sounding[key] = false;
+    /// Counts one frame off every tap, and ends the taps whose time is up.
+    fn count_taps(&mut self) {
+        let mut taps = self.taps;
+        while taps != 0 {
+            let key = taps.trailing_zeros() as usize;
+            taps &= taps - 1;
+            self.tap_left[key] = self.tap_left[key].saturating_sub(1);
+            if self.tap_left[key] == 0 {
+                self.taps &= !(1 << key);
+                self.writer.allocator().note_off(NoteId(key as u64));
+                self.sounding[key] = false;
+            }
         }
     }
 
@@ -368,9 +395,9 @@ impl Module for Keyboard {
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
                 .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
-            // A tap ends on the frame after it started, which may be the
-            // next buffer's first frame.
-            self.end_taps();
+            // A tap ends `tap_frames` after it started, which may be in a
+            // later buffer.
+            self.count_taps();
             if frame == 0 {
                 let octave = octave.at_or(0, self.octave).round().clamp(-3.0, 3.0);
                 let velocity = KEYBOARD.params[Self::VELOCITY].clamp(velocity.at_or(0, self.velocity));
@@ -403,6 +430,7 @@ impl Module for Keyboard {
         self.writer.reset();
         self.sounding = [false; KEYS];
         self.taps = 0;
+        self.tap_left = [0; KEYS];
         self.fell = [false; KEYS];
         // A key still held starts again at the next buffer.
         self.rose = self.held;

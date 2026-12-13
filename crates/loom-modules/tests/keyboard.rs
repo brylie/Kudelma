@@ -58,18 +58,21 @@ fn a_held_key_plays_until_let_go() {
     assert!(gate.iter().all(|&g| g == 0.0), "let go");
 }
 
-/// A press and a release before the same buffer play a note one sample
-/// long, at any block size.
+/// A press and a release before the same buffer play a note 10 ms long,
+/// at any block size, so an envelope has time to rise.
 #[test]
-fn a_tap_plays_one_sample() {
-    for frames in [1, 8] {
+fn a_tap_plays_ten_milliseconds() {
+    let tap = (ui::TAP_SECONDS * RATE).round() as usize;
+    for frames in [1, 8, 512] {
         let mut m = keyboard();
         m.set_param(key(1), 1.0);
         m.set_param(key(1), 0.0);
-        let mut gate = play(m.as_mut(), frames)[1].clone();
-        gate.extend(play(m.as_mut(), 8)[1].iter());
-        assert_eq!(gate[0], 1.0, "block {frames}");
-        assert!(gate[1..].iter().all(|&g| g == 0.0), "block {frames}: {gate:?}");
+        let mut gate: Vec<f32> = Vec::new();
+        while gate.len() < tap + 64 {
+            gate.extend(play(m.as_mut(), frames)[1].iter());
+        }
+        assert!(gate[..tap].iter().all(|&g| g == 1.0), "block {frames}");
+        assert!(gate[tap..].iter().all(|&g| g == 0.0), "block {frames}");
     }
 }
 

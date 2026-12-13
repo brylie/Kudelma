@@ -13,7 +13,7 @@ use loom_core::{
 use loom_rt::Smoothed;
 
 mod keyboard;
-pub use keyboard::{KEYBOARD, KEYS, range_words};
+pub use keyboard::{KEYBOARD, KEYS, TAP_SECONDS, range_words};
 
 /// `loom.control.button`: a gate from a large button.
 ///
