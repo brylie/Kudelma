@@ -149,8 +149,8 @@ fn a_named_file_counts_the_levels_of_its_stated_length() {
 /// for One cycle (`docs/design/wavetables.md`, In the patch file).
 #[test]
 fn a_chosen_file_saves_its_frame_length() {
-    let index = loom_core::data_index!(loom_modules::test_modules::DATA, "wavetable");
-    let spec = &loom_modules::test_modules::DATA.data[index];
+    let index = loom_core::data_index!(loom_modules::test_modules::WAVETABLE, "wavetable");
+    let spec = &loom_modules::test_modules::WAVETABLE.data[index];
     let written = |samples: usize| {
         let dir = TempDir::new("wavetable");
         let path = dir.path().join("t.flac");
