@@ -298,8 +298,8 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 |---|---|
 | Inputs | `level` (modulation, `Voices`, default 0), for Quietest, as on MIDI Note. |
 | Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, per voice, as on MIDI Note. `pressure` and `timbre` are always 0. |
-| Parameters | `octave`: whole −3 to 3, default 0, so the lowest key is C4 + `octave` octaves. `velocity`: 0.01 to 1, shown as a percent, default 0.8. `voices`: default 1. `mode`: default Legato. Transient: `key1` to `key24`, whole 0 to 1, default 0, each the hold of one key in pitch order from the lowest C ([transient parameters](transient-params.md)). |
-| Panel | The [Keys](panel-widgets.md#keys) widget, 14 × 5, captioned with the range it plays, "C4 to B5". Above it: `mode` as a select list, `voices` as a number, `octave` as a number, and `velocity` as a knob. |
+| Parameters | `octave`: whole −4 to 4, default 0, so the keys play C4 to B4 moved by `octave` octaves, from C0 to B8. `velocity`: 0.01 to 1, shown as a percent, default 0.8. `voices`: default 1. `mode`: default Legato. Transient: `key1` to `key12`, whole 0 to 1, default 0, each the hold of one key in pitch order from C ([transient parameters](transient-params.md)). |
+| Panel | The [Keys](panel-widgets.md#keys) widget, 14 × 5, one unit in from each side, first. Under it one row: `octave` as a number and `velocity` as a knob. 16 × 8. `voices` and `mode` are in the inspector. *Why:* the keys and what changes how they play come first; voices and mode are set once per patch, not while playing (module designer, 2026-12-13). |
 
 - **A key's rise is a note-on, its fall a note-off.** The note-on takes the key's pitch under `octave` and `velocity` on that frame, and keeps both until the note ends (rule 3), so turning `octave` while a key is held or latched never bends it. Every press plays at the one `velocity`, 80% unless the player turns it: the widget has no way to play softer or harder per key.
 - **The voices** are handed out as on MIDI Note: `voices`, `mode`, and `level` follow [polyphony](polyphony.md), rules 12 and 18 to 28. *Why the default of one voice in Legato:* as on MIDI Note, a monophonic synth is the most common thing to play first.
@@ -307,8 +307,8 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 - **Keys are applied in pitch order** when several change before one buffer, so the same presses give the same voices at any block size.
 - **Latched keys** are holds the widget keeps after the pointer or key lets go ([Keys](panel-widgets.md#keys)). The module sees them as held keys, so they follow every rule above. Backspace or Delete in the widget, or Panic, releases them.
 - **`reset`** ends every note. The holds stay as the app set them; a key still held starts again at the next buffer.
-- **Spoken line:** "Keyboard, C4 to B5, 2 keys held". Each key speaks for itself as the [Keys](panel-widgets.md#keys) widget says: "C4, held", "C4, latched".
-- **Words:** module "A piano keyboard on the tile. Pressing keys plays notes on its own voices." `octave` "Moves the keys up or down by octaves: 0 plays C4 to B5." `velocity` "How hard every key plays, from 1% to 100%."
+- **Spoken line:** "Keyboard, C4 to B4, 2 keys held". Each key speaks for itself as the [Keys](panel-widgets.md#keys) widget says: "C4, held", "C4, latched".
+- **Words:** module "A piano keyboard on the tile. Pressing keys plays notes on its own voices." `octave` "Moves the keys up or down by octaves: 0 plays C4 to B4." `velocity` "How hard every key plays, from 1% to 100%."
 
 *Not a duplicate:* MIDI Note plays a device's keys; Chord makes a chord from a pitch. The Keyboard is the only source a player plays on the tile itself.
 

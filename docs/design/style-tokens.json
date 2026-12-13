@@ -407,6 +407,58 @@
         }
       }
     },
+    "key_white": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.8275, 0.8431, 0.8706], "alpha": 1.0000, "hex": "#d3d7de" },
+      "$description": "A white key of the Keys widget: light, so the keys read as a piano's (panel-widgets.md, Keys).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 9.41 }, { "surface": "surfaces.key_black", "floor": "mark 3:1", "contrast": 9.98 }],
+          "nearest_role": { "role": "roles.audio", "delta_e": 10.2, "vision": "protanopia" }
+        }
+      }
+    },
+    "key_black": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1647, 0.1922], "alpha": 1.0000, "hex": "#262a31" },
+      "$description": "A black key of the Keys widget.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_white", "floor": "mark 3:1", "contrast": 9.98 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 35.3, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "key_held_white": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4863, 0.3059, 0.0235], "alpha": 1.0000, "hex": "#7c4e06" },
+      "$description": "A held white key: the amber of an on toggle, dark, so it stands out from the light key.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_white", "floor": "mark 3:1", "contrast": 4.93 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 20.7, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "key_held_black": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "A held black key: the amber of an on toggle, light, so it stands out from the dark key.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_black", "floor": "mark 3:1", "contrast": 7.11 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
     "text": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },

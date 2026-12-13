@@ -103,6 +103,10 @@ pub struct Widget {
 /// How many rows a knob takes, and a toggle or a light beside knobs.
 pub const KNOB_ROWS: u8 = 3;
 
+/// How many keys a Keys widget has: one octave, C to B (panel-widgets.md,
+/// Keys).
+pub const KEYS_IN_WIDGET: usize = 12;
+
 impl Widget {
     /// This widget, `width` grid units wide: a number, a select list, or a
     /// vertical fader as wide as what it lines up with, or an XY pad as wide
@@ -142,7 +146,11 @@ impl Widget {
     /// included. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
-        if self.face_spec().is_some() || self.data_slot().is_some() || self.serves_grid().is_some() {
+        if self.face_spec().is_some()
+            || self.data_slot().is_some()
+            || self.serves_grid().is_some()
+            || matches!(self.kind, WidgetKind::Keys { .. })
+        {
             return false;
         }
         self.bind == name || self.second() == Some(name)
@@ -522,6 +530,24 @@ impl Widget {
         }
     }
 
+    /// A piano keyboard of one octave (panel-widgets.md, Keys). `first_key`
+    /// is the hold of its C, and the next [`KEYS_IN_WIDGET`] - 1 parameters
+    /// hold the other keys in pitch order; `octave` names the whole-number
+    /// parameter that says which octave they play. Not a control: it binds
+    /// no parameter a player learns, modulates, or exposes.
+    pub const fn keys(x: u8, y: u8, first_key: &'static str, octave: &'static str) -> Self {
+        Self {
+            kind: WidgetKind::Keys { octave },
+            x,
+            y,
+            bind: first_key,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
     /// A button that is always momentary: `param` is high while it is held.
     /// It has no mode parameter (its `mode` is empty) and writes `param`
     /// only, which should be transient. The Transport's Reset uses it.
@@ -595,6 +621,7 @@ impl Widget {
         !matches!(
             self.kind,
             WidgetKind::Face { .. }
+                | WidgetKind::Keys { .. }
                 | WidgetKind::Grid { .. }
                 | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
@@ -762,6 +789,13 @@ pub enum WidgetKind {
         /// momentary press lasts. Usually transient.
         hold: &'static str,
     },
+    /// A piano keyboard of one octave (panel-widgets.md, Keys). The widget's
+    /// `bind` is the hold of its C; the holds of the other keys follow it.
+    /// Not a control: [`Widget::binds`] is false for every name.
+    Keys {
+        /// The whole-number parameter that says which octave the keys play.
+        octave: &'static str,
+    },
     /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
     /// Not a control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -857,6 +891,7 @@ impl WidgetKind {
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
+            Self::Keys { .. } => (14, 5),
             Self::Radio => (6, u8::try_from(2 * choices + 1).unwrap_or(u8::MAX)),
         }
     }
@@ -940,6 +975,7 @@ impl PartialEq for WidgetKind {
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
             (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
             (Self::GridShow, Self::GridShow) => true,
+            (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
             (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
             // Every kind is named here, not matched by `_`, so a new kind
             // does not build until it has an arm above.
@@ -963,6 +999,7 @@ impl PartialEq for WidgetKind {
                 | Self::Range { .. }
                 | Self::Face { .. }
                 | Self::Button { .. }
+                | Self::Keys { .. }
                 | Self::Grid { .. }
                 | Self::Curve { .. }
                 | Self::GridShow
@@ -1153,6 +1190,40 @@ impl ModuleDescriptor {
         self.displays.iter().find(|display| display.name == widget.bind)
     }
 
+    /// The parameter indexes of a Keys widget's holds, from C up, and of its
+    /// octave, or `None` for another widget or a missing name. The registry
+    /// checks that the holds are [`KEYS_IN_WIDGET`] in a run.
+    pub fn keys_params(&self, widget: &Widget) -> Option<(core::ops::Range<usize>, usize)> {
+        let WidgetKind::Keys { octave } = widget.kind else {
+            return None;
+        };
+        let first = self.param_index(widget.bind)?;
+        Some((first..first + KEYS_IN_WIDGET, self.param_index(octave)?))
+    }
+
+    /// Checks a Keys widget: [`KEYS_IN_WIDGET`] transient whole-number
+    /// parameters from 0 to 1 in a run from `first_key`, and a whole-number
+    /// `octave` (panel-widgets.md, Keys).
+    fn check_keys(&self, first_key: &str, octave: &str) -> Result<(), &'static str> {
+        let first = self.param_index(first_key).ok_or("no such first key")?;
+        let holds = self
+            .params
+            .get(first..first + KEYS_IN_WIDGET)
+            .ok_or("needs 12 key parameters")?;
+        if !holds
+            .iter()
+            .all(|p| p.is_transient() && p.options.integer && p.min == 0.0 && p.max == 1.0)
+        {
+            return Err("its 12 keys must be transient whole numbers from 0 to 1, in a run");
+        }
+        let octave = self.param_index(octave).ok_or("no such octave parameter")?;
+        let octave = &self.params[octave];
+        if !octave.options.integer || octave.is_transient() {
+            return Err("its octave must be a saved whole number");
+        }
+        Ok(())
+    }
+
     /// The parameter a control widget writes and shows, given the module's
     /// parameter values. A button in momentary mode uses its `hold`; every
     /// other control uses its `bind`. `None` if a name is missing or the
@@ -1334,6 +1405,7 @@ impl ModuleDescriptor {
                 // whole spec, so it is named by what it is.
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
                 WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
+                WidgetKind::Keys { .. } => format!("panel widget `{}` (keys): {problem}", widget.bind),
                 WidgetKind::Curve { .. } => format!("panel widget `{}` (curve): {problem}", widget.bind),
                 WidgetKind::GridShow => format!("panel widget `{}` (attribute picker): {problem}", widget.bind),
                 WidgetKind::ChordField { field } => {
@@ -1450,6 +1522,8 @@ impl ModuleDescriptor {
                     return Err(name("a face needs a width and a height"));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
+            } else if let WidgetKind::Keys { octave } = widget.kind {
+                self.check_keys(widget.bind, octave).map_err(&name)?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::Curve { spec } = widget.kind {

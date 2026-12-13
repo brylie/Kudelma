@@ -15,8 +15,9 @@ use loom_core::{
 };
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
 
-/// How many keys the keyboard has: two octaves, C to B.
-pub const KEYS: usize = 24;
+/// How many keys the keyboard has: one octave, C to B. One octave keeps
+/// every key a 24 px target (panel-widgets.md, Keys).
+pub const KEYS: usize = 12;
 
 /// The hold of one key: 0 or 1, never saved.
 const fn key_hold(name: &'static str, label: &'static str, description: &'static str) -> ParamSpec {
@@ -50,9 +51,9 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "octave",
             label: "Octave",
-            description: "Moves the keys up or down by octaves: 0 plays C4 to B5.",
-            min: -3.0,
-            max: 3.0,
+            description: "Moves the keys up or down by octaves: 0 plays C4 to B4.",
+            min: -4.0,
+            max: 4.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
@@ -69,136 +70,30 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .percent(),
-        key_hold(
-            "key1",
-            "Key 1",
-            "Held while the C of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key2",
-            "Key 2",
-            "Held while the C sharp of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key3",
-            "Key 3",
-            "Held while the D of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key4",
-            "Key 4",
-            "Held while the D sharp of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key5",
-            "Key 5",
-            "Held while the E of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key6",
-            "Key 6",
-            "Held while the F of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key7",
-            "Key 7",
-            "Held while the F sharp of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key8",
-            "Key 8",
-            "Held while the G of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key9",
-            "Key 9",
-            "Held while the G sharp of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key10",
-            "Key 10",
-            "Held while the A of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key11",
-            "Key 11",
-            "Held while the A sharp of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key12",
-            "Key 12",
-            "Held while the B of the lower octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key13",
-            "Key 13",
-            "Held while the C of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key14",
-            "Key 14",
-            "Held while the C sharp of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key15",
-            "Key 15",
-            "Held while the D of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key16",
-            "Key 16",
-            "Held while the D sharp of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key17",
-            "Key 17",
-            "Held while the E of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key18",
-            "Key 18",
-            "Held while the F of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key19",
-            "Key 19",
-            "Held while the F sharp of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key20",
-            "Key 20",
-            "Held while the G of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key21",
-            "Key 21",
-            "Held while the G sharp of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key22",
-            "Key 22",
-            "Held while the A of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key23",
-            "Key 23",
-            "Held while the A sharp of the upper octave is pressed. Never saved.",
-        ),
-        key_hold(
-            "key24",
-            "Key 24",
-            "Held while the B of the upper octave is pressed. Never saved.",
-        ),
+        key_hold("key1", "Key 1", "Held while the C key is pressed. Never saved."),
+        key_hold("key2", "Key 2", "Held while the C sharp key is pressed. Never saved."),
+        key_hold("key3", "Key 3", "Held while the D key is pressed. Never saved."),
+        key_hold("key4", "Key 4", "Held while the D sharp key is pressed. Never saved."),
+        key_hold("key5", "Key 5", "Held while the E key is pressed. Never saved."),
+        key_hold("key6", "Key 6", "Held while the F key is pressed. Never saved."),
+        key_hold("key7", "Key 7", "Held while the F sharp key is pressed. Never saved."),
+        key_hold("key8", "Key 8", "Held while the G key is pressed. Never saved."),
+        key_hold("key9", "Key 9", "Held while the G sharp key is pressed. Never saved."),
+        key_hold("key10", "Key 10", "Held while the A key is pressed. Never saved."),
+        key_hold("key11", "Key 11", "Held while the A sharp key is pressed. Never saved."),
+        key_hold("key12", "Key 12", "Held while the B key is pressed. Never saved."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Keyboard::new(config.sample_rate))),
+    // The keys first, one unit in from each side, then the row that changes
+    // how they play. Voices and Mode are in the inspector: they are set once
+    // per patch (note-effects.md, Keyboard).
     panel: Panel::new(
-        18,
-        3,
+        16,
+        8,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "voices").wide(4),
-            Widget::number(10, 0, "octave").wide(4),
-            Widget::knob(15, 0, "velocity"),
+            Widget::keys(1, 0, "key1", "octave"),
+            Widget::number(3, 6, "octave"),
+            Widget::knob(10, 5, "velocity"),
         ],
     )
     .spoken(spoken_line),
@@ -207,19 +102,19 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The range of notes the keys play, "C4 to B5", from `octave`.
+/// The range of notes the keys play, "C4 to B4", from `octave`.
 pub fn range_words(octave: f32) -> String {
     let octave = if octave.is_finite() {
-        octave.round().clamp(-3.0, 3.0)
+        octave.round().clamp(-4.0, 4.0)
     } else {
         0.0
     };
     let low = octave / 10.0;
-    let high = low + 0.1 + 11.0 / 120.0;
+    let high = low + 11.0 / 120.0;
     format!("{} to {}", loom_core::note_text(low), loom_core::note_text(high))
 }
 
-/// "Keyboard, C4 to B5, 2 keys held".
+/// "Keyboard, C4 to B4, 2 keys held".
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let octave = read.params.get(Keyboard::OCTAVE).copied().unwrap_or(0.0);
     let held = read
@@ -376,8 +271,8 @@ impl Keyboard {
 }
 
 const _: () = {
-    // The keys are 24 parameters in a run, in pitch order.
-    assert!(param_index!(KEYBOARD, "key24") == Keyboard::KEY1 + KEYS - 1);
+    // The keys are 12 parameters in a run, in pitch order.
+    assert!(param_index!(KEYBOARD, "key12") == Keyboard::KEY1 + KEYS - 1);
 };
 
 impl Module for Keyboard {
@@ -399,7 +294,7 @@ impl Module for Keyboard {
             // later buffer.
             self.count_taps();
             if frame == 0 {
-                let octave = octave.at_or(0, self.octave).round().clamp(-3.0, 3.0);
+                let octave = octave.at_or(0, self.octave).round().clamp(-4.0, 4.0);
                 let velocity = KEYBOARD.params[Self::VELOCITY].clamp(velocity.at_or(0, self.velocity));
                 self.apply_keys(octave, velocity);
             }

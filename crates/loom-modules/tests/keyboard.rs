@@ -139,6 +139,6 @@ fn the_keyboard_speaks_its_range_and_keys() {
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
     };
-    assert_eq!(line(&read), "Keyboard, C3 to B4, 2 keys held");
-    assert_eq!(ui::range_words(0.0), "C4 to B5");
+    assert_eq!(line(&read), "Keyboard, C3 to B3, 2 keys held");
+    assert_eq!(ui::range_words(0.0), "C4 to B4");
 }

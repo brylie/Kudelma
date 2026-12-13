@@ -883,7 +883,8 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Curve { .. }
             | WidgetKind::GridShow
             | WidgetKind::ChordField { .. }
-            | WidgetKind::Button { .. } => false,
+            | WidgetKind::Button { .. }
+            | WidgetKind::Keys { .. } => false,
         }
     }
     fn sample(_: &[f32], x: f32, _: f32) -> f32 {
@@ -930,6 +931,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             mode: "mode",
             hold: "hold",
         },
+        WidgetKind::Keys { octave: "octave" },
         WidgetKind::Grid { spec: &GRID },
         WidgetKind::Curve { spec: &CURVE },
     ] {

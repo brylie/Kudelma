@@ -196,6 +196,24 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("made.ghost_on_tile", Floor::Mark),
         ],
     ),
+    // A key is a mark on the tile, and the two kinds of key on each other.
+    // A held key is read against the key it fills (panel-widgets.md, Keys).
+    colour(
+        "surfaces.key_white",
+        Use::Mark,
+        &[("surfaces.tile", Floor::Mark), ("surfaces.key_black", Floor::Mark)],
+    ),
+    colour("surfaces.key_black", Use::Mark, &[("surfaces.key_white", Floor::Mark)]),
+    colour(
+        "surfaces.key_held_white",
+        Use::Mark,
+        &[("surfaces.key_white", Floor::Mark)],
+    ),
+    colour(
+        "surfaces.key_held_black",
+        Use::Mark,
+        &[("surfaces.key_black", Floor::Mark)],
+    ),
     // Text on a tile, and a curve widget's line and dots, which lie on
     // the tile's colour in the curve's box: the text floor there covers
     // them (panel-widgets.md, Curve, On a tile).

@@ -24,6 +24,17 @@ crate::group! {
         control_track: Colour,
         /// Knob and fader tracks and control outlines, with no text on them.
         control_edge: Colour,
+        /// A white key of the Keys widget: light, so the keys read as a
+        /// piano's (panel-widgets.md, Keys).
+        key_white: Colour,
+        /// A black key of the Keys widget.
+        key_black: Colour,
+        /// A held white key: the amber of an on toggle, dark, so it stands
+        /// out from the light key.
+        key_held_white: Colour,
+        /// A held black key: the amber of an on toggle, light, so it stands
+        /// out from the dark key.
+        key_held_black: Colour,
         /// Titles and bright text on the canvas.
         text: Colour,
         /// Port labels and quieter text on the canvas.
