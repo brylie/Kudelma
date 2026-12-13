@@ -114,10 +114,9 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Polyphony and voice allocation](polyphony.md) | [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), refining [ADR-0020](../adr/0020-inferred-channel-count.md); [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | Agreed, M2; the M3 sources are followed as checks only |
 | [Port and parameter text](port-and-parameter-text.md) | [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) | Implemented, M1 |
 | [Port ranges](port-ranges.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Tier 1 Agreed (M1), Tiers 2 and 3 Agreed (M3.5) |
-| [Recording](recording.md) | None yet (builds on [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md); an ADR for the shared Buffer is proposed) | Draft, proposed for Brylie |
 | [Release downloads](releases.md) | [ADR-0027](../adr/0027-prebuilt-release-downloads.md) | Agreed, M1 |
 | [Reverb](reverb.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)) | Agreed, M3 |
-| [Sampling](sampling.md) | None (builds on [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) and [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Draft, proposed for Brylie |
+| [Sampling](sampling.md) | None (builds on [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) and [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Slice Map: Agreed, M3 |
 | [Scale and tuning](scale-and-tuning.md) | [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) | Agreed, M3 |
 | [Shapers and Drive](shapers.md) | None (builds on [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Stereo cables](stereo.md) | [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M1 |
