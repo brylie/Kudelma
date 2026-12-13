@@ -1,7 +1,7 @@
 use super::*;
 
-/// At Hénon's settings the path stays on the attractor, in the box of his
-/// figure 2: x in −1.3 to 1.3, y in −0.4 to 0.4.
+/// At Hénon's settings the path stays on the attractor, in a box that holds
+/// it: x in −1.3 to 1.3, y in −0.4 to 0.4.
 #[test]
 fn the_path_stays_on_the_attractor() {
     let mut map = Henon::new(0.0, 0.0);

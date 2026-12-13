@@ -14,7 +14,7 @@ fn settled(r: f64, places: i32) -> Vec<i64> {
 }
 
 /// May's sequence: one value below r = 3, then cycles of 2 and 4, then
-/// chaos near 4 (May 1976, figure 4).
+/// chaos near 4 (May 1976).
 #[test]
 fn it_doubles_its_period_into_chaos() {
     assert_eq!(settled(2.8, 6).len(), 1);
@@ -31,6 +31,28 @@ fn it_settles_on_the_rest_point() {
         map.step(2.5);
     }
     assert!((map.value() - (1.0 - 1.0 / 2.5)).abs() < 1e-12);
+}
+
+/// From 0.5 at r = 4 the exact path is 1, then 0 for ever. The map instead
+/// holds off 0 and 1 and goes on to chaos.
+#[test]
+fn it_never_dies_at_0_or_1() {
+    let mut map = Logistic::new(0.5);
+    let late: Vec<f64> = (0..200).map(|_| map.step(4.0)).skip(100).collect();
+    assert!(late.iter().any(|&v| v > 0.5), "it stays alive");
+}
+
+/// A long run at a low r falls near 0, as the theory says, and the map
+/// leaves again when r rises.
+#[test]
+fn it_wakes_after_a_low_r() {
+    let mut map = Logistic::new(0.3);
+    for _ in 0..100_000 {
+        map.step(0.5);
+    }
+    assert_eq!(map.value(), FLOOR);
+    let late: Vec<f64> = (0..200).map(|_| map.step(3.9)).skip(100).collect();
+    assert!(late.iter().any(|&v| v > 0.5));
 }
 
 /// At any r the value stays in 0 to 1, and a wild r is held or ignored.

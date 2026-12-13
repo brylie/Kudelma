@@ -14,6 +14,15 @@
 pub trait Flow<const N: usize> {
     /// The rate of change of each variable at `x`.
     fn derivative(&self, x: &[f64; N]) -> [f64; N];
+
+    /// A state after a whole step, kept out of a trap that only rounding
+    /// reaches: for example an unstable rest point the path can land on
+    /// exactly and never leave. [`Stepper`] applies it after each step. By
+    /// default it changes nothing.
+    #[inline]
+    fn guard(&self, x: [f64; N]) -> [f64; N] {
+        x
+    }
 }
 
 /// `x + h × k`, for each variable.
@@ -66,8 +75,8 @@ impl<const N: usize> Stepper<N> {
 
     /// Moves the read on by `steps` system steps of size `h`, taking whole
     /// steps as it passes each one, at most [`MOST_STEPS`], and returns the
-    /// state there. A `steps` that is not a finite number above 0 moves
-    /// nothing. A step that would leave the finite numbers is not taken, and
+    /// state there, after [`Flow::guard`]. A `steps` that is not a finite
+    /// number above 0 moves nothing. A step that would leave the finite numbers is not taken, and
     /// the read holds at the last good state.
     #[inline]
     pub fn advance(&mut self, flow: &impl Flow<N>, h: f64, steps: f64) -> [f64; N] {
@@ -75,7 +84,7 @@ impl<const N: usize> Stepper<N> {
             self.fraction += steps;
             let mut taken = 0;
             while self.fraction >= 1.0 && taken < MOST_STEPS {
-                let step = rk4(flow, &self.next, h);
+                let step = flow.guard(rk4(flow, &self.next, h));
                 if step.iter().all(|v| v.is_finite()) {
                     self.last = self.next;
                     self.next = step;
