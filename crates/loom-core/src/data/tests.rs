@@ -314,3 +314,14 @@ fn a_text_default_must_suit_its_slot() {
     };
     assert!(SlotData::default_problem(&audio).is_some());
 }
+
+/// A new module's formula slot plays its declared default compiled, so a
+/// new Expression passes A before anything is sent (expression.md, rule 11).
+#[test]
+fn a_formula_slot_plays_its_default_compiled() {
+    let played = SlotData::played_default(&formula_slot(formula::MAX_CHARS));
+    let SlotData::Program(program) = played else {
+        panic!("{played:?}")
+    };
+    assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.25);
+}

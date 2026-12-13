@@ -325,6 +325,8 @@ impl SlotData {
                 let table = Self::default_table(spec);
                 Self::builtin_wavetable(table).unwrap_or(Self::Empty)
             }
+            // A formula plays compiled (expression.md, rule 10).
+            (_, DataKind::Text(limits)) if limits.formula => Self::Empty.formula_program(spec).unwrap_or(Self::Empty),
             (DataDefault::Empty, _) => Self::Empty,
             _ => Self::default_of(spec),
         }
