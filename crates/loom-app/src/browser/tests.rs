@@ -1,5 +1,5 @@
 use super::*;
-use loom_modules::{display, osc, phase, time};
+use loom_modules::{display, fx, osc, phase, time};
 
 fn modules() -> Vec<&'static ModuleDescriptor> {
     loom_modules::registry().iter().collect()
@@ -43,11 +43,14 @@ fn family_and_category_names_both_match() {
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
     assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
-    // "Phase" starts with "phase"; so do "Phase Mirror", "Phase Reset", and
-    // the others, and they sort after it by name.
+    // "Phaser", "Phase", "Phase Mirror", "Phase Reset", and the others all
+    // start with "phase". Ties keep the empty-search order, family first, so
+    // the Phaser (Filters and effects) comes before the Phase family, and the
+    // Phase family sorts by name.
     assert_eq!(
-        ids(&search(&modules(), "phase"))[..9],
+        ids(&search(&modules(), "phase"))[..10],
         [
+            fx::phaser::PHASER.id,
             phase::PHASE.id,
             phase::MIRROR.id,
             phase::RESET.id,

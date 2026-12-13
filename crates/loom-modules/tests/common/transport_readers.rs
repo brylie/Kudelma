@@ -21,6 +21,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("clock/quantise.rs", &[("QUANTISE", &clock::QUANTISE)]),
     ("env/function.rs", &[("FUNCTION_GENERATOR", &env::FUNCTION_GENERATOR)]),
     ("fx/delay.rs", &[("DELAY", &fx::delay::DELAY)]),
+    ("fx/phaser.rs", &[("PHASER", &fx::phaser::PHASER)]),
     ("gate.rs", &[("EUCLID", &gate::EUCLID)]),
     ("gate/automaton.rs", &[("AUTOMATON", &gate::AUTOMATON)]),
     ("gate/markov.rs", &[("MARKOV", &gate::MARKOV)]),
