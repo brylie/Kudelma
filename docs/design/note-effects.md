@@ -227,6 +227,69 @@ Every source that reads a note bundle shares two pieces of `crates/loom-modules/
 
 Voice assigner uses both, and its reference renders are unchanged by the move.
 
+## Players and monitors
+
+Modules a player plays by hand, or reads to check what a MIDI device sends. XY pad and the Keyboard are controls on the tile; Key state and Note monitor read the MIDI input, as MIDI Note does ([polyphony](polyphony.md)) does, and listen to one channel or all (`channel`: 0 every channel, 1 to 16 one).
+
+## XY pad (MT-UI-03)
+
+`loom.control.xy-pad`, named XY Pad: a point on a square. Its X and Y, and four corner levels that blend at a steady loudness.
+
+| | |
+|---|---|
+| Inputs | none. |
+| Outputs | `x`, `y` (modulation, 0 to 1). `top_left`, `top_right`, `bottom_left`, `bottom_right` (modulation, 0 to 1). |
+| Parameters | `x`, `y`: 0 to 1, default 0.5, 5 ms glide. Both take modulation and MIDI learn, one per axis. |
+| Panel | The [XY pad](panel-widgets.md#xy-pad) widget, 6 × 6, captioned "Point". 6 × 6. |
+
+- **`x` and `y` outputs** are the glided parameters, so a cable or a modulation assignment from them moves as the point does. 0 is the left and the bottom edge.
+- **The corner levels** are the equal-power blend over the square: `bottom_left = √((1 − x)(1 − y))`, `bottom_right = √(x(1 − y))`, `top_left = √((1 − x)y)`, `top_right = √(xy)`, with `x` and `y` clamped to 0 to 1 first. The squares of the four sum to 1 at every point, so four sources each scaled by one corner keep a steady power as the point moves. At a corner that corner is 1 and the others 0; at the centre each is 0.5. *Why the square root:* it is the equal-power (constant-power) pan law in each axis (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996, the chapter on sound spatialisation), and the product of two equal-power pairs is again equal-power.
+- **One job** (ADR-0081): there is no one-axis crossfader view. A crossfade between two sources is [Crossfade](p1-modules.md#mixing-and-shaping-mt-mix-01-mt-mix-02-mt-level-02-mt-level-03-mt-level-05); along the bottom edge the pad's `bottom_left` and `bottom_right` are an equal-power pair.
+- **Spoken line:** "XY Pad, Point, X 0.50, Y 0.50".
+- **Words:** module "A point on a square: its X and Y, and four corner levels that blend at a steady loudness." `top_left` "Loudest with the point in the top left corner. The four corners always blend to the same power."
+
+*Not a duplicate:* Macro is one value; XY scope draws two signals and takes no input from the player.
+
+## Key state (MT-IO-08)
+
+`loom.io.key-state`, named Key State: whether one key is held on the MIDI input, whether any is, and how many are.
+
+| | |
+|---|---|
+| Inputs | none. It reads the MIDI input. |
+| Outputs | `held` (gate): the chosen key is held. `any` (gate): at least one key is held. `count` (modulation, 0 to 128): how many keys are held. |
+| Parameters | `key`: whole −60 to 67 semitones from middle C, unit `st`, default 0 (MIDI notes 0 to 127, as on [Note filter](#note-filter-mt-note-07)). `channel`: whole 0 to 16, default 0. |
+| Panel | Numbers for `key` and `channel` in a row; lights for `held` and `any` and a readout of the count below. 12 × 4. |
+
+- **A key is held** from its note-on to its note-off. A note-on of velocity 0 is a note-off. A key is counted once per channel and number, so a second note-on for a key already held changes nothing, and one note-off releases it. Messages on a channel `channel` does not accept are ignored. The sustain pedal holds no key.
+- **Every key counts,** however many voices a synth has: `count` reaches 128 on one channel, and more across channels, up to 16 × 128. *Why:* the count is of keys, not voices.
+- **Messages land on their frame,** as on [Controller input](p1-modules.md#controller-input-mt-io-04): every message at or before a frame is read before that frame is written, so the outputs are the same at any block size.
+- **`channel` changes** count again from the keys held now on the channels it accepts. **`reset`** and a MIDI device going away release every key.
+- **Displays:** `held` and `any` (Level, 0 or 1, for the lights), `count` (Level, 0 to 128, a whole number).
+- **Spoken line:** "Key State, Key C4, Channel all, held, 3 keys".
+- **Words:** module "Reports whether one key is held on the MIDI input, whether any key is, and how many are." `count` "How many keys are held, on the channels it listens to."
+
+*Not a duplicate:* Note values counts the voices of a note cable, up to 16, and knows no key number.
+
+## Note monitor (MT-VIEW-04)
+
+`loom.display.note-monitor`, named Note Monitor: the last note and the last controller the MIDI input sent, to check a setup.
+
+| | |
+|---|---|
+| Inputs, outputs | none. It reads the MIDI input. |
+| Parameters | `channel`: whole 0 to 16, default 0. |
+| Displays | `note` (the last note-on's pitch, 0.1 per octave from middle C, shown as a note name such as "C4"), `velocity` (its velocity, 0 to 127), `controller` (the last controller: 0 to 127 a controller number, 128 pitch bend, 129 channel pressure), `value` (its value: 0 to 127, or −8,192 to 8,191 for pitch bend). All Level. |
+| Panel | A row with a readout of the note and one of its velocity, and a row with a readout of the controller and one of its value. 12 × 4. `channel` in the inspector. |
+
+- **Before the first message** each line reads "--" (the display value is NaN), so a player sees nothing has arrived yet.
+- **The controller line** reads "CC 74" for a controller, "Pitch bend" or "Pressure" for the others. Each message replaces the last; a note-off changes nothing. *Why bend and pressure here:* a player checking a keyboard moves its wheels and presses its keys, and wants to see that they arrive.
+- **No light, no list, and no channel line.** A module has at most four display values, and the four lines use them. *Why:* a list of past messages needs a widget the baseline does not have ([panel widgets](panel-widgets.md#out-of-scope)).
+- **Spoken line:** "Note Monitor, Note C4, Velocity 100, CC 74, Value 64".
+- **Words:** module "Shows the last note and the last controller the MIDI input sent, to check a setup."
+
+*Not a duplicate:* Number display shows a signal; this reads MIDI before any module.
+
 ## Acceptance criteria
 
 - [x] Pitch math: 2 scale steps in C major move E4 to G4, and E4 bent 20 cents up to G4 plus 20 cents. 0 steps leaves any pitch unchanged to the last bit (`two_scale_steps_move_e_to_g_and_keep_a_bend`, `no_moves_leave_the_pitch_unchanged_to_the_bit`).
