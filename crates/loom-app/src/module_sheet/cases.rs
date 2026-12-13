@@ -37,6 +37,10 @@ pub(super) struct Case {
     pub(super) held: Option<(&'static str, f32)>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
+    /// True to put a Scale and Tuning module playing C major in the
+    /// patch, and play the cell, for a module that follows the patch
+    /// scale.
+    pub(super) in_major: bool,
 }
 
 impl Case {
@@ -51,7 +55,14 @@ impl Case {
             hover: None,
             held: None,
             zoom: None,
+            in_major: false,
         }
+    }
+
+    /// The case played in C major, from a Scale and Tuning module.
+    const fn in_major(mut self) -> Self {
+        self.in_major = true;
+        self
     }
 
     /// The case with `input` held at `value`.
@@ -94,7 +105,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, lfo, time};
+use loom_modules::{display, dynamics, eq, fx, gate, lfo, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -250,8 +261,9 @@ const EQ: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 8] = [
     (&dynamics::DYNAMICS, DYNAMICS),
+    (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
@@ -259,6 +271,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
     (&display::NUMBER, NUMBER),
     (&lfo::LFO, LFO),
 ];
+
+/// Markov as a player meets it: in a seven-note scale, not the module
+/// view's twelve notes, so its face shows the register a melody uses.
+const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

@@ -760,7 +760,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() {
+            let patch = if case.assigned.is_some() || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -941,6 +941,13 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
     patch
 }
 
+/// A Scale and Tuning module playing C major, for a case played in it.
+const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
+    PatchModule(id: 1, kind: "loom.pitch.scale@1", data: {
+        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+    }),
+])"#;
+
 /// The module with a case's values, tempo, and assignment.
 fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
     let unknown = |what: &str| format!("{}: case \"{}\": {what}", module.id, case.label);
@@ -981,6 +988,12 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if case.in_major {
+        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
+        let mut module = scale.modules.remove(0);
+        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+        patch.modules.push(module);
     }
     Ok(patch)
 }
