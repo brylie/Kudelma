@@ -36,6 +36,7 @@ const EXCEPTIONS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     env::EXCEPTIONS,
     filter::EXCEPTIONS,
     fx::EXCEPTIONS,
+    gate::EXCEPTIONS,
     lfo::EXCEPTIONS,
     logic::EXCEPTIONS,
     note::EXCEPTIONS,

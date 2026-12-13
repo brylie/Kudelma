@@ -1,67 +1,104 @@
-//! Markov (MT-SEQ-10): learns which note follows which from a played line,
-//! and plays a line that keeps those moves in their proportions
-//! (`docs/design/generators.md`, Markov). Background:
+//! Markov (MT-SEQ-10): plays a line in the patch scale, each note picked from
+//! chances that depend on the note before. The chances start from a style,
+//! published statistics of how melodies move, and notes played into it add
+//! to them (`docs/design/generators.md`, Markov). Background:
 //! `docs/learn/markov-chains.md`.
 
 use super::gate_output;
 use super::hit_length::HitLength;
 use super::step_follower::{StepFollower, StepFrame, StepSource};
+use crate::pitch::{own_scale, own_scale_slot, scale_param};
 use crate::rand::{Streams, seed_from, seed_param};
+use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, param_index,
 };
 use loom_dsp::markov::{Chain, MAX_STATES};
 use loom_dsp::random::Rng;
+use loom_theory::melody::{self, Style};
 
 /// The most steps in one phase cycle.
 const MAX_STEPS: u32 = 32;
 
 /// Cents in one unit of pitch: pitch is 0.1 per octave.
-const CENTS_PER_UNIT: f32 = 12_000.0;
+const CENTS_PER_UNIT: f64 = 12_000.0;
+
+/// Cents in a semitone.
+const SEMITONE: f64 = 100.0;
 
 /// The furthest a learned note may be from middle C: 10 octaves either
 /// way, past the ends of a piano and of MIDI notes.
 const MAX_PITCH: f32 = 1.0;
 
-/// The count readout: how many notes and moves it has learned.
-fn learned_text(read: &loom_core::PanelRead<'_>) -> String {
-    let notes = read.displays.first().copied().unwrap_or(0.0).max(0.0) as u32;
-    let moves = read.displays.get(1).copied().unwrap_or(0.0).max(0.0) as u32;
-    match notes {
-        0 => "Nothing learned".to_string(),
-        _ => format!(
-            "{}{} {}, {} {}",
-            if notes as usize >= MAX_STATES { "Full: " } else { "" },
-            notes,
-            if notes == 1 { "note" } else { "notes" },
-            moves,
-            if moves == 1 { "move" } else { "moves" }
-        ),
-    }
-}
+/// The most moves the style can count as.
+const MAX_WEIGHT: f32 = 64.0;
 
-/// The saving readout: what happens to what it learned.
-fn saved_text(read: &loom_core::PanelRead<'_>) -> String {
-    let notes = read.displays.first().copied().unwrap_or(0.0);
-    if notes > 0.0 {
-        "Learned, not saved yet".to_string()
+/// How near two pitches in cents are to count as the same.
+const SAME: f64 = 0.5;
+
+/// The `mode` display's values: the scale's colour, plus 2 while learned
+/// moves are set aside.
+const MODES: [&str; 4] = ["Minor", "Major", "Minor, moves set aside", "Major, moves set aside"];
+
+/// The styles' names, in the order of the select list.
+const STYLE_NAMES: [&str; 5] = ["Folk", "Hymn", "Song", "Wide", "Even"];
+
+/// A pitch's name, by its nearest semitone, with cents only when it is more
+/// than 5 cents off: "G4", "G4 +12¢".
+fn note_name(pitch: f32) -> String {
+    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    let cents = (f64::from(pitch) * CENTS_PER_UNIT).round() as i64;
+    let semitones = (cents as f64 / SEMITONE).round() as i64;
+    let off = cents - semitones * 100;
+    let name = NAMES[semitones.rem_euclid(12) as usize];
+    let octave = 4 + semitones.div_euclid(12);
+    if off.abs() > 5 {
+        format!("{name}{octave} {off:+}¢")
     } else {
-        "Turn on Learn and play".to_string()
+        format!("{name}{octave}")
     }
 }
 
-/// `loom.seq.markov` (MT-SEQ-10): counts which note follows which while
-/// Learn is on, and on each step picks the next note from the current
-/// note's counts.
+/// The readout: the style, the scale's colour, the degree and note playing,
+/// and what it learned.
+fn degree_text(read: &loom_core::PanelRead<'_>) -> String {
+    let display = |i: usize| read.displays.get(i).copied().unwrap_or(0.0);
+    let style = read.params.get(Markov::STYLE).copied().unwrap_or(0.0).round().max(0.0) as usize;
+    let style = STYLE_NAMES.get(style).copied().unwrap_or("Even");
+    let degree = display(0).round().max(0.0) as u32;
+    let mode = display(3).round().clamp(0.0, 3.0) as u32;
+    let mut text = if style == "Even" {
+        style.to_string()
+    } else {
+        format!("{style}, {}", if mode & 1 == 1 { "major" } else { "minor" })
+    };
+    if degree > 0 {
+        text.push_str(&format!(" · degree {degree}, {}", note_name(display(1))));
+    }
+    let moves = display(2).round().max(0.0) as u32;
+    if moves > 0 {
+        let noun = if moves == 1 { "move" } else { "moves" };
+        if mode & 2 == 2 {
+            text.push_str(&format!(" · {moves} learned {noun} set aside"));
+        } else {
+            text.push_str(&format!(" · learned {moves} {noun}, not saved"));
+        }
+    }
+    text
+}
+
+/// `loom.seq.markov` (MT-SEQ-10): plays a line in the patch scale, each note
+/// picked from a style's chances for what follows the note before, with
+/// learned moves added.
 pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
     id: "loom.seq.markov",
     version: 1,
     name: "Markov",
     category: "Sequencer",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Learns which note follows which from a line you play, then plays a line that keeps those moves in the same proportions but never quite repeats. What it learns is not saved yet: closing or reopening the patch, or Panic, clears it.",
+    description: "Plays a line in the patch scale that moves the way melodies do, each note picked from a style of melody (Folk, Hymn, Song, or Wide) and from what you teach it with Learn. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on.",
     inputs: &[
         PortSpec {
             name: "phase",
@@ -80,13 +117,13 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         super::gate_input(
             "reset",
             "Reset",
-            "A rising edge goes back to the first note it learned, at the next step. It does not forget.",
+            "A rising edge goes back to the first note at the next step. It does not forget what it learned.",
         ),
         PortSpec {
             name: "pitch",
             label: "Pitch",
             signal: SignalType::Pitch,
-            description: "The notes to learn from, read as each one starts on Played. A note more than 10 octaves from middle C is not learned.",
+            description: "The notes to learn from, read as each one starts on Played, moved by octaves into the register and snapped to its nearest note. A note more than 10 octaves from middle C is not learned.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -95,7 +132,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             name: "played",
             label: "Played",
             signal: SignalType::Gate,
-            description: "The gate of the notes to learn from. While Learn is on, each rising edge learns the note on Pitch.",
+            description: "The gate of the notes to learn from. While Learn is on, each rising edge learns the note on Pitch. With no cable there is nothing to learn, and the style plays.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -106,7 +143,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             name: "pitch",
             label: "Pitch",
             signal: SignalType::Pitch,
-            description: "The note it plays, held between steps. 0 until its first note.",
+            description: "The note it plays, held between steps. 0 until its first step.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -114,13 +151,9 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         gate_output(
             "gate",
             "Gate",
-            "Rises on each step and falls after the length. Low until it has learned a note.",
+            "Rises on each step and falls after the length. Low while the register has no note.",
         ),
-        gate_output(
-            "trigger",
-            "Trigger",
-            "Fires once on each step. Silent until it has learned a note.",
-        ),
+        gate_output("trigger", "Trigger", "Fires once on each step that plays a note."),
     ],
     params: &[
         ParamSpec {
@@ -148,6 +181,40 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         }
         .integer(),
         ParamSpec {
+            name: "style",
+            label: "Style",
+            description: "How the line moves, from published statistics of melodies. Folk: mostly steps, in a narrow range. Hymn: the smallest steps, the narrowest range. Song: steps with more room. Wide: larger leaps over a wide range. Even: every note alike, to hear what the others add.",
+            min: 0.0,
+            max: 4.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&STYLE_NAMES),
+        ParamSpec {
+            name: "lowest",
+            label: "Lowest",
+            description: "The lowest note it plays, in semitones from middle C.",
+            min: -36.0,
+            max: 36.0,
+            default: 0.0,
+            unit: "st",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer(),
+        ParamSpec {
+            name: "span",
+            label: "Span",
+            description: "How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32.",
+            min: 1.0,
+            max: 48.0,
+            default: 24.0,
+            unit: "st",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer(),
+        ParamSpec {
             name: "learn",
             label: "Learn",
             description: "On: each note played on Pitch and Played adds one move from the note before. Turning it on starts a new take, so no move joins two takes.",
@@ -160,9 +227,20 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Off", "On"]),
         ParamSpec {
+            name: "weight",
+            label: "Weight",
+            description: "How many learned moves the style counts as. At 16, sixteen learned moves out of a note weigh as much as the style. At 0, a note with learned moves plays only those.",
+            min: 0.0,
+            max: MAX_WEIGHT,
+            default: 16.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer(),
+        ParamSpec {
             name: "clear",
             label: "Clear",
-            description: "Forgets every note and move it learned, once per press. Never saved.",
+            description: "Forgets every move it learned, once per press, and the style plays on. Never saved.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -182,77 +260,86 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .percent(),
-        seed_param("Picks the line it plays from what it learned. The same seed and the same moves give the same line."),
+        seed_param("Picks the line. The same seed, style, and moves give the same line."),
+        scale_param(
+            "Patch: the notes follow the patch's scale. Own: this module's own notes, over the patch tuning, with every note on until you edit them.",
+        ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Markov::new())),
     panel: Panel::new(
         12,
-        10,
+        14,
         &[
-            Widget::select(0, 0, "source"),
-            Widget::number(6, 0, "steps").wide(6),
-            Widget::toggle(0, 2, "learn"),
-            Widget::knob(3, 2, "length"),
-            Widget::momentary(6, 2, "clear"),
-            Widget::readout_text(0, 6, 12, "notes", learned_text),
-            Widget::readout_text(0, 8, 12, "saved", saved_text),
+            Widget::select(0, 0, "style"),
+            Widget::select(6, 0, "source"),
+            Widget::number(0, 2, "seed").wide(6),
+            Widget::number(6, 2, "steps").wide(6),
+            Widget::knob(1, 4, "lowest"),
+            Widget::knob(4, 4, "span"),
+            Widget::knob(7, 4, "length"),
+            Widget::toggle(0, 7, "learn"),
+            Widget::number(6, 7, "weight").wide(6),
+            Widget::momentary(3, 9, "clear"),
+            Widget::readout_text(0, 12, 12, "degree", degree_text),
         ],
     ),
     displays: &[
         DisplaySpec {
-            name: "notes",
-            label: "Notes",
-            description: "How many notes and moves it has learned, up to 16 notes. Not saved yet: closing or reopening the patch, or Panic, clears it.",
+            name: "degree",
+            label: "Degree",
+            description: "The degree of the scale it is playing, counted from 1 at the root; 0 before the first step.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
-                max: MAX_STATES as f32,
+                max: 64.0,
                 unit: "",
                 format: loom_core::DisplayFormat::Number { decimals: 0 },
             },
-            text: Some(learned_text),
-        },
-        DisplaySpec {
-            name: "moves",
-            label: "Moves",
-            description: "How many moves it has learned between notes.",
-            kind: DisplayKind::Level,
-            range: DisplayRange {
-                min: 0.0,
-                max: 65_535.0 * 256.0,
-                unit: "",
-                format: loom_core::DisplayFormat::Number { decimals: 0 },
-            },
-            text: None,
+            text: Some(degree_text),
         },
         DisplaySpec {
             name: "note",
             label: "Note",
-            description: "Which learned note it is playing, counted from 1 in the order learned; 0 before the first.",
+            description: "The note it is playing.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -1.0,
+                max: 1.0,
+                unit: "",
+                format: loom_core::DisplayFormat::Note,
+            },
+            text: None,
+        },
+        DisplaySpec {
+            name: "moves",
+            label: "Moves",
+            description: "How many moves it has learned. Not saved yet: closing or reopening the patch, or Panic, forgets them.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
-                max: MAX_STATES as f32,
+                max: 65_535.0 * 1024.0,
                 unit: "",
                 format: loom_core::DisplayFormat::Number { decimals: 0 },
             },
             text: None,
         },
         DisplaySpec {
-            name: "saved",
-            label: "Saved",
-            description: "Whether it has learned anything that is not saved. What it learns lives only while the patch is open: closing or reopening the patch, or Panic, clears it.",
+            name: "mode",
+            label: "Mode",
+            description: "Whether the scale reads as major (it has a major third above its root) or minor, and whether the learned moves are set aside, waiting for a register of the size they were learned in.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
-                max: 1.0,
+                max: 3.0,
                 unit: "",
-                format: loom_core::DisplayFormat::Number { decimals: 0 },
+                format: loom_core::DisplayFormat::Choices(&MODES),
             },
-            text: Some(saved_text),
+            text: None,
         },
     ],
-    data: &[],
+    data: &[own_scale_slot(
+        "The module's own scale, used when Scale is Own: one cell per step of the tuning. A cell that is on puts that step in the scale. It starts with every note on.",
+    )],
     roles: &[],
 };
 
@@ -265,14 +352,158 @@ fn count(value: f32) -> u32 {
     value.round().max(0.0) as u32
 }
 
+/// The notes it plays now: the scale's notes in the register, lowest first.
+#[derive(Clone, Copy)]
+struct Register {
+    /// Each note's cents from middle C.
+    cents: [f64; MAX_STATES],
+    /// Each note's cents above the root, within one period.
+    above_root: [f64; MAX_STATES],
+    /// Each note's degree, counted from 1 at the root.
+    degree: [u8; MAX_STATES],
+    /// How many notes it has.
+    len: usize,
+    /// Whether the scale reads as major.
+    major: bool,
+    /// The middle of the register, in cents.
+    centre: f64,
+    /// The tuning's period, in cents.
+    period: f64,
+}
+
+impl Register {
+    /// The scale's notes from `lowest` to `lowest + span` cents, at most
+    /// [`MAX_STATES`]: past that, the lowest ones.
+    fn new(tuning: &Tuning, scale: Scale, lowest: f64, span: f64) -> Register {
+        let count = tuning.count();
+        let scale = scale.fit(count);
+        let period = tuning.period_cents();
+        let root = tuning.classes()[scale.root().min(count - 1)];
+        let notes = scale.notes(count);
+        let mut register = Register {
+            cents: [0.0; MAX_STATES],
+            above_root: [0.0; MAX_STATES],
+            degree: [0; MAX_STATES],
+            len: 0,
+            major: melody::is_major(
+                tuning
+                    .classes()
+                    .iter()
+                    .enumerate()
+                    .filter(|&(class, _)| scale.contains(class))
+                    .map(|(_, &cents)| (cents - root).rem_euclid(period)),
+            ),
+            centre: lowest + span / 2.0,
+            period,
+        };
+        if notes == 0 {
+            return register;
+        }
+        // Each class's degree, from step 0, the first class at or below the
+        // root (scale-and-tuning.md, Counting scale steps).
+        let mut degree_of = [0u8; loom_theory::MAX_CLASSES];
+        for step in 0..notes {
+            if let Some((class, _)) = scale.step(step as i32, count) {
+                degree_of[class] = (step + 1) as u8;
+            }
+        }
+        let first = (lowest / period).floor() as i32 - 1;
+        let last = ((lowest + span) / period).ceil() as i32 + 1;
+        'fill: for octave in first..=last {
+            for class in (0..count).filter(|&class| scale.contains(class)) {
+                let cents = tuning.cents_of(class, octave);
+                if cents < lowest - SAME || cents > lowest + span + SAME {
+                    continue;
+                }
+                if register.len == MAX_STATES {
+                    break 'fill;
+                }
+                register.cents[register.len] = cents;
+                register.above_root[register.len] = (cents - root).rem_euclid(period);
+                register.degree[register.len] = degree_of[class];
+                register.len += 1;
+            }
+        }
+        register
+    }
+
+    /// The note nearest `cents`, the lower on a tie; `None` when empty.
+    fn nearest(&self, cents: f64) -> Option<usize> {
+        (0..self.len).min_by(|&a, &b| {
+            let (da, db) = ((self.cents[a] - cents).abs(), (self.cents[b] - cents).abs());
+            // A pitch arrives through `f32`, so a tie is within half a cent.
+            if (da - db).abs() < SAME {
+                a.cmp(&b)
+            } else {
+                da.total_cmp(&db)
+            }
+        })
+    }
+
+    /// The first note after a start: the root nearest the middle, or the
+    /// note nearest the middle when the root is not in.
+    fn start(&self) -> Option<usize> {
+        let roots = (0..self.len).filter(|&i| {
+            let above = self.above_root[i];
+            above < SAME || self.period - above < SAME
+        });
+        roots
+            .min_by(|&a, &b| {
+                (self.cents[a] - self.centre)
+                    .abs()
+                    .total_cmp(&(self.cents[b] - self.centre).abs())
+            })
+            .or_else(|| self.nearest(self.centre))
+    }
+
+    /// A played pitch in cents, moved by whole periods into the register and
+    /// snapped to its nearest note.
+    fn learnable(&self, mut cents: f64) -> Option<usize> {
+        if self.len == 0 {
+            return None;
+        }
+        let (low, high) = (self.cents[0], self.cents[self.len - 1]);
+        // Down below the top, then up past the bottom: a register narrower
+        // than a period may leave it between, where the nearest note takes
+        // it. The pitch is within 10 octaves, so each loop is short.
+        while cents > high + SAME {
+            cents -= self.period;
+        }
+        while cents < low - SAME {
+            cents += self.period;
+        }
+        self.nearest(cents)
+    }
+
+    /// The style's weights for each move out of note `from`.
+    fn prior(&self, style: Style, from: usize, row: &mut [f64; MAX_STATES]) {
+        for (to, weight) in row.iter_mut().enumerate().take(self.len) {
+            *weight = melody::weight(
+                style,
+                self.major,
+                self.cents[from],
+                self.cents[to],
+                self.centre,
+                self.above_root[to],
+            );
+        }
+    }
+}
+
 /// State for `loom.seq.markov`.
 #[derive(Clone)]
 struct Markov {
     source: bool,
     steps: u32,
+    style: u32,
+    lowest: f32,
+    span: f32,
     learn: bool,
+    weight: f32,
     clear: bool,
     length: f32,
+    /// Own scale, rather than the patch's.
+    own: bool,
     /// The knob's base seed. Only `set_param` writes it.
     seed: u32,
     /// The seed the picks come from: the modulated seed while an assignment
@@ -282,22 +513,26 @@ struct Markov {
     channel: Option<usize>,
     /// The picks' random stream.
     rng: Rng,
-    /// The moves learned between notes, by the notes' order of learning.
+    /// The moves learned, by place in the register.
     chain: Chain,
-    /// The learned notes in cents from middle C, in the order learned.
-    notes: [i32; MAX_STATES],
-    /// How many of `notes` are learned.
-    learned: usize,
-    /// The note learned last in this take, which the next one moves from.
-    /// `None` at the start of a take, and after a note that did not fit.
+    /// The size of the register the moves were learned in; 0 with none.
+    learned_in: usize,
+    /// The register note learned last in this take, which the next one
+    /// moves from. `None` at the start of a take.
     last: Option<usize>,
     /// Learn on the frame before, so turning it on starts a take.
     learning: bool,
     /// Clear held on the frame before, so a press forgets once.
     clearing: bool,
-    /// The learned note playing, or `None` before the first step after a
-    /// start, a reset, or a Clear.
-    current: Option<usize>,
+    /// The note playing, in cents from middle C, or `None` before the first
+    /// step after a start or a reset.
+    current: Option<f64>,
+    /// The degree playing, from 1, or 0 before the first step.
+    degree: u8,
+    /// Whether the register read at the last step was major.
+    major: bool,
+    /// The size of the register at the last step.
+    size: usize,
     /// The pitch out, held between steps.
     pitch: f32,
     /// The steps, from the phase or the clock (shared with Automaton).
@@ -314,10 +549,16 @@ struct Markov {
 impl Markov {
     const SOURCE: usize = param_index!(MARKOV, "source");
     const STEPS: usize = param_index!(MARKOV, "steps");
+    const STYLE: usize = param_index!(MARKOV, "style");
+    const LOWEST: usize = param_index!(MARKOV, "lowest");
+    const SPAN: usize = param_index!(MARKOV, "span");
     const LEARN: usize = param_index!(MARKOV, "learn");
+    const WEIGHT: usize = param_index!(MARKOV, "weight");
     const CLEAR: usize = param_index!(MARKOV, "clear");
     const LENGTH: usize = param_index!(MARKOV, "length");
     const SEED: usize = param_index!(MARKOV, "seed");
+    const SCALE: usize = param_index!(MARKOV, "scale");
+    const SCALE_DATA: usize = data_index!(MARKOV, "scale");
     const PHASE_IN: usize = input_index!(MARKOV, "phase");
 
     /// At the default settings, with nothing learned.
@@ -325,20 +566,27 @@ impl Markov {
         let mut markov = Self {
             source: false,
             steps: 8,
+            style: 0,
+            lowest: 0.0,
+            span: 24.0,
             learn: false,
+            weight: 16.0,
             clear: false,
             length: 0.5,
+            own: false,
             seed: 1,
             active: 1,
             channel: Some(0),
             rng: MARKOV_STREAMS.rng(1, 0, 0),
-            chain: Chain::default(),
-            notes: [0; MAX_STATES],
-            learned: 0,
+            chain: Chain::EMPTY,
+            learned_in: 0,
             last: None,
             learning: false,
             clearing: false,
             current: None,
+            degree: 0,
+            major: true,
+            size: 0,
             pitch: 0.0,
             follower: StepFollower::new(),
             hit: HitLength::new(),
@@ -358,58 +606,64 @@ impl Markov {
         self.rng = MARKOV_STREAMS.rng(self.active, channel, 0);
     }
 
-    /// Learns `pitch` as one note of the take: one more move from the note
-    /// before, if there was one. A pitch more than 10 octaves from middle
-    /// C, or not a number, is not learned, and the take goes on. A new note past the table is not learned,
-    /// and the next note starts the chain again.
-    fn learn_note(&mut self, pitch: f32) {
+    /// Whether the learned moves apply to a register of `size` notes.
+    fn applies(&self, size: usize) -> bool {
+        self.learned_in == size && self.chain.moves() > 0
+    }
+
+    /// Learns `pitch` as one note of the take, in `register`. A take in a
+    /// register of another size than the learned moves' starts the table
+    /// again for the register now.
+    fn learn_note(&mut self, pitch: f32, register: &Register) {
         if pitch.is_nan() || pitch.abs() > MAX_PITCH {
             return;
         }
-        let cents = (pitch * CENTS_PER_UNIT).round() as i32;
-        let known = self.notes[..self.learned].iter().position(|&note| note == cents);
-        let index = match known {
-            Some(index) => index,
-            None if self.learned < MAX_STATES => {
-                self.notes[self.learned] = cents;
-                self.learned += 1;
-                self.learned - 1
-            }
-            None => {
-                self.last = None;
-                return;
-            }
+        let Some(index) = register.learnable(f64::from(pitch) * CENTS_PER_UNIT) else {
+            return;
         };
+        if self.learned_in != register.len {
+            self.chain = Chain::EMPTY;
+            self.learned_in = register.len;
+            self.last = None;
+        }
         if let Some(from) = self.last {
             self.chain.add(from, index);
         }
         self.last = Some(index);
     }
 
-    /// Forgets every note and move, and goes silent until the next note
-    /// is learned and played.
+    /// Forgets every learned move; the style plays on.
     fn forget(&mut self) {
-        self.chain.clear();
-        self.learned = 0;
+        self.chain = Chain::EMPTY;
+        self.learned_in = 0;
         self.last = None;
-        self.current = None;
-        self.pitch = 0.0;
-        self.gate = false;
     }
 
-    /// The note for the step entered now: the first learned note after a
-    /// start, a reset, or a Clear, then a pick from the current note's
-    /// moves, or the same note again when it has none.
-    fn next_note(&mut self) -> usize {
-        let next = match self.current {
-            None => 0,
+    /// The note for the step entered now, in `register`: the start note
+    /// after a start or a reset, then a pick from the moves out of the note
+    /// nearest the one playing. `None` when the register is empty.
+    fn next_note(&mut self, register: &Register, style: Style, weight: f64) -> Option<usize> {
+        let next = match self.current.and_then(|cents| register.nearest(cents)) {
+            None => register.start()?,
             Some(from) => {
+                let mut prior = [0.0; MAX_STATES];
+                register.prior(style, from, &mut prior);
+                let prior = &prior[..register.len];
                 let u = self.rng.draw();
-                self.chain.pick(from, u).unwrap_or(from)
+                let learned = if self.applies(register.len) {
+                    &self.chain
+                } else {
+                    &Chain::EMPTY
+                };
+                learned
+                    .pick_blended(from, prior, weight, u)
+                    .or_else(|| Chain::EMPTY.pick_blended(from, prior, 1.0, u))
+                    .unwrap_or(from)
             }
         };
-        self.current = Some(next);
-        next
+        self.current = Some(register.cents[next]);
+        self.degree = register.degree[next];
+        Some(next)
     }
 }
 
@@ -427,9 +681,15 @@ impl Module for Markov {
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let transport = ctx.transport();
+        let tuning = *ctx.tuning();
+        let own = self.own.then(|| own_scale(io, Self::SCALE_DATA, tuning.count()));
         let source = io.param(Self::SOURCE);
         let steps = io.param(Self::STEPS);
+        let style = io.param(Self::STYLE);
+        let lowest = io.param(Self::LOWEST);
+        let span = io.param(Self::SPAN);
         let learn = io.param(Self::LEARN);
+        let weight = io.param(Self::WEIGHT);
         let clear = io.param(Self::CLEAR);
         let length = io.param(Self::LENGTH);
         let seed = io.param(Self::SEED);
@@ -440,6 +700,7 @@ impl Module for Markov {
         }
         // A cable in `phase` drives the module in either mode (ADR-0066).
         let cabled = !io.uses_default(Self::PHASE_IN);
+        let (base_lowest, base_span) = (self.lowest, self.span);
         let ([phase, clock, reset, pitch_in, played], [pitch_out, gate_out, trigger_out]) = io.split::<5, 3>();
         for i in 0..phase.len() {
             let clocked = !cabled && source.map_or(i, self.source, |v| v >= 0.5);
@@ -448,6 +709,14 @@ impl Module for Markov {
                 self.active = next_seed;
                 self.restart_stream();
             }
+            // The register is read only when a note is learned or a step is
+            // entered, so it costs nothing on the frames between.
+            let register = |i: usize| {
+                let scale = own.unwrap_or_else(|| ctx.scale_at(i).scale.fit(tuning.count()));
+                let lowest = f64::from(lowest.map_or(i, base_lowest, |v| v).clamp(-36.0, 36.0).round());
+                let span = f64::from(span.map_or(i, base_span, |v| v).clamp(1.0, 48.0).round());
+                Register::new(&tuning, scale, lowest * SEMITONE, span * SEMITONE)
+            };
             // Clear first, so a note learned on the frame of a press stays.
             let clearing = clear.map_or(i, self.clear, |v| v >= 0.5);
             if clearing && !self.clearing {
@@ -462,7 +731,7 @@ impl Module for Markov {
             // The detectors see every frame, so turning Learn on while a
             // note is held learns nothing until the next note.
             if self.played.rising(played[i]) && learning {
-                self.learn_note(pitch_in[i]);
+                self.learn_note(pitch_in[i], &register(i));
             }
             let clock_rose = self.clock.rising(clock[i]);
             let reset_rose = self.reset.rising(reset[i]);
@@ -493,14 +762,22 @@ impl Module for Markov {
                 self.gate = false;
             }
             let mut fired = false;
-            if enter.is_some() && self.learned > 0 {
-                let note = self.next_note();
-                self.pitch = self.notes[note] as f32 / CENTS_PER_UNIT;
-                self.gate = !silent;
-                fired = self.gate;
-                if self.gate {
-                    let length = length.map_or(i, self.length, |v| v).clamp(0.01, 1.0);
-                    self.hit.start(clocked, phase[i], steps, length);
+            if enter.is_some() {
+                let register = register(i);
+                self.major = register.major;
+                self.size = register.len;
+                let style = Style::from_index(style.map_or(i, self.style, count) as usize);
+                let weight = f64::from(weight.map_or(i, self.weight, |v| v).clamp(0.0, MAX_WEIGHT));
+                if let Some(note) = self.next_note(&register, style, weight) {
+                    self.pitch = (register.cents[note] / CENTS_PER_UNIT) as f32;
+                    self.gate = !silent;
+                    fired = self.gate;
+                    if self.gate {
+                        let length = length.map_or(i, self.length, |v| v).clamp(0.01, 1.0);
+                        self.hit.start(clocked, phase[i], steps, length);
+                    }
+                } else {
+                    self.gate = false;
                 }
             } else if self.gate && self.hit.falls(phase[i]) {
                 self.gate = false;
@@ -511,33 +788,42 @@ impl Module for Markov {
         }
     }
 
-    /// How many notes and moves it has learned, the note it is on, counted
-    /// from 1, or 0 before the first, and 1 while anything learned is not
-    /// saved.
+    /// The degree and note playing, the learned moves, and the mode: 1 when
+    /// the scale reads as major, plus 2 while the moves are set aside.
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.learned as f32;
-        values[1] = self.chain.moves() as f32;
-        values[2] = self.current.map_or(0.0, |note| (note + 1) as f32);
-        values[3] = if self.learned > 0 { 1.0 } else { 0.0 };
+        values[0] = f32::from(self.degree);
+        values[1] = self.pitch;
+        values[2] = self.chain.moves() as f32;
+        let aside = self.chain.moves() > 0 && self.learned_in != self.size && self.size > 0;
+        values[3] = f32::from(u8::from(self.major) + 2 * u8::from(aside));
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::SOURCE => self.source = value >= 0.5,
             Self::STEPS => self.steps = count(value),
+            Self::STYLE => self.style = count(value),
+            Self::LOWEST => self.lowest = value,
+            Self::SPAN => self.span = value,
             Self::LEARN => self.learn = value >= 0.5,
+            Self::WEIGHT => self.weight = value,
             Self::CLEAR => self.clear = value >= 0.5,
             Self::LENGTH => self.length = value,
             Self::SEED => self.seed = seed_from(value),
+            Self::SCALE => self.own = value >= 0.5,
             _ => {}
         }
     }
 
-    /// Back to a new module: what it learned is forgotten (Panic clears it,
-    /// module-test-harness.md, Reset returns a module to its start), the
-    /// stream starts again, and the inputs' edges are forgotten.
+    /// Back to a new module: learned moves are forgotten and the style plays
+    /// on (Panic, module-test-harness.md, Reset returns a module to its
+    /// start), the stream starts again, and the inputs' edges are forgotten.
     fn reset(&mut self) {
         self.forget();
+        self.current = None;
+        self.degree = 0;
+        self.pitch = 0.0;
+        self.gate = false;
         self.follower.reset();
         self.hit.reset();
         self.clock.reset();

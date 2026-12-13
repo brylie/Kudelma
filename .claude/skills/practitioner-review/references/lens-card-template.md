@@ -57,7 +57,7 @@ Drive the build through the control channel and add one voice at a time, as the 
 
 ## Challenge patches
 
-Two or three patches, each built from techniques on this card, never from one source's build. Each logs where it got stuck: a missing module, a default that fights the idiom, an awkward way to combine modules, an unpatched input that does not do what was expected, or a polyphony surprise.
+Two or three patches, each built from techniques on this card, never from one source's build. Each logs where it got stuck: a missing module, a default that fights the idiom, an awkward way to combine modules, an unpatched input that does not do what was expected, a polyphony surprise, or state and persistence (what the instrument keeps or forgets across Panic, reopening, undo, and swaps, and what a player can save).
 
 1. **<Challenge name, describing the technique>.** <What it holds, in one or two sentences.> Answers <Q numbers>.
 2. **<...>.** <...> Answers <Q numbers>.

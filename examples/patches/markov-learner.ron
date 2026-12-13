@@ -1,15 +1,28 @@
-// Markov (MT-SEQ-10) learning from the built-in Changing melody: each note
-// the melody plays adds one move to Markov's table, and Markov plays its own
-// line from those moves on a sine pluck. Turn Learn off to keep what it has
-// learned; press Clear to forget. What it learns is not saved yet: closing
-// or reopening the patch, or Panic, clears it. The melody's definition is
-// the same as crates/loom-app/library/Changing melody.ron, which a test
-// checks (docs/design/sub-patches.md, Built-in abstractions).
+// Markov (MT-SEQ-10) plays a line in the Folk style from the first step,
+// and learns from the built-in Changing melody on top: each note the melody
+// plays adds one move, and Weight (16) says how many learned moves the style
+// counts as. Turn Learn off to keep what it has learned; press Clear to go
+// back to the style alone. What it learns is not saved yet: closing or
+// reopening the patch, or Panic, forgets it, and the style plays on. The
+// melody's definition is the same as crates/loom-app/library/Changing
+// melody.ron, which a test checks (docs/design/sub-patches.md, Built-in
+// abstractions).
+//
+// Tasks:
+// 1. Turn Learn off, set Style to Even, and listen: every note of the
+//    register alike. Then try Folk, Hymn, and Wide. Which moves by step?
+// 2. Set Weight to 0 and Learn on: now a note it has learned plays only
+//    what it learned. Press Clear and listen to the style come back.
+// 3. In the Scale and Tuning module, turn E, A, and B off and E flat,
+//    A flat, and B flat on, for C minor. Markov follows at its next step,
+//    and its readout says "minor".
+// 4. Count the leaps (moves of a fourth or more) in eight bars of Folk, then
+//    of Wide. Where does each line turn back?
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Markov learner",
-        description: "Markov learns which note follows which from the built-in Changing melody, and plays its own line on a sine pluck. What it learns is not saved yet.",
+        description: "Markov plays a Folk-style line on a sine pluck from the first step, and learns moves from the built-in Changing melody on top. What it learns is not saved yet.",
         license: "CC0-1.0",
     ),
     subpatches: {
@@ -76,6 +89,9 @@ Patch(
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((1140.0, 0.0))),
         PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((1440.0, 0.0))),
         PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 600.0))),
+        PatchModule(id: 8, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+        }, position: Some((330.0, 600.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (7, "pitch")),

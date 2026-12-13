@@ -44,6 +44,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(gate::AUTOMATON, "steps"),
             param!(gate::AUTOMATON, "rule"),
             param!(gate::MARKOV, "steps"),
+            param!(gate::MARKOV, "weight"),
+            param!(gate::MARKOV, "seed"),
             param!(midi::CONTROLLER_IN, "controller"),
             param!(midi::CONTROLLER_IN, "channel"),
             param!(lfo::LFO, "cycles"),

@@ -76,16 +76,16 @@ The minor, dorian, and pentatonic lines differ from the major line by at most 0.
 1. **A new Markov is silent** (A; Q1; default fights the idiom). A tile that makes no sound when added reads as broken, live and in class. B fixes this: unpatched Pitch and Played means "no teacher", and the chosen preset plays.
 2. **What was learned ignores the key** (A; Q3; default fights the idiom). Every other pitch generator follows the patch scale.
 3. **It needs a second sequencer to teach it** (A; Q2; awkward combination).
-4. **Panic and reopening empty the table** (A; L1; Other). On stage it goes silent. In B, Panic leaves the preset playing.
+4. **Panic and reopening empty the table** (A; L1; state and persistence). On stage it goes silent. In B, Panic leaves the preset playing.
 5. **A chord into Pitch makes one learner per voice** (A, B; polyphony surprise). This is stated in the spec, not in the help page.
-6. **A note with no move out repeats for ever** (A; Q11; Other). This cannot happen with a preset, which gives every state a way out.
+6. **A note with no move out repeats for ever** (A; Q11; state and persistence). This cannot happen with a preset, which gives every state a way out.
 7. **The seed is not on the panel** (all; Q14; default fights the idiom). Scale melody and Changing melody show it.
-8. **Clear cannot be mapped to a controller** (all; Other). [Transient parameters](../design/transient-params.md) cannot be MIDI-learned. This conflicts with the face spec's line that "a Clear from a MIDI mapping skips the confirm", which is on the parked branch `claude/m3-markov-face` and not on `main`.
-9. **A preset might look like a default made in code** (B; Other). A's spec says a note made up in code would be a default the module makes itself (ADR-0043). B's spec must say why a chosen style is a saved parameter value, not a hidden normal.
+8. **Clear cannot be mapped to a controller** (all; state and persistence: a transient press is never saved or mapped). [Transient parameters](../design/transient-params.md) cannot be MIDI-learned. This conflicts with the face spec's line that "a Clear from a MIDI mapping skips the confirm", which is on the parked branch `claude/m3-markov-face` and not on `main`.
+9. **A preset might look like a default made in code** (B; state and persistence: what a player saves). A's spec says a note made up in code would be a default the module makes itself (ADR-0043). B's spec must say why a chosen style is a saved parameter value, not a hidden normal.
 10. **The help and explainers teach the mechanism, not the musical idea** (all; T1, T2, T7; Other). No explainer covers scale degrees or what makes a line sound like a melody. `markov-chains.md` and the example patch end with no homework.
-11. **Undefined in B** (Other): what happens when a played note is not in the scale, and when the patch scale's degree count changes (5, 7, 8, or up to 64 classes in a tuning).
+11. **Undefined in B** (B; state and persistence): what happens when a played note is not in the scale, and when the patch scale's degree count changes (5, 7, 8, or up to 64 classes in a tuning).
 
-Five items fall under "Other". That may mean the card needs a kind for state and persistence (what survives Panic, reopening, and a key change). That is a question for Brylie.
+The review first logged six items under "Other". Five of them were about what the instrument keeps or forgets, so Brylie added a sixth kind to the card's stuck log, **state and persistence**: what the instrument keeps or forgets across Panic, reopening, undo, and swaps, and what a player can save. Those five are logged under it above. Item 10, about teaching, stays under "Other".
 
 ## Recommended design (for Brylie to pick)
 
