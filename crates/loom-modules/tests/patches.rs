@@ -309,6 +309,8 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
     ("examples/dev/number-lines.ron", &[10], FIVE, ONE),
     ("examples/patches/chord-sequencer.ron", &[6], TENTH, ONE),
+    ("examples/patches/envelope-filter.ron", &[5, 4], ONE, ONE),
+    ("examples/patches/envelope-filter.ron", &[5, 5], ONE, ONE),
     ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
     ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
     ("examples/patches/lfo-phase-spread.ron", &[7], ONE, ONE),

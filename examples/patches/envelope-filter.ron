@@ -1,0 +1,74 @@
+// The built-in Envelope filter (MT-FX-15) on a saw voice: MIDI Note plays
+// the saw, its envelope shapes each note, and the filter opens at each
+// note's loud start and closes as the note dies away, the auto-wah's quack.
+// To use it as a wah, set amount to 0 and cable an expression pedal
+// (a MIDI Controller) into its pedal input.
+// Its definition is the same as crates/loom-app/library/
+// Envelope filter.ron, which a test checks (docs/design/sub-patches.md,
+// Built-in abstractions).
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Envelope filter",
+        description: "A saw voice through the built-in Envelope filter. Each note opens the filter as it starts and closes it as it fades.",
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "envelope filter": SubPatch(
+            metadata: Metadata(
+                name: "Envelope filter",
+                description: "A resonant filter that opens as you play louder, for an auto-wah, or as a pedal moves, for a wah.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("pedal"), position: Some((0.0, 450.0))),
+                PatchModule(id: 3, kind: "loom.mod.envelope-follower@1", label: Some("Level"), params: {"attack": 0.005, "release": 0.08}, position: Some((240.0, 225.0))),
+                PatchModule(id: 4, kind: "loom.level.factor-offset@1", label: Some("Sensitivity"), params: {"factor": 0.25}, position: Some((570.0, 225.0))),
+                PatchModule(id: 5, kind: "loom.level.factor-offset@1", label: Some("Pedal span"), params: {"factor": 0.4}, position: Some((570.0, 450.0))),
+                PatchModule(id: 6, kind: "loom.math.add@1", label: Some("Sweep"), position: Some((870.0, 225.0))),
+                PatchModule(id: 7, kind: "loom.filter.multimode@2", label: Some("Wah"), params: {"cutoff": 300.0, "resonance": 0.5}, position: Some((1140.0, 0.0))),
+                PatchModule(id: 9, kind: "loom.level.amplifier@1", label: Some("Trim"), params: {"gain": 0.2}, position: Some((1440.0, 0.0))),
+                PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("out"), position: Some((1680.0, 0.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (3, "in")),
+                PatchCable(from: (1, "out"), to: (7, "in")),
+                PatchCable(from: (3, "out"), to: (4, "in")),
+                PatchCable(from: (2, "out"), to: (5, "in")),
+                PatchCable(from: (4, "out"), to: (6, "a")),
+                PatchCable(from: (5, "out"), to: (6, "b")),
+                PatchCable(from: (6, "out"), to: (7, "cutoff")),
+                PatchCable(from: (7, "band_pass"), to: (9, "in")),
+                PatchCable(from: (9, "out"), to: (8, "in")),
+            ],
+            exposed: [
+                Exposed(name: "amount", module: 4, param: "factor", range: Some((0.0, 0.5))),
+                Exposed(name: "cutoff", module: 7, param: "cutoff", range: Some((100.0, 2000.0))),
+                Exposed(name: "res", module: 7, param: "resonance", range: Some((0.0, 1.0))),
+                Exposed(name: "attack", module: 3, param: "attack", range: Some((0.001, 0.1))),
+                Exposed(name: "release", module: 3, param: "release", range: Some((0.01, 1.0))),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-240.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.3, "release": 0.2}, position: Some((0.0, 300.0))),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("envelope filter"), position: Some((480.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Level"), position: Some((780.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((1020.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((-240.0, 600.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (4, "in")),
+        PatchCable(from: (3, "out"), to: (4, "level")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+    ],
+)
