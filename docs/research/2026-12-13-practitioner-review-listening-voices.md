@@ -20,7 +20,7 @@ This is the second challenge patch of the generative lens card, built with the p
 
 **Limits.**
 
-- No person listened. Every listening question waits for Brylie.
+- Brylie listened to Drifting Bed in its new key and to Listening Voices, after the fixes, and passed both. No one listened to the hour run.
 - The recording part of Q5 could not be tried: nothing on `main` at this commit plays a recording in a render.
 - Q9 and Q12 belong to challenge 3, which the card marks optional. It was not built.
 - The stuck-pitch check of Q11 was not repeated here. The low voice changes note only while silent, so a held set means little in this patch.
@@ -57,4 +57,4 @@ The card's listening techniques fit well. One shift register spreads a line over
 - **Already filed:** item 3 is #1009 (MT-ENV-05), item 4 is #540 and MT-SAMPLE-02, item 8 is #509.
 - **Notes:** items 6 and 7.
 
-Listening for Brylie: open Listening Voices and say whether the low voice now sits under the others without booming, and whether the noise moves enough. Open Drifting Bed too: it now plays D dorian, which is brighter than the phrygian it played before.
+**Listening.** Brylie listened and passed both patches. Drifting Bed in D dorian "sounded good". In Listening Voices, "the low voice did sound like it was under the others". The level fix of stuck item 5 stands.
