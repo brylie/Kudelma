@@ -57,6 +57,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Chord changes, three ways](chord-changes-three-ways.md) | One goal at three levels: chords in a fixed order, chosen by chance, and chosen by a loop that remembers and slowly changes, and how to let a change wait until it cannot be heard. |
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 | [Distortion and aliasing](distortion-and-aliasing.md) | Why a curve adds harmonics, why symmetry decides odd or even, why harmonics above half the sample rate fold back, how the antiderivative method cuts it, why oversampling waits, and how a Chebyshev curve picks one harmonic. |
+| [Ring and amplitude modulation](ring-modulation.md) | Why multiplying two sines gives their sum and difference, why ring modulation removes the input's pitch and amplitude modulation keeps it, and why a slow modulator is tremolo and a fast one metallic. |
 | [Hard sync](hard-sync.md) | Why restarting one oscillator from another keeps the master's pitch, why the restart must fall between samples, and why its jump needs a correction on both sides. |
 
 ## Reading for module authors

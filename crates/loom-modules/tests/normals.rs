@@ -209,10 +209,11 @@ fn every_unconnected_input_plays_its_declared_normal() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Every input whose unplugged source a mode picks (ADR-0066) is listed as
-/// switched, so the list names every module that does it.
+/// Every input whose unplugged source a mode picks (ADR-0066), or a
+/// parameter with no choices sets (ADR-0078), is listed as switched, so the
+/// list names every module that does it.
 #[test]
-fn every_mode_source_input_is_switched() {
+fn every_unplugged_source_input_is_switched() {
     for descriptor in loom_modules::registry().iter() {
         for param in descriptor.params {
             if let Some(unplugged) = param.options.unplugged {

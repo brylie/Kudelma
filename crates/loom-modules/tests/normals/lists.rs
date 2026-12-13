@@ -8,6 +8,7 @@ use loom_test::lists::{count, join};
 
 mod clock;
 mod dynamics;
+mod fx;
 mod gate;
 mod lfo;
 mod logic;
@@ -29,6 +30,7 @@ const SWITCHED_PARTS: &[&[(InputKey, &str)]] = &[
     // keep-sorted start
     clock::SWITCHED,
     dynamics::SWITCHED,
+    fx::SWITCHED,
     gate::SWITCHED,
     lfo::SWITCHED,
     logic::SWITCHED,

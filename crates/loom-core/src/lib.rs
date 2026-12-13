@@ -140,6 +140,7 @@ pub use descriptor::MAX_TABLE_FRAMES;
 pub use descriptor::MAX_WAVETABLE_SAMPLES;
 pub use descriptor::Magnitude;
 pub use descriptor::MissingText;
+pub use descriptor::MixWords;
 pub use descriptor::ModuleConfig;
 pub use descriptor::ModuleDescriptor;
 pub use descriptor::ModuleRole;

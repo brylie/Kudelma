@@ -241,6 +241,7 @@ fn the_display_and_spoken_line_follow_the_gate() {
     assert_eq!(values[0], 1.0);
     let params: Vec<f32> = ENVELOPE_FOLLOWER.params.iter().map(|p| p.default).collect();
     let line = spoken_line(&PanelRead {
+        inputs_cabled: 0,
         displays: &values,
         params: &params,
         tempo: 120.0,

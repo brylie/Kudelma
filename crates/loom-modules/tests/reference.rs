@@ -379,6 +379,7 @@ fn every_dsp_module_has_a_reference_test() {
         &distort::drive::DRIVE,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
+        &fx::ring::RING,
         &eq::EQ,
         &filter::CROSSOVER,
         &filter::slope::SLOPE,
@@ -571,6 +572,19 @@ fn bit_reducer() {
         .param(param!(distort::reducer::REDUCER, "dither"), 1.0)
         .param(param!(distort::reducer::REDUCER, "smooth"), 1.0)
         .check(reference!("bit_reducer"));
+}
+
+/// The Ring Modulator on a falling tone with its own sine at 440 Hz, at a
+/// mix of 70% ring, so the dry input and the product both play
+/// (shapers.md, Ring Modulator rules).
+#[test]
+fn ring_modulator() {
+    Harness::new(&fx::ring::RING)
+        .seconds(0.1)
+        .input(input!(fx::ring::RING, "in"), Signal::from_fn(falling_tone))
+        .param(param!(fx::ring::RING, "mix"), 0.7)
+        .param(param!(fx::ring::RING, "frequency"), 440.0)
+        .check(reference!("ring_modulator"));
 }
 
 /// Every Delay mode built so far: a stereo burst, echoed at 50 ms with
