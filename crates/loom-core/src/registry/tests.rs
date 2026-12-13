@@ -714,7 +714,10 @@ fn refuses_an_unmodulated_parameter_with_no_choices() {
 
 /// A DSP module with two parameters, one display value, and a panel.
 macro_rules! with_panel {
-        ($width:expr, $height:expr, [$($widget:expr),*]) => {{
+        ($width:expr, $height:expr, [$($widget:expr),*]) => {
+            with_panel!($width, $height, [$($widget),*], [])
+        };
+        ($width:expr, $height:expr, [$($widget:expr),*], [$($label:expr),*]) => {{
             use crate::Widget;
             static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
                 id: "test.panel",
@@ -733,7 +736,7 @@ macro_rules! with_panel {
                     param("hold", 0.0, 1.0, 0.0, "").integer().transient(),
                 ],
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
-                panel: crate::Panel::new($width, $height, &[$($widget),*]),
+                panel: crate::Panel::new($width, $height, &[$($widget),*]).labels(&[$($label),*]),
                 displays: &[display("busy")],
                 data: &[],
                 roles: &[],
@@ -1940,4 +1943,32 @@ fn refuses_impossible_time_parameters() {
     assert!(Registry::new().register(fine).is_ok());
     let at_floor = with_params!(param("time", 0.0, 2.0, 0.001, "s").time());
     assert!(Registry::new().register(at_floor).is_ok());
+}
+
+/// A module's label needs text and room, stays inside its panel, and
+/// never covers a widget; a heading beside a knob is accepted
+/// (panel-widgets.md, Label).
+#[test]
+fn a_panel_label_must_fit() {
+    use crate::LabelSpec;
+    let beside = with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(0, 1, 3, "In 1")]);
+    assert_eq!(beside, Ok(()));
+    let refused = [
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(0, 0, 3, " ")]),
+            "needs text and room",
+        ),
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(4, 0, 3, "Out")]),
+            "outside the panel",
+        ),
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(2, 1, 3, "In")]),
+            "overlaps `level`",
+        ),
+    ];
+    for (result, expected) in refused {
+        let error = result.unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
 }
