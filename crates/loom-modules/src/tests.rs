@@ -296,6 +296,8 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "rest",
     "rise",
     "root",
+    "row",
+    "rule",
     "run",
     "seed",
     "show",

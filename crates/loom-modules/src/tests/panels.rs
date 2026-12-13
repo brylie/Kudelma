@@ -41,6 +41,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(gate::EUCLID, "steps"),
             param!(gate::EUCLID, "hits"),
             param!(gate::EUCLID, "rotation"),
+            param!(gate::AUTOMATON, "steps"),
+            param!(gate::AUTOMATON, "rule"),
             param!(midi::CONTROLLER_IN, "controller"),
             param!(midi::CONTROLLER_IN, "channel"),
             param!(lfo::LFO, "cycles"),

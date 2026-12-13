@@ -382,6 +382,7 @@ fn every_dsp_module_has_a_reference_test() {
         &ui::BUTTON,
         &ui::MACRO,
         &gate::EUCLID,
+        &gate::AUTOMATON,
         &gate::SHAPER,
         &clock::QUANTISE,
         &clock::START_RESET,
