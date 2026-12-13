@@ -1814,13 +1814,14 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
 /// narrower gate bundle reads the default, counts as unplugged, and follows
 /// the button (naming rule 16; ADR-0043, decision 1). The gate bundle has two
 /// voices, since a one-voice cable feeds every copy (polyphony spec, rule 6).
-/// The signal's voices are 0.01, 0.02, and 0.03, and the gate's are `gate`
-/// and `gate + 0.01`, both high or both low.
+/// The signal's voices are 0.1, 0.11, and 0.12, so each case's sum tells
+/// which voices played, and the gate's are `gate` and `gate + 0.01`, both
+/// high or both low.
 #[test]
 fn a_voice_past_a_narrower_mute_gate_follows_the_button() {
     // Gate high and button off: voices 1 and 2 are muted, voice 3 plays.
     // Gate low and button on: voices 1 and 2 play, voice 3 is muted.
-    for (gate, button, want) in [(1.0f32, 0.0f32, 0.03f32), (0.0, 1.0, 0.03)] {
+    for (gate, button, want) in [(1.0f32, 0.0f32, 0.12f32), (0.0, 1.0, 0.21)] {
         let mut parts = engine();
         let c = &mut parts.controller;
         let signal = c.add_module("test.voices").unwrap();
@@ -1828,6 +1829,7 @@ fn a_voice_past_a_narrower_mute_gate_follows_the_button() {
         let mute = c.add_module("loom.route.mute").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.set_param_named(signal, "voices", 3.0).unwrap();
+        c.set_param_named(signal, "value", 0.1).unwrap();
         c.set_param_named(gates, "voices", 2.0).unwrap();
         c.set_param_named(gates, "value", gate).unwrap();
         c.set_param_named(mute, "mute", button).unwrap();
