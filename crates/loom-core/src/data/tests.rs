@@ -242,3 +242,27 @@ fn a_wavetable_slot_plays_its_builtin_table() {
         "audio in a wavetable slot never reaches the engine without its levels"
     );
 }
+
+/// A default with markers gives a curve with those markers set, which the
+/// engine plays as the slot's value (module-data.md, Curves).
+#[test]
+fn a_marked_default_sets_its_markers() {
+    const UP: &[CurvePoint] = &[
+        CurvePoint::new(0.0, 0.0),
+        CurvePoint::new(0.5, 1.0),
+        CurvePoint::new(1.0, 0.0),
+    ];
+    let marked = slot_of(
+        DataKind::Curve(CurveSpec {
+            wrap: false,
+            odd: false,
+            markers: &["hold"],
+        }),
+        DataDefault::MarkedCurve(UP, &[("hold", 1)]),
+    );
+    let SlotData::Curve(made) = SlotData::played_default(&marked) else {
+        panic!("a curve default makes a curve");
+    };
+    assert_eq!(made.marker("hold"), Some(1));
+    assert_eq!(SlotData::default_problem(&marked), None);
+}

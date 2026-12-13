@@ -123,6 +123,10 @@ pub enum DataDefault {
     Empty,
     /// A curve through these points.
     Curve(&'static [CurvePoint]),
+    /// A curve through these points, with these markers set, each on the
+    /// point of that number, counted from 0. The names must be among the
+    /// slot's markers.
+    MarkedCurve(&'static [CurvePoint], &'static [(&'static str, usize)]),
     /// A pattern with these steps on in each lane.
     Gates(&'static [&'static [usize]]),
     /// A built-in table, in a slot with the `wavetable` option.

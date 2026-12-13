@@ -55,6 +55,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Note Values](loom.mod.note-values.md) | `loom.mod.note-values` | Reads every voice of a chord: how many keys are held, and a gate for each note name they are on. |
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
+| [Segment Envelope](loom.mod.segment-envelope.md) | `loom.mod.segment-envelope` | A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high. |
 | [Slope Detector](loom.mod.slope.md) | `loom.mod.slope` | Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves. |
 
 ## Time and rhythm
