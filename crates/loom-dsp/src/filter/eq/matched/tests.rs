@@ -158,3 +158,30 @@ fn a_bell_swept_at_audio_rate_stays_bounded() {
     // +24 dB is a factor of 15.85; a modulated filter may overshoot a little.
     assert!(most < 100.0, "largest output {most}");
 }
+
+/// A Q far below the panel's range, which the public `Shape` still allows,
+/// gives finite coefficients and a finite sound: the two real poles are summed,
+/// not taken as 0 · ∞ (CodeRabbit on #1159: 16 kHz, +6 dB, Q 0.001 at
+/// 44.1 kHz).
+#[test]
+fn a_tiny_q_stays_finite() {
+    for gain_db in [6.0f32, -6.0, 24.0, -48.0] {
+        for q in [0.001f32, 1e-6] {
+            let shape = Shape::Bell {
+                hz: 16_000.0,
+                gain_db,
+                q,
+            };
+            let c = Coefficients::new(shape, 44_100.0);
+            let mut section = Section::new();
+            for i in 0..1_000 {
+                let y = section.tick(if i == 0 { 1.0 } else { 0.0 }, c);
+                assert!(y.is_finite(), "gain {gain_db} Q {q} frame {i}");
+            }
+            assert!(
+                shape.gain_db(1_000.0, 44_100.0).is_finite(),
+                "curve, gain {gain_db} Q {q}"
+            );
+        }
+    }
+}

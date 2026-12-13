@@ -77,8 +77,9 @@ fn at([p0, p1, p2]: [f64; 3], phi_1: f64) -> f64 {
 }
 
 /// Vicanek's matched bell for a boost of `gain_db` at or above 0. `None` where
-/// the fit has no real solution, which no setting from 1 Hz to 0.49 of the
-/// rate, 8 to 192 kHz, ±48 dB and Q 0.1 to 10 reaches.
+/// the fit has no real, finite solution, which no setting from 1 Hz to 0.49
+/// of the rate, 8 to 192 kHz, ±48 dB and Q 0.1 to 10 reaches; the caller
+/// then falls back to the bilinear bell.
 #[inline]
 fn boost(hz: f64, gain_db: f64, q: f64, rate: f64) -> Option<Biquad> {
     let big_g = 10f64.powf(gain_db / 20.0);
@@ -89,7 +90,11 @@ fn boost(hz: f64, gain_db: f64, q: f64, rate: f64) -> Option<Biquad> {
     let a1 = if zeta <= 1.0 {
         -2.0 * decay * ((1.0 - zeta * zeta).sqrt() * w0).cos()
     } else {
-        -2.0 * decay * ((zeta * zeta - 1.0).sqrt() * w0).cosh()
+        // Two real poles, e^(-(ζ - s)ω0) and e^(-(ζ + s)ω0) with s = √(ζ² - 1),
+        // summed rather than as decay · cosh, which is 0 · ∞ at a tiny Q. The
+        // slow pole's ζ - s is written 1 / (ζ + s), so it keeps its digits.
+        let s = (zeta * zeta - 1.0).sqrt();
+        -((-w0 / (zeta + s)).exp() + (-(zeta + s) * w0).exp())
     };
     let a2 = decay * decay;
     let [pole_0, pole_1, pole_2] = squared([1.0, a1, a2]);
@@ -114,6 +119,9 @@ fn boost(hz: f64, gain_db: f64, q: f64, rate: f64) -> Option<Biquad> {
     let b0 = 0.5 * (w + inner.sqrt());
     let b1 = 0.5 * (zero_0.sqrt() - zero_1.sqrt());
     let b2 = -zero_2 / (4.0 * b0);
+    if ![b0, b1, b2, a1, a2].iter().all(|c| c.is_finite()) {
+        return None;
+    }
     Some(Biquad {
         zeros: [b0, b1, b2],
         poles: [a1, a2],

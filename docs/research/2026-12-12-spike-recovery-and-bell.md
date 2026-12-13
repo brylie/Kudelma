@@ -169,8 +169,6 @@ The shelves cramp too, and less, since they do not narrow. That is outside #560.
 
 ## Make-up gain: a draft for the maintainer
 
-*Since built (2026-12-13), with a +24 dB cap, Compress only, and one select list, named `make_up` (Make-up), since ADR-0076 keeps Level for dB: [the spec](../design/dynamics-eq-crossover.md#make-up-gain), rules 17 to 20. The matched bell was built in the same change ([EQ rule 8](../design/dynamics-eq-crossover.md#eq-rules)).*
-
 This answers the questions of [#557](https://github.com/brylie/LoomDSP/issues/557). It is a recommendation, not a decision. Nothing is built.
 
 **What tools do.** MATLAB's Audio Toolbox documents an automatic mode for the make-up gain of its compressor and its limiter. The gain is the curve's reduction at a steady 0 dB input, turned into a boost, so it depends only on the threshold, the ratio, and the knee, never on the signal. It is added after the gain smoothing. Those pages cite Giannoulis, Massberg, and Reiss (2012) in their references. The [conventions review](2026-11-dynamics-eq-crossover-conventions.md#3-medium-match-is-not-the-auto-make-up-that-users-will-look-for) found the same control in Cubase's Compressor and VCV's.

@@ -79,14 +79,14 @@ Attack and release always describe the signal. Attack is how fast it reacts when
 Make-up sets how the result is turned back up after compressing:
 
 - **Manual** leaves it to Output.
-- **Auto make-up**, in Compress only, turns the result up by what the curve takes off a steady full-scale input, at most 24 dB. A full-scale signal then comes out at full scale. The gain comes from the settings alone, and does not listen to the sound. In the other modes it does nothing.
+- **Auto make-up**, in Compress only, turns the result up by what the curve takes off a steady full-scale input, at most 24 dB. A full-scale signal then comes out at full scale, while the gain it needs is within 24 dB; past that it comes out quieter. The gain comes from the settings alone, and does not listen to the sound. In the other modes it does nothing.
 - **Match** turns the result to the loudness of the input, so you hear the sound of a setting without its change in level. It is slow on purpose, and it is for comparing. Pick another choice when you have chosen. It compares loudness with a simple version of the measure in ITU-R BS.1770: it keeps the standard's K-weighting, and averages with a one-pole filter over about 400 ms, where the standard averages blocks. So it is not a LUFS reading.
 
 The curve includes Auto make-up. The meter and the Factor output leave out make-up and Match: they show only the reduction. [Make-up gain and Match](../learn/dynamics-detection.md#make-up-gain-and-match) says more.
 
 Its output is always stereo, because both sides get one gain and the stereo image holds still. Limit has no lookahead, so it adds no delay, and a fast peak is turned down on its own sample, which can add some distortion. It has no true-peak mode either, so the signal between samples can pass the ceiling. Limit is for shaping sound in a patch, and is not a mastering limiter.
 
-Limit's ceiling applies before Match, Output, and Mix, so leave Make-up away from Match when a ceiling must hold. The ceiling shapes the sound. It does not protect your speakers or ears: output safety does that, at the end of the patch. [What a limiter's ceiling promises](../learn/dynamics-detection.md#what-a-limiters-ceiling-promises) explains why.
+Limit's ceiling applies before Match, Output, and Mix, so leave Make-up away from Match when a ceiling must hold. After a switch to Limit from Compress with Auto make-up, the make-up fades out over about 20 ms, and the ceiling holds once it has. The ceiling shapes the sound. It does not protect your speakers or ears: output safety does that, at the end of the patch. [What a limiter's ceiling promises](../learn/dynamics-detection.md#what-a-limiters-ceiling-promises) explains why.
 
 ## Example patch
 
