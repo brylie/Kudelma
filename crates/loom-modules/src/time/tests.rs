@@ -596,6 +596,7 @@ fn a_lines_time_now_reads_in_the_one_format() {
         let text = spec.text.expect("its words");
         let params: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         let read = loom_core::PanelRead {
+            data: &[],
             displays: &[0.2],
             params: &params,
             tempo: 120.0,

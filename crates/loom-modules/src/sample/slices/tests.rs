@@ -88,6 +88,7 @@ fn the_readout_says_which_slice_of_how_many() {
 /// The readout's words for `displays`, with the knob at `count`.
 fn text(displays: &[f32], count: f32) -> String {
     slice_text(&PanelRead {
+        data: &[],
         inputs_cabled: 0,
         displays,
         params: &[count],

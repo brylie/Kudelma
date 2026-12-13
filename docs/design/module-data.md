@@ -224,6 +224,18 @@ A tuning imported from a Scala `.scl` file ([scale and tuning, Import](scale-and
 - **A tuning cannot be cut to fit,** since leaving out a pitch moves the period or the classes. A tuning that does not read, or that has more than 64 pitches, loads as an empty slot, so Imported plays 12 equal, and the message says `Scale and Tuning "Tuning file": the imported tuning could not be read, so 12 equal plays. Saving the patch loses what did not fit.` A name longer than 80 characters is cut as it is read, with no message.
 - **The engine never reads the slot.** The Scale and Tuning module's tables carry the tuning to the audio thread, built on the control thread.
 
+### Text
+
+Text the player types, such as the [Expression](expression.md)'s formula.
+
+```ron
+"formula": Text("sin(a * pi * (1 + b * 4))"),
+```
+
+- **A slot says how many characters it holds,** at most 256, counted in characters and not bytes. Text past it is cut as it is read, and the message counts what was left out: `Expression "Formula": 12 characters were left out`.
+- **Written on one line, quoted as RON quotes a string,** and only while the slot holds text. An empty slot is the default, which no patch writes, and plays the slot's own default text.
+- **A formula slot reaches the engine compiled** ([Expression](expression.md), rules 8 to 11): the control thread reads the text and sends a fixed-size program. The engine never reads the text itself. A formula with an error is kept as written and saved back unchanged, and the module outputs 0 until it is fixed.
+
 ## Buffer data
 
 **Settled:** audio is saved in a sidecar folder next to the patch.

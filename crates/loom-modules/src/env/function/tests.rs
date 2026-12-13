@@ -271,6 +271,7 @@ fn the_spoken_line_says_what_it_is_doing() {
     let mut params: Vec<f32> = FUNCTION_GENERATOR.params.iter().map(|p| p.default).collect();
     let read = |params: &[f32], stage: f32| {
         spoken_line(&PanelRead {
+            data: &[],
             inputs_cabled: 0,
             displays: &[stage],
             params,

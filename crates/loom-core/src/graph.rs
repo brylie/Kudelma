@@ -234,6 +234,11 @@ impl Node {
         self.data.get(index)
     }
 
+    /// Every slot's current data, in the descriptor's order.
+    pub fn all_data(&self) -> &[crate::SlotData] {
+        &self.data
+    }
+
     /// The selected control range of parameter `index`, if it offers ranges.
     pub fn range(&self, index: usize) -> Option<ParamRange> {
         self.ranges.get(index).copied().flatten()

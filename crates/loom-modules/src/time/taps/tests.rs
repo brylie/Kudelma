@@ -74,6 +74,7 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
     );
     assert_eq!(picture.handles, [[0.2, 1.0]]);
     let read = PanelRead {
+        data: &[],
         displays: &[0.2],
         params: &[0.2],
         tempo: 120.0,
@@ -175,6 +176,7 @@ fn the_all_pass_stems_are_its_impulse_response() {
 fn the_all_pass_says_its_time_gain_and_echoes() {
     let words = |gain: f32| {
         pass_words(&PanelRead {
+            data: &[],
             displays: &[0.01],
             params: &[0.01, gain],
             tempo: 120.0,
@@ -237,6 +239,7 @@ fn the_time_handle_names_the_stem_it_sits_on() {
 fn a_held_time_is_said_held_in_the_words() {
     let said = |words: fn(&PanelRead<'_>) -> String, played: f64, params: &[f32]| {
         words(&PanelRead {
+            data: &[],
             displays: &[played as f32],
             params,
             tempo: 120.0,

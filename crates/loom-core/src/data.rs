@@ -145,6 +145,24 @@ impl SlotData {
         }
     }
 
+    /// What a formula slot that holds this plays, compiled on the control
+    /// thread: its program, the program of the slot's default text at its
+    /// default, and a program that gives 0 for a formula with an error
+    /// (expression.md, rule 11). `None` for a slot that is not a formula, or
+    /// data of another kind.
+    pub fn formula_program(&self, spec: &DataSlotSpec) -> Option<Self> {
+        let DataKind::Text(limits) = spec.kind else { return None };
+        let text = match self {
+            _ if !limits.formula => return None,
+            Self::Text(text) => text,
+            Self::Empty => limits.default,
+            _ => return None,
+        };
+        Some(Self::Program(Arc::new(
+            formula::compile(text).unwrap_or(formula::Program::ZERO),
+        )))
+    }
+
     /// True for audio, in memory or not.
     pub fn is_audio(&self) -> bool {
         matches!(self, Self::Buffer(_) | Self::File(_))
@@ -276,15 +294,9 @@ impl SlotData {
             // The module reads its tuning through the scale tables, which
             // the controller builds from the graph's value.
             (Self::Tuning(_), DataKind::Tuning) => Self::Empty,
-            // A formula plays its program, and one with an error plays 0
-            // (expression.md, rule 11). Other text is never read.
-            (Self::Text(text), DataKind::Text(limits)) if limits.formula => {
-                Self::Program(Arc::new(formula::compile(text).unwrap_or(formula::Program::ZERO)))
-            }
-            // A formula slot at its default plays its default text.
-            (Self::Empty, DataKind::Text(limits)) if limits.formula => Self::Program(Arc::new(
-                formula::compile(limits.default).unwrap_or(formula::Program::ZERO),
-            )),
+            // A formula plays its program (expression.md, rule 11). Other
+            // text is never read.
+            (Self::Text(_) | Self::Empty, DataKind::Text(_)) => self.formula_program(spec).unwrap_or(Self::Empty),
             _ => Self::played_default(spec),
         }
     }

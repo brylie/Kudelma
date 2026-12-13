@@ -76,6 +76,7 @@ fn spoken(values: &[(usize, f32)], cabled: bool) -> String {
         params[index] = value;
     }
     spoken_line(&PanelRead {
+        data: &[],
         displays: &[],
         params: &params,
         tempo: 120.0,

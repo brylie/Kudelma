@@ -9,6 +9,7 @@ const RATE: f32 = 48_000.0;
 /// passes it, and the knob is left at Value.
 fn shown(value: f32, connected: bool, show: usize) -> String {
     text(&PanelRead {
+        data: &[],
         displays: &[value, if connected { 1.0 } else { 0.0 }, show as f32],
         params: &[VALUE as f32],
         tempo: 120.0,
@@ -23,6 +24,7 @@ fn shown(value: f32, connected: bool, show: usize) -> String {
 fn show_as_starts_at_value() {
     assert_eq!(NUMBER.params[Number::SHOW].default, VALUE as f32);
     let read = PanelRead {
+        data: &[],
         displays: &[0.25, 1.0],
         params: &[],
         tempo: 120.0,
@@ -74,6 +76,7 @@ fn each_choice_writes_its_unit() {
 fn the_readout_follows_the_choice_the_module_played() {
     let read = |knob: usize, played: usize| {
         text(&PanelRead {
+            data: &[],
             displays: &[0.25, 1.0, played as f32],
             params: &[knob as f32],
             tempo: 120.0,

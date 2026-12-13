@@ -23,7 +23,7 @@ pub struct DataIssue {
 }
 
 /// What is the matter with the data of a slot.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Problem {
     /// It had more than the slot holds.
     Cut(Cut),
@@ -36,6 +36,9 @@ enum Problem {
         /// The slot holds audio.
         audio: bool,
     },
+    /// Its formula has an error, so the module outputs 0 (expression.md,
+    /// rule 14). The text is kept as written.
+    Formula(loom_core::formula::FormulaError),
 }
 
 impl DataIssue {
@@ -53,7 +56,7 @@ impl fmt::Display for DataIssue {
         if let Some(sub_patch) = &self.sub_patch {
             write!(f, " in sub-patch \"{}\"", shown(sub_patch))?;
         }
-        match self.problem {
+        match &self.problem {
             Problem::Cut(cut) => write!(f, ": {cut}"),
             Problem::Chords(1) => {
                 f.write_str(": 1 chord is not known to this version and is played as a Continue step")
@@ -69,6 +72,12 @@ impl fmt::Display for DataIssue {
             Problem::NotShown { audio: true } => {
                 f.write_str(": this version cannot read it, and loading audio here replaces it")
             }
+            Problem::Formula(error) => write!(
+                f,
+                ": character {}: {}. It outputs 0 until the formula is fixed",
+                error.at,
+                error.message.trim_end_matches('.')
+            ),
         }
     }
 }
@@ -76,6 +85,15 @@ impl fmt::Display for DataIssue {
 /// Most memory for the values of a patch, in bytes. Past it a value is kept as
 /// its text, and read again by the module that plays it.
 const MAX_VALUES: usize = 64 << 20;
+
+/// The error of the formula in `value`, when `spec` is a formula slot.
+fn formula_error(value: &SlotData, spec: &DataSlotSpec) -> Option<Problem> {
+    let (SlotData::Text(text), DataKind::Text(limits)) = (value, spec.kind) else {
+        return None;
+    };
+    let error = limits.formula.then(|| loom_core::formula::compile(text).err())??;
+    Some(Problem::Formula(error))
+}
 
 /// How many chords in `value` this build does not know.
 fn unknown_chords(value: &SlotData) -> usize {
@@ -94,16 +112,17 @@ fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> 
     if let PatchData::Inline(inline) = entry {
         if !inline.saved {
             // Cut to the default before, or of a slot that no patch saves.
-            return [None; 2];
+            return [None, None];
         }
         let fitted = spec.and_then(|spec| {
             let (value, cut) = inline.value_and_cut();
-            Some((value.fitted(spec)?, cut))
+            Some((value.fitted(spec)?, cut, spec))
         });
         let cut = match fitted {
-            Some((fitted, cut)) => {
+            Some((fitted, cut, spec)) => {
                 let cut = cut + fitted.cut;
                 let chords = unknown_chords(&fitted.value);
+                let formula = formula_error(&fitted.value, spec);
                 if fitted.value.is_empty() {
                     // The default, which no file holds.
                     inline.saved = false;
@@ -114,7 +133,7 @@ fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> 
                 }
                 return [
                     (!cut.is_nothing()).then_some(Problem::Cut(cut)),
-                    (chords > 0).then_some(Problem::Chords(chords)),
+                    (chords > 0).then_some(Problem::Chords(chords)).or(formula),
                 ];
             }
             // Text that is too long to keep is written as what was read of it.

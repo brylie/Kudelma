@@ -65,7 +65,7 @@ name    := a letter, then letters, digits, or "_"
 
 12. **Its place** is the character it is at, counted from 1 in characters, not bytes. A formula that stops too soon names the place one past its end.
 13. **In the text field:** the error shows under the field with its place: `Character 7: "q" is not an input or a function.` Enter and Apply do not commit a formula with an error: the field stays open and the module keeps the last formula that worked. Escape leaves and keeps the old one. A screen reader hears the error as the field's description.
-14. **From a file, a paste, or a library item:** the patch still opens ([module data](module-data.md#rules), rule 2). The text is kept as written and saved back unchanged, the module outputs 0, and the open message names it: `Expression "Formula": character 7: "q" is not an input or a function. It outputs 0 until the formula is fixed.` The tile's readout shows the error.
+14. **From a file, a paste, or a library item:** the patch still opens ([module data](module-data.md#rules), rule 2). The text is kept as written and saved back unchanged, the module outputs 0, and the open message names it: `Expression "Formula": character 7: "q" is not an input or a function. It outputs 0 until the formula is fixed` The tile's readout shows the error.
 15. *Why refuse in the field but keep from a file:* a player who types is told at once and loses nothing; a file must always open, and its text is the player's work.
 
 ## Face

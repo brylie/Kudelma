@@ -114,6 +114,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Constant](loom.math.constant.md) | `loom.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](loom.math.divide.md) | `loom.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |
+| [Expression](loom.math.expression.md) | `loom.math.expression` | Works out a short formula you type, such as a * b + 0.1, on inputs a, b, c, and d at each sample. It knows + - * / % ^, comparisons, and, or, not, c ? x : y, pi, and functions such as sin, min, clamp, and mix, and outputs 0 while the formula has an error. |
 | [Function](loom.math.function.md) | `loom.math.function` | Applies one chosen function to A, and to B where it takes two values: power, root, exponential, logarithm, rounding, absolute value, sign, minimum, maximum, mean, sine, or cosine. |
 | [Logic](loom.logic.logic.md) | `loom.logic.logic` | Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not. |
 | [Memory](loom.logic.memory.md) | `loom.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |

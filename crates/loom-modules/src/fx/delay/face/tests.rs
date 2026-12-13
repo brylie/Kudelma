@@ -114,6 +114,7 @@ fn reverse_and_shimmer_draw_one_stem_and_the_hollow_mark() {
         assert!((f64::from(picture.handles[2][0]) - 2.0 * picture.time).abs() < 1e-6);
         assert_eq!(picture.handles[2][1], 0.5);
         let line = face_line(&PanelRead {
+            data: &[],
             displays: &[picture.time as f32, 0.0],
             params: &values,
             tempo: 120.0,
@@ -159,6 +160,7 @@ fn the_stems_and_the_words_count_the_same_echoes() {
         let picture = delay_stems(&one, TEMPO, RATE);
         assert_eq!(picture.stems.len(), echoes, "feedback {feedback}: {:?}", picture.stems);
         let line = face_line(&PanelRead {
+            data: &[],
             displays: &[0.375, 0.0],
             params: &one,
             tempo: 120.0,
@@ -182,6 +184,7 @@ fn the_stems_and_the_words_count_the_same_echoes() {
 fn the_line_says_the_spread() {
     let tape = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, 0.4)]);
     let line = face_line(&PanelRead {
+        data: &[],
         displays: &[0.375, 0.0],
         params: &tape,
         tempo: 120.0,
@@ -199,6 +202,7 @@ fn the_line_says_the_spread() {
     ] {
         let set = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, spread)]);
         let line = face_line(&PanelRead {
+            data: &[],
             displays: &[0.375, 0.0],
             params: &set,
             tempo: 120.0,
@@ -209,6 +213,7 @@ fn the_line_says_the_spread() {
     }
     let none = params(&[(Delay::MODE, TAPE as f32)]);
     let line = face_line(&PanelRead {
+        data: &[],
         displays: &[0.375, 0.0],
         params: &none,
         tempo: 120.0,

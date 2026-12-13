@@ -122,6 +122,7 @@ pub(crate) fn value(
         };
     }
     let parts = sentences(&line(&PanelRead {
+        data: &[],
         displays: &displays[..d.displays.len().min(displays.len())],
         params,
         tempo: tempo.bpm,

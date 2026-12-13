@@ -72,6 +72,7 @@ pub(crate) fn amplitude_at(signal: &[f32], hz: f64) -> f64 {
 /// The spoken line `text` gives for `params`.
 pub(crate) fn spoken(text: fn(&PanelRead<'_>) -> String, params: &[f32]) -> String {
     text(&PanelRead {
+        data: &[],
         displays: &[],
         params,
         tempo: 120.0,

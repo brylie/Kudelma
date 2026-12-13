@@ -646,6 +646,9 @@ pub struct PanelRead<'a> {
     /// most 64). A line that speaks of a cable reads it, such as the Ring
     /// Modulator's "Modulated by a cable." (shapers.md, rule 34).
     pub inputs_cabled: u64,
+    /// The module's data, one value per data slot in the descriptor's order,
+    /// such as the Expression's formula. Empty where the reader has none.
+    pub data: &'a [crate::SlotData],
 }
 
 impl PanelRead<'_> {

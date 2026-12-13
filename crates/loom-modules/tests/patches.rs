@@ -433,6 +433,7 @@ fn the_note_readout_example_names_the_played_note() {
         let read = |index| parts.controller.display(module, index).expect("a display value");
         assert_eq!(read(2), show, "Number {id} plays its saved Show as");
         text(&PanelRead {
+            data: &[],
             displays: &[read(0), read(1), read(2)],
             params: &[0.0],
             tempo: 120.0,

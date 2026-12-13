@@ -13,6 +13,7 @@ fn params(changes: &[(usize, f32)]) -> Vec<f32> {
 /// The line a panel with these parameters speaks.
 fn line(params: &[f32]) -> String {
     spoken_line(&PanelRead {
+        data: &[],
         displays: &[],
         params,
         tempo: 120.0,

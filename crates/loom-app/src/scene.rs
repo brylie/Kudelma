@@ -1630,6 +1630,7 @@ pub(crate) fn panel_text(
         .filter(|&port| graph.source_of(loom_core::InputRef { module, port }).is_some())
         .fold(0u64, |mask, port| mask | 1 << port);
     text(&loom_core::PanelRead {
+        data: node.all_data(),
         displays: &values[..d.displays.len().min(values.len())],
         params: &node.params,
         tempo: tempo.bpm,

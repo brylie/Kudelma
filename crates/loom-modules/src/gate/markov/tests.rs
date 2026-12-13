@@ -180,6 +180,7 @@ fn a_full_table_refuses_a_new_note_and_breaks_the_chain() {
     let mut values = [0.0; 4];
     m.displays(&mut values);
     let read = loom_core::PanelRead {
+        data: &[],
         params: &[],
         displays: &values,
         tempo: 120.0,
@@ -211,6 +212,7 @@ fn the_readouts_say_what_it_learned() {
     let read = |notes: f32, moves: f32| {
         let displays = [notes, moves, 0.0, 0.0];
         let read = loom_core::PanelRead {
+            data: &[],
             params: &[],
             displays: &displays,
             tempo: 120.0,
