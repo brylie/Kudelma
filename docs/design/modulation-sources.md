@@ -3,7 +3,7 @@
 How the Envelope follower, the Function generator, Note values, and Curve turn a sound, a trigger, the notes being played, or a drawn curve into control signals, and how the built-in Vibrato puts an LFO, an envelope, and a depth together.
 
 - **Kind:** living specification.
-- **Status:** Implemented, M3 (agreed by the navigator on plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08). Curve: Agreed (the navigator, for [#952](https://github.com/brylie/LoomDSP/issues/952), 2026-12-13), being built.
+- **Status:** Implemented, M3 (agreed by the navigator on plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08). Curve: Implemented, M3 (agreed by the navigator for [#952](https://github.com/brylie/LoomDSP/issues/952), 2026-12-13).
 - **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `loom-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
 - **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-03, MT-ENV-04, MT-MOD-02, MT-MOD-03, and MT-MOD-04](../product/module-catalogue.md).
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
@@ -186,12 +186,12 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
 - [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
 - [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
-- [ ] Curve: at block sizes 1, 77, and 512, `out` follows the drawn curve read by the phase, and a jump takes the right point's value (`reference::env_set::curve`, `a_curve_reads_its_points_by_phase`).
-- [ ] Curve: unpatched, it reads the bar's phase, and a phase past 1 or below 0 wraps (`an_unpatched_curve_follows_the_bar`, `a_phase_outside_one_cycle_wraps`).
-- [ ] Curve: a non-finite phase reads as 0 (`tests/non_finite.rs`).
-- [ ] Curve: its line takes `out`'s modulation colour and its points are handles; a curve that names no output keeps the text colour (`a_curve_takes_its_colour_from_its_signal`).
-- [ ] Curve: an LFO's phase into a Curve that modulates a filter makes the example `examples/patches/lfo-drawn-curve.ron`, with its reference render.
-- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::env_set::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
+- [x] Curve: at block sizes 1, 77, and 512, `out` follows the drawn curve read by the phase, and a jump takes the right point's value (`reference::env_set::curve`, `a_curve_reads_its_points_by_phase`).
+- [x] Curve: unpatched, it reads the bar's phase, and a phase past 1 or below 0 wraps (`an_unpatched_curve_follows_the_bar`, `a_phase_outside_one_cycle_wraps`).
+- [x] Curve: a non-finite phase reads as 0 (`a_non_finite_phase_reads_as_zero`, and `tests/non_finite.rs` over every module).
+- [x] Curve: its line takes `out`'s modulation colour and its points are handles; a curve that names no output keeps the text colour (`a_curve_takes_its_colour_from_its_signal`).
+- [x] Curve: an LFO's phase into a Curve that modulates a filter makes the example `examples/patches/lfo-drawn-curve.ron`, with its reference render (`patches::every_example_patch_matches_its_reference`).
+- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::env_set::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `note_values`, `curve`; `docs/modules/`; sheets looked at; catalogue rows Built).
 
 ## Out of scope
 
