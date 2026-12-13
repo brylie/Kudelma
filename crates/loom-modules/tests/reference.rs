@@ -348,6 +348,9 @@ fn struct_select() {
         .check(reference!("struct_select"));
 }
 
+/// Every DSP module in `ALL` has a reference render above. A module with no
+/// outputs, such as Note Monitor, is left out: no outputs means no render,
+/// so its tests check its displays instead.
 #[test]
 fn every_dsp_module_has_a_reference_test() {
     // Add a test above when you add a module to `ALL`.

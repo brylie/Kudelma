@@ -132,9 +132,9 @@ Patch(
         PatchModule(id: 123, kind: "loom.control.button@1", position: Some((0.0, 9900.0))),
         PatchModule(id: 124, kind: "loom.control.macro@1", position: Some((225.0, 9900.0))),
         PatchModule(id: 125, kind: "loom.control.xy-pad@1", position: Some((450.0, 9900.0))),
-        PatchModule(id: 126, kind: "loom.voice.merge@1", position: Some((0.0, 10260.0))),
-        PatchModule(id: 127, kind: "loom.voice.split@1", position: Some((225.0, 10260.0))),
-        PatchModule(id: 128, kind: "loom.voice.spread@1", position: Some((450.0, 10260.0))),
-        PatchModule(id: 129, kind: "loom.voice.assign@1", position: Some((675.0, 10260.0))),
+        PatchModule(id: 126, kind: "loom.voice.merge@1", position: Some((0.0, 10335.0))),
+        PatchModule(id: 127, kind: "loom.voice.split@1", position: Some((225.0, 10335.0))),
+        PatchModule(id: 128, kind: "loom.voice.spread@1", position: Some((450.0, 10335.0))),
+        PatchModule(id: 129, kind: "loom.voice.assign@1", position: Some((675.0, 10335.0))),
     ],
 )

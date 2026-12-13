@@ -82,6 +82,35 @@ pub fn note_text(pitch: f32) -> String {
     }
 }
 
+/// A typed note name as semitones from middle C: "C4" is 0, "e4" is 4,
+/// "C#3" and "Db3" are -11. A sharp is `#` or `♯`, a flat `b` or `♭`, and
+/// the octave may be below 0, as "C-1". `None` for anything else.
+pub fn read_note_name(text: &str) -> Option<f32> {
+    let text = text.trim();
+    let mut chars = text.chars();
+    let base = match chars.next()?.to_ascii_lowercase() {
+        'c' => 0,
+        'd' => 2,
+        'e' => 4,
+        'f' => 5,
+        'g' => 7,
+        'a' => 9,
+        'b' => 11,
+        _ => return None,
+    };
+    let rest = chars.as_str();
+    let (shift, octave) = if let Some(octave) = rest.strip_prefix(['#', '♯']) {
+        (1, octave)
+    } else if let Some(octave) = rest.strip_prefix(['b', '♭']) {
+        (-1, octave)
+    } else {
+        (0, rest)
+    };
+    let octave: i32 = octave.trim().replace('−', "-").parse().ok()?;
+    let semitones = (octave + 1) * 12 + base + shift - 60;
+    Some(semitones as f32)
+}
+
 /// A share as a whole percent, the value times 100: 0.55 reads "55%". The
 /// one rounding for a percent: the knob, a face's readout, and a spoken
 /// line all call it, so a value never reads one way on the knob and

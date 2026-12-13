@@ -4,7 +4,7 @@
 
 use loom_core::{
     DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MidiMessage, Module, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
+    PanelRead, PortIo, ProcessContext, Widget, param_index,
 };
 
 /// The `controller` display's value for pitch bend: one past the last
@@ -23,17 +23,9 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
     description: "Shows the last note and the last controller the MIDI input sent, to check a setup.",
     inputs: &[],
     outputs: &[],
-    params: &[ParamSpec {
-        name: "channel",
-        label: "Channel",
-        description: "The MIDI channel to listen to, from 1 to 16. 0 listens to all.",
-        min: 0.0,
-        max: 16.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .integer()],
+    params: &[crate::midi::listen_param(
+        "The MIDI channel to listen to, from 1 to 16. 0 listens to all.",
+    )],
     role: ModuleRole::Dsp(|_| Box::new(NoteMonitor::default())),
     // The second row stands one grid row lower, so its captions clear the
     // first row's boxes.

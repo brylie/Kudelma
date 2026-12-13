@@ -75,17 +75,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     params: &[
         crate::voice::voices_param(1.0),
         crate::voice::mode_param(voice::LEGATO),
-        ParamSpec {
-            name: "channel",
-            label: "Channel",
-            description: "The MIDI channel to listen to, from 1 to 16. 0 listens to all.",
-            min: 0.0,
-            max: 16.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer(),
+        listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
         ParamSpec {
             name: "bend_range",
             label: "Bend range",
@@ -511,17 +501,7 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .shown_when("source", &[0]),
-        ParamSpec {
-            name: "channel",
-            label: "Channel",
-            description: "The MIDI channel to listen to, from 1 to 16. 0 listens to all.",
-            min: 0.0,
-            max: 16.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer(),
+        listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
         ParamSpec {
             name: "smoothing",
             label: "Smoothing",
@@ -699,7 +679,7 @@ impl Module for ControllerIn {
 }
 
 /// The MIDI channel a module listens to: 0 every channel, 1 to 16 one.
-const fn listen_param(description: &'static str) -> ParamSpec {
+pub(crate) const fn listen_param(description: &'static str) -> ParamSpec {
     ParamSpec {
         name: "channel",
         label: "Channel",
@@ -711,6 +691,7 @@ const fn listen_param(description: &'static str) -> ParamSpec {
         options: ParamOptions::DEFAULT,
     }
     .integer()
+    .reads_zero_as("All")
 }
 
 /// A gate output that is not per voice.
@@ -777,7 +758,8 @@ pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
             unit: "st",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .reads_as_note(),
         listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(KeyState::default())),
@@ -787,8 +769,10 @@ pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::number(0, 0, "key").wide(6),
             Widget::number(6, 0, "channel").wide(6),
-            Widget::light(0, 2, "held"),
-            Widget::light(3, 2, "any"),
+            // The second row stands one grid row lower, so the readout's
+            // caption clears the numbers' boxes.
+            Widget::light(0, 3, "held"),
+            Widget::light(3, 3, "any"),
             Widget::readout(6, 3, 6, "count"),
         ],
     )
