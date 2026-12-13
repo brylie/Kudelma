@@ -286,7 +286,18 @@ They bind to the same parameter, so the author or the panel editor can switch on
 
 ### Button
 
-Implemented ([panels.md](panels.md#interaction-68), [clock.md](clock.md#button-details)). No change.
+Implemented ([panels.md](panels.md#interaction-68), [clock.md](clock.md#button-details)).
+
+#### Compact size and a confirm
+
+**Status:** Agreed with the navigator on Brylie's handover of 2026-12-13, from the design agent's Markov boards. Two options any module's tile button may take, set in its panel: `Widget::momentary(..).compact()` and `.confirm("Clear 7 notes?")`.
+
+- **Compact.** 5 × 2 grid units (75 × 30) instead of 6 × 3, for a press that is not the tile's main action. It keeps every gesture of a button. *Why:* a large button reads as the main action. Markov's Clear sat beside Learn as the biggest control on its tile, and it throws learned material away.
+- **No new role.** A tile button has no role colour, compact or not: `surfaces.control_track` fill (`#454954`) and `surfaces.control_edge` outline (`#888E9A`, 4.13:1 on the tile), as every tile button. The Danger role stays in the app chrome, for Panic. *Why:* a red button on every tile that had one would make red common and weaken Panic.
+- **A confirm.** For a press that throws away what no undo brings back. The first press arms it: the button shows its question, such as "Clear 7 notes?", in the Danger off colours (`buttons.danger.off`, fill `#5A3434`, text `#C9ABAB`, 5.01:1), and the focus stays on it. A second press, Enter, or Space does the action. Escape or the focus leaving disarms it and does nothing. There is no timer, and it is a press, not a hold. *Why no timer:* a question that goes away by itself punishes a slow reader (WCAG 2.2, SC 2.2.1). *Why not hold to act:* a hold needs steady timing, which some motor users lack, and it says nothing to a screen reader (WCAG 2.2, SC 2.5.1 and 2.2.1). The second press is on the same button, so it is reachable for everyone. The question is the button's name while armed, so a screen reader hears it.
+- **The question comes from the module,** through the panel's text path ([panels](panels.md)), as a readout's text does. With nothing to lose, such as Clear on an empty table, the press acts at once with no question.
+- **A mapped controller skips the confirm.** A press from a MIDI mapping acts at once. *Why:* MIDI learn binds a performance action on purpose, and a controller cannot answer a question on screen.
+- **Undo.** A confirm is for a press that undo does not cover. When the module's data is saved with the patch, its action becomes an edit of module data, which undo covers, and the confirm can go.
 
 ## Two numbers
 

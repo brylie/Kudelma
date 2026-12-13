@@ -93,6 +93,22 @@ The XY scope ([panel widgets](panel-widgets.md#xy-scope)) draws one signal again
 - No sound change (rule 6); a test checks bit-identical output with and without a pair. The `no_alloc` test covers adding and removing a pair.
 - App side: `XyTrace` keeps 0.1 s of pairs, the longest `time`, and draws the last `time` seconds. It draws at most 2048 points, keeping every Nth pair when there are more ([XY scope](panel-widgets.md#xy-scope)).
 
+## Module read-outs
+
+**Status:** Agreed with the navigator on Brylie's handover of 2026-12-13, for Markov's face ([generators](generators.md#markov-mt-seq-10)).
+
+A display value is one number ([panels](panels.md), Display values), and a module has at most four. A face that draws what a module has built up, such as Markov's learned notes and moves, needs more: a fixed block of numbers that only the module knows. A **read-out** is that block.
+
+1. **The descriptor says how large it is.** `ModuleDescriptor::readout` is the number of 32-bit words, 0 for most modules. The registry refuses more than `MAX_READOUT` (1024 words, 4 KB). *Why a fixed size:* the store is allocated once, on the control thread, and the audio thread never allocates (hard rule 1).
+2. **The store is a triple buffer**, as ADR-0001 decides for large telemetry where only the latest value matters. It is three buffers of atomic words and one atomic index. The engine writes the back buffer and swaps it with the middle one; the reader swaps the middle one with its own when a new one is there, and reads its own. *Why:* neither side waits, and a reader never sees half of one write and half of another, because the two sides never hold the same buffer. The words are atomics, so the store needs no `unsafe`.
+3. **The module says when it changed.** `Module::readout_version` returns a number that changes whenever the read-out would change, and `Module::readout` writes the words. After each block the engine compares the version with the last one it published for that slot, and only then copies. *Why:* a table that changes a few times a bar costs nothing in the blocks between. Both methods take `&self`, like `displays`, so the read-out is the same at any block size (hard rule 2).
+4. **A new module always publishes once.** The engine forgets the version it published when a module enters a slot. So a module that a schedule swap brings in with its state handed over ([live patching](live-patching.md)) shows its table at once, and a face that comes on screen late reads the latest one.
+5. **The store lives with the module.** The controller makes it with the module and sends it with `InsertModule`. It goes back through the garbage queue with the module, so the audio thread frees nothing. The controller keeps its own handle and reads through it, keyed by module, so no slot owner check is needed. A copy of the module (a voice, a side, a stack member) does not publish: the module's slot is voice 1, as for display values ([module faces](module-faces.md#one-voice)).
+6. **Probes never change the sound** (rule 6) holds here too: reading is after the block, and `readout` takes `&self`.
+7. **Panic** resets the module ([module test harness](module-test-harness.md), reset contract), which changes its version, so the face shows the reset state after the next block.
+
+The UI reads a read-out only while a face that needs it is on screen, about 30 times a second, as it reads lights, and rebuilds the face's shapes only when the reader got a new buffer.
+
 ## Tests
 
 - `crates/loom-modules/tests/engine.rs` (and, for paired probes, a test that every `PairChunk` frame has the `x` and `y` of the same engine frame, with the queue both drained and full): the scope reproduces the probed signal sample for sample, meters match each block, probes inside feedback loops see every sample, full queues drop telemetry but not audio, and removed probes stop sending.
