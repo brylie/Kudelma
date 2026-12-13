@@ -48,16 +48,19 @@ fn samples_on_the_edge_and_tracks_while_high() {
 /// key, and different voices, sides, and lanes give different streams.
 #[test]
 fn voice_streams_have_distinct_identity_bits() {
+    // Random uses one lane; two are declared here to check the lane bits.
+    let streams = Streams::of(&RANDOM, 2);
     let key = u64::from(key_of(RANDOM.id)) << 32;
     let fold = loom_dsp::random::fold_wide;
+    assert_eq!(streams.word(42, 0, 0), fold(key | 42));
     assert_eq!(RANDOM_STREAMS.word(42, 0, 0), fold(key | 42));
-    assert_eq!(RANDOM_STREAMS.word(42, 1, 1), fold(key | 42 | 1 << 16 | 1 << 17));
-    assert_eq!(RANDOM_STREAMS.word(42, 2, 0), fold(key | 42 | 1 << 24));
+    assert_eq!(streams.word(42, 1, 1), fold(key | 42 | 1 << 16 | 1 << 17));
+    assert_eq!(streams.word(42, 2, 0), fold(key | 42 | 1 << 24));
     let mut words = Vec::new();
     for voice in 0..16 {
         for side in 0..2 {
             for lane in 0..2 {
-                let next = RANDOM_STREAMS.word(42, voice * 2 + side, lane);
+                let next = streams.word(42, voice * 2 + side, lane);
                 assert!(!words.contains(&next));
                 words.push(next);
             }

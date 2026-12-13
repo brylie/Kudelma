@@ -148,7 +148,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
     (&[&clock::START_RESET], &["started", "stopped", "reset"]),
-    (&[&clock::CLOCK], &["fired", "fired2", "fired3", "fired4"]),
+    (&[&clock::CLOCK], &["fired"]),
     (&[&transport::TRANSPORT], &["beat"]),
     (&[&phase::FROM_CLOCK], &["running"]),
     (&[&logic::COUNTER], &["wrapped"]),
@@ -384,9 +384,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     knobs.sort_unstable();
     let mut expected = [
         param!(clock::CLOCK, "note"),
-        param!(clock::CLOCK, "ratio2"),
-        param!(clock::CLOCK, "ratio3"),
-        param!(clock::CLOCK, "ratio4"),
         param!(transport::TRANSPORT, "beat_unit"),
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),

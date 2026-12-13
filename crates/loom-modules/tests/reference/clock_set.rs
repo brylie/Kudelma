@@ -1,7 +1,7 @@
 //! Reference renders of the clock set's modules.
 
 use super::*;
-use loom_core::{input, output, param};
+use loom_core::{input, param};
 
 /// Reference render for `loom.clock.quantise`: triggers at odd times held
 /// to the beat of the bar phase (4 steps), across a tempo change from 300 to
@@ -118,20 +118,12 @@ fn clock() {
         })
         .param(param!(clock::CLOCK, "note"), 19.0)
         .param(param!(clock::CLOCK, "width"), 0.25)
-        // The render was made before gates 2 to 4 existed, and swing 50
-        // leaves these three as they were, bit for bit.
-        .reference_outputs(&[
-            output!(clock::CLOCK, "phase"),
-            output!(clock::CLOCK, "trigger"),
-            output!(clock::CLOCK, "gate"),
-        ])
         .check(reference!("clock"));
 }
 
 /// Reference render for `loom.clock.clock` with swing: eighths at 300 BPM
-/// swung to two thirds, Gate 2 at twice the rate swung to three quarters,
-/// and the swings turned at a quarter of a second, so the next pair takes
-/// the new value (clock.md, Swing).
+/// swung to two thirds, and the swing turned at a quarter of a second, so
+/// the next pair takes the new value (clock.md, Swing).
 #[test]
 fn clock_swing() {
     Harness::new(&clock::CLOCK)
@@ -142,47 +134,6 @@ fn clock_swing() {
         })
         .param(param!(clock::CLOCK, "note"), 15.0)
         .param(param!(clock::CLOCK, "swing"), 0.667)
-        .param(param!(clock::CLOCK, "ratio2"), 16.0)
-        .param(param!(clock::CLOCK, "swing2"), 0.75)
-        .param(param!(clock::CLOCK, "ratio3"), 15.0)
-        .param(param!(clock::CLOCK, "swing3"), 0.8)
         .param_at(0.25, param!(clock::CLOCK, "swing"), 0.55)
-        .param_at(0.25, param!(clock::CLOCK, "swing2"), 0.5)
         .check(reference!("clock_swing"));
-}
-
-/// Reference render for `loom.clock.clock` with ratios: quarter notes at
-/// 300 BPM, Gate 2 at 3 times, Gate 3 at 1/3, and Gate 4 at 1/2, across a
-/// stop, a start where the stop left off, and a change to 3/4, which is a
-/// jump. Every gate rises together on bar 1. At 16 kHz, so the file stays
-/// small.
-#[test]
-fn clock_ratios() {
-    let running = TransportSettings {
-        tempo: 300.0,
-        ..TransportSettings::default()
-    };
-    Harness::new(&clock::CLOCK)
-        .sample_rate(16_000.0)
-        .seconds(1.6)
-        .transport(running)
-        .param(param!(clock::CLOCK, "ratio2"), 17.0)
-        .param(param!(clock::CLOCK, "ratio3"), 13.0)
-        .param(param!(clock::CLOCK, "ratio4"), 14.0)
-        .transport_at(
-            0.55,
-            TransportSettings {
-                running: false,
-                ..running
-            },
-        )
-        .transport_at(0.7, running)
-        .transport_at(
-            1.1,
-            TransportSettings {
-                time_signature: loom_core::TimeSignature::new(3, 4),
-                ..running
-            },
-        )
-        .check(reference!("clock_ratios"));
 }

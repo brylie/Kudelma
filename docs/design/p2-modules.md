@@ -31,20 +31,20 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | | |
 |---|---|
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
-| Outputs | `out`, `out2` |
+| Outputs | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0, on the [time mapping](modulation.md#parameter-mapping). `seed` (rule 1) |
 | Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Select lists for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
 
-- **Position inside the range.** The module keeps each output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
+- **Position inside the range.** The module keeps the output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
 - `low` and `high` have the [control ranges](control-ranges.md) −1 to 1 (default) and −10 to 10, and [share one selected range](control-ranges.md#ranges-on-a-range-widget).
-- **Two independent outputs.** `out` and `out2` each have their own stream and position, and both move on every trigger. *Why two outputs:* one clock often needs two unrelated random values, such as a pitch and a velocity. To send one value to several places, drag several cables from one output.
+- **One output.** Decided by Brylie on 2026-12-13: "Similarly with random out 2, we can just use 2 random modules." For two unrelated values on one trigger, such as a pitch and a velocity, patch the trigger into two Randoms and give the second another `seed`: copies at the same seed play the same values. To send one value to several places, drag several cables from one output. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)).
 - **Step mode:** on each trigger, `u` gets a new draw.
-- **Walk mode:** on each trigger, `u` moves by a draw from −`step` to +`step`. `step` is a fraction of the range. *Why no shared two-dimensional step:* it would change how `out` moves depending on whether `out2` is used, and a module cannot see its output cables. A cable must not change another output's sound ([#529](https://github.com/brylie/LoomDSP/issues/529)). Two independent walks still draw a path on an XY scope.
+- **Walk mode:** on each trigger, `u` moves by a draw from −`step` to +`step`. `step` is a fraction of the range.
 - **Edges bounce** (settled). A move past 0 or 1 reflects back by the overshoot. *Why:* values stay spread over the whole range and never stick to an edge, as they would if they stopped there.
 - **Shape** (settled). Uniform: every value equally likely. Centred: the mean of two uniform draws, so values near the middle are more likely (a triangle shape). In walk mode, the shape applies to each step's size.
-- **Glide** (settled). With `glide` above 0, each output moves to its new value in a linear ramp over `glide` seconds. A trigger during a glide starts a new glide from where the output is. At 0 the output steps. When the Smoothing trait (TR-11, FR-SDK-07) exists, `glide` moves onto it.
-- **Start:** both positions start at the middle (0.5). The outputs hold until the first trigger.
-- **Reset** (rule 2) restarts the generator from the seed. In walk mode it also puts both positions back at the middle at once, ending any glide, so the same walk replays. In step mode a running glide finishes, and the outputs then hold until the next trigger.
+- **Glide** (settled). With `glide` above 0, the output moves to its new value in a linear ramp over `glide` seconds. A trigger during a glide starts a new glide from where the output is. At 0 the output steps. When the Smoothing trait (TR-11, FR-SDK-07) exists, `glide` moves onto it.
+- **Start:** the position starts at the middle (0.5). The output holds until the first trigger.
+- **Reset** (rule 2) restarts the generator from the seed. In walk mode it also puts the position back at the middle at once, ending any glide, so the same walk replays. In step mode a running glide finishes, and the output then holds until the next trigger.
 
 ## Chance (MT-RAND-03)
 

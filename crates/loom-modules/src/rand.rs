@@ -80,8 +80,9 @@ const fn key_of(id: &str) -> u32 {
     hash
 }
 
-/// Random's streams: one lane per output.
-pub(crate) const RANDOM_STREAMS: Streams = Streams::of(&RANDOM, 2);
+/// Random's stream: one lane. A second value is a second Random with
+/// another seed (ADR-0081).
+pub(crate) const RANDOM_STREAMS: Streams = Streams::of(&RANDOM, 1);
 
 /// Chance's stream: one lane.
 pub(crate) const CHANCE_STREAMS: Streams = Streams::of(&CHANCE, 1);
@@ -135,26 +136,15 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::Downmix,
         },
     ],
-    outputs: &[
-        PortSpec {
-            name: "out",
-            label: "Out",
-            signal: SignalType::Modulation,
-            description: "A random value. It starts in the middle of the range.",
-            default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
-            channels: Channels::PerChannel,
-        },
-        PortSpec {
-            name: "out2",
-            label: "Out 2",
-            signal: SignalType::Modulation,
-            description: "A second random value, independent of the first.",
-            default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
-            channels: Channels::PerChannel,
-        },
-    ],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        signal: SignalType::Modulation,
+        description: "A random value. It starts in the middle of the range.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
     params: &[
         ParamSpec {
             name: "mode",
@@ -248,7 +238,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// One output of Random. `position` is where the output is going, from 0 to
+/// The output of Random. `position` is where the output is going, from 0 to
 /// 1 inside the range, so a moved range rescales the output at once and a
 /// walk cannot leave it.
 ///
@@ -314,7 +304,7 @@ fn bounce(position: f32) -> f32 {
 /// State for `loom.mod.random`.
 #[derive(Clone)]
 struct Random {
-    voices: [Voice; 2],
+    voice: Voice,
     trigger: EdgeDetector,
     reset: EdgeDetector,
     walk: bool,
@@ -342,20 +332,20 @@ impl Random {
     const GLIDE: usize = param_index!(RANDOM, "glide");
     const SEED: usize = param_index!(RANDOM, "seed");
 
-    /// A module with every parameter at its default, its outputs in the
+    /// A module with every parameter at its default, its output in the
     /// middle of the range, and its streams started from seed 1.
     fn new(config: &ModuleConfig) -> Self {
         let smoothed = |index: usize, value: f32| {
             Smoothed::new(value, config.sample_rate, RANDOM.params[index].options.smooth_seconds)
         };
         let mut random = Self {
-            voices: std::array::from_fn(|_| Voice {
+            voice: Voice {
                 rng: RANDOM_STREAMS.rng(1, 0, 0),
                 position: 0.5,
                 from: 0.5,
                 glide_frames: 0,
                 glide_done: 0,
-            }),
+            },
             trigger: EdgeDetector::new(),
             reset: EdgeDetector::new(),
             walk: false,
@@ -373,11 +363,9 @@ impl Random {
         random
     }
 
-    /// Starts each output's stream again from `seed`. Positions stay.
+    /// Starts the stream again from `seed`. The position stays.
     fn restart(&mut self, seed: u32) {
-        for (number, voice) in self.voices.iter_mut().enumerate() {
-            voice.rng = RANDOM_STREAMS.rng(seed, self.channel, number as u32);
-        }
+        self.voice.rng = RANDOM_STREAMS.rng(seed, self.channel, 0);
     }
 }
 
@@ -401,8 +389,7 @@ impl Module for Random {
         let (mode, low, high) = (io.param(Self::MODE), io.param(Self::LOW), io.param(Self::HIGH));
         let (shape, step, glide) = (io.param(Self::SHAPE), io.param(Self::STEP), io.param(Self::GLIDE));
         let seed = io.param(Self::SEED);
-        let ([trigger, reset], [out, out2]) = io.split::<2, 2>();
-        let mut outs = [out, out2];
+        let ([trigger, reset], [out]) = io.split::<2, 1>();
         for i in 0..trigger.len() {
             let next = seed.map_or(i, self.seed, seed_from);
             if next != self.active {
@@ -418,24 +405,20 @@ impl Module for Random {
                     // The same walk must replay, so a glide in progress
                     // ends here. In step mode it finishes, and the output
                     // then holds until the next trigger.
-                    self.voices.iter_mut().for_each(Voice::centre);
+                    self.voice.centre();
                 }
             }
             if self.trigger.rising(trigger[i]) {
                 let centred = shape.map_or(i, self.centred, |v| v >= 0.5);
                 let step = step.at_or(i, self.step);
                 let frames = (glide.at_or(i, self.glide) * self.sample_rate).round() as u32;
-                for voice in &mut self.voices {
-                    voice.trigger(walk, centred, step, frames);
-                }
+                self.voice.trigger(walk, centred, step, frames);
             }
             let low = low.at_or(i, self.low.tick());
             let high = high.at_or(i, self.high.tick());
             let (bottom, span) = (low.min(high), (high - low).abs());
-            for (voice, out) in self.voices.iter_mut().zip(&mut outs) {
-                out[i] = bottom + voice.current() * span;
-                voice.glide_done = voice.glide_done.saturating_add(1);
-            }
+            out[i] = bottom + self.voice.current() * span;
+            self.voice.glide_done = self.voice.glide_done.saturating_add(1);
         }
     }
 
@@ -469,7 +452,7 @@ impl Module for Random {
     fn reset(&mut self) {
         self.trigger.reset();
         self.reset.reset();
-        self.voices.iter_mut().for_each(Voice::centre);
+        self.voice.centre();
         let (low, high) = (self.low.target(), self.high.target());
         self.low.reset(low);
         self.high.reset(high);

@@ -35,6 +35,7 @@ A lane is a curve over song position. It is drawn in the dock, and it reaches th
 - **ID:** `loom.mod.automation`, name **Automation**, category Modulation source ([module IDs](port-and-parameter-text.md#module-ids-and-categories)). Catalogue: [MT-MOD-14](../product/module-catalogue.md).
 - **Inputs:** none. The module reads the song position from the transport in its context, for each frame ([clock](clock.md#position)). *Why no position input:* the lanes are drawn against the song's ruler, and a cable that moved them off it would make the dock show the wrong place. A position input is listed in [Out of scope](#out-of-scope).
 - **Outputs:** `lane1` to `lane8`, labelled "Lane 1" to "Lane 8". Each gives its lane's value, from 0 to 1. An output whose lane is not in use gives 0. The module runs once: its outputs carry one voice.
+- **Eight lanes, an exception to one job per module.** Decided by Brylie on 2026-12-13: "Now automation lanes are a different story, and so I think having multiple lanes for drawing automation as well as separate outputs, it makes sense for that one." *Why:* the lanes of a group are drawn together on one timeline in the dock, so they belong together, the case [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for copies that work together.
 - **Parameters:** none.
 - **Data:** one slot, `lanes`, of the [Lanes kind](module-data.md#lanes), saved with the patch.
 - **Face:** the [transfer curve](module-faces.md#the-archetypes) archetype, as the Curve module's is ([module faces](module-faces.md), the archetype table: Curve's face is "the value over the whole phase span ... with a white playhead"), with song position as its input. It draws the lanes in use, stacked, each a thin line from the first point of any lane in the group to the last, with the playhead in white. It redraws on change, and the playhead while playing. Under reduced motion the playhead moves once a beat. An **Edit** button on the face opens the dock and moves focus to the group's first lane. The header stays the module's select-and-move handle.
@@ -292,6 +293,7 @@ Named so they are not built by accident.
 | Question | Decision | Where |
 |---|---|---|
 | Lanes and ports (navigator, 2026-12-08) | Groups of 8 lanes per Automation module, each lane its own output; more lanes are more modules. Rejected: a bundle, lanes without outputs, hidden ports | [The Automation module](#the-automation-module), ADR-0077 |
+| Eight lanes under ADR-0081 (Brylie, 2026-12-13) | Kept as an exception: the lanes are drawn together on one timeline | [The Automation module](#the-automation-module) |
 | How many modules the dock shows | All of them together, numbered across groups; Add lane makes a module when the last is full | [Lanes in the dock](#lanes-in-the-dock) |
 | Data (navigator, 2026-12-08) | A new Lanes kind, 8 lanes, 4,096 points of `f64` beats each; the curve's segment rule | [module data](module-data.md#lanes) |
 | A port's label from data | A rule of its own, one function for every view | [A port label from module data](#a-port-label-from-module-data) |

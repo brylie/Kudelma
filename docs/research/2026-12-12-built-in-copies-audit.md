@@ -22,11 +22,11 @@ Each module was then put through the test in ADR-0081, rule 2: would N copies of
 | Module | What repeats | Finding | Brylie to decide |
 |---|---|---|---|
 | Chance (`loom.gate.chance`) | 4 lanes: `trigger1..4`, `chance1..4`, `a1..4`, `b1..4` | Done: one lane in the practitioner-review pull request (#1149) | No |
-| Clock (`loom.clock.clock`) | Gates 2 to 4, each with `ratio` and `swing` | Rule applies | Yes |
-| Random (`loom.mod.random`) | `out` and `out2` | Rule applies | Yes |
+| Clock (`loom.clock.clock`) | Gates 2 to 4, each with `ratio` and `swing` | Rule applies | Decided: one gate, no Ratio (2026-12-13) |
+| Random (`loom.mod.random`) | `out` and `out2` | Rule applies | Decided: `out2` removed (2026-12-13) |
 | Multi-lane sequencer (MT-SEQ-01, not built) | 4 lanes, each with its outputs | Rule applies | Decided: one lane first; a multi-lane sequencer may be added later (ADR-0081, rule 4) |
-| Automation (MT-MOD-14, not built) | 8 lanes per module | Rule applies | Yes, before it is built |
-| Curve reader (MT-MOD-02, not built) | "Several lanes, each its own output" | Rule applies | Yes, before it is specified |
+| Automation (MT-MOD-14, not built) | 8 lanes per module | Rule applies | Decided: kept as an exception (2026-12-13) |
+| Curve reader (MT-MOD-02, not built) | "Several lanes, each its own output" | Rule applies | Decided: one curve, one output (2026-12-13) |
 | Mixer, Stereo Mixer | 4 inputs, each with level and mute (and pan) | Not copies: the sum is the job | Count and strips only |
 | LFO (`loom.mod.lfo`) | `out90`, `out180`, `out270` | Exception: one phase, fixed offsets | No: confirmed in ADR-0081 |
 | Coupled Phases (`loom.phase.coupled`) | 4 phases, 4 fire outputs | Exception: the phases pull one another | No |
@@ -63,6 +63,8 @@ Reducing it costs something: a Clock with a ratio of "Same" is the plain Clock, 
 
 **Question for Brylie:** reduce Clock to one gate with a Ratio, and ship four locked gates as an abstraction if wanted, or keep gates 2 to 4 as a stated exception?
 
+**Decided** by Brylie on 2026-12-13: "I believe the clock gates 2 to 4 can be split out, and we have a clock divider. And since we have a multi-out, we don't need multiple outputs. Like I can run multiple wires from one output of the clock, I think." Gates 2 to 4 and their ratios and swings are removed, and no Ratio knob is added: other rates come from Clock Divide, a second Clock, or Phase Scale and Phase Trigger ([clock](../design/clock.md#one-gate)).
+
 ### Random (`loom.mod.random`)
 
 `out` and `out2`, two independent values that both move on each trigger (`rand.rs:117` to `:130`, `:378`). The spec gives the reason: "one clock often needs two unrelated random values, such as a pitch and a velocity" ([p2-modules](../design/p2-modules.md#random-mt-rand-01), line 39). The two outputs do not act on each other: the spec says a cable on one must not change the other.
@@ -70,6 +72,8 @@ Reducing it costs something: a Clock with a ratio of "Same" is the plain Clock, 
 Two Random modules on the same trigger with different seeds give the same. So `out2` is a built-in copy. The cost of removing it is one more tile where a pair is wanted.
 
 **Question for Brylie:** drop `out2`, or keep it as an exception? The spec's reason is convenience, which rule 3 does not accept on its own.
+
+**Decided** by Brylie on 2026-12-13: "Similarly with random out 2, we can just use 2 random modules." `out2` is removed; `out` plays as before, bit for bit ([p2-modules](../design/p2-modules.md#random-mt-rand-01)).
 
 ### Multi-lane sequencer (MT-SEQ-01, Agreed, not built)
 
@@ -87,9 +91,13 @@ Eight one-lane Automation modules give the same outputs. So the lanes are built-
 
 **Question for Brylie:** one lane per Automation module, or keep groups of eight as an exception (for example, to keep the canvas small in a long piece)?
 
+**Decided** by Brylie on 2026-12-13: "Now automation lanes are a different story, and so I think having multiple lanes for drawing automation as well as separate outputs, it makes sense for that one." Groups of eight stay, as an exception: the lanes are drawn together on one timeline ([automation lanes](../design/automation-lanes.md#the-automation-module)).
+
 ### Curve reader (MT-MOD-02, Planned)
 
 The catalogue says "Several lanes, each its own output". No spec yet. The rule applies from the start: one lane per module unless the spec finds the lanes interact.
+
+**Decided** by Brylie on 2026-12-13: "Curve reader, I don't know. I guess we could use multiple curve readers. So we could split." One curve and one output per module; more curves are more copies ([module faces](../design/module-faces.md#the-curve-modules-docked-editor)).
 
 ## Exceptions
 
