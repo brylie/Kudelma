@@ -555,3 +555,25 @@ fn every_pointer_target_is_at_least_24_px() {
     }
     assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
 }
+
+/// A module's headings are read in place (panel-widgets.md, Label): the
+/// column headings and the first row's heading before the first knob, and
+/// each later row's heading before that row's first knob.
+#[test]
+fn the_matrix_headings_are_read_before_their_rows() {
+    let d = &loom_modules::route::MATRIX;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let panel = panel_for(d, &values);
+    let before = |text: &str| panel.labels.iter().find(|l| l.text == text).expect(text).before;
+    let widget = |bind: &str| d.panel.widgets.iter().position(|w| w.bind() == bind).expect(bind);
+    for heading in ["Out 1", "Out 2", "Out 3", "Out 4", "In 1"] {
+        assert_eq!(before(heading), widget("in1_to_out1"), "{heading}");
+    }
+    for row in 2..=4 {
+        assert_eq!(
+            before(&format!("In {row}")),
+            widget(&format!("in{row}_to_out1")),
+            "In {row}"
+        );
+    }
+}
