@@ -40,6 +40,9 @@ pub struct Phaser {
     /// The chain's output on the last sample: the feedback's one-sample
     /// delay.
     last: f32,
+    /// How many sections the last sample ran, so a lowered count can clear
+    /// the sections it leaves.
+    active: usize,
 }
 
 impl Phaser {
@@ -58,16 +61,23 @@ impl Phaser {
     /// One sample through the first `stages` sections, all at
     /// `coefficients`: the wet signal, before any mix with the dry.
     /// `input` must be finite, `stages` at most [`MOST_STAGES`] (more are
-    /// taken as that many), and `feedback` within ±[`MOST_FEEDBACK`]. The
-    /// sections past `stages` keep their state. Each state below
+    /// taken as that many), and `feedback` within ±[`MOST_FEEDBACK`]. When
+    /// `stages` is lower than on the last sample, the sections it leaves are
+    /// set at rest, so raising it again starts them quiet instead of
+    /// replaying old state as a burst. Each state below
     /// [`super::FLUSH`] is set to 0, so a chain ringing down reaches exact
     /// zeros.
     #[inline]
     pub fn tick(&mut self, input: f32, coefficients: Coefficients, stages: usize, feedback: f32) -> f32 {
         debug_assert!(input.is_finite(), "input {input}");
         debug_assert!(feedback.abs() <= MOST_FEEDBACK, "feedback {feedback}");
+        let count = stages.min(MOST_STAGES);
+        if count < self.active {
+            self.stages[count..self.active].fill(OnePole::default());
+        }
+        self.active = count;
         let mut y = input + feedback * self.last;
-        for stage in &mut self.stages[..stages.min(MOST_STAGES)] {
+        for stage in &mut self.stages[..count] {
             y = stage.tick(y, coefficients).all_pass();
             stage.flush();
         }

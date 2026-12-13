@@ -119,18 +119,27 @@ fn most_feedback_stays_bounded_under_a_sweep() {
     }
 }
 
-/// Sections past `stages` keep their state, so a chain read at fewer stages
-/// and back is unchanged in the sections it skipped.
+/// A lowered count sets the sections it leaves at rest, so raising it again
+/// starts them quiet: the chain at 6 stages after a dip to 2 matches a chain
+/// that ran 2 sections only and then 6, with no burst of old state.
 #[test]
-fn sections_past_the_count_keep_their_state() {
+fn a_lowered_count_clears_the_sections_it_leaves() {
     let coefficients = Coefficients::new(500.0, RATE);
-    let mut chain = Phaser::new();
+    let (mut dipped, mut fresh) = (Phaser::new(), Phaser::new());
     for i in 0..100 {
-        chain.tick((i as f32 * 0.1).sin(), coefficients, 6, 0.0);
+        let x = (i as f32 * 0.1).sin();
+        dipped.tick(x, coefficients, 6, 0.0);
+        fresh.tick(x, coefficients, 2, 0.0);
     }
-    let before = chain.stages[4..6].to_vec();
-    chain.tick(0.3, coefficients, 2, 0.0);
-    assert_eq!(chain.stages[4..6], before[..]);
+    dipped.tick(0.3, coefficients, 2, 0.0);
+    fresh.tick(0.3, coefficients, 2, 0.0);
+    assert!(dipped.stages[2..].iter().all(|s| *s == OnePole::default()));
+    for _ in 0..10 {
+        assert_eq!(
+            dipped.tick(0.0, coefficients, 6, 0.0),
+            fresh.tick(0.0, coefficients, 6, 0.0)
+        );
+    }
 }
 
 /// A reset clears every section and the feedback memory.
