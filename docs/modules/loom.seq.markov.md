@@ -47,7 +47,7 @@ Plays a line in the patch scale that moves the way melodies do, each note picked
 
 ## Panel
 
-12 by 21 grid units.
+12 by 23 grid units.
 
 - Chain face
 - Select: **Style** (`style`)

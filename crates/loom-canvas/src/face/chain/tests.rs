@@ -125,3 +125,17 @@ fn the_labels_sit_where_the_boards_put_them() {
     };
     assert_eq!(labels(&layout, &DARK, &empty).len(), 2);
 }
+
+/// An arc rises with its distance, a step clear of the line and the widest
+/// move drawn to the full room, and never below the least height.
+#[test]
+fn an_arc_rises_with_its_distance() {
+    let room = 50.0;
+    // The widest move drawn spans 4 notes: a step rises half the room.
+    let step = arc_height(1, 4, room, 2.0);
+    let third = arc_height(2, 4, room, 2.0);
+    assert_eq!(step, 25.0);
+    assert!(third > step + 5.0, "{third} {step}");
+    assert_eq!(arc_height(4, 4, room, 2.0), room);
+    assert_eq!(arc_height(1, 4, 1.0, 2.0), 2.0);
+}

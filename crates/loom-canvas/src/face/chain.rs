@@ -122,6 +122,17 @@ fn arc_points(from: Point, to: Point, height: f32, up: bool) -> Vec<Point> {
         .collect()
 }
 
+/// How high an arc of `steps` notes rises when the widest move drawn spans
+/// `widest` notes, with `room` above or below the line: the square root of
+/// its share of the widest, so a step rises clear of the line and of the
+/// step beside it, and the widest move takes all the room. Never below
+/// `least`.
+pub(crate) fn arc_height(steps: usize, widest: usize, room: f32, least: f32) -> f32 {
+    let widest = widest.max(1) as f32;
+    let share = (steps as f32 / widest).clamp(0.0, 1.0);
+    (room * share.sqrt()).max(least)
+}
+
 /// An arc's width: from the thinnest to the widest by its share.
 fn arc_width(style: &Style, share: f32) -> f32 {
     let chain = &style.faces.chain;
@@ -148,14 +159,15 @@ pub(crate) fn build(layout: &FaceLayout, picture: &ChainPicture, full: bool, sty
         return;
     }
     let count = picture.dots.len();
-    let (left, right, _) = line(layout, style);
-    let spacing = if count > 1 {
-        (right - left) / (count - 1) as f32
-    } else {
-        0.0
-    };
     let room = layout.plot.height * 0.5 - chain.dot_now;
     let pitch = style.signal(SignalRole::Pitch);
+    let widest = picture
+        .arcs
+        .iter()
+        .filter(|a| a.bright || full)
+        .map(|a| a.from.abs_diff(a.to))
+        .max()
+        .unwrap_or(1);
     let dim = picture.arcs.iter().filter(|a| !a.bright && full);
     let bright = picture.arcs.iter().filter(|a| a.bright);
     for arc in dim.chain(bright) {
@@ -178,9 +190,10 @@ pub(crate) fn build(layout: &FaceLayout, picture: &ChainPicture, full: bool, sty
             continue;
         }
         let to = dot_centre(layout, style, arc.to, count);
-        // Taller for a move that jumps further, up to the room there is.
-        let steps = arc.from.abs_diff(arc.to) as f32;
-        let height = (spacing * steps * 0.35).clamp(chain.repeat, room.max(chain.repeat));
+        // Taller for a move that jumps further: its share of the widest
+        // move drawn, on a square root so near moves still rise clear of
+        // each other, up to the room there is.
+        let height = arc_height(arc.from.abs_diff(arc.to), widest, room, chain.repeat);
         let up = arc.to > arc.from;
         for pair in arc_points(from, to, height, up).windows(2) {
             shapes.push(segment(pair[0], pair[1], width, colour));

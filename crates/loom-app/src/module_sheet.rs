@@ -266,13 +266,19 @@ impl Sheet {
         Ok(self.patches.len() - 1)
     }
 
-    /// The close cell and the steps of the level of detail.
-    fn add_steps(&mut self, plain: usize) {
+    /// The zoom that fits patch `patch`'s module to the canvas, as the
+    /// close cell draws it.
+    fn close_zoom(&self, patch: usize) -> f32 {
         let mut close = Camera::default();
-        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[plain].session.scene) {
+        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[patch].session.scene) {
             close.fit_between(tile, crate::screenshot::CANVAS, least, most);
         }
-        let close = close.zoom;
+        close.zoom
+    }
+
+    /// The close cell and the steps of the level of detail.
+    fn add_steps(&mut self, plain: usize) {
+        let close = self.close_zoom(plain);
         let percent = |zoom: f32| format!("{:.0}%", zoom * 100.0);
         let header = READABLE_ZOOM * HEADER_SHARE;
         self.cells.extend([
@@ -787,7 +793,9 @@ impl Sheet {
                 hover_handle: hover,
                 ..Pose::default()
             });
-            self.cells.push(match case.zoom {
+            // A case played in a scale is drawn close, as a player meets it.
+            let zoom = case.zoom.or_else(|| case.in_major.then(|| self.close_zoom(patch)));
+            self.cells.push(match zoom {
                 Some(zoom) => cell.at(zoom),
                 None => cell,
             });

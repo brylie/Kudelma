@@ -38,8 +38,8 @@ pub(super) struct Case {
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
     /// True to put a Scale and Tuning module playing C major in the
-    /// patch, and play the cell, for a module that follows the patch
-    /// scale.
+    /// patch, and play the cell close up, for a module that follows the
+    /// patch scale.
     pub(super) in_major: bool,
 }
 
