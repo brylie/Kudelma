@@ -363,7 +363,7 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
 
 /// The port named `name` facing `output` on a tile that is not a graph
 /// module: one of a sub-patch tile's ports, or a port tile's one port.
-fn tile_port(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str, output: bool) -> Option<Part> {
+pub(crate) fn tile_port(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str, output: bool) -> Option<Part> {
     let id = ModuleId(module);
     let index = match hierarchy.tile(graph, id)? {
         Tile::Instance(_) => {

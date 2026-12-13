@@ -54,8 +54,8 @@ Any client that can write lines to a Unix socket works, such as `nc -U /tmp/loom
 | `set` | `module`, `param`, and `value` (in the parameter's units) or `position` (0 to 1, as the knob) | Sets a parameter, as the knob does: one undo step | The value as stored (clamped, rounded for whole numbers). A `value` is stored exactly as sent, not through a knob position |
 | `add` | `kind` (with or without `@1`), optional `at` (`[x, y]` on the canvas; default: below the patch) | Adds a module, as the browser does | `module`: the new module ID |
 | `remove` | `modules`: module IDs of the level shown | Removes modules, as Delete does | |
-| `connect` | `from`, `to` (`"3:out"`, `"4:in"`) | Connects a cable | |
-| `disconnect` | `to` | Removes the cable into this input | |
+| `connect` | `from`, `to` (`"3:out"`, `"4:in"`) | Connects a cable. A port of a sub-patch tile, a slot, or a port tile counts, as for a dragged cable | |
+| `disconnect` | `to` | Removes the cable into this input, on a module or a tile | |
 | `probe` | `from` (an output, `"3:out"`), `kind` (`scope` or `meter`) | Adds a scope or a level meter fed by the output, as the probe menu's Add scope and Add meter do ([panels](panels.md#add-scope-and-add-meter)) | `module`: the new module ID |
 | `undo`, `redo` | | As the toolbar buttons | The next `undo` and `redo` step names |
 | `panic` | | Runs panic, as the toolbar button and Cmd+. do ([panic](panic.md)). Not an edit | |
@@ -370,6 +370,7 @@ LOOM_DEVICE="MOTU" LOOM_RATE=96000 LOOM_BUFFER=64 \
 - [x] On Unix, the socket has mode 0600 right after the bind, whatever the umask (`the_socket_is_only_for_its_user`).
 - [x] `open` of a patch past a limit fails with the words for opening, and leaves the old patch. The wait is a value that a test makes small. With it, `open` ends at its own limit, and other commands keep 60 s (`the_open_command_refuses_too_much_audio`, `commands_that_open_wait_longer`).
 - [x] `open` while a question is open is refused (`the_open_command_fails_while_a_question_is_open`).
+- [x] `connect` and `disconnect` reach a sub-patch tile's ports (`connect_reaches_a_sub_patch_tiles_ports`).
 - [ ] [The command list](../dev/commands.md) has the command, and an example session.
 - [ ] The snapshot's badge, port, widget, and cable places match the scene the canvas draws and hits (`the_snapshot_places_what_the_canvas_draws`).
 
