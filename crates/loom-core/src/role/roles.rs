@@ -73,7 +73,7 @@ pub static SOURCE: RoleDescriptor = RoleDescriptor {
     id: "loom.role.source",
     version: 1,
     name: "Sound source",
-    description: "Makes a sound. An oscillator plays at its pitch, or follows a phase cable, and phase mod moves where its wave is read.",
+    description: "Makes a sound. An oscillator plays at its pitch, or follows a phase cable; phase mod moves where its wave is read, and sync restarts it.",
     inputs: &[
         optional_port(
             "pitch",
@@ -92,6 +92,12 @@ pub static SOURCE: RoleDescriptor = RoleDescriptor {
             "Phase mod",
             SignalType::Modulation,
             "Moves where the wave is read, in cycles: 1 is one whole cycle. A smooth modulator, such as a sine, keeps the pitch.",
+        ),
+        optional_port(
+            "sync",
+            "Sync",
+            SignalType::Phase,
+            "Hard sync: each wrap of this phase restarts the source's own phase.",
         ),
     ],
     outputs: &[port("out", "Out", SignalType::Audio, "The sound.")],

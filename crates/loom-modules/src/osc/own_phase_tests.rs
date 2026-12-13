@@ -46,7 +46,7 @@ fn own(descriptor: &ModuleDescriptor, params: &[(loom_core::ParamKey, f32)], pit
     run(
         module.as_mut(),
         RATE,
-        &[pitch, &zeros, &zeros],
+        &[pitch, &zeros, &zeros, &zeros],
         &[true, false, false],
         &mut [&mut out],
         &[],
@@ -67,7 +67,7 @@ fn cabled(
     run(
         module.as_mut(),
         RATE,
-        &[pitch, phase, &no_pm],
+        &[pitch, phase, &no_pm, &no_pm],
         &[true, true, false],
         &mut [&mut out],
         &[],
@@ -161,7 +161,7 @@ fn own_phase_holds_while_a_cable_is_connected() {
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &zeros, &zeros],
+        &[&pitch[..100], &zeros, &zeros, &zeros],
         &[true, false, false],
         &mut [&mut first],
         &[],
@@ -169,7 +169,7 @@ fn own_phase_holds_while_a_cable_is_connected() {
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &cable, &zeros],
+        &[&pitch[..100], &cable, &zeros, &zeros],
         &[true, true, false],
         &mut [&mut held],
         &[],
@@ -177,7 +177,7 @@ fn own_phase_holds_while_a_cable_is_connected() {
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &zeros, &zeros],
+        &[&pitch[..100], &zeros, &zeros, &zeros],
         &[true, false, false],
         &mut [&mut after],
         &[],
@@ -271,7 +271,7 @@ fn reset_starts_the_own_phase_again() {
         run(
             module.as_mut(),
             RATE,
-            &[&pitch, &zeros, &zeros],
+            &[&pitch, &zeros, &zeros, &zeros],
             &[true, false, false],
             &mut [&mut first],
             &[],
@@ -280,7 +280,7 @@ fn reset_starts_the_own_phase_again() {
         run(
             module.as_mut(),
             RATE,
-            &[&pitch, &zeros, &zeros],
+            &[&pitch, &zeros, &zeros, &zeros],
             &[true, false, false],
             &mut [&mut second],
             &[],

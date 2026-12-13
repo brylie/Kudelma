@@ -18,6 +18,9 @@ use loom_rt::{Smoothed, Smoothed64};
 
 use crate::own_phase::{OWN_OCTAVE, OWN_TUNE, PHASE_PORT, PITCH_PORT};
 
+mod slices;
+pub use slices::SLICES;
+
 /// The markers and `crossfade` glide over 10 ms in the module (rules 4 and
 /// 11). Their descriptors set no `smooth`: the engine would glide an assigned
 /// base, the hold would then see steps too small to jump, and under a phase

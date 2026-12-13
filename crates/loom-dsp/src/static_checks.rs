@@ -4,8 +4,8 @@
 //! the build here.
 
 use crate::{
-    blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, limiter, loudness, noise, oscillator,
-    phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, systems, voice, wavetable,
+    blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter, loudness, noise,
+    oscillator, phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, systems, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -36,6 +36,7 @@ const _: () = {
     is_send::<limiter::Limiter>();
     is_send::<loudness::LevelMatch>();
     is_send::<noise::Noise>();
+    is_send::<hard_sync::Synced>();
     is_send::<oscillator::Pulse>();
     is_send::<oscillator::Saw>();
     is_send::<oscillator::Triangle>();

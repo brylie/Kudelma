@@ -6,7 +6,7 @@ Modules that make melodies and rhythms from a rule and a seed, so a living patch
 - **Status:** Each section gives its own status.
 - **Decision behind it:** none of its own. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (a patched phase cable always wins), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), and [ADR-0081](../adr/0081-a-module-does-its-job-once.md) (a module does its job once).
 - **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
-- **Background:** [Cellular automata](../learn/cellular-automata.md) (to be written with the module), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
+- **Background:** [Cellular automata](../learn/cellular-automata.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
 - **Code:** `loom_dsp::automaton`; `loom.seq.automaton` in `loom-modules/src/gate/automaton.rs`, with the gate length in `gate/hit_length.rs`.
 
