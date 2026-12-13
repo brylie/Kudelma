@@ -3,11 +3,11 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, and Coupled Phases.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, Coupled Phases, and Escape-Time Fractal.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -135,19 +135,52 @@ Rules:
 7. **Bound:** phases stay in 0 to 1.
 8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
+## Escape-Time Fractal (MT-MOD-12)
+
+`loom.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
+
+**Theory.** For the Mandelbrot set the orbit starts at `z = 0` and `c` is the point; for a Julia set it starts at the point and `c` is fixed (B. Mandelbrot, *The Fractal Geometry of Nature*, 1982). The escape radius is first principles, by the triangle inequality: once `|z| > 2` and `|z| >= |c|`, the next step gives `|z^2 + c| >= |z|^2 - |c| > 2|z| - |z| = |z|`, and the excess over 2 grows each step, so the orbit runs away. So the radius is 2 for the Mandelbrot set, whose orbit's first place is `c` itself, and the larger of 2 and `|c|` for a Julia set. The test `|z|^2 > r^2` needs no square root.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| X, Y | In, -1 to 1 | 0 | The point, as an offset from Centre: `c = centre + (x, y) * 2 / zoom`. |
+| Count | Out, 0 to 1 | | The steps the last orbit took to escape, over Limit; 1 if it reached Limit without escaping. 0 until the first orbit ends, then held until the next one ends. |
+| Escape | Trigger out | | Fires when an orbit escapes. |
+| Orbit X, Orbit Y | Out, -1 to 1 | | The orbit's place, `z / 2`, clamped: 1 is the escape circle's edge. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Set (`set`) | Mandelbrot, Julia | Mandelbrot | A select list. |
+| Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | -0.5, 0 | The middle of the view. In the inspector. |
+| Zoom (`zoom`) | 0.5 to 10,000, logarithmic | 1 | At 1 the inputs span 4 units each way, the whole Mandelbrot set. |
+| Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of a Julia set. Shown only for Julia (ADR-0030), in the inspector. |
+| Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
+| Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 20 | |
+
+Rules:
+
+1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
+2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
+3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
+4. **One light** flashes at each escape.
+5. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
+6. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
+7. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built.
+
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Bounce, Fractal Noise, and Coupled Phases compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`, `escape_time`). All but Brownian compare at tolerance 0.
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
+- [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).
 - [x] Each has a help page in `docs/modules/`.
 
 ## Out of scope
 
-- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map, Voronoi field, Escape-time fractal), which follow in their own changes with their own sections.
+- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map, Voronoi field), which follow in their own changes with their own sections.
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
 - The catalogue's "Proposed" parts: a cooling Brownian mode.

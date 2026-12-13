@@ -10,7 +10,7 @@ use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings, input, param};
 use loom_modules::{
     ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
-    osc, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
+    osc, pattern, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -30,6 +30,7 @@ mod midi_set;
 mod mix_set;
 mod note_set;
 mod osc_set;
+mod pattern_set;
 mod phase_set;
 mod phys_set;
 mod pitch_set;
@@ -461,6 +462,7 @@ fn every_dsp_module_has_a_reference_test() {
         &phase::COUPLED,
         &rand::FRACTAL_NOISE,
         &phys::BOUNCE,
+        &pattern::ESCAPE_TIME,
         &phys::BROWNIAN,
         &time::DELAY,
         &time::ALLPASS,

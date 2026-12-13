@@ -49,6 +49,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Brownian](loom.phys.brownian.md) | `loom.phys.brownian` | A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. The seed makes it repeatable. |
 | [Envelope](loom.mod.envelope.md) | `loom.mod.envelope` | A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop. |
 | [Envelope Follower](loom.mod.envelope-follower.md) | `loom.mod.envelope-follower` | Follows how loud a sound is and gives the level out as a control signal, with a gate while it is above a threshold. |
+| [Escape-Time Fractal](loom.pattern.escape-time.md) | `loom.pattern.escape-time` | Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives how many steps the orbit takes to escape, a trigger when it does, and where the orbit is. |
 | [Fractal Noise](loom.mod.fractal-noise.md) | `loom.mod.fractal-noise` | Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. |
 | [Function Generator](loom.mod.function-generator.md) | `loom.mod.function-generator` | A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs. |
 | [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode. |
