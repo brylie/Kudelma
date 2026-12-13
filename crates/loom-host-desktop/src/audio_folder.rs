@@ -432,7 +432,11 @@ impl AudioStore {
         let (file, base) = entry.file()?;
         // One that this build does not play keeps its size.
         let base = base.unwrap_or_else(|| Path::new("").into());
-        Some(self.place_of_file(place, &base, &file, limits, rate))
+        let frame_length = match entry {
+            PatchData::Buffer(buffer) => buffer.frame_length,
+            _ => None,
+        };
+        Some(self.place_of_file(place, &base, (&file, frame_length), limits, rate))
     }
 
     /// The audio `buffer` in memory at `place`.
@@ -446,19 +450,20 @@ impl AudioStore {
         }
     }
 
-    /// The audio at `place` that is in the file `reference` names in `base`.
+    /// The audio at `place` that is in the file `reference` names in `base`, with
+    /// the frame length the patch states for it.
     pub fn place_of_file(
         &self,
         place: &DataPlace,
         base: &Path,
-        reference: &str,
+        (reference, frame_length): (&str, Option<u32>),
         limits: Option<&BufferSpec>,
         rate: f32,
     ) -> Place {
         Place {
             place: place.clone(),
             sound: Sound::File(base.join(reference)),
-            audio: PlaceAudio::of_file(&self.looks.get(base, reference), limits, rate),
+            audio: PlaceAudio::of_file(&self.looks.get(base, reference), frame_length, limits, rate),
             plays: false,
         }
     }

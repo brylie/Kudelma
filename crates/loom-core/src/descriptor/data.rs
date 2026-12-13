@@ -20,6 +20,68 @@ pub const MAX_WAVETABLE_SAMPLES: usize = MAX_TABLE_FRAMES * 4_096;
 /// Frame length).
 pub(crate) const WAVETABLE_FRAME_LENGTHS: [u32; 5] = [256, 512, 1_024, 2_048, 4_096];
 
+/// The frame length a wavetable slot reads audio in when the audio states
+/// none (`docs/design/wavetables.md`, In the patch file).
+pub const WAVETABLE_FRAME: u32 = 2_048;
+
+// Level 0 of a frame of this length is the frame as stored (rule 6), and the
+// levels count for it below rests on that.
+const _: () = assert!(WAVETABLE_FRAME as usize == loom_dsp::wavetable::levels::FRAME);
+
+/// Why a wavetable slot cannot read `samples` samples in frames of `length`,
+/// if it cannot (`docs/design/wavetables.md`, In the patch file: a stated
+/// length). One cycle is the whole length, from 2 to 65,536 samples.
+pub fn wavetable_length_problem(samples: usize, length: u32) -> Option<&'static str> {
+    let one_cycle = length as usize == samples && (2..=65_536).contains(&length);
+    if !one_cycle && !WAVETABLE_FRAME_LENGTHS.contains(&length) {
+        return Some("its frame length is not one that this version reads");
+    }
+    if samples < length as usize {
+        return Some("the audio is shorter than one frame");
+    }
+    None
+}
+
+/// The frame length a wavetable slot gives a file of `samples` samples that
+/// the player loads: One cycle, the whole length, when it is shorter than
+/// 2,048, or not a whole number of frames of 2,048 and at most 65,536
+/// samples long. Otherwise 2,048 (`docs/design/wavetables.md`, Frame
+/// length).
+pub fn wavetable_default_length(samples: usize) -> u32 {
+    let frame = WAVETABLE_FRAME as usize;
+    if samples < frame || (!samples.is_multiple_of(frame) && samples <= 65_536) {
+        samples as u32
+    } else {
+        WAVETABLE_FRAME
+    }
+}
+
+/// How many frames of `length` a table of `samples` samples plays: the whole
+/// ones that fit, up to [`MAX_TABLE_FRAMES`].
+pub fn wavetable_frames(samples: usize, length: u32) -> usize {
+    (samples / (length.max(1) as usize)).min(MAX_TABLE_FRAMES)
+}
+
+/// The samples of levels that a table of `samples` samples in frames of
+/// `length` builds beside its original: for each frame, 11.06 frames of
+/// 2,048, or 12.06 when the frame is not 2,048 long, as level 0 is then a
+/// copy of its own (`docs/design/wavetables.md`, rules 6 and 26).
+pub fn wavetable_level_samples(samples: usize, length: u32) -> usize {
+    let each = if length == WAVETABLE_FRAME {
+        loom_dsp::wavetable::levels::UPPER_SAMPLES
+    } else {
+        loom_dsp::wavetable::levels::ALL_SAMPLES
+    };
+    wavetable_frames(samples, length) * each
+}
+
+/// The samples of levels that a built-in table counts, once for the patch:
+/// 12.06 frames of 2,048 for each of its frames, as it has no stored
+/// original (`docs/design/wavetables.md`, rule 27).
+pub fn builtin_level_samples(table: Builtin) -> usize {
+    table.frames() * loom_dsp::wavetable::levels::ALL_SAMPLES
+}
+
 /// Longest buffer a module can declare, in seconds.
 pub const MAX_BUFFER_SECONDS: f32 = 1800.0;
 
