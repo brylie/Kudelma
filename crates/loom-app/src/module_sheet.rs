@@ -239,6 +239,7 @@ impl Sheet {
         let plain = sheet.add(module_view::hollow(module), frames)?;
         sheet.add_steps(plain);
         sheet.add_poses(plain, frames)?;
+        sheet.add_keys(frames)?;
         sheet.add_values(frames)?;
         sheet.add_cases(frames)?;
         sheet.add_small_faces(plain);
@@ -644,6 +645,31 @@ impl Sheet {
                 then(&input, &model, bounds)
             }
         }
+    }
+
+    /// A Keys widget with keys held and one latched, and the keyboard on
+    /// it: the held fills on a white and a black key, the latch dot, the C
+    /// name while C is held, and the focused key's ring and bar
+    /// (panel-widgets.md, Keys).
+    fn add_keys(&mut self, frames: usize) -> Result<(), String> {
+        let Some(widget) = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Keys { .. }))
+        else {
+            return Ok(());
+        };
+        let patch = self.add(module_view::hollow(self.module), frames)?;
+        let app = &mut self.patches[patch];
+        let view = crate::canvas::View::Canvas;
+        app.press_key(view, MODULE, widget, 0);
+        app.press_key(view, MODULE, widget, 3);
+        app.latch_key(view, MODULE, widget, 7);
+        app.run_engine(frames.min(STILL));
+        self.cells
+            .push(Cell::new("C and D sharp held, G latched, focused", patch).posed(Pose {
+                selected: true,
+                widget: Some(widget),
+                ..Pose::default()
+            }));
+        Ok(())
     }
 
     /// How a cell starts, and its place: its camera, and what has the keys

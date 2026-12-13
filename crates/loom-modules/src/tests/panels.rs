@@ -89,6 +89,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::REPEAT, "repeats"),
             param!(note::REPEAT, "scale_steps"),
             param!(note::REPEAT, "voices"),
+            param!(ui::KEYBOARD, "octave"),
         ],
         Number,
     ),

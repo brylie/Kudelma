@@ -488,7 +488,18 @@ impl CanvasModel<'_> {
             if matches!(view.kind, WidgetViewKind::Keys) && self.steps(state).of(module) == Detail::Full {
                 let key = usize::from(self.roving_key(state, module, widget));
                 let controls = &p.canvas.controls;
+                // A white key's ring keeps to its free part, below the
+                // black keys, so it never crosses them.
                 let body = crate::keys::key_rect(rect, key, self.style);
+                let body = if crate::keys::is_black(key) {
+                    body
+                } else {
+                    let top = controls.key_black[1] + controls.key_gap;
+                    Rect::new(
+                        Point::new(body.x, body.y + top),
+                        loom_ui_core::Size::new(body.width, (body.height - top).max(0.0)),
+                    )
+                };
                 let held = self
                     .values
                     .and_then(|v| v.get(module, widget))
