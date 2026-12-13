@@ -1,11 +1,11 @@
 # Filters near half the sample rate
 
-Why a digital bell gets narrower near the top of the range, why a filter's curve depends on the sample rate, and what can be done about it.
+Why a digital filter changes shape near the top of the range, why the EQ's bell does not, and why a filter's curve depends on the sample rate.
 
 - **Kind:** explainer.
 - **Used by:** [Dynamics, EQ, and Crossover specification](../design/dynamics-eq-crossover.md).
-- **Code:** `Shape::gain_db` in `crates/loom-dsp/src/filter/eq.rs`, and EQ's response curve face (`response_db` in `crates/loom-modules/src/eq.rs`).
-- **Sources:** R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020. M. Vicanek, ["Matched Second Order Digital Filters"](https://www.vicanek.de/articles/BiquadFits.pdf), 2016, which describes Orfanidis's design.
+- **Code:** `Shape::gain_db` in `crates/loom-dsp/src/filter/eq.rs`, the matched bell in `crates/loom-dsp/src/filter/eq/matched.rs`, and EQ's response curve face (`response_db` in `crates/loom-modules/src/eq.rs`).
+- **Sources:** R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020. M. Vicanek, ["Matched Second Order Digital Filters"](https://www.vicanek.de/articles/BiquadFits.pdf), 2016, which gives the matched bell and describes Orfanidis's design. K. J. Werner and R. McClellan, "Time-Varying Filter Stability and State Matrix Products", Proc. DAFx20in22, 2022.
 
 ## The top of the range is squeezed
 
@@ -19,11 +19,11 @@ tan(pi × f / sample_rate)
 
 Well below half the sample rate, the tangent is almost a straight line, so little changes. Near half the sample rate, it climbs toward infinity. So all of the analogue range above that point is squeezed into the last part of the digital range. This is called cramping or warping.
 
-## What this does to a bell
+## What this does to a bilinear bell
 
-The filter is set up so that its centre lands exactly where the knob says. This step is called pre-warping. So the centre and its gain are always right. Everything around the centre still moves, and the bell gets narrower.
+A bell made with the bilinear transform is set up so that its centre lands exactly where the knob says. This step is called pre-warping. So the centre and its gain are always right. Everything around the centre still moves, and the bell gets narrower.
 
-A bell at 16 kHz, +12 dB, and Q 1 measures like this:
+A bilinear bell at 16 kHz, +12 dB, and Q 1 measures like this:
 
 | Sample rate | At 8 kHz | At 16 kHz | At 20 kHz |
 |---|---|---|---|
@@ -36,19 +36,30 @@ At 44.1 kHz, the bell has almost gone by 20 kHz. There is 8 dB less air than the
 
 A high cut goes the other way. It reaches silence exactly at half the sample rate, because that is where the analogue filter's infinity lands. So it falls faster near the top than its slope says.
 
+## What the EQ's bell does instead
+
+The EQ's bell is not bilinear. It is a matched bell (Vicanek's design): its poles come from another mapping, which does not squeeze, and its zeros are chosen so the gain is 1 far below the centre and the knob's gain at the centre, with its peak there. A cut is the exact inverse of the boost of the same size. The same bell, at 16 kHz, +12 dB, and Q 1 at 44.1 kHz, is within about 0.6 dB of the analogue design at every frequency measured, where the bilinear bell was 8 dB short.
+
+It runs on the same state variable filter as the other sections. That filter can run any stable second-order filter, with another cutoff, damping, and mix of its outputs. The filter stays stable while a knob moves at audio rate as long as its cutoff gain and damping stay positive, and a matched bell always has them positive. The published proof of that is written for another arrangement of the filter's state than ours, so it is strong evidence, not a proof for our code, and a test that sweeps every knob at audio rate stays bounded.
+
+Two costs come with it. The design divides by a very small number for a low bell at a high rate, so its coefficients are worked out in double precision. And working them out takes about five times as long as a bilinear bell's, which matters only while a knob moves.
+
+The shelves and cuts are still bilinear. A shelf does not narrow, but its slope is squeezed near the top too, less than a bell's.
+
 ## Why the curve uses the sample rate
 
-The wrong turn here is to draw the analogue response, which needs no sample rate and looks tidy. It is what the filter was designed from, and low in the range it is correct. But then the panel can show 9.6 dB where you hear 1.6 dB, which is worse than showing nothing. You would turn the knob for a change that is not happening.
+The wrong turn here is to draw the analogue response, which needs no sample rate and looks tidy. It is what the filter was designed from, and low in the range it is correct. But a bilinear bell would show 9.6 dB where you hear 1.6 dB, which is worse than showing nothing. You would turn the knob for a change that is not happening.
 
-So the EQ's curve works out the same warp as the filter, at the sample rate of the running engine. The same knobs draw a different curve at 44.1 kHz than at 96 kHz, because they make a different sound. To see it, draw a bell at 16 kHz at both rates.
+So the EQ's curve works out the digital response of each section at the sample rate of the running engine: the same warp as a shelf or cut, and the gain of the same matched filter for the bell. Where a section's sound depends on the rate, so does its curve.
 
-## What can fix the sound
+## Other ways to fix the sound
 
-LoomDSP does not fix this yet. It shows it truthfully. There are three known ways to fix it, and each has a cost.
+There are two other known ways, and each has a cost.
 
-- **Oversampling.** Run the filter at a higher rate, as the 96 kHz row shows. This costs CPU and adds latency, so it waits for [#538](https://github.com/brylie/LoomDSP/issues/538).
-- **A different mapping of the design.** Orfanidis's design and Vicanek's matched filters choose a filter whose response follows the analogue one up to half the sample rate. They are usually written as direct-form filters. Rule 4 of the spec requires stability when a knob moves at audio rate, which is why the EQ uses a state variable filter. For the matched bell the evidence says yes. The state variable filter can run any stable second-order filter, with another cutoff, damping, and mix of its outputs. A matched bell always gets a positive cutoff and damping, which is what the filter's published stability proof needs. That proof uses another arrangement of the filter's state than ours, so it is strong evidence, not a proof for our code, and a test that sweeps every knob at audio rate stays bounded. At the frequencies measured, it is about 0.6 dB from the analogue bell in the example above, and a cut made as the exact inverse of a boost is as close. It needs its coefficients worked out in double precision. Orfanidis's design, in the form Vicanek describes, cannot place a bell this high. The [research snapshot](../research/2026-12-12-spike-recovery-and-bell.md#560-the-bell-near-half-the-sample-rate) has the measurements and a recommendation, which waits for a decision.
-- **Accept it.** Many digital equalisers do. A boost at 16 kHz at 44.1 kHz is narrower, and it is still a boost at the frequency on the knob.
+- **Oversampling.** Run the filter at a higher rate, as the 96 kHz row shows. This costs CPU and adds latency, so it waits for [#538](https://github.com/brylie/LoomDSP/issues/538). Even at twice the rate, the bilinear bell above is 1.2 dB short.
+- **Orfanidis's design.** It sets the gain at half the sample rate instead of fitting the peak. In the form Vicanek describes, it cannot place a bell this high with our bandwidth.
+
+Many digital equalisers simply accept the narrowing. The [research snapshot](../research/2026-12-12-spike-recovery-and-bell.md#560-the-bell-near-half-the-sample-rate) has the measurements behind the choice.
 
 ## Why the ladder's curve is different
 

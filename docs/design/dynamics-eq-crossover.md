@@ -8,12 +8,12 @@ Three processors that finish a sound and shape a live vocal or instrument chain,
 - **Use case and requirements:** FR-LIB-09, FR-LIB-15, FR-PANEL-02.
 - **Background:** [How a dynamics processor hears a level](../learn/dynamics-detection.md), [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md).
 - **Prior art:** none named. Each module is designed from its purpose and the sources under [Sources](#sources).
-- **Issues:** [#541](https://github.com/brylie/LoomDSP/issues/541). Related: [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#282](https://github.com/brylie/LoomDSP/issues/282) (read-only curve).
+- **Issues:** [#541](https://github.com/brylie/LoomDSP/issues/541), [#557](https://github.com/brylie/LoomDSP/issues/557) (make-up gain), [#560](https://github.com/brylie/LoomDSP/issues/560) (the matched bell). Related: [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#282](https://github.com/brylie/LoomDSP/issues/282) (read-only curve).
 - **Code:** `crates/loom-dsp/src/dynamics.rs`, `loudness.rs`, `filter/eq.rs`, `filter/crossover.rs`, and `crates/loom-modules/src/dynamics.rs`, `eq.rs`, `filter.rs`. Tests: `crates/loom-modules/tests/dynamics_eq_crossover.rs`.
 
 ## Goal
 
-> My vocal comes in through Audio In. I cut the rumble, lift the top a little, and compress it. I watch the meter to see how hard it works and the curve to see why. I switch on level match, so I judge the sound and not the loudness. Then a kick on the sidechain ducks my pad.
+> My vocal comes in through Audio In. I cut the rumble, lift the top a little, and compress it. I watch the meter to see how hard it works and the curve to see why. I set Make-up to Match, so I judge the sound and not the loudness, and then to Auto make-up, so the compressed vocal comes back up to its level. Then a kick on the sidechain ducks my pad.
 
 ## Rules for all three
 
@@ -31,10 +31,10 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 | | |
 |---|---|
 | Inputs | `in` (audio, `Stereo`), `sidechain` (audio, `Downmix`, default 0) |
-| Outputs | `out` (audio, `Stereo`), `gain` (modulation, mono): the gain applied, from 0 to 1, before `output` and `mix` |
+| Outputs | `out` (audio, `Stereo`), `factor` (modulation, mono): the gain applied, from 0 to 1, before make-up, Match, `output`, and `mix` |
 | Parameters | See the table below |
 | Display values | `reduction`: gain change in dB, from -36 to 0 |
-| Panel | The transfer curve with the `reduction` meter beside it. A row with `mode`, `detect`, and `match`. Knobs for the rest. Controls that do nothing in the current mode are hidden ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). |
+| Panel | The transfer curve with the `reduction` meter beside it. A row with the `mode` and `detect` select lists, the `make_up` select list under them, and knobs for the rest. Controls that do nothing in the current mode are hidden ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). |
 
 | Parameter | Range | Default | Mapping and notes |
 |---|---|---|---|
@@ -47,7 +47,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 | `release` | 10 ms to 2 s | 150 ms | Logarithmic |
 | `range` | 0 to 96 dB | 40 dB | The most the gain falls. Expand, Gate, and Duck only |
 | `detect` | 0 Peak, 1 RMS | Peak | Choice. Not in Limit |
-| `match` | 0 Off, 1 On | Off | Choice |
+| `make_up` | 0 Manual, 1 Auto make-up, 2 Match | Manual | Choice, labelled Make-up. All three choices in every mode; Auto make-up acts in Compress only (rule 18) |
 | `output` | 0 to 15.85, shown as −∞ to +24 dB | 1 (0 dB) | Decibel mapping, smoothed. Saved as a gain ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)) |
 | `mix` | 0 to 1 | 1 | Smoothed |
 
@@ -73,7 +73,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 | Duck | `-range` while the level is above the threshold, otherwise 0. See rule 7. |
 
 7. **Gate and Duck have two thresholds and a hold.** The state changes when the level passes the threshold going one way. It changes back only once the level is 3 dB past it the other way and has stayed there for `hold`. A hold shortened while it runs ends at its new length. *Why:* a level close to the threshold would otherwise flip the state on every cycle and chatter. *Why a knob:* a short hold suits a drum, and a longer one keeps a duck from pumping between words.
-8. **Limit holds its ceiling on the detected signal.** With the main input as the detector, no sidechain, and `match` off and fully faded out, no sample leaves above the threshold before `output` and `mix`, within rounding. `match` fades out so it does not click: most of its gain is gone in 5 ms, and all of it in about 21 ms. Until then, a limited sample can still pass the threshold. *Why `match` off:* it runs after the limit and can raise the level by up to 24 dB (rule 11). It is for comparing (rule 14), so a ceiling that must hold leaves it off. Output safety protects speakers and ears, not this ceiling. See [what a limiter's ceiling promises](../learn/dynamics-detection.md#what-a-limiters-ceiling-promises). There is no lookahead, so a fast peak is turned down on its own sample, which adds some distortion. Lookahead waits for #538.
+8. **Limit holds its ceiling on the detected signal.** With the main input as the detector, no sidechain, and `make_up` not at Match and Match fully faded out, no sample leaves above the threshold before `output` and `mix`, within rounding. Match fades out so it does not click: most of its gain is gone in 5 ms, and all of it in about 21 ms. Until then, a limited sample can still pass the threshold. Auto make-up never acts in Limit (rule 18). *Why not Match:* it runs after the limit and can raise the level by up to 24 dB (rule 11). It is for comparing (rule 14), so a ceiling that must hold leaves it off. Output safety protects speakers and ears, not this ceiling. See [what a limiter's ceiling promises](../learn/dynamics-detection.md#what-a-limiters-ceiling-promises). There is no lookahead, so a fast peak is turned down on its own sample, which adds some distortion. Lookahead waits for #538.
 
 ### Showing the effect
 
@@ -82,7 +82,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ### Level match
 
-11. **`match` compares the loudness of the input and the processed signal, and turns the processed signal to match.** It runs before `output` and `mix`. *Why:* TR-10 says a louder setting must not seem better only for being louder.
+11. **Match compares the loudness of the input and the processed signal, and turns the processed signal to match.** It is `make_up`'s third choice. It runs before `output` and `mix`. *Why:* TR-10 says a louder setting must not seem better only for being louder.
 12. **How it is measured.** Each signal goes through the K-weighting filter of ITU-R BS.1770, then a one-pole power filter with a 400 ms time constant. The gain is the square root of the ratio of the two powers, limited to ±24 dB. Both sides are summed in power, as the standard does. Samples are read up to 40 dB over full scale. *Why:* one huge sample would otherwise fill the slow power filter, and hold the gain at its limit for many seconds.
 13. **It holds still in silence.** While the input reads below -70 dB, the gain does not change. *Why:* the ratio means nothing there, and a jump at the next note would be heard.
 14. **It is for comparing, not for mastering.** It is slow on purpose, and it undoes some of what a compressor does to long-term level. It is off by default.
@@ -91,6 +91,13 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 15. **`mix` is a linear blend of dry and processed.** *Why:* the two are in phase, because there is no latency. An equal-power law would raise the level in the middle by 3 dB.
 16. **`output` comes after the blend.**
+
+### Make-up gain
+
+17. **Auto make-up turns the processed signal up by what the curve takes off a steady 0 dBFS input:** `-curve(0 dB)`, so a steady 0 dBFS input comes out at 0 dBFS. It depends only on the threshold, the ratio, and the knee, never on the signal. *Why:* it is the usual meaning of automatic make-up gain, documented for MATLAB Audio Toolbox's compressor, which cites Giannoulis, Massberg, and Reiss (2012). It is not loudness matching: that is Match, which follows the signal ([explainer](../learn/dynamics-detection.md#make-up-gain-and-match)).
+18. **It acts in Compress only, and is at most +24 dB.** In Limit, Expand, Gate, and Duck it is 0 dB, and the list still offers it, with help text that says "Compress only". *Why the cap:* the curve at -60 dB and 20:1 takes 57 dB off a 0 dBFS input, and a quiet passage below the threshold would rise by all of it. +24 dB is the detector's key ceiling (rule 6), so one number bounds both. A Gain module after Dynamics gives more, which is rarely needed. *Why not Limit:* its threshold already sets its output level, and with make-up the ceiling would move to 0 dBFS, where output safety's limiter would act on every peak. *Why keep the choice in every mode:* a list whose choices change with `mode` would move under a player's hand and under a screen reader, and [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) hides controls, not choices.
+19. **It runs on the processed path,** after the detector's gain and before Match, `mix`, and `output`. In parallel compression the made-up signal then blends with the dry one at a similar level. It is worked out on every frame from the same curve as the gain, and smoothed in dB with a 5 ms time constant, as `output` is. *Why smoothed:* a ratio or knee moved at audio rate, or `make_up` switched while a note plays, would otherwise step.
+20. **The curve includes it, and the meter and `factor` leave it out.** The curve's vertical axis is the output level, so a made-up curve meets the top right corner, unless the cap holds it lower. The `reduction` meter and the `factor` output show what the detector does, as they leave out Match. *Why:* a gain reduction meter shows reduction.
 
 ## EQ (MT-EQ-01)
 
@@ -116,12 +123,12 @@ The signal passes through five sections in this order.
 
 1. **Runs per channel.** Stereo runs two copies, and mono stays mono. *Why:* a filter has no reason to link its sides, unlike a level detector.
 2. **Five fixed sections, with one mid band.** A second mid band is a second EQ. *Why:* parameters are static in a descriptor, and the Mixer uses the same reasoning: a bigger one is two in a row.
-3. **All built on the state variable filter.** The mid band and shelves are mixes of its outputs, and the cuts are one or two of them in series. *Why:* it stays stable under audio-rate modulation, and a coefficient table of direct-form filters does not promise that.
+3. **All built on the state variable filter.** The mid band and shelves are mixes of its outputs, and the cuts are one or two of them in series. *Why:* it stays stable under audio-rate modulation while its gain and damping stay positive, and a coefficient table of direct-form filters does not promise that.
 4. **Flat means untouched.** With every gain at 0 and both cuts Off, the output equals the input exactly. *Why:* a user who bypasses by zeroing knobs must not get a changed signal.
 5. **The mid band's gain is the gain at its centre.** Shelves reach half their gain in dB at their set frequency. *Why:* it is what the knob's name says.
 6. **A cut switched On or Off crossfades over 5 ms,** with its filters always running. *Why:* no click, and the filter is already settled.
-7. **The curve** shows 20 Hz to 20 kHz across on a logarithmic scale, and -24 to 24 dB up. It computes the digital response of the same five sections at the engine's sample rate. *Why:* the top of the range is squeezed toward half the sample rate, and an analogue curve would disagree with the sound there by several dB. See [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md).
-8. **A bell narrows near half the sample rate.** Its centre and its gain stay right, and the curve shows the narrowing. This is a known limit of the filter, not a target. *Why it stays:* the published fixes have not been shown to keep rule 4's stability under audio-rate modulation, and oversampling adds latency, which waits for #538.
+7. **The curve** shows 20 Hz to 20 kHz across on a logarithmic scale, and -24 to 24 dB up. It computes the digital response of the same five sections at the engine's sample rate: for the bell, the gain of the same matched filter the audio runs. *Why:* the shelves are squeezed toward half the sample rate, and an analogue curve would disagree with the sound there. See [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md).
+8. **The bell keeps its analogue shape up to half the sample rate.** A boost is Vicanek's matched bell, and a cut is the exact inverse of the boost of the same size. Both run on the same state variable filter with another cutoff gain, damping, and output mix, their coefficients worked out in `f64`. At 0 dB the bell is the input exactly, and the filter keeps the settings it has just beside 0 dB, so a gain moving through 0 does not jump. *Why:* the bilinear bell narrows near half the sample rate, 8 dB short for a bell at 16 kHz, +12 dB, at 44.1 kHz. The matched bell is within 0.9 dB in every case measured, and every setting has the positive gain and damping that the filter's proof of stability under modulation needs. That proof is written for another arrangement of the filter's state, so it is strong evidence for this code, not a proof, and an audio-rate sweep of every knob stays bounded ([#560 measurements](../research/2026-12-12-spike-recovery-and-bell.md#560-the-bell-near-half-the-sample-rate)). Working the coefficients out costs about 28 ns, against about 5 ns for the bilinear bell, and only while a knob moves.
 
 ## Crossover (MT-FILTER-07)
 
@@ -153,14 +160,21 @@ The signal passes through five sections in this order.
 - [x] Given a stereo input with a hit on one side only, the two sides get the same gain.
 - [x] Given a cable on `sidechain`, the gain follows it and not `in`.
 - [x] The curve's function and the audio agree: the settled gain equals the curve within 0.1 dB, across the modes.
-- [x] With `match` on, a compressed steady signal settles within 0.5 dB of the input's weighted loudness, and the filter matches the BS.1770 response.
+- [x] With `make_up` at Match, a compressed steady signal settles within 0.5 dB of the input's weighted loudness, and the filter matches the BS.1770 response.
+- [x] Given Compress, Auto make-up, and a steady input of 1.0, the settled output is 1.0 within 0.1 dB for several thresholds, ratios, and knees, in Peak and RMS, at block sizes 1, 77, and 512. Where the cap holds, it is short by the part over +24 dB (`auto_makeup_restores_a_full_scale_input`). The gain equals `-curve(0 dB)`, capped (`makeup_is_the_reduction_at_zero_db` in `loom-dsp`).
+- [x] Outside Compress, Auto make-up leaves the output bit for bit as Manual does (`auto_makeup_is_compress_only`, `only_compress_makes_up_gain`).
+- [x] Auto make-up leaves the `factor` output unchanged (`auto_makeup_leaves_the_factor_alone`), and the meter reads the detector's gain only.
+- [x] Switching `make_up` from Manual to Auto make-up while a tone plays does not step (`switching_to_auto_makeup_does_not_step`).
 - [x] Given EQ with every gain at 0 and both cuts Off, the output equals the input bit for bit.
 - [x] Each EQ section's measured response matches its analogue response within 0.1 dB, away from the top of the range where warping applies.
+- [x] The bell is within 0.9 dB of the analogue bell from 20 Hz to 20 kHz, for boosts and cuts at 16 kHz at 44.1, 48, and 96 kHz, and at 40 Hz at 96 and 192 kHz (`the_bell_keeps_its_analogue_shape` in `loom-dsp`).
+- [x] Every bell setting from 1 Hz to 0.49 of the rate, at 8 to 192 kHz, ±48 dB, and Q 0.1 to 10, has a positive gain and damping, and a bell with every knob swept at audio rate stays bounded (`every_setting_keeps_a_positive_g_and_k`, `a_bell_swept_at_audio_rate_stays_bounded`).
+- [x] A cut undoes the boost of the same size, within rounding (`a_cut_undoes_the_same_boost`).
 - [x] The Crossover's sum is flat within 0.01 dB from 20 Hz to 20 kHz, with two and with three bands.
 - [x] Each Crossover band falls at 24 dB per octave well past its split.
 - [x] Huge finite samples leave no bad state in any of the three: the output stays finite and comes back to normal.
 - [x] Outside Limit, a key above +24 dB acts exactly as a key at +24 dB, in Peak and RMS. Limit holds its ceiling on a huge key and releases from where a +24 dB key leaves it (`a_key_above_the_ceiling_reads_as_the_ceiling`, `a_limiter_holds_a_huge_key_and_releases_from_the_ceiling` in `loom-dsp`). After a spike held at 300 dB, Compress and Limit at their defaults are back within 1 dB of a clean render in under 0.45 s (`tests/spike_recovery.rs`).
-- [x] Given a bell at 16 kHz at 44.1, 48, and 96 kHz, the EQ's curve agrees with the measured sound within 0.2 dB, at 8, 16, and 20 kHz.
+- [x] Given a bell at 16 kHz at 44.1, 48, and 96 kHz, the EQ's curve agrees with the measured sound within 0.2 dB, at 8, 16, and 20 kHz. The bell's curve agrees within 0.05 dB at every probe (`the_curve_is_the_sound`).
 - [x] Given Gate with `hold` at 20 ms or 250 ms, the gate stays open for that time after the level falls, within 2 ms.
 - [x] `docs/learn/` has an explainer on dynamics detection.
 - [x] A gain reduction meter works on a display value, in the app, and in `--dump-ui`.
@@ -185,6 +199,8 @@ What was checked for each is in [DSP algorithms](dsp-algorithms.md#algorithms-an
 |---|---|
 | Static curves, smoothing in dB | D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range Compressor Design: A Tutorial and Analysis", JAES 60(6), 2012 |
 | Bell and shelf responses | R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021 |
+| The matched bell | M. Vicanek, "Matched Second Order Digital Filters", 2016, eqs. 11, 12, 25 to 29, and 42 to 45 |
+| Stability of the filter under modulation | K. J. Werner and R. McClellan, "Time-Varying Filter Stability and State Matrix Products", Proc. DAFx20in22, 2022, section 6.3 |
 | State variable filter, and how the bell and shelves mix it | A. Simper, "Solving the continuous SVF equations using trapezoidal integration and equivalent currents", Cytomic, 2013. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 |
 | Crossover | S. H. Linkwitz, "Active Crossover Networks for Noncoincident Drivers", JAES 24(1), 1976 |
 | Loudness | ITU-R BS.1770-5 (2023), "Algorithms to measure audio programme loudness and true-peak audio level" |
@@ -200,4 +216,12 @@ Agreed with the maintainer on 2026-11-03.
 - **EQ sections:** five fixed sections with one mid band, as a second EQ adds another. "Peak" in the catalogue is called the mid band, or a bell, here: the word also means a signal's highest level, as Dynamics uses it.
 - **Gate and Duck timing:** the 3 dB is fixed. `hold` is a knob, because professional tools offer it and ducking needs a longer one. Its default of 20 ms is the value it had while fixed.
 - **Level match:** K-weighted. It costs more than plain RMS, but it is a published standard, and plain RMS misjudges a change in the low end.
-- **`match` in Limit:** stays available, and Limit's ceiling is promised only with it off. Disabling it would still leave `output` and `mix` able to pass the ceiling, and it would remove the comparison where it helps most. The output stage is what protects speakers and ears. Limiting after `match`, capping its gain, moving the ceiling after `output` and `mix`, and a fixed ceiling with a drive knob were also considered. [The explainer](../learn/dynamics-detection.md#five-ways-to-make-the-ceiling-hold-and-what-each-costs) gives what each costs.
+- **Match in Limit:** stays available, and Limit's ceiling is promised only with it off. Disabling it would still leave `output` and `mix` able to pass the ceiling, and it would remove the comparison where it helps most. The output stage is what protects speakers and ears. Limiting after Match, capping its gain, moving the ceiling after `output` and `mix`, and a fixed ceiling with a drive knob were also considered. [The explainer](../learn/dynamics-detection.md#five-ways-to-make-the-ceiling-hold-and-what-each-costs) gives what each costs.
+
+Agreed with the navigator on Brylie's answers of 2026-12-13 ([#557](https://github.com/brylie/LoomDSP/issues/557), [#560](https://github.com/brylie/LoomDSP/issues/560)).
+
+- **The matched bell** is the only bell, with no mode to choose the bilinear one. An error of 8 to 13 dB on a bell at 16 kHz is heard in mixing and sound design, and the extra cost is paid only while a knob moves.
+- **Auto make-up** is capped at +24 dB, the key's ceiling, so there is one number to learn. Brylie: a cap follows from creativity by constraint, and a Gain module after Dynamics is the rare escape.
+- **No make-up in Limit:** its threshold already sets its output.
+- **One list** (Manual, Auto make-up, Match) replaces the `match` toggle, since make-up and Match would undo each other. It is named Make-up (`make_up`), not Level: [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md) keeps Level for a quantity in dB, and its registry test checks it.
+- **The list keeps all three choices in every mode,** and Auto make-up gives 0 dB outside Compress. A list whose choices change under the player is worse for muscle memory and for screen readers, whose listbox pattern expects a stable set of options.

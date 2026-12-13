@@ -49,6 +49,12 @@ const FLOOR_DB: f32 = -120.0;
 /// release times (#587).
 pub const MOST_KEY_DB: f32 = 24.0;
 
+/// The most automatic make-up gain, in dB: +24 dB, the key's ceiling
+/// ([`MOST_KEY_DB`]), so one number bounds both. *Why a cap:* the gain a curve
+/// takes off a 0 dB input is +57 dB at -60 dB and 20:1, and a quiet passage
+/// below the threshold would rise by all of it.
+pub const MOST_MAKEUP_DB: f32 = MOST_KEY_DB;
+
 /// [`MOST_KEY_DB`] as a factor.
 const MOST_KEY: f32 = 15.848_932;
 
@@ -149,6 +155,24 @@ impl Curve {
                     0.0
                 }
             }
+        }
+    }
+}
+
+impl Curve {
+    /// The automatic make-up gain in dB: the reduction the curve gives a
+    /// steady 0 dBFS input, turned into a boost, so a 0 dBFS input comes out
+    /// at 0 dBFS. It depends only on the curve, never on the signal, and it is
+    /// capped at [`MOST_MAKEUP_DB`]. It is 0 outside Compress: Limit's
+    /// threshold already sets its output level, and Expand, Gate, and Duck do
+    /// not reduce a loud signal by a ratio. Source: the automatic make-up gain
+    /// documented for MATLAB Audio Toolbox's compressor, which cites
+    /// Giannoulis, Massberg, and Reiss (2012).
+    #[inline]
+    pub fn makeup_db(&self) -> f32 {
+        match self.mode {
+            Mode::Compress => (-self.gain_db(0.0)).clamp(0.0, MOST_MAKEUP_DB),
+            Mode::Limit | Mode::Expand | Mode::Gate | Mode::Duck => 0.0,
         }
     }
 }

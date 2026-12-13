@@ -6,7 +6,7 @@ use loom_core::{ParamKey, param};
 pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(dynamics::DYNAMICS, "mode"),
     param!(dynamics::DYNAMICS, "detect"),
-    param!(dynamics::DYNAMICS, "match"),
+    param!(dynamics::DYNAMICS, "make_up"),
 ];
 
 /// The dynamics set's part of [`super::MULTIPLES`].
