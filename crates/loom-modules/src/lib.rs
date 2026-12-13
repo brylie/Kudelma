@@ -20,6 +20,7 @@ pub mod dynamics;
 pub mod env;
 pub mod eq;
 mod fade;
+pub mod field;
 pub mod filter;
 pub mod fx;
 pub mod gate;
@@ -62,6 +63,7 @@ pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     dynamics::MODULES,
     env::MODULES,
     eq::MODULES,
+    field::MODULES,
     filter::MODULES,
     fx::MODULES,
     gate::MODULES,

@@ -56,6 +56,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
 | [Slope Detector](loom.mod.slope.md) | `loom.mod.slope` | Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves. |
+| [Voronoi Field](loom.field.voronoi.md) | `loom.field.voronoi` | A plane divided into cells around seed points that wander. A probe reads which cell it is in and how far it is from the edge, and fires a trigger when it crosses into another cell. |
 
 ## Time and rhythm
 

@@ -13,6 +13,7 @@ mod distort;
 mod dynamics;
 mod env;
 mod eq;
+mod field;
 mod filter;
 mod fx;
 mod gate;
@@ -42,6 +43,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY
 const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     display::INSPECTOR_ONLY,
+    field::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
@@ -187,6 +189,7 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 /// The sets' parts of [`STREAMS`], one line each.
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
+    field::STREAMS,
     gate::STREAMS,
     logic::STREAMS,
     note::STREAMS,

@@ -3,11 +3,11 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, and Coupled Phases.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, Coupled Phases, and Voronoi Field.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `field.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -135,19 +135,51 @@ Rules:
 7. **Bound:** phases stay in 0 to 1.
 8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
+## Voronoi Field (MT-MOD-09)
+
+`loom.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
+
+**Theory.** Each point of the plane belongs to its nearest seed point: a Voronoi diagram. S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996, reads such a plane through F1 and F2, the distances to the nearest and the second-nearest seed. The edge between the nearest two cells is the line of points equally far from both seeds. The difference of the two squared distances changes linearly along the line between the seeds, so the distance from the probe to that edge is `(F2^2 - F1^2) / (2 |s2 - s1|)` (first principles). The plane runs from -1 to 1 each way and wraps at its edges, like the surface of a ring, so no cell is cut by a wall; every distance is measured the short way around.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| X, Y | In, -1 to 1 | 0 | The probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
+| Reset | Gate in | 0 | A rising edge puts every seed point back at its start. |
+| Cell | Out, 0 to 1, stepped | | The nearest seed's number over Seeds less 1. |
+| Edge | Out, 0 to 1 | | The distance to the edge between the nearest two cells, times the square root of Seeds, clamped at 1: 0 on an edge, near 1 in the middle of an average cell. |
+| Cross | Trigger out | | Fires when the nearest seed changes, whether the probe moved or the cells did. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Seeds (`seeds`) | 2 to 16, whole | 8 | A number box on the tile. The first Seeds of 16 seeded points, so adding one keeps the others where they are. |
+| Drift (`drift`) | 0.001 to 10 Hz, logarithmic | 0.05 | How fast the seed points wander: how many new random turns each takes per second. |
+| Seed (`seed`) | 1 to 65,535 | 1 | Picks the starts and the wander. In the inspector. |
+
+Rules:
+
+1. **Each seed point wanders on gradient noise.** Each coordinate is a seeded start plus twice one layer of the same gradient noise as Fractal Noise, wrapped onto the plane. The noise clock moves Drift lattice points per second, counted in frames. *Why:* the wander is smooth, and a place is a function of the seed and the clock alone, so a reset or a copy repeats it exactly.
+2. **Seed points have numbers that stay.** Seed point `k` takes its own noise layers, so changing Seeds adds or removes only the last ones.
+3. **The edge is to the nearest two cells only.** *Why:* it is the classic F2 minus F1 reading, cheap and smooth inside a cell. Near a corner where three cells meet, another cell's edge can be a little closer.
+4. **One stream word per voice and side,** from the module's streams, so each voice of a polyphonic patch has its own cells.
+5. **One light** flashes at each crossing.
+6. **Bound:** every place and the probe are wrapped onto the plane, so every distance is at most the plane's half diagonal. A probe or Drift that is not a finite number reads as 0 or as the knob.
+7. **Exact:** only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, so the reference compares at tolerance 0.
+8. **Face:** none yet. It takes the State space archetype, with the cells and the probe, when that is built.
+
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Bounce, Fractal Noise, and Coupled Phases compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`, `voronoi`). All but Brownian compare at tolerance 0.
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
+- [x] Voronoi Field: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).
 - [x] Each has a help page in `docs/modules/`.
 
 ## Out of scope
 
-- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map, Voronoi field, Escape-time fractal), which follow in their own changes with their own sections.
+- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map, Escape-time fractal), which follow in their own changes with their own sections.
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
 - The catalogue's "Proposed" parts: a cooling Brownian mode.
