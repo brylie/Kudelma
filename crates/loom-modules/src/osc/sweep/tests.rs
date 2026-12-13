@@ -92,7 +92,11 @@ fn a_phase_cable_sets_the_position() {
     let phase: Vec<f32> = (0..9_600).map(|i| ((i as f32) / 2_400.0).fract()).collect();
     let trigger = vec![1.0; 9_600];
     let [out, done, pitch_out] = render(m.as_mut(), 9_600, Some(&trigger), Some(&phase));
-    assert_eq!(fires(&done), vec![2_400, 4_800, 7_200]);
+    assert_eq!(
+        fires(&done),
+        vec![0, 2_400, 4_800, 7_200],
+        "a cable that starts on 0 begins a cycle"
+    );
     assert!(
         out[5_000..9_600].iter().any(|v| v.abs() > 0.5),
         "Once does not silence a cable"

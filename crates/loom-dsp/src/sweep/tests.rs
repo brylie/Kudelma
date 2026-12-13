@@ -155,7 +155,7 @@ fn a_cable_sets_the_position_and_its_wrap_fires_done() {
         assert!((tick.hz - frequency(100.0, 1_600.0, Curve::Exponential, p)).abs() < 1e-9);
         dones += usize::from(tick.done);
     }
-    assert_eq!(dones, 3, "three wraps in four cycles");
+    assert_eq!(dones, 4, "four cycles: the start on 0, then three wraps");
     assert_eq!(sweep.position(), 0.0);
 }
 
@@ -168,4 +168,28 @@ fn wild_frequencies_keep_the_wave_finite() {
         let tick = sweep.tick(1e9, f64::NAN, Curve::Linear, Repeat::Loop, 0.001, RATE);
         assert!(tick.value.is_finite());
     }
+}
+
+/// A cable running backward wraps from near 0 up to near 1, and `done`
+/// fires there, as `WrapDetector` counts it: once per wrap, in either
+/// direction, and on the first frame only at position 0.
+#[test]
+fn a_backward_cable_wrap_fires_done() {
+    let mut sweep = Sweep::new();
+    let fires = |sweep: &mut Sweep, positions: &[f64]| -> Vec<bool> {
+        positions
+            .iter()
+            .map(|&p| sweep.tick_at(20.0, 2_000.0, Curve::Exponential, p, 48_000.0).done)
+            .collect()
+    };
+    assert_eq!(
+        fires(&mut sweep, &[0.3, 0.2, 0.1, 0.95, 0.85]),
+        vec![false, false, false, true, false]
+    );
+    let mut fresh = Sweep::new();
+    assert_eq!(
+        fires(&mut fresh, &[0.0, 0.4]),
+        vec![true, false],
+        "a cable that starts on 0 fires"
+    );
 }
