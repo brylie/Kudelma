@@ -19,6 +19,46 @@ pub(super) fn grip_mark(bounds: Rect) -> Rect {
 }
 
 impl CanvasModel<'_> {
+    /// An XY pad's corner tick drawn bold while its output's port row has
+    /// the pointer or the focus, so the jack and its corner go together
+    /// (panel-widgets.md, XY pad).
+    fn corner_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let ports = [Self::hovered_port(state), self.focused_port];
+        for port in ports.into_iter().flatten().filter(|port| port.output) {
+            let Some(module) = self.scene.module(port.module) else {
+                continue;
+            };
+            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+                continue;
+            }
+            for (widget, view) in module.panel.widgets.iter().enumerate() {
+                let WidgetViewKind::XyPad {
+                    corners: Some(corners), ..
+                } = &view.kind
+                else {
+                    continue;
+                };
+                let (Some(corner), Some(rect)) = (
+                    corners.iter().position(|&index| index == port.index),
+                    module.widget_bounds(widget),
+                ) else {
+                    continue;
+                };
+                let area = crate::controls::xy_area(rect, self.style);
+                let line = self.style.canvas.controls.corner_tick_bold;
+                for arm in crate::controls::corner_tick(area, corner, line, self.style) {
+                    overlay.shapes.push(Shape::new(
+                        arm,
+                        0.0,
+                        self.style.surfaces.text_dim,
+                        Color::TRANSPARENT,
+                        0.0,
+                    ));
+                }
+            }
+        }
+    }
+
     /// A face's marks over the scene (module-faces.md): the thicker curve
     /// of the response the handles sit on while the face has the focus, and
     /// of a response whose output's row has the focus or the pointer; and,
@@ -432,6 +472,7 @@ impl CanvasModel<'_> {
         }
         self.row_marks(state, &mut overlay);
         self.face_marks(state, &mut overlay);
+        self.corner_marks(state, &mut overlay);
         // The focus ring shows for keyboard focus only. After a click or a
         // drag the pointer already shows where the user is, and the ring
         // would only crowd the value text (#92).

@@ -427,6 +427,16 @@ crate::group! {
         key_ring_inset: Spacing,
         /// The dot at a latched key's foot.
         key_dot: Size,
+        /// The length of each arm of an XY pad's L-shaped corner tick
+        /// (panel-widgets.md, XY pad).
+        corner_tick: Size,
+        /// How far inside the pad's corner its tick is.
+        corner_tick_inset: Spacing,
+        /// A corner tick's line.
+        corner_tick_line: Stroke,
+        /// A corner tick's line while its output's port row has the
+        /// pointer or the focus.
+        corner_tick_bold: Stroke,
         /// The corner radius of a meter's track and bar.
         meter_radius: Radius,
         /// The corner radius of a meter's clip light.

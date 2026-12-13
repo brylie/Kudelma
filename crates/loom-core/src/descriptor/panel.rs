@@ -134,7 +134,7 @@ impl Widget {
     /// `high` on a range (panel-widgets.md, Two numbers).
     pub const fn second(&self) -> Option<&'static str> {
         match self.kind {
-            WidgetKind::XyPad { y } => Some(y),
+            WidgetKind::XyPad { y, .. } => Some(y),
             WidgetKind::Range { high, .. } => Some(high),
             _ => None,
         }
@@ -230,7 +230,10 @@ impl Widget {
     /// own caption (panel-widgets.md, XY pad).
     pub const fn xy_pad(x: u8, y: u8, horizontal: &'static str, vertical: &'static str, caption: &'static str) -> Self {
         Self {
-            kind: WidgetKind::XyPad { y: vertical },
+            kind: WidgetKind::XyPad {
+                y: vertical,
+                corners: None,
+            },
             x,
             y,
             bind: horizontal,
@@ -239,6 +242,17 @@ impl Widget {
             width: None,
             beside_knobs: false,
         }
+    }
+
+    /// The XY pad with a tick in each corner for the output that corner
+    /// names, top left, top right, bottom left, then bottom right, as the
+    /// XY Pad's four blend outputs (panel-widgets.md, XY pad). Any other
+    /// widget is left as it is.
+    pub const fn corners(mut self, outputs: [&'static str; 4]) -> Self {
+        if let WidgetKind::XyPad { ref mut corners, .. } = self.kind {
+            *corners = Some(outputs);
+        }
+        self
     }
 
     /// A range: a horizontal track with two handles, for `low` and `high` on
@@ -408,7 +422,11 @@ impl Widget {
     /// it is written.
     pub const fn readout(x: u8, y: u8, width: u8, display: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Readout { width, text: None },
+            kind: WidgetKind::Readout {
+                width,
+                text: None,
+                empty: None,
+            },
             x,
             y,
             bind: display,
@@ -428,6 +446,7 @@ impl Widget {
             kind: WidgetKind::Readout {
                 width,
                 text: Some(text),
+                empty: None,
             },
             x,
             y,
@@ -437,6 +456,18 @@ impl Widget {
             width: None,
             beside_knobs: false,
         }
+    }
+
+    /// The readout with `words` in place of a value before any has arrived
+    /// (a value that is not a number), drawn dim, such as Note Monitor's "No
+    /// notes yet". "" leaves the box blank. A screen reader says the words
+    /// too, where "--" would be read as "dash dash" (panel-widgets.md,
+    /// Readout). Any other widget is left as it is.
+    pub const fn empty(mut self, words: &'static str) -> Self {
+        if let WidgetKind::Readout { ref mut empty, .. } = self.kind {
+            *empty = Some(words);
+        }
+        self
     }
 
     /// A level meter on output `output`, fed by a port probe.
@@ -717,6 +748,10 @@ pub enum WidgetKind {
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
+        /// The words it shows in place of a value before any has arrived,
+        /// such as "No notes yet", drawn dim; `None` writes "--"
+        /// (panel-widgets.md, Readout). Set with [`Widget::empty`].
+        empty: Option<&'static str>,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -757,6 +792,11 @@ pub enum WidgetKind {
     XyPad {
         /// The vertical parameter.
         y: &'static str,
+        /// The outputs named by the pad's corners, top left, top right,
+        /// bottom left, and bottom right, each marked by a tick in its
+        /// corner, or `None` for a pad with no corner outputs
+        /// (panel-widgets.md, XY pad). Set with [`Widget::corners`].
+        corners: Option<[&'static str; 4]>,
     },
     /// A track with two handles, for a low and a high value on one scale
     /// (panel-widgets.md, Range). The widget's `bind` is the low parameter.
@@ -928,7 +968,7 @@ impl PartialEq for WidgetKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
-            (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
+            (Self::XyPad { y: a, corners: ac }, Self::XyPad { y: b, corners: bc }) => a == b && ac == bc,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
             (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
             (Self::Knob, Self::Knob)
@@ -1532,7 +1572,7 @@ impl ModuleDescriptor {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
-            } else if let WidgetKind::Readout { width, text } = widget.kind {
+            } else if let WidgetKind::Readout { width, text, .. } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
                 };
@@ -1581,6 +1621,15 @@ impl ModuleDescriptor {
                 if width < widget.kind.size(0).0 {
                     return Err(name("a given width is at least its kind's own width"));
                 }
+            }
+            if let WidgetKind::XyPad {
+                corners: Some(corners), ..
+            } = widget.kind
+                && corners
+                    .iter()
+                    .any(|output| !self.outputs.iter().any(|port| port.name == *output))
+            {
+                return Err(name("each corner of an XY pad names one of the module's outputs"));
             }
             if widget.beside_knobs && !matches!(widget.kind, WidgetKind::Toggle | WidgetKind::Light) {
                 return Err(name("only a toggle or a light can stand beside knobs"));

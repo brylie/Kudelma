@@ -480,7 +480,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -2160,10 +2160,10 @@
           }
         }
       },
-      "key_bar_room": {
+      "key_bar_gap": {
         "$type": "dimension",
-        "$value": { "value": 8, "unit": "px" },
-        "$description": "The room under the keys for the focus bar.",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The gap between the keys and the focus bar on the tile under them.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -2184,7 +2184,7 @@
       "key_ring": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },
-        "$description": "The ring inset inside the focused key, and how far in it is.",
+        "$description": "The ring inset inside the focused key.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "stroke",
@@ -2209,6 +2209,48 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
+          }
+        }
+      },
+      "corner_tick": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The length of each arm of an XY pad's L-shaped corner tick (panel-widgets.md, XY pad).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "corner_tick_inset": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "How far inside the pad's corner its tick is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "corner_tick_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A corner tick's line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "corner_tick_bold": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A corner tick's line while its output's port row has the pointer or the focus.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },

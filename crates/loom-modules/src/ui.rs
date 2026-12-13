@@ -296,7 +296,17 @@ pub static XY_PAD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(XyPad::new(config.sample_rate))),
     // The pad is as wide as the tile and square, so it is large enough to
     // play on stage (note-effects.md, XY pad).
-    panel: Panel::new(11, 11, &[Widget::xy_pad(0, 0, "x", "y", "Point").wide(11)]).spoken(xy_spoken),
+    panel: Panel::new(
+        11,
+        11,
+        &[Widget::xy_pad(0, 0, "x", "y", "Point").wide(11).corners([
+            "top_left",
+            "top_right",
+            "bottom_left",
+            "bottom_right",
+        ])],
+    )
+    .spoken(xy_spoken),
     displays: &[],
     data: &[],
     roles: &[],

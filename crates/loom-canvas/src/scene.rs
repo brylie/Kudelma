@@ -196,6 +196,10 @@ pub enum WidgetViewKind {
     XyPad {
         /// The text of `x`, then of `y`.
         parts: Box<[PartText; 2]>,
+        /// The output port indices its corners name, top left, top right,
+        /// bottom left, and bottom right, each marked by a tick, or `None`
+        /// for a pad with no corner outputs.
+        corners: Option<[usize; 4]>,
     },
     /// A track with two handles (panel-widgets.md, Range).
     Range {
@@ -306,7 +310,7 @@ impl WidgetViewKind {
     /// The text of each value of a widget that binds two, or `None`.
     pub fn parts(&self) -> Option<&[PartText; 2]> {
         match self {
-            Self::XyPad { parts } | Self::Range { parts, .. } => Some(parts),
+            Self::XyPad { parts, .. } | Self::Range { parts, .. } => Some(parts),
             _ => None,
         }
     }

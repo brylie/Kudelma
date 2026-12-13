@@ -235,6 +235,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
             // A still snapshot's age, inside a display's frame.
             ("surfaces.canvas", Floor::Text),
             ("surfaces.control_body", Floor::Mark),
+            // An XY pad's corner ticks (panel-widgets.md, XY pad).
+            ("surfaces.knob_body", Floor::Mark),
         ],
     ),
     colour("canvas.title_bar", Use::Decoration, NONE),

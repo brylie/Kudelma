@@ -713,17 +713,23 @@ impl CanvasModel<'_> {
                         },
                         text.label_weight,
                     ),
-                    // A box's live text, cut with "…" and never wrapped.
+                    // A box's live text, cut with "…" and never wrapped. A
+                    // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
                         let shown = crate::scene::fit_label(shown, item.width, crate::tile_text::LABEL_SIZE);
+                        let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,
                             label_px,
                             item.width * zoom,
                             item.align,
                             to_screen(item.anchor),
-                            self.style.surfaces.text,
+                            if empty {
+                                self.style.surfaces.text_dim
+                            } else {
+                                self.style.surfaces.text
+                            },
                             clip,
                         ));
                         return;

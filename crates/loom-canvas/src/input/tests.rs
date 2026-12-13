@@ -4089,7 +4089,13 @@ fn hover_text_follows_the_part_under_the_pointer() {
     pad.panel = PanelView {
         width: 6,
         height: 6,
-        widgets: vec![widget(WidgetViewKind::XyPad { parts: parts() }, 0)],
+        widgets: vec![widget(
+            WidgetViewKind::XyPad {
+                parts: parts(),
+                corners: None,
+            },
+            0,
+        )],
         ..PanelView::default()
     };
     let mut range = module(2, 600.0);
@@ -4212,7 +4218,13 @@ fn a_focused_xy_pad_does_not_use_space() {
     pad.panel = PanelView {
         width: 6,
         height: 6,
-        widgets: vec![widget(WidgetViewKind::XyPad { parts: Box::default() }, 0)],
+        widgets: vec![widget(
+            WidgetViewKind::XyPad {
+                parts: Box::default(),
+                corners: None,
+            },
+            0,
+        )],
         ..PanelView::default()
     };
     let scene = Scene::new(vec![pad], Vec::new());

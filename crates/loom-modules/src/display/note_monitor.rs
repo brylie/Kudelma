@@ -28,15 +28,17 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
     )],
     role: ModuleRole::Dsp(|_| Box::new(NoteMonitor::default())),
     // The second row stands one grid row lower, so its captions clear the
-    // first row's boxes.
+    // first row's boxes. Before anything arrives each row says so in its
+    // first box, and leaves its second blank (note-effects.md, Note
+    // monitor).
     panel: Panel::new(
         12,
         5,
         &[
-            Widget::readout(0, 0, 6, "note"),
-            Widget::readout(6, 0, 6, "velocity"),
-            Widget::readout_text(0, 3, 6, "controller", controller_text),
-            Widget::readout_text(6, 3, 6, "value", value_text),
+            Widget::readout(0, 0, 6, "note").empty(NO_NOTES),
+            Widget::readout(6, 0, 6, "velocity").empty(""),
+            Widget::readout_text(0, 3, 6, "controller", controller_text).empty(NO_CONTROLLERS),
+            Widget::readout_text(6, 3, 6, "value", value_text).empty(""),
         ],
     )
     .spoken(spoken_line),
@@ -98,6 +100,12 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// What the note row says before any note arrives.
+pub const NO_NOTES: &str = "No notes yet";
+
+/// What the controller row says before any controller arrives.
+pub const NO_CONTROLLERS: &str = "No controllers yet";
+
 /// "--" for a value that has not arrived (NaN), else the whole number.
 fn whole_or_dashes(value: f32) -> String {
     if value.is_finite() {
@@ -130,22 +138,30 @@ fn value_text(read: &PanelRead<'_>) -> String {
     whole_or_dashes(read.displays.get(NoteMonitor::VALUE).copied().unwrap_or(f32::NAN))
 }
 
-/// "Note Monitor, Note C4, Velocity 100, CC 74, Value 64", with "--" for a
-/// line that has had nothing yet.
+/// "Note Monitor, Note C4, Velocity 100, CC 74, Value 64", with "No notes
+/// yet" or "No controllers yet" for a row that has had nothing yet.
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let get = |i: usize| read.displays.get(i).copied().unwrap_or(f32::NAN);
     let note = get(NoteMonitor::NOTE);
-    let note = if note.is_finite() {
-        loom_core::note_text(note)
+    let notes = if note.is_finite() {
+        format!(
+            "Note {}, Velocity {}",
+            loom_core::note_text(note),
+            whole_or_dashes(get(NoteMonitor::VELOCITY))
+        )
     } else {
-        "--".to_string()
+        NO_NOTES.to_string()
     };
-    format!(
-        "Note Monitor, Note {note}, Velocity {}, {}, Value {}",
-        whole_or_dashes(get(NoteMonitor::VELOCITY)),
-        controller_words(get(NoteMonitor::CONTROLLER)),
-        whole_or_dashes(get(NoteMonitor::VALUE)),
-    )
+    let controllers = if get(NoteMonitor::CONTROLLER).is_finite() {
+        format!(
+            "{}, Value {}",
+            controller_words(get(NoteMonitor::CONTROLLER)),
+            whole_or_dashes(get(NoteMonitor::VALUE))
+        )
+    } else {
+        NO_CONTROLLERS.to_string()
+    };
+    format!("Note Monitor, {notes}, {controllers}")
 }
 
 /// State for `loom.display.note-monitor`: the four values shown, NaN until

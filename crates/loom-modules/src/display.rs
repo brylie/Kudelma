@@ -3,7 +3,7 @@
 
 mod note_monitor;
 mod number;
-pub use note_monitor::NOTE_MONITOR;
+pub use note_monitor::{NO_CONTROLLERS, NO_NOTES, NOTE_MONITOR};
 pub use number::NUMBER;
 
 use loom_core::{

@@ -113,6 +113,10 @@ pub struct WidgetValue {
     /// The Keys widget: which keys are held and latched, and its C's name.
     /// `None` for every other widget.
     pub keys: Option<KeysValue>,
+    /// True while a readout shows its words for no value yet, such as "No
+    /// notes yet", in place of a value: drawn dim (panel-widgets.md,
+    /// Readout).
+    pub empty: bool,
 }
 
 /// What a Keys widget shows (panel-widgets.md, Keys).
@@ -832,7 +836,7 @@ impl ControlGeometry {
                             ));
                         }
                     }
-                    WidgetViewKind::XyPad { .. } => {
+                    WidgetViewKind::XyPad { corners, .. } => {
                         let area = xy_area(rect, style);
                         let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
@@ -849,6 +853,16 @@ impl ControlGeometry {
                             style.surfaces.control_edge,
                             style.canvas.controls.body_edge,
                         ));
+                        // A tick in each corner that names an output, so
+                        // the corner is its label (panel-widgets.md, XY pad).
+                        if corners.is_some() {
+                            let line = style.canvas.controls.corner_tick_line;
+                            for corner in 0..4 {
+                                for arm in corner_tick(area, corner, line, style) {
+                                    shapes.push(Shape::new(arm, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                                }
+                            }
+                        }
                         let marks = [
                             (ControlPart::Main, modulation),
                             (
@@ -2269,6 +2283,34 @@ pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: Contr
 
 /// An XY pad's square: above the caption row, with room at the left and at
 /// the bottom for the modulation bars.
+/// The two arms of the L-shaped tick in corner `corner` of an XY pad's
+/// `area`, top left, top right, bottom left, then bottom right: a line
+/// `line` wide along each edge, from the corner inward (panel-widgets.md,
+/// XY pad).
+pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect; 2] {
+    let (length, inset) = (
+        style.canvas.controls.corner_tick,
+        style.canvas.controls.corner_tick_inset,
+    );
+    let left = area.x + inset;
+    let right = area.x + area.width - inset;
+    let top = area.y + inset;
+    let bottom = area.y + area.height - inset;
+    let (x, y) = match corner {
+        0 => (left, top),
+        1 => (right - line, top),
+        2 => (left, bottom - line),
+        _ => (right - line, bottom - line),
+    };
+    // Each arm runs from the corner's own point into the pad.
+    let across_x = if corner.is_multiple_of(2) { x } else { right - length };
+    let down_y = if corner < 2 { y } else { bottom - length };
+    [
+        Rect::new(Point::new(across_x, y), Size::new(length, line)),
+        Rect::new(Point::new(x, down_y), Size::new(line, length)),
+    ]
+}
+
 pub fn xy_area(rect: Rect, style: &Style) -> Rect {
     let away = style.canvas.controls.xy_bar_away + style.canvas.controls.xy_bar;
     let inset = style.canvas.controls.xy_inset;
