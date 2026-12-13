@@ -41,7 +41,7 @@ A plane divided into cells around seed points that wander. A probe reads which c
 
 - Knob: **Drift** (`drift`)
 - Number: **Seeds** (`seeds`)
-- Light: **Crossed** (`crossed`): Flashes each time the probe crosses into another cell.
+- Light: **Cross** (`cross`): Flashes each time the probe crosses into another cell.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 ## When to use it

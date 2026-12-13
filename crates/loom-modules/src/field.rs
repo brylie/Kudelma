@@ -113,12 +113,12 @@ pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::knob(0, 0, "drift"),
             Widget::number(3, 1, "seeds"),
-            Widget::light(8, 0, "crossed"),
+            Widget::light(8, 0, "cross"),
         ],
     ),
     displays: &[DisplaySpec {
-        name: "crossed",
-        label: "Crossed",
+        name: "cross",
+        label: "Cross",
         description: "Flashes each time the probe crosses into another cell.",
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,

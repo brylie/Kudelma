@@ -163,7 +163,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&logic::STATE_MACHINE], &["changed"]),
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
-    (&[&field::VORONOI], &["crossed"]),
+    (&[&field::VORONOI], &["cross"]),
 ];
 
 /// The modules with meters, and what each meter binds (panels.md).
