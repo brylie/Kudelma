@@ -1,0 +1,55 @@
+//! The env set's entries in the lists of `extreme.rs`.
+
+use super::super::*;
+use loom_core::{input, param};
+use loom_modules::env;
+
+/// The env set's part of [`super::EXCEPTIONS`].
+pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
+    (input!(env::ENVELOPE_FOLLOWER, "in"), FOLLOWER_RELEASE),
+    (input!(env::FUNCTION_GENERATOR, "in"), FUNCTION_SLEW),
+    (
+        input!(env::ENVELOPE, "gate"),
+        "A huge gate is a real rising edge, so the envelope really plays.",
+    ),
+];
+
+/// The env set's part of [`super::ALL_INPUT_EXCEPTIONS`].
+pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+    AllInputException {
+        module: env::ENVELOPE_FOLLOWER.id,
+        inputs: Inputs::Any,
+        setting: None,
+        reason: FOLLOWER_RELEASE,
+    },
+    AllInputException {
+        module: env::FUNCTION_GENERATOR.id,
+        inputs: Inputs::Default,
+        setting: Some((param!(env::FUNCTION_GENERATOR, "after"), 1.0)),
+        reason: "In Hold, the huge trigger's rise rightly holds at 1 until the next trigger, which default inputs never send.",
+    },
+    AllInputException {
+        module: env::FUNCTION_GENERATOR.id,
+        inputs: Inputs::Default,
+        setting: Some((param!(env::FUNCTION_GENERATOR, "loop"), 1.0)),
+        reason: "With Loop on, a huge trigger starts a rise at another time than the clean render's loop, so the cycle comes back at another point. Each cycle still runs between the input and 1.",
+    },
+    AllInputException {
+        module: env::FUNCTION_GENERATOR.id,
+        inputs: Inputs::Default,
+        setting: Some((param!(env::FUNCTION_GENERATOR, "time_mode"), 1.0)),
+        reason: "In Notes the fall takes a 1/4 note, 0.5 s at 120 BPM, longer than the settling time, after the huge trigger's rise.",
+    },
+    AllInputException {
+        module: env::ENVELOPE.id,
+        inputs: Inputs::Any,
+        setting: Some((param!(env::ENVELOPE, "mode"), 0.0)),
+        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
+    },
+    AllInputException {
+        module: env::ENVELOPE.id,
+        inputs: Inputs::Default,
+        setting: Some((param!(env::ENVELOPE, "mode"), 2.0)),
+        reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
+    },
+];

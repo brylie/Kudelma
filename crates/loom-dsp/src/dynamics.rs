@@ -41,17 +41,26 @@ const RMS_SECONDS: f32 = 0.01;
 /// The level that reads as silence. The logarithm of 0 is not finite.
 const FLOOR_DB: f32 = -120.0;
 
-/// The most power the RMS detector takes in one sample: 380 dB, far above any
-/// real signal, and small enough that the filter's sums stay finite.
-const MOST_POWER: f32 = 1e38;
+/// The loudest key the detector reads, in dB: +24 dB, the same ceiling as the
+/// Envelope Follower's. A louder key reads as +24 dB, except that Limit still
+/// acts on it on its own sample. A detector in hardware saturates near its
+/// supply rail or full scale, so no real detector reads 300 dB, and a huge
+/// spike from a feedback patch would otherwise hold the gain down for many
+/// release times (#587).
+pub const MOST_KEY_DB: f32 = 24.0;
+
+/// [`MOST_KEY_DB`] as a factor.
+const MOST_KEY: f32 = 15.848_932;
 
 /// A gain this close to its target has arrived. Without this, a gain falling
 /// toward 0 dB would become a denormal.
 const SETTLED_DB: f64 = 1e-6;
 
-/// The per-sample factor of a one-pole with this time constant.
+/// The per-sample factor of a one-pole with this time constant: the share of
+/// the distance to the target that stays after one sample, `exp(-1 / (time ×
+/// rate))`. The envelope follower shares it, so a time means the same on both.
 #[inline]
-fn pole(seconds: f32, sample_rate: f32) -> f32 {
+pub fn pole(seconds: f32, sample_rate: f32) -> f32 {
     (-1.0 / (seconds * sample_rate)).exp()
 }
 
@@ -215,6 +224,10 @@ pub struct Dynamics {
     /// release stalls: near -40 dB, a step of 1e-5 of a small distance rounds
     /// away, and the gain stops 0.2 dB short of its target.
     gain_db: f64,
+    /// The gain in dB the last sample got. It differs from `gain_db` only on a
+    /// limited sample past the key ceiling, where the release starts from the
+    /// ceiling's gain but the sample gets the full reduction.
+    applied_db: f32,
     /// Whether a gate or a duck sees the level as above its threshold.
     above: bool,
     /// Frames left before `above` can fall.
@@ -229,6 +242,7 @@ impl Dynamics {
             rms_pole: pole(RMS_SECONDS, sample_rate),
             power: 0.0,
             gain_db: 0.0,
+            applied_db: 0.0,
             above: false,
             hold: 0,
         }
@@ -239,23 +253,32 @@ impl Dynamics {
     pub fn reset(&mut self) {
         self.power = 0.0;
         self.gain_db = 0.0;
+        self.applied_db = 0.0;
         self.above = false;
         self.hold = 0;
     }
 
-    /// The smoothed gain in dB, at most 0.
+    /// The smoothed gain in dB that the next sample releases from, at most 0.
     #[inline]
     pub fn gain_db(&self) -> f32 {
         self.gain_db as f32
+    }
+
+    /// The gain in dB the last sample got, at most 0. A meter reads this: past
+    /// the key ceiling, Limit applies more reduction than it releases from.
+    #[inline]
+    pub fn applied_db(&self) -> f32 {
+        self.applied_db
     }
 
     /// The level in dB for one sample of the detector's signal.
     #[inline]
     fn detect(&mut self, key: f32, detection: Detection) -> f32 {
         let peak = key.abs();
-        // A finite sample can still overflow when squared, and an infinite
-        // power would stay in the filter.
-        let squared = (peak * peak).min(MOST_POWER);
+        // The power reads no louder than the ceiling, so a huge key cannot fill
+        // the 10 ms filter, and the square of a finite sample cannot overflow.
+        let held = peak.min(MOST_KEY);
+        let squared = held * held;
         self.power = squared + self.rms_pole * (self.power - squared);
         // The power of a falling signal would become a denormal.
         if self.power < 1e-30 {
@@ -302,6 +325,9 @@ impl Dynamics {
             release,
         } = coefficients;
         let level_db = self.detect(key, detection);
+        // Limit acts on the real key, so its ceiling holds on every sample.
+        let limit = curve.mode == Mode::Limit;
+        let level_db = if limit { level_db } else { level_db.min(MOST_KEY_DB) };
         let target = match curve.mode {
             Mode::Gate => {
                 self.update_above(level_db - curve.threshold_db, hold_frames);
@@ -325,9 +351,19 @@ impl Dynamics {
         if (self.gain_db - target).abs() < SETTLED_DB {
             self.gain_db = target;
         }
-        crate::decibels::db_to_gain(self.gain_db())
+        let applied = self.gain_db as f32;
+        self.applied_db = applied;
+        if limit && level_db > MOST_KEY_DB {
+            // This sample gets the full reduction, but the release starts from
+            // no deeper than a key at the ceiling would leave. Only a key past
+            // the ceiling does this, so a normal key is never touched.
+            self.gain_db = self.gain_db.max(f64::from(curve.gain_db(MOST_KEY_DB)));
+        }
+        crate::decibels::db_to_gain(applied)
     }
 }
+
+pub mod follower;
 
 #[cfg(test)]
 mod tests;

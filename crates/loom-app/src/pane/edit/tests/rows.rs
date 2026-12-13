@@ -7,7 +7,8 @@ use crate::pane::edit::inspect::{Field, ItemRow, ItemRows, Row};
 use crate::pane::edit::range::RangeError;
 use crate::pane::tests::go_inside;
 use crate::ui_test::announced::Listener;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, param};
+use loom_modules::filter;
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
 
@@ -87,7 +88,7 @@ fn range(ui: &Ui, name: &str) -> Option<(f32, f32)> {
 fn cutoff(ui: &Ui) -> f32 {
     let graph = ui.app().session.controller.graph();
     let filter = graph.node(ModuleId(2)).expect("the filter");
-    filter.params[filter.descriptor.param_index("cutoff").expect("its cutoff")]
+    filter.params[param!(filter::SVF, "cutoff").index()]
 }
 
 /// A widget has the rows that apply to it, each with a field that is named,

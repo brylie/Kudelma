@@ -17,7 +17,7 @@
 
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, param_index,
 };
 use std::f32::consts::FRAC_PI_2;
 
@@ -163,7 +163,7 @@ impl SwapFade {
     /// The index of the `done` display value.
     pub const DONE: usize = 0;
     /// The index of the `law` parameter.
-    const LAW: usize = FADE.param_index("law").unwrap();
+    const LAW: usize = param_index!(FADE, "law");
 
     /// True once the fade has finished.
     fn is_done(&self) -> bool {
@@ -235,6 +235,21 @@ impl Module for PatchOutput {
         let ([_], []) = io.split::<1, 0>();
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &INPUT,
+    &OUTPUT,
+    &FADE,
+    &modes::SUM,
+    &modes::SPREAD_SUM,
+    &modes::MEMBER,
+    &modes::SELECT,
+];
 
 #[cfg(test)]
 mod tests;

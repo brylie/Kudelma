@@ -1,6 +1,8 @@
 //! Editing, boundary wiring, and exposed parameters.
 
 use super::*;
+use loom_core::param;
+use loom_modules::filter;
 
 /// Collapsing the phase generator, the saw, and the filter, which two
 /// cables feed and one cable leaves, gives a tile with two inputs and one
@@ -70,12 +72,7 @@ fn an_outside_assignment_becomes_an_exposed_parameter() {
         module: ModuleId(5),
         port: 0,
     };
-    let cutoff = controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     controller.add_assignment(lfo, ModuleId(4), cutoff, 0.5).unwrap();
     controller.commit().unwrap();
     let made = hierarchy
@@ -113,12 +110,7 @@ fn an_inside_assignment_gets_an_output_port() {
         module: ModuleId(5),
         port: 0,
     };
-    let cutoff = controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     controller.add_assignment(lfo, ModuleId(4), cutoff, 0.5).unwrap();
     controller.commit().unwrap();
     let made = hierarchy
@@ -461,9 +453,9 @@ fn reloaded_cutoff(saved: &Patch) -> f32 {
     let graph = again.graph();
     let (id, node) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.filter.multimode")
+        .find(|(_, node)| node.descriptor.id == filter::SVF.id)
         .expect("the filter is still there");
-    let index = node.parameter_index("cutoff").unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     let _ = id;
     node.params[index]
 }
@@ -488,7 +480,7 @@ fn dissolving_inside_a_sub_patch_keeps_the_outer_exposure() {
     let svf = definition
         .modules
         .iter()
-        .find(|m| m.kind == "loom.filter.multimode@2")
+        .find(|m| m.kind == filter::SVF.kind())
         .expect("the filter is in the Voice now");
     assert_eq!(definition.exposed.len(), 1);
     assert_eq!(definition.exposed[0].module, svf.id);
@@ -556,12 +548,7 @@ fn removing_an_exposed_module_drops_its_exposure_at_every_level() {
     let top = saved.modules.iter().find(|m| m.id == 2).unwrap();
     assert!(top.params.is_empty(), "no value for a parameter that is gone");
     let (again, _) = load(&saved);
-    assert!(
-        again
-            .graph()
-            .nodes()
-            .all(|(_, n)| n.descriptor.id != "loom.filter.multimode")
-    );
+    assert!(again.graph().nodes().all(|(_, n)| n.descriptor.id != filter::SVF.id));
     // Later edits still work.
     hierarchy
         .collapse(controller.graph(), &ModulePath::root(), &[1])
@@ -599,12 +586,7 @@ fn removing_a_connected_port_drops_the_cables_through_it() {
 #[test]
 fn two_assignments_to_one_parameter_expose_it_once() {
     let (mut controller, mut hierarchy) = load_text(FLAT);
-    let cutoff = controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     for source in [1, 5] {
         controller
             .add_assignment(

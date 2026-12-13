@@ -1,6 +1,9 @@
 //! The widgets of a tile and the items or parameters behind them, each
 //! found by the other.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 /// The place of a widget on its tile's panel, as the canvas counts them. On

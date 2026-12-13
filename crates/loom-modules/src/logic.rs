@@ -7,13 +7,17 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 mod counter;
+pub(crate) mod shift_register;
+mod state_machine;
 mod step_select;
 
 pub use counter::COUNTER;
+pub use shift_register::SHIFT_REGISTER;
+pub use state_machine::STATE_MACHINE;
 pub use step_select::STEP_SELECT;
 
 /// `loom.clock.divide`: fires on the first trigger after a reset, then on
@@ -121,8 +125,8 @@ struct Divide {
 }
 
 impl Divide {
-    const DIVISION: usize = DIVIDE.param_index("division").unwrap();
-    const OFFSET: usize = DIVIDE.param_index("offset").unwrap();
+    const DIVISION: usize = param_index!(DIVIDE, "division");
+    const OFFSET: usize = param_index!(DIVIDE, "offset");
 
     fn new() -> Self {
         Self {
@@ -317,9 +321,9 @@ struct Compare {
 }
 
 impl Compare {
-    const MODE: usize = COMPARE.param_index("mode").unwrap();
-    const HYSTERESIS: usize = COMPARE.param_index("hysteresis").unwrap();
-    const WIDTH: usize = COMPARE.param_index("width").unwrap();
+    const MODE: usize = param_index!(COMPARE, "mode");
+    const HYSTERESIS: usize = param_index!(COMPARE, "hysteresis");
+    const WIDTH: usize = param_index!(COMPARE, "width");
     /// The modes, as their choice values.
     const ABOVE_MODE: u8 = 0;
     const BELOW_MODE: u8 = 1;
@@ -490,8 +494,8 @@ struct Logic {
 }
 
 impl Logic {
-    const OP: usize = LOGIC.param_index("mode").unwrap();
-    const INVERT: usize = LOGIC.param_index("invert").unwrap();
+    const OP: usize = param_index!(LOGIC, "mode");
+    const INVERT: usize = param_index!(LOGIC, "invert");
 }
 
 impl Module for Logic {
@@ -619,7 +623,7 @@ struct Memory {
 }
 
 impl Memory {
-    const MODE: usize = MEMORY.param_index("mode").unwrap();
+    const MODE: usize = param_index!(MEMORY, "mode");
 }
 
 impl Module for Memory {
@@ -664,6 +668,22 @@ impl Module for Memory {
         values[0] = trigger(self.out);
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &DIVIDE,
+    &COMPARE,
+    &LOGIC,
+    &MEMORY,
+    &COUNTER,
+    &STEP_SELECT,
+    &SHIFT_REGISTER,
+    &STATE_MACHINE,
+];
 
 #[cfg(test)]
 mod tests;

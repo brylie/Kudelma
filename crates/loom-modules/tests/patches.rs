@@ -15,7 +15,8 @@
 use crate::common;
 
 use common::{Note, SAMPLE_RATE, patch_path, render};
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, OutputSafety, create_engine, param_index};
+use loom_modules::{display, level};
 use loom_test::check_channels;
 use std::path::{Path, PathBuf};
 
@@ -130,6 +131,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // the key change, in bar 2, is checked by the engine tests in
         // `tests/quantise.rs`, not by this render.
         Some("wandering-in-key") => (38_400, &[]),
+        // 2 s holds the drone and the start of the pad's 4 s swell. The
+        // hour-long run of this patch was checked once by hand, in the
+        // practitioner review of 2026-12-12, not by this render.
+        Some("drifting-bed") => (96_000, &[]),
         // 0.8 s holds the first chord as its envelopes rise. The chord
         // changes, one a bar, are checked by the library item's test in
         // `tests/chord.rs`, not by this render.
@@ -155,6 +160,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1 s holds two beats of the same loop, each drum at its place in
         // the stereo field.
         Some("panned-drums") => (48_000, &[]),
+        // 1 s holds two beats at 120 BPM: all four rings, each on its own
+        // drum. The rings against four Euclidean Rhythms are checked in
+        // `tests/euclidean_rings.rs`.
+        Some("euclidean-rings") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -281,13 +290,15 @@ const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
 /// (file, module path, factor range, offset range). The path is the
-/// module's id, after the ids of the sub-patch instances that hold it.
+/// module's id, after the ids of the sub-patch instances that hold it. An
+/// empty path stands for every Scale in the file, found by its kind: the
+/// registry writes `all-modules.ron`, and its ids move as modules are added.
 /// Written by hand from the migration (ADR-0072), so a saved range that
 /// goes missing, or a value that opens on a wider range, fails.
 const SCALE_RANGES: &[ScaleRow] = &[
     ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
     ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
-    ("examples/dev/all-modules.ron", &[13], ONE, ONE),
+    ("examples/dev/all-modules.ron", &[], ONE, ONE),
     ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
@@ -319,6 +330,7 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/subtractive.ron", &[6], ONE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
+    ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's
@@ -337,8 +349,8 @@ fn every_example_scale_loads_on_its_intended_range() {
     let library = root.join("crates/loom-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();
-    let factor = loom_modules::level::SCALE.param_index("factor").unwrap();
-    let offset = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let factor = param_index!(level::SCALE, "factor");
+    let offset = param_index!(level::SCALE, "offset");
     let mut found = Vec::new();
     for path in files {
         let patch = common::load_patch(&path);
@@ -359,14 +371,14 @@ fn every_example_scale_loads_on_its_intended_range() {
             .to_string_lossy()
             .replace('\\', "/");
         for (id, node) in parts.controller.graph().nodes() {
-            if node.descriptor.id != loom_modules::level::SCALE.id {
+            if node.descriptor.id != level::SCALE.id {
                 continue;
             }
             let module_path = ids.path_of(id).expect("every module has a path");
             let at = format!("{file} module {module_path}");
             let row = SCALE_RANGES
                 .iter()
-                .find(|(f, p, ..)| *f == file && *p == module_path.0.as_slice())
+                .find(|(f, p, ..)| *f == file && (p.is_empty() || *p == module_path.0.as_slice()))
                 .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(loom_core::ParamRange::new(min, max));
             assert_eq!(node.range(factor), range(row.2), "{at}: factor");
@@ -406,9 +418,7 @@ fn the_note_readout_example_names_the_played_note() {
         off: 9_600,
     };
     render(&mut parts, 4_800, 256, &[note]);
-    let text = loom_modules::display::NUMBER.displays[0]
-        .text
-        .expect("Number forms its own text");
+    let text = display::NUMBER.displays[0].text.expect("Number forms its own text");
     // The text as the app forms it: from the display table alone, with the
     // choice the module played, `shown_as`, as its third value. The knob's
     // choice is 0 (Value) here, so a Number that read it would write a

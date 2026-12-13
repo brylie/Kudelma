@@ -322,6 +322,32 @@ Names (`id`, port and parameter `name`) are stable IDs that patch files store. L
 
 An unconnected input reads its `default`: a fixed value, a transport signal such as `PortDefault::BarPhase`, or `PortDefault::OwnPhase`. The engine fills the first two, so the module reads the same slice with or without a cable. For an own phase the engine feeds zeros, and the module runs its own phase while its phase input reads its default (`io.uses_default` on that input, which is also true for a voice past a narrower cable), with the shared code in `crates/loom-modules/src/own_phase.rs` ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), [oscillators](../design/oscillators.md)). A module reads the transport inside `process` with `ctx.transport()`, and takes the position at a frame with `TransportInfo::position_at(i)`, so the result is the same at any block size ([clock and transport](../design/clock.md)).
 
+### Naming a module, port, or parameter in code
+
+Rust code names a module by its descriptor, never by its ID string, and a port, parameter, data slot, or display through a macro that looks it up when the code is built ([ADR-0080](../adr/0080-code-names-modules-ports-and-parameters-through-their-descriptors.md)):
+
+```rust
+use loom_core::{input, output, param};
+use loom_modules::{filter, osc};
+
+let sine = controller.add_module(&osc::SINE)?;
+let svf = controller.add_module(&filter::SVF)?;
+controller.connect_ports(sine, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))?;
+controller.set(svf, param!(filter::SVF, "cutoff"), 0.25)?;
+```
+
+- A wrong name is a build error, so renaming a port or parameter in its descriptor breaks every use in code. A module keeps an index with `const CUTOFF: usize = param_index!(SVF, "cutoff");`.
+- A key carries its descriptor. `connect_ports`, `set`, and the [module test harness](../design/module-test-harness.md) refuse a key of another module type.
+- Code that visits every port or parameter uses `descriptor.input_keys()`, `param_keys()`, and so on.
+- Strings stay only at the edges, where a name comes from outside the program: the patch loader, the control channel, what a user types, and modules registered while the app runs. Their calls (`add_module_by_kind`, `connect_named`, `set_param_named`, `Registry::get`, the `*_index` lookups) are on Clippy's `disallowed_methods` list in the root `clippy.toml`. Edge code allows them with `#[allow(clippy::disallowed_methods)]` and a comment that names the edge.
+- Where code needs the kind text, as a patch file holds it, it uses `descriptor.kind()`, which gives `"loom.filter.multimode@2"`.
+- A name that many module types share, read by code that works on any module (`voices`, `seed`, the Transport role's `run`, the own-phase ports, the taps face's displays), has one constant in `loom_core::shared_names`. A test in `loom-modules/src/tests/shared_names.rs` checks that every module using one gives it the kind the generic code expects.
+- The structure modules that `loom-core` and `loom-patch` build themselves (the cable fades, the Swap fade, the spread source, a sub-patch's ports) are named by constants in `loom_core::cable_fade`, `loom_patch::modes`, and `loom_patch::subpatch`, since those crates cannot depend on `loom-modules`. `every_structure_name_is_on_its_module` in `loom-modules` checks each one against its descriptor.
+- A file that reads names from data all through (the patch reader in `loom-patch`, the app's panel readers, and the app code that saves names) allows the edge calls for the whole file with `#![allow(clippy::disallowed_methods)]` and a comment that says why. Other edge code allows them per function.
+- Two ast-grep rules, run by `mise run names` and in the quick checks, keep string names from coming back. One refuses a module ID literal such as `"loom.filter.multimode"` in Rust code outside a descriptor's `id:` field and the listed edge files. The other refuses a string literal passed to a name lookup (`param_index`, `output_ref`, and the rest) outside tests.
+- A test that needs an ID no module has (a misspelt one, an old version, kind text to parse) keeps it as a literal on a line marked `// ast-grep-ignore: module-id-literal`, with its reason in a comment above.
+- Descriptors are `static`, never `const`: the controller tells module types apart by address.
+
 ## Where to start
 
 | You want to | Start here |
@@ -339,7 +365,7 @@ An unconnected input reads its `default`: a fixed value, a transport signal such
 | What | Where |
 |---|---|
 | Module behaviour | Unit tests next to each module, using `loom_core::testing::run` (or `run_with_transport`). |
-| Each module against a reference render, at block sizes 1, 77, and 512 | `crates/loom-modules/tests/reference.rs`, with `loom-test`. References are in `tests/reference/`. |
+| Each module against a reference render, at block sizes 1, 77, and 512 | `crates/loom-modules/tests/reference.rs` and one file per module set in `tests/reference/`, with `loom-test`. The renders are the WAV files beside them. |
 | No allocation on the audio path, including telemetry | `crates/loom-modules/tests/no_alloc.rs` (debug builds). |
 | Every port and parameter has a label and a description | Compile time, `assert_documented(ALL)` in `crates/loom-modules/src/lib.rs`. |
 | Module help pages match the descriptors | `committed_pages_are_current` in `crates/loom-cli/src/help_pages.rs`. Regenerate with `mise run help-pages`. |

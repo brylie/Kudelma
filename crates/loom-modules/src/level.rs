@@ -2,11 +2,12 @@
 //!
 //! An amplifier makes a signal quieter or louder and never flips its sign.
 
+use crate::math;
 use crate::math::{DEFAULT_RANGE, LINE_COLUMNS, LINE_ROWS, TWO_LINE_ROWS, line_face};
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_rt::Smoothed;
 
@@ -99,8 +100,8 @@ struct Amp {
 }
 
 impl Amp {
-    const GAIN: usize = AMP.param_index("gain").unwrap();
-    const RESPONSE: usize = AMP.param_index("response").unwrap();
+    const GAIN: usize = param_index!(AMP, "gain");
+    const RESPONSE: usize = param_index!(AMP, "response");
 
     /// The factor for a level: 0 below zero, the chosen curve up to 1, and
     /// the level itself above 1 in both responses, so the exponential curve
@@ -229,7 +230,7 @@ struct ConstantLevel {
 }
 
 impl ConstantLevel {
-    const LEVEL: usize = CONSTANT.param_index("level").unwrap();
+    const LEVEL: usize = param_index!(CONSTANT, "level");
 }
 
 impl Module for ConstantLevel {
@@ -300,7 +301,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
         ParamSpec {
             name: "high",
@@ -312,7 +313,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| {
@@ -379,8 +380,8 @@ struct Clamp {
 }
 
 impl Clamp {
-    const LOW: usize = CLAMP.param_index("low").unwrap();
-    const HIGH: usize = CLAMP.param_index("high").unwrap();
+    const LOW: usize = param_index!(CLAMP, "low");
+    const HIGH: usize = param_index!(CLAMP, "high");
 }
 
 impl Module for Clamp {
@@ -540,8 +541,8 @@ struct Scale {
 }
 
 impl Scale {
-    const FACTOR: usize = SCALE.param_index("factor").unwrap();
-    const OFFSET: usize = SCALE.param_index("offset").unwrap();
+    const FACTOR: usize = param_index!(SCALE, "factor");
+    const OFFSET: usize = param_index!(SCALE, "offset");
 }
 
 impl Module for Scale {
@@ -603,7 +604,7 @@ const fn range_end(name: &'static str, label: &'static str, description: &'stati
         unit: "",
         options: ParamOptions::DEFAULT,
     }
-    .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+    .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
     .smooth(0.005)
 }
 
@@ -716,10 +717,10 @@ struct Remap {
 }
 
 impl Remap {
-    const IN_LOW: usize = REMAP.param_index("in_low").unwrap();
-    const IN_HIGH: usize = REMAP.param_index("in_high").unwrap();
-    const OUT_LOW: usize = REMAP.param_index("out_low").unwrap();
-    const OUT_HIGH: usize = REMAP.param_index("out_high").unwrap();
+    const IN_LOW: usize = param_index!(REMAP, "in_low");
+    const IN_HIGH: usize = param_index!(REMAP, "in_high");
+    const OUT_LOW: usize = param_index!(REMAP, "out_low");
+    const OUT_HIGH: usize = param_index!(REMAP, "out_high");
 
     /// A Remap at its defaults.
     fn new(sample_rate: f32) -> Self {
@@ -876,8 +877,8 @@ struct Slew {
 }
 
 impl Slew {
-    const RISE: usize = SLEW.param_index("rise").unwrap();
-    const FALL: usize = SLEW.param_index("fall").unwrap();
+    const RISE: usize = param_index!(SLEW, "rise");
+    const FALL: usize = param_index!(SLEW, "fall");
 }
 
 impl Module for Slew {
@@ -911,6 +912,20 @@ impl Module for Slew {
         self.slew.reset();
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &AMP,
+    &CONSTANT,
+    &CLAMP,
+    &SCALE,
+    &REMAP,
+    &SLEW,
+];
 
 #[cfg(test)]
 mod tests;

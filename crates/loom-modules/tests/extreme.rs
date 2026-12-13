@@ -7,9 +7,12 @@
 use crate::common;
 
 use common::{choice_options, dsp_modules, failure, in_part, in_parts};
-use loom_core::{ModuleDescriptor, TransportSettings};
-use loom_modules::{ALL, level, math, mix};
-use loom_test::{EXTREME_RENDER, Harness, Signal};
+use loom_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
+use loom_modules::{ALL, distort, fx, level, math, mix, note, phase, time};
+use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
+
+mod lists;
+use lists::{ALL_INPUT_EXCEPTIONS, EXCEPTIONS, FINITE_INPUTS, HOLDS_UNTIL_NEXT_TRIGGER, NOTE_SOURCES_HOLD};
 
 /// Inputs where a huge value rightly leaves a module different from a clean
 /// render, and why: `(module, input, reason)`. The module must still stay finite
@@ -17,78 +20,6 @@ use loom_test::{EXTREME_RENDER, Harness, Signal};
 /// check, so a reason only excuses the input it is about.
 /// Why an oscillator's `pitch` input cannot match a clean render (ADR-0042).
 const OWN_PHASE_PITCH: &str = "A huge pitch runs the own phase at its fastest for a while, so the wave comes back at another point in its cycle, as a Phase module's output does.";
-
-const EXCEPTIONS: &[(&str, &str, &str)] = &[
-    (
-        "loom.fx.dynamics",
-        "in",
-        "A huge input is a real 300 dB peak. Its release takes longer than the settling time.",
-    ),
-    (
-        "loom.fx.dynamics",
-        "sidechain",
-        "A huge key is a real 300 dB peak. Its release takes longer than the settling time.",
-    ),
-    (
-        "loom.mod.envelope",
-        "gate",
-        "A huge gate is a real rising edge, so the envelope really plays.",
-    ),
-    ("loom.fx.delay", "in", DELAY_HOLDS),
-    ("loom.distort.drive", "in", DRIVE_LOW_CUT),
-    ("loom.fx.reverb", "in", REVERB_HOLDS),
-    (
-        "loom.voice.assign",
-        "gate",
-        "A huge gate is a real rising edge, so a note really plays, and its released voice holds the note's values until its next note (polyphony spec, rule 24).",
-    ),
-    ("loom.osc.pulse", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.saw", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.sine", "pitch", OWN_PHASE_PITCH),
-    ("loom.osc.triangle", "pitch", OWN_PHASE_PITCH),
-    (
-        "loom.logic.memory",
-        "a",
-        "A huge input is a real gate, and the module's job is to remember it.",
-    ),
-    (
-        "loom.logic.memory",
-        "b",
-        "A huge input is a real gate, and the module's job is to remember it.",
-    ),
-    (
-        "loom.mod.lfo",
-        "reset",
-        "A huge gate is a real rising edge, so the free wave really restarts from phase 0.",
-    ),
-    (
-        "loom.mod.random",
-        "trigger",
-        "A huge trigger is a real rising edge, so it takes a value from the stream early.",
-    ),
-    ("loom.mod.fractal-noise", "reset", RESTARTS),
-    ("loom.phase.coupled", "reset", RESTARTS),
-    ("loom.phys.brownian", "reset", RESTARTS),
-    ("loom.phys.bounce", "drop", BOUNCE_DROPS),
-    (
-        "loom.mod.sample-hold",
-        "in",
-        "A trigger during the huge value captures it, and holds it until the next trigger.",
-    ),
-    (
-        "loom.mod.sample-hold",
-        "trigger",
-        "A huge trigger is a real rising edge, so it takes a value at another moment.",
-    ),
-    ("loom.clock.quantise", "trigger", QUANTISE_ORDER),
-    ("loom.clock.quantise", "reset", QUANTISE_ORDER),
-    ("loom.filter.comb", "in", COMB_RINGS),
-    (
-        "loom.filter.all-pass",
-        "in",
-        "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
-    ),
-];
 
 /// Why Quantise to Clock cannot match a clean render on its event and reset
 /// inputs, on busy inputs and on port defaults alike.
@@ -103,9 +34,30 @@ const RESTARTS: &str = "A huge reset is a real rising edge, so the system really
 /// negative one, is a real rising edge.
 const BOUNCE_DROPS: &str = "A huge drop, or the return of the playing gate after a huge negative one, is a real rising edge, so the ball really falls again and bounces until it rests.";
 
+/// Why a note source keeps a huge note: a huge gate is a real rising edge, so
+/// a note really plays, with the values its source read at the rise (note
+/// effects, rules for sources, rule 3), and its voice holds them after it ends
+/// until its next note (polyphony spec, rule 24).
+const NOTE_HOLDS: &str = "A huge gate is a real rising edge, so a note really plays, with the values read at its rise, and its released voice holds them until its next note (polyphony spec, rule 24).";
+
+/// Note sources that only have to stay bounded with every input huge at
+/// once, in the shared check's runs on busy inputs: the busy gate falls, the
+/// last release ends the Arpeggiator's note, and the released voice holds the
+/// huge values (polyphony spec, rule 24) until the next note, after the
+/// check's window. [`every_note_source_recovers_after_clean_notes`] sees them
+/// recover.
+const NOTE_SOURCES_BOUNDED_ON_BUSY: &[&str] = &[note::ARPEGGIATOR.id];
+
+/// Why Note Repeat keeps a huge value read at a rise.
+const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise, and at the defaults the copies go on for a second, past the next edge.";
+
 /// Why the Comb Filter keeps a huge peak: in Peaks its loop rings a guarded
 /// peak down at the default 90% feedback (filters.md, rule 19).
 const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loop's soft limit writes it below 8, and at the default 90% feedback and 220 Hz it falls about 0.9 dB per period, so it still rings when the settling time ends. In Notches the line has no feedback, and the run recovers.";
+
+/// Why the Hilbert Pair keeps a huge peak: its lowest all-pass poles lie near
+/// 1, so its band reaches down to `1.04e-4 f_s` (filters.md, rule 42).
+const HILBERT_RINGS: &str = "A huge peak, held at +60 dB as it enters, rings down through the all-pass chains. Their lowest poles, at about 0.9997 so that the 90 degrees reach 5 Hz at 48 kHz, lose about 0.0023 dB a sample, so the peak needs about 1.1 s to fall away, past the settling time. The chains are linear, and the tail falls at that rate to exact zeros.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -115,10 +67,18 @@ const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it
 /// a guarded peak is still sounding when the check ends (reverb.md, rule 16).
 const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a finite level, the soft limit writes it below 2, and the tail rightly rings past the end of the check at the default 2.8 s decay.";
 
+/// The rate in Hz the check runs Coupled Phases at. The check compares a phase
+/// output by its speed, so a restart shows only where a phase wraps, or the
+/// pull moves it, inside the compared span of about 0.24 s. At the default
+/// 1 Hz that happens for some seeds and not others, so whether its RESTARTS
+/// exception is needed would depend on the seed. At 8 Hz every phase wraps
+/// about twice in the span, and a restart shows at every seed.
+const COUPLED_RATE: f32 = 8.0;
+
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.
-fn sets_delay_time(descriptor: &ModuleDescriptor, port: &str) -> bool {
-    port == "time" && matches!(descriptor.id, "loom.fx.delay-line" | "loom.filter.all-pass")
+fn sets_delay_time(port: InputKey) -> bool {
+    port == input!(time::DELAY, "time") || port == input!(time::ALLPASS, "time")
 }
 
 /// The inputs a run uses, as [`AllInputException`] names them.
@@ -139,7 +99,7 @@ struct Run {
     descriptor: &'static ModuleDescriptor,
     running: bool,
     busy: bool,
-    option: Option<(&'static str, f32)>,
+    option: Option<(ParamKey, f32)>,
 }
 
 impl Run {
@@ -166,27 +126,27 @@ impl Run {
         }
     }
 
-    /// The value the choice parameter `name` has in this run. A run that moves
-    /// another parameter has `name` at its default.
-    fn value_of(&self, name: &str) -> f32 {
+    /// The value the choice parameter `key` has in this run. A run that moves
+    /// another parameter has `key` at its default.
+    fn value_of(&self, key: ParamKey) -> f32 {
         match self.option {
-            Some((moved, value)) if moved == name => value,
-            _ => {
-                let index = self.descriptor.param_index(name);
-                let index = index.unwrap_or_else(|| panic!("{} has no parameter `{name}`", self.descriptor.id));
-                self.descriptor.params[index].default
-            }
+            Some((moved, value)) if moved == key => value,
+            _ => key.spec().default,
         }
     }
 
-    /// True when this run only has to stay finite ([`HOLDS_UNTIL_NEXT_TRIGGER`]).
+    /// True when this run only has to stay finite ([`NOTE_SOURCES_HOLD`],
+    /// [`HOLDS_UNTIL_NEXT_TRIGGER`]).
     fn holds(&self) -> bool {
-        !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
+        NOTE_SOURCES_HOLD
+            .iter()
+            .any(|(id, busy)| *id == self.descriptor.id && busy.is_none_or(|busy| busy == self.busy))
+            || !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
     }
 
     /// True when `entry` of [`HOLDS_UNTIL_NEXT_TRIGGER`] names this run's
     /// module and setting.
-    fn held_by(&self, (id, setting): &(&str, Option<(&str, f32)>)) -> bool {
+    fn held_by(&self, (id, setting): &(&str, Option<(ParamKey, f32)>)) -> bool {
         *id == self.descriptor.id && setting.is_none_or(|(name, value)| self.value_of(name) == value)
     }
 
@@ -194,7 +154,7 @@ impl Run {
     fn what(&self) -> String {
         let inputs = if self.busy { "busy inputs" } else { "default inputs" };
         match self.option {
-            Some((name, value)) => format!("{inputs}, {name} = {value}"),
+            Some((key, value)) => format!("{inputs}, {} = {value}", key.name()),
             None => format!("{inputs}, defaults"),
         }
     }
@@ -202,6 +162,7 @@ impl Run {
 
 /// Runs where every input being huge at once rightly leaves a module different
 /// from a clean render.
+#[derive(Clone, Copy)]
 struct AllInputException {
     /// The module's ID.
     module: &'static str,
@@ -209,7 +170,7 @@ struct AllInputException {
     inputs: Inputs,
     /// The setting a run must have to be excused, as `(choice parameter, value)`.
     /// A run that moves another parameter has the default. `None` is any setting.
-    setting: Option<(&'static str, f32)>,
+    setting: Option<(ParamKey, f32)>,
     /// Why the module rightly differs there.
     reason: &'static str,
 }
@@ -231,171 +192,18 @@ impl AllInputException {
 /// and the drive gain lifts the tail into the curve.
 const DRIVE_LOW_CUT: &str = "A 300 dB peak rings down through Low cut, a 12 dB/octave high-pass at the 30 Hz default, whose tail decays as e^(-133 t): about 0.06 is left 0.28 s later, and the drive gain lifts that tail into the curve, too slow for the settling time. A linear filter's tail of that size passes; a curve after it makes the tail audible.";
 
-/// Why Dynamics still turns down after a huge peak, in its modes that do so.
-const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
+/// Why the State Machine differs after a huge event: the move is real.
+const STATE_MACHINE_MOVES: &str = "A huge event is a real rising edge, after the reset on its frame, so the machine really moves to another state and stays there with no later event. A move to Stay, to State 1, or to a state above the four in use leaves it in State 1. Busy inputs recover only because the events and the reset get the same wave.";
 
-/// Where every input being huge at once rightly leaves a module different from a
-/// clean render, and why. The module must still stay finite and return to a
-/// normal size. An entry names the inputs and the setting it is about, so a bug
-/// in another mode, or with other inputs, still fails. Every run it excuses must
-/// fail the full check ([`every_all_input_exception_is_needed`]).
-const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
-    AllInputException {
-        module: "loom.fx.dynamics",
-        inputs: Inputs::Default,
-        setting: None,
-        reason: DYNAMICS_RELEASE,
-    },
-    // Expand, Gate, and Duck recover in time on busy inputs.
-    AllInputException {
-        module: "loom.fx.dynamics",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 0.0)),
-        reason: DYNAMICS_RELEASE,
-    },
-    AllInputException {
-        module: "loom.fx.dynamics",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 1.0)),
-        reason: DYNAMICS_RELEASE,
-    },
-    AllInputException {
-        module: "loom.fx.delay",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: DELAY_HOLDS,
-    },
-    AllInputException {
-        module: "loom.fx.reverb",
-        inputs: Inputs::Busy,
-        setting: None,
-        reason: REVERB_HOLDS,
-    },
-    AllInputException {
-        module: "loom.fx.reverb",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 4.0)),
-        reason: "In Spring, the huge input writes each loop's soft limit, and the loops rightly ring with it for the default 2.8 s decay, past the end of the check. Each side has one output, with no lines whose signs could cancel. At the shortest decay, 0.1 s, the run recovers: `spring_recovers_at_its_shortest_decay`.",
-    },
-    AllInputException {
-        module: "loom.fx.reverb",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 3.0)),
-        reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In Room, Hall, and Plate the lines reach the same value within the settling time, and the late output's signs cancel it.",
-    },
-    AllInputException {
-        module: "loom.mod.envelope",
-        inputs: Inputs::Any,
-        setting: Some(("mode", 0.0)),
-        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
-    },
-    AllInputException {
-        module: "loom.mod.envelope",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 2.0)),
-        reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
-    },
-    AllInputException {
-        module: "loom.distort.drive",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: DRIVE_LOW_CUT,
-    },
-    AllInputException {
-        module: "loom.filter.comb",
-        inputs: Inputs::Default,
-        setting: Some(("form", 0.0)),
-        reason: COMB_RINGS,
-    },
-    AllInputException {
-        module: "loom.filter.low-pass-gate",
-        inputs: Inputs::Any,
-        setting: Some(("mode", 1.0)),
-        reason: "In Filter only the level stays at 1. A huge positive Open opens the filter; when every input flips to a huge negative value, and then back to the default Open 0, the filter closes to 20 Hz, where the 300 dB peak in its state rings down as about e^(-126 t), too slow for the settling time. In Both and Amplifier only the closed amplifier silences that tail.",
-    },
-    AllInputException {
-        module: "loom.filter.eq",
-        inputs: Inputs::Any,
-        setting: Some(("low_slope", 2.0)),
-        reason: "A 300 dB peak rings down through the 24 dB low cut. At the 40 Hz default its slowest pole falls 96 per second, too slow for the settling time.",
-    },
-    AllInputException {
-        module: "loom.logic.memory",
-        inputs: Inputs::Default,
-        setting: Some(("mode", 2.0)),
-        reason: "In Data mode, a huge clock remembers a huge input, and the module's job is to keep it. Busy inputs recover only because A and the clock get the same wave.",
-    },
-    AllInputException {
-        module: "loom.mod.random",
-        inputs: Inputs::Default,
-        setting: None,
-        reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
-    },
-    // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
-    AllInputException {
-        module: "loom.pitch.quantise",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 1.0)),
-        reason: "In On trigger mode, a huge trigger captures the huge input as a note, and holds it until the next trigger (sample and hold).",
-    },
-    // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
-    AllInputException {
-        module: "loom.mod.sample-hold",
-        inputs: Inputs::Busy,
-        setting: Some(("mode", 0.0)),
-        reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
-    },
-    AllInputException {
-        module: "loom.mod.fractal-noise",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: RESTARTS,
-    },
-    AllInputException {
-        module: "loom.phase.coupled",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: RESTARTS,
-    },
-    AllInputException {
-        module: "loom.phys.brownian",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: RESTARTS,
-    },
-    AllInputException {
-        module: "loom.phys.bounce",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: BOUNCE_DROPS,
-    },
-    // Whole: it has no choice parameter, and all four of its runs fail.
-    AllInputException {
-        module: "loom.filter.all-pass",
-        inputs: Inputs::Any,
-        setting: None,
-        reason: "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
-    },
-];
+/// Why Dynamics still turns down after a huge peak, in its modes that do so.
+const FOLLOWER_RELEASE: &str = "A huge input is a real peak, held at +24 dB. The level falls from it at the release, 0.15 s by default, which takes longer than the settling time.";
+const FUNCTION_SLEW: &str = "A huge input is a real target. While nothing runs the output slews toward it at 1 per fall time, 0.2 s by default, so it climbs during the hold and comes back down more slowly than the settling time.";
+const DYNAMICS_RELEASE: &str = "A huge input is a real peak, read at the detector's +24 dB ceiling. Its release from there takes longer than the settling time.";
 
 /// True if [`ALL_INPUT_EXCEPTIONS`] excuses `run`.
 fn all_input_excused(run: &Run) -> bool {
     ALL_INPUT_EXCEPTIONS.iter().any(|entry| entry.excuses(run))
 }
-
-/// Modules that keep the huge value with no later
-/// input to replace it. On port defaults, a trigger rises once, as the hold
-/// starts, and never again, so Sample and Hold rightly holds what it took, and
-/// Voice assigner's released voice holds its note's pitch (polyphony spec, rule
-/// 24). The Pitch quantiser in On trigger mode holds the note it snapped. On
-/// busy inputs the next trigger or note replaces it, so it stays bounded there.
-/// Each entry names the setting it is about, as in [`AllInputException`];
-/// `None` is any setting.
-const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[
-    ("loom.mod.sample-hold", None),
-    ("loom.voice.assign", None),
-    ("loom.pitch.quantise", Some(("mode", 1.0))),
-];
 
 /// A harness for `descriptor`, on a transport that plays if `running`, with the
 /// check's slow signal on every input if `busy`.
@@ -406,11 +214,15 @@ fn harness(descriptor: &'static ModuleDescriptor, running: bool, busy: bool) -> 
             running,
             ..TransportSettings::default()
         });
+    let harness = if descriptor.id == phase::COUPLED.id {
+        harness.param(param!(phase::COUPLED, "rate"), COUPLED_RATE)
+    } else {
+        harness
+    };
     descriptor
-        .inputs
-        .iter()
-        .filter(|port| busy && !sets_delay_time(descriptor, port.name))
-        .fold(harness, |h, port| h.input(port.name, Signal::extreme_busy()))
+        .input_keys()
+        .filter(|port| busy && !sets_delay_time(*port))
+        .fold(harness, |h, port| h.input(port, Signal::extreme_busy()))
 }
 
 /// `harness` with its continuous parameters at their maximum. Whole-number and
@@ -418,27 +230,30 @@ fn harness(descriptor: &'static ModuleDescriptor, running: bool, busy: bool) -> 
 /// input under test, and modes have their own run.
 fn turned_up(descriptor: &'static ModuleDescriptor, harness: Harness) -> Harness {
     descriptor
-        .params
-        .iter()
-        .filter(|spec| !spec.options.integer)
-        .fold(harness, |h, spec| h.param(spec.name, spec.max))
+        .param_keys()
+        .filter(|key| !key.spec().options.integer)
+        .fold(harness, |h, key| h.param(key, key.spec().max))
 }
 
 /// Every input of every DSP module in part `part` ([`in_part`]), on
-/// `running` and `busy`: one with an exception stays bounded, and any other
-/// recovers. Panics with all that fail, not only the first.
+/// `running` and `busy`: one in [`FINITE_INPUTS`] stays finite, one with an
+/// exception stays bounded, and any other recovers. Panics with all that fail, not only the first.
 fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
     for descriptor in in_part(dsp_modules(), part) {
         let harness = harness(descriptor, running, busy);
-        for port in descriptor.inputs {
-            let excused = EXCEPTIONS
-                .iter()
-                .any(|(id, input, _)| *id == descriptor.id && *input == port.name);
+        let finite = |port: InputKey| busy && FINITE_INPUTS.iter().any(|(input, _)| *input == port);
+        if descriptor.input_keys().any(finite) {
+            // The harness has no finite check for one input, so every input
+            // takes it, which those that recover pass too.
+            failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
+        }
+        for port in descriptor.input_keys().filter(|port| !finite(*port)) {
+            let excused = EXCEPTIONS.iter().any(|(input, _)| *input == port);
             failed.extend(if excused {
-                failure(descriptor.id, || harness.check_extreme_stays_bounded_on(port.name))
+                failure(descriptor.id, || harness.check_extreme_stays_bounded_on(port))
             } else {
-                failure(descriptor.id, || harness.check_extreme_recovery_on(port.name))
+                failure(descriptor.id, || harness.check_extreme_recovery_on(port))
             });
         }
     }
@@ -480,7 +295,7 @@ fn check_all_at_once(part: usize, running: bool, busy: bool) {
             let message = failure(descriptor.id, || {
                 if run.holds() {
                     run.harness().check_extreme_finite_all();
-                } else if all_input_excused(&run) {
+                } else if all_input_excused(&run) || run.busy && NOTE_SOURCES_BOUNDED_ON_BUSY.contains(&descriptor.id) {
                     run.harness().check_extreme_stays_bounded_all();
                 } else {
                     run.harness().check_extreme_recovery_all();
@@ -614,11 +429,9 @@ fn every_held_value_exception_is_needed() {
 /// stale and hide a later bug.
 #[test]
 fn every_exception_is_needed() {
-    for (id, input, _) in EXCEPTIONS {
-        let descriptor = ALL
-            .iter()
-            .find(|descriptor| descriptor.id == *id)
-            .unwrap_or_else(|| panic!("{id} is not a module"));
+    for (input, _) in EXCEPTIONS {
+        let (descriptor, input) = (input.descriptor(), *input);
+        let id = descriptor.id;
         let needed = [(false, false), (false, true), (true, false), (true, true)]
             .into_iter()
             .any(|(running, busy)| {
@@ -627,13 +440,17 @@ fn every_exception_is_needed() {
                 })
                 .is_some()
             });
-        assert!(needed, "{id} `{input}` passes the full check, so it needs no exception");
+        assert!(
+            needed,
+            "{id} `{}` passes the full check, so it needs no exception",
+            input.name()
+        );
     }
 }
 
-/// The last output of `harness`, past any start-up.
-fn last(harness: Harness) -> f32 {
-    *harness.render().output("out").last().expect("the render has frames")
+/// The last frame of output `out` of `harness`, past any start-up.
+fn last(harness: Harness, out: loom_core::OutputKey) -> f32 {
+    *harness.render().output(out).last().expect("the render has frames")
 }
 
 /// Multiply holds a product that overflows at the largest finite value,
@@ -643,12 +460,12 @@ fn multiply_holds_a_product_that_overflows() {
     let product = |b: f32| {
         Harness::new(&math::MUL)
             .frames(8)
-            .input("a", Signal::constant(f32::MAX))
-            .input("b", Signal::constant(b))
+            .input(input!(math::MUL, "a"), Signal::constant(f32::MAX))
+            .input(input!(math::MUL, "b"), Signal::constant(b))
     };
-    assert_eq!(last(product(f32::MAX)), f32::MAX);
-    assert_eq!(last(product(-f32::MAX)), -f32::MAX);
-    assert_eq!(last(product(0.0)), 0.0);
+    assert_eq!(last(product(f32::MAX), output!(math::MUL, "out")), f32::MAX);
+    assert_eq!(last(product(-f32::MAX), output!(math::MUL, "out")), -f32::MAX);
+    assert_eq!(last(product(0.0), output!(math::MUL, "out")), 0.0);
 }
 
 /// Scale holds a result that overflows at its widest factor, keeping its
@@ -659,13 +476,13 @@ fn scale_holds_a_result_that_overflows() {
     let huge = |factor: f32, offset: f32| {
         Harness::new(&level::SCALE)
             .frames(8)
-            .param("factor", factor)
-            .param("offset", offset)
-            .input("in", Signal::constant(f32::MAX))
+            .param(param!(level::SCALE, "factor"), factor)
+            .param(param!(level::SCALE, "offset"), offset)
+            .input(input!(level::SCALE, "in"), Signal::constant(f32::MAX))
     };
-    assert_eq!(last(huge(10.0, 0.0)), f32::MAX);
-    assert_eq!(last(huge(-10.0, 0.0)), -f32::MAX);
-    assert_eq!(last(huge(0.0, 0.5)), 0.5);
+    assert_eq!(last(huge(10.0, 0.0), output!(level::SCALE, "out")), f32::MAX);
+    assert_eq!(last(huge(-10.0, 0.0), output!(level::SCALE, "out")), -f32::MAX);
+    assert_eq!(last(huge(0.0, 0.5), output!(level::SCALE, "out")), 0.5);
 }
 
 /// The overflow rule keeps the sign.
@@ -674,24 +491,24 @@ fn a_held_overflow_keeps_its_sign() {
     let huge = Signal::constant;
     let mul = Harness::new(&math::MUL)
         .frames(8)
-        .input("a", huge(f32::MAX))
-        .input("b", huge(-f32::MAX));
-    assert_eq!(last(mul), -f32::MAX);
+        .input(input!(math::MUL, "a"), huge(f32::MAX))
+        .input(input!(math::MUL, "b"), huge(-f32::MAX));
+    assert_eq!(last(mul, output!(math::MUL, "out")), -f32::MAX);
     let add = Harness::new(&math::ADD)
         .frames(8)
-        .input("a", huge(-f32::MAX))
-        .input("b", huge(-f32::MAX));
-    assert_eq!(last(add), -f32::MAX);
+        .input(input!(math::ADD, "a"), huge(-f32::MAX))
+        .input(input!(math::ADD, "b"), huge(-f32::MAX));
+    assert_eq!(last(add, output!(math::ADD, "out")), -f32::MAX);
     let sub = Harness::new(&math::SUB)
         .frames(8)
-        .input("a", huge(f32::MAX))
-        .input("b", huge(-f32::MAX));
-    assert_eq!(last(sub), f32::MAX);
+        .input(input!(math::SUB, "a"), huge(f32::MAX))
+        .input(input!(math::SUB, "b"), huge(-f32::MAX));
+    assert_eq!(last(sub, output!(math::SUB, "out")), f32::MAX);
     let fade = Harness::new(&mix::CROSSFADE)
         .frames(8)
-        .input("a", huge(-f32::MAX))
-        .input("b", huge(-f32::MAX));
-    assert_eq!(last(fade), -f32::MAX);
+        .input(input!(mix::CROSSFADE, "a"), huge(-f32::MAX))
+        .input(input!(mix::CROSSFADE, "b"), huge(-f32::MAX));
+    assert_eq!(last(fade, output!(mix::CROSSFADE, "out")), -f32::MAX);
 }
 
 /// A muted Mixer input with its level turned up gives 0, not NaN: the level
@@ -700,10 +517,10 @@ fn a_held_overflow_keeps_its_sign() {
 fn a_muted_mixer_input_stays_silent_at_a_huge_level() {
     let mixer = Harness::new(&mix::MIXER)
         .frames(8)
-        .param("level1", 2.0)
-        .param("mute1", 1.0)
-        .input("in1", Signal::constant(f32::MAX));
-    assert_eq!(last(mixer), 0.0);
+        .param(param!(mix::MIXER, "level1"), 2.0)
+        .param(param!(mix::MIXER, "mute1"), 1.0)
+        .input(input!(mix::MIXER, "in1"), Signal::constant(f32::MAX));
+    assert_eq!(last(mixer, output!(mix::MIXER, "out")), 0.0);
 }
 
 /// Amplifier holds a huge input at its top gain, above 1, and its gain of 0
@@ -713,11 +530,11 @@ fn the_amplifier_holds_an_overflow() {
     let amp = |gain: f32| {
         Harness::new(&level::AMP)
             .frames(8)
-            .param("gain", gain)
-            .input("in", Signal::constant(f32::MAX))
+            .param(param!(level::AMP, "gain"), gain)
+            .input(input!(level::AMP, "in"), Signal::constant(f32::MAX))
     };
-    assert_eq!(last(amp(2.0)), f32::MAX);
-    assert_eq!(last(amp(0.0)), 0.0);
+    assert_eq!(last(amp(2.0), output!(level::AMP, "out")), f32::MAX);
+    assert_eq!(last(amp(0.0), output!(level::AMP, "out")), 0.0);
 }
 
 /// The rule is about finite inputs only: an infinite input still passes through,
@@ -729,25 +546,46 @@ fn a_non_finite_input_still_passes_through() {
         last(
             Harness::new(&math::MUL)
                 .frames(8)
-                .input("a", infinity())
-                .input("b", Signal::constant(2.0))
+                .input(input!(math::MUL, "a"), infinity())
+                .input(input!(math::MUL, "b"), Signal::constant(2.0)),
+            output!(math::MUL, "out")
         ),
         f32::INFINITY
     );
     assert_eq!(
-        last(Harness::new(&math::ADD).frames(8).input("a", infinity())),
+        last(
+            Harness::new(&math::ADD)
+                .frames(8)
+                .input(input!(math::ADD, "a"), infinity()),
+            output!(math::ADD, "out")
+        ),
         f32::INFINITY
     );
     assert_eq!(
-        last(Harness::new(&math::SUB).frames(8).input("a", infinity())),
+        last(
+            Harness::new(&math::SUB)
+                .frames(8)
+                .input(input!(math::SUB, "a"), infinity()),
+            output!(math::SUB, "out")
+        ),
         f32::INFINITY
     );
     assert_eq!(
-        last(Harness::new(&mix::MIXER).frames(8).input("in1", infinity())),
+        last(
+            Harness::new(&mix::MIXER)
+                .frames(8)
+                .input(input!(mix::MIXER, "in1"), infinity()),
+            output!(mix::MIXER, "out")
+        ),
         f32::INFINITY
     );
     assert_eq!(
-        last(Harness::new(&level::SCALE).frames(8).input("in", infinity())),
+        last(
+            Harness::new(&level::SCALE)
+                .frames(8)
+                .input(input!(level::SCALE, "in"), infinity()),
+            output!(level::SCALE, "out")
+        ),
         f32::INFINITY,
         "Scale at factor 1"
     );
@@ -759,16 +597,13 @@ fn a_non_finite_input_still_passes_through() {
 /// playing transport. If Spring ever held a value for good, this fails.
 #[test]
 fn spring_recovers_at_its_shortest_decay() {
-    let reverb = ALL
-        .iter()
-        .find(|descriptor| descriptor.id == "loom.fx.reverb")
-        .expect("the Reverb is registered");
-    let decay = reverb.params[reverb.param_index("decay").expect("a decay")].min;
+    let reverb = &fx::reverb::REVERB;
+    let decay = reverb.params[param_index!(fx::reverb::REVERB, "decay")].min;
     assert_eq!(decay, 0.1);
     for running in [false, true] {
         harness(reverb, running, false)
-            .param("mode", 4.0)
-            .param("decay", decay)
+            .param(param!(fx::reverb::REVERB, "mode"), 4.0)
+            .param(param!(fx::reverb::REVERB, "decay"), decay)
             .check_extreme_recovery_all();
     }
 }
@@ -779,18 +614,274 @@ fn spring_recovers_at_its_shortest_decay() {
 /// exception: if Drive held a value for good, this fails.
 #[test]
 fn drive_recovers_with_low_cut_at_its_top() {
-    let drive = ALL
-        .iter()
-        .find(|descriptor| descriptor.id == "loom.distort.drive")
-        .expect("Drive is registered");
-    let lowcut = drive.params[drive.param_index("low_cut").expect("a low cut")].max;
+    let drive = &distort::drive::DRIVE;
+    let lowcut = drive.params[param_index!(distort::drive::DRIVE, "low_cut")].max;
     assert_eq!(lowcut, 1_000.0);
     for mode in 0..6 {
         for busy in [false, true] {
             harness(drive, true, busy)
-                .param("mode", mode as f32)
-                .param("low_cut", lowcut)
+                .param(param!(distort::drive::DRIVE, "mode"), mode as f32)
+                .param(param!(distort::drive::DRIVE, "low_cut"), lowcut)
                 .check_extreme_recovery_all();
+        }
+    }
+}
+
+/// Each note source in [`NOTE_SOURCES_HOLD`] still fails the bounded check
+/// with every input huge in every run its entry excuses, so the list cannot
+/// go stale or excuse more than it needs.
+#[test]
+fn every_note_source_hold_is_needed() {
+    let mut unneeded = Vec::new();
+    for (id, busy) in NOTE_SOURCES_HOLD {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let runs = RUNS
+            .into_iter()
+            .filter(|(_, run_busy)| busy.is_none_or(|busy| busy == *run_busy))
+            .flat_map(|(running, run_busy)| Run::each(descriptor, running, run_busy));
+        for run in runs {
+            if failure(id, || run.harness().check_extreme_stays_bounded_all()).is_none() {
+                let running = if run.running { "playing" } else { "stopped" };
+                unneeded.push(format!("{id}, {}, {running}", run.what()));
+            }
+        }
+    }
+    assert!(
+        unneeded.is_empty(),
+        "these runs return to a normal size with every input huge, so their entry is too wide:\n{}",
+        unneeded.join("\n")
+    );
+}
+
+/// Each note source in [`NOTE_SOURCES_BOUNDED_ON_BUSY`] still fails the
+/// recovery check with every input huge in every run on busy inputs, and is
+/// in [`NOTE_SOURCES_HOLD`], so a longer check sees it recover.
+#[test]
+fn every_bounded_note_source_is_needed() {
+    let mut unneeded = Vec::new();
+    for id in NOTE_SOURCES_BOUNDED_ON_BUSY {
+        assert!(
+            NOTE_SOURCES_HOLD.iter().any(|(held, _)| held == id),
+            "{id} is not in NOTE_SOURCES_HOLD, so no check sees it recover"
+        );
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        for running in [false, true] {
+            for run in Run::each(descriptor, running, true) {
+                if failure(id, || run.harness().check_extreme_recovery_all()).is_none() {
+                    unneeded.push(format!("{id}, {}, running {running}", run.what()));
+                }
+            }
+        }
+    }
+    assert!(
+        unneeded.is_empty(),
+        "these runs recover with every input huge, so they need no entry:\n{}",
+        unneeded.join("\n")
+    );
+}
+
+/// Each input in [`FINITE_INPUTS`] still fails the bounded check in every
+/// run on busy inputs, the runs it excuses, so the list cannot go stale; and
+/// its module is in [`NOTE_SOURCES_HOLD`], so
+/// [`every_note_source_recovers_after_clean_notes`] checks that it recovers.
+#[test]
+fn every_finite_input_is_needed() {
+    let mut unneeded = Vec::new();
+    for (input, _) in FINITE_INPUTS {
+        let (descriptor, input) = (input.descriptor(), *input);
+        let id = &descriptor.id;
+        assert!(
+            NOTE_SOURCES_HOLD.iter().any(|(held, _)| held == id),
+            "{id} is in FINITE_INPUTS but not NOTE_SOURCES_HOLD, so no check sees it recover"
+        );
+        for running in [false, true] {
+            if failure(id, || {
+                harness(descriptor, running, true).check_extreme_stays_bounded_on(input)
+            })
+            .is_none()
+            {
+                unneeded.push(format!("{id} `{}`, running {running}", input.name()));
+            }
+        }
+    }
+    assert!(
+        unneeded.is_empty(),
+        "these inputs return to a normal size on busy inputs, so they need no entry:\n{}",
+        unneeded.join("\n")
+    );
+}
+
+/// How many periods of the busy signal [`note_source_recovers`] renders.
+/// The busy gate rises once a period, so the source plays a clean note in
+/// each after the huge one.
+const NOTE_PERIODS: usize = 6;
+
+/// The busy signal's period: one rise of its gate, in frames.
+const BUSY_PERIOD: usize = EXTREME_RENDER / 2;
+
+/// The busy signal, as `Signal::extreme_busy` makes it, on frame `frame`,
+/// for the inputs that also take a huge value. The others, and every input of
+/// the clean render, take `Signal::extreme_busy` itself, so if this copy
+/// drifted from it, no render would match the clean one.
+fn busy(frame: usize) -> f32 {
+    0.75 * (frame as f64 * std::f64::consts::TAU * 2.0 / 48_000.0).sin() as f32
+}
+
+/// `run` on busy inputs, at one voice, rendered for [`NOTE_PERIODS`] with
+/// `value` then `flipped` on the inputs `huge` over the shared check's window.
+fn note_source_render(run: &Run, huge: &[InputKey], (value, flipped): (f32, f32)) -> loom_test::Render {
+    let huge_window = move |frame: usize| match frame {
+        f if (EXTREME_START..EXTREME_FLIP).contains(&f) => Some(value),
+        f if (EXTREME_FLIP..EXTREME_START + EXTREME_FRAMES).contains(&f) => Some(flipped),
+        _ => None,
+    };
+    let voices = run
+        .descriptor
+        .param_keys()
+        .find(|key| key.name() == "voices")
+        .expect("a note source has a voice count");
+    let harness = run
+        .descriptor
+        .input_keys()
+        .fold(Harness::new(run.descriptor), |h, port| {
+            let signal = if huge.contains(&port) {
+                Signal::from_fn(move |f| huge_window(f).unwrap_or(busy(f)))
+            } else {
+                Signal::extreme_busy()
+            };
+            h.input(port, signal)
+        })
+        .frames(NOTE_PERIODS * BUSY_PERIOD)
+        .transport(TransportSettings {
+            running: run.running,
+            ..TransportSettings::default()
+        })
+        .param(voices, 1.0);
+    match run.option {
+        // A run of the voice count is the same run at one voice.
+        Some((key, _)) if key == voices => harness,
+        None => harness,
+        Some((key, value)) => harness.param(key, value),
+    }
+    .render()
+}
+
+/// Panics unless `run` of a note source, at one voice with huge values on
+/// the inputs `huge`, plays its last period of busy notes as a clean render
+/// does: the huge note is gone once clean notes have taken its voice.
+fn note_source_recovers(run: &Run, huge: &[InputKey]) {
+    let names: Vec<&str> = huge.iter().map(|key| key.name()).collect();
+    let clean = note_source_render(run, &[], (0.0, 0.0));
+    let from = (NOTE_PERIODS - 1) * BUSY_PERIOD;
+    let mut touched = false;
+    for pair in [(f32::MAX, f32::MAX), (-f32::MAX, -f32::MAX), (f32::MAX, -f32::MAX)] {
+        let render = note_source_render(run, huge, pair);
+        for output in run.descriptor.output_keys() {
+            let (a, b) = (render.voice_output(output, 0, 0), clean.voice_output(output, 0, 0));
+            let peak = b.iter().fold(1.0f32, |peak, v| peak.max(v.abs()));
+            touched |= (0..from).any(|f| (a[f] - b[f]).abs() > peak * 1e-3);
+            if let Some(frame) = (from..a.len()).find(|&f| (a[f] - b[f]).abs() > peak * 1e-3) {
+                panic!(
+                    "{}, {}: after {:e} then {:e} on {names:?}, output `{}` is {} at frame {frame}, but {} on a clean render",
+                    run.descriptor.id,
+                    run.what(),
+                    pair.0,
+                    pair.1,
+                    output.name(),
+                    a[frame],
+                    b[frame]
+                );
+            }
+        }
+    }
+    // The huge values changed the notes, so the match at the end is a recovery.
+    assert!(
+        touched,
+        "{}, {}: huge values on {names:?} change nothing",
+        run.descriptor.id,
+        run.what()
+    );
+}
+
+/// Each note source the shared check lets off with finite outputs
+/// ([`NOTE_SOURCES_HOLD`], [`FINITE_INPUTS`]) still recovers: at one voice
+/// on busy inputs, once clean notes have followed the huge one, in every run
+/// of its choices, with every input huge at once and with each listed input
+/// alone. So the lists cannot hide a module that sticks.
+#[test]
+fn every_note_source_recovers_after_clean_notes() {
+    for (id, _) in NOTE_SOURCES_HOLD {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let every: Vec<InputKey> = descriptor.input_keys().collect();
+        for running in [false, true] {
+            for run in Run::each(descriptor, running, true) {
+                note_source_recovers(&run, &every);
+                for (input, _) in FINITE_INPUTS.iter().filter(|(input, _)| input.is_of(descriptor)) {
+                    note_source_recovers(&run, &[*input]);
+                }
+            }
+        }
+    }
+}
+
+/// A huge note on an output voice past the first is gone once a clean note
+/// takes that voice again. With two output voices, each note takes the voice
+/// free the longest (polyphony spec, rule 19): the clean note at frame 0
+/// takes voice 0, the huge one at 200 voice 1, the clean one at 400 voice 0,
+/// and the clean one at 600 voice 1 again. A voice not taken again may keep
+/// its values (rule 24), so only the reused voice is checked.
+#[test]
+fn a_note_source_reusing_a_voice_drops_its_huge_note() {
+    let clean = 0.1;
+    use loom_core::{input, output, param};
+    use loom_modules::note::{HOLD, STRUM};
+    let sources = [
+        (
+            &STRUM,
+            param!(STRUM, "voices"),
+            input!(STRUM, "pitch"),
+            input!(STRUM, "gate"),
+            output!(STRUM, "pitch"),
+            output!(STRUM, "gate"),
+        ),
+        (
+            &HOLD,
+            param!(HOLD, "voices"),
+            input!(HOLD, "pitch"),
+            input!(HOLD, "gate"),
+            output!(HOLD, "pitch"),
+            output!(HOLD, "gate"),
+        ),
+    ];
+    for (descriptor, voices, pitch_in, gate_in, pitch_out, gate_out) in sources {
+        let id = descriptor.id;
+        for huge in [f32::MAX, -f32::MAX] {
+            let render = Harness::new(descriptor)
+                .frames(800)
+                .param(voices, 2.0)
+                .input(
+                    pitch_in,
+                    Signal::from_fn(move |f| if (200..300).contains(&f) { huge } else { clean }),
+                )
+                .input(gate_in, Signal::from_fn(|f| if f % 200 < 100 { 1.0 } else { 0.0 }))
+                .render();
+            let pitch = render.voice_output(pitch_out, 1, 0);
+            assert_eq!(pitch[250], huge, "{id}: the huge note is on voice 1");
+            assert_eq!(pitch[650], clean, "{id}: voice 1, taken again, plays the clean note");
+            assert_eq!(
+                render.voice_output(gate_out, 1, 0)[650],
+                1.0,
+                "{id}: voice 1 plays at 650"
+            );
         }
     }
 }

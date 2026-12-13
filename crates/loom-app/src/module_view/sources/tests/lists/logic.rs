@@ -1,0 +1,16 @@
+//! The logic set's entries in the lists of `sources/tests.rs`.
+
+use loom_core::{OutputKey, output};
+use loom_modules::logic;
+
+/// The logic set's part of [`super::QUIET`].
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
+    (output!(logic::STEP_SELECT, "gate5"), "the cycle has four steps"),
+    (output!(logic::STEP_SELECT, "gate6"), "the cycle has four steps"),
+    (output!(logic::STEP_SELECT, "gate7"), "the cycle has four steps"),
+    (output!(logic::STEP_SELECT, "gate8"), "the cycle has four steps"),
+    (output!(logic::STATE_MACHINE, "gate5"), "the machine has four states"),
+    (output!(logic::STATE_MACHINE, "gate6"), "the machine has four states"),
+    (output!(logic::STATE_MACHINE, "gate7"), "the machine has four states"),
+    (output!(logic::STATE_MACHINE, "gate8"), "the machine has four states"),
+];

@@ -9,6 +9,9 @@
 //! reset at frame 1050, then edges at 1100 and 1200. The checks read each
 //! module halfway between edges.
 
+use crate::common;
+use loom_core::{InputKey, input, output, param};
+use loom_modules::{gate, logic, pitch, route};
 use loom_test::{Harness, Render, Signal};
 
 /// Frames rendered.
@@ -29,12 +32,13 @@ fn reset() -> Signal {
     Signal::from_fn(|frame| f32::from(u8::from(frame == 1050)))
 }
 
-/// `harness` with the shared clock on `clock_input` and the shared reset.
-fn clocked(harness: Harness, clock_input: &str) -> Render {
+/// `harness` with the shared clock on `clock_input` and the shared reset
+/// on `reset_input`.
+fn clocked(harness: Harness, clock_input: InputKey, reset_input: InputKey) -> Render {
     harness
         .frames(FRAMES)
         .input(clock_input, clock())
-        .input("reset", reset())
+        .input(reset_input, reset())
         .render()
 }
 
@@ -42,8 +46,12 @@ fn clocked(harness: Harness, clock_input: &str) -> Render {
 /// to step 2 (phase 1 / Steps).
 #[test]
 fn counter_plays_its_first_step_on_the_first_clock() {
-    let render = clocked(Harness::new(&loom_modules::logic::COUNTER).param("steps", 4.0), "clock");
-    let phase = render.output("phase");
+    let render = clocked(
+        Harness::new(&logic::COUNTER).param(param!(logic::COUNTER, "steps"), 4.0),
+        input!(logic::COUNTER, "clock"),
+        input!(logic::COUNTER, "reset"),
+    );
+    let phase = render.output(output!(logic::COUNTER, "phase"));
     for (first, second) in FIRST.into_iter().zip(SECOND) {
         assert_eq!(phase[first], 0.0, "first clock, frame {first}");
         assert_eq!(phase[second], 0.25, "second clock, frame {second}");
@@ -53,15 +61,22 @@ fn counter_plays_its_first_step_on_the_first_clock() {
 /// Selector in Step mode: the first step plays input 1.
 #[test]
 fn selector_plays_its_first_input_on_the_first_clock() {
-    let harness = Harness::new(&loom_modules::route::SELECTOR)
-        .param("mode", 0.0)
-        .param("count", 8.0)
-        .param("fade", 0.0);
-    let harness = (1..=8).fold(harness, |h, n| {
-        h.input(&format!("in{n}"), Signal::constant(n as f32 / 8.0))
-    });
-    let render = clocked(harness, "clock");
-    let out = render.output("out");
+    let harness = Harness::new(&route::SELECTOR)
+        .param(param!(route::SELECTOR, "mode"), 0.0)
+        .param(param!(route::SELECTOR, "count"), 8.0)
+        .param(param!(route::SELECTOR, "fade"), 0.0);
+    let harness = common::selector_members()
+        .into_iter()
+        .zip(1..=8)
+        .fold(harness, |h, (member, n)| {
+            h.input(member, Signal::constant(n as f32 / 8.0))
+        });
+    let render = clocked(
+        harness,
+        input!(route::SELECTOR, "clock"),
+        input!(route::SELECTOR, "reset"),
+    );
+    let out = render.output(output!(route::SELECTOR, "out"));
     for (first, second) in FIRST.into_iter().zip(SECOND) {
         assert_eq!(out[first], 1.0 / 8.0, "first clock, frame {first}");
         assert_eq!(out[second], 2.0 / 8.0, "second clock, frame {second}");
@@ -74,13 +89,14 @@ fn selector_plays_its_first_input_on_the_first_clock() {
 #[test]
 fn euclidean_rhythm_plays_its_first_step_on_the_first_clock() {
     let render = clocked(
-        Harness::new(&loom_modules::gate::EUCLID)
-            .param("source", 1.0)
-            .param("steps", 4.0)
-            .param("hits", 1.0),
-        "clock",
+        Harness::new(&gate::EUCLID)
+            .param(param!(gate::EUCLID, "source"), 1.0)
+            .param(param!(gate::EUCLID, "steps"), 4.0)
+            .param(param!(gate::EUCLID, "hits"), 1.0),
+        input!(gate::EUCLID, "clock"),
+        input!(gate::EUCLID, "reset"),
     );
-    let gate = render.output("gate");
+    let gate = render.output(output!(gate::EUCLID, "gate"));
     for (first, second) in FIRST.into_iter().zip(SECOND) {
         assert_eq!(gate[first], 1.0, "first clock, frame {first}");
         assert_eq!(gate[second], 0.0, "second clock, frame {second}");
@@ -93,12 +109,19 @@ fn euclidean_rhythm_plays_its_first_step_on_the_first_clock() {
 /// parameters.
 #[test]
 fn scale_and_tuning_plays_its_first_scale_on_the_first_clock() {
-    let harness = (1..=4).fold(
-        Harness::new(&loom_modules::pitch::SCALE).param("scales", 4.0),
-        |h, n| h.param(&format!("root{n}"), (n - 1) as f32),
+    use loom_modules::pitch::SCALE;
+    let roots = [
+        param!(SCALE, "root1"),
+        param!(SCALE, "root2"),
+        param!(SCALE, "root3"),
+        param!(SCALE, "root4"),
+    ];
+    let harness = roots.into_iter().zip(0..4).fold(
+        Harness::new(&SCALE).param(param!(SCALE, "scales"), 4.0),
+        |h, (root, n)| h.param(root, n as f32),
     );
-    let render = clocked(harness, "clock");
-    let root = render.output("root");
+    let render = clocked(harness, input!(pitch::SCALE, "clock"), input!(pitch::SCALE, "reset"));
+    let root = render.output(output!(SCALE, "root"));
     let semitone = 0.1 / 12.0;
     for (first, second) in FIRST.into_iter().zip(SECOND) {
         assert!(root[first].abs() < 1e-6, "first clock, frame {first}: {}", root[first]);
@@ -115,10 +138,11 @@ fn scale_and_tuning_plays_its_first_scale_on_the_first_clock() {
 #[test]
 fn clock_divide_fires_on_the_first_clock() {
     let render = clocked(
-        Harness::new(&loom_modules::logic::DIVIDE).param("division", 2.0),
-        "clock",
+        Harness::new(&logic::DIVIDE).param(param!(logic::DIVIDE, "division"), 2.0),
+        input!(logic::DIVIDE, "clock"),
+        input!(logic::DIVIDE, "reset"),
     );
-    let out = render.output("trigger");
+    let out = render.output(output!(logic::DIVIDE, "trigger"));
     for (first, second) in [(500, 600), (1100, 1200)] {
         assert_eq!(out[first], 1.0, "first clock, frame {first}");
         assert_eq!(out[second], 0.0, "second clock, frame {second}");

@@ -35,5 +35,6 @@ ID `loom.role.effect` · Version 1
 - [EQ](loom.filter.eq.md)
 - [Reverb](loom.fx.reverb.md)
 - [Ring Modulator](loom.fx.ring.md)
+- [Subharmonic](loom.fx.subharmonic.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

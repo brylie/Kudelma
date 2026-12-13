@@ -9,7 +9,8 @@
 use crate::common;
 
 use common::SAMPLE_RATE;
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, create_engine, input};
+use loom_modules::{env, filter, io, level, osc, structure, test_modules};
 use loom_patch::{FlatIds, Hierarchy, Layout, Patch};
 use std::sync::Arc;
 
@@ -158,7 +159,7 @@ fn render_plain(block: usize) -> Vec<f32> {
 #[test]
 fn a_swap_starts_on_the_leaving_part_and_ends_on_the_new_one() {
     let plain = render_plain(512);
-    let (swapped, finished) = render_swap(512, "loom.filter.ladder@1", true);
+    let (swapped, finished) = render_swap(512, &filter::LADDER.kind(), true);
     assert_eq!(
         swapped[..=SWAP_AT],
         plain[..=SWAP_AT],
@@ -178,8 +179,8 @@ fn a_swap_starts_on_the_leaving_part_and_ends_on_the_new_one() {
 /// outputs the new part exactly (point 3).
 #[test]
 fn finishing_the_fade_is_bit_identical_to_leaving_it() {
-    let (with_finish, finished) = render_swap(77, "loom.filter.ladder@1", true);
-    let (without, _) = render_swap(77, "loom.filter.ladder@1", false);
+    let (with_finish, finished) = render_swap(77, &filter::LADDER.kind(), true);
+    let (without, _) = render_swap(77, &filter::LADDER.kind(), false);
     assert!(finished.is_some());
     assert_eq!(with_finish, without);
 }
@@ -188,9 +189,9 @@ fn finishing_the_fade_is_bit_identical_to_leaving_it() {
 /// are bit-identical (AGENTS.md, rule 2).
 #[test]
 fn a_swap_renders_the_same_at_every_block_size() {
-    let (at_1, _) = render_swap(1, "loom.filter.ladder@1", false);
-    let (at_77, _) = render_swap(77, "loom.filter.ladder@1", false);
-    let (at_512, _) = render_swap(512, "loom.filter.ladder@1", false);
+    let (at_1, _) = render_swap(1, &filter::LADDER.kind(), false);
+    let (at_77, _) = render_swap(77, &filter::LADDER.kind(), false);
+    let (at_512, _) = render_swap(512, &filter::LADDER.kind(), false);
     assert_eq!(at_1, at_77);
     assert_eq!(at_1, at_512);
 }
@@ -203,7 +204,7 @@ fn a_swap_renders_the_same_at_every_block_size() {
 #[test]
 fn the_fade_mixes_the_two_parts_equal_power() {
     let plain = render_plain(1);
-    let (swapped, _) = render_swap(1, "loom.filter.ladder@1", false);
+    let (swapped, _) = render_swap(1, &filter::LADDER.kind(), false);
     // out = a·cos θ + b·sin θ, with a known from the plain render.
     let i = SWAP_AT + FADE / 2;
     let theta = std::f32::consts::FRAC_PI_4;
@@ -259,7 +260,12 @@ fn a_modulation_source_slot_swaps_through_the_fade() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "test.modulator@1")
+                .swap_to_module(
+                    &mut parts.controller,
+                    &layout,
+                    ModuleId(9),
+                    &test_modules::MODULATOR.kind(),
+                )
                 .expect("the test modulator fills Modulator");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -295,7 +301,7 @@ fn a_modulation_source_slot_swaps_through_the_fade() {
     let graph = parts.controller.graph();
     let part = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "test.modulator")
+        .find(|(_, n)| n.descriptor.id == test_modules::MODULATOR.id)
         .map(|(id, _)| id)
         .expect("the test modulator");
     assert!(graph.assignments().all(|(_, a)| a.source.module == part));
@@ -341,7 +347,7 @@ fn a_swap_and_its_finish_fade_no_cable() {
             |parts| {
                 let mut hierarchy = hierarchy.borrow_mut();
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.ladder@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::LADDER.kind())
                     .expect("the ladder fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 start = Some(parts.controller.commit().expect("commits").cable_fades);
@@ -386,7 +392,7 @@ fn a_swap_during_a_fade_fades_the_step_it_leaves() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.ladder@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::LADDER.kind())
                 .expect("the ladder fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -398,7 +404,7 @@ fn a_swap_during_a_fade_fades_the_step_it_leaves() {
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 let finish = parts.controller.commit().expect("commits").cable_fades;
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.one-pole@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::ONEPOLE.kind())
                     .expect("the one-pole fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 let swap = parts.controller.commit().expect("commits").cable_fades;
@@ -457,7 +463,7 @@ fn a_swap_with_a_modulated_role_parameter_has_no_step() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.ladder@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::LADDER.kind())
                 .expect("the ladder fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -488,7 +494,7 @@ fn a_second_swap_in_one_edit_fades_once() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.ladder@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::LADDER.kind())
                 .expect("the ladder fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -497,7 +503,7 @@ fn a_second_swap_in_one_edit_fades_once() {
             if position == second_at {
                 let mut hierarchy = hierarchy.borrow_mut();
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.one-pole@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::ONEPOLE.kind())
                     .expect("the one-pole fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 fades = Some(parts.controller.commit().expect("commits").cable_fades);
@@ -533,7 +539,7 @@ fn a_swap_during_a_fade_with_a_block_between_its_commits_has_no_step() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.ladder@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::LADDER.kind())
                 .expect("the ladder fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -548,7 +554,7 @@ fn a_swap_during_a_fade_with_a_block_between_its_commits_has_no_step() {
             }
             if position == second_at + 64 {
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.one-pole@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::ONEPOLE.kind())
                     .expect("the one-pole fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 assert_eq!(parts.controller.commit().expect("commits").cable_fades, 0);
@@ -580,14 +586,17 @@ fn pulling_a_slot_s_output_during_its_fade_fades() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.ladder@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::LADDER.kind())
                 .expect("the ladder fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
         },
         |position, parts| {
             if position == pulled_at {
-                let input = parts.controller.input_ref(ModuleId(3), "in").unwrap();
+                let input = parts
+                    .controller
+                    .input(ModuleId(3), input!(io::AUDIO_OUT, "in"))
+                    .unwrap();
                 parts.controller.disconnect(input).unwrap();
                 fades = Some(parts.controller.commit().expect("commits").cable_fades);
             }
@@ -777,7 +786,7 @@ fn render_thru(block: usize, remove_at: Option<usize>) -> Vec<f32> {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.multimode@2")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::SVF.kind())
                 .expect("the SVF fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -892,7 +901,7 @@ fn render_stacked_swap(block: usize) -> Vec<f32> {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.ladder@1")
+                .swap_to_module(&mut parts.controller, &layout, slot, &filter::LADDER.kind())
                 .expect("the ladder fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -1009,7 +1018,7 @@ fn render_stacked_edit(text: &str, block: usize, edit: SlotEdit) -> Vec<f32> {
     );
     assert!(finished, "the fade finished");
     let kinds: Vec<&str> = parts.controller.graph().nodes().map(|(_, n)| n.descriptor.id).collect();
-    assert!(!kinds.contains(&"loom.struct.fade"), "no fade is left: {kinds:?}");
+    assert!(!kinds.contains(&structure::FADE.id), "no fade is left: {kinds:?}");
     left
 }
 
@@ -1078,7 +1087,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_crossfades_every_copy() {
     let swap_in: SlotEdit = |hierarchy, controller, slot| {
         let layout = |_: u32| Layout::default();
         hierarchy
-            .swap_to_module(controller, &layout, slot, "loom.filter.multimode@2")
+            .swap_to_module(controller, &layout, slot, &filter::SVF.kind())
             .expect("the SVF fills Filter");
     };
     let renders: Vec<Vec<f32>> = [1, 77, 512]
@@ -1136,7 +1145,7 @@ fn a_part_into_an_empty_pulled_cable_slot_ramps_over_5_ms() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.mod.envelope@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &env::ENVELOPE.kind())
                 .expect("the envelope fills Envelope");
             assert_eq!(hierarchy.fading_slots(), [], "a pulled-cable slot does not fade");
             hierarchy.sync(&mut parts.controller).expect("syncs");
@@ -1253,14 +1262,14 @@ fn remove_part_before_a_stack_fades_every_copy() {
                     .map(|(id, _)| id)
                     .collect()
             };
-            let fades = of_kind("loom.struct.fade");
+            let fades = of_kind(structure::FADE.id);
             assert_eq!(fades.len(), 1, "one fade for the slot's out");
-            let amps = of_kind("loom.level.amplifier");
+            let amps = of_kind(level::AMP.id);
             assert_eq!(amps.len(), 4, "one Amp per copy");
             for amp in amps {
                 let input = graph
                     .node(amp)
-                    .and_then(|n| n.descriptor.input_index("in"))
+                    .map(|_| input!(level::AMP, "in").index())
                     .expect("an in");
                 let from = graph
                     .cables()
@@ -1401,11 +1410,11 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
         })
     };
     assert!(
-        feeds_pm(&parts, "loom.osc.saw"),
+        feeds_pm(&parts, osc::SAW.id),
         "the Saw's phase_mod is fed before the swap"
     );
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.osc.sine@1")
+        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::SINE.kind())
         .expect("the Sine fills Sound source");
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
@@ -1416,8 +1425,8 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
     assert!(
-        feeds_pm(&parts, "loom.osc.sine"),
+        feeds_pm(&parts, osc::SINE.id),
         "the Sine's phase_mod is fed after the swap"
     );
-    assert!(!feeds_pm(&parts, "loom.osc.saw"), "the Saw is gone");
+    assert!(!feeds_pm(&parts, osc::SAW.id), "the Saw is gone");
 }

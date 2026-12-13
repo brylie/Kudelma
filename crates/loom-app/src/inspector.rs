@@ -3,12 +3,16 @@
 //! 4d), and [`crate::App::ui_snapshot`] reads the same model, so a test of
 //! the snapshot checks what the user sees.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::modulation::{self, PolarityChoice};
 use crate::{App, param};
 use loom_core::{
     AssignmentId, MidiEncoding, MidiMappingOptions, MidiMode, ModuleDescriptor, ModuleId, OutputRef, ParamSpec,
     SlotData,
 };
+use loom_modules::sample;
 use loom_patch::{ItemKind, ItemRef};
 use loom_ui_core::UiId;
 use serde::Serialize;
@@ -757,7 +761,7 @@ impl App {
     fn midi_clock_owns(&self, node: &loom_core::Node, spec: &ParamSpec) -> bool {
         node.descriptor.role.is_transport()
             && self.session.controller.follows_midi_clock()
-            && matches!(spec.name, "tempo" | "run" | "reset")
+            && crate::MIDI_CLOCK_OWNS.iter().any(|key| key.name() == spec.name)
     }
 
     /// The parent of a slot's parameter rows, keyed by its current part so
@@ -967,12 +971,14 @@ impl App {
         let stored = *node.params.get(index)?;
         let clock = self.midi_clock_owns(node, spec);
         let value = match spec.name {
-            "tempo" if clock => self
+            name if clock && name == crate::TRANSPORT_TEMPO.name() => self
                 .session
                 .controller
                 .rendered_tempo()
                 .map_or(stored, |tempo| (tempo * 10.0).round() as f32 / 10.0),
-            "run" if clock => f32::from(crate::transport_running(&self.session.controller).unwrap_or(false)),
+            name if clock && name == crate::TRANSPORT_RUN.name() => {
+                f32::from(crate::transport_running(&self.session.controller).unwrap_or(false))
+            }
             _ => spec.effective_choice(stored),
         };
         let range = (show_range && !spec.options.ranges.is_empty()).then(|| range_row(node, index));
@@ -1864,7 +1870,7 @@ fn row_plays(loading: bool, data: &SlotData, limits: &loom_core::BufferSpec, rat
 /// a row that is loading names the new file, and a silent one plays nothing.
 fn with_left_channel(text: String, descriptor: &ModuleDescriptor, data: &SlotData, plays: bool) -> String {
     let stereo = matches!(data, SlotData::Buffer(buffer) if buffer.channels() > 1);
-    if descriptor.id == loom_modules::sample::READER.id && stereo && plays {
+    if descriptor.id == sample::READER.id && stereo && plays {
         format!("{text}, left channel plays")
     } else {
         text

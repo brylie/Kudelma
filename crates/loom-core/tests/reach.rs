@@ -166,10 +166,12 @@ fn run(parts: &mut EngineParts, buffers: usize) -> Vec<f32> {
 
 /// A placeholder passes no signal, even with named ports and a live input.
 #[test]
+// edge: cables to and from a module the registry does not know (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn unknown_module_outputs_silence_at_each_block_size() {
     for frames in [1, 77, 512] {
         let mut parts = engine();
-        let source = parts.controller.add_module("test.counter").unwrap();
+        let source = parts.controller.add_module(&COUNTER).unwrap();
         let unknown = ModuleId(100);
         parts
             .controller
@@ -186,7 +188,7 @@ fn unknown_module_outputs_silence_at_each_block_size() {
                 },
             )
             .unwrap();
-        let output = parts.controller.add_module("test.out").unwrap();
+        let output = parts.controller.add_module(&OUT).unwrap();
         parts
             .controller
             .connect_named(source, "out", unknown, "signal")
@@ -215,10 +217,10 @@ fn counted(first: u32) -> Vec<f32> {
 fn an_unreachable_chain_is_not_processed() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let heard = c.add_module("test.counter").unwrap();
-    let counter = c.add_module("test.counter").unwrap();
-    let pass = c.add_module("test.pass").unwrap();
-    let speaker = c.add_module("test.out").unwrap();
+    let heard = c.add_module(&COUNTER).unwrap();
+    let counter = c.add_module(&COUNTER).unwrap();
+    let pass = c.add_module(&PASS).unwrap();
+    let speaker = c.add_module(&OUT).unwrap();
     c.connect(out(heard), input(speaker, 0)).unwrap();
     c.connect(out(counter), input(pass, 0)).unwrap();
     let report = c.commit().unwrap();
@@ -244,8 +246,8 @@ fn an_unreachable_chain_is_not_processed() {
 fn reconnecting_resumes_the_state() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let counter = c.add_module("test.counter").unwrap();
-    let speaker = c.add_module("test.out").unwrap();
+    let counter = c.add_module(&COUNTER).unwrap();
+    let speaker = c.add_module(&OUT).unwrap();
     c.connect(out(counter), input(speaker, 0)).unwrap();
     c.commit().unwrap();
     // Ten buffers play past the 10 ms fade-in of the output stage.
@@ -272,9 +274,9 @@ fn reconnecting_resumes_the_state() {
 fn skipped_unit_delay_keeps_its_held_sample() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let counter = c.add_module("test.counter").unwrap();
-    let delay = c.add_module("test.delay1").unwrap();
-    let speaker = c.add_module("test.out").unwrap();
+    let counter = c.add_module(&COUNTER).unwrap();
+    let delay = c.add_module(&DELAY).unwrap();
+    let speaker = c.add_module(&OUT).unwrap();
     c.connect(out(counter), input(delay, 0)).unwrap();
     c.connect(out(delay), input(speaker, 0)).unwrap();
     c.commit().unwrap();

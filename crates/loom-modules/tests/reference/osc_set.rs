@@ -1,0 +1,162 @@
+//! Reference renders of the osc set's modules.
+
+use super::*;
+use loom_core::{input, param};
+
+#[test]
+fn sine() {
+    Harness::new(&osc::SINE)
+        .seconds(0.05)
+        .input(input!(osc::SINE, "phase"), Signal::phase(440.0))
+        .check(reference!("sine"));
+}
+
+#[test]
+fn saw() {
+    Harness::new(&osc::SAW)
+        .seconds(0.05)
+        .input(input!(osc::SAW, "phase"), Signal::phase(220.0))
+        .check(reference!("saw"));
+}
+
+/// Reference render for `loom.osc.pulse`.
+#[test]
+fn pulse() {
+    Harness::new(&osc::PULSE)
+        .seconds(0.05)
+        .input(input!(osc::PULSE, "phase"), Signal::phase(220.0))
+        .param(param!(osc::PULSE, "width"), 0.25)
+        .check(reference!("pulse"));
+}
+
+/// Reference render for `loom.osc.triangle`.
+#[test]
+fn triangle() {
+    Harness::new(&osc::TRIANGLE)
+        .seconds(0.05)
+        .input(input!(osc::TRIANGLE, "phase"), Signal::phase(220.0))
+        .check(reference!("triangle"));
+}
+
+/// Reference renders for the four oscillators with no phase cable: each
+/// runs its own phase from a gliding pitch and its tune and octave knobs
+/// (`docs/design/oscillators.md`, rule 1).
+#[test]
+fn oscillators_at_pitch() {
+    use loom_core::{input, param};
+    for (descriptor, pitch, tune, octave, name) in [
+        (
+            &osc::SINE,
+            input!(osc::SINE, "pitch"),
+            param!(osc::SINE, "tune"),
+            param!(osc::SINE, "octave"),
+            reference!("sine_at_pitch"),
+        ),
+        (
+            &osc::SAW,
+            input!(osc::SAW, "pitch"),
+            param!(osc::SAW, "tune"),
+            param!(osc::SAW, "octave"),
+            reference!("saw_at_pitch"),
+        ),
+        (
+            &osc::PULSE,
+            input!(osc::PULSE, "pitch"),
+            param!(osc::PULSE, "tune"),
+            param!(osc::PULSE, "octave"),
+            reference!("pulse_at_pitch"),
+        ),
+        (
+            &osc::TRIANGLE,
+            input!(osc::TRIANGLE, "pitch"),
+            param!(osc::TRIANGLE, "tune"),
+            param!(osc::TRIANGLE, "octave"),
+            reference!("triangle_at_pitch"),
+        ),
+    ] {
+        Harness::new(descriptor)
+            .seconds(0.05)
+            // A fifth below middle C, gliding up two octaves.
+            .input(
+                pitch,
+                Signal::from_fn(|frame| -7.0 / 120.0 + frame as f32 / 2_400.0 * 0.2),
+            )
+            .param(tune, 5.0)
+            .param(octave, -1.0)
+            .check(name);
+    }
+}
+
+/// Reference renders for the four oscillators with phase modulation: an
+/// octave below middle C on the own phase, with `phase_mod` a sine of 0.5 cycle
+/// at the same pitch. Its peak speed is more than the pitch, so the read
+/// runs backward for part of each cycle (`docs/design/oscillators.md`,
+/// Phase modulation).
+#[test]
+fn oscillators_with_pm() {
+    let hz = 261.625_57 / 2.0;
+    use loom_core::input;
+    for (descriptor, pitch, phase_mod, name) in [
+        (
+            &osc::SINE,
+            input!(osc::SINE, "pitch"),
+            input!(osc::SINE, "phase_mod"),
+            reference!("sine_with_pm"),
+        ),
+        (
+            &osc::SAW,
+            input!(osc::SAW, "pitch"),
+            input!(osc::SAW, "phase_mod"),
+            reference!("saw_with_pm"),
+        ),
+        (
+            &osc::PULSE,
+            input!(osc::PULSE, "pitch"),
+            input!(osc::PULSE, "phase_mod"),
+            reference!("pulse_with_pm"),
+        ),
+        (
+            &osc::TRIANGLE,
+            input!(osc::TRIANGLE, "pitch"),
+            input!(osc::TRIANGLE, "phase_mod"),
+            reference!("triangle_with_pm"),
+        ),
+    ] {
+        Harness::new(descriptor)
+            .seconds(0.05)
+            .input(pitch, Signal::constant(-0.1))
+            .input(
+                phase_mod,
+                Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
+            )
+            .check(name);
+    }
+}
+
+#[test]
+fn noise() {
+    Harness::new(&osc::NOISE)
+        .seconds(0.05)
+        .param(param!(osc::NOISE, "seed"), 7.0)
+        .check(reference!("noise"));
+}
+
+/// Reference render for `loom.osc.noise` in pink.
+#[test]
+fn noise_pink() {
+    Harness::new(&osc::NOISE)
+        .seconds(0.05)
+        .param(param!(osc::NOISE, "seed"), 7.0)
+        .param(param!(osc::NOISE, "colour"), 1.0)
+        .check(reference!("noise_pink"));
+}
+
+/// Reference render for `loom.osc.noise` in brown.
+#[test]
+fn noise_brown() {
+    Harness::new(&osc::NOISE)
+        .seconds(0.05)
+        .param(param!(osc::NOISE, "seed"), 7.0)
+        .param(param!(osc::NOISE, "colour"), 2.0)
+        .check(reference!("noise_brown"));
+}

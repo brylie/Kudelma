@@ -6,6 +6,7 @@ mod blend;
 pub mod delay;
 pub mod reverb;
 pub mod ring;
+pub mod subharmonic;
 mod time_text;
 
 /// The top of an effect's Output: +12 dB as a linear gain (ADR-0076,
@@ -39,3 +40,15 @@ pub(crate) const TONE_WORDS: loom_core::Centred = loom_core::Centred {
     below_typed: "",
     above_typed: "",
 };
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &delay::DELAY,
+    &reverb::REVERB,
+    &ring::RING,
+    &subharmonic::SUBHARMONIC,
+];

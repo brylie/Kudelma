@@ -50,6 +50,15 @@ impl Rng {
         Self(x.max(1))
     }
 
+    /// A stream started from a 64-bit `word`, folded to 32 bits by
+    /// [`fold_wide`]. Two words give the same stream only when their folds
+    /// match: by chance, about 1 in 2^32 for any pair, because the stream
+    /// keeps 32 bits of state.
+    #[inline]
+    pub fn from_wide(word: u64) -> Self {
+        Self::new(fold_wide(word))
+    }
+
     /// The next value, from 0 up to but not including 1. Only the top 24 bits
     /// are used: an `f32` holds them exactly, so the result cannot round up to
     /// 1, and a chance of 1 always passes.
@@ -57,6 +66,30 @@ impl Rng {
     pub fn draw(&mut self) -> f32 {
         (xorshift32(&mut self.0) >> 8) as f32 / (1u32 << 24) as f32
     }
+}
+
+/// The 64-bit finaliser of MurmurHash3 (A. Appleby, public domain): a
+/// one-to-one mix in which each input bit changes about half of the output
+/// bits.
+#[inline]
+pub const fn fmix64(word: u64) -> u64 {
+    let mut x = word;
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+    x ^= x >> 33;
+    x
+}
+
+/// A 64-bit word mixed by [`fmix64`] and folded to 32 bits, the top half
+/// XORed into the bottom. Every input bit reaches every output bit, so
+/// words that differ only in their top half still fold apart. For a stream
+/// ([`Rng::from_wide`]) or an algorithm that takes a 32-bit seed word.
+#[inline]
+pub const fn fold_wide(word: u64) -> u32 {
+    let x = fmix64(word);
+    (x ^ (x >> 32)) as u32
 }
 
 /// A slow random motion from -1 to 1: a seeded value drawn once a period,

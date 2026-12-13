@@ -11,11 +11,12 @@
 //! Spec: `docs/design/clock.md`, Controls live on the Transport module,
 //! Starting and stopping, and the Transport row of Modules.
 
+use crate::phase;
 use loom_core::signal::{EdgeDetector, GateReader, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TRANSPORT_MODULE, TimeSignature,
-    TransportRequest, TriggerFlag, Widget,
+    TransportRequest, TriggerFlag, Widget, input_index, param_index,
 };
 
 /// The beat unit names, in order from 0: powers of two.
@@ -177,15 +178,15 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Transport::new())),
     panel: Panel::new(
         12,
-        5 + crate::phase::RING_ONE_ROWS,
+        5 + phase::RING_ONE_ROWS,
         &[
-            Widget::face(0, 0, 12, crate::phase::RING_ONE_ROWS, &TRANSPORT_FACE),
-            Widget::toggle(0, crate::phase::RING_ONE_ROWS, "run"),
-            Widget::light(3, crate::phase::RING_ONE_ROWS, "beat"),
-            Widget::momentary(0, crate::phase::RING_ONE_ROWS + 2, "reset"),
-            Widget::number(6, crate::phase::RING_ONE_ROWS, "tempo"),
-            Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "beats").captioned("Beats"),
-            Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "beat_unit").captioned("Unit"),
+            Widget::face(0, 0, 12, phase::RING_ONE_ROWS, &TRANSPORT_FACE),
+            Widget::toggle(0, phase::RING_ONE_ROWS, "run"),
+            Widget::light(3, phase::RING_ONE_ROWS, "beat"),
+            Widget::momentary(0, phase::RING_ONE_ROWS + 2, "reset"),
+            Widget::number(6, phase::RING_ONE_ROWS, "tempo"),
+            Widget::knob(6, phase::RING_ONE_ROWS + 2, "beats").captioned("Beats"),
+            Widget::knob(9, phase::RING_ONE_ROWS + 2, "beat_unit").captioned("Unit"),
         ],
     ),
     displays: &[
@@ -214,7 +215,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
 pub static TRANSPORT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Transport {
         create: TRANSPORT_LAYOUT.role.factory().unwrap(),
-        run_input: TRANSPORT_LAYOUT.input_index("run").unwrap(),
+        run_input: input_index!(TRANSPORT_LAYOUT, "run"),
     },
     ..TRANSPORT_LAYOUT
 };
@@ -232,15 +233,15 @@ const TRANSPORT_FACE: loom_core::FaceSpec = crate::phase::ring_face(
 );
 
 /// Parameter indices.
-const TEMPO: usize = TRANSPORT.param_index("tempo").unwrap();
-const NUMERATOR: usize = TRANSPORT.param_index("beats").unwrap();
-const DENOMINATOR: usize = TRANSPORT.param_index("beat_unit").unwrap();
-const RUN: usize = TRANSPORT.param_index("run").unwrap();
-const RESET: usize = TRANSPORT.param_index("reset").unwrap();
+const TEMPO: usize = param_index!(TRANSPORT, "tempo");
+const NUMERATOR: usize = param_index!(TRANSPORT, "beats");
+const DENOMINATOR: usize = param_index!(TRANSPORT, "beat_unit");
+const RUN: usize = param_index!(TRANSPORT, "run");
+const RESET: usize = param_index!(TRANSPORT, "reset");
 
 /// Input indices.
 const RUN_IN: usize = TRANSPORT.role.transport_run_input().unwrap();
-const RESET_IN: usize = TRANSPORT.input_index("reset").unwrap();
+const RESET_IN: usize = input_index!(TRANSPORT, "reset");
 
 /// State for `loom.clock.transport`.
 ///
@@ -474,6 +475,15 @@ impl Module for Transport {
         self.beat_fired.clear();
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &TRANSPORT,
+];
 
 #[cfg(test)]
 mod tests;

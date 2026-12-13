@@ -9,7 +9,8 @@ use crate::mix::stereo_port;
 use crate::time::MappedKnob;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::dynamics::{Coefficients, Curve, Detection, Dynamics as Algorithm, Mode, Settings};
@@ -281,22 +282,22 @@ struct Dynamics {
 }
 
 impl Dynamics {
-    const IN: usize = DYNAMICS.input_index("in").unwrap();
-    const SIDECHAIN_IN: usize = DYNAMICS.input_index("sidechain").unwrap();
-    const OUT: usize = DYNAMICS.output_index("out").unwrap();
-    const GAIN_OUT: usize = DYNAMICS.output_index("factor").unwrap();
-    const MODE: usize = DYNAMICS.param_index("mode").unwrap();
-    const THRESHOLD: usize = DYNAMICS.param_index("threshold").unwrap();
-    const RATIO: usize = DYNAMICS.param_index("ratio").unwrap();
-    const KNEE: usize = DYNAMICS.param_index("knee").unwrap();
-    const RANGE: usize = DYNAMICS.param_index("range").unwrap();
-    const ATTACK: usize = DYNAMICS.param_index("attack").unwrap();
-    const HOLD: usize = DYNAMICS.param_index("hold").unwrap();
-    const RELEASE: usize = DYNAMICS.param_index("release").unwrap();
-    const DETECT: usize = DYNAMICS.param_index("detect").unwrap();
-    const MATCH: usize = DYNAMICS.param_index("match").unwrap();
-    const OUTPUT: usize = DYNAMICS.param_index("output").unwrap();
-    const MIX: usize = DYNAMICS.param_index("mix").unwrap();
+    const IN: usize = input_index!(DYNAMICS, "in");
+    const SIDECHAIN_IN: usize = input_index!(DYNAMICS, "sidechain");
+    const OUT: usize = output_index!(DYNAMICS, "out");
+    const GAIN_OUT: usize = output_index!(DYNAMICS, "factor");
+    const MODE: usize = param_index!(DYNAMICS, "mode");
+    const THRESHOLD: usize = param_index!(DYNAMICS, "threshold");
+    const RATIO: usize = param_index!(DYNAMICS, "ratio");
+    const KNEE: usize = param_index!(DYNAMICS, "knee");
+    const RANGE: usize = param_index!(DYNAMICS, "range");
+    const ATTACK: usize = param_index!(DYNAMICS, "attack");
+    const HOLD: usize = param_index!(DYNAMICS, "hold");
+    const RELEASE: usize = param_index!(DYNAMICS, "release");
+    const DETECT: usize = param_index!(DYNAMICS, "detect");
+    const MATCH: usize = param_index!(DYNAMICS, "match");
+    const OUTPUT: usize = param_index!(DYNAMICS, "output");
+    const MIX: usize = param_index!(DYNAMICS, "mix");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = DYNAMICS.params;
@@ -396,7 +397,7 @@ impl Module for Dynamics {
                 left.abs().max(right.abs())
             };
             let gain = self.algorithm.tick(key, coefficients);
-            reduction = reduction.min(self.algorithm.gain_db());
+            reduction = reduction.min(self.algorithm.applied_db());
             let (wet_left, wet_right) = (left * gain, right * gain);
 
             let matching = level_match.at_or(i, f32::from(u8::from(self.match_on))) >= 0.5;
@@ -466,3 +467,12 @@ impl Module for Dynamics {
         values[0] = self.reduction;
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &DYNAMICS,
+];

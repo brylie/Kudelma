@@ -9,12 +9,17 @@
 //!
 //! # static SINE: loom_core::ModuleDescriptor = loom_core::ModuleDescriptor {
 //! #     id: "doc.sine", version: 1, name: "Sine", category: "Doc", family: loom_core::Family::Sources, description: "",
-//! #     inputs: &[], outputs: &[], params: &[], role: loom_core::ModuleRole::UnitDelay,
+//! #     inputs: &[loom_core::PortSpec {
+//! #         name: "phase", label: "Phase", signal: loom_core::SignalType::Phase, description: "",
+//! #         default: loom_core::PortDefault::Value(0.0), range: loom_core::PortRange::Signal,
+//! #         channels: loom_core::Channels::PerChannel,
+//! #     }],
+//! #     outputs: &[], params: &[], role: loom_core::ModuleRole::UnitDelay,
 //! #     panel: loom_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
 //! # };
 //! Harness::new(&SINE)
 //!     .seconds(0.05)
-//!     .input("phase", Signal::phase(440.0))
+//!     .input(loom_core::input!(SINE, "phase"), Signal::phase(440.0))
 //!     .check(reference!("sine"));
 //! ```
 //!
@@ -29,6 +34,7 @@
 
 #![warn(missing_docs)]
 
+pub mod lists;
 mod reference;
 mod signal;
 mod temp_dir;
@@ -38,8 +44,8 @@ pub use signal::Signal;
 pub use temp_dir::TempDir;
 
 use loom_core::{
-    MidiEvent, Module, ModuleConfig, ModuleDescriptor, PortDefault, SignalType, TransportInfo, TransportSettings,
-    testing,
+    DataKey, InputKey, MidiEvent, Module, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, PortDefault, SignalType,
+    TransportInfo, TransportSettings, testing,
 };
 use std::path::Path;
 
@@ -312,45 +318,40 @@ impl Harness {
         self
     }
 
-    /// Connects input `name` to `signal`. Inputs left out read their port
+    /// Connects input `key` to `signal`. Inputs left out read their port
     /// default, as in the engine.
     #[track_caller]
-    pub fn input(mut self, name: &str, signal: Signal) -> Self {
-        let Some(index) = self.descriptor.inputs.iter().position(|port| port.name == name) else {
-            panic!(
-                "{}: no input `{name}`; it has {:?}",
-                self.descriptor.id,
-                self.descriptor.inputs.iter().map(|port| port.name).collect::<Vec<_>>()
-            );
-        };
+    pub fn input(mut self, key: InputKey, signal: Signal) -> Self {
+        let index = self.own(key.descriptor(), key.index(), "input");
         self.bundle_inputs.remove(&index);
         self.inputs[index] = Some(signal);
         self
     }
 
     /// Connects one mono signal per voice to a Voices input.
-    pub fn bundle_input(self, name: &str, voices: Vec<Signal>) -> Self {
+    pub fn bundle_input(self, key: InputKey, voices: Vec<Signal>) -> Self {
         let width = loom_core::Width {
             voices: voices.len(),
             sides: 1,
         };
-        self.bundle_signals(name, width, voices)
+        self.bundle_signals(key, width, voices)
     }
 
     /// Connects a left/right signal pair per voice to a Voices input.
-    pub fn stereo_bundle_input(self, name: &str, voices: Vec<[Signal; 2]>) -> Self {
+    pub fn stereo_bundle_input(self, key: InputKey, voices: Vec<[Signal; 2]>) -> Self {
         let width = loom_core::Width {
             voices: voices.len(),
             sides: 2,
         };
-        self.bundle_signals(name, width, voices.into_iter().flatten().collect())
+        self.bundle_signals(key, width, voices.into_iter().flatten().collect())
     }
 
     /// Connects a left and a right signal to a `Stereo` input. The render then
     /// gives every `Stereo` output both sides: read the right one with
     /// [`Render::voice_output`] at voice 0, side 1.
-    pub fn stereo_input(mut self, name: &str, sides: [Signal; 2]) -> Self {
-        let port = self.descriptor.input_index(name).expect("stereo input exists");
+    #[track_caller]
+    pub fn stereo_input(mut self, key: InputKey, sides: [Signal; 2]) -> Self {
+        let port = self.own(key.descriptor(), key.index(), "input");
         assert_eq!(self.descriptor.inputs[port].channels, loom_core::Channels::Stereo);
         self.inputs[port] = None;
         let width = loom_core::Width { voices: 1, sides: 2 };
@@ -371,9 +372,10 @@ impl Harness {
     }
 
     /// Validates and stores a bundle's signals in voice/side order.
-    fn bundle_signals(mut self, name: &str, width: loom_core::Width, signals: Vec<Signal>) -> Self {
+    #[track_caller]
+    fn bundle_signals(mut self, key: InputKey, width: loom_core::Width, signals: Vec<Signal>) -> Self {
         assert!((1..=16).contains(&width.voices));
-        let port = self.descriptor.input_index(name).expect("bundle input exists");
+        let port = self.own(key.descriptor(), key.index(), "input");
         assert_eq!(self.descriptor.inputs[port].channels, loom_core::Channels::Voices);
         self.inputs[port] = None;
         self.bundle_inputs.insert(port, (width, signals));
@@ -396,7 +398,10 @@ impl Harness {
     /// Output layout at a frame, or maximum capacity across a scripted render.
     fn output_layout(&self, frame: Option<usize>) -> testing::BundleLayout {
         let mut voices = 1;
-        if let Some(index) = self.descriptor.param_index("voices") {
+        // An edge (ADR-0080): the copy count, on any module that has one.
+        #[allow(clippy::disallowed_methods)]
+        let count_param = self.descriptor.param_index(loom_core::shared_names::VOICES);
+        if let Some(index) = count_param {
             let mut count = self.descriptor.params[index].default;
             for &(param, value) in &self.params {
                 if param == index {
@@ -443,7 +448,7 @@ impl Harness {
         )
     }
 
-    /// Sets parameter `name` to `value`, which must lie in its range: a
+    /// Sets parameter `key` to `value`, which must lie in its range: a
     /// value outside it panics, so a test that writes a number in an old
     /// unit (a percent where the range is 0 to 1) fails at once and is not
     /// clamped to a value it did not mean. A value in range is then stored
@@ -451,63 +456,61 @@ impl Harness {
     /// and a time below its floor snaps to the minimum. A test of clamping
     /// itself uses [`Harness::param_clamped`].
     #[track_caller]
-    pub fn param(mut self, name: &str, value: f32) -> Self {
-        let index = self.param_in_range(name, value);
+    pub fn param(mut self, key: ParamKey, value: f32) -> Self {
+        let index = self.param_in_range(key, value);
         self.params.push((index, self.descriptor.params[index].clamp(value)));
         self
     }
 
-    /// Sets parameter `name`, clamped to its range as
+    /// Sets parameter `key`, clamped to its range as
     /// `Controller::set_param` clamps it: for a test of what a value out of
     /// range does.
     #[track_caller]
-    pub fn param_clamped(mut self, name: &str, value: f32) -> Self {
-        let index = self.param_named(name);
+    pub fn param_clamped(mut self, key: ParamKey, value: f32) -> Self {
+        let index = self.own(key.descriptor(), key.index(), "parameter");
         self.params.push((index, self.descriptor.params[index].clamp(value)));
         self
     }
 
-    /// Gives data slot `name` a value, for the whole render. The harness does
+    /// Gives data slot `key` a value, for the whole render. The harness does
     /// not check that the value fits the slot, as the `Controller` does. A
     /// wavetable slot's levels are built here.
     #[track_caller]
-    pub fn data(mut self, name: &str, value: loom_core::SlotData) -> Self {
-        let index = self
-            .descriptor
-            .data_index(name)
-            .unwrap_or_else(|| panic!("{}: no data slot `{name}`", self.descriptor.id));
+    pub fn data(mut self, key: DataKey, value: loom_core::SlotData) -> Self {
+        let index = self.own(key.descriptor(), key.index(), "data slot");
         self.data[index] = played_now(value, &self.descriptor.data[index]);
         self
     }
 
-    /// Changes parameter `name` at `seconds` into the render. The value
+    /// Changes parameter `key` at `seconds` into the render. The value
     /// must lie in its range, as for [`Harness::param`]. The harness ends a
     /// block there, so the change lands on the same frame at every block
     /// size. It is stored as [`Harness::param`] stores it.
     #[track_caller]
-    pub fn param_at(mut self, seconds: f64, name: &str, value: f32) -> Self {
-        let index = self.param_in_range(name, value);
+    pub fn param_at(mut self, seconds: f64, key: ParamKey, value: f32) -> Self {
+        let index = self.param_in_range(key, value);
         self.param_changes
             .push((seconds, index, self.descriptor.params[index].clamp(value)));
         self
     }
 
-    /// Changes parameter `name` at `seconds` into the render, clamped as
+    /// Changes parameter `key` at `seconds` into the render, clamped as
     /// [`Harness::param_clamped`] clamps it.
     #[track_caller]
-    pub fn param_at_clamped(mut self, seconds: f64, name: &str, value: f32) -> Self {
-        let index = self.param_named(name);
+    pub fn param_at_clamped(mut self, seconds: f64, key: ParamKey, value: f32) -> Self {
+        let index = self.own(key.descriptor(), key.index(), "parameter");
         self.param_changes
             .push((seconds, index, self.descriptor.params[index].clamp(value)));
         self
     }
 
-    /// The index of parameter `name`, which `value` must lie in the range
+    /// The index of parameter `key`, which `value` must lie in the range
     /// of. Panics with the range otherwise.
     #[track_caller]
-    fn param_in_range(&self, name: &str, value: f32) -> usize {
-        let index = self.param_named(name);
+    fn param_in_range(&self, key: ParamKey, value: f32) -> usize {
+        let index = self.own(key.descriptor(), key.index(), "parameter");
         let spec = &self.descriptor.params[index];
+        let name = spec.name;
         assert!(
             (spec.min..=spec.max).contains(&value),
             "{}: {name} = {value} is outside its range {} to {}; use param_clamped to test clamping",
@@ -518,20 +521,17 @@ impl Harness {
         index
     }
 
-    /// The index of parameter `name`. Panics with the names it has.
+    /// `index`, the place of a key looked up on `descriptor`, after
+    /// checking that the key is of the module under test (ADR-0080).
     #[track_caller]
-    fn param_named(&self, name: &str) -> usize {
-        self.descriptor.param_index(name).unwrap_or_else(|| {
-            panic!(
-                "{}: no parameter `{name}`; it has {:?}",
-                self.descriptor.id,
-                self.descriptor
-                    .params
-                    .iter()
-                    .map(|param| param.name)
-                    .collect::<Vec<_>>()
-            )
-        })
+    fn own(&self, descriptor: &'static ModuleDescriptor, index: usize, what: &str) -> usize {
+        assert!(
+            std::ptr::eq(descriptor, self.descriptor),
+            "{}: the {what} key belongs to `{}`, not to the module under test",
+            self.descriptor.id,
+            descriptor.id
+        );
+        index
     }
 
     /// MIDI events. Each event's `frame` counts from the start of the render.
@@ -1109,13 +1109,20 @@ impl Harness {
         reference
     }
 
-    /// Compares only these named outputs with a previously recorded reference.
+    /// Compares only these outputs with a previously recorded reference.
     /// All rendered outputs still take the finite and block-size checks.
-    pub fn reference_outputs(mut self, names: &[&str]) -> Self {
+    pub fn reference_outputs(mut self, outputs: &[OutputKey]) -> Self {
         self.reference_outputs = Some(
-            names
+            outputs
                 .iter()
-                .map(|name| self.descriptor.output_index(name).expect("reference output exists"))
+                .map(|key| {
+                    assert!(
+                        key.is_of(self.descriptor),
+                        "{key} is not an output of {}",
+                        self.descriptor.id
+                    );
+                    key.index()
+                })
                 .collect(),
         );
         self
@@ -1220,7 +1227,7 @@ impl Harness {
 
     /// [`Harness::check_extreme_recovery`] for one input.
     #[track_caller]
-    pub fn check_extreme_recovery_on(&self, input: &str) {
+    pub fn check_extreme_recovery_on(&self, input: InputKey) {
         self.check_extreme(ExtremeTarget::One(self.extreme_port(input)), ExtremeLevel::Recovers);
     }
 
@@ -1230,7 +1237,7 @@ impl Harness {
     /// as a counter's trigger. The output must still stay finite and return to a
     /// normal size.
     #[track_caller]
-    pub fn check_extreme_stays_bounded_on(&self, input: &str) {
+    pub fn check_extreme_stays_bounded_on(&self, input: InputKey) {
         self.check_extreme(ExtremeTarget::One(self.extreme_port(input)), ExtremeLevel::Bounded);
     }
 
@@ -1264,12 +1271,10 @@ impl Harness {
         self.check_extreme(ExtremeTarget::AllAtOnce, ExtremeLevel::Finite);
     }
 
-    /// The index of input `name`, for the extreme check.
+    /// The index of input `key`, for the extreme check.
     #[track_caller]
-    fn extreme_port(&self, name: &str) -> usize {
-        self.descriptor
-            .input_index(name)
-            .unwrap_or_else(|| panic!("{}: there is no input `{name}`", self.descriptor.id))
+    fn extreme_port(&self, key: InputKey) -> usize {
+        self.own(key.descriptor(), key.index(), "input")
     }
 
     /// Runs the extreme check on `target`, requiring `level` of the outputs.
@@ -1436,19 +1441,29 @@ pub struct Render {
 }
 
 impl Render {
-    /// Output `name`. Panics if the module has no such output.
+    /// Output `key`. Panics if the key is of another module type.
     #[track_caller]
-    pub fn output(&self, name: &str) -> &[f32] {
-        let Some(index) = self.descriptor.outputs.iter().position(|port| port.name == name) else {
-            panic!("{}: no output `{name}`", self.descriptor.id);
-        };
-        &self.outputs[index]
+    pub fn output(&self, key: OutputKey) -> &[f32] {
+        &self.outputs[self.own(key)]
     }
 
-    /// One zero-based voice and side of an output bundle.
-    pub fn voice_output(&self, name: &str, voice: usize, side: usize) -> &[f32] {
-        let port = self.descriptor.output_index(name).expect("output exists");
-        &self.outputs[self.layout.index(port, voice, side)]
+    /// One zero-based voice and side of output bundle `key`.
+    #[track_caller]
+    pub fn voice_output(&self, key: OutputKey, voice: usize, side: usize) -> &[f32] {
+        &self.outputs[self.layout.index(self.own(key), voice, side)]
+    }
+
+    /// The index of output `key`, after checking that it is of the module
+    /// that was rendered (ADR-0080).
+    #[track_caller]
+    fn own(&self, key: OutputKey) -> usize {
+        assert!(
+            key.is_of(self.descriptor),
+            "{}: the output key belongs to `{}`, not to the module rendered",
+            self.descriptor.id,
+            key.descriptor().id
+        );
+        key.index()
     }
 
     /// Primary outputs in descriptor order, followed by extra voices/sides

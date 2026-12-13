@@ -1,5 +1,8 @@
 //! The lights, readouts, meters, and scopes of a tile, and what each reads.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 /// A display on a tile, with the module it reads.

@@ -1,6 +1,7 @@
 use super::*;
 use loom_canvas::CanvasEvent;
-use loom_core::{InputRef, OutputRef};
+use loom_core::{InputRef, OutputRef, ParamKey, input, output, param, param_index};
+use loom_modules::{display, env, filter, fx, level, lfo, math, test_modules, transport, ui};
 use loom_test::TempDir;
 
 /// Selects one module and finds a parameter label in its inspector.
@@ -92,7 +93,7 @@ fn an_output_dropped_on_a_toggle_row_uses_one_step() {
 #[test]
 fn a_button_only_parameter_row_rejects_a_drop() {
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.control.button");
+    let button = select_new(&mut ui, &ui::BUTTON);
     let row = inspector_row(&mut ui, button.0, "On");
     let from = ui.output(7, "out");
     let before = ui.app().session.controller.graph().assignments().count();
@@ -108,7 +109,7 @@ fn a_button_only_parameter_row_rejects_a_drop() {
 #[test]
 fn an_inspector_only_parameter_accepts_a_drop() {
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.control.button");
+    let button = select_new(&mut ui, &ui::BUTTON);
     let row = inspector_row(&mut ui, button.0, "Mode");
     let from = ui.output(7, "out");
     let before = ui.app().session.controller.graph().assignments().count();
@@ -319,7 +320,7 @@ fn envelope_mode_popup_draws_and_accepts_keyboard_choice() {
         .graph()
         .node(ModuleId(5))
         .expect("filter envelope");
-    let index = current.descriptor.param_index("mode").expect("Mode parameter");
+    let index = param!(env::ENVELOPE, "mode").index();
     assert_eq!(current.params[index], 0.0, "arrows highlight without committing");
     ui.tap(Key::Enter, Modifiers::NONE);
 
@@ -742,7 +743,7 @@ fn leaving_a_refused_midi_range_says_what_stays() {
 }
 
 /// Adds a module of `kind`, selects it, and draws the inspector.
-fn select_new(ui: &mut Ui, kind: &str) -> ModuleId {
+fn select_new(ui: &mut Ui, kind: &'static loom_core::ModuleDescriptor) -> ModuleId {
     let id = ui
         .app_mut()
         .session
@@ -761,17 +762,12 @@ fn select_new(ui: &mut Ui, kind: &str) -> ModuleId {
 #[test]
 fn resizing_scope_with_pointer_and_keyboard() {
     let mut ui = Ui::open("modulation.ron");
-    let scope = select_new(&mut ui, "loom.display.scope");
-    let target = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.math.multiply")
-        .unwrap();
+    let scope = select_new(&mut ui, &display::SCOPE);
+    let target = ui.app_mut().session.controller.add_module(&math::MUL).unwrap();
     ui.app_mut()
         .session
         .controller
-        .connect_named(scope, "out", target, "a")
+        .connect_ports(scope, output!(display::SCOPE, "out"), target, input!(math::MUL, "a"))
         .unwrap();
     ui.app_mut().commit();
     ui.app_mut().session.positions.insert(scope.0, (300.0, 100.0));
@@ -1055,10 +1051,10 @@ fn dragging_cables_to_unknown_ports_is_refused() {
 fn a_click_on_a_choice_name_in_the_inspector_picks_it() {
     use crate::inspector::ids::{Kind, part, row};
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.control.button");
+    let button = select_new(&mut ui, &ui::BUTTON);
     let mode = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(button).unwrap();
-        node.params[node.descriptor.param_index("mode").unwrap()]
+        node.params[param!(ui::BUTTON, "mode").index()]
     };
     assert!(ui.text("Toggle").is_some(), "the value is the name");
     let select = part(&row(button.0, Kind::Param, "mode"), "value");
@@ -1082,10 +1078,10 @@ fn a_click_on_a_choice_name_in_the_inspector_picks_it() {
 #[test]
 fn the_inspector_draws_pick_lists_and_range_selectors() {
     let mut ui = Ui::open("subtractive.ron");
-    select_new(&mut ui, "loom.mod.lfo");
+    select_new(&mut ui, &lfo::LFO);
     assert!(ui.text("Shape").is_some());
     assert!(ui.text("Sine").is_some(), "the shape's value is its name");
-    let scale = select_new(&mut ui, "loom.level.factor-offset");
+    let scale = select_new(&mut ui, &level::SCALE);
     assert!(ui.text("Factor").is_some());
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
         module: scale.0,
@@ -1110,7 +1106,7 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
 #[test]
 fn a_typed_value_above_the_control_range_selects_a_wider_one() {
     let mut ui = Ui::open("subtractive.ron");
-    let scale = select_new(&mut ui, "loom.level.factor-offset");
+    let scale = select_new(&mut ui, &level::SCALE);
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
         module: scale.0,
         index: 0,
@@ -1151,16 +1147,7 @@ fn a_typed_value_above_the_control_range_selects_a_wider_one() {
 /// filter cutoff (module 4) at the default depth. Returns that depth.
 fn modulated_cutoff() -> (Ui, f32) {
     let mut ui = Ui::open("subtractive.ron");
-    let cutoff = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(4))
-        .expect("filter")
-        .descriptor
-        .param_index("cutoff")
-        .expect("cutoff");
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let _ = ui
         .app_mut()
         .send(Message::Modulation(crate::modulation::Message::Assign {
@@ -1370,7 +1357,7 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
 #[test]
 fn a_picked_mode_hides_the_controls_it_does_not_use() {
     let mut ui = Ui::open("sine.ron");
-    let env = select_new(&mut ui, "loom.mod.envelope");
+    let env = select_new(&mut ui, &env::ENVELOPE);
     let at = ui.control(env.0, "mode");
     ui.move_to(at);
     ui.press();
@@ -1386,7 +1373,7 @@ fn a_picked_mode_hides_the_controls_it_does_not_use() {
     ui.press();
     ui.release();
     let node = ui.app().session.controller.graph().node(env).unwrap();
-    let mode = node.params[node.descriptor.param_index("mode").unwrap()];
+    let mode = node.params[param!(env::ENVELOPE, "mode").index()];
     assert_eq!(mode, 1.0, "AD picked");
     let hidden: Vec<_> = ui
         .app()
@@ -1410,10 +1397,10 @@ fn a_picked_mode_hides_the_controls_it_does_not_use() {
 #[test]
 fn a_select_list_takes_its_keys_through_the_real_view() {
     let mut ui = Ui::open("sine.ron");
-    let lfo = select_new(&mut ui, "loom.mod.lfo");
+    let lfo = select_new(&mut ui, &lfo::LFO);
     let shape = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(lfo).unwrap();
-        node.params[node.descriptor.param_index("shape").unwrap()]
+        node.params[param!(lfo::LFO, "shape").index()]
     };
     let before = shape(&ui);
     let position = ui.app().session.scene.module(lfo.0).unwrap().position;
@@ -1442,17 +1429,17 @@ fn a_select_list_takes_its_keys_through_the_real_view() {
 #[test]
 fn a_fader_sets_a_float_value_and_takes_an_assignment() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
-    let param = |ui: &Ui, name: &str| {
+    let id = select_new(&mut ui, &test_modules::PANEL);
+    let param = |ui: &Ui, key: ParamKey| {
         let node = ui.app().session.controller.graph().node(id).unwrap();
-        node.params[node.descriptor.param_index(name).unwrap()]
+        node.params[key.index()]
     };
     let at = ui.control(id.0, "wide");
     let zoom = ui.canvas().camera.zoom;
-    let before = param(&ui, "wide");
+    let before = param(&ui, param!(test_modules::PANEL, "wide"));
     let to = Point::new(at.x + 20.0, at.y);
     ui.drag(at, to, 4);
-    let moved = param(&ui, "wide") - before;
+    let moved = param(&ui, param!(test_modules::PANEL, "wide")) - before;
     let throw = (loom_canvas::GRID * 6.0 - 8.0) * zoom;
     assert!(
         (moved - 20.0 / throw.max(200.0)).abs() < 1e-3,
@@ -1487,9 +1474,9 @@ fn a_fader_sets_a_float_value_and_takes_an_assignment() {
 fn a_select_only_parameter_is_a_modulation_target() {
     use crate::snapshot::Mark;
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let node = ui.app().session.controller.graph().node(id).unwrap();
-    let long = node.descriptor.param_index("long").unwrap();
+    let long = param!(test_modules::PANEL, "long").index();
     assert!(
         node.descriptor
             .panel
@@ -1556,10 +1543,11 @@ fn pad_area(ui: &mut Ui, id: ModuleId) -> Rect {
 }
 
 /// A parameter's position on its control.
-fn position_of(ui: &Ui, module: ModuleId, name: &str) -> f32 {
+fn position_of(ui: &Ui, module: ModuleId, key: ParamKey) -> f32 {
     let node = ui.app().session.controller.graph().node(module).unwrap();
-    let spec = node.spec(node.descriptor.param_index(name).unwrap()).unwrap();
-    spec.normalize(param_value(ui, module, name))
+    assert!(key.is_of(node.descriptor), "{key} is not on {}", node.descriptor.id);
+    let spec = node.spec(key.index()).unwrap();
+    spec.normalize(param_value(ui, module, key))
 }
 
 /// A press on an XY pad moves nothing, and a drag moves the point by the
@@ -1568,29 +1556,40 @@ fn position_of(ui: &Ui, module: ModuleId, name: &str) -> f32 {
 #[test]
 fn an_xy_pad_drags_relatively_on_both_axes() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
-    let before = (position_of(&ui, id, "pad_x"), position_of(&ui, id, "pad_y"));
+    let id = select_new(&mut ui, &test_modules::PANEL);
+    let before = (
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_y")),
+    );
     let at = ui.control(id.0, "pad_x");
     ui.move_to(at);
     ui.press();
-    assert_eq!(position_of(&ui, id, "pad_x"), before.0, "a plain press moves nothing");
-    assert_eq!(position_of(&ui, id, "pad_y"), before.1, "a plain press moves nothing");
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        before.0,
+        "a plain press moves nothing"
+    );
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_y")),
+        before.1,
+        "a plain press moves nothing"
+    );
     let steps = ui.app().session.edits.history.len();
     ui.move_to(Point::new(at.x + 20.0, at.y - 20.0));
     ui.release();
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
-    let moved = position_of(&ui, id, "pad_x") - before.0;
+    let moved = position_of(&ui, id, param!(test_modules::PANEL, "pad_x")) - before.0;
     assert!((moved - 0.1).abs() < 1e-3, "{moved}");
-    let moved = position_of(&ui, id, "pad_y") - before.1;
+    let moved = position_of(&ui, id, param!(test_modules::PANEL, "pad_y")) - before.1;
     assert!((moved - 0.1).abs() < 1e-3, "up raises y: {moved}");
 
     // Long enough after the last click not to be a double-click.
     ui.wait(std::time::Duration::from_millis(450));
-    let coarse = position_of(&ui, id, "pad_x");
+    let coarse = position_of(&ui, id, param!(test_modules::PANEL, "pad_x"));
     ui.hold(Modifiers::SHIFT);
     ui.drag(at, Point::new(at.x + 20.0, at.y), 4);
     ui.hold(Modifiers::NONE);
-    let moved = position_of(&ui, id, "pad_x") - coarse;
+    let moved = position_of(&ui, id, param!(test_modules::PANEL, "pad_x")) - coarse;
     assert!((moved - 0.01).abs() < 1e-3, "Shift is finer: {moved}");
 }
 
@@ -1599,7 +1598,7 @@ fn an_xy_pad_drags_relatively_on_both_axes() {
 #[test]
 fn an_xy_pad_jumps_with_alt_and_resets_both() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let area = pad_area(&mut ui, id);
     let world = Point::new(area.x + area.width * 0.25, area.y + area.height * 0.25);
     let at = ui.canvas().to_window(world);
@@ -1608,7 +1607,10 @@ fn an_xy_pad_jumps_with_alt_and_resets_both() {
     ui.press();
     ui.release();
     ui.hold(Modifiers::NONE);
-    let (x, y) = (position_of(&ui, id, "pad_x"), position_of(&ui, id, "pad_y"));
+    let (x, y) = (
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_y")),
+    );
     assert!((x - 0.25).abs() < 1e-3, "x follows the pointer: {x}");
     assert!((y - 0.75).abs() < 1e-3, "y follows the pointer: {y}");
 
@@ -1619,8 +1621,16 @@ fn an_xy_pad_jumps_with_alt_and_resets_both() {
     ui.release();
     ui.press();
     ui.release();
-    assert_eq!(param_value(&ui, id, "pad_x"), 0.5, "reset to the default");
-    assert_eq!(param_value(&ui, id, "pad_y"), 1_000.0, "reset to the default");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        0.5,
+        "reset to the default"
+    );
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "pad_y")),
+        1_000.0,
+        "reset to the default"
+    );
     assert_eq!(
         ui.app().session.edits.history.len(),
         steps + 1,
@@ -1634,29 +1644,44 @@ fn an_xy_pad_jumps_with_alt_and_resets_both() {
 #[test]
 fn an_xy_pad_takes_its_keys_by_axis() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     focus_control(&mut ui, id, "pad_x");
     let none = Modifiers::NONE;
-    let start = (position_of(&ui, id, "pad_x"), position_of(&ui, id, "pad_y"));
+    let start = (
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        position_of(&ui, id, param!(test_modules::PANEL, "pad_y")),
+    );
 
     ui.tap(Key::Right, none);
-    assert!((position_of(&ui, id, "pad_x") - start.0 - 0.01).abs() < 1e-4);
-    assert!((position_of(&ui, id, "pad_y") - start.1).abs() < 1e-4, "y stays");
+    assert!((position_of(&ui, id, param!(test_modules::PANEL, "pad_x")) - start.0 - 0.01).abs() < 1e-4);
+    assert!(
+        (position_of(&ui, id, param!(test_modules::PANEL, "pad_y")) - start.1).abs() < 1e-4,
+        "y stays"
+    );
     ui.tap(Key::Left, Modifiers::SHIFT);
     assert!(
-        (position_of(&ui, id, "pad_x") - start.0 - 0.009).abs() < 1e-4,
+        (position_of(&ui, id, param!(test_modules::PANEL, "pad_x")) - start.0 - 0.009).abs() < 1e-4,
         "Shift is finer"
     );
     ui.tap(Key::Up, none);
-    assert!((position_of(&ui, id, "pad_y") - start.1 - 0.01).abs() < 1e-4);
+    assert!((position_of(&ui, id, param!(test_modules::PANEL, "pad_y")) - start.1 - 0.01).abs() < 1e-4);
     ui.tap(Key::Down, none);
-    assert!((position_of(&ui, id, "pad_y") - start.1).abs() < 1e-4);
+    assert!((position_of(&ui, id, param!(test_modules::PANEL, "pad_y")) - start.1).abs() < 1e-4);
 
-    let before = (param_value(&ui, id, "pad_x"), param_value(&ui, id, "pad_y"));
+    let before = (
+        param_value(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        param_value(&ui, id, param!(test_modules::PANEL, "pad_y")),
+    );
     ui.tap(Key::Enter, none);
     ui.typewrite("7");
     ui.tap(Key::Enter, none);
-    assert_eq!((param_value(&ui, id, "pad_x"), param_value(&ui, id, "pad_y")), before);
+    assert_eq!(
+        (
+            param_value(&ui, id, param!(test_modules::PANEL, "pad_x")),
+            param_value(&ui, id, param!(test_modules::PANEL, "pad_y"))
+        ),
+        before
+    );
 }
 
 /// In learn mode a click, Space, or Enter on a pad arms nothing, and the
@@ -1665,7 +1690,7 @@ fn an_xy_pad_takes_its_keys_by_axis() {
 #[test]
 fn learn_mode_arms_nothing_on_an_xy_pad() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let _ = ui.app_mut().send(Message::Learn(crate::learn::Message::Toggle));
     ui.redraw();
     focus_control(&mut ui, id, "pad_x");
@@ -1695,12 +1720,11 @@ fn learn_mode_arms_nothing_on_an_xy_pad() {
 fn an_xy_pad_takes_a_drop_at_its_nearest_edge_and_marks_each_axis() {
     use crate::snapshot::Mark;
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let area = pad_area(&mut ui, id);
-    let node = ui.app().session.controller.graph().node(id).unwrap();
     let (x, y) = (
-        node.descriptor.param_index("pad_x").unwrap(),
-        node.descriptor.param_index("pad_y").unwrap(),
+        param!(test_modules::PANEL, "pad_x").index(),
+        param!(test_modules::PANEL, "pad_y").index(),
     );
     let target = |ui: &Ui, param: usize| {
         let graph = ui.app().session.controller.graph();
@@ -1745,7 +1769,7 @@ fn an_xy_pad_takes_a_drop_at_its_nearest_edge_and_marks_each_axis() {
             .unwrap()
             .depth
     };
-    let before = (depth(&ui), param_value(&ui, id, "pad_x"));
+    let before = (depth(&ui), param_value(&ui, id, param!(test_modules::PANEL, "pad_x")));
     let at = ui.canvas().to_window(loom_canvas::xy_edge_point(
         area,
         loom_canvas::ControlPart::Main,
@@ -1754,7 +1778,11 @@ fn an_xy_pad_takes_a_drop_at_its_nearest_edge_and_marks_each_axis() {
     ));
     ui.drag(at, Point::new(at.x + 20.0, at.y), 4);
     assert!(depth(&ui) > before.0, "the bar changes the depth");
-    assert_eq!(param_value(&ui, id, "pad_x"), before.1, "and not the value");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "pad_x")),
+        before.1,
+        "and not the value"
+    );
 }
 
 /// Each edge of a pad has its parameter's own label and description
@@ -1762,7 +1790,7 @@ fn an_xy_pad_takes_a_drop_at_its_nearest_edge_and_marks_each_axis() {
 #[test]
 fn each_axis_of_an_xy_pad_has_its_own_text() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let widget = widget_of(&ui, id, "pad_x");
     let tile = ui.app().session.scene.module(id.0).unwrap();
     let view = &tile.panel.widgets[widget];
@@ -1800,21 +1828,32 @@ fn on_span(ui: &mut Ui, id: ModuleId, t: f32) -> Point {
 #[test]
 fn a_range_handle_drags_and_cannot_cross() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     // Below high, by a drag on the low handle.
-    let (low, high) = (param_value(&ui, id, "span_low"), param_value(&ui, id, "span_high"));
+    let (low, high) = (
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+        param_value(&ui, id, param!(test_modules::PANEL, "span_high")),
+    );
     assert_eq!((low, high), (0.0, 1.0));
     let at = handle(&mut ui, id, "span_low");
     ui.drag(at, Point::new(at.x + 20.0, at.y), 4);
-    let moved = param_value(&ui, id, "span_low");
+    let moved = param_value(&ui, id, param!(test_modules::PANEL, "span_low"));
     assert!(moved > 0.0, "low moved up: {moved}");
-    assert_eq!(param_value(&ui, id, "span_high"), 1.0, "high stayed");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "span_high")),
+        1.0,
+        "high stayed"
+    );
 
     ui.wait(std::time::Duration::from_millis(450));
     let at = handle(&mut ui, id, "span_low");
     ui.drag(at, Point::new(at.x + 1_000.0, at.y), 8);
-    assert_eq!(param_value(&ui, id, "span_low"), 1.0, "low stops at high");
-    assert_eq!(param_value(&ui, id, "span_high"), 1.0);
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+        1.0,
+        "low stops at high"
+    );
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "span_high")), 1.0);
 
     // Apart again, and a press on the track outside the band.
     ui.wait(std::time::Duration::from_millis(450));
@@ -1827,7 +1866,10 @@ fn a_range_handle_drags_and_cannot_cross() {
     }));
     ui.redraw();
     let before = ui.app().session.scene.module(id.0).unwrap().bounds();
-    let values = (param_value(&ui, id, "span_low"), param_value(&ui, id, "span_high"));
+    let values = (
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+        param_value(&ui, id, param!(test_modules::PANEL, "span_high")),
+    );
     let outside = on_span(&mut ui, id, 0.2);
     ui.drag(outside, Point::new(outside.x + 48.0, outside.y), 4);
     assert_ne!(
@@ -1836,7 +1878,10 @@ fn a_range_handle_drags_and_cannot_cross() {
         "the tile moved"
     );
     assert_eq!(
-        (param_value(&ui, id, "span_low"), param_value(&ui, id, "span_high")),
+        (
+            param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+            param_value(&ui, id, param!(test_modules::PANEL, "span_high"))
+        ),
         values
     );
 }
@@ -1846,7 +1891,7 @@ fn a_range_handle_drags_and_cannot_cross() {
 #[test]
 fn a_fast_move_takes_a_range_handle_all_the_way() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let widget = widget_of(&ui, id, "tall_low");
     for (part, position) in [
         (loom_canvas::ControlPart::Main, 0.0),
@@ -1862,7 +1907,7 @@ fn a_fast_move_takes_a_range_handle_all_the_way() {
     ui.redraw();
     let at = handle(&mut ui, id, "tall_high");
     ui.drag(at, Point::new(at.x, at.y + 180.0), 1);
-    let high = param_value(&ui, id, "tall_high");
+    let high = param_value(&ui, id, param!(test_modules::PANEL, "tall_high"));
     assert!((high - 0.1).abs() < 0.01, "{high}");
 }
 
@@ -1873,12 +1918,15 @@ fn a_fast_move_takes_a_range_handle_all_the_way() {
 #[test]
 fn a_range_band_moves_both_and_a_double_click_resets() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let middle = on_span(&mut ui, id, 0.75);
     let steps = ui.app().session.edits.history.len();
     ui.drag(middle, Point::new(middle.x - 10.0, middle.y), 4);
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
-    let (low, high) = (param_value(&ui, id, "span_low"), param_value(&ui, id, "span_high"));
+    let (low, high) = (
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+        param_value(&ui, id, param!(test_modules::PANEL, "span_high")),
+    );
     assert!(low < 0.0 && high < 1.0, "both moved: {low}, {high}");
     assert!((high - low - 1.0).abs() < 1e-3, "the width stays: {}", high - low);
 
@@ -1891,11 +1939,11 @@ fn a_range_band_moves_both_and_a_double_click_resets() {
     ui.press();
     ui.release();
     assert_eq!(
-        param_value(&ui, id, "span_low"),
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
         low,
         "low then high is no double-click"
     );
-    assert_eq!(param_value(&ui, id, "span_high"), high);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "span_high")), high);
 
     ui.wait(std::time::Duration::from_millis(450));
     ui.move_to(b);
@@ -1903,8 +1951,16 @@ fn a_range_band_moves_both_and_a_double_click_resets() {
     ui.release();
     ui.press();
     ui.release();
-    assert_eq!(param_value(&ui, id, "span_high"), 1.0, "high resets");
-    assert_eq!(param_value(&ui, id, "span_low"), low, "low stays");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "span_high")),
+        1.0,
+        "high resets"
+    );
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+        low,
+        "low stays"
+    );
 
     ui.wait(std::time::Duration::from_millis(450));
     let middle = on_span(&mut ui, id, 0.7);
@@ -1914,7 +1970,11 @@ fn a_range_band_moves_both_and_a_double_click_resets() {
     ui.release();
     ui.press();
     ui.release();
-    assert_eq!(param_value(&ui, id, "span_low"), 0.0, "low resets");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "span_low")),
+        0.0,
+        "low resets"
+    );
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
 }
 
@@ -1924,10 +1984,10 @@ fn a_range_band_moves_both_and_a_double_click_resets() {
 #[test]
 fn a_range_widgets_parameters_share_a_control_range() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let node = ui.app().session.controller.graph().node(id).unwrap();
-    let low = node.descriptor.param_index("span_low").unwrap();
-    let high = node.descriptor.param_index("span_high").unwrap();
+    let low = param!(test_modules::PANEL, "span_low").index();
+    let high = param!(test_modules::PANEL, "span_high").index();
     let wide = node.descriptor.params[low].options.ranges.len() - 1;
     let selected = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(id).unwrap();
@@ -1948,7 +2008,11 @@ fn a_range_widgets_parameters_share_a_control_range() {
     ui.app_mut().apply_typed_value(id.0, high, &spec, "5").unwrap();
     let (a, b) = selected(&ui);
     assert_eq!(a, b);
-    assert!(a.unwrap().contains(5.0) && a.unwrap().contains(param_value(&ui, id, "span_low")));
+    assert!(
+        a.unwrap().contains(5.0)
+            && a.unwrap()
+                .contains(param_value(&ui, id, param!(test_modules::PANEL, "span_low")))
+    );
 }
 
 /// The keyboard goes inside a range and never traps: Enter goes in, arrows
@@ -1959,14 +2023,17 @@ fn a_range_widgets_parameters_share_a_control_range() {
 #[test]
 fn the_keyboard_goes_inside_a_range() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     focus_control(&mut ui, id, "span_high");
     let none = Modifiers::NONE;
-    let (low, high) = (position_of(&ui, id, "span_low"), position_of(&ui, id, "span_high"));
+    let (low, high) = (
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low")),
+        position_of(&ui, id, param!(test_modules::PANEL, "span_high")),
+    );
 
     ui.tap(Key::Right, none);
     assert_eq!(
-        position_of(&ui, id, "span_high"),
+        position_of(&ui, id, param!(test_modules::PANEL, "span_high")),
         high,
         "outside, arrows change nothing"
     );
@@ -1976,50 +2043,69 @@ fn the_keyboard_goes_inside_a_range() {
     ui.tap(Key::Space, none);
     ui.tap(Key::Right, none);
     assert!(
-        (position_of(&ui, id, "span_low") - low - 0.01).abs() < 1e-4,
+        (position_of(&ui, id, param!(test_modules::PANEL, "span_low")) - low - 0.01).abs() < 1e-4,
         "inside starts on low"
     );
-    assert_eq!(position_of(&ui, id, "span_high"), high, "high stays");
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_high")),
+        high,
+        "high stays"
+    );
     ui.tap(Key::Right, Modifiers::SHIFT);
     assert!(
-        (position_of(&ui, id, "span_low") - low - 0.011).abs() < 1e-4,
+        (position_of(&ui, id, param!(test_modules::PANEL, "span_low")) - low - 0.011).abs() < 1e-4,
         "Shift is finer"
     );
-    let kept = position_of(&ui, id, "span_low");
+    let kept = position_of(&ui, id, param!(test_modules::PANEL, "span_low"));
     ui.tap(Key::Escape, none);
-    assert_eq!(position_of(&ui, id, "span_low"), kept, "Escape lets go and keeps it");
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low")),
+        kept,
+        "Escape lets go and keeps it"
+    );
 
     // Not grabbed, the arrows pick: the band, then high, and stop there.
     ui.tap(Key::Right, none);
     ui.tap(Key::Right, none);
     ui.tap(Key::Right, none);
-    assert_eq!(position_of(&ui, id, "span_low"), kept, "picking changes nothing");
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low")),
+        kept,
+        "picking changes nothing"
+    );
     ui.tap(Key::Enter, none);
     ui.tap(Key::Left, none);
     assert!(
-        (position_of(&ui, id, "span_high") - high + 0.01).abs() < 1e-4,
+        (position_of(&ui, id, param!(test_modules::PANEL, "span_high")) - high + 0.01).abs() < 1e-4,
         "high is grabbed"
     );
     // A long way down: it stops at low.
     for _ in 0..80 {
         ui.tap(Key::Left, none);
     }
-    assert_eq!(position_of(&ui, id, "span_high"), position_of(&ui, id, "span_low"));
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_high")),
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low"))
+    );
     ui.tap(Key::Enter, none);
 
     // The band moves both.
     ui.tap(Key::Left, none);
     ui.tap(Key::Space, none);
-    let before = position_of(&ui, id, "span_low");
+    let before = position_of(&ui, id, param!(test_modules::PANEL, "span_low"));
     ui.tap(Key::Left, none);
-    assert!((position_of(&ui, id, "span_low") - before + 0.01).abs() < 1e-4);
-    assert!((position_of(&ui, id, "span_high") - before + 0.01).abs() < 1e-4);
+    assert!((position_of(&ui, id, param!(test_modules::PANEL, "span_low")) - before + 0.01).abs() < 1e-4);
+    assert!((position_of(&ui, id, param!(test_modules::PANEL, "span_high")) - before + 0.01).abs() < 1e-4);
 
     // Tab leaves from a grab, and arrows then belong to the next control.
     ui.tap(Key::Tab, none);
-    let after = position_of(&ui, id, "span_low");
+    let after = position_of(&ui, id, param!(test_modules::PANEL, "span_low"));
     ui.tap(Key::Left, none);
-    assert_eq!(position_of(&ui, id, "span_low"), after, "the grab ended");
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low")),
+        after,
+        "the grab ended"
+    );
 }
 
 /// Nothing redraws while nothing a pad or a range shows changes: refreshing
@@ -2027,7 +2113,7 @@ fn the_keyboard_goes_inside_a_range() {
 #[test]
 fn two_value_widgets_do_not_redraw_when_nothing_changes() {
     let mut ui = Ui::open("sine.ron");
-    select_new(&mut ui, "test.panel");
+    select_new(&mut ui, &test_modules::PANEL);
     let generation = ui.app().session.values.generation();
     ui.app_mut().refresh_values();
     let session = &mut ui.app_mut().session;
@@ -2053,7 +2139,7 @@ fn the_tempo_number_steps_by_whole_beats_per_minute() {
         .send(Message::Inspector(crate::inspector::Message::SelectModule(transport.0)));
     ui.redraw();
     focus_control(&mut ui, transport, "tempo");
-    let tempo = |ui: &Ui| param_value(ui, transport, "tempo");
+    let tempo = |ui: &Ui| param_value(ui, transport, param!(transport::TRANSPORT, "tempo"));
     let start = tempo(&ui);
     let up = Key::Up;
     ui.tap(up, Modifiers::NONE);
@@ -2074,11 +2160,11 @@ fn the_tempo_number_steps_by_whole_beats_per_minute() {
     }
     assert_eq!(tempo(&ui), 120.0);
 
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     focus_control(&mut ui, id, "tempo");
-    let before = position_of(&ui, id, "tempo");
+    let before = position_of(&ui, id, param!(test_modules::PANEL, "tempo"));
     ui.tap(up, Modifiers::NONE);
-    assert!((position_of(&ui, id, "tempo") - before - 0.01).abs() < 1e-4);
+    assert!((position_of(&ui, id, param!(test_modules::PANEL, "tempo")) - before - 0.01).abs() < 1e-4);
 }
 
 /// A press ends a grab: back on the same range, the arrows change nothing
@@ -2086,16 +2172,16 @@ fn the_tempo_number_steps_by_whole_beats_per_minute() {
 #[test]
 fn a_press_ends_the_inside_of_a_range() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     focus_control(&mut ui, id, "span_low");
     let none = Modifiers::NONE;
     ui.tap(Key::Enter, none);
     ui.tap(Key::Space, none);
     ui.wait(std::time::Duration::from_millis(450));
     focus_control(&mut ui, id, "span_low");
-    let before = position_of(&ui, id, "span_low");
+    let before = position_of(&ui, id, param!(test_modules::PANEL, "span_low"));
     ui.tap(Key::Right, none);
-    assert_eq!(position_of(&ui, id, "span_low"), before);
+    assert_eq!(position_of(&ui, id, param!(test_modules::PANEL, "span_low")), before);
 }
 
 /// Escape lets a grab go before it hides pinned lines, and hides them
@@ -2104,17 +2190,8 @@ fn a_press_ends_the_inside_of_a_range() {
 #[test]
 fn escape_lets_a_grab_go_before_it_hides_pinned_lines() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("level")
-        .unwrap();
+    let id = select_new(&mut ui, &test_modules::PANEL);
+    let index = param!(test_modules::PANEL, "level").index();
     let _ = ui
         .app_mut()
         .send(Message::Modulation(crate::modulation::Message::Assign {
@@ -2144,16 +2221,23 @@ fn escape_lets_a_grab_go_before_it_hides_pinned_lines() {
     ui.tap(Key::Escape, none);
     ui.tap(Key::Escape, none);
     ui.tap(Key::Space, none);
-    let before = position_of(&ui, id, "span_low");
+    let before = position_of(&ui, id, param!(test_modules::PANEL, "span_low"));
     ui.tap(Key::Right, none);
-    assert!(position_of(&ui, id, "span_low") > before, "still inside");
+    assert!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low")) > before,
+        "still inside"
+    );
 
     // With no pinned lines left, the same two Escapes leave the range.
     ui.tap(Key::Escape, none);
     ui.tap(Key::Escape, none);
-    let before = position_of(&ui, id, "span_low");
+    let before = position_of(&ui, id, param!(test_modules::PANEL, "span_low"));
     ui.tap(Key::Right, none);
-    assert_eq!(position_of(&ui, id, "span_low"), before, "left the range");
+    assert_eq!(
+        position_of(&ui, id, param!(test_modules::PANEL, "span_low")),
+        before,
+        "left the range"
+    );
 }
 
 /// Learn mode arms nothing on a range. Space outside its inside does what
@@ -2163,7 +2247,7 @@ fn escape_lets_a_grab_go_before_it_hides_pinned_lines() {
 #[test]
 fn a_range_reports_both_values_and_names_each_handle() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let widget = widget_of(&ui, id, "span_low");
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == id.0).unwrap();
@@ -2224,10 +2308,10 @@ fn widget_of(ui: &Ui, module: ModuleId, param: &str) -> usize {
 #[test]
 fn a_number_steps_by_one_and_shows_the_base_value() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     let count = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(id).unwrap();
-        node.params[node.descriptor.param_index("count").unwrap()]
+        node.params[param!(test_modules::PANEL, "count").index()]
     };
     assert_eq!(count(&ui), 7.0);
     let at = ui.control(id.0, "count");
@@ -2260,9 +2344,10 @@ fn a_number_steps_by_one_and_shows_the_base_value() {
 }
 
 /// The value of a parameter by name.
-fn param_value(ui: &Ui, module: ModuleId, name: &str) -> f32 {
+fn param_value(ui: &Ui, module: ModuleId, key: ParamKey) -> f32 {
     let node = ui.app().session.controller.graph().node(module).unwrap();
-    node.params[node.descriptor.param_index(name).unwrap()]
+    assert!(key.is_of(node.descriptor), "{key} is not on {}", node.descriptor.id);
+    node.params[key.index()]
 }
 
 /// Focuses a canvas control by clicking it.
@@ -2280,7 +2365,7 @@ fn focus_control(ui: &mut Ui, module: ModuleId, name: &str) {
 fn the_snapshot_shows_the_typed_field() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
-    let id = select_new(&mut ui, "loom.filter.multimode");
+    let id = select_new(&mut ui, &filter::SVF);
     focus_control(&mut ui, id, "cutoff");
     ui.redraw();
     assert_eq!(ui.app().ui_snapshot().typed_field, None, "a click opens no field");
@@ -2308,7 +2393,7 @@ fn the_snapshot_shows_the_typed_field() {
 #[test]
 fn the_typed_field_is_null_without_the_control_channel() {
     let mut ui = Ui::open("subtractive.ron");
-    let id = select_new(&mut ui, "loom.filter.multimode");
+    let id = select_new(&mut ui, &filter::SVF);
     focus_control(&mut ui, id, "cutoff");
     ui.typewrite("4");
     ui.redraw();
@@ -2330,7 +2415,10 @@ fn typing_on_a_focused_knob_sets_the_exact_value() {
     let steps = ui.app().session.edits.history.len();
     ui.typewrite("128");
     ui.tap(Key::Enter, Modifiers::NONE);
-    assert_eq!(param_value(&ui, transport, "tempo"), 128.0);
+    assert_eq!(
+        param_value(&ui, transport, param!(transport::TRANSPORT, "tempo")),
+        128.0
+    );
     assert_eq!(
         ui.app().session.edits.history.len(),
         steps + 1,
@@ -2345,24 +2433,28 @@ fn typing_on_a_focused_knob_sets_the_exact_value() {
 fn typed_text_commits_units_and_bad_text_is_corrected_in_place() {
     let none = Modifiers::NONE;
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
+    let id = select_new(&mut ui, &test_modules::PANEL);
     focus_control(&mut ui, id, "cutoff");
     ui.typewrite("2k");
     ui.tap(Key::Enter, none);
-    assert_eq!(param_value(&ui, id, "cutoff"), 2000.0);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "cutoff")), 2000.0);
 
     focus_control(&mut ui, id, "tempo");
     ui.typewrite("1");
     ui.typewrite("abc");
-    let before = param_value(&ui, id, "tempo");
+    let before = param_value(&ui, id, param!(test_modules::PANEL, "tempo"));
     ui.tap(Key::Enter, none);
-    assert_eq!(param_value(&ui, id, "tempo"), before, "bad text commits nothing");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "tempo")),
+        before,
+        "bad text commits nothing"
+    );
     for _ in 0..3 {
         ui.tap(Key::Backspace, none);
     }
     ui.typewrite("50");
     ui.tap(Key::Enter, none);
-    assert_eq!(param_value(&ui, id, "tempo"), 150.0);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "tempo")), 150.0);
     assert!(
         ui.app().session.controller.graph().node(id).is_some(),
         "the module stays"
@@ -2377,12 +2469,12 @@ fn typed_text_commits_units_and_bad_text_is_corrected_in_place() {
 fn a_time_takes_typed_milliseconds() {
     let none = Modifiers::NONE;
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "loom.fx.delay");
+    let id = select_new(&mut ui, &fx::delay::DELAY);
     for (text, value) in [("400 ms", 0.4), ("400ms", 0.4), ("0,5 ms", 0.001)] {
         focus_control(&mut ui, id, "time");
         ui.typewrite(text);
         ui.tap(Key::Enter, none);
-        let time = param_value(&ui, id, "time");
+        let time = param_value(&ui, id, param!(fx::delay::DELAY, "time"));
         assert!((time - value).abs() < 1e-6, "{text} gave {time}");
     }
 }
@@ -2393,17 +2485,8 @@ fn a_time_takes_typed_milliseconds() {
 fn enter_then_enter_keeps_a_value_the_text_rounds() {
     let none = Modifiers::NONE;
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("tempo")
-        .unwrap();
+    let id = select_new(&mut ui, &test_modules::PANEL);
+    let index = param!(test_modules::PANEL, "tempo").index();
     let _ = ui
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::ParamValue {
@@ -2417,7 +2500,7 @@ fn enter_then_enter_keeps_a_value_the_text_rounds() {
     let steps = ui.app().session.edits.history.len();
     ui.tap(Key::Enter, none);
     ui.tap(Key::Enter, none);
-    assert_eq!(param_value(&ui, id, "tempo"), 127.96);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "tempo")), 127.96);
     assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");
 }
 
@@ -2427,9 +2510,8 @@ fn enter_then_enter_keeps_a_value_the_text_rounds() {
 #[test]
 fn the_inspector_takes_typed_values() {
     let mut ui = Ui::open("sine.ron");
-    let id = select_new(&mut ui, "test.panel");
-    let node = ui.app().session.controller.graph().node(id).unwrap();
-    let index = node.descriptor.param_index("cutoff").unwrap();
+    let id = select_new(&mut ui, &test_modules::PANEL);
+    let index = param!(test_modules::PANEL, "cutoff").index();
     let module = id.0;
     let text = |text: &str| {
         Message::Inspector(crate::inspector::Message::ValueText {
@@ -2455,7 +2537,7 @@ fn the_inspector_takes_typed_values() {
             module,
             index,
         }));
-    assert_eq!(param_value(&ui, id, "cutoff"), 440.0);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "cutoff")), 440.0);
     assert_eq!(ui.app().session.edits.history.len(), steps + 1);
     assert!(ui.app().session.value_draft.is_none());
 
@@ -2467,7 +2549,11 @@ fn the_inspector_takes_typed_values() {
             module,
             index,
         }));
-    assert_eq!(param_value(&ui, id, "cutoff"), 440.0, "bad text commits nothing");
+    assert_eq!(
+        param_value(&ui, id, param!(test_modules::PANEL, "cutoff")),
+        440.0,
+        "bad text commits nothing"
+    );
     assert!(ui.app().session.value_draft.is_some(), "and stays to be corrected");
 
     // Escape in its field drops it: the inspector takes Escape first and
@@ -2500,17 +2586,8 @@ fn the_inspector_takes_typed_values() {
 /// Selects a `test.panel` module, and clicks its cutoff value field with a
 /// real press. Returns the module and the parameter index.
 fn focus_cutoff_field(ui: &mut Ui) -> (ModuleId, usize) {
-    let id = select_new(ui, "test.panel");
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let id = select_new(ui, &test_modules::PANEL);
+    let index = param!(test_modules::PANEL, "cutoff").index();
     let at = ui.value_field(id.0, index);
     ui.move_to(at);
     ui.press();
@@ -2536,13 +2613,13 @@ fn enter_in_an_inspector_field_leaves_the_canvas_alone() {
     let enter = Key::Enter;
     ui.typewrite("440");
     ui.tap(enter, Modifiers::NONE);
-    assert_eq!(param_value(&ui, id, "cutoff"), 440.0);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "cutoff")), 440.0);
     let others = params(&ui);
 
     // The commit selected the new text, so this number replaces it.
     ui.typewrite("880");
     ui.tap(enter, Modifiers::NONE);
-    assert_eq!(param_value(&ui, id, "cutoff"), 880.0);
+    assert_eq!(param_value(&ui, id, param!(test_modules::PANEL, "cutoff")), 880.0);
     let now = params(&ui);
     for (i, (before, after)) in others.iter().zip(&now).enumerate() {
         if i != index {
@@ -2620,9 +2697,9 @@ fn tab_from_a_value_field_commits_and_moves_on() {
         "the canvas did not take Tab: {messages:?}"
     );
     assert!(
-        (param_value(&ui, id, "cutoff") - 440.0).abs() < 0.5,
+        (param_value(&ui, id, param!(test_modules::PANEL, "cutoff")) - 440.0).abs() < 0.5,
         "committed: {} {messages:?} draft {:?}",
-        param_value(&ui, id, "cutoff"),
+        param_value(&ui, id, param!(test_modules::PANEL, "cutoff")),
         ui.app().session.value_draft.as_ref().map(|d| d.draft.text.clone())
     );
     assert!(ui.app().session.value_draft.is_none());
@@ -2640,7 +2717,7 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     ui.typewrite("500");
     ui.tap(tab, Modifiers::SHIFT);
     assert!(
-        (param_value(&ui, id, "cutoff") - 500.0).abs() < 0.5,
+        (param_value(&ui, id, param!(test_modules::PANEL, "cutoff")) - 500.0).abs() < 0.5,
         "Shift+Tab commits too"
     );
     assert_ne!(ui.app().focus, ui.app().value_field_part(id.0, index), "and moves back");
@@ -2652,7 +2729,10 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     ui.release();
     ui.typewrite("abc");
     ui.tap(tab, Modifiers::NONE);
-    assert!((param_value(&ui, id, "cutoff") - 500.0).abs() < 0.5, "unchanged");
+    assert!(
+        (param_value(&ui, id, param!(test_modules::PANEL, "cutoff")) - 500.0).abs() < 0.5,
+        "unchanged"
+    );
     assert!(ui.app().session.value_draft.is_none(), "the draft went");
     assert!(
         ui.app().alerts.status().contains("not changed"),
@@ -2675,8 +2755,7 @@ fn a_draft_ends_when_focus_moves_or_the_patch_changes() {
     );
     assert!(ui.app().focus.is_some());
 
-    let node = ui.app().session.controller.graph().node(id).unwrap();
-    let other = node.descriptor.param_index("level").unwrap();
+    let other = param!(test_modules::PANEL, "level").index();
     let at = ui.value_field(id.0, other);
     ui.move_to(at);
     ui.press();
@@ -2702,7 +2781,12 @@ fn a_draft_ends_when_focus_moves_or_the_patch_changes() {
 #[test]
 fn a_readout_shows_text_and_a_press_selects_its_module() {
     let mut ui = Ui::open("sine.ron");
-    let id = ui.app_mut().session.controller.add_module("test.readout").unwrap();
+    let id = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module(&test_modules::READOUT)
+        .unwrap();
     ui.app_mut().refresh();
     ui.step::<crate::ui_test::Input>(&[]);
     ui.app_mut().run_engine(4800);
@@ -2740,7 +2824,7 @@ fn a_readout_shows_text_and_a_press_selects_its_module() {
 fn a_voice_count_edit_recompiles_and_undo_redo_follow() {
     use loom_ui_core::{Key, Modifiers};
     let mut ui = Ui::open("sine.ron");
-    let source = select_new(&mut ui, "test.voices");
+    let source = select_new(&mut ui, &test_modules::VOICES);
     let control = ui.control(source.0, "voices");
     ui.move_to(control);
     ui.press();
@@ -2748,7 +2832,9 @@ fn a_voice_count_edit_recompiles_and_undo_redo_follow() {
     ui.tap(Key::Up, Modifiers::NONE);
     let width = |ui: &Ui| {
         let c = &ui.app().session.controller;
-        c.last_report().width(c.output_ref(source, "out").unwrap()).voices
+        c.last_report()
+            .width(c.output(source, output!(test_modules::VOICES, "out")).unwrap())
+            .voices
     };
     assert_eq!(width(&ui), 2);
     assert!(
@@ -2779,7 +2865,7 @@ fn a_voice_count_edit_recompiles_and_undo_redo_follow() {
 
 /// Descriptor lookup keeps the test independent of parameter ordering.
 fn test_modules_voice_index() -> usize {
-    loom_modules::test_modules::VOICES.param_index("voices").unwrap()
+    param_index!(test_modules::VOICES, "voices")
 }
 
 /// Button-only rows retain existing assignments and removal without offering new modulation.
@@ -2787,12 +2873,18 @@ fn test_modules_voice_index() -> usize {
 fn a_button_only_row_keeps_existing_modulation_removable() {
     use crate::inspector::ids;
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.control.button");
+    let button = select_new(&mut ui, &ui::BUTTON);
     let assignment = ui
         .app_mut()
         .session
         .controller
-        .add_assignment_named(ModuleId(7), "out", button, "on", 0.25)
+        .assign(
+            ModuleId(7),
+            output!(env::ENVELOPE, "out"),
+            button,
+            param!(ui::BUTTON, "on"),
+            0.25,
+        )
         .unwrap();
     ui.app_mut().commit();
     inspector_row(&mut ui, button.0, "On");
@@ -2827,7 +2919,7 @@ fn undo_right_after_a_click_into_a_field_leaves_the_patch() {
         added = Some(
             app.session
                 .controller
-                .add_module("test.panel")
+                .add_module(&test_modules::PANEL)
                 .expect("a built-in module"),
         );
         app.commit();
@@ -2837,16 +2929,7 @@ fn undo_right_after_a_click_into_a_field_leaves_the_patch() {
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
     ui.redraw();
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let index = param!(test_modules::PANEL, "cutoff").index();
     let steps = ui.app().session.edits.history.len();
     assert!(steps > 0, "the patch has a step to undo");
 

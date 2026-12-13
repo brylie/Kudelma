@@ -1,10 +1,14 @@
 //! Static module descriptions.
 
+// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 mod category;
 mod data;
 mod display;
 mod face;
 mod format;
+mod key;
 mod lint;
 mod panel;
 mod param;
@@ -24,6 +28,7 @@ pub use face::{
     Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
 pub use format::{decibel_text, number_text, percent_points, percent_text};
+pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveWidget, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS,
@@ -242,6 +247,13 @@ pub struct ModuleDescriptor {
     /// with the role names it maps to its own. Empty on most modules. The
     /// registry checks each one when the module is registered.
     pub roles: &'static [crate::role::FillsRole],
+}
+
+/// Shows the module ID, for messages.
+impl core::fmt::Display for ModuleDescriptor {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.pad(self.id)
+    }
 }
 
 impl ModuleDescriptor {

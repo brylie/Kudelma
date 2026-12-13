@@ -6,6 +6,9 @@
 //! them on the face's fixed logarithmic axis and names the axis's ends and
 //! decades. It runs on the control thread when the face's key changes.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::value_words;
 use loom_canvas::{Decade, EchoPicture, EchoStem, End, FacePicture, FaceValue, HandlePlace, log_position};
 use loom_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, TapsPicture, Tempo};
@@ -113,8 +116,8 @@ pub(crate) fn value(
     let mut displays = [0.0; loom_core::MAX_DISPLAYS];
     for (value, display) in displays.iter_mut().zip(d.displays) {
         *value = match display.name {
-            "time_now" => picture.time as f32,
-            "held" => f32::from(u8::from(picture.held)),
+            loom_core::shared_names::taps::TIME_NOW => picture.time as f32,
+            loom_core::shared_names::taps::HELD => f32::from(u8::from(picture.held)),
             _ => 0.0,
         };
     }

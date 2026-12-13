@@ -1,12 +1,13 @@
 use super::*;
 use crate::descriptor::fixtures::*;
+use crate::{input_index, output_index, param_index};
 
 /// Looked up at compile time, the way modules name their indices.
-const NAMED_CUTOFF: usize = NAMED.param_index("cutoff").unwrap();
+const NAMED_CUTOFF: usize = param_index!(NAMED, "cutoff");
 
-const NAMED_CUTOFF_IN: usize = NAMED.input_index("cutoff").unwrap();
+const NAMED_CUTOFF_IN: usize = input_index!(NAMED, "cutoff");
 
-const NAMED_HIGH_OUT: usize = NAMED.output_index("high").unwrap();
+const NAMED_HIGH_OUT: usize = output_index!(NAMED, "high");
 
 /// Each lookup searches its own list, at compile time and at run time.
 #[test]
@@ -122,8 +123,8 @@ static COUNTED: ModuleDescriptor = ModuleDescriptor {
     data: &[],
     roles: &[],
 };
-const COUNTED_MODE: usize = COUNTED.param_index("mode").unwrap();
-const COUNTED_UNISON: usize = COUNTED.param_index("unison").unwrap();
+const COUNTED_MODE: usize = param_index!(COUNTED, "mode");
+const COUNTED_UNISON: usize = param_index!(COUNTED, "unison");
 
 /// The effective value of a count-filtered choice is the stored one when the
 /// count offers it, else the first choice offered there.
@@ -190,7 +191,7 @@ static COUNTED_EIGHT: ModuleDescriptor = ModuleDescriptor {
 /// a missing count offers Oldest and Quietest, so a stored Legato plays Oldest.
 #[test]
 fn a_missing_count_counts_as_its_default() {
-    let mode = COUNTED_EIGHT.param_index("mode").unwrap();
+    let mode = param_index!(COUNTED_EIGHT, "mode");
     assert_eq!(COUNTED_EIGHT.effective_value(mode, &[]), 0.0);
     assert_eq!(COUNTED.effective_value(COUNTED_MODE, &[]), 2.0);
 }
@@ -208,8 +209,8 @@ static BY_MODE: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::EMPTY,
     ..COUNTED
 };
-const BY_MODE_MODE: usize = BY_MODE.param_index("mode").unwrap();
-const BY_MODE_DRIVE: usize = BY_MODE.param_index("drive").unwrap();
+const BY_MODE_MODE: usize = param_index!(BY_MODE, "mode");
+const BY_MODE_DRIVE: usize = param_index!(BY_MODE, "drive");
 
 /// A value that reads in dB by a choice takes the span of the choice held,
 /// and of the default choice when the values leave it out; typed text reads
@@ -285,7 +286,7 @@ fn a_span_by_choice_names_its_choice() {
         BY_MODE.range_text_at_defaults(BY_MODE_DRIVE).as_deref(),
         Some("0 to 1 (shown as 0 dB to +30 dB in Middle)")
     );
-    let mode = BY_MODE.param_index("mode").unwrap();
+    let mode = param_index!(BY_MODE, "mode");
     assert_eq!(
         BY_MODE.range_text_at_defaults(mode),
         Some(BY_MODE.params[mode].range_text())

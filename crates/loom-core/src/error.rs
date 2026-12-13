@@ -50,6 +50,25 @@ pub enum LoomError {
     /// No module with this ID in the graph.
     #[error("no module with id {0}")]
     UnknownModule(ModuleId),
+    /// A module type that this controller's registry does not hold: no
+    /// module of that ID, or a different descriptor with the same ID
+    /// (ADR-0080).
+    #[error("module type `{0}` is not the one registered under that ID")]
+    UnregisteredDescriptor(&'static str),
+    /// A typed key used on a module of another type (ADR-0080): a port,
+    /// parameter, or data slot of `key` asked of a module that is a
+    /// `module_kind`.
+    #[error("module {module} is a `{module_kind}`, but the {what} key belongs to `{key}`")]
+    WrongModuleType {
+        /// The module.
+        module: ModuleId,
+        /// Its type's ID.
+        module_kind: &'static str,
+        /// The type the key was looked up on.
+        key: &'static str,
+        /// "input", "output", "parameter", or "data slot".
+        what: &'static str,
+    },
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),

@@ -1,4 +1,5 @@
 use super::*;
+use crate::math;
 use loom_core::testing::run;
 
 /// Runs one block with a fixed input and level and returns the last sample.
@@ -96,5 +97,5 @@ fn the_exponential_curve_meets_the_line_at_1_with_no_step() {
 #[test]
 fn scales_ranges_are_the_wide_list_with_a_finer_one_first() {
     assert_eq!(SCALE_RANGES[0], ParamRange::new(-0.01, 0.01));
-    assert_eq!(&SCALE_RANGES[1..], crate::math::WIDE_RANGES);
+    assert_eq!(&SCALE_RANGES[1..], math::WIDE_RANGES);
 }

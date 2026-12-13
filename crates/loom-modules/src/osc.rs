@@ -14,7 +14,7 @@ use crate::own_phase::{
 };
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::noise::Colour;
@@ -208,7 +208,7 @@ struct Pulse {
 
 impl Pulse {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&PULSE);
-    const WIDTH: usize = PULSE.param_index("width").unwrap();
+    const WIDTH: usize = param_index!(PULSE, "width");
 }
 
 impl Module for Pulse {
@@ -326,7 +326,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 2.5.",
+        description: "Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -361,6 +361,9 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
+/// Noise's streams: one lane, the seed word of its generator.
+pub(crate) const NOISE_STREAMS: crate::rand::Streams = crate::rand::Streams::of(&NOISE, 1);
+
 /// State for `loom.osc.noise`. The generator and its sources are in
 /// [`noise`]. The module adds the channel's seed and the knobs.
 struct Noise {
@@ -376,8 +379,8 @@ struct Noise {
 }
 
 impl Noise {
-    const SEED: usize = NOISE.param_index("seed").unwrap();
-    const COLOUR: usize = NOISE.param_index("colour").unwrap();
+    const SEED: usize = param_index!(NOISE, "seed");
+    const COLOUR: usize = param_index!(NOISE, "colour");
 
     fn new(sample_rate: f32) -> Self {
         Self {
@@ -389,9 +392,10 @@ impl Noise {
         }
     }
 
-    /// `seed` with the channel mixed in, so stereo sides differ.
+    /// The generator's seed word for `seed` on this copy's channel, so
+    /// stereo sides and voices differ (rand.rs, [`crate::rand::Streams`]).
     fn channel_seed(&self, seed: u32) -> u32 {
-        channel_seed(seed, self.channel)
+        NOISE_STREAMS.word(seed, self.channel, 0)
     }
 
     /// Starts every stream again from `seed`.
@@ -415,7 +419,8 @@ pub(crate) fn stream_channel(ctx: &ProcessContext<'_>) -> usize {
 
 /// `seed` with a stream index from [`stream_channel`] mixed in, so the
 /// sides of a stereo pair and the voices of a bundle draw different
-/// numbers. Noise and the Bit Reducer share it.
+/// numbers. The Bit Reducer uses it for its fixed seeds; Noise takes its
+/// word from [`NOISE_STREAMS`].
 ///
 /// The voice goes in with XOR above bit 16, so any seed gives a distinct
 /// word for every voice, and for a seed below 2^17, such as Noise's, it is
@@ -497,6 +502,19 @@ impl Module for Noise {
         self.restart(self.active);
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SINE,
+    &SAW,
+    &PULSE,
+    &TRIANGLE,
+    &NOISE,
+];
 
 #[cfg(test)]
 mod tests;

@@ -22,7 +22,7 @@
 //! same pitch on the next chord is kept, and a stolen pitch stays silent until
 //! the next rise.
 
-use crate::pitch::{CLASSES, EVERY_CLASS};
+use crate::pitch::{own_bits, own_scale_slot, scale_param};
 use crate::steps::{Enter, Input, LaneEntry, Source, StepReader};
 use crate::voice::{
     OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, stereo_mean, voices_param,
@@ -32,16 +32,14 @@ use loom_core::signal::GateReader;
 use loom_core::{
     Channels, ChordEntry, ChordField, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange,
     DisplaySpec, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index,
+    output_index, param_index,
 };
 use loom_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
 
 /// The most steps a chord lane holds.
 const MAX_STEPS: usize = 64;
-
-/// The own scale's one lane starts with every class in.
-static OWN_DEFAULT: [&[usize]; 1] = [&EVERY_CLASS];
 
 /// A `Downmix` input of Chord.
 const fn input(
@@ -229,17 +227,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             ..voices_param(8.0)
         },
         mode_param(OLDEST),
-        whole(
-            "scale",
-            "Scale",
-            "Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale.",
-            0.0,
-            1.0,
-            0.0,
-        )
-        .shapes_graph()
-        .patch_scale()
-        .choices(&["Patch", "Own"]),
+        scale_param("Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale."),
         whole(
             "root",
             "Scale root",
@@ -317,18 +305,9 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             saved: true,
             default: DataDefault::Empty,
         },
-        DataSlotSpec {
-            name: "scale",
-            label: "Scale notes",
-            description: "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
-            kind: DataKind::Pattern(PatternSpec {
-                lanes: &[LaneKind::Gates],
-                steps: CLASSES,
-                attributes: false,
-            }),
-            saved: true,
-            default: DataDefault::Gates(&OWN_DEFAULT),
-        },
+        own_scale_slot(
+            "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
+        ),
     ],
     roles: &[],
 };
@@ -388,29 +367,29 @@ struct ChordPlayer {
 }
 
 impl ChordPlayer {
-    const PHASE_IN: usize = CHORD.input_index("phase").unwrap();
-    const CLOCK_IN: usize = CHORD.input_index("clock").unwrap();
-    const RESET_IN: usize = CHORD.input_index("reset").unwrap();
-    const SELECT_IN: usize = CHORD.input_index("select").unwrap();
-    const GATE_IN: usize = CHORD.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = CHORD.input_index("velocity").unwrap();
-    const LEVEL_IN: usize = CHORD.input_index("level").unwrap();
-    const PITCH_OUT: usize = CHORD.output_index("pitch").unwrap();
-    const GATE_OUT: usize = CHORD.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = CHORD.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = CHORD.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = CHORD.output_index("timbre").unwrap();
-    const READ: usize = CHORD.param_index("read").unwrap();
-    const DIVISION: usize = CHORD.param_index("division").unwrap();
-    const STEPS: usize = CHORD.param_index("steps").unwrap();
-    const OCTAVE: usize = CHORD.param_index("octave").unwrap();
-    const INVERSION: usize = CHORD.param_index("inversion").unwrap();
-    const SPREAD: usize = CHORD.param_index("spread").unwrap();
-    const MODE: usize = CHORD.param_index("mode").unwrap();
-    const SCALE: usize = CHORD.param_index("scale").unwrap();
-    const ROOT: usize = CHORD.param_index("root").unwrap();
-    const CHORDS_DATA: usize = CHORD.data_index("chords").unwrap();
-    const SCALE_DATA: usize = CHORD.data_index("scale").unwrap();
+    const PHASE_IN: usize = input_index!(CHORD, "phase");
+    const CLOCK_IN: usize = input_index!(CHORD, "clock");
+    const RESET_IN: usize = input_index!(CHORD, "reset");
+    const SELECT_IN: usize = input_index!(CHORD, "select");
+    const GATE_IN: usize = input_index!(CHORD, "gate");
+    const VELOCITY_IN: usize = input_index!(CHORD, "velocity");
+    const LEVEL_IN: usize = input_index!(CHORD, "level");
+    const PITCH_OUT: usize = output_index!(CHORD, "pitch");
+    const GATE_OUT: usize = output_index!(CHORD, "gate");
+    const VELOCITY_OUT: usize = output_index!(CHORD, "velocity");
+    const PRESSURE_OUT: usize = output_index!(CHORD, "pressure");
+    const TIMBRE_OUT: usize = output_index!(CHORD, "timbre");
+    const READ: usize = param_index!(CHORD, "read");
+    const DIVISION: usize = param_index!(CHORD, "division");
+    const STEPS: usize = param_index!(CHORD, "steps");
+    const OCTAVE: usize = param_index!(CHORD, "octave");
+    const INVERSION: usize = param_index!(CHORD, "inversion");
+    const SPREAD: usize = param_index!(CHORD, "spread");
+    const MODE: usize = param_index!(CHORD, "mode");
+    const SCALE: usize = param_index!(CHORD, "scale");
+    const ROOT: usize = param_index!(CHORD, "root");
+    const CHORDS_DATA: usize = data_index!(CHORD, "chords");
+    const SCALE_DATA: usize = data_index!(CHORD, "scale");
     /// What a non-finite `select` or `velocity` reads: the port default
     /// (ADR-0043), never a literal.
     const SELECT_DEFAULT: f32 = Self::port_default(Self::SELECT_IN);
@@ -453,15 +432,6 @@ impl ChordPlayer {
         let spec = &CHORD.params[index];
         let value = if value.is_nan() { spec.default } else { value };
         value.round().clamp(spec.min, spec.max) as i32
-    }
-
-    /// The module's own scale bits, from its data: a cell that is on puts its
-    /// class in.
-    fn own_bits(io: &PortIo<'_>) -> u64 {
-        let pattern = io.pattern(Self::SCALE_DATA);
-        (0..CLASSES).fold(0u64, |bits, class| {
-            bits | (u64::from(pattern.step(0, class).on) << class)
-        })
     }
 
     /// The pitches of `entry`: none for a Rest or no entry.
@@ -546,7 +516,7 @@ impl Module for ChordPlayer {
         let count = tuning.count();
         let transport = *ctx.transport();
         let pattern = io.pattern(Self::CHORDS_DATA);
-        let own_bits = self.own.then(|| Self::own_bits(io));
+        let own_bits = self.own.then(|| own_bits(io, Self::SCALE_DATA));
         let level_patched = !io.uses_default(Self::LEVEL_IN);
         let cabled = !io.uses_default(Self::PHASE_IN);
         let [read, division, steps, octave, inversion, spread, mode, root] = [

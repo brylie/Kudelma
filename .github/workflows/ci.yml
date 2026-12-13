@@ -50,9 +50,18 @@ jobs:
       - uses: jdx/mise-action@v5
       - name: Format
         run: mise run fmt
+      - name: Names through descriptors
+        if: ${{ !cancelled() }}
+        run: mise run names
       - name: Spelling
         if: ${{ !cancelled() }}
         run: mise run typos
+      - name: Sorted lists
+        if: ${{ !cancelled() }}
+        run: mise run keep-sorted
+      - name: Catalogue summary
+        if: ${{ !cancelled() }}
+        run: mise run catalogue-summary
       - name: ADR status
         if: ${{ !cancelled() }}
         run: mise run adr-status

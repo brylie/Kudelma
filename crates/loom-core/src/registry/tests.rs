@@ -42,12 +42,16 @@ const fn display(name: &'static str) -> crate::DisplaySpec {
 #[test]
 fn parses_kinds() {
     assert_eq!(
+        // Kept as text (ADR-0080): parses kind text, on purpose.
+        // ast-grep-ignore: module-id-literal
         ModuleKind::parse("loom.osc.sine@2").unwrap(),
         ModuleKind {
+            // ast-grep-ignore: module-id-literal
             id: "loom.osc.sine".into(),
             version: 2
         }
     );
+    // ast-grep-ignore: module-id-literal
     assert_eq!(ModuleKind::parse("loom.osc.sine").unwrap().version, 1);
     assert!(ModuleKind::parse("@1").is_err());
     assert!(ModuleKind::parse("x@y").is_err());
@@ -384,6 +388,8 @@ fn accepts_stereo_modules_with_downmix_inputs() {
 }
 
 #[test]
+// edge: checks the registry's and the descriptor's own lookups (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn registers_undocumented_modules_with_notes() {
     static QUIET: ModuleDescriptor = ModuleDescriptor {
         id: "test.quiet",
@@ -612,6 +618,8 @@ macro_rules! with_params {
 /// Every parameter has usable base bounds and a default inside them, even
 /// when its control has no range presets. A fixed value is valid.
 #[test]
+// edge: checks the registry's and the descriptor's own lookups (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn checks_the_bounds_of_a_plain_parameter() {
     for descriptor in [
         with_params!(param("gain", 1.0, 0.0, 0.5, "")),
@@ -1302,6 +1310,8 @@ fn refuses_a_role_declaration_missing_a_parameter() {
 /// An internal module is registered and resolved like any other, but the
 /// browser's list leaves it out.
 #[test]
+// edge: checks the registry's and the descriptor's own lookups (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn internal_modules_are_not_browsable() {
     static HIDDEN: ModuleDescriptor = ModuleDescriptor {
         id: "test.hidden",
@@ -1461,6 +1471,8 @@ fn refused(data: &'static [crate::DataSlotSpec]) -> Option<String> {
 /// Data slots are found by name, and two of a module's slots never share
 /// one (module-data.md, Data slots).
 #[test]
+// edge: checks the registry's and the descriptor's own lookups (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn data_slots_have_unique_names() {
     static OK: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, None), buffer("b", 2, 1800.0, Some(2048))];
     assert_eq!(refused(OK), None);

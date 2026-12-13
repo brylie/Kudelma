@@ -1,6 +1,7 @@
 use super::*;
 use crate::{ItemRef, Patch, PatchCable};
 use loom_core::roles;
+use loom_modules::filter;
 
 /// A patch with a Filter slot inside a Voice sub-patch: the spec's example
 /// (`docs/design/sub-patches.md`, Patch file), with a held SVF and a held
@@ -72,7 +73,7 @@ fn the_slot_example_round_trips() {
     assert_eq!(field.part, Some(3));
     assert_eq!(field.held.len(), 2);
     assert_eq!(
-        field.held[&PartKey::Module("loom.filter.multimode@2".to_string())].params["resonance"],
+        field.held[&PartKey::Module(filter::SVF.kind())].params["resonance"],
         0.4
     );
     assert!(field.held.contains_key(&PartKey::SubPatch("comb".to_string())));

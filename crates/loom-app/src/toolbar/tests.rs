@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::filter;
 use loom_ui_core::UiId;
 
 /// Every button has a name of its own, a UI ID that is `toolbar` and that
@@ -57,7 +58,7 @@ fn a_disabled_button_says_why() {
     assert_eq!(button(&app, "new").on, None);
 
     // One edit: a knob turned and let go.
-    let module = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let module = app.session.controller.add_module(&filter::SVF).unwrap().0;
     app.commit();
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::SetControl {
         module,

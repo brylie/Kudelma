@@ -2,8 +2,14 @@
 
 mod common;
 
-use loom_core::{EngineConfig, EngineParts, MidiControl, ModuleId, OutputSafety, Registry, Width, create_engine};
-use loom_modules::{register_all, test_modules};
+use loom_core::{
+    EngineConfig, EngineParts, MidiControl, ModuleId, OutputSafety, Registry, Width, create_engine, display_index,
+    input, output, output_index, param, param_index,
+};
+use loom_modules::{
+    dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand, register_all,
+    test_modules, voice,
+};
 use std::sync::Arc;
 
 #[cfg(debug_assertions)]
@@ -44,22 +50,39 @@ fn render(parts: &mut EngineParts) -> [f32; 512] {
 #[test]
 fn a_structural_edit_recompiles_and_audio_out_sums_voices() {
     let mut parts = engine();
-    let source = parts.controller.add_module("test.voices").unwrap();
-    let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-    parts.controller.connect_named(source, "out", out, "in").unwrap();
+    let source = parts.controller.add_module(&test_modules::VOICES).unwrap();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            source,
+            output!(test_modules::VOICES, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     parts.controller.commit().unwrap();
     assert_eq!(render(&mut parts), [0.01; 512]);
     let revision = parts.controller.revision();
-    parts.controller.set_param_named(source, "voices", 8.0).unwrap();
+    parts
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+        .unwrap();
     assert_eq!(parts.controller.revision(), revision.wrapping_add(1));
-    let port = parts.controller.output_ref(source, "out").unwrap();
+    let port = parts
+        .controller
+        .output(source, output!(test_modules::VOICES, "out"))
+        .unwrap();
     assert_eq!(
         parts.controller.last_report().width(port),
         Width { voices: 8, sides: 1 }
     );
     let sum = (0..8).map(|voice| 0.01 + voice as f32 * 0.01).sum::<f32>();
     assert_eq!(render(&mut parts), [sum; 512]);
-    parts.controller.set_param_named(source, "voices", 1.0).unwrap();
+    parts
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 1.0)
+        .unwrap();
     assert_eq!(render(&mut parts), [0.01; 512]);
 }
 
@@ -68,17 +91,25 @@ fn a_structural_edit_recompiles_and_audio_out_sums_voices() {
 fn ordinary_modules_copy_and_pad_narrower_bundles() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let four = c.add_module("test.voices").unwrap();
-    let eight = c.add_module("test.voices").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(four, "voices", 4.0).unwrap();
-    c.set_param_named(eight, "voices", 8.0).unwrap();
-    c.connect_named(four, "out", add, "a").unwrap();
-    c.connect_named(eight, "out", add, "b").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
+    let four = c.add_module(&test_modules::VOICES).unwrap();
+    let eight = c.add_module(&test_modules::VOICES).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(four, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(eight, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(four, output!(test_modules::VOICES, "out"), add, input!(math::ADD, "a"))
+        .unwrap();
+    c.connect_ports(eight, output!(test_modules::VOICES, "out"), add, input!(math::ADD, "b"))
+        .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(c.output_ref(add, "out").unwrap()).voices, 8);
+    assert_eq!(
+        c.last_report()
+            .width(c.output(add, output!(math::ADD, "out")).unwrap())
+            .voices,
+        8
+    );
     let sum = (0..8)
         .map(|v| (0.01 + v as f32 * 0.01) + if v < 4 { 0.01 + v as f32 * 0.01 } else { 0.0 })
         .sum::<f32>();
@@ -90,17 +121,29 @@ fn ordinary_modules_copy_and_pad_narrower_bundles() {
 fn mono_fans_out_to_every_voice() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let bundle = c.add_module("test.voices").unwrap();
-    let mono = c.add_module("test.linear").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(bundle, "voices", 8.0).unwrap();
-    c.set_param_named(mono, "level", 0.02).unwrap();
-    c.connect_named(bundle, "out", add, "a").unwrap();
-    c.connect_named(mono, "out", add, "b").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
+    let bundle = c.add_module(&test_modules::VOICES).unwrap();
+    let mono = c.add_module(&test_modules::LINEAR).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(bundle, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(mono, param!(test_modules::LINEAR, "level"), 0.02).unwrap();
+    c.connect_ports(
+        bundle,
+        output!(test_modules::VOICES, "out"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(mono, output!(test_modules::LINEAR, "out"), add, input!(math::ADD, "b"))
+        .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(c.output_ref(mono, "out").unwrap()), Width::MONO);
+    assert_eq!(
+        c.last_report()
+            .width(c.output(mono, output!(test_modules::LINEAR, "out")).unwrap()),
+        Width::MONO
+    );
     let sum = (0..8).map(|v| (0.01 + v as f32 * 0.01) + 0.02).sum::<f32>();
     assert_eq!(render(&mut parts), [sum; 512]);
 }
@@ -110,19 +153,25 @@ fn mono_fans_out_to_every_voice() {
 fn structural_parameters_refuse_live_targets() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
     let error = c
-        .add_assignment_named(source, "out", source, "voices", 0.5)
+        .assign(
+            source,
+            output!(test_modules::VOICES, "out"),
+            source,
+            param!(test_modules::VOICES, "voices"),
+            0.5,
+        )
         .unwrap_err();
     assert!(error.to_string().contains("voices"));
     let error = c
-        .map_midi_named(
+        .map_midi_param(
             MidiControl {
                 channel: 0,
                 controller: 12,
             },
             source,
-            "voices",
+            param!(test_modules::VOICES, "voices"),
         )
         .unwrap_err();
     assert!(error.to_string().contains("changes the graph"));
@@ -137,21 +186,35 @@ fn a_failed_structural_edit_preserves_the_running_graph() {
         ..EngineConfig::default()
     });
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(source, "out", add, "a").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let before = render(&mut parts);
-    assert!(parts.controller.set_param_named(source, "voices", 8.0).is_err());
-    let node = parts.controller.graph().node(source).unwrap();
-    assert_eq!(node.params[node.descriptor.param_index("voices").unwrap()], 1.0);
-    assert_eq!(
+    assert!(
         parts
             .controller
-            .last_report()
-            .width(parts.controller.output_ref(source, "out").unwrap()),
+            .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+            .is_err()
+    );
+    let node = parts.controller.graph().node(source).unwrap();
+    assert_eq!(node.params[param!(test_modules::VOICES, "voices").index()], 1.0);
+    assert_eq!(
+        parts.controller.last_report().width(
+            parts
+                .controller
+                .output(source, output!(test_modules::VOICES, "out"))
+                .unwrap()
+        ),
         Width::MONO
     );
     assert_eq!(render(&mut parts), before);
@@ -162,14 +225,31 @@ fn a_failed_structural_edit_preserves_the_running_graph() {
 fn bundle_modulation_does_not_widen_its_target() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let target = c.add_module("test.linear").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 8.0).unwrap();
-    c.add_assignment_named(source, "out", target, "level", 0.5).unwrap();
-    c.connect_named(target, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let target = c.add_module(&test_modules::LINEAR).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.assign(
+        source,
+        output!(test_modules::VOICES, "out"),
+        target,
+        param!(test_modules::LINEAR, "level"),
+        0.5,
+    )
+    .unwrap();
+    c.connect_ports(
+        target,
+        output!(test_modules::LINEAR, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(c.output_ref(target, "out").unwrap()), Width::MONO);
+    assert_eq!(
+        c.last_report()
+            .width(c.output(target, output!(test_modules::LINEAR, "out")).unwrap()),
+        Width::MONO
+    );
     assert!(render(&mut parts).iter().all(|value| value.is_finite()));
 }
 
@@ -178,9 +258,9 @@ fn bundle_modulation_does_not_widen_its_target() {
 fn bundle_harness_checks_each_voice_and_live_capacity() {
     let harness = loom_test::Harness::new(&test_modules::VOICES)
         .frames(1024)
-        .param("voices", 8.0)
+        .param(param!(test_modules::VOICES, "voices"), 8.0)
         .bundle_input(
-            "in",
+            input!(test_modules::VOICES, "in"),
             (0..8)
                 .map(|voice| loom_test::Signal::constant(voice as f32 * 0.02))
                 .collect(),
@@ -188,21 +268,27 @@ fn bundle_harness_checks_each_voice_and_live_capacity() {
     let rendered = harness.check_block_sizes();
     for voice in 0..8 {
         let expected = 0.01 + voice as f32 * 0.01 + voice as f32 * 0.02;
-        assert_eq!(rendered.voice_output("out", voice, 0), &[expected; 1024]);
+        assert_eq!(
+            rendered.voice_output(output!(test_modules::VOICES, "out"), voice, 0),
+            &[expected; 1024]
+        );
     }
     harness.check_reset();
     assert!(harness.check_copy_state(400));
     let resized = loom_test::Harness::new(&test_modules::VOICES)
         .frames(1024)
-        .param("voices", 8.0)
-        .param_at(512.0 / 48_000.0, "voices", 4.0)
+        .param(param!(test_modules::VOICES, "voices"), 8.0)
+        .param_at(512.0 / 48_000.0, param!(test_modules::VOICES, "voices"), 4.0)
         .check_block_sizes();
     assert!(
-        resized.voice_output("out", 7, 0)[..512]
+        resized.voice_output(output!(test_modules::VOICES, "out"), 7, 0)[..512]
             .iter()
             .all(|&value| value > 0.0)
     );
-    assert_eq!(&resized.voice_output("out", 7, 0)[512..], &[0.0; 512]);
+    assert_eq!(
+        &resized.voice_output(output!(test_modules::VOICES, "out"), 7, 0)[512..],
+        &[0.0; 512]
+    );
 }
 
 /// Feedback delays have separate state per voice and survive a width change.
@@ -212,17 +298,31 @@ fn a_feedback_loop_carries_every_voice() {
     // Finish the output fade before connecting the exact-value test graph.
     render(&mut parts);
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let delay = c.add_module("loom.route.one-sample-delay").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 4.0).unwrap();
-    c.connect_named(source, "out", add, "a").unwrap();
-    c.connect_named(delay, "out", add, "b").unwrap();
-    c.connect_named(add, "out", delay, "in").unwrap();
-    c.connect_named(delay, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let delay = c.add_module(&io::UNIT_DELAY).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(delay, output!(io::UNIT_DELAY, "out"), add, input!(math::ADD, "b"))
+        .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), delay, input!(io::UNIT_DELAY, "in"))
+        .unwrap();
+    c.connect_ports(delay, output!(io::UNIT_DELAY, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(c.output_ref(delay, "out").unwrap()).voices, 4);
+    assert_eq!(
+        c.last_report()
+            .width(c.output(delay, output!(io::UNIT_DELAY, "out")).unwrap())
+            .voices,
+        4
+    );
     assert_eq!(c.last_report().loops.len(), 1);
     let mut state = [0.0; 8];
     let mut left = [0.0; 4];
@@ -238,7 +338,10 @@ fn a_feedback_loop_carries_every_voice() {
         }
     }
     assert_eq!(left, right);
-    parts.controller.set_param_named(source, "voices", 8.0).unwrap();
+    parts
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+        .unwrap();
     for _ in 0..2 {
         let mut left = [0.0];
         let mut right = [0.0];
@@ -290,27 +393,46 @@ fn voice_descriptors_require_structural_counts() {
 fn stereo_sides_multiply_with_voices_without_downmixing_them() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let left_source = c.add_module("test.voices").unwrap();
-    let right_source = c.add_module("test.voices").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let split = c.add_module("loom.mix.split").unwrap();
-    let rejoin = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(left_source, "voices", 8.0).unwrap();
-    c.set_param_named(right_source, "voices", 4.0).unwrap();
-    c.connect_named(left_source, "out", join, "left").unwrap();
-    c.connect_named(right_source, "out", join, "right").unwrap();
-    c.connect_named(join, "out", split, "in").unwrap();
-    c.connect_named(split, "left", rejoin, "left").unwrap();
-    c.connect_named(split, "right", rejoin, "right").unwrap();
-    c.connect_named(rejoin, "out", out, "in").unwrap();
+    let left_source = c.add_module(&test_modules::VOICES).unwrap();
+    let right_source = c.add_module(&test_modules::VOICES).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let split = c.add_module(&mix::SPLIT).unwrap();
+    let rejoin = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(left_source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(right_source, param!(test_modules::VOICES, "voices"), 4.0)
+        .unwrap();
+    c.connect_ports(
+        left_source,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        right_source,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), split, input!(mix::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(mix::SPLIT, "left"), rejoin, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(split, output!(mix::SPLIT, "right"), rejoin, input!(mix::JOIN, "right"))
+        .unwrap();
+    c.connect_ports(rejoin, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(
-        c.last_report().width(c.output_ref(join, "out").unwrap()),
+        c.last_report()
+            .width(c.output(join, output!(mix::JOIN, "out")).unwrap()),
         Width { voices: 8, sides: 2 }
     );
     assert_eq!(
-        c.last_report().width(c.output_ref(split, "left").unwrap()),
+        c.last_report()
+            .width(c.output(split, output!(mix::SPLIT, "left")).unwrap()),
         Width { voices: 8, sides: 1 }
     );
     let mut left = [0.0; 512];
@@ -325,13 +447,21 @@ fn stereo_sides_multiply_with_voices_without_downmixing_them() {
 
 /// A sine per pitch, with adjacent voices one semitone apart.
 fn tuned_sines(c: &mut loom_core::Controller, voices: f32, first_pitch: f32) -> ModuleId {
-    let pitch = c.add_module("test.voices").unwrap();
-    c.set_param_named(pitch, "voices", voices).unwrap();
-    c.set_param_named(pitch, "value", first_pitch).unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(pitch, "out", phase, "pitch").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
+    let pitch = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(pitch, param!(test_modules::VOICES, "voices"), voices).unwrap();
+    c.set(pitch, param!(test_modules::VOICES, "value"), first_pitch)
+        .unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(
+        pitch,
+        output!(test_modules::VOICES, "out"),
+        phase,
+        input!(phase::PHASE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
     sine
 }
 
@@ -342,39 +472,57 @@ fn play_filtered_voice(voice: usize, block: usize, first_pitch: Option<f32>) -> 
     const FRAMES: usize = 1024;
     let mut parts = engine();
     let c = &mut parts.controller;
-    let source = if let Some(pitch) = first_pitch {
-        tuned_sines(c, 1.0, pitch + voice as f32 * 0.01)
+    let (source, source_out) = if let Some(pitch) = first_pitch {
+        (
+            tuned_sines(c, 1.0, pitch + voice as f32 * 0.01),
+            output!(osc::SINE, "out"),
+        )
     } else {
         let left = tuned_sines(c, 8.0, PITCHES[0]);
         let right = tuned_sines(c, 8.0, PITCHES[1]);
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(left, "out", join, "left").unwrap();
-        c.connect_named(right, "out", join, "right").unwrap();
-        join
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(left, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(right, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        (join, output!(mix::JOIN, "out"))
     };
-    let filter = c.add_module("loom.filter.multimode").unwrap();
-    let amplifier = c.add_module("loom.level.amplifier").unwrap();
-    c.set_param_named(amplifier, "gain", 0.25).unwrap();
-    c.connect_named(source, "out", filter, "in").unwrap();
-    c.connect_named(filter, "low_pass", amplifier, "in").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let filter = c.add_module(&filter::SVF).unwrap();
+    let amplifier = c.add_module(&level::AMP).unwrap();
+    c.set(amplifier, param!(level::AMP, "gain"), 0.25).unwrap();
+    c.connect_ports(source, source_out, filter, input!(filter::SVF, "in"))
+        .unwrap();
+    c.connect_ports(
+        filter,
+        output!(filter::SVF, "low_pass"),
+        amplifier,
+        input!(level::AMP, "in"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     if first_pitch.is_none() {
-        let split = c.add_module("loom.voice.split").unwrap();
-        c.set_param_named(split, "first", (voice + 1) as f32).unwrap();
-        c.connect_named(amplifier, "out", split, "in").unwrap();
-        c.connect_named(split, "out1", out, "in").unwrap();
+        let split = c.add_module(&voice::SPLIT).unwrap();
+        c.set(split, param!(voice::SPLIT, "first"), (voice + 1) as f32).unwrap();
+        c.connect_ports(amplifier, output!(level::AMP, "out"), split, input!(voice::SPLIT, "in"))
+            .unwrap();
+        c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     } else {
-        c.connect_named(amplifier, "out", out, "in").unwrap();
+        c.connect_ports(amplifier, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     }
     c.commit().unwrap();
     if first_pitch.is_none() {
         let report = c.last_report();
-        for (module, port) in [(filter, "low_pass"), (amplifier, "out")] {
+        for (module, port) in [
+            (filter, output!(filter::SVF, "low_pass")),
+            (amplifier, output!(level::AMP, "out")),
+        ] {
             assert!(
                 report.runs_per_channel(module),
                 "{module:?} runs separately on each side"
             );
-            let width = report.width(c.output_ref(module, port).unwrap());
+            let width = report.width(c.output(module, port).unwrap());
             assert_eq!(width, Width { voices: 8, sides: 2 }, "{module:?}: 16 copies");
         }
     }
@@ -425,19 +573,30 @@ fn eight_seeded_voices_differ_and_repeat() {
             },
         );
         let c = &mut parts.controller;
-        let source = c.add_module("test.voices").unwrap();
-        let random = c.add_module("loom.mod.random").unwrap();
-        let split = c.add_module("loom.voice.split").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(source, "voices", 8.0).unwrap();
-        c.set_param_named(source, "value", 0.7).unwrap();
-        c.connect_named(source, "out", random, "trigger").unwrap();
-        c.connect_named(random, "out", split, "in").unwrap();
-        c.connect_named(split, "out1", out, "in").unwrap();
+        let source = c.add_module(&test_modules::VOICES).unwrap();
+        let random = c.add_module(&rand::RANDOM).unwrap();
+        let split = c.add_module(&voice::SPLIT).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+        c.set(source, param!(test_modules::VOICES, "value"), 0.7).unwrap();
+        c.connect_ports(
+            source,
+            output!(test_modules::VOICES, "out"),
+            random,
+            input!(rand::RANDOM, "trigger"),
+        )
+        .unwrap();
+        c.connect_ports(random, output!(rand::RANDOM, "out"), split, input!(voice::SPLIT, "in"))
+            .unwrap();
+        c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         let mut values = Vec::new();
         for voice in 1..=8 {
-            parts.controller.set_param_named(split, "first", voice as f32).unwrap();
+            parts
+                .controller
+                .set(split, param!(voice::SPLIT, "first"), voice as f32)
+                .unwrap();
             values.push(render(&mut parts)[511]);
         }
         values
@@ -469,29 +628,45 @@ fn voice_spread_gives_both_sides_of_a_voice_one_random_offset() {
         },
     );
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let spread = c.add_module("loom.voice.spread").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 8.0).unwrap();
-    c.set_param_named(spread, "mode", 2.0).unwrap();
-    c.set_param_named(spread, "amount", 0.05).unwrap();
-    c.connect_named(source, "out", join, "left").unwrap();
-    c.connect_named(source, "out", join, "right").unwrap();
-    c.connect_named(join, "out", spread, "in").unwrap();
-    c.connect_named(spread, "out", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let spread = c.add_module(&voice::SPREAD).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(spread, param!(voice::SPREAD, "mode"), 2.0).unwrap();
+    c.set(spread, param!(voice::SPREAD, "amount"), 0.05).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), spread, input!(voice::SPREAD, "in"))
+        .unwrap();
+    c.connect_ports(spread, output!(voice::SPREAD, "out"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(
-        c.last_report().width(c.output_ref(spread, "out").unwrap()),
+        c.last_report()
+            .width(c.output(spread, output!(voice::SPREAD, "out")).unwrap()),
         Width { voices: 8, sides: 2 }
     );
     let mut offsets = Vec::new();
     for voice in 0..8 {
         parts
             .controller
-            .set_param_named(split, "first", voice as f32 + 1.0)
+            .set(split, param!(voice::SPLIT, "first"), voice as f32 + 1.0)
             .unwrap();
         let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
         for _ in 0..3 {
@@ -521,22 +696,33 @@ fn voice_spread_places_its_voices_again_when_the_count_changes() {
     let play = |mode: f32| {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let source = c.add_module("test.voices").unwrap();
-        let spread = c.add_module("loom.voice.spread").unwrap();
-        let split = c.add_module("loom.voice.split").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(source, "voices", 4.0).unwrap();
-        c.set_param_named(spread, "mode", mode).unwrap();
-        c.set_param_named(spread, "amount", 0.1).unwrap();
-        c.set_param_named(split, "first", 2.0).unwrap();
-        c.connect_named(source, "out", spread, "in").unwrap();
-        c.connect_named(spread, "out", split, "in").unwrap();
-        c.connect_named(split, "out1", out, "in").unwrap();
+        let source = c.add_module(&test_modules::VOICES).unwrap();
+        let spread = c.add_module(&voice::SPREAD).unwrap();
+        let split = c.add_module(&voice::SPLIT).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(source, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+        c.set(spread, param!(voice::SPREAD, "mode"), mode).unwrap();
+        c.set(spread, param!(voice::SPREAD, "amount"), 0.1).unwrap();
+        c.set(split, param!(voice::SPLIT, "first"), 2.0).unwrap();
+        c.connect_ports(
+            source,
+            output!(test_modules::VOICES, "out"),
+            spread,
+            input!(voice::SPREAD, "in"),
+        )
+        .unwrap();
+        c.connect_ports(spread, output!(voice::SPREAD, "out"), split, input!(voice::SPLIT, "in"))
+            .unwrap();
+        c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         // `test.voices` gives voice 2 0.01 plus 0.01.
         let input = 0.01 + 0.01;
         let four = render(&mut parts)[511] - input;
-        parts.controller.set_param_named(source, "voices", 8.0).unwrap();
+        parts
+            .controller
+            .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+            .unwrap();
         let eight = render(&mut parts)[511] - input;
         (four, eight)
     };
@@ -560,21 +746,42 @@ fn voice_spread_places_its_voices_again_when_the_count_changes() {
 fn a_modulated_first_moves_the_split_outputs_on_the_sample() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let compare = c.add_module("loom.logic.compare").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 8.0).unwrap();
-    c.connect_named(source, "out", split, "in").unwrap();
-    c.connect_named(sine, "out", compare, "a").unwrap();
-    // `first` spans 1 to 16, so a fifteenth of the way is one voice.
-    c.add_assignment_named(compare, "gate", split, "first", 1.0 / 15.0)
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let compare = c.add_module(&logic::COMPARE).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        split,
+        input!(voice::SPLIT, "in"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), compare, input!(logic::COMPARE, "a"))
         .unwrap();
-    c.connect_named(split, "out1", join, "left").unwrap();
-    c.connect_named(compare, "gate", join, "right").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
+    // `first` spans 1 to 16, so a fifteenth of the way is one voice.
+    c.assign(
+        compare,
+        output!(logic::COMPARE, "gate"),
+        split,
+        param!(voice::SPLIT, "first"),
+        1.0 / 15.0,
+    )
+    .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(
+        compare,
+        output!(logic::COMPARE, "gate"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     for _ in 0..3 {
@@ -598,25 +805,40 @@ fn a_modulated_first_moves_the_split_outputs_on_the_sample() {
 fn a_stereo_bundle_gives_stereo_split_outputs() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let left_source = c.add_module("test.voices").unwrap();
-    let right_source = c.add_module("test.voices").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(left_source, "voices", 8.0).unwrap();
-    c.set_param_named(right_source, "voices", 8.0).unwrap();
-    c.set_param_named(right_source, "value", 0.5).unwrap();
-    c.set_param_named(split, "first", 2.0).unwrap();
-    c.connect_named(left_source, "out", join, "left").unwrap();
-    c.connect_named(right_source, "out", join, "right").unwrap();
-    c.connect_named(join, "out", split, "in").unwrap();
-    c.connect_named(split, "out3", out, "in").unwrap();
+    let left_source = c.add_module(&test_modules::VOICES).unwrap();
+    let right_source = c.add_module(&test_modules::VOICES).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(left_source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(right_source, param!(test_modules::VOICES, "voices"), 8.0)
+        .unwrap();
+    c.set(right_source, param!(test_modules::VOICES, "value"), 0.5).unwrap();
+    c.set(split, param!(voice::SPLIT, "first"), 2.0).unwrap();
+    c.connect_ports(
+        left_source,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        right_source,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out3"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    for name in ["out1", "out8"] {
+    for key in [output!(voice::SPLIT, "out1"), output!(voice::SPLIT, "out8")] {
         assert_eq!(
-            c.last_report().width(c.output_ref(split, name).unwrap()),
+            c.last_report().width(c.output(split, key).unwrap()),
             Width { voices: 1, sides: 2 },
-            "{name}"
+            "{key}"
         );
     }
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
@@ -637,15 +859,24 @@ fn a_full_command_queue_preserves_structural_values() {
         ..EngineConfig::default()
     });
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(source, "out", add, "a").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let before = render(&mut parts);
     assert!(matches!(
-        parts.controller.set_param_named(source, "voices", 8.0),
+        parts
+            .controller
+            .set(source, param!(test_modules::VOICES, "voices"), 8.0),
         Err(loom_core::LoomError::QueueFull)
     ));
     assert_eq!(parts.controller.graph().node(source).unwrap().params[0], 1.0);
@@ -699,8 +930,8 @@ static STRUCTURAL_MIRROR: loom_core::ModuleDescriptor = loom_core::ModuleDescrip
 };
 
 impl StructuralMirror {
-    const ENABLED: usize = STRUCTURAL_MIRROR.param_index("enabled").unwrap();
-    const SIGNAL_OUT: usize = STRUCTURAL_MIRROR.output_index("out").unwrap();
+    const ENABLED: usize = param_index!(STRUCTURAL_MIRROR, "enabled");
+    const SIGNAL_OUT: usize = output_index!(STRUCTURAL_MIRROR, "out");
 }
 
 impl loom_core::Module for StructuralMirror {
@@ -727,12 +958,23 @@ fn structural_values_reach_existing_instances_at_the_swap() {
             ..EngineConfig::default()
         },
     );
-    let source = parts.controller.add_module("test.structural-mirror").unwrap();
-    let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-    parts.controller.connect_named(source, "out", out, "in").unwrap();
+    let source = parts.controller.add_module(&STRUCTURAL_MIRROR).unwrap();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            source,
+            output!(STRUCTURAL_MIRROR, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     parts.controller.commit().unwrap();
     assert_eq!(render(&mut parts), [0.0; 512]);
-    parts.controller.set_param_named(source, "enabled", 1.0).unwrap();
+    parts
+        .controller
+        .set(source, param!(STRUCTURAL_MIRROR, "enabled"), 1.0)
+        .unwrap();
     assert_eq!(render(&mut parts), [1.0; 512]);
 }
 
@@ -750,21 +992,35 @@ fn narrower_phase_bundles_pad_with_own_phase() {
         },
     );
     let c = &mut parts.controller;
-    let phases = c.add_module("test.voices").unwrap();
-    let pitches = c.add_module("test.voices").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(phases, "voices", 4.0).unwrap();
-    c.set_param_named(phases, "value", 0.0).unwrap();
-    c.set_param_named(pitches, "voices", 8.0).unwrap();
-    c.connect_named(phases, "out", sine, "phase").unwrap();
-    c.connect_named(pitches, "out", sine, "pitch").unwrap();
-    c.connect_named(sine, "out", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
+    let phases = c.add_module(&test_modules::VOICES).unwrap();
+    let pitches = c.add_module(&test_modules::VOICES).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(phases, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(phases, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+    c.set(pitches, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        phases,
+        output!(test_modules::VOICES, "out"),
+        sine,
+        input!(osc::SINE, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        pitches,
+        output!(test_modules::VOICES, "out"),
+        sine,
+        input!(osc::SINE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(render(&mut parts), [0.0; 512], "voice 1 has a real zero phase cable");
-    parts.controller.set_param_named(split, "first", 5.0).unwrap();
+    parts.controller.set(split, param!(voice::SPLIT, "first"), 5.0).unwrap();
     let own = render(&mut parts);
     assert!(own.iter().any(|value| value.abs() > 0.5), "voice 5 runs its own phase");
 }
@@ -776,24 +1032,38 @@ fn narrower_phase_bundles_pad_with_own_phase() {
 fn a_voice_past_a_narrower_phase_cable_keeps_its_mode() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let phases = c.add_module("test.voices").unwrap();
-    let clocks = c.add_module("test.voices").unwrap();
-    let euclid = c.add_module("loom.gate.euclidean").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(phases, "voices", 4.0).unwrap();
+    let phases = c.add_module(&test_modules::VOICES).unwrap();
+    let clocks = c.add_module(&test_modules::VOICES).unwrap();
+    let euclid = c.add_module(&gate::EUCLID).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(phases, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
     // The middle of 16 steps: step 9, a hit of 4 in 16.
-    c.set_param_named(phases, "value", 0.5).unwrap();
-    c.set_param_named(clocks, "voices", 8.0).unwrap();
-    c.set_param_named(clocks, "value", 0.0).unwrap();
-    c.set_param_named(euclid, "source", 1.0).unwrap();
-    c.connect_named(phases, "out", euclid, "phase").unwrap();
-    c.connect_named(clocks, "out", euclid, "clock").unwrap();
-    c.connect_named(euclid, "gate", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
+    c.set(phases, param!(test_modules::VOICES, "value"), 0.5).unwrap();
+    c.set(clocks, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(clocks, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+    c.set(euclid, param!(gate::EUCLID, "source"), 1.0).unwrap();
+    c.connect_ports(
+        phases,
+        output!(test_modules::VOICES, "out"),
+        euclid,
+        input!(gate::EUCLID, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        clocks,
+        output!(test_modules::VOICES, "out"),
+        euclid,
+        input!(gate::EUCLID, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(euclid, output!(gate::EUCLID, "gate"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(render(&mut parts), [1.0; 512], "voice 1 follows its phase cable");
-    parts.controller.set_param_named(split, "first", 5.0).unwrap();
+    parts.controller.set(split, param!(voice::SPLIT, "first"), 5.0).unwrap();
     assert_eq!(render(&mut parts), [0.0; 512], "voice 5 waits for a clock");
 }
 
@@ -810,14 +1080,22 @@ fn phase_engine() -> (EngineParts, loom_core::ModuleId, loom_core::ModuleId) {
         },
     );
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 4.0).unwrap();
-    c.connect_named(source, "out", phase, "pitch").unwrap();
-    c.connect_named(phase, "phase", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        phase,
+        input!(phase::PHASE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     (parts, source, split)
 }
@@ -828,8 +1106,14 @@ fn added_voices_start_reset_and_surviving_voices_keep_state() {
     let (mut playing, source, split) = phase_engine();
     let (mut reference, _, _) = phase_engine();
     assert_eq!(render(&mut playing), render(&mut reference));
-    playing.controller.set_param_named(source, "voices", 8.0).unwrap();
-    playing.controller.set_param_named(split, "first", 5.0).unwrap();
+    playing
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+        .unwrap();
+    playing
+        .controller
+        .set(split, param!(voice::SPLIT, "first"), 5.0)
+        .unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     #[cfg(debug_assertions)]
     assert_no_alloc::assert_no_alloc(|| playing.engine.process(&mut left, &mut right));
@@ -840,7 +1124,10 @@ fn added_voices_start_reset_and_surviving_voices_keep_state() {
     assert_no_alloc::assert_no_alloc(|| reference.engine.process(&mut left, &mut right));
     #[cfg(not(debug_assertions))]
     reference.engine.process(&mut left, &mut right);
-    playing.controller.set_param_named(split, "first", 1.0).unwrap();
+    playing
+        .controller
+        .set(split, param!(voice::SPLIT, "first"), 1.0)
+        .unwrap();
     let (mut actual, mut actual_right) = ([0.0; 512], [0.0; 512]);
     #[cfg(debug_assertions)]
     assert_no_alloc::assert_no_alloc(|| playing.engine.process(&mut actual, &mut actual_right));
@@ -862,15 +1149,25 @@ fn removed_voice_copies_return_to_the_control_thread() {
         ..EngineConfig::default()
     });
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(source, "out", add, "a").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     render(&mut parts);
     for count in [8.0, 4.0, 8.0, 1.0, 8.0] {
-        parts.controller.set_param_named(source, "voices", count).unwrap();
+        parts
+            .controller
+            .set(source, param!(test_modules::VOICES, "voices"), count)
+            .unwrap();
         let sum = (0..count as usize).map(|voice| 0.01 + voice as f32 * 0.01).sum::<f32>();
         assert_eq!(render(&mut parts), [sum; 512]);
         parts.controller.collect_garbage();
@@ -882,9 +1179,17 @@ fn removed_voice_copies_return_to_the_control_thread() {
 fn unchanged_structural_values_do_not_swap_schedules() {
     use std::sync::atomic::Ordering;
     let mut parts = engine();
-    let source = parts.controller.add_module("test.voices").unwrap();
-    let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-    parts.controller.connect_named(source, "out", out, "in").unwrap();
+    let source = parts.controller.add_module(&test_modules::VOICES).unwrap();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            source,
+            output!(test_modules::VOICES, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     parts.controller.commit().unwrap();
     render(&mut parts);
     let revision = parts.controller.revision();
@@ -894,8 +1199,8 @@ fn unchanged_structural_values_do_not_swap_schedules() {
         .set_params(
             source,
             &[
-                (test_modules::VOICES.param_index("voices").unwrap(), 1.4),
-                (test_modules::VOICES.param_index("value").unwrap(), 0.02),
+                (param_index!(test_modules::VOICES, "voices"), 1.4),
+                (param_index!(test_modules::VOICES, "value"), 0.02),
             ],
         )
         .unwrap();
@@ -927,16 +1232,23 @@ fn a_bundle_output_module_is_never_copied() {
         },
     );
     let c = &mut parts.controller;
-    let four = c.add_module("test.voices").unwrap();
-    let two = c.add_module(SOURCE.id).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(four, "voices", 4.0).unwrap();
-    c.set_param_named(two, "voices", 2.0).unwrap();
+    let four = c.add_module(&test_modules::VOICES).unwrap();
+    let two = c.add_module(&SOURCE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(four, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(two, param!(SOURCE, "voices"), 2.0).unwrap();
     // Downmix owns one input voice; the source fans that value out to both outputs.
-    c.connect_named(four, "out", two, "in").unwrap();
-    c.connect_named(two, "out", out, "in").unwrap();
+    c.connect_ports(four, output!(test_modules::VOICES, "out"), two, input!(SOURCE, "in"))
+        .unwrap();
+    c.connect_ports(two, output!(SOURCE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(c.output_ref(two, "out").unwrap()).voices, 2);
+    assert_eq!(
+        c.last_report()
+            .width(c.output(two, output!(SOURCE, "out")).unwrap())
+            .voices,
+        2
+    );
     assert_eq!(render(&mut parts), [(0.01f32 + 0.01) + (0.01 + 0.01 + 0.01); 512]);
 }
 
@@ -950,19 +1262,25 @@ fn fresh_structural_edits_do_not_publish_an_incomplete_graph() {
         ..EngineConfig::default()
     });
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let smooth = c.add_module("test.smooth").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let smooth = c.add_module(&test_modules::SMOOTH).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set_params(
         source,
         &[
-            (test_modules::VOICES.param_index("voices").unwrap(), 8.0),
-            (test_modules::VOICES.param_index("value").unwrap(), 0.02),
+            (param_index!(test_modules::VOICES, "voices"), 8.0),
+            (param_index!(test_modules::VOICES, "value"), 0.02),
         ],
     )
     .unwrap();
-    c.set_param_named(smooth, "level", 0.25).unwrap();
-    c.connect_named(smooth, "out", out, "in").unwrap();
+    c.set(smooth, param!(test_modules::SMOOTH, "level"), 0.25).unwrap();
+    c.connect_ports(
+        smooth,
+        output!(test_modules::SMOOTH, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     assert!(c.has_uncommitted_changes());
     assert_eq!(c.stats().schedule_swaps.load(Ordering::Relaxed), 0);
     c.commit().unwrap();
@@ -984,31 +1302,38 @@ fn queued_voice_copies_start_with_the_latest_ordinary_value() {
         ..EngineConfig::default()
     });
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "value", 0.0).unwrap();
-    c.connect_named(source, "out", scale, "in").unwrap();
-    c.connect_named(scale, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        scale,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(render(&mut parts), [0.0; 512]);
 
     let c = &mut parts.controller;
-    let port = c.output_ref(scale, "out").unwrap();
+    let port = c.output(scale, output!(level::SCALE, "out")).unwrap();
     c.add_probe(port, ProbeKind::Scope).unwrap(); // Keep the width edit staged.
-    c.set_param_named(source, "voices", 5.0).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 5.0).unwrap();
     assert!(matches!(c.commit(), Err(LoomError::QueueFull)));
     assert_eq!(c.slots_of(scale), 4, "three copies were already queued");
     assert!(matches!(
-        c.set_param_named(scale, "offset", 0.25),
+        c.set(scale, param!(level::SCALE, "offset"), 0.25),
         Err(LoomError::QueueFull)
     ));
     let node = c.graph().node(scale).unwrap();
-    assert_eq!(node.params[node.descriptor.param_index("offset").unwrap()], 0.0);
+    assert_eq!(node.params[param!(level::SCALE, "offset").index()], 0.0);
     assert_eq!(render(&mut parts), [0.0; 512]);
 
     let c = &mut parts.controller;
-    c.set_param_named(scale, "offset", 0.125).unwrap();
+    c.set(scale, param!(level::SCALE, "offset"), 0.125).unwrap();
     assert_eq!(c.commit().unwrap().width(port).voices, 5);
     // The pending edit, one remaining insert, and the swap use all three
     // commands. Every voice, including the three queued early, adds 0.125.
@@ -1021,15 +1346,29 @@ fn queued_voice_copies_start_with_the_latest_ordinary_value() {
 fn dirty_live_graphs_do_not_publish_structural_edits_early() {
     use std::sync::atomic::Ordering;
     let mut parts = engine();
-    let source = parts.controller.add_module("test.voices").unwrap();
-    let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-    parts.controller.connect_named(source, "out", out, "in").unwrap();
+    let source = parts.controller.add_module(&test_modules::VOICES).unwrap();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            source,
+            output!(test_modules::VOICES, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     parts.controller.commit().unwrap();
     render(&mut parts);
     let swaps = parts.controller.stats().schedule_swaps.load(Ordering::Relaxed);
-    let smooth = parts.controller.add_module("test.smooth").unwrap();
-    parts.controller.set_param_named(source, "voices", 8.0).unwrap();
-    parts.controller.set_param_named(smooth, "level", 0.25).unwrap();
+    let smooth = parts.controller.add_module(&test_modules::SMOOTH).unwrap();
+    parts
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+        .unwrap();
+    parts
+        .controller
+        .set(smooth, param!(test_modules::SMOOTH, "level"), 0.25)
+        .unwrap();
     assert_eq!(render(&mut parts), [0.01; 512]);
     assert_eq!(parts.controller.stats().schedule_swaps.load(Ordering::Relaxed), swaps);
     parts.controller.commit().unwrap();
@@ -1058,12 +1397,17 @@ fn loading_polyphonic_sources_commits_once() {
             .graph()
             .node(loom_core::ModuleId(id))
             .expect("loaded source");
-        assert_eq!(node.params[node.descriptor.param_index("voices").unwrap()], 8.0);
+        assert_eq!(node.params[param_index!(test_modules::VOICES, "voices")], 8.0);
         assert_eq!(
             parts
                 .controller
                 .last_report()
-                .width(parts.controller.output_ref(loom_core::ModuleId(id), "out").unwrap())
+                .width(
+                    parts
+                        .controller
+                        .output(loom_core::ModuleId(id), output!(test_modules::VOICES, "out"))
+                        .unwrap()
+                )
                 .voices,
             8
         );
@@ -1118,20 +1462,28 @@ fn structural_batches_compile_the_screen_value_after_midi_feedback() {
         },
     );
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let mirror = c.add_module(MIRROR.id).unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(source, "out", mirror, "in").unwrap();
-    c.connect_named(mirror, "out", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
-    c.map_midi_named(
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let mirror = c.add_module(&MIRROR).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        mirror,
+        input!(MIRROR, "in"),
+    )
+    .unwrap();
+    c.connect_ports(mirror, output!(MIRROR, "out"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.map_midi_param(
         MidiControl {
             channel: 0,
             controller: 12,
         },
         mirror,
-        "level",
+        param!(MIRROR, "level"),
     )
     .unwrap();
     c.commit().unwrap();
@@ -1141,16 +1493,16 @@ fn structural_batches_compile_the_screen_value_after_midi_feedback() {
     parts
         .controller
         .set_params_across(&[
-            (source, test_modules::VOICES.param_index("voices").unwrap(), 2.0),
-            (mirror, MIRROR.param_index("level").unwrap(), 0.25),
+            (source, param_index!(test_modules::VOICES, "voices"), 2.0),
+            (mirror, param_index!(MIRROR, "level"), 0.25),
         ])
         .unwrap();
-    parts.controller.set_param_named(split, "first", 2.0).unwrap();
+    parts.controller.set(split, param!(voice::SPLIT, "first"), 2.0).unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     parts.engine.process(&mut left, &mut right);
     assert_eq!(left, [0.25; 512]);
     assert_eq!(
-        parts.controller.graph().node(mirror).unwrap().params[MIRROR.param_index("level").unwrap()],
+        parts.controller.graph().node(mirror).unwrap().params[param_index!(MIRROR, "level")],
         0.25
     );
 }
@@ -1212,68 +1564,49 @@ fn padded_dynamics_sidechains_use_the_voices_own_signal() {
         },
     );
     let c = &mut parts.controller;
-    let audio = c.add_module("test.voices").unwrap();
-    let side = c.add_module("test.voices").unwrap();
-    let dynamics = c.add_module("loom.fx.dynamics").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(audio, "voices", 8.0).unwrap();
-    c.set_param_named(audio, "value", 0.7).unwrap();
-    c.set_param_named(side, "voices", 4.0).unwrap();
-    c.set_param_named(side, "value", 0.0).unwrap();
-    c.connect_named(audio, "out", dynamics, "in").unwrap();
-    c.connect_named(side, "out", dynamics, "sidechain").unwrap();
-    c.connect_named(dynamics, "factor", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
+    let audio = c.add_module(&test_modules::VOICES).unwrap();
+    let side = c.add_module(&test_modules::VOICES).unwrap();
+    let dynamics = c.add_module(&dynamics::DYNAMICS).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(audio, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(audio, param!(test_modules::VOICES, "value"), 0.7).unwrap();
+    c.set(side, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(side, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+    c.connect_ports(
+        audio,
+        output!(test_modules::VOICES, "out"),
+        dynamics,
+        input!(dynamics::DYNAMICS, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        side,
+        output!(test_modules::VOICES, "out"),
+        dynamics,
+        input!(dynamics::DYNAMICS, "sidechain"),
+    )
+    .unwrap();
+    c.connect_ports(
+        dynamics,
+        output!(dynamics::DYNAMICS, "factor"),
+        split,
+        input!(voice::SPLIT, "in"),
+    )
+    .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(
         render(&mut parts),
         [1.0; 512],
         "voice 1 keys from silent external input"
     );
-    parts.controller.set_param_named(split, "first", 5.0).unwrap();
+    parts.controller.set(split, param!(voice::SPLIT, "first"), 5.0).unwrap();
     assert!(
         render(&mut parts).iter().all(|&gain| gain < 0.8),
         "voice 5 keys from its loud signal"
     );
-}
-
-/// A padded Chance lane follows its predecessor, including cascaded missing lanes.
-#[test]
-fn padded_chance_lanes_follow_the_lane_above() {
-    let mut registry = Registry::new();
-    register_all(&mut registry).unwrap();
-    test_modules::register(&mut registry).unwrap();
-    let mut parts = create_engine(
-        Arc::new(registry),
-        EngineConfig {
-            output_safety: OutputSafety::Off,
-            ..EngineConfig::default()
-        },
-    );
-    let c = &mut parts.controller;
-    let eight = c.add_module("test.voices").unwrap();
-    let four = c.add_module("test.voices").unwrap();
-    let chance = c.add_module("loom.gate.chance").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(eight, "voices", 8.0).unwrap();
-    c.set_param_named(eight, "value", 0.7).unwrap();
-    c.set_param_named(four, "voices", 4.0).unwrap();
-    c.set_param_named(four, "value", 0.8).unwrap();
-    c.set_param_named(chance, "chance2", 1.0).unwrap();
-    c.set_param_named(chance, "chance3", 1.0).unwrap();
-    c.connect_named(eight, "out", chance, "trigger1").unwrap();
-    c.connect_named(four, "out", chance, "trigger2").unwrap();
-    c.connect_named(chance, "a2", split, "in").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
-    c.commit().unwrap();
-    assert_eq!(render(&mut parts), [0.8; 512]);
-    parts.controller.set_param_named(split, "first", 5.0).unwrap();
-    assert_eq!(render(&mut parts), [0.7f32 + 4.0 * 0.01; 512]);
-    parts.controller.connect_named(chance, "a3", split, "in").unwrap();
-    parts.controller.commit().unwrap();
-    assert_eq!(render(&mut parts), [0.7f32 + 4.0 * 0.01; 512]);
 }
 
 /// A voice past the end of a narrower bundle on an input whose default is
@@ -1283,16 +1616,29 @@ fn padded_chance_lanes_follow_the_lane_above() {
 fn a_voice_past_a_narrower_level_bundle_plays_at_unity() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let signal = c.add_module("test.voices").unwrap();
-    let level = c.add_module("test.voices").unwrap();
-    let amp = c.add_module("loom.level.amplifier").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(signal, "voices", 8.0).unwrap();
-    c.set_param_named(level, "voices", 4.0).unwrap();
-    c.set_param_named(level, "value", 0.5).unwrap();
-    c.connect_named(signal, "out", amp, "in").unwrap();
-    c.connect_named(level, "out", amp, "level").unwrap();
-    c.connect_named(amp, "out", out, "in").unwrap();
+    let signal = c.add_module(&test_modules::VOICES).unwrap();
+    let level = c.add_module(&test_modules::VOICES).unwrap();
+    let amp = c.add_module(&level::AMP).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(signal, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(level, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(level, param!(test_modules::VOICES, "value"), 0.5).unwrap();
+    c.connect_ports(
+        signal,
+        output!(test_modules::VOICES, "out"),
+        amp,
+        input!(level::AMP, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        level,
+        output!(test_modules::VOICES, "out"),
+        amp,
+        input!(level::AMP, "level"),
+    )
+    .unwrap();
+    c.connect_ports(amp, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let sum = (0..8)
         .map(|v| {
@@ -1311,21 +1657,45 @@ fn a_voice_past_a_narrower_level_bundle_plays_at_unity() {
 fn merge_padding_and_stereo_width_come_from_the_signal_input() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let gates = c.add_module("test.voices").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 4.0).unwrap();
-    c.set_param_named(gates, "voices", 2.0).unwrap();
-    c.set_param_named(merge, "mode", 4.0).unwrap();
-    c.connect_named(gates, "out", join, "left").unwrap();
-    c.connect_named(gates, "out", join, "right").unwrap();
-    c.connect_named(source, "out", merge, "in").unwrap();
-    c.connect_named(join, "out", merge, "gate").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let gates = c.add_module(&test_modules::VOICES).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(gates, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+    c.set(merge, param!(voice::MERGE, "mode"), 4.0).unwrap();
+    c.connect_ports(
+        gates,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        gates,
+        output!(test_modules::VOICES, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        merge,
+        input!(voice::MERGE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), merge, input!(voice::MERGE, "gate"))
+        .unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
-    assert_eq!(c.last_report().width(c.output_ref(merge, "out").unwrap()), Width::MONO);
+    assert_eq!(
+        c.last_report()
+            .width(c.output(merge, output!(voice::MERGE, "out")).unwrap()),
+        Width::MONO
+    );
     assert_eq!(render(&mut parts), [0.04; 512]);
 }
 
@@ -1334,18 +1704,31 @@ fn merge_padding_and_stereo_width_come_from_the_signal_input() {
 fn merge_last_recognizes_readded_voices_after_count_edits() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let source = c.add_module("test.voices").unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(source, "voices", 8.0).unwrap();
-    c.set_param_named(merge, "mode", 2.0).unwrap();
-    c.connect_named(source, "out", merge, "in").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(merge, param!(voice::MERGE, "mode"), 2.0).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        merge,
+        input!(voice::MERGE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     assert_eq!(render(&mut parts), [0.01; 512]);
-    parts.controller.set_param_named(source, "voices", 4.0).unwrap();
+    parts
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 4.0)
+        .unwrap();
     assert_eq!(render(&mut parts), [0.01; 512]);
-    parts.controller.set_param_named(source, "voices", 8.0).unwrap();
+    parts
+        .controller
+        .set(source, param!(test_modules::VOICES, "voices"), 8.0)
+        .unwrap();
     assert_eq!(render(&mut parts), [0.01 + 4.0 * 0.01; 512]);
 }
 
@@ -1355,15 +1738,28 @@ fn merge_reselects_only_when_a_width_edit_removes_its_choice() {
     for mode in [3.0, 4.0] {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let source = c.add_module("loom.io.midi-note").unwrap();
-        let merge = c.add_module("loom.voice.merge").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(source, "voices", 3.0).unwrap();
-        c.set_param_named(source, "bend_range", 24.0).unwrap();
-        c.set_param_named(merge, "mode", mode).unwrap();
-        c.connect_named(source, "pitch", merge, "in").unwrap();
-        c.connect_named(source, "gate", merge, "gate").unwrap();
-        c.connect_named(merge, "out", out, "in").unwrap();
+        let source = c.add_module(&midi::NOTE_IN).unwrap();
+        let merge = c.add_module(&voice::MERGE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(source, param!(midi::NOTE_IN, "voices"), 3.0).unwrap();
+        c.set(source, param!(midi::NOTE_IN, "bend_range"), 24.0).unwrap();
+        c.set(merge, param!(voice::MERGE, "mode"), mode).unwrap();
+        c.connect_ports(
+            source,
+            output!(midi::NOTE_IN, "pitch"),
+            merge,
+            input!(voice::MERGE, "in"),
+        )
+        .unwrap();
+        c.connect_ports(
+            source,
+            output!(midi::NOTE_IN, "gate"),
+            merge,
+            input!(voice::MERGE, "gate"),
+        )
+        .unwrap();
+        c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         render(&mut parts);
         for (channel, note) in [(0, 72), (1, 60), (2, 84)] {
@@ -1376,7 +1772,10 @@ fn merge_reselects_only_when_a_width_edit_removes_its_choice() {
             assert!(parts.midi.send(loom_core::MidiEvent::pitch_bend(0, 0, -8192)));
         }
         render(&mut parts);
-        parts.controller.set_param_named(source, "voices", 2.0).unwrap();
+        parts
+            .controller
+            .set(source, param!(midi::NOTE_IN, "voices"), 2.0)
+            .unwrap();
         let expected = if mode == 4.0 {
             loom_core::signal::pitch::from_midi_note(72.0)
         } else {
@@ -1394,18 +1793,28 @@ fn removing_the_chosen_voice_hands_off_in_retrigger() {
     for handoff in [0.0, 1.0] {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let source = c.add_module("test.voices").unwrap();
-        let merge = c.add_module("loom.voice.merge").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(source, "voices", 3.0).unwrap();
-        c.set_param_named(merge, "mode", 4.0).unwrap();
-        c.set_param_named(merge, "hand_off", handoff).unwrap();
-        c.connect_named(source, "out", merge, "in").unwrap();
-        c.connect_named(merge, "gate", out, "in").unwrap();
+        let source = c.add_module(&test_modules::VOICES).unwrap();
+        let merge = c.add_module(&voice::MERGE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(source, param!(test_modules::VOICES, "voices"), 3.0).unwrap();
+        c.set(merge, param!(voice::MERGE, "mode"), 4.0).unwrap();
+        c.set(merge, param!(voice::MERGE, "hand_off"), handoff).unwrap();
+        c.connect_ports(
+            source,
+            output!(test_modules::VOICES, "out"),
+            merge,
+            input!(voice::MERGE, "in"),
+        )
+        .unwrap();
+        c.connect_ports(merge, output!(voice::MERGE, "gate"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         // Every gate reads its normal of 1, so Highest holds voice 3.
         assert_eq!(render(&mut parts), [1.0; 512]);
-        parts.controller.set_param_named(source, "voices", 2.0).unwrap();
+        parts
+            .controller
+            .set(source, param!(test_modules::VOICES, "voices"), 2.0)
+            .unwrap();
         let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
         parts.engine.process(&mut left, &mut right);
         let expected = if handoff == 1.0 { 0.0 } else { 1.0 };
@@ -1427,11 +1836,10 @@ fn output_widths(parts: &EngineParts, module: u32) -> Vec<(&'static str, Width)>
     let c = &parts.controller;
     let node = c.graph().node(ModuleId(module)).expect("module exists");
     node.descriptor
-        .outputs
-        .iter()
-        .map(|port| {
-            let output = c.output_ref(ModuleId(module), port.name).expect("output exists");
-            (port.name, c.last_report().width(output))
+        .output_keys()
+        .map(|key| {
+            let output = c.output(ModuleId(module), key).expect("output exists");
+            (key.name(), c.last_report().width(output))
         })
         .collect()
 }
@@ -1585,38 +1993,62 @@ fn eight_held_notes_on_the_large_reference_patch_peak_under_minus_one_dbfs() {
 fn voice_assigner_releases_the_input_voices_a_narrower_cable_drops() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let eight = c.add_module("test.voices").unwrap();
-    c.set_param_named(eight, "voices", 8.0).unwrap();
-    c.set_param_named(eight, "value", 1.0).unwrap();
-    let four = c.add_module("test.voices").unwrap();
-    c.set_param_named(four, "voices", 4.0).unwrap();
-    c.set_param_named(four, "value", 1.0).unwrap();
-    let assign = c.add_module("loom.voice.assign").unwrap();
-    c.set_param_named(assign, "voices", 8.0).unwrap();
-    c.set_param_named(assign, "mode", 0.0).unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    c.set_param_named(merge, "mode", 1.0).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(eight, "out", assign, "pitch").unwrap();
-    c.connect_named(eight, "out", assign, "gate").unwrap();
-    c.connect_named(assign, "gate", merge, "in").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
-    c.commit().unwrap();
-    let light = parts
-        .controller
-        .graph()
-        .node(assign)
-        .unwrap()
-        .descriptor
-        .display_index("gate")
+    let eight = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(eight, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(eight, param!(test_modules::VOICES, "value"), 1.0).unwrap();
+    let four = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(four, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(four, param!(test_modules::VOICES, "value"), 1.0).unwrap();
+    let assign = c.add_module(&voice::ASSIGN).unwrap();
+    c.set(assign, param!(voice::ASSIGN, "voices"), 8.0).unwrap();
+    c.set(assign, param!(voice::ASSIGN, "mode"), 0.0).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    c.set(merge, param!(voice::MERGE, "mode"), 1.0).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        eight,
+        output!(test_modules::VOICES, "out"),
+        assign,
+        input!(voice::ASSIGN, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(
+        eight,
+        output!(test_modules::VOICES, "out"),
+        assign,
+        input!(voice::ASSIGN, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(
+        assign,
+        output!(voice::ASSIGN, "gate"),
+        merge,
+        input!(voice::MERGE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
+    c.commit().unwrap();
+    let light = display_index!(voice::ASSIGN, "gate");
     assert_eq!(parts.controller.display(assign, light), Some(0.0));
     // All 8 gates high: their average is 1.
     assert!(render(&mut parts).iter().all(|v| *v == 1.0));
     assert_eq!(parts.controller.display(assign, light), Some(1.0));
     let c = &mut parts.controller;
-    c.connect_named(four, "out", assign, "pitch").unwrap();
-    c.connect_named(four, "out", assign, "gate").unwrap();
+    c.connect_ports(
+        four,
+        output!(test_modules::VOICES, "out"),
+        assign,
+        input!(voice::ASSIGN, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(
+        four,
+        output!(test_modules::VOICES, "out"),
+        assign,
+        input!(voice::ASSIGN, "gate"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
@@ -1641,23 +2073,25 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
             let c = &mut parts.controller;
             let (note, envelope) = if note_first {
                 (
-                    c.add_module("loom.io.midi-note").unwrap(),
-                    c.add_module("loom.mod.envelope").unwrap(),
+                    c.add_module(&midi::NOTE_IN).unwrap(),
+                    c.add_module(&env::ENVELOPE).unwrap(),
                 )
             } else {
-                let env = c.add_module("loom.mod.envelope").unwrap();
-                (c.add_module("loom.io.midi-note").unwrap(), env)
+                let env = c.add_module(&env::ENVELOPE).unwrap();
+                (c.add_module(&midi::NOTE_IN).unwrap(), env)
             };
-            c.set_param_named(note, "voices", 8.0).unwrap();
-            c.set_param_named(note, "mode", 1.0).unwrap();
-            c.connect_named(note, "gate", envelope, "gate").unwrap();
-            c.connect_named(envelope, "out", note, "level").unwrap();
-            let gate = c.output_ref(note, "gate").unwrap();
-            let level = c.output_ref(envelope, "out").unwrap();
+            let (note_gate, note_level) = (output!(midi::NOTE_IN, "gate"), input!(midi::NOTE_IN, "level"));
+            let (envelope_gate, envelope_out) = (input!(env::ENVELOPE, "gate"), output!(env::ENVELOPE, "out"));
+            c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
+            c.set(note, param!(midi::NOTE_IN, "mode"), 1.0).unwrap();
+            c.connect_ports(note, note_gate, envelope, envelope_gate).unwrap();
+            c.connect_ports(envelope, envelope_out, note, note_level).unwrap();
+            let gate = c.output(note, note_gate).unwrap();
+            let level = c.output(envelope, envelope_out).unwrap();
             let delayed = if note_first {
-                (level, c.input_ref(note, "level").unwrap())
+                (level, c.input(note, note_level).unwrap())
             } else {
-                (gate, c.input_ref(envelope, "gate").unwrap())
+                (gate, c.input(envelope, envelope_gate).unwrap())
             };
             let gate_probe = c.add_probe(gate, ProbeKind::Scope).unwrap();
             let level_probe = c.add_probe(level, ProbeKind::Scope).unwrap();
@@ -1701,25 +2135,37 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
 fn each_voice_of_an_lfo_resets_on_its_own_gate() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let voices = c.add_module("test.voices").unwrap();
-    c.set_param_named(voices, "voices", 2.0).unwrap();
-    c.set_param_named(voices, "value", 0.0).unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "value"), 0.0).unwrap();
     // A ramp up at 1 Hz: 0 at the start, 0.2 a tenth of a second later.
-    let ramp = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(ramp, "shape", 2.0).unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    c.connect_named(voices, "out", add, "a").unwrap();
-    c.connect_named(ramp, "out", add, "b").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "rate", 7.0).unwrap();
-    c.connect_named(add, "out", lfo, "reset").unwrap();
-    let split = c.add_module("loom.voice.split").unwrap();
-    c.connect_named(lfo, "phase", split, "in").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(split, "out1", join, "left").unwrap();
-    c.connect_named(split, "out2", join, "right").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
+    let ramp = c.add_module(&lfo::LFO).unwrap();
+    c.set(ramp, param!(lfo::LFO, "shape"), 2.0).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(ramp, output!(lfo::LFO, "out"), add, input!(math::ADD, "b"))
+        .unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 7.0).unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), lfo, input!(lfo::LFO, "reset"))
+        .unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "phase"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out2"), join, input!(mix::JOIN, "right"))
+        .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let (mut first, mut second) = (Vec::new(), Vec::new());
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
@@ -1772,13 +2218,18 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         let at = |id: u32| ids.get(&ModulePath(vec![id])).expect("module in the example");
         let c = &mut parts.controller;
         c.remove_module(at(12)).unwrap();
-        let split = c.add_module("loom.voice.split").unwrap();
-        c.set_param_named(split, "first", first as f32).unwrap();
-        c.connect_named(at(6), "phase", split, "in").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(split, "out1", join, "left").unwrap();
-        c.connect_named(split, "out2", join, "right").unwrap();
-        c.connect_named(join, "out", at(13), "in").unwrap();
+        let split = c.add_module(&voice::SPLIT).unwrap();
+        c.set(split, param!(voice::SPLIT, "first"), first as f32).unwrap();
+        // Module 6 is LFO B, module 13 the Audio Out.
+        c.connect_ports(at(6), output!(lfo::LFO, "phase"), split, input!(voice::SPLIT, "in"))
+            .unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(split, output!(voice::SPLIT, "out1"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(split, output!(voice::SPLIT, "out2"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), at(13), input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         common::render(&mut parts, FRAMES, block, &notes)
     };
@@ -1819,16 +2270,29 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
 fn a_voice_past_a_narrower_modulator_bundle_plays_the_own_sine() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let signal = c.add_module("test.voices").unwrap();
-    let modulator = c.add_module("test.voices").unwrap();
-    let ring = c.add_module("loom.fx.ring").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(signal, "voices", 4.0).unwrap();
-    c.set_param_named(modulator, "voices", 2.0).unwrap();
-    c.set_param_named(modulator, "value", 0.5).unwrap();
-    c.connect_named(signal, "out", ring, "in").unwrap();
-    c.connect_named(modulator, "out", ring, "modulator").unwrap();
-    c.connect_named(ring, "out", out, "in").unwrap();
+    let signal = c.add_module(&test_modules::VOICES).unwrap();
+    let modulator = c.add_module(&test_modules::VOICES).unwrap();
+    let ring = c.add_module(&fx::ring::RING).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(signal, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(modulator, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+    c.set(modulator, param!(test_modules::VOICES, "value"), 0.5).unwrap();
+    c.connect_ports(
+        signal,
+        output!(test_modules::VOICES, "out"),
+        ring,
+        input!(fx::ring::RING, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        modulator,
+        output!(test_modules::VOICES, "out"),
+        ring,
+        input!(fx::ring::RING, "modulator"),
+    )
+    .unwrap();
+    c.connect_ports(ring, output!(fx::ring::RING, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let played = render(&mut parts);
     // Voice v of each source holds its value plus v hundredths.

@@ -41,6 +41,10 @@ pub(crate) enum StepFrame {
         silent: bool,
         /// The step was cleared on this frame, by a stop, a jump, or a reset.
         cleared: bool,
+        /// The playhead went round on this frame: the phase wrapped, either
+        /// way, or a clock moved from the last step to the first. Entering a
+        /// step after the start, a stop, a jump, or a reset is no wrap.
+        wrapped: bool,
     },
 }
 
@@ -127,29 +131,38 @@ impl StepFollower {
         }
         self.following = follows_bar;
 
-        let enter = match source {
+        let (enter, went_round) = match source {
             StepSource::Clock { clock, reset } => {
                 if reset {
                     self.step = None;
                     cleared = true;
                 }
-                clock.then(|| match self.step {
+                let next = clock.then(|| match self.step {
                     Some(step) if step + 1 < steps => step + 1,
                     _ => 0,
-                })
+                });
+                (next, next == Some(0) && self.step.is_some())
             }
             // The current step is judged with the steps it was entered with,
             // so a turn of the knob waits for the next step.
-            StepSource::Phase { .. } => wrapped_phase.and_then(|phase| match self.step {
-                Some(step) if !wrapped && Self::step_at(phase, self.entered_steps) == step => None,
-                _ => Some(Self::step_at(phase, steps)),
-            }),
+            StepSource::Phase { .. } => (
+                wrapped_phase.and_then(|phase| match self.step {
+                    Some(step) if !wrapped && Self::step_at(phase, self.entered_steps) == step => None,
+                    _ => Some(Self::step_at(phase, steps)),
+                }),
+                wrapped && self.step.is_some(),
+            ),
         };
         if let Some(step) = enter {
             self.entered_steps = steps;
             self.step = Some(step);
         }
-        StepFrame::Running { enter, silent, cleared }
+        StepFrame::Running {
+            enter,
+            silent,
+            cleared,
+            wrapped: went_round && enter.is_some(),
+        }
     }
 }
 

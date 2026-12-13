@@ -120,21 +120,55 @@ impl Controller {
         Ok(parts)
     }
 
+    /// Adds a module of type `descriptor`, which must be the descriptor this
+    /// controller's registry holds under its ID (ADR-0080). Returns its new
+    /// ID. Fails with [`LoomError::UnregisteredDescriptor`] for any other
+    /// descriptor, and with [`LoomError::ModuleIdOutOfRange`] once the next
+    /// free ID would pass [`ModuleId::MAX`].
+    pub fn add_module(&mut self, descriptor: &'static ModuleDescriptor) -> Result<ModuleId, LoomError> {
+        let id = ModuleId(self.next_id);
+        self.add_module_with_id(id, descriptor)?;
+        Ok(id)
+    }
+
+    /// Adds a module of type `descriptor` with a specific ID, for example
+    /// when loading a patch. `descriptor` must be the one this controller's
+    /// registry holds under its ID (ADR-0080), else
+    /// [`LoomError::UnregisteredDescriptor`]. Fails with
+    /// [`LoomError::ModuleIdOutOfRange`] for an ID above [`ModuleId::MAX`],
+    /// and with [`LoomError::DuplicateModuleId`] for one already in use.
+    pub fn add_module_with_id(&mut self, id: ModuleId, descriptor: &'static ModuleDescriptor) -> Result<(), LoomError> {
+        #[allow(clippy::disallowed_methods)] // The ID comes from the descriptor, not from outside.
+        let registered = self.registry.get(descriptor.id);
+        if !registered.is_some_and(|registered| std::ptr::eq(registered, descriptor)) {
+            return Err(LoomError::UnregisteredDescriptor(descriptor.id));
+        }
+        self.add_descriptor(id, descriptor)
+    }
+
     /// Adds a module by kind (`"id@version"` or `"id"`). Returns its new ID.
     /// Fails with [`LoomError::ModuleIdOutOfRange`] once the next free ID
     /// would pass [`ModuleId::MAX`].
-    pub fn add_module(&mut self, kind: &str) -> Result<ModuleId, LoomError> {
+    ///
+    /// An edge (ADR-0080): for a kind that comes from outside the program,
+    /// such as the control channel. Code names a module with
+    /// [`add_module`](Self::add_module) and its descriptor.
+    // edge: the by-name API, for names read from a patch file (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
+    pub fn add_module_by_kind(&mut self, kind: &str) -> Result<ModuleId, LoomError> {
         let descriptor = self.registry.resolve(kind)?;
         let id = ModuleId(self.next_id);
         self.add_descriptor(id, descriptor)?;
         Ok(id)
     }
 
-    /// Adds a module with a specific ID, for example when loading a patch.
-    /// Fails with [`LoomError::ModuleIdOutOfRange`] for an ID above
-    /// [`ModuleId::MAX`], and with [`LoomError::DuplicateModuleId`] for one
-    /// already in use.
-    pub fn add_module_with_id(&mut self, id: ModuleId, kind: &str) -> Result<(), LoomError> {
+    /// Adds a module by kind with a specific ID, as
+    /// [`add_module_with_id`](Self::add_module_with_id) does by descriptor.
+    ///
+    /// An edge (ADR-0080): for a kind read from a patch file.
+    // edge: the by-name API, for names read from a patch file (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
+    pub fn add_module_by_kind_with_id(&mut self, id: ModuleId, kind: &str) -> Result<(), LoomError> {
         let descriptor = self.registry.resolve(kind)?;
         self.add_descriptor(id, descriptor)
     }

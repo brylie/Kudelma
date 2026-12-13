@@ -16,7 +16,7 @@ mod common;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use common::*;
-use loom_core::{ProbeKind, ProbeTarget, TimeSignature};
+use loom_core::{ProbeKind, ProbeTarget, TimeSignature, input, output};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -43,12 +43,15 @@ fn transport_never_allocates_on_the_audio_thread() {
         }
         // Control thread: allocation allowed here.
         if i % 7 == 0 {
-            let id = parts.controller.add_module("test.follower").unwrap();
+            let id = parts.controller.add_module(&FOLLOWER).unwrap();
             if i % 2 == 0 {
                 // In a feedback loop, so it runs a frame at a time.
-                parts.controller.connect_named(id, "feedback", id, "feedback").unwrap();
+                parts
+                    .controller
+                    .connect_ports(id, output!(FOLLOWER, "feedback"), id, input!(FOLLOWER, "feedback"))
+                    .unwrap();
             }
-            let bar = parts.controller.output_ref(id, "ctx_bar").unwrap();
+            let bar = parts.controller.output(id, output!(FOLLOWER, "ctx_bar")).unwrap();
             parts.controller.add_probe(bar, ProbeKind::MeterAndScope).unwrap();
             followers.push(id);
         }

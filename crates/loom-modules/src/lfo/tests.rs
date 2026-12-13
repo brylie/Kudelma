@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param_index;
 use loom_core::testing::run;
 
 const RATE: f32 = 48_000.0;
@@ -102,7 +103,7 @@ fn a_pulled_cable_runs_on_from_the_last_phase() {
     let mut m = made([1.0, 48.0, 1.0, 1.0], 16);
     let [_, _, phase] = play(m.as_mut(), &[0.4; 16], false, 16);
     assert_eq!(phase[15], 0.4, "synced to the bar phase");
-    m.set_param(LFO.param_index("sync").unwrap(), 0.0);
+    m.set_param(param_index!(LFO, "sync"), 0.0);
     let [_, _, phase] = play(m.as_mut(), &[0.9; 2], false, 16);
     assert_eq!(phase[0], 0.4, "Free starts where Synced left it");
     assert!((phase[1] - 0.401).abs() < 1e-6, "{}", phase[1]);
@@ -282,4 +283,105 @@ fn reset_waits_for_free_mode_and_a_new_edge() {
     let [.., phase] = play_all(synced.as_mut(), &ramp, &high, false, 64);
     assert_eq!(phase[0], ramp[frames - 1]);
     assert!(phase[1] > phase[0]);
+}
+
+/// A free sine at 40 Hz with `amount` and `offset` set as the `Controller`
+/// sets them, before `reset()`, so no glide is left. Returns every output
+/// over 0.05 s.
+fn leveled(amount: f32, offset: f32) -> [Vec<f32>; 5] {
+    let mut m = made([0.0, 40.0, 1.0, 0.0], 64);
+    m.set_param(Lfo::AMOUNT, amount);
+    m.set_param(Lfo::OFFSET, offset);
+    m.reset();
+    let silence = vec![0.0; 2_400];
+    play_all(m.as_mut(), &silence, &silence, false, 64)
+}
+
+/// At the defaults each wave output gives the same values as the wave
+/// itself, so patches made before Amount and Offset play as they did. The
+/// phase output is rounded to `f32`, so the wave read from it can differ in
+/// the last bit, and the test allows that.
+#[test]
+fn the_defaults_give_the_wave() {
+    let outs = leveled(1.0, 0.0);
+    for (output, offset) in outs[..4].iter().zip(Lfo::OFFSETS) {
+        for (value, phase) in output.iter().zip(&outs[4]) {
+            let ahead = f64::from(*phase) + offset;
+            let wave = Lfo::wave(0, ahead - ahead.floor());
+            assert!((value - wave).abs() < 1e-6, "{value} {wave}");
+        }
+    }
+}
+
+/// Amount 0.5 and Offset 0.5 give a wave from 0 to 1 on all four wave
+/// outputs, and the phase output does not change.
+#[test]
+fn half_and_half_gives_zero_to_one() {
+    let plain = leveled(1.0, 0.0);
+    let outs = leveled(0.5, 0.5);
+    for (leveled, wave) in outs[..4].iter().zip(&plain[..4]) {
+        for (value, wave) in leveled.iter().zip(wave) {
+            assert_eq!(*value, 0.5 * wave + 0.5);
+            assert!((0.0..=1.0).contains(value), "{value}");
+        }
+        let top = leveled.iter().copied().fold(f32::MIN, f32::max);
+        let bottom = leveled.iter().copied().fold(f32::MAX, f32::min);
+        assert!(top > 0.999 && bottom < 0.001, "{bottom} to {top}");
+    }
+    assert_eq!(outs[4], plain[4], "the phase output is unchanged");
+}
+
+/// A negative Amount turns every wave output upside down, and 0 leaves a
+/// flat line at Offset.
+#[test]
+fn negative_amount_inverts_and_zero_is_flat() {
+    let plain = leveled(1.0, 0.0);
+    let inverted = leveled(-1.0, 0.0);
+    for (inverted, wave) in inverted[..4].iter().zip(&plain[..4]) {
+        for (value, wave) in inverted.iter().zip(wave) {
+            assert_eq!(*value, -wave);
+        }
+    }
+    let flat = leveled(0.0, 0.25);
+    assert!(flat[..4].iter().flatten().all(|&value| value == 0.25));
+    assert_eq!(flat[4], plain[4], "the phase output is unchanged");
+}
+
+/// Nothing is clamped: an Offset that pushes the wave past 1 leaves it
+/// there (ADR-0007).
+#[test]
+fn an_offset_past_one_is_not_clipped() {
+    let outs = leveled(1.0, 1.0);
+    let top = outs[0].iter().copied().fold(f32::MIN, f32::max);
+    assert!(top > 1.999, "{top}");
+}
+
+/// A turn of Amount glides over about 5 ms with no step, and the module
+/// reports the glide (ADR-0022). Each knob turns on its own, so the output
+/// itself shows the glide: with no smoothing it would step.
+#[test]
+fn amount_and_offset_glide() {
+    let mut m = made([0.0, 40.0, 1.0, 0.0], 64);
+    let one = vec![0.0; 1];
+    let settle = vec![0.0; 2_400];
+    // A quarter cycle in, the sine is at its top, 1.
+    let quarter = vec![0.0; 300];
+    play_all(m.as_mut(), &quarter, &quarter, false, 64);
+    m.set_param(Lfo::AMOUNT, 0.0);
+    let [out, ..] = play_all(m.as_mut(), &one, &one, false, 1);
+    // A step would give 0 at once.
+    assert!(out[0] > 0.9, "{}", out[0]);
+    assert!(m.param_glide(Lfo::AMOUNT).is_some_and(|amount| amount > 0.9));
+    let [out, ..] = play_all(m.as_mut(), &settle, &settle, false, 64);
+    assert_eq!(out[2_399], 0.0);
+    assert_eq!(m.param_glide(Lfo::AMOUNT), None);
+    // With Amount at 0 the output is Offset alone.
+    m.set_param(Lfo::OFFSET, 1.0);
+    let [out, ..] = play_all(m.as_mut(), &one, &one, false, 1);
+    // A step would give 1 at once.
+    assert!(out[0] > 0.0 && out[0] < 0.1, "{}", out[0]);
+    assert!(m.param_glide(Lfo::OFFSET).is_some_and(|offset| offset < 0.1));
+    let [out, ..] = play_all(m.as_mut(), &settle, &settle, false, 64);
+    assert_eq!(out[2_399], 1.0);
+    assert_eq!(m.param_glide(Lfo::OFFSET), None);
 }

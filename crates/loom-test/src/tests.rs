@@ -1,7 +1,7 @@
 use super::*;
 use loom_core::{
     Channels, Module, ModuleRole, ParamOptions, ParamSpec, PortIo, PortSpec, ProcessContext, SignalType,
-    TransportSettings,
+    TransportSettings, input, input_index, output, output_index, param, param_index,
 };
 use std::path::PathBuf;
 
@@ -187,10 +187,10 @@ fn temp_reference(name: &str) -> TempReference {
 }
 
 fn ramp(offset: f32) -> Harness {
-    Harness::new(&ECHO)
-        .sample_rate(1_000.0)
-        .frames(300)
-        .input("a", Signal::from_fn(move |frame| frame as f32 * 0.01 + offset))
+    Harness::new(&ECHO).sample_rate(1_000.0).frames(300).input(
+        input!(ECHO, "a"),
+        Signal::from_fn(move |frame| frame as f32 * 0.01 + offset),
+    )
 }
 
 #[test]
@@ -198,21 +198,27 @@ fn renders_inputs_and_parameters_for_the_given_length() {
     let render = Harness::new(&ECHO)
         .sample_rate(1_000.0)
         .seconds(0.5)
-        .input("a", Signal::from_fn(|frame| frame as f32))
-        .param_clamped("gain", 5.0)
+        .input(input!(ECHO, "a"), Signal::from_fn(|frame| frame as f32))
+        .param_clamped(param!(ECHO, "gain"), 5.0)
         .render();
     assert_eq!(render.frames(), 500);
     assert_eq!(render.sample_rate(), 1_000.0);
-    assert!(render.output("a").iter().enumerate().all(|(i, &v)| v == i as f32));
+    assert!(
+        render
+            .output(output!(ECHO, "a"))
+            .iter()
+            .enumerate()
+            .all(|(i, &v)| v == i as f32)
+    );
     // Clamped to the range, as the controller clamps it.
-    assert!(render.output("gain").iter().all(|&v| v == 2.0));
+    assert!(render.output(output!(ECHO, "gain")).iter().all(|&v| v == 2.0));
     assert!(render.outputs()[out::CONNECTED].iter().all(|&v| v == 1.0));
 }
 
 #[test]
 fn parameters_start_at_their_defaults() {
     let render = Harness::new(&ECHO).frames(10).render();
-    assert!(render.output("gain").iter().all(|&v| v == 1.0));
+    assert!(render.output(output!(ECHO, "gain")).iter().all(|&v| v == 1.0));
 }
 
 #[test]
@@ -373,7 +379,7 @@ fn the_report_names_a_difference_inside_the_tolerance() {
         Harness::new(&ECHO)
             .sample_rate(1_000.0)
             .frames(8)
-            .input("a", Signal::constant(value))
+            .input(input!(ECHO, "a"), Signal::constant(value))
     };
     let file = temp_reference("report-zero");
     zeros(0.0).compare_or_update(&zeros(0.0).render(), &file, true);
@@ -451,16 +457,19 @@ fn a_reference_at_another_sample_rate_fails() {
     faster.compare_or_update(&faster.render(), &file, false);
 }
 
+/// An input key of another module type fails: a key names one module's port
+/// (ADR-0080). A name the module does not have fails to compile.
 #[test]
-#[should_panic(expected = "test.echo: no input `b`")]
-fn unknown_inputs_fail() {
-    let _ = Harness::new(&ECHO).input("b", Signal::constant(1.0));
+#[should_panic(expected = "test.echo: the input key belongs to `test.product`")]
+fn inputs_of_another_module_fail() {
+    let _ = Harness::new(&ECHO).input(input!(PRODUCT, "a"), Signal::constant(1.0));
 }
 
+/// A parameter key of another module type fails, as an input key does.
 #[test]
-#[should_panic(expected = "test.echo: no parameter `level`")]
-fn unknown_parameters_fail() {
-    let _ = Harness::new(&ECHO).param("level", 1.0);
+#[should_panic(expected = "test.echo: the parameter key belongs to `test.count`")]
+fn parameters_of_another_module_fail() {
+    let _ = Harness::new(&ECHO).param(param!(COUNT, "gain"), 1.0);
 }
 
 #[test]
@@ -753,7 +762,7 @@ fn a_module_that_copies_its_state_passes() {
     assert!(
         Harness::new(&COUNT)
             .frames(200)
-            .param("gain", 2.0)
+            .param(param!(COUNT, "gain"), 2.0)
             .check_copy_state(100)
     );
 }
@@ -768,7 +777,10 @@ fn a_module_that_keeps_its_state_fails_the_copy_check() {
 /// A module whose `reset` clears its count and snaps its glide passes.
 #[test]
 fn a_reset_that_clears_and_snaps_passes() {
-    Harness::new(&COUNT).frames(200).param("gain", 2.0).check_reset();
+    Harness::new(&COUNT)
+        .frames(200)
+        .param(param!(COUNT, "gain"), 2.0)
+        .check_reset();
 }
 
 /// A module that still glides after `reset` fails the reset check.
@@ -777,7 +789,7 @@ fn a_reset_that_clears_and_snaps_passes() {
 fn a_reset_that_leaves_a_glide_fails() {
     Harness::new(&COUNT_NO_SNAP)
         .frames(200)
-        .param("gain", 2.0)
+        .param(param!(COUNT_NO_SNAP, "gain"), 2.0)
         .check_reset();
 }
 
@@ -854,10 +866,25 @@ phase_offset!(STICKY_OFFSET, "test.sticky-offset", false);
 
 /// A harness for a phase offset module on the extreme check's slow signal.
 fn on_extreme_busy(descriptor: &'static ModuleDescriptor) -> Harness {
+    let [phase, reset] = [PHASE_OFFSET_PHASE, PHASE_OFFSET_RESET].map(|index| input_at(descriptor, index));
     Harness::new(descriptor)
         .frames(EXTREME_RENDER)
-        .input("phase", Signal::extreme_busy())
-        .input("reset", Signal::extreme_busy())
+        .input(phase, Signal::extreme_busy())
+        .input(reset, Signal::extreme_busy())
+}
+
+/// The phase input of both phase offset modules, which share their ports.
+const PHASE_OFFSET_PHASE: usize = input_index!(PHASE_OFFSET, "phase");
+/// The reset input of both phase offset modules.
+const PHASE_OFFSET_RESET: usize = input_index!(PHASE_OFFSET, "reset");
+
+/// Input `index` of `descriptor`, for a helper shared by modules with the
+/// same ports.
+fn input_at(descriptor: &'static ModuleDescriptor, index: usize) -> InputKey {
+    descriptor
+        .input_keys()
+        .nth(index)
+        .expect("the modules share their inputs")
 }
 
 /// A module that keeps a captured phase small passes, though its offset differs
@@ -873,7 +900,7 @@ fn a_wrapped_capture_passes_the_extreme_check() {
 #[test]
 #[should_panic(expected = "not finite")]
 fn a_stored_huge_value_that_overflows_fails_the_extreme_check() {
-    on_extreme_busy(&STICKY_OFFSET).check_extreme_stays_bounded_on("phase");
+    on_extreme_busy(&STICKY_OFFSET).check_extreme_stays_bounded_on(input!(STICKY_OFFSET, "phase"));
 }
 
 /// The second bug in Phase Reset (#531): after a huge capture, ordinary inputs
@@ -890,14 +917,15 @@ fn a_stored_huge_value_that_loses_the_fraction_fails_the_extreme_check() {
 /// out of it. The sticky module's faults are on `phase`.
 #[test]
 fn the_check_for_one_input_leaves_the_others_alone() {
-    on_extreme_busy(&STICKY_OFFSET).check_extreme_recovery_on("reset");
+    on_extreme_busy(&STICKY_OFFSET).check_extreme_recovery_on(input!(STICKY_OFFSET, "reset"));
 }
 
-/// A name that is no input fails, so a table of exceptions cannot go stale.
+/// An input of another module type fails: a key names one module's port
+/// (ADR-0080).
 #[test]
-#[should_panic(expected = "test.phase-offset: there is no input `nope`")]
-fn the_check_for_one_input_needs_a_real_input() {
-    on_extreme_busy(&PHASE_OFFSET).check_extreme_recovery_on("nope");
+#[should_panic(expected = "test.phase-offset: the input key belongs to `test.sticky-offset`")]
+fn the_check_for_one_input_needs_an_input_of_the_module() {
+    on_extreme_busy(&PHASE_OFFSET).check_extreme_recovery_on(input!(STICKY_OFFSET, "phase"));
 }
 
 /// A render too short to show the next edge fails, so the check cannot be
@@ -991,11 +1019,17 @@ capture!(UNGUARDED_CAPTURE, "test.unguarded-capture", false);
 
 /// A harness for a capture module on the non-finite check's signal.
 fn on_non_finite_busy(descriptor: &'static ModuleDescriptor) -> Harness {
+    let [input, trigger] = [CAPTURE_IN, CAPTURE_TRIGGER].map(|index| input_at(descriptor, index));
     Harness::new(descriptor)
         .frames(4_000)
-        .input("in", Signal::non_finite_busy())
-        .input("trigger", Signal::non_finite_busy())
+        .input(input, Signal::non_finite_busy())
+        .input(trigger, Signal::non_finite_busy())
 }
+
+/// The audio input of both capture modules, which share their ports.
+const CAPTURE_IN: usize = input_index!(GUARDED_CAPTURE, "in");
+/// The trigger input of both capture modules.
+const CAPTURE_TRIGGER: usize = input_index!(GUARDED_CAPTURE, "trigger");
 
 /// A module that stores a bad input on another input's edge fails, which is the
 /// gap #564 closes. The bad frames must cover the edge for this to show.
@@ -1063,8 +1097,8 @@ static PRODUCT: ModuleDescriptor = ModuleDescriptor {
 fn product() -> Harness {
     Harness::new(&PRODUCT)
         .frames(EXTREME_RENDER)
-        .input("a", Signal::extreme_busy())
-        .input("b", Signal::extreme_busy())
+        .input(input!(PRODUCT, "a"), Signal::extreme_busy())
+        .input(input!(PRODUCT, "b"), Signal::extreme_busy())
 }
 
 /// One huge input at a time stays finite here, which is the gap #575 closes.
@@ -1107,7 +1141,7 @@ fn the_all_input_check_passes_a_module_with_no_inputs() {
 fn capture_once() -> Harness {
     Harness::new(&UNGUARDED_CAPTURE)
         .frames(EXTREME_RENDER)
-        .input("trigger", Signal::gate(0.025, 0.03))
+        .input(input!(UNGUARDED_CAPTURE, "trigger"), Signal::gate(0.025, 0.03))
 }
 
 /// A value held for good stays finite, so the finite level passes it. That level
@@ -1121,7 +1155,7 @@ fn the_finite_level_allows_a_value_that_stays_huge() {
 #[test]
 #[should_panic(expected = "it stayed huge")]
 fn the_bounded_level_refuses_a_value_that_stays_huge() {
-    capture_once().check_extreme_stays_bounded_on("in");
+    capture_once().check_extreme_stays_bounded_on(input!(UNGUARDED_CAPTURE, "in"));
 }
 
 /// Passes one of its two inputs. Its copy takes the wrong one, which is the bug
@@ -1168,8 +1202,8 @@ static WRONG_ROUTE: ModuleDescriptor = ModuleDescriptor {
 fn one_signal_on_every_input_hides_a_wrong_route() {
     let harness = Harness::new(&WRONG_ROUTE)
         .frames(200)
-        .input("a", Signal::phase(100.0))
-        .input("b", Signal::phase(100.0));
+        .input(input!(WRONG_ROUTE, "a"), Signal::phase(100.0))
+        .input(input!(WRONG_ROUTE, "b"), Signal::phase(100.0));
     assert!(harness.check_copy_state(100));
 }
 
@@ -1179,8 +1213,8 @@ fn one_signal_on_every_input_hides_a_wrong_route() {
 fn each_input_at_its_own_frequency_shows_a_wrong_route() {
     Harness::new(&WRONG_ROUTE)
         .frames(200)
-        .input("a", Signal::phase(100.0))
-        .input("b", Signal::phase(130.0))
+        .input(input!(WRONG_ROUTE, "a"), Signal::phase(100.0))
+        .input(input!(WRONG_ROUTE, "b"), Signal::phase(130.0))
         .check_copy_state(100);
 }
 
@@ -1195,9 +1229,9 @@ fn at(frame: usize) -> f64 {
 fn a_parameter_change_lands_on_its_frame() {
     let render = Harness::new(&ECHO)
         .frames(6_000)
-        .param_at(at(5_003), "gain", 2.0)
+        .param_at(at(5_003), param!(ECHO, "gain"), 2.0)
         .check_block_sizes();
-    let gain = render.output("gain");
+    let gain = render.output(output!(ECHO, "gain"));
     assert_ne!(gain[5_002], gain[5_003]);
     assert_eq!(gain[5_003], 2.0);
 }
@@ -1207,10 +1241,10 @@ fn a_parameter_change_lands_on_its_frame() {
 fn the_last_change_on_a_frame_wins() {
     let render = Harness::new(&ECHO)
         .frames(6_000)
-        .param_at(at(5_003), "gain", 2.0)
-        .param_at(at(5_003), "gain", 1.5)
+        .param_at(at(5_003), param!(ECHO, "gain"), 2.0)
+        .param_at(at(5_003), param!(ECHO, "gain"), 1.5)
         .check_block_sizes();
-    assert_eq!(render.output("gain")[5_003], 1.5);
+    assert_eq!(render.output(output!(ECHO, "gain"))[5_003], 1.5);
 }
 
 /// A change past the end of the render fails, so a test cannot lose one.
@@ -1219,15 +1253,15 @@ fn the_last_change_on_a_frame_wins() {
 fn a_change_past_the_end_fails() {
     Harness::new(&ECHO)
         .frames(6_000)
-        .param_at(at(6_000), "gain", 2.0)
+        .param_at(at(6_000), param!(ECHO, "gain"), 2.0)
         .render();
 }
 
-/// An unknown name fails as `.param` does.
+/// A key of another module type fails as `.param` does.
 #[test]
-#[should_panic(expected = "test.echo: no parameter `nope`")]
-fn a_change_needs_a_real_parameter() {
-    let _ = Harness::new(&ECHO).param_at(0.0, "nope", 1.0);
+#[should_panic(expected = "test.echo: the parameter key belongs to `test.count`")]
+fn a_change_needs_a_parameter_of_the_module() {
+    let _ = Harness::new(&ECHO).param_at(0.0, param!(COUNT, "gain"), 1.0);
 }
 
 /// A reset cannot replay a schedule, so the check says so.
@@ -1236,7 +1270,7 @@ fn a_change_needs_a_real_parameter() {
 fn the_reset_check_refuses_scheduled_changes() {
     Harness::new(&ECHO)
         .frames(200)
-        .param_at(at(100), "gain", 2.0)
+        .param_at(at(100), param!(ECHO, "gain"), 2.0)
         .check_reset();
 }
 
@@ -1267,7 +1301,7 @@ fn a_tempo_change_keeps_the_position() {
         .transport(at_tempo(120.0))
         .transport_at(at(5_003), at_tempo(60.0))
         .check_block_sizes();
-    let beat = render.output("beat");
+    let beat = render.output(output!(ECHO, "beat"));
     let (before, after) = (beat[5_002] - beat[5_001], beat[5_004] - beat[5_003]);
     assert!((before / after - 2.0).abs() < 1e-2, "{before} then {after}");
     assert!((beat[5_003] - beat[5_002]).abs() < 1e-3);
@@ -1285,7 +1319,10 @@ fn a_stop_holds_the_position() {
         .transport(TransportSettings::default())
         .transport_at(at(5_003), stopped)
         .check_block_sizes();
-    let (beat, play) = (render.output("beat"), render.output("play"));
+    let (beat, play) = (
+        render.output(output!(ECHO, "beat")),
+        render.output(output!(ECHO, "play")),
+    );
     assert_eq!((play[5_002], play[5_003]), (1.0, 0.0));
     assert_eq!(beat[5_003], beat[5_999]);
 }
@@ -1345,7 +1382,7 @@ fn bundle_consumers_keep_explicit_stereo_outputs() {
     /// Writes different values to the two sides of an explicit stereo output.
     struct Stereo;
     impl Stereo {
-        const OUT: usize = STEREO.output_index("out").unwrap();
+        const OUT: usize = output_index!(STEREO, "out");
     }
     impl Module for Stereo {
         fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
@@ -1363,10 +1400,10 @@ fn bundle_consumers_keep_explicit_stereo_outputs() {
     };
     let rendered = Harness::new(&STEREO)
         .frames(1024)
-        .input("in", Signal::constant(0.0))
+        .input(input!(STEREO, "in"), Signal::constant(0.0))
         .check_block_sizes();
-    assert_eq!(rendered.voice_output("out", 0, 0), &[0.25; 1024]);
-    assert_eq!(rendered.voice_output("out", 0, 1), &[0.75; 1024]);
+    assert_eq!(rendered.voice_output(output!(STEREO, "out"), 0, 0), &[0.25; 1024]);
+    assert_eq!(rendered.voice_output(output!(STEREO, "out"), 0, 1), &[0.75; 1024]);
 }
 
 /// A fixture with a scalar output before a polyphonic phase output.
@@ -1399,10 +1436,10 @@ struct BundlePhase {
 }
 
 impl BundlePhase {
-    const SIGNAL_IN: usize = BUNDLE_PHASE.input_index("in").unwrap();
-    const VALUE_OUT: usize = BUNDLE_PHASE.output_index("value").unwrap();
-    const PHASE_OUT: usize = BUNDLE_PHASE.output_index("phase").unwrap();
-    const POISON: usize = BUNDLE_PHASE.param_index("poison").unwrap();
+    const SIGNAL_IN: usize = input_index!(BUNDLE_PHASE, "in");
+    const VALUE_OUT: usize = output_index!(BUNDLE_PHASE, "value");
+    const PHASE_OUT: usize = output_index!(BUNDLE_PHASE, "phase");
+    const POISON: usize = param_index!(BUNDLE_PHASE, "poison");
 }
 
 impl Module for BundlePhase {
@@ -1438,7 +1475,7 @@ impl Module for BundlePhase {
 fn bundle_phase_channels_pass_extreme_recovery_by_their_port_type() {
     Harness::new(&BUNDLE_PHASE)
         .frames(EXTREME_RENDER)
-        .input("in", Signal::extreme_busy())
+        .input(input!(BUNDLE_PHASE, "in"), Signal::extreme_busy())
         .check_extreme_recovery();
 }
 
@@ -1448,8 +1485,8 @@ fn bundle_phase_channels_pass_extreme_recovery_by_their_port_type() {
 fn bundle_non_finite_failures_name_the_parent_port() {
     Harness::new(&BUNDLE_PHASE)
         .frames(EXTREME_RENDER)
-        .param("poison", 1.0)
-        .input("in", Signal::non_finite_busy())
+        .param(param!(BUNDLE_PHASE, "poison"), 1.0)
+        .input(input!(BUNDLE_PHASE, "in"), Signal::non_finite_busy())
         .check_non_finite_recovery();
 }
 
@@ -1510,11 +1547,11 @@ fn midi_builder_orders_frames_and_preserves_equal_frame_order() {
         .midi([event(0, 101, 0), event(0, 100, 6), event(100, 6, 2)])
         .midi([event(50, 6, 4), event(100, 6, 3)]);
     let render = harness.check_block_sizes();
-    assert_eq!(render.output("zone")[49], 0.0);
-    assert_eq!(render.output("zone")[50], 4.0);
-    assert_eq!(render.output("zone")[99], 4.0);
-    assert_eq!(render.output("zone")[100], 3.0);
-    assert_eq!(render.output("zone")[125], 3.0);
+    assert_eq!(render.output(output!(MPE_ORDER, "zone"))[49], 0.0);
+    assert_eq!(render.output(output!(MPE_ORDER, "zone"))[50], 4.0);
+    assert_eq!(render.output(output!(MPE_ORDER, "zone"))[99], 4.0);
+    assert_eq!(render.output(output!(MPE_ORDER, "zone"))[100], 3.0);
+    assert_eq!(render.output(output!(MPE_ORDER, "zone"))[125], 3.0);
     assert!(harness.check_copy_state(80));
 }
 
@@ -1523,9 +1560,9 @@ fn midi_builder_orders_frames_and_preserves_equal_frame_order() {
 struct VoiceReport;
 
 impl VoiceReport {
-    const VOICE_OUT: usize = VOICE_REPORT.output_index("voice").unwrap();
-    const COUNT_OUT: usize = VOICE_REPORT.output_index("count").unwrap();
-    const CHANNEL_OUT: usize = VOICE_REPORT.output_index("channel").unwrap();
+    const VOICE_OUT: usize = output_index!(VOICE_REPORT, "voice");
+    const COUNT_OUT: usize = output_index!(VOICE_REPORT, "count");
+    const CHANNEL_OUT: usize = output_index!(VOICE_REPORT, "channel");
 }
 
 impl Module for VoiceReport {
@@ -1563,27 +1600,55 @@ static BUNDLE_VOICE_REPORT: ModuleDescriptor = ModuleDescriptor {
 /// Renders `harness` at block sizes 1, 77, and 512, and checks that every
 /// frame of each render reports `voice` of `count` on `channel`.
 #[track_caller]
-fn assert_reports(harness: &Harness, voice: usize, count: usize, channel: usize) {
+fn assert_reports(harness: &Harness, keys: [OutputKey; 3], voice: usize, count: usize, channel: usize) {
+    let [voice_out, count_out, channel_out] = keys;
     harness.check_block_sizes();
     for block in BLOCK_SIZES {
         let render = harness.render_with_block(block);
         let frames = render.frames();
-        assert_eq!(render.output("voice"), vec![voice as f32; frames], "block size {block}");
-        assert_eq!(render.output("count"), vec![count as f32; frames], "block size {block}");
         assert_eq!(
-            render.output("channel"),
+            render.output(voice_out),
+            vec![voice as f32; frames],
+            "block size {block}"
+        );
+        assert_eq!(
+            render.output(count_out),
+            vec![count as f32; frames],
+            "block size {block}"
+        );
+        assert_eq!(
+            render.output(channel_out),
             vec![channel as f32; frames],
             "block size {block}"
         );
     }
 }
 
+/// The voice, count, and channel outputs of the voice report module.
+const REPORTS: [OutputKey; 3] = [
+    output!(VOICE_REPORT, "voice"),
+    output!(VOICE_REPORT, "count"),
+    output!(VOICE_REPORT, "channel"),
+];
+/// The same outputs of the bundle voice report module.
+const BUNDLE_REPORTS: [OutputKey; 3] = [
+    output!(BUNDLE_VOICE_REPORT, "voice"),
+    output!(BUNDLE_VOICE_REPORT, "count"),
+    output!(BUNDLE_VOICE_REPORT, "channel"),
+];
+
 /// A harness runs a module as voice 1 of 1 on channel 0 unless a test says
 /// otherwise, so existing renders and references are unchanged.
 #[test]
 fn the_default_is_voice_one_of_one_on_channel_zero() {
-    assert_reports(&Harness::new(&VOICE_REPORT).frames(1000), 1, 1, 0);
-    assert_reports(&Harness::new(&BUNDLE_VOICE_REPORT).frames(1000), 1, 1, 0);
+    assert_reports(&Harness::new(&VOICE_REPORT).frames(1000), REPORTS, 1, 1, 0);
+    assert_reports(
+        &Harness::new(&BUNDLE_VOICE_REPORT).frames(1000),
+        BUNDLE_REPORTS,
+        1,
+        1,
+        0,
+    );
 }
 
 /// `voice` and `channel` reach a module with no `Voices` port at every block
@@ -1591,7 +1656,7 @@ fn the_default_is_voice_one_of_one_on_channel_zero() {
 #[test]
 fn voice_and_channel_reach_a_module_at_every_block_size() {
     let harness = Harness::new(&VOICE_REPORT).frames(1000).voice(3, 8).channel(1);
-    assert_reports(&harness, 3, 8, 1);
+    assert_reports(&harness, REPORTS, 3, 8, 1);
 }
 
 /// `voice` and `channel` also reach a module with a `Voices` port.
@@ -1599,10 +1664,10 @@ fn voice_and_channel_reach_a_module_at_every_block_size() {
 fn voice_and_channel_reach_a_bundle_module() {
     let harness = Harness::new(&BUNDLE_VOICE_REPORT)
         .frames(1000)
-        .input("in", Signal::constant(0.0))
+        .input(input!(BUNDLE_VOICE_REPORT, "in"), Signal::constant(0.0))
         .voice(16, 16)
         .channel(1);
-    assert_reports(&harness, 16, 16, 1);
+    assert_reports(&harness, BUNDLE_REPORTS, 16, 16, 1);
 }
 
 /// The copy checks run both instances as the chosen voice and channel, so the
@@ -1768,14 +1833,16 @@ fn a_transport_reset_returns_to_bar_one() {
 #[test]
 #[should_panic(expected = "gain = 5 is outside its range 0 to 2")]
 fn a_parameter_out_of_range_panics() {
-    let _ = Harness::new(&ECHO).frames(10).param("gain", 5.0);
+    let _ = Harness::new(&ECHO).frames(10).param(param!(ECHO, "gain"), 5.0);
 }
 
 /// `param_at` checks the range as `param` does.
 #[test]
 #[should_panic(expected = "gain = -1 is outside its range 0 to 2")]
 fn a_change_out_of_range_panics() {
-    let _ = Harness::new(&ECHO).frames(10).param_at(0.001, "gain", -1.0);
+    let _ = Harness::new(&ECHO)
+        .frames(10)
+        .param_at(0.001, param!(ECHO, "gain"), -1.0);
 }
 
 /// `param_at_clamped` clamps a change, as the controller does.
@@ -1784,9 +1851,9 @@ fn a_clamped_change_lands_at_the_end_of_the_range() {
     let render = Harness::new(&ECHO)
         .sample_rate(1_000.0)
         .frames(10)
-        .param_at_clamped(0.005, "gain", 5.0)
+        .param_at_clamped(0.005, param!(ECHO, "gain"), 5.0)
         .render();
-    assert_eq!(render.output("gain")[9], 2.0);
+    assert_eq!(render.output(output!(ECHO, "gain"))[9], 2.0);
 }
 
 /// [`ECHO`] with a whole-number `gain`, to show that `param` stores a value
@@ -1804,9 +1871,9 @@ fn an_in_range_value_is_stored_as_the_controller_stores_it() {
     let render = Harness::new(&ECHO_STEPS)
         .sample_rate(1_000.0)
         .frames(10)
-        .param("gain", 2.5)
-        .param_at(0.005, "gain", 1.4)
+        .param(param!(ECHO_STEPS, "gain"), 2.5)
+        .param_at(0.005, param!(ECHO_STEPS, "gain"), 1.4)
         .render();
-    assert_eq!(render.output("gain")[0], 3.0);
-    assert_eq!(render.output("gain")[9], 1.0);
+    assert_eq!(render.output(output!(ECHO_STEPS, "gain"))[0], 3.0);
+    assert_eq!(render.output(output!(ECHO_STEPS, "gain"))[9], 1.0);
 }

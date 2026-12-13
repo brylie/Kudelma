@@ -45,8 +45,25 @@ fn hostile_pitches_are_refused() {
     assert_eq!(error("0"), PitchError::ZeroNumerator);
     assert_eq!(error("0/5"), PitchError::ZeroNumerator);
     for token in [
-        "1e5", "1.0e5", "inf", "nan", "NaN", "-inf", "0x10", "-3/2", "+3/2", "3/2/2", "/2", "3/", ".", "-.", "1..2",
-        "", "abc", "1,5", "½",
+        "1e5",
+        "1.0e5",
+        "inf",
+        "nan",
+        "NaN",
+        "-inf",
+        "0x10",
+        "-3/2",
+        "+3/2",
+        "3/2/2",
+        "/2",
+        "3/",
+        ".",
+        "-.",
+        "1..2",
+        "",
+        "abc",
+        "1,5",
+        "½",
     ] {
         assert_eq!(error(token), PitchError::NotAPitch, "{token:?}");
     }

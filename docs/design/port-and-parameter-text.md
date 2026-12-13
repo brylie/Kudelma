@@ -159,7 +159,7 @@ The table, in family order. It matches `CATEGORIES`.
 
 ## Levels and saved values
 
-**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, `saved_values_follow_their_unit`, and `every_allowlist_entry_names_a_real_key` in `crates/loom-modules/src/tests.rs`, and `a_percent_reads_the_value_times_100` in `crates/loom-core/src/descriptor/param/tests.rs`.
+**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `every_allowlist_entry_names_a_real_key` in `crates/loom-modules/src/tests.rs`, `saved_values_follow_their_unit` in `crates/loom-modules/src/tests/mappings.rs`, and `a_percent_reads_the_value_times_100` in `crates/loom-core/src/descriptor/param/tests.rs`.
 
 A patch file saves each parameter as one number. These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
 

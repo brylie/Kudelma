@@ -6,18 +6,34 @@ use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::{crossover, ladder, one_pole, svf};
 use loom_rt::Smoothed;
 
 pub mod all_pass_stage;
+pub mod bank;
+pub mod biquad;
 pub mod comb;
+pub mod hilbert;
 pub mod low_pass_gate;
 pub mod slope;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
+
+/// The most a long-ringing filter takes in: +60 dB, far above any real signal.
+/// The Hilbert Pair's lowest poles, the Filter Bank's resonant bands, and the
+/// All-Pass's loop ring for seconds, so a peak held only at `loom_dsp::MOST_INPUT` (300 dB) would still
+/// be huge long after the input returns to normal. Below this the filters are
+/// exactly linear.
+const RINGING_INPUT_LIMIT: f32 = 1_000.0;
+
+/// [`loom_dsp::guard`], then held at [`RINGING_INPUT_LIMIT`].
+#[inline]
+pub(crate) fn guard_ringing(x: f32) -> f32 {
+    loom_dsp::guard(x).clamp(-RINGING_INPUT_LIMIT, RINGING_INPUT_LIMIT)
+}
 
 /// A tuned frequency in Hz for a pitch, clamped to 5 Hz and to 0.45 of the
 /// sample rate; a NaN pitch reads 1 kHz for that frame, so it never reaches
@@ -248,8 +264,8 @@ struct Svf {
 }
 
 impl Svf {
-    const CUTOFF: usize = SVF.param_index("cutoff").unwrap();
-    const RESONANCE: usize = SVF.param_index("resonance").unwrap();
+    const CUTOFF: usize = param_index!(SVF, "cutoff");
+    const RESONANCE: usize = param_index!(SVF, "resonance");
     fn new(config: &ModuleConfig) -> Self {
         Self {
             sample_rate: config.sample_rate,
@@ -455,7 +471,7 @@ struct OnePole {
 }
 
 impl OnePole {
-    const CUTOFF: usize = ONEPOLE.param_index("cutoff").unwrap();
+    const CUTOFF: usize = param_index!(ONEPOLE, "cutoff");
     /// A one-pole at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -702,10 +718,10 @@ struct Ladder {
 }
 
 impl Ladder {
-    const CUTOFF: usize = LADDER.param_index("cutoff").unwrap();
-    const RESONANCE: usize = LADDER.param_index("resonance").unwrap();
-    const DRIVE: usize = LADDER.param_index("drive").unwrap();
-    const SLOPE: usize = LADDER.param_index("slope").unwrap();
+    const CUTOFF: usize = param_index!(LADDER, "cutoff");
+    const RESONANCE: usize = param_index!(LADDER, "resonance");
+    const DRIVE: usize = param_index!(LADDER, "drive");
+    const SLOPE: usize = param_index!(LADDER, "slope");
     /// A 24 dB ladder at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         let params = LADDER.params;
@@ -951,9 +967,9 @@ struct Crossover {
 }
 
 impl Crossover {
-    const BANDS: usize = CROSSOVER.param_index("bands").unwrap();
-    const LOW_SPLIT: usize = CROSSOVER.param_index("low_split").unwrap();
-    const HIGH_SPLIT: usize = CROSSOVER.param_index("high_split").unwrap();
+    const BANDS: usize = param_index!(CROSSOVER, "bands");
+    const LOW_SPLIT: usize = param_index!(CROSSOVER, "low_split");
+    const HIGH_SPLIT: usize = param_index!(CROSSOVER, "high_split");
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = config.sample_rate;
@@ -1042,6 +1058,25 @@ impl Module for Crossover {
         self.three.reset(if self.bands >= 0.5 { 1.0 } else { 0.0 });
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SVF,
+    &ONEPOLE,
+    &LADDER,
+    &CROSSOVER,
+    &slope::SLOPE,
+    &all_pass_stage::ALL_PASS_STAGE,
+    &comb::COMB,
+    &low_pass_gate::LOW_PASS_GATE,
+    &biquad::BIQUAD,
+    &hilbert::HILBERT,
+    &bank::BANK,
+];
 
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,6 @@
 use super::*;
 use loom_core::PortDefault;
+use loom_modules::{filter, test_modules};
 use loom_test::TempDir;
 
 /// The committed folder of help pages.
@@ -286,14 +287,14 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
     assert!(role_page.contains("[SVF](loom.filter.multimode.md)"));
-    let filter = registry.resolve("loom.filter.multimode@2").unwrap();
+    let filter = &filter::SVF;
     assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
 }
 
 /// A step grid reads as its slot and its lanes, in order.
 #[test]
 fn a_step_grid_names_its_slot_and_lanes() {
-    let d = &loom_modules::test_modules::SEQUENCE;
+    let d = &test_modules::SEQUENCE;
     assert_eq!(
         widget(d, &d.panel.widgets[1]),
         "Step grid: **Steps** (`pattern`), lanes Gate and value, Gate, Value, Chord"
@@ -308,7 +309,7 @@ fn a_step_grid_names_its_slot_and_lanes() {
 /// words.
 #[test]
 fn a_curve_names_its_slot_and_axis_words() {
-    let d = &loom_modules::test_modules::SEQUENCE;
+    let d = &test_modules::SEQUENCE;
     let on = |slot| {
         (d.panel.widgets.iter())
             .find(|w| matches!(w.kind, WidgetKind::Curve { .. }) && w.bind() == slot)

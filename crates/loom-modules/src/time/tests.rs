@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param;
 use loom_core::testing::run;
 use std::f32::consts::TAU;
 
@@ -802,8 +803,8 @@ fn a_quality_change_crossfades_the_allpass() {
 /// default, and it takes no modulation (dsp-algorithms.md, Quality).
 #[test]
 fn quality_is_the_same_setting_on_both_lines() {
-    for descriptor in [&DELAY, &ALLPASS] {
-        let index = descriptor.param_index("quality").unwrap();
+    for key in [param!(DELAY, "quality"), param!(ALLPASS, "quality")] {
+        let (descriptor, index) = (key.descriptor(), key.index());
         let spec = &descriptor.params[index];
         assert_eq!(spec.options.choices, ["Standard", "High"]);
         assert_eq!(spec.default, 0.0);

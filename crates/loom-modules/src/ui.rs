@@ -8,7 +8,7 @@
 use crate::math::{LINE_COLUMNS, LINE_ROWS, line_face};
 use loom_core::{
     ButtonMode, Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_rt::Smoothed;
 
@@ -81,11 +81,11 @@ pub static BUTTON: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Index of `mode`.
-const MODE: usize = BUTTON.param_index("mode").unwrap();
+const MODE: usize = param_index!(BUTTON, "mode");
 /// Index of `on`, the toggle latch.
-const ON: usize = BUTTON.param_index("on").unwrap();
+const ON: usize = param_index!(BUTTON, "on");
 /// Index of `hold`, the momentary hold.
-const HOLD: usize = BUTTON.param_index("hold").unwrap();
+const HOLD: usize = param_index!(BUTTON, "hold");
 
 /// The latest value of each parameter. The gate is `on` or `hold`.
 #[derive(Default)]
@@ -187,7 +187,7 @@ struct Macro {
 }
 
 impl Macro {
-    const VALUE: usize = MACRO.param_index("value").unwrap();
+    const VALUE: usize = param_index!(MACRO, "value");
 }
 
 impl Module for Macro {
@@ -222,6 +222,16 @@ impl Module for Macro {
         self.value.reset(self.value.target());
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &BUTTON,
+    &MACRO,
+];
 
 #[cfg(test)]
 mod tests;

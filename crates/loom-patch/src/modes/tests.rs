@@ -1,5 +1,6 @@
 use super::*;
 use crate::{Exposed, ItemRef, PatchCable, PatchModule, SUBPATCH_KIND};
+use loom_modules::osc;
 
 /// A member instance with id `id` and definition key `key`.
 fn member(id: u32, key: &str) -> PatchModule {
@@ -112,7 +113,7 @@ fn mode_problems_are_named() {
         ),
         (
             SubPatch {
-                modules: vec![member(1, "a"), PatchModule::new(2, "loom.osc.saw@1")],
+                modules: vec![member(1, "a"), PatchModule::new(2, osc::SAW.kind())],
                 ..layer()
             },
             "not a sub-patch",

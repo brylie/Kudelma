@@ -11,7 +11,7 @@ use super::svf_damping;
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::filter::flushed;
@@ -216,10 +216,10 @@ struct LowPassGate {
 }
 
 impl LowPassGate {
-    const MODE: usize = LOW_PASS_GATE.param_index("mode").unwrap();
-    const OPEN: usize = LOW_PASS_GATE.param_index("open").unwrap();
-    const DECAY: usize = LOW_PASS_GATE.param_index("decay").unwrap();
-    const RESONANCE: usize = LOW_PASS_GATE.param_index("resonance").unwrap();
+    const MODE: usize = param_index!(LOW_PASS_GATE, "mode");
+    const OPEN: usize = param_index!(LOW_PASS_GATE, "open");
+    const DECAY: usize = param_index!(LOW_PASS_GATE, "decay");
+    const RESONANCE: usize = param_index!(LOW_PASS_GATE, "resonance");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = LOW_PASS_GATE.params;

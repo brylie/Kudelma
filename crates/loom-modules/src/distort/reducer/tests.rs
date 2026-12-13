@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use core::f64::consts::TAU;
 use loom_core::TransportInfo;
 use loom_core::testing::{run_assigned, run_with_transport_and_channel};
@@ -164,7 +165,7 @@ fn silence_stays_silent_with_dither_off() {
                     (Reducer::RATE, rate),
                     (Reducer::JITTER, jitter),
                     (Reducer::SMOOTH, smooth),
-                    (Reducer::OUTPUT, crate::fx::OUTPUT_TOP),
+                    (Reducer::OUTPUT, fx::OUTPUT_TOP),
                 ]);
                 let mut out = process(&mut module, &zeros, 77);
                 module.set_param(Reducer::SMOOTH, 1.0 - smooth);

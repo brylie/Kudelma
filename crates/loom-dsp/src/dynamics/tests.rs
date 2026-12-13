@@ -418,3 +418,101 @@ fn a_huge_sample_leaves_no_bad_state() {
         }
     }
 }
+
+/// The ceiling's factor is the factor of +24 dB.
+#[test]
+fn the_key_ceiling_is_24_db() {
+    assert!((crate::decibels::db_to_gain(MOST_KEY_DB) - MOST_KEY).abs() < 1e-5);
+}
+
+/// Outside Limit, every key above +24 dB acts the same, as a key at +24 dB, so
+/// a huge spike leaves the state a sound 24 dB over full scale would leave
+/// (#587).
+#[test]
+fn a_key_above_the_ceiling_reads_as_the_ceiling() {
+    for mode in [Mode::Compress, Mode::Expand, Mode::Gate, Mode::Duck] {
+        for detection in [Detection::Peak, Detection::Rms] {
+            let coefficients = fast(curve(mode), detection);
+            let (mut huge, mut ceiling) = (Dynamics::new(RATE), Dynamics::new(RATE));
+            for i in 0..2_000 {
+                // 100 is +40 dB, past the ceiling, so both read exactly +24 dB.
+                let (a, b) = if i < 960 {
+                    (huge.tick(1e15, coefficients), ceiling.tick(100.0, coefficients))
+                } else {
+                    (huge.tick(0.1, coefficients), ceiling.tick(0.1, coefficients))
+                };
+                assert_eq!(a.to_bits(), b.to_bits(), "{mode:?} {detection:?}, frame {i}");
+            }
+            assert_eq!(huge, ceiling, "{mode:?} {detection:?}");
+        }
+    }
+}
+
+/// Limit still holds its ceiling on a huge key, and its release then starts
+/// from the gain a key at +24 dB would leave, not from 300 dB down.
+#[test]
+fn a_limiter_holds_a_huge_key_and_releases_from_the_ceiling() {
+    let curve = curve(Mode::Limit);
+    let coefficients = fast(curve, Detection::Peak);
+    let mut dynamics = Dynamics::new(RATE);
+    for key in [1e15f32, f32::MAX] {
+        let y = key * dynamics.tick(key, coefficients);
+        assert!(y <= factor(curve.threshold_db) * (1.0 + 1e-5), "{key}: {y}");
+        assert_eq!(dynamics.gain_db(), curve.gain_db(MOST_KEY_DB), "{key}");
+        // The meter reads the reduction this sample got, not the ceiling's.
+        let applied = crate::decibels::gain_to_db(y / key);
+        assert!(
+            (dynamics.applied_db() - applied).abs() < 1e-3,
+            "{key}: {}",
+            dynamics.applied_db()
+        );
+        assert!(dynamics.applied_db() < dynamics.gain_db(), "{key}");
+    }
+}
+
+/// A key at or under +24 dB never meets the ceiling: Limit's gain is the
+/// curve's on that sample, and it keeps the ceiling.
+#[test]
+fn a_limiter_under_the_ceiling_follows_its_curve() {
+    let curve = curve(Mode::Limit);
+    let coefficients = fast(curve, Detection::Peak);
+    let mut dynamics = Dynamics::new(RATE);
+    // Rising keys, so each sample is an attack, which Limit takes at once.
+    for key in [1.0, 4.0, MOST_KEY] {
+        let gain = dynamics.tick(key, coefficients);
+        let target = curve.gain_db(crate::decibels::gain_to_db(key));
+        assert!(
+            (crate::decibels::gain_to_db(gain) - target).abs() < 1e-3,
+            "{key}: {gain}"
+        );
+        assert!(key * gain <= factor(curve.threshold_db) * (1.0 + 1e-5), "{key}");
+    }
+}
+
+/// A key under the ceiling never meets Limit's floor: with a deep gain from a
+/// low threshold, a threshold that then rises lets the gain release at its
+/// release time, not jump.
+#[test]
+fn a_rising_threshold_releases_a_limiter_at_its_release_time() {
+    let low = Curve {
+        threshold_db: -60.0,
+        ..curve(Mode::Limit)
+    };
+    let high = Curve {
+        threshold_db: -20.0,
+        ..low
+    };
+    let mut dynamics = Dynamics::new(RATE);
+    for _ in 0..100 {
+        dynamics.tick(1.0, fast(low, Detection::Peak));
+    }
+    assert!((dynamics.gain_db() + 60.0).abs() < 1e-3, "{}", dynamics.gain_db());
+    dynamics.tick(1.0, fast(high, Detection::Peak));
+    let release = pole(0.01, RATE);
+    let expected = -20.0 + release * (-60.0 + 20.0);
+    assert!(
+        (dynamics.gain_db() - expected).abs() < 1e-3,
+        "{} against {expected}",
+        dynamics.gain_db()
+    );
+}

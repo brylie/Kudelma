@@ -9,6 +9,7 @@ use crate::inspector::ids;
 use crate::monitor::Update;
 use crate::ui_test::Ui;
 use loom_core::ModuleId;
+use loom_modules::filter;
 
 /// [`COMB_SLOT`] with a light, a meter, a scope, and a clock's trigger light
 /// on the comb's surface.
@@ -77,7 +78,7 @@ fn widget(app: &App, part: u32, name: &str) -> usize {
 
 /// Swaps the slot to the SVF, and plays past the fade.
 fn to_svf(app: &mut App, slot: u32) {
-    let to = SwapTarget::Module("loom.filter.multimode@2".to_string());
+    let to = SwapTarget::Module(filter::SVF.kind());
     let _ = app.send(Message::SwapSlot { slot, to });
     app.process(600);
     let _ = app.send(Message::Tick);

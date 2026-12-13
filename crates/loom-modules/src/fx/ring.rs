@@ -9,7 +9,8 @@
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, FillsRole, MixWords, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, roles,
+    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
+    roles,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::oscillator::sine;
@@ -164,10 +165,10 @@ struct Ring {
 }
 
 impl Ring {
-    const IN: usize = RING.input_index("in").unwrap();
-    const MOD_IN: usize = RING.input_index("modulator").unwrap();
-    const MIX: usize = RING.param_index("mix").unwrap();
-    const FREQUENCY: usize = RING.param_index("frequency").unwrap();
+    const IN: usize = input_index!(RING, "in");
+    const MOD_IN: usize = input_index!(RING, "modulator");
+    const MIX: usize = param_index!(RING, "mix");
+    const FREQUENCY: usize = param_index!(RING, "frequency");
     /// The member of `source` that plays the own sine.
     const OWN: usize = 0;
     /// The member of `source` that plays the cable.

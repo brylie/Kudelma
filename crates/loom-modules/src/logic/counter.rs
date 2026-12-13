@@ -5,6 +5,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -127,7 +128,7 @@ struct Counter {
 }
 
 impl Counter {
-    const STEPS: usize = COUNTER.param_index("steps").unwrap();
+    const STEPS: usize = param_index!(COUNTER, "steps");
 
     fn new() -> Self {
         Self {

@@ -11,6 +11,7 @@
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::blend::{Law, MemberFade};
@@ -328,8 +329,8 @@ struct Delay {
 }
 
 impl Delay {
-    const TIME: usize = DELAY.param_index("time").unwrap();
-    const QUALITY: usize = DELAY.param_index("quality").unwrap();
+    const TIME: usize = param_index!(DELAY, "time");
+    const QUALITY: usize = param_index!(DELAY, "quality");
 
     /// Creates a `Delay` with its buffer sized for `DELAY.params[Self::TIME].max`.
     fn new(config: &ModuleConfig) -> Self {
@@ -429,9 +430,9 @@ struct Allpass {
 }
 
 impl Allpass {
-    const TIME: usize = ALLPASS.param_index("time").unwrap();
-    const GAIN: usize = ALLPASS.param_index("feedback").unwrap();
-    const QUALITY: usize = ALLPASS.param_index("quality").unwrap();
+    const TIME: usize = param_index!(ALLPASS, "time");
+    const GAIN: usize = param_index!(ALLPASS, "feedback");
+    const QUALITY: usize = param_index!(ALLPASS, "quality");
 
     /// Creates an `Allpass` with its buffer sized for `ALLPASS.params[Self::TIME].max`.
     fn new(config: &ModuleConfig) -> Self {
@@ -482,7 +483,10 @@ impl Module for Allpass {
             let (from, to, mix) = quality_tick(&mut self.fade, self.quality);
             out[i] = self
                 .buffer
-                .tick_between(loom_dsp::guard(input[i]), raw_samples, gain, from, to, mix);
+                // Held at +60 dB as it enters, as the other long-ringing filters
+                // are, so a huge peak rings down from a normal size (delay.md,
+                // rule 12).
+                .tick_between(crate::filter::guard_ringing(input[i]), raw_samples, gain, from, to, mix);
             last = Some(raw_samples);
         }
         if let Some(raw_samples) = last {
@@ -526,6 +530,16 @@ impl Module for Allpass {
         self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &DELAY,
+    &ALLPASS,
+];
 
 #[cfg(test)]
 mod tests;

@@ -39,8 +39,14 @@ python = "3.13.11"
 # never linked into the crates (Apache-2.0).
 "aqua:mozilla/sccache" = "latest"
 # Structural code search and file outlines for agents and people
-# (AGENTS.md, "Reading code"). A command-line tool only (MIT).
+# (AGENTS.md, "Reading code"), and the `names` check (ADR-0080). A
+# command-line tool only (MIT).
 "aqua:ast-grep/ast-grep" = "latest"
+# Keeps marked lists sorted (CONTRIBUTING.md, Lists Git can merge): the
+# hook sorts them, CI fails on an unsorted one. Not in the aqua registry,
+# so it comes from the GitHub releases, at an exact version. A
+# command-line tool only (Apache-2.0).
+"github:google/keep-sorted" = "0.11.1"
 
 [env]
 # Minimum line coverage, in percent. It must match the "Restrict code
@@ -188,6 +194,20 @@ run = "cargo deny check advisories"
 description = "Check spelling"
 run = "typos"
 
+[tasks.names]
+description = "Check that code names modules, ports, and parameters through their descriptors (ADR-0080)"
+# The ast-grep rules in .config/ast-grep/rules: no module ID string outside
+# the edges, and no string literal passed to a name lookup outside tests.
+run = "ast-grep scan"
+
+[tasks.keep-sorted]
+description = "Check that every keep-sorted block is sorted (scripts/keep-sorted.sh fix sorts them)"
+run = "sh scripts/keep-sorted.sh lint"
+
+[tasks.catalogue-summary]
+description = "Check that the module catalogue's summary is counted from its category files (scripts/catalogue-summary.sh fix writes it)"
+run = "sh scripts/catalogue-summary.sh check"
+
 [tasks.adr-status]
 description = "Check that every ADR has one allowed status, matching the index (no Proposed ADRs on main), and that agent instruction files cite no superseded ADR"
 # The second command tests the citation check itself on small example repositories.
@@ -254,6 +274,13 @@ description = "Regenerate the module help pages in docs/modules from the descrip
 # out of date. Notes below each page's marker line are kept.
 run = "cargo run -p loom-cli -- modules --markdown docs/modules"
 
+[tasks.all-modules-patch]
+description = "Write examples/dev/all-modules.ron from the registry: every built-in module, one row per set"
+# A test (`all_modules_patch_is_current` in loom-app) fails while it is out
+# of date. A merge conflict in it is fixed by running this, not by hand.
+run = "cargo test -p loom-app all_modules_patch_is_current"
+env = { LOOM_UPDATE_ALL_MODULES = "1" }
+
 [tasks.module-sheets]
 description = "Draw every module's states as one PNG file each, in target/module-sheets (needs a GPU)"
 # For people, never compared (docs/design/visual-system.md, One module at a
@@ -304,7 +331,7 @@ run = "python3 scripts/devtel/devtel.py reuse-clear"
 description = "Run everything CI runs (all but msrv), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
-depends = ["fmt", "clippy", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
+depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
 
 [tasks.devtel-report]
 description = "Print the development efficiency report: time by kind of work, re-runs, loops, models, commits"

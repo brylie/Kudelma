@@ -12,7 +12,7 @@
 use loom_core::signal::{WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 /// The note lengths, in order from 0, shared by every module that offers one (ADR-0075). Each length comes straight, dotted, and
@@ -50,9 +50,37 @@ const QUARTER: usize = 12;
 /// The ratio names, in order from 0: slowest first, as the rates run, so a
 /// Ratio knob turned to the right makes its gate faster, as Note length does.
 pub(crate) const RATIO_NAMES: &[&str] = &[
-    "1/16", "1/15", "1/14", "1/13", "1/12", "1/11", "1/10", "1/9", "1/8", "1/7", "1/6", "1/5", "1/4", "1/3", "1/2",
-    "Same", "2 times", "3 times", "4 times", "5 times", "6 times", "7 times", "8 times", "9 times", "10 times",
-    "11 times", "12 times", "13 times", "14 times", "15 times", "16 times",
+    "1/16",
+    "1/15",
+    "1/14",
+    "1/13",
+    "1/12",
+    "1/11",
+    "1/10",
+    "1/9",
+    "1/8",
+    "1/7",
+    "1/6",
+    "1/5",
+    "1/4",
+    "1/3",
+    "1/2",
+    "Same",
+    "2 times",
+    "3 times",
+    "4 times",
+    "5 times",
+    "6 times",
+    "7 times",
+    "8 times",
+    "9 times",
+    "10 times",
+    "11 times",
+    "12 times",
+    "13 times",
+    "14 times",
+    "15 times",
+    "16 times",
 ];
 
 /// Index of the ratio "Same", the default.
@@ -125,7 +153,7 @@ const COLUMNS: u8 = 12;
 /// Grid rows of one row of knobs.
 const KNOB_ROWS: u8 = 3;
 /// The grid row of the main knobs, under the phase ring.
-const MAIN_ROW: u8 = crate::phase::RING_ONE_ROWS;
+const MAIN_ROW: u8 = phase::RING_ONE_ROWS;
 /// The grid row of gate `n`'s knobs, for `n` from 2 to 4.
 const fn gate_row(n: u8) -> u8 {
     MAIN_ROW + (n - 1) * KNOB_ROWS
@@ -134,6 +162,7 @@ const fn gate_row(n: u8) -> u8 {
 mod quantise;
 mod start_reset;
 
+use crate::phase;
 pub use quantise::QUANTISE;
 pub use start_reset::START_RESET;
 
@@ -260,7 +289,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         COLUMNS,
         gate_row(4) + KNOB_ROWS,
         &[
-            Widget::face(0, 0, COLUMNS, crate::phase::RING_ONE_ROWS, &CLOCK_FACE),
+            Widget::face(0, 0, COLUMNS, phase::RING_ONE_ROWS, &CLOCK_FACE),
             Widget::knob(0, MAIN_ROW, "note").captioned("Note"),
             Widget::knob(3, MAIN_ROW, "width"),
             Widget::knob(6, MAIN_ROW, "swing"),
@@ -310,21 +339,21 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
 };
 
 /// Index of `note`.
-const RATE: usize = CLOCK.param_index("note").unwrap();
+const RATE: usize = param_index!(CLOCK, "note");
 /// Index of `width`.
-const WIDTH: usize = CLOCK.param_index("width").unwrap();
+const WIDTH: usize = param_index!(CLOCK, "width");
 /// Index of each output's swing: the main output's, then gates 2 to 4.
 const SWINGS: [usize; GATES] = [
-    CLOCK.param_index("swing").unwrap(),
-    CLOCK.param_index("swing2").unwrap(),
-    CLOCK.param_index("swing3").unwrap(),
-    CLOCK.param_index("swing4").unwrap(),
+    param_index!(CLOCK, "swing"),
+    param_index!(CLOCK, "swing2"),
+    param_index!(CLOCK, "swing3"),
+    param_index!(CLOCK, "swing4"),
 ];
 /// Index of the ratio of gates 2 to 4.
 const RATIOS: [usize; GATES - 1] = [
-    CLOCK.param_index("ratio2").unwrap(),
-    CLOCK.param_index("ratio3").unwrap(),
-    CLOCK.param_index("ratio4").unwrap(),
+    param_index!(CLOCK, "ratio2"),
+    param_index!(CLOCK, "ratio3"),
+    param_index!(CLOCK, "ratio4"),
 ];
 /// Every gate output: the main one, then gates 2 to 4.
 const GATES: usize = 4;
@@ -561,6 +590,17 @@ impl Module for Clock {
         }
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &CLOCK,
+    &QUANTISE,
+    &START_RESET,
+];
 
 #[cfg(test)]
 mod tests;

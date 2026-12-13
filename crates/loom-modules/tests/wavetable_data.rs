@@ -4,9 +4,9 @@
 
 use loom_core::{
     Buffer, Builtin, EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, SlotData, TableKey, builtin_levels,
-    create_engine,
+    create_engine, data, data_index, input, output, param,
 };
-use loom_modules::{register_all, test_modules};
+use loom_modules::{io, math, mix, register_all, test_modules};
 use std::sync::Arc;
 
 /// Longer than the output's fade-in.
@@ -28,7 +28,7 @@ fn engine(config: EngineConfig) -> EngineParts {
 
 /// The index of `test.data`'s wavetable slot.
 fn slot() -> usize {
-    test_modules::DATA.data_index("wavetable").unwrap()
+    data_index!(test_modules::DATA, "wavetable")
 }
 
 /// Where each reader reads, as phase and as frame: a quarter cycle into a
@@ -39,12 +39,24 @@ const POSITION: f32 = 0.25;
 /// committed, with the levels of its built-in table built.
 fn add_reader(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let position = c.add_module("loom.math.constant").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(position, "value", POSITION).unwrap();
-    c.connect_named(position, "out", reader, "position").unwrap();
-    c.connect_named(reader, "table", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let position = c.add_module(&math::CONSTANT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::DATA, "table"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     c.build_levels_now().unwrap();
     reader
@@ -241,12 +253,30 @@ fn a_builtin_table_is_asked_for_until_it_plays() {
 
     // A stereo cable into the position makes a right-side copy.
     let c = &mut parts.controller;
-    let position = c.add_module("loom.math.constant").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.set_param_named(position, "value", POSITION).unwrap();
-    c.connect_named(position, "out", join, "left").unwrap();
-    c.connect_named(position, "out", join, "right").unwrap();
-    c.connect_named(join, "out", reader, "position").unwrap();
+    let position = c.add_module(&math::CONSTANT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(
+        join,
+        output!(mix::JOIN, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
     c.commit().unwrap();
     assert_eq!(c.levels_to_build(), [key], "the copy does not take the place's table");
     assert_eq!(
@@ -281,15 +311,22 @@ fn a_table_with_its_levels_is_refused() {
 #[test]
 fn the_harness_builds_the_levels() {
     let harness = || {
-        loom_test::Harness::new(&test_modules::DATA)
-            .frames(SETTLE)
-            .input("position", loom_test::Signal::constant(POSITION))
+        loom_test::Harness::new(&test_modules::DATA).frames(SETTLE).input(
+            input!(test_modules::DATA, "position"),
+            loom_test::Signal::constant(POSITION),
+        )
     };
     let basic = harness().render();
     let harmonics = harness()
-        .data("wavetable", SlotData::Builtin(Builtin::Harmonics))
+        .data(
+            data!(test_modules::DATA, "wavetable"),
+            SlotData::Builtin(Builtin::Harmonics),
+        )
         .render();
-    let (basic, harmonics) = (basic.output("table")[0], harmonics.output("table")[0]);
+    let (basic, harmonics) = (
+        basic.output(output!(test_modules::DATA, "table"))[0],
+        harmonics.output(output!(test_modules::DATA, "table"))[0],
+    );
     assert!(
         basic.abs() > 0.1 && (harmonics - basic).abs() > 0.1,
         "{basic} then {harmonics}"
@@ -306,15 +343,39 @@ fn the_harness_builds_the_levels() {
 fn a_copy_plays_what_its_module_plays_before_any_build() {
     let mut parts = engine(EngineConfig::default());
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let position = c.add_module("loom.math.constant").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(position, "value", POSITION).unwrap();
-    c.connect_named(position, "out", join, "left").unwrap();
-    c.connect_named(position, "out", join, "right").unwrap();
-    c.connect_named(join, "out", reader, "position").unwrap();
-    c.connect_named(reader, "table", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let position = c.add_module(&math::CONSTANT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(
+        join,
+        output!(mix::JOIN, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::DATA, "table"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     TableKey::Builtin(Builtin::Basic).build(&|| false).unwrap();
     c.commit().unwrap();
     let (left, right) = sides(&mut parts, SETTLE);

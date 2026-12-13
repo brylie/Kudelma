@@ -4,11 +4,13 @@
 
 LoomDSP is an open-source modular audio environment written in Rust. It is a desktop application for musical experimentation and live performance. Users build instruments and effects by connecting small DSP modules on a visual canvas. They hide the wiring behind a custom front panel and play the result on stage with MIDI controllers.
 
-LoomDSP is not a DAW. It is a grid for building **living musical systems**: patches that play, evolve, and arrange themselves through modulation, randomness, texture, sequencing, looping, and logic. Everything is a module, connected the same way: synths and effects, modulators, note effects, sequencers, loopers, and even arrangement (ADR-0011).
+LoomDSP is not a DAW. It is a grid for building **living musical systems**: patches that play, evolve, and arrange themselves through modulation, randomness, texture, sequencing, looping, and logic. Many of its ideas come from natural systems: growth, drift, populations, and the rules of cellular automata and chaos. Everything is a module, connected the same way: synths and effects, modulators, note effects, sequencers, loopers, and even arrangement (ADR-0011). Small modules each do one job, and larger devices are open sub-patches built from them.
+
+LoomDSP is also a place to learn modular sound design, and it is built to be played by everyone, including musicians who use a screen reader. The leanings behind these choices, such as creativity by constraint, are in the [design philosophy](philosophy.md).
 
 A flagship example: a patch that plays group A's loops round robin, each twice, then hands over to group B after two rounds, then returns to A. A clip launcher cannot express this; in LoomDSP it is ordinary patching with counters and selectors, and the same building blocks scale from loops to parts to whole songs ([use case UC8](personas-and-use-cases.md), [arrangement specification](../design/arrangement.md)).
 
-People share their patches and modules, as with VCV Rack, so an ecosystem of creators grows around the core. Exporting patches as plugins (CLAP, VST3) or standalone apps may come later, but is deliberately out of scope for now.
+People share their patches and modules, as with VCV Rack, so an ecosystem of creators grows around the core. A shared patch sounds the same on every computer. Exporting patches as plugins (CLAP, VST3) or standalone apps, and a web build, will come after living systems are proven ([roadmap](roadmap.md), "Later").
 
 ## The problem
 
@@ -22,7 +24,7 @@ Sound designers who want deep modular control face a split today:
 
 > Patch it, play it live, then share it. All from one open-source tool.
 
-A musician should be able to start from an empty canvas, build a system of sequencers, loopers, and modulation, give it a tidy panel, map it to a MIDI controller, and play it on stage without worry. When it is ready, they share the patch, and others can open it, play it, and learn from it.
+A musician should be able to start from an empty canvas, build a system of sequencers, loopers, and modulation, give it a tidy panel, map it to a MIDI controller, and play it on stage without worry. The system keeps changing while they play, and the canvas shows what it is doing. When it is ready, they share the patch, and others can open it, play it, and learn from it.
 
 ## Priorities
 
@@ -51,6 +53,10 @@ Each principle includes its reason, so we can judge trade-offs later.
 12. **One design language.** Every panel, on a module, a sub-patch, or a front panel, is built from one shared set of widgets, and each widget looks and works the same everywhere. Modules declare what they control, and their panel follows from that; authors can choose another widget or a layout, but not a new look. Panels stay clean and minimal: one global theme, no images, and contrast that is checked once for every panel. A sub-patch's surface shows the same widgets as its inside, and any of them can be exposed. Reason: in many modular systems each module has its own design, so users must study every module before they can play it. Learning a knob or a curve editor once should be enough, on stage and when entering a sub-patch. See ADR-0024 and ADR-0025.
 13. **Let players see how a sound is made.** A module's panel should help a musician predict what an edit will do and follow what happens when they play. A longer attack stretches the rise of an envelope. When two notes overlap, one can be rising while the other is already fading. Seeing both helps a learner connect the sound to the gesture and helps a performer understand a patch at a glance. [Module shapes and playing state](../design/visual-system.md#module-shapes-and-playing-state)
 
+14. **Accessible from day one.** A musician who uses a screen reader can build, read, and play a patch. Every control has a name, a role, and a keyboard path in the same change that adds it, and colours are checked for contrast and colour vision. Reason: an instrument that leaves players out is not finished, and adding access later costs more than building it in. See ADR-0041 and [UC11](personas-and-use-cases.md).
+15. **Same patch, same sound.** The same patch and input give the same output, bit for bit, on any computer and at any buffer size. Randomness is seeded. Reason: sharing and teaching depend on it, and a living system is only worth sharing if others hear what its maker heard.
+16. **A module does one job, once.** More of something comes from copies or a sub-patch, and a familiar device ships as an open sub-patch of small modules. Reason: small modules are easier to learn, combine in more ways, and have no fixed count the player cannot change. See ADR-0017 and ADR-0081.
+
 ## Goals (version 1.0)
 
 - G1. Build instruments and effects from a core library of primitive modules, with sample-accurate feedback.
@@ -77,7 +83,7 @@ Later goals, not scheduled: export patches as CLAP and VST3 plugins and standalo
 
 ## Success measures
 
-These are first proposals. We should revisit them after Phase 1.
+These are first proposals. We revisit them with the feedback of the first players, in M3.5.
 
 | Measure | Target for 1.0 |
 |---|---|
@@ -87,6 +93,7 @@ These are first proposals. We should revisit them after Phase 1.
 | MIDI controller latency (input event to audible change) | One audio buffer plus driver latency, no extra |
 | Self-arranging set | A 30-minute set that arranges itself (loopers, groups, counters, scenes) runs live with zero dropouts |
 | Sharing | A patch saved on one machine, with its loops and samples, opens and plays the same on another machine and platform |
+| Access | A screen reader user builds the tutorial's subtractive synth and plays it, with no help from a sighted person |
 | Community | At least 3 modules contributed by non-core contributors. At least one published crate used by another project |
 
 ## How we build it
@@ -94,6 +101,8 @@ These are first proposals. We should revisit them after Phase 1.
 - **AI-assisted development.** Planning and implementation lean heavily on AI tools. Docs, ADRs, and clear requirement IDs help both people and AI agents work from the same context.
 - **Open backlog.** A public GitHub project with milestones per roadmap phase, and labels such as `good first issue`, `help wanted`, and `hacktoberfest` to welcome new contributors.
 - **Small, usable phases.** Each phase ends with something people can try. This keeps momentum and reduces burnout risk.
+- **Specification first.** A feature is built from an agreed specification, and its theory goes in an explainer ([specs](../design/README.md#spec-first)).
+- **Shared building blocks.** The DSP algorithms, the music theory, the UI layer, and the codecs are kept free of the patch and the engine, so other focused audio tools can use them later (G6).
 
 ## Prior art and inspiration
 

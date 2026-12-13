@@ -10,6 +10,7 @@ use crate::question::{Answer, Message as QuestionMessage};
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
 use loom_core::ModuleId;
+use loom_modules::{filter, test_modules};
 use loom_test::TempDir;
 use loom_ui_core::Point;
 
@@ -65,7 +66,7 @@ fn answer(ui: &mut Ui, answer: Answer) {
 
 /// Adds a filter, as one undo step.
 fn edit(ui: &mut Ui) -> ModuleId {
-    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
+    let svf = &filter::SVF;
     let app = ui.app_mut();
     let before: Vec<ModuleId> = app.session.controller.graph().nodes().map(|(id, _)| id).collect();
     app.add_module(svf, Point::new(300.0, 300.0));
@@ -129,7 +130,7 @@ fn a_save_writes_the_patch_as_it_is_at_the_end() {
     assert_eq!(file(&ui), Some(&*path));
     assert!(!ui.app().unsaved());
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("loom.filter.multimode"), "{text}");
+    assert!(text.contains(filter::SVF.id), "{text}");
     assert_eq!(names(&dir.join("Song.audio")).len(), 1);
     edit(&mut ui);
     assert!(ui.app().unsaved());
@@ -877,7 +878,7 @@ fn loads_of_the_opened_patch_do_not_count() {
     let dir = TempDir::new("wait-loads");
     let path = dir.join("Song.ron");
     let (mut app, first) = app_with_module();
-    let ids = [first, first, first, first].map(|_| app.session.controller.add_module("test.data").unwrap());
+    let ids = [first, first, first, first].map(|_| app.session.controller.add_module(&test_modules::DATA).unwrap());
     app.commit();
     for (index, id) in ids.into_iter().enumerate() {
         let wav = dir.join(format!("{index}.wav"));

@@ -95,6 +95,8 @@ fn a_name_says_whose_audio_it_is() {
         ..top(3, "table")
     };
     let held = DataPlace {
+        // Kept as text (ADR-0080): a kind as a patch file saves it, for a module that need not exist.
+        // ast-grep-ignore: module-id-literal
         held: Some("loom.osc.wavetable@1".into()),
         ..top(6, "table")
     };

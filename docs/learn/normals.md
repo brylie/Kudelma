@@ -44,7 +44,6 @@ A few inputs do more than read a value when nothing reaches them. They are not n
 
 - An oscillator's `phase` runs the oscillator's own phase (ADR-0042).
 - The Dynamics sidechain keys from the module's own input.
-- A Chance lane follows the lane above.
 - A Logic input with no cable does not vote, so an And of two connected highs is high.
 - A switch's gate jack, a gate input with the same key as an on and off control, decides over the switch only while connected. The Transport's `run` and `reset` are the first (ADR-0076).
 - The Ring Modulator's `modulator` plays the module's own sine at Frequency, and a cable replaces the sine. Frequency says so: the inspector reads "Not connected, plays its own sine", and with a cable, Frequency is "Not used while a modulator cable is connected" (ADR-0078).

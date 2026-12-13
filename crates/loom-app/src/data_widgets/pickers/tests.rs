@@ -5,13 +5,14 @@
 use super::*;
 use loom_canvas::{GridAttribute, WidgetViewKind};
 use loom_core::{EngineConfig, ModuleId};
+use loom_modules::test_modules;
 use loom_modules::test_modules::SEQUENCE;
 
 /// A controller with one `test.sequence`, and its module ID.
 fn sequence() -> (Controller, ModuleId) {
     let parts = loom_core::create_engine(crate::registry(true), EngineConfig::with_sample_rate(48_000.0));
     let mut controller = parts.controller;
-    let module = controller.add_module("test.sequence").unwrap();
+    let module = controller.add_module(&test_modules::SEQUENCE).unwrap();
     controller.commit().unwrap();
     (controller, module)
 }

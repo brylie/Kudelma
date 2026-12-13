@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::{display, osc, phase, time};
 
 fn modules() -> Vec<&'static ModuleDescriptor> {
     loom_modules::registry().iter().collect()
@@ -34,28 +35,28 @@ fn family_and_category_names_both_match() {
     assert!(
         search(&all, "filters and effects")
             .iter()
-            .any(|d| d.id == "loom.fx.delay-line")
+            .any(|d| d.id == time::DELAY.id)
     );
-    assert!(search(&all, "oscillator").iter().any(|d| d.id == "loom.osc.sine"));
+    assert!(search(&all, "oscillator").iter().any(|d| d.id == osc::SINE.id));
 }
 
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
-    assert_eq!(search(&modules(), "saw")[0].id, "loom.osc.saw");
+    assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
     // "Phase" starts with "phase"; so do "Phase Mirror", "Phase Reset", and
     // the others, and they sort after it by name.
     assert_eq!(
         ids(&search(&modules(), "phase"))[..9],
         [
-            "loom.phase.generator",
-            "loom.phase.mirror",
-            "loom.phase.reset",
-            "loom.phase.reverse",
-            "loom.phase.ratio",
-            "loom.phase.shift",
-            "loom.phase.split",
-            "loom.phase.trigger",
-            "loom.phase.warp"
+            phase::PHASE.id,
+            phase::MIRROR.id,
+            phase::RESET.id,
+            phase::REVERSE.id,
+            phase::SCALE.id,
+            phase::SHIFT.id,
+            phase::SPLIT.id,
+            phase::PHASE_TRIGGER.id,
+            phase::WARP.id
         ]
     );
 }
@@ -63,17 +64,17 @@ fn a_name_that_starts_with_the_query_comes_first() {
 #[test]
 fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
     // "trig" starts a word of "Phase Trigger".
-    assert_eq!(search(&modules(), "trig")[0].id, "loom.phase.trigger");
+    assert_eq!(search(&modules(), "trig")[0].id, phase::PHASE_TRIGGER.id);
     // "meter" starts a word of "Level Meter" and is in its ID.
-    assert_eq!(search(&modules(), "meter")[0].id, "loom.display.meter");
+    assert_eq!(search(&modules(), "meter")[0].id, display::METER.id);
 }
 
 #[test]
 fn every_query_word_must_match() {
     let found = search(&modules(), "osc saw");
-    assert_eq!(ids(&found), ["loom.osc.saw"]);
+    assert_eq!(ids(&found), [osc::SAW.id]);
     for d in search(&modules(), "oscillator noise") {
-        assert_eq!(d.id, "loom.osc.noise");
+        assert_eq!(d.id, osc::NOISE.id);
     }
 }
 
@@ -101,7 +102,7 @@ fn enter_adds_the_highlighted_module_at_the_snapped_point() {
     let _ = browser.update(Message::Query("saw".into()));
     match browser.update(Message::Submit).0 {
         Outcome::Add(d, at) => {
-            assert_eq!(d.id, "loom.osc.saw");
+            assert_eq!(d.id, osc::SAW.id);
             // The nearest grid corner to the pointer.
             let g = loom_canvas::GRID;
             assert_eq!(at, Point::new(7.0 * g, 2.0 * g).into());
@@ -291,7 +292,7 @@ fn a_slot_row_is_found_described_and_picked() {
 fn descriptions_match_below_names() {
     let all = modules();
     let found = search(&all, "noise");
-    assert_eq!(found[0].id, "loom.osc.noise");
+    assert_eq!(found[0].id, osc::NOISE.id);
     assert!(found[1..].iter().any(|d| d.description.contains("noise")));
     assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "All-Pass"));
 }

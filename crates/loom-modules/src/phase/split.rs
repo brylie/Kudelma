@@ -5,7 +5,7 @@ use super::{RING_TWO_ROWS, ring_face};
 use crate::math::LINE_COLUMNS;
 use loom_core::{
     Channels, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, RingForm, SignalType, Widget,
+    PortSpec, ProcessContext, RingForm, SignalType, Widget, output_index, param_index,
 };
 use loom_dsp::phase::{fraction, wrap};
 
@@ -152,16 +152,16 @@ struct PhaseSplit {
 }
 
 impl PhaseSplit {
-    const PARTS: usize = SPLIT.param_index("parts").unwrap();
-    const PART_PHASE_OUT: usize = SPLIT.output_index("part_phase").unwrap();
-    const PART_NUMBER_OUT: usize = SPLIT.output_index("part_number").unwrap();
-    const PHASE1_OUT: usize = SPLIT.output_index("phase1").unwrap();
+    const PARTS: usize = param_index!(SPLIT, "parts");
+    const PART_PHASE_OUT: usize = output_index!(SPLIT, "part_phase");
+    const PART_NUMBER_OUT: usize = output_index!(SPLIT, "part_number");
+    const PHASE1_OUT: usize = output_index!(SPLIT, "phase1");
 }
 
 /// The part outputs are in order after Phase 1, so part `k` is
 /// `PHASE1_OUT + k`.
 const _: () = {
-    assert!(SPLIT.output_index("phase8").unwrap() == PhaseSplit::PHASE1_OUT + PARTS_MAX - 1);
+    assert!(output_index!(SPLIT, "phase8") == PhaseSplit::PHASE1_OUT + PARTS_MAX - 1);
 };
 
 impl Module for PhaseSplit {
