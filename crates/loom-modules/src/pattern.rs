@@ -85,7 +85,8 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             label: "Set",
             description: "Mandelbrot: the orbit starts at 0 and adds the point each step. The other choices are \
                           Julia sets: the orbit starts at the point and adds a fixed number each step. Rabbit, \
-                          Dendrite, San Marco, and Siegel disk are named sets; Own c adds Julia X and Y.",
+                          Dendrite, San Marco, and Siegel disk are named sets. Own c: set c with Julia X and Y in the \
+                          inspector.",
             min: 0.0,
             max: OWN_C as f32,
             default: 0.0,
@@ -163,10 +164,11 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "rate",
             label: "Rate",
-            description: "How many steps the orbit takes per second.",
+            description: "How many steps the orbit takes per second. At the default an orbit of 64 steps takes \
+                          about a third of a second.",
             min: 1.0,
             max: 2_000.0,
-            default: 20.0,
+            default: 200.0,
             unit: "Hz",
             options: ParamOptions::DEFAULT,
         }
@@ -218,11 +220,23 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
 const OWN_C: u32 = 5;
 
 /// The fixed numbers of the named Julia sets, in Set's order after
-/// Mandelbrot, as (real, imaginary). Each is a classic point of the
-/// Mandelbrot set's plane: the Rabbit in the period-3 bulb, the Dendrite at
-/// `i`, San Marco at `-3/4`, where two bulbs meet, and a Siegel disk on the
-/// main cardioid's edge.
-const NAMED: [(f64, f64); 4] = [(-0.123, 0.745), (0.0, 1.0), (-0.75, 0.0), (-0.391, -0.587)];
+/// Mandelbrot, as (real, imaginary). Each is worked out from first
+/// principles (the tests check each):
+///
+/// - Rabbit: the centre of the period-3 bulb above the main cardioid, where
+///   `0` comes back to itself in 3 steps: the root of
+///   `c^3 + 2c^2 + c + 1 = 0` with a positive imaginary part.
+/// - Dendrite: `i`, where the orbit of `0` lands on a cycle of 2 and never
+///   escapes, though `0` is not on the cycle: `0, i, -1 + i, -i, -1 + i`.
+/// - San Marco: `-3/4`, where the main cardioid meets the period-2 disc.
+/// - Siegel disk: the main cardioid's edge at the golden-mean angle,
+///   `c = e^(iθ)/2 - e^(2iθ)/4` with `θ = 2π (sqrt 5 - 1)/2`.
+const NAMED: [(f64, f64); 4] = [
+    (-0.122_561_166_876_653_62, 0.744_861_766_619_744_2),
+    (0.0, 1.0),
+    (-0.75, 0.0),
+    (-0.390_540_870_218_4, -0.586_787_907_346_968_7),
+];
 
 /// The Count readout: "0.42", or "1.00, inside" when the last orbit
 /// reached Limit without escaping.

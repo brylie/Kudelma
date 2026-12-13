@@ -129,3 +129,44 @@ fn the_count_readout_says_inside() {
     assert_eq!(read(1.0), "1.00, inside");
     assert_eq!(read(f32::NAN), "--");
 }
+
+/// Each named Julia set's number is the one its name says, worked out from
+/// first principles: Rabbit solves `c^3 + 2c^2 + c + 1 = 0`, the orbit of 0
+/// under Dendrite lands on a cycle of 2, San Marco is where the cardioid
+/// meets the period-2 disc, and Siegel disk is on the cardioid's edge at the
+/// golden-mean angle.
+#[test]
+fn the_named_sets_are_worked_out() {
+    let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+    let add = |a: (f64, f64), b: (f64, f64)| (a.0 + b.0, a.1 + b.1);
+    let [rabbit, dendrite, san_marco, siegel] = NAMED;
+
+    let r2 = mul(rabbit, rabbit);
+    let r3 = mul(r2, rabbit);
+    let p = add(add(add(r3, (2.0 * r2.0, 2.0 * r2.1)), rabbit), (1.0, 0.0));
+    assert!(p.0.hypot(p.1) < 1e-15, "{p:?}");
+    assert!(rabbit.1 > 0.0);
+
+    let mut z = (0.0, 0.0);
+    let mut orbit = Vec::new();
+    for _ in 0..5 {
+        z = add(mul(z, z), dendrite);
+        orbit.push(z);
+    }
+    assert_eq!(orbit, [(0.0, 1.0), (-1.0, 1.0), (0.0, -1.0), (-1.0, 1.0), (0.0, -1.0)]);
+
+    // The cardioid's edge is c = e^(iθ)/2 - e^(2iθ)/4; at θ = π that is
+    // -1/2 - 1/4, and the period-2 disc is centred on -1 with radius 1/4.
+    assert_eq!(san_marco, (-0.75, 0.0));
+    assert_eq!(san_marco.0 - (-1.0), 0.25);
+
+    let theta = 2.0 * core::f64::consts::PI * (5f64.sqrt() - 1.0) / 2.0;
+    let edge = (
+        theta.cos() / 2.0 - (2.0 * theta).cos() / 4.0,
+        theta.sin() / 2.0 - (2.0 * theta).sin() / 4.0,
+    );
+    assert!(
+        (edge.0 - siegel.0).abs() < 1e-12 && (edge.1 - siegel.1).abs() < 1e-12,
+        "{edge:?}"
+    );
+}

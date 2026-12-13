@@ -31,14 +31,14 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Set** (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, or Own c | Mandelbrot | Mandelbrot: the orbit starts at 0 and adds the point each step. The other choices are Julia sets: the orbit starts at the point and adds a fixed number each step. Rabbit, Dendrite, San Marco, and Siegel disk are named sets; Own c adds Julia X and Y. |
+| **Set** (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, or Own c | Mandelbrot | Mandelbrot: the orbit starts at 0 and adds the point each step. The other choices are Julia sets: the orbit starts at the point and adds a fixed number each step. Rabbit, Dendrite, San Marco, and Siegel disk are named sets. Own c: set c with Julia X and Y in the inspector. |
 | **Centre X** (`centre_x`) | -2 to 2 | -0.5 | The middle of the view, left and right. |
 | **Centre Y** (`centre_y`) | -2 to 2 | 0 | The middle of the view, down and up. |
 | **Zoom** (`zoom`) | 0.5 to 10000, logarithmic | 1 | How close the view is. At 1 the inputs span 4 units, the whole Mandelbrot set; at 100 they span 0.04. |
 | **Julia X** (`julia_x`) | -2 to 2 | -0.8 | The number a Julia orbit adds each step, left and right. Each choice is a different set. |
 | **Julia Y** (`julia_y`) | -2 to 2 | 0.156 | The number a Julia orbit adds each step, down and up. |
 | **Limit** (`limit`) | 8 to 256, whole numbers | 64 | The most steps an orbit takes. An orbit that has not escaped by then counts as inside the set, and a new one starts. |
-| **Rate** (`rate`) | 1 to 2000 Hz, logarithmic | 20 Hz | How many steps the orbit takes per second. |
+| **Rate** (`rate`) | 1 to 2000 Hz, logarithmic | 200 Hz | How many steps the orbit takes per second. At the default an orbit of 64 steps takes about a third of a second. |
 
 ## Panel
 

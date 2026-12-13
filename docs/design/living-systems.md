@@ -150,12 +150,12 @@ Rules:
 
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
-| Set (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, Own c | Mandelbrot | A select list. The four names are Julia sets with a fixed `c`: Rabbit `-0.123 + 0.745i`, Dendrite `i`, San Marco `-0.75`, Siegel disk `-0.391 - 0.587i`. Own c is a Julia set with `c` from Julia X and Y. |
+| Set (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, Own c | Mandelbrot | A select list. The four names are Julia sets with a fixed `c`: Rabbit `-0.12256 + 0.74486i`, the centre of the period-3 bulb (a root of `c^3 + 2c^2 + c + 1`); Dendrite `i`, where the orbit of 0 lands on a cycle of 2; San Marco `-0.75`, where the main cardioid meets the period-2 disc; Siegel disk `-0.39054 - 0.58679i`, the cardioid's edge at the golden-mean angle. Each is worked out from first principles and checked by a test. Own c is a Julia set with `c` from Julia X and Y. |
 | Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | -0.5, 0 | The middle of the view. In the inspector. |
 | Zoom (`zoom`) | 0.5 to 10,000, logarithmic | 1 | At 1 the inputs span 4 units each way, the whole Mandelbrot set. |
 | Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of Own c. Shown only for Own c (ADR-0030), in the inspector. |
 | Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
-| Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 20 | |
+| Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 200 | At the default an orbit of 64 steps lasts about a third of a second, so a moving point gives a new Count several times a second. Slow rates make each orbit an audible walk. |
 
 Rules:
 

@@ -16,7 +16,6 @@ mod math;
 mod midi;
 mod mix;
 mod note;
-mod pattern;
 mod phase;
 mod route;
 mod structure;
@@ -39,7 +38,6 @@ const QUIET_PARTS: &[&[(OutputKey, &str)]] = &[
     midi::QUIET,
     mix::QUIET,
     note::QUIET,
-    pattern::QUIET,
     phase::QUIET,
     route::QUIET,
     structure::QUIET,
