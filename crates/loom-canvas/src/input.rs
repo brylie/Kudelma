@@ -169,6 +169,9 @@ pub struct CanvasModel<'a> {
     /// lane and step: a screen reader's Focus on a cell (panel-widgets.md,
     /// Step grid, Screen reader).
     focus_cell: Option<(usize, usize)>,
+    /// The key a focus request puts the keyboard on inside a Keys widget,
+    /// from C: a screen reader's Focus on a key (panel-widgets.md, Keys).
+    focus_piano: Option<u8>,
     /// True when the focus request opens the typed field on its cell:
     /// the cell menu's "Set value…" (panel-widgets.md, Step grid, Context
     /// menu).
@@ -564,6 +567,7 @@ impl<'a> CanvasModel<'a> {
             focus_request: (0, None),
             focus_handle: None,
             focus_cell: None,
+            focus_piano: None,
             focus_typing: false,
             level_key: 0,
             level_camera: None,
@@ -619,6 +623,7 @@ impl<'a> CanvasModel<'a> {
             focus_request,
             focus_handle: _,
             focus_cell: _,
+            focus_piano: _,
             focus_typing: _,
             level_key,
             level_camera,
@@ -1026,6 +1031,13 @@ impl<'a> CanvasModel<'a> {
     /// its control is a step grid: the keyboard is then inside the grid.
     pub fn focus_cell(mut self, cell: Option<(usize, usize)>) -> Self {
         self.focus_cell = cell;
+        self
+    }
+
+    /// The key the focus request puts the keyboard on, from C, when its
+    /// control is a Keys widget.
+    pub fn focus_piano(mut self, key: Option<u8>) -> Self {
+        self.focus_piano = key;
         self
     }
 
@@ -1852,6 +1864,7 @@ impl CanvasInput {
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
+        let key_before = self.focus.piano_key();
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
@@ -1869,6 +1882,7 @@ impl CanvasInput {
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
         let cell_after = self.focus.grid_cell();
+        let key_after = self.focus.piano_key();
         // The keys on a cell make it the grid's current cell, however they
         // got there: a key, or a screen reader's Focus.
         if let (Some((module, widget)), Some(cell)) = (after, cell_after)
@@ -1906,6 +1920,11 @@ impl CanvasInput {
             if cell.is_some() {
                 out.emit(CanvasEvent::CellFocused(cell));
             }
+            if key_after.is_some() {
+                out.emit(CanvasEvent::KeyFocused(key_after));
+            }
+        } else if key_after != key_before {
+            out.emit(CanvasEvent::KeyFocused(key_after));
         } else if handle_after != handle_before {
             out.emit(CanvasEvent::HandleFocused(handle_after));
         } else if cell_after != cell_before {

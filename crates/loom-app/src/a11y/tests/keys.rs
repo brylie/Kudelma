@@ -61,3 +61,53 @@ fn the_keys_are_a_toolbar_of_toggle_buttons() {
     assert_eq!(e.toggled(), Some(Toggled::True));
     assert_eq!(tree.node_by_id(&keys).description(), Some("1 key held"));
 }
+
+/// A key latched before an octave change keeps the octave it sounds in, as
+/// turning the octave never bends it, while the other keys say the new one
+/// (note-effects.md, Keyboard).
+#[test]
+fn a_latched_key_keeps_its_octave_in_its_name() {
+    let mut ui = keyboard();
+    let keys = widget_id(ui.app(), 1, 0);
+    let key = |at: usize| piece_id(&keys, &WidgetViewKind::Keys, Piece::Key(at));
+    let e = ui.a11y_tree().node_by_id(&key(4)).node_id();
+    let _ = reader(&mut ui, request(Action::Click, e, None));
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::KeysOctave {
+        module: 1,
+        widget: 0,
+        up: true,
+    }));
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&keys).name(), Some("Keyboard, C5 to B5"));
+    assert_eq!(
+        tree.node_by_id(&key(4)).name(),
+        Some("E4, latched"),
+        "it still sounds E4"
+    );
+    assert_eq!(tree.node_by_id(&key(0)).name(), Some("C5"));
+}
+
+/// The keys have the APG toolbar's roving focus: a screen reader's Focus
+/// on a key puts the keyboard there, and Left and Right move the reader's
+/// focus from key to key with it (panel-widgets.md, Keys, Screen reader).
+#[test]
+fn the_focus_roves_from_key_to_key() {
+    let mut ui = keyboard();
+    let keys = widget_id(ui.app(), 1, 0);
+    let key = |at: usize| piece_id(&keys, &WidgetViewKind::Keys, Piece::Key(at));
+    let d = ui.a11y_tree().node_by_id(&key(2)).node_id();
+    let _ = reader(&mut ui, request(Action::Focus, d, None));
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&key(2)), "Focus lands on D");
+    let _ = ui.tap(loom_ui_core::Key::Right, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.a11y_tree().focused().ui_id(),
+        Some(&key(3)),
+        "Right moves to D sharp"
+    );
+    let _ = ui.key_down(loom_ui_core::Key::Space, false);
+    let _ = ui.redraw();
+    assert_eq!(hold(&ui, 3), 1.0, "Space plays the key the reader is on");
+    let _ = ui.key_up(loom_ui_core::Key::Space);
+}

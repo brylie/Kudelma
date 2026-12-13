@@ -329,6 +329,12 @@ impl CanvasModel<'_> {
                                         self.open_cell_field(state, (module, widget), (lane, step));
                                     }
                                 }
+                                // A Focus on a key of a Keys widget puts
+                                // the keyboard on that key.
+                                if let Some(key) = self.focus_piano {
+                                    state.focus.set_piano_key(key);
+                                    state.keys_last.insert((module, widget), key);
+                                }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;

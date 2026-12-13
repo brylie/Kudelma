@@ -141,6 +141,7 @@ impl App {
                 }
                 self.a11y.cell = cell;
             }
+            CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).
@@ -160,6 +161,7 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
+                self.a11y.piano = None;
                 // Keys that leave a grid's cell take back the line its grab
                 // or let-go said, in the words of the view they left.
                 if let Some(left) = self.a11y.cell.take() {

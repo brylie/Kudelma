@@ -350,8 +350,9 @@ fn the_keys_play_from_the_keyboard() {
     assert_eq!(value(&ui, KEYS_MODULE, "octave"), 0.0, "one undo step lowers it");
 }
 
-/// In learn mode a press on the keys holds nothing and arms nothing, and
-/// the status line over them says they cannot be learned
+/// In learn mode a press on the keys, Space, Enter, and Up hold, latch,
+/// move, and arm nothing, and the status line over them says they cannot
+/// be learned
 /// (panel-widgets.md, Keys).
 #[test]
 fn in_learn_mode_the_keys_say_they_cannot_be_learned() {
@@ -365,4 +366,46 @@ fn in_learn_mode_the_keys_say_they_cannot_be_learned() {
     assert_eq!(key(&ui, 1), 0.0, "nothing is held");
     assert!(ui.app().session.learn.armed().is_none(), "nothing is armed");
     ui.release();
+    // The press put the keys on C; Space, Enter, and Up do nothing there.
+    let _ = ui.key_down(Key::Space, false);
+    let _ = ui.key_up(Key::Space);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 1), 0.0, "Space and Enter play nothing");
+    assert_eq!(value(&ui, KEYS_MODULE, "octave"), 0.0, "Up moves no octave");
+    assert!(ui.app().session.learn.armed().is_none(), "nothing is armed");
+}
+
+/// Keys held and latched build the panel's picture once: frames after it
+/// move no value generation, so no GPU data is rebuilt each frame
+/// (CONTRIBUTING.md, Working on the canvas and app).
+#[test]
+fn held_keys_build_no_new_picture_each_frame() {
+    let mut ui = keyboard();
+    let c = key_point(&mut ui, 0);
+    ui.move_to(c);
+    ui.press();
+    let _ = ui.redraw();
+    let e = key_point(&mut ui, 4);
+    ui.move_to(e);
+    let _ = ui.redraw();
+    ui.release();
+    ui.send(Message::Canvas(CanvasEvent::KeyLatch {
+        module: KEYS_MODULE,
+        widget: 0,
+        key: 7,
+    }));
+    let _ = ui.redraw();
+    let _ = ui.redraw();
+    let before = ui.app().session.values.generation();
+    for _ in 0..3 {
+        let _ = ui.redraw();
+    }
+    assert_eq!(key(&ui, 8), 1.0, "G stays latched");
+    assert_eq!(
+        ui.app().session.values.generation(),
+        before,
+        "no frame moves the values"
+    );
 }

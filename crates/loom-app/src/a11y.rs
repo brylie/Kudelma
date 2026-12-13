@@ -95,6 +95,9 @@ pub(crate) struct Access {
     /// The cell of a step grid the last focus request puts the keys on, as
     /// lane and step.
     pub(crate) focus_cell: Option<(usize, usize)>,
+    /// The key of a Keys widget the last focus request puts the keyboard
+    /// on, from C.
+    pub(crate) focus_piano: Option<u8>,
     /// True when the last focus request opens the typed field on its cell:
     /// the cell menu's "Set value…".
     pub(crate) focus_typing: bool,
@@ -103,6 +106,9 @@ pub(crate) struct Access {
     /// The cell the keyboard is on inside the focused step grid, as the
     /// canvas last said.
     pub(crate) cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keyboard is on inside the focused Keys widget, from C,
+    /// as the canvas last said.
+    pub(crate) piano: Option<u8>,
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
@@ -143,8 +149,10 @@ impl Access {
         self.focus_request.2 = None;
         self.focus_handle = None;
         self.focus_cell = None;
+        self.focus_piano = None;
         self.focus_typing = false;
         self.handle = None;
+        self.piano = None;
         self.typed = None;
         self.typed_request.1 = None;
         self.list = None;
@@ -446,6 +454,7 @@ impl crate::App {
             ids.set_focus(module, widget);
             ids.focus_handle = self.a11y.handle;
             ids.focus_cell = self.a11y.cell;
+            ids.focus_piano = self.a11y.piano;
         }
         // What each widget is: its kind from the scene its view draws, and
         // its range from the parameter the control moves.
@@ -899,6 +908,7 @@ impl crate::App {
             if let Some(control) = actions::focus_target(&snapshot, &ids, target) {
                 let inside = (actions::focus_handle(&ids, target), actions::focus_cell(&ids, target));
                 self.focus_canvas_control(control, inside);
+                self.a11y.focus_piano = actions::focus_piano(&ids, target);
             }
             return Vec::new();
         }
@@ -921,6 +931,7 @@ impl crate::App {
         self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
         self.a11y.focus_cell = cell;
+        self.a11y.focus_piano = None;
         self.a11y.focus_typing = false;
         self.effect(loom_ui::Effects::redraw());
         // The keys go with the focus, by the path a press on the canvas

@@ -445,6 +445,12 @@ pub enum CanvasEvent {
     /// the cell as the focused part, with the grab in its description
     /// (panel-widgets.md, Step grid, Screen reader).
     CellFocused(Option<FocusedCell>),
+    /// The key the keyboard is on inside the focused Keys widget changed,
+    /// from C, or the keyboard left the keys; sent after `FocusChanged`
+    /// when both change. The tree reports the key's button as the focused
+    /// part, as the APG toolbar's roving focus does (panel-widgets.md,
+    /// Keys, Screen reader).
+    KeyFocused(Option<u8>),
     /// The frame budget stepped the first moving face down, or the last
     /// one back up: true while any face is simplified, so the app's status
     /// line says so (module-faces.md, rule 5).

@@ -126,6 +126,9 @@ pub struct KeysValue {
     pub c_name: String,
     /// The octave number the keys play in: 4 for C4 to B4.
     pub octave: i32,
+    /// The octave number each held key sounds in, taken at its press, so a
+    /// key held across an octave change keeps its name.
+    pub sounding: [i8; crate::keys::KEYS],
 }
 
 impl KeysValue {
@@ -145,7 +148,8 @@ impl KeysValue {
     }
 
     /// Key `key` as a screen reader says it, with its state: "C4", "C sharp
-    /// 4, held", "C4, latched" (panel-widgets.md, Keys).
+    /// 4, held", "C4, latched" (panel-widgets.md, Keys). A held key says the
+    /// octave it sounds in, which an octave change since its press leaves.
     pub fn key_words(&self, key: usize) -> String {
         const NAMES: [&str; crate::keys::KEYS] = [
             "C",
@@ -162,10 +166,15 @@ impl KeysValue {
             "B",
         ];
         let name = NAMES[key.min(crate::keys::KEYS - 1)];
-        let note = if name.len() > 1 {
-            format!("{name} {}", self.octave)
+        let octave = if self.is_held(key) {
+            i32::from(self.sounding[key.min(crate::keys::KEYS - 1)])
         } else {
-            format!("{name}{}", self.octave)
+            self.octave
+        };
+        let note = if name.len() > 1 {
+            format!("{name} {octave}")
+        } else {
+            format!("{name}{octave}")
         };
         if self.is_latched(key) {
             format!("{note}, latched")

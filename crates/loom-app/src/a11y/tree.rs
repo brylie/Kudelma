@@ -140,6 +140,9 @@ pub(crate) struct WidgetIds {
     /// The cell the keys are on inside the focused step grid, and whether
     /// it is grabbed: that cell's node is the focused part.
     pub(crate) focus_cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keyboard is on inside the focused Keys widget, from C:
+    /// that key's button is the focused part.
+    pub(crate) focus_piano: Option<u8>,
     /// True while a panel or a menu lies over the window, so a pointer
     /// press reaches nothing below it.
     covered: bool,
@@ -588,6 +591,18 @@ pub(crate) fn canvas_focus(
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));
+    }
+    // On a Keys widget: the key the keyboard is on, as the APG toolbar's
+    // roving focus (panel-widgets.md, Keys, Screen reader).
+    if let Some((module, widget)) = ids.focus
+        && let Some(key) = ids.focus_piano
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && matches!(detail.kind, WidgetViewKind::Keys)
+        && usize::from(key) < loom_canvas::KEYS
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)

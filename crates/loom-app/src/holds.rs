@@ -35,6 +35,10 @@ pub(crate) struct Hold {
     key: Option<u8>,
     /// True for a latched key, which stays down after its press ends.
     latched: bool,
+    /// The octave number a key sounds in, taken at its press: 4 for C4.
+    /// Turning the octave never bends a held key (note-effects.md,
+    /// Keyboard), so its name keeps this one. 0 for a button.
+    octave: i8,
 }
 
 impl App {
@@ -71,6 +75,7 @@ impl App {
             param,
             key: None,
             latched: false,
+            octave: 0,
         });
     }
 
@@ -97,12 +102,23 @@ impl App {
         Some((module, keys, octave))
     }
 
+    /// The octave number the keys of the Keys widget `widget` of `tile`
+    /// play in now: 4 for C4 to B4.
+    fn keys_octave(&self, tile: u32, widget: usize) -> i8 {
+        let Some((module, _, octave)) = self.keys_target(tile, widget) else {
+            return 4;
+        };
+        let node = self.session.controller.graph().node(module);
+        4 + node.map_or(0.0, |node| node.params[octave].round()) as i8
+    }
+
     /// Key `key` of a Keys widget goes down in `view`, by the pointer or by
     /// Space: its hold is set until [`App::release_key`].
     pub(crate) fn press_key(&mut self, view: View, tile: u32, widget: usize, key: u8) {
         let Some((module, param)) = self.hold_of(tile, widget, Some(key)) else {
             return;
         };
+        let octave = self.keys_octave(tile, widget);
         self.set_param(module.0, param, 1.0);
         self.note_hold(Hold {
             view,
@@ -112,6 +128,7 @@ impl App {
             param,
             key: Some(key),
             latched: false,
+            octave,
         });
     }
 
@@ -134,6 +151,7 @@ impl App {
             return;
         };
         // Noted first, so the refresh the change brings draws it latched.
+        let octave = self.keys_octave(tile, widget);
         self.note_hold(Hold {
             view,
             tile,
@@ -142,6 +160,7 @@ impl App {
             param,
             key: Some(key),
             latched: true,
+            octave,
         });
         self.set_param(module.0, param, 1.0);
     }
@@ -220,11 +239,20 @@ impl App {
                     .enumerate()
                     .filter(|&(_, &value)| value >= 0.5)
                     .fold(0u16, |bits, (key, _)| bits | 1 << key);
+                let now = 4 + node.params[octave].round() as i32;
+                // A held key keeps the octave it was pressed in.
+                let mut sounding = [now as i8; loom_core::KEYS_IN_WIDGET];
+                for hold in self.session.holds.iter().filter(|hold| hold.module == id) {
+                    if let Some(key) = hold.key.filter(|&key| usize::from(key) < sounding.len()) {
+                        sounding[usize::from(key)] = hold.octave;
+                    }
+                }
                 let value = loom_canvas::KeysValue {
                     held,
                     latched: self.latched_keys(id, keys.start),
-                    c_name: format!("C{}", 4 + node.params[octave].round() as i32),
-                    octave: 4 + node.params[octave].round() as i32,
+                    c_name: format!("C{now}"),
+                    octave: now,
+                    sounding,
                 };
                 let tile = crate::surface::drawn_tile(&self.session.hierarchy, id.0);
                 shown.push((tile, widget, value));

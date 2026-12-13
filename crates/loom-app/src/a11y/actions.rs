@@ -401,6 +401,15 @@ pub(crate) fn focus_cell(ids: &WidgetIds, id: &UiId) -> Option<(usize, usize)> {
     }
 }
 
+/// The key of a Keys widget a screen reader's Focus on `id` puts the
+/// keyboard on, from C, or `None` for any other node.
+pub(crate) fn focus_piano(ids: &WidgetIds, id: &UiId) -> Option<u8> {
+    match ids.find_piece(id)? {
+        (_, _, Piece::Key(key)) => u8::try_from(key).ok(),
+        _ => None,
+    }
+}
+
 /// The handle of a face a screen reader's Focus on `id` picks: the handle
 /// of the axis slider it names, or `None` for any other node.
 pub(crate) fn focus_handle(ids: &WidgetIds, id: &UiId) -> Option<usize> {
