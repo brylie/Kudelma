@@ -94,7 +94,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, fx, lfo, time};
+use loom_modules::{display, dynamics, eq, fx, lfo, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -202,8 +202,57 @@ const NUMBER: &[Case] = &[
         .zoomed(READABLE_ZOOM),
 ];
 
+/// Dynamics' cases: Auto make-up in the curve, under its cap, at it, and in
+/// Limit, where it does nothing (dynamics-eq-crossover.md, rules 17 to 20).
+const DYNAMICS: &[Case] = &[
+    Case::of(
+        "Auto make-up, -30 dB, 4:1: the curve meets the top right corner",
+        &[
+            ("make_up", Choice("Auto make-up")),
+            ("threshold", Number(-30.0)),
+            ("ratio", Number(4.0)),
+        ],
+    ),
+    Case::of(
+        "Auto make-up, -60 dB, 20:1: held at +24 dB, short of the corner",
+        &[
+            ("make_up", Choice("Auto make-up")),
+            ("threshold", Number(-60.0)),
+            ("ratio", Number(20.0)),
+            ("knee", Number(0.0)),
+        ],
+    ),
+    Case::of(
+        "Auto make-up in Limit: no make-up",
+        &[
+            ("make_up", Choice("Auto make-up")),
+            ("mode", Choice("Limit")),
+            ("threshold", Number(-30.0)),
+        ],
+    ),
+];
+
+/// EQ's cases: the bell near the top of the range, where it keeps its shape
+/// (dynamics-eq-crossover.md, EQ rule 8).
+const EQ: &[Case] = &[
+    Case::of(
+        "Bell at 16 kHz, +12 dB, Q 1",
+        &[("mid_freq", Number(16_000.0)), ("mid_gain", Number(12.0))],
+    ),
+    Case::of(
+        "Bell at 16 kHz, -24 dB, Q 0.3",
+        &[
+            ("mid_freq", Number(16_000.0)),
+            ("mid_gain", Number(-24.0)),
+            ("mid_q", Number(0.3)),
+        ],
+    ),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 5] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
+    (&dynamics::DYNAMICS, DYNAMICS),
+    (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),

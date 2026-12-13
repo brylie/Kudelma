@@ -63,6 +63,7 @@ The [Pitch Quantiser](loom.pitch.quantise.md) follows the patch scale. A new sca
 - **Tuning** sets how the octave is divided for the whole patch: 12 equal steps, another number of equal steps, or a just set. See [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md).
 - **Step** mode: each trigger on **Next** moves to the next scale, and **Reset** goes back to the first. After the start or a reset, the first Next stays on scale 1 and the second moves to scale 2, as on every module a clock moves one step at a time. A new patch stays on scale 1 at its first Next, and so does a reset and a next on the same sample.
 - **Select** mode: the **Select** input picks the scale. The range 0 to 1 is split into equal parts, one for each scale.
+- **The notes of a scale are counted from the tuning's first note, not from the root.** In 12 equal, 0 is C. So D dorian is Root 2 with the notes 0, 2, 4, 5, 7, 9, 11 (the white keys), and E minor pentatonic is Root 4 with 2, 4, 7, 9, 11. Writing a scale's pattern from the root (0, 2, 3, 5, 7, 9, 10 for dorian) gives the right root but other notes.
 - **Root** gives the active root as a pitch, so a drone or a bass can follow the key. **Changed** fires when the scale changes. The tile shows the active scale, from 1.
 - Changing the Tuning keeps the root numbers, so 7 is G in 12 equal but another pitch in 19 equal.
 - A cable with several voices on **Next** still gives one scale for the whole patch.

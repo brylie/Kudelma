@@ -516,3 +516,52 @@ fn a_rising_threshold_releases_a_limiter_at_its_release_time() {
         dynamics.gain_db()
     );
 }
+
+/// The automatic make-up gain is the curve's reduction at 0 dB, from the
+/// formula of the static curve written out here: `(1 - 1/ratio)·(0 - T)` above
+/// the knee, and the knee's square in it. It is capped at +24 dB.
+#[test]
+fn makeup_is_the_reduction_at_zero_db() {
+    let compress = |threshold_db: f32, ratio: f32, knee_db: f32| Curve {
+        mode: Mode::Compress,
+        threshold_db,
+        ratio,
+        knee_db,
+        range_db: 40.0,
+    };
+    // Above the knee: the plain slope.
+    for (threshold_db, ratio) in [(-18.0f32, 4.0f32), (-12.0, 2.0), (-30.0, 1.5), (-6.0, 20.0)] {
+        let expected = (1.0 - 1.0 / ratio) * -threshold_db;
+        let got = compress(threshold_db, ratio, 6.0).makeup_db();
+        assert!(
+            (got - expected).abs() < 1e-4,
+            "{threshold_db} dB, {ratio}:1: {got} against {expected}"
+        );
+    }
+    // Inside the knee: 0 dB sits 2 dB over a -2 dB threshold, inside a 12 dB knee.
+    let into = 2.0f32 + 6.0;
+    let expected = (1.0 - 1.0 / 4.0) * into * into / (2.0 * 12.0);
+    let got = compress(-2.0, 4.0, 12.0).makeup_db();
+    assert!((got - expected).abs() < 1e-4, "{got} against {expected}");
+    // Below the knee, nothing to make up.
+    assert_eq!(compress(0.0, 4.0, 0.0).makeup_db(), 0.0);
+    // At -60 dB and 20:1 the curve takes 57 dB off; the cap holds it at +24.
+    assert_eq!(compress(-60.0, 20.0, 0.0).makeup_db(), MOST_MAKEUP_DB);
+    assert_eq!(MOST_MAKEUP_DB, MOST_KEY_DB);
+}
+
+/// Only Compress makes up gain. Duck reduces a 0 dB input by its range, and
+/// still gets none.
+#[test]
+fn only_compress_makes_up_gain() {
+    for mode in [Mode::Limit, Mode::Expand, Mode::Gate, Mode::Duck] {
+        let curve = Curve {
+            mode,
+            threshold_db: -30.0,
+            ratio: 8.0,
+            knee_db: 0.0,
+            range_db: 40.0,
+        };
+        assert_eq!(curve.makeup_db(), 0.0, "{mode:?}");
+    }
+}

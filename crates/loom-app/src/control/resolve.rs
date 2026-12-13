@@ -117,12 +117,19 @@ pub(super) fn port(app: &App, text: &str, output: bool) -> Result<PortRef, Strin
     let (module, Some(name)) = split_target(text).ok_or_else(|| format!("`{text}` is not MODULE:PORT"))? else {
         return Err(format!("`{text}` is not MODULE:PORT"));
     };
-    let node = app
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(module))
-        .ok_or_else(|| format!("no module {module}"))?;
+    let graph = app.session.controller.graph();
+    let Some(node) = graph.node(ModuleId(module)) else {
+        // A sub-patch tile, a slot, or a port tile is not a graph module,
+        // but a cable reaches its ports as it does a module's.
+        return match crate::targets::tile_port(graph, &app.session.hierarchy, module, name, output) {
+            Some(crate::targets::Part::Port(port)) => Ok(port),
+            _ if app.session.hierarchy.tile(graph, ModuleId(module)).is_some() => {
+                let kind = if output { "output" } else { "input" };
+                Err(format!("module {module} has no {kind} `{name}`"))
+            }
+            _ => Err(format!("no module {module}")),
+        };
+    };
     let count = if output {
         node.output_count()
     } else {

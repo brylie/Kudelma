@@ -78,7 +78,7 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "reset",
             "Reset",
-            "A rising edge fills the stages again from the seed and restarts the random sequence.",
+            "A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence.",
         ),
     ],
     outputs: &[
@@ -191,6 +191,10 @@ struct ShiftRegister {
     /// state copy, until the copy runs and learns its own channel.
     channel: Option<usize>,
     rng: Rng,
+    /// The stages were just filled from the seed: at the start, on a reset,
+    /// or for a new seed. In Input mode the next frame fills them with the
+    /// input's value instead.
+    refilled: bool,
     clock: EdgeDetector,
     reset_in: EdgeDetector,
     /// Reads `in` as a gate in Gates mode (ADR-0068).
@@ -218,6 +222,7 @@ impl ShiftRegister {
             active: 1,
             channel: Some(0),
             rng: SHIFT_REGISTER_STREAMS.rng(1, 0, 0),
+            refilled: false,
             clock: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             gate: GateReader::new(),
@@ -239,6 +244,7 @@ impl ShiftRegister {
             let draw = self.rng.draw();
             *stage = if values { draw } else { gate_value(draw >= 0.5) };
         }
+        self.refilled = true;
     }
 
     /// The loop's length as a whole number of stages, 1 to [`STAGES`].
@@ -331,8 +337,15 @@ impl Module for ShiftRegister {
             if self.reset_in.rising(reset[i]) {
                 self.restart(values);
             }
+            let from_input = source.map_or(i, self.input, |v| v >= 0.5);
+            if std::mem::take(&mut self.refilled) && from_input {
+                // In Input mode the stages are a delay line of the input,
+                // so they start with what the input gives, not seeded values.
+                let fill = if values { input[i] } else { gate_value(gate) };
+                self.stages = [fill; STAGES];
+            }
             if self.clock.rising(clock[i]) {
-                let first = if source.map_or(i, self.input, |v| v >= 0.5) {
+                let first = if from_input {
                     if values { input[i] } else { gate_value(gate) }
                 } else {
                     let length = Self::length(length.at_or(i, self.length));

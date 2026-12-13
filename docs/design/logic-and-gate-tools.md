@@ -84,6 +84,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 - **A NaN on `in`** in Values mode is stored as IEEE gives, as Function passes it.
 - **`stepped`** is the sum of stages 1 to 8, stage k weighted 2^−k. In Gates mode it is the eight stages read as a binary number from 0 to 255/256, with stage 1 the highest bit.
 - **At the start and on `reset`,** every stage gets a seeded value (in Gates mode, high or low with even odds), and the random stream starts again from the seed (rule 1). *Why:* a Gates loop with a change of 0 that started all low would stay silent forever.
+- **In Input mode, the start, a reset, and a new seed fill every stage with the input instead,** on that frame: its value in Values mode, the gate read from it in Gates mode. The random stream still starts again from the seed. *Agreed with the navigator on Brylie's handover of 2026-12-13.* *Why:* in Input mode the stages are a delay line of the input, and a delay line starts with what it is given. Seeded values from 0 to 1 played as pitch were up to 8.7 octaves above the line ([practitioner review](../research/2026-12-13-practitioner-review-listening-voices.md), stuck item 2). The reason above for seeding is about Loop, and Loop keeps it.
 - **A changed seed** refills every stage and restarts the stream on the frame it changes, as a reset does, with the mode in use on that frame.
 - **On one frame,** `reset` comes before `clock`, so that clock shifts the new state.
 - **Each voice and each side has its own stream,** with the voice and the side mixed into the seed ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27).
@@ -171,6 +172,7 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, rotat
 - [x] Shift Register's changes come at the chance set, and the same seed gives the same output.
 - [x] Shift Register: a reset and a clock on one frame shift the new state.
 - [x] Shift Register's `in` uses the gate thresholds in Gates mode, and the stages start seeded.
+- [x] Shift Register: in Input mode the stages start with the input, and a reset refills them from it (`input_mode_starts_with_the_input`, `a_reset_in_input_mode_refills_from_the_input`).
 - [x] Shift Register: a new seed refills with the mode in use, which an assignment may move (`a_new_seed_refills_with_the_mode_in_use`).
 - [x] Shift Register: a state copy with `source` Input keeps every stage on the copy's own side (`a_copy_keeps_its_stages`), draws its changes from its own stream (`a_copy_draws_changes_from_its_own_stream`), and refills for its own side after a reset or a new seed before it runs (`a_reset_copy_refills_for_its_own_side`, `a_new_seed_on_a_copy_refills_for_its_own_side`).
 - [x] Repeater fires repeat k at k spacings from the edge, at block sizes 1, 77, and 512, with a spacing that is not a whole number of frames.

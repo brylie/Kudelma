@@ -5,11 +5,16 @@
 //! stability when its settings move at audio rate. At a gain of 0 dB, the mix
 //! leaves only the input.
 //!
+//! The bell keeps its analogue shape up to half the sample rate: it is the
+//! matched design of the `matched` module, not the bilinear transform of the
+//! analogue bell, which narrows there. The shelves and cuts are bilinear.
+//!
 //! Sources: R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note,
 //! 2021, edited by R. Toy (the analogue responses). A. Simper, "Solving the
 //! continuous SVF equations using trapezoidal integration and equivalent
-//! currents", Cytomic, 2013 (the filter, and how the bell and the shelves mix
-//! its outputs and move its cutoff).
+//! currents", Cytomic, 2013 (the filter, and how the shelves mix its outputs
+//! and move its cutoff). M. Vicanek, "Matched Second Order Digital Filters",
+//! 2016 (the bell).
 //!
 //! ```
 //! use loom_dsp::filter::eq::{Coefficients, Section, Shape};
@@ -23,6 +28,8 @@
 
 use super::prewarp;
 use super::svf::{self, Svf};
+
+mod matched;
 
 /// The Q of a section with no peak or dip: a second-order Butterworth.
 pub const BUTTERWORTH_Q: f32 = std::f32::consts::FRAC_1_SQRT_2;
@@ -189,12 +196,21 @@ impl Shape {
         }
     }
 
-    /// The digital filter's gain at `at_hz`, in dB, which a panel can draw. It is
-    /// the analogue gain at the frequency the bilinear transform moves `at_hz`
-    /// to, so the top of the range is squeezed toward half of the sample rate.
-    /// `hz` must be below half of `sample_rate`.
+    /// The digital filter's gain at `at_hz`, in dB, which a panel can draw.
+    /// For a bell it is the gain of the same matched filter the audio runs. For
+    /// the other shapes it is the analogue gain at the frequency the bilinear
+    /// transform moves `at_hz` to, so the top of the range is squeezed toward
+    /// half of the sample rate. `hz` must be below half of `sample_rate`.
     #[inline]
     pub fn gain_db(self, at_hz: f32, sample_rate: f32) -> f32 {
+        if let Self::Bell { hz, gain_db, q } = self {
+            if gain_db == 0.0 {
+                return 0.0;
+            }
+            if let Some(biquad) = matched::bell(hz, gain_db, q, sample_rate) {
+                return matched::gain_db(biquad, at_hz.min(sample_rate * 0.5), sample_rate);
+            }
+        }
         let hz = self.hz();
         // No signal reaches half of the sample rate, and the warp has a pole there.
         let warp = prewarp(at_hz.min(sample_rate * 0.499), sample_rate) / prewarp(hz, sample_rate);
@@ -225,9 +241,32 @@ pub struct Coefficients {
 }
 
 impl Coefficients {
-    /// Computes the settings for a shape.
+    /// Computes the settings for a shape. A bell's are worked out in `f64`.
     #[inline]
     pub fn new(shape: Shape, sample_rate: f32) -> Self {
+        if let Shape::Bell { hz, gain_db, q } = shape
+            && let Some(biquad) = matched::bell(hz, gain_db, q, sample_rate)
+        {
+            let mixed = matched::to_svf(biquad);
+            let filter = svf::Coefficients::from_gain(mixed.g as f32, mixed.k as f32);
+            // At 0 dB the filter keeps running with the settings it would have
+            // just beside 0 dB, so a gain moving through 0 does not jump, and
+            // only the input passes, exactly.
+            if gain_db == 0.0 {
+                return Self {
+                    filter,
+                    dry: 1.0,
+                    band: 0.0,
+                    low: 0.0,
+                };
+            }
+            return Self {
+                filter,
+                dry: mixed.dry as f32,
+                band: mixed.band as f32,
+                low: mixed.low as f32,
+            };
+        }
         let mix = shape.mix();
         Self {
             filter: svf::Coefficients::from_gain(prewarp(shape.hz(), sample_rate) * mix.stretch, mix.damping),

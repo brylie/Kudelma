@@ -98,19 +98,19 @@ fn with_no_sidechain_the_input_sets_the_gain() {
     assert!(peak(render.output(output!(DYNAMICS, "factor")), 1) < 1.0);
 }
 
-/// With level match on, a compressed signal comes back to the loudness of the input.
+/// With `make_up` at Match, a compressed signal comes back to the loudness of the input.
 #[test]
 fn level_match_restores_the_loudness() {
-    let harness = |on: f32| {
+    let harness = |choice: f32| {
         Harness::new(&DYNAMICS)
             .seconds(4.0)
             .input(input!(DYNAMICS, "in"), sine(0.5))
             .param(param!(DYNAMICS, "threshold"), -30.0)
             .param(param!(DYNAMICS, "ratio"), 8.0)
-            .param(param!(DYNAMICS, "match"), on)
+            .param(param!(DYNAMICS, "make_up"), choice)
             .render()
     };
-    let (plain, matched) = (harness(0.0), harness(1.0));
+    let (plain, matched) = (harness(0.0), harness(2.0));
     let tail = 48_000;
     assert!(
         db(peak(plain.output(output!(DYNAMICS, "out")), tail) / 0.5) < -10.0,
@@ -177,15 +177,15 @@ fn every_module_recovers_from_huge_samples() {
     for huge in [1e20, f32::MAX] {
         for mode in 0..5 {
             for detect in [0.0, 1.0] {
-                for level_match in [0.0, 1.0] {
+                for makeup in [0.0, 1.0, 2.0] {
                     let render = Harness::new(&DYNAMICS)
                         .seconds(4.0)
                         .input(input!(DYNAMICS, "in"), huge_then_sine(huge))
                         .param(param!(DYNAMICS, "mode"), mode as f32)
                         .param(param!(DYNAMICS, "detect"), detect)
-                        .param(param!(DYNAMICS, "match"), level_match)
+                        .param(param!(DYNAMICS, "make_up"), makeup)
                         .render();
-                    let name = format!("{huge} mode {mode} detect {detect} match {level_match}");
+                    let name = format!("{huge} mode {mode} detect {detect} makeup {makeup}");
                     check(
                         name.clone(),
                         &render,
@@ -535,4 +535,106 @@ fn settings(descriptor: &'static ModuleDescriptor, changes: &[(ParamKey, f32)]) 
                 .map_or(key.spec().default, |(_, value)| *value)
         })
         .collect()
+}
+
+/// Auto make-up in Compress brings a steady 0 dBFS input back to 0 dBFS,
+/// within 0.1 dB, for several curves under the +24 dB cap, at block sizes 1,
+/// 77, and 512. At -40 dB and 3:1 the curve takes 26.7 dB off, so the cap
+/// leaves it 2.7 dB short. A constant input is the reference, because Peak
+/// and RMS detection both read 1.0 as 0 dB.
+#[test]
+fn auto_makeup_restores_a_full_scale_input() {
+    for (threshold, ratio, knee) in [
+        (-18.0f32, 4.0f32, 6.0f32),
+        (-30.0, 2.0, 0.0),
+        (-12.0, 8.0, 12.0),
+        (-6.0, 20.0, 0.0),
+        (-40.0, 3.0, 6.0),
+    ] {
+        let reduction = (1.0 - 1.0 / ratio) * -threshold;
+        let expected = (reduction.min(24.0) - reduction).min(0.0);
+        for detect in [0.0, 1.0] {
+            let render = Harness::new(&DYNAMICS)
+                .seconds(1.0)
+                .input(input!(DYNAMICS, "in"), Signal::constant(1.0))
+                .param(param!(DYNAMICS, "threshold"), threshold)
+                .param(param!(DYNAMICS, "ratio"), ratio)
+                .param(param!(DYNAMICS, "knee"), knee)
+                .param(param!(DYNAMICS, "detect"), detect)
+                .param(param!(DYNAMICS, "make_up"), 1.0)
+                .check_block_sizes();
+            let settled = db(*render.output(output!(DYNAMICS, "out")).last().unwrap());
+            assert!(
+                (settled - expected).abs() < 0.1,
+                "{threshold} dB, {ratio}:1, knee {knee}, detect {detect}: {settled} dB against {expected}"
+            );
+        }
+    }
+}
+
+/// Auto make-up leaves the `factor` output as it is: it shows only the
+/// reduction, as the meter does.
+#[test]
+fn auto_makeup_leaves_the_factor_alone() {
+    let render = |choice: f32| {
+        Harness::new(&DYNAMICS)
+            .seconds(0.5)
+            .input(input!(DYNAMICS, "in"), sine(0.8))
+            .param(param!(DYNAMICS, "make_up"), choice)
+            .render()
+    };
+    let (manual, made_up) = (render(0.0), render(1.0));
+    assert_eq!(
+        manual.output(output!(DYNAMICS, "factor")),
+        made_up.output(output!(DYNAMICS, "factor"))
+    );
+    assert!(
+        peak(made_up.output(output!(DYNAMICS, "out")), 4_800) > peak(manual.output(output!(DYNAMICS, "out")), 4_800)
+    );
+}
+
+/// Outside Compress, Auto make-up does nothing: the output is the same as
+/// Manual's, bit for bit.
+#[test]
+fn auto_makeup_is_compress_only() {
+    for mode in 1..5 {
+        let render = |choice: f32| {
+            Harness::new(&DYNAMICS)
+                .seconds(0.5)
+                .input(input!(DYNAMICS, "in"), sine(0.8))
+                .param(param!(DYNAMICS, "mode"), mode as f32)
+                .param(param!(DYNAMICS, "threshold"), -30.0)
+                .param(param!(DYNAMICS, "make_up"), choice)
+                .render()
+        };
+        assert_eq!(
+            render(0.0).output(output!(DYNAMICS, "out")),
+            render(1.0).output(output!(DYNAMICS, "out")),
+            "mode {mode}"
+        );
+    }
+}
+
+/// Switching `make_up` from Manual to Auto make-up while a tone plays glides
+/// over about 5 ms instead of stepping: no sample-to-sample change in the
+/// 20 ms after the switch is larger than the tone's own once it has settled.
+/// The switch lands on a crest of the tone, where a step would be largest.
+#[test]
+fn switching_to_auto_makeup_does_not_step() {
+    // The tone is at a crest where 0.05·frame is π/2 past a whole turn.
+    let switch = 24_033;
+    let render = Harness::new(&DYNAMICS)
+        .seconds(1.0)
+        .input(input!(DYNAMICS, "in"), sine(0.5))
+        .param_at(switch as f64 / f64::from(RATE), param!(DYNAMICS, "make_up"), 1.0)
+        .render();
+    let out = render.output(output!(DYNAMICS, "out"));
+    let largest_step = |from: usize, to: usize| {
+        out[from..to]
+            .windows(2)
+            .fold(0.0f32, |top, pair| top.max((pair[1] - pair[0]).abs()))
+    };
+    let around = largest_step(switch - 10, switch + 960);
+    let settled = largest_step(out.len() - 4_800, out.len());
+    assert!(around <= 1.1 * settled, "{around} around the switch, {settled} settled");
 }

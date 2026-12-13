@@ -450,6 +450,42 @@ fn select_and_remove_take_the_tiles_of_the_level_shown() {
     assert!(app.session.scene.module(filter).is_none(), "the Filter tile is gone");
 }
 
+/// `connect` and `disconnect` reach a sub-patch tile's ports, as a dragged
+/// cable does, though the engine's flattened graph does not hold the tile.
+/// A port the tile lacks is named in the error.
+#[test]
+fn connect_reaches_a_sub_patch_tiles_ports() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
+    let mut app = crate::tests::app_with_text(&std::fs::read_to_string(path).unwrap());
+    let cables = |app: &App| app.session.controller.graph().cables().count();
+    let before = cables(&app);
+
+    // The Voice is tile 2: its `filter` output feeds the scope already, and
+    // now also the Audio Out's input, in place of its `out`.
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "2:filter", "to": "9:in"}"#),
+        Ok(Map::new())
+    );
+    assert_eq!(cables(&app), before, "the new cable takes the old one's place");
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "disconnect", "to": "2:gate"}"#),
+        Ok(Map::new())
+    );
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "1:gate", "to": "2:gate"}"#),
+        Ok(Map::new())
+    );
+    assert_eq!(cables(&app), before);
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "2:nope", "to": "9:in"}"#),
+        Err("module 2 has no output `nope`".to_string())
+    );
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "99:out", "to": "9:in"}"#),
+        Err("no module 99".to_string())
+    );
+}
+
 #[test]
 fn commands_change_the_app_as_the_ui_would() {
     let mut app = stepped_app();

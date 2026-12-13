@@ -35,7 +35,7 @@ fn dynamics_sidechain_and_match() {
         )
         .input(input!(dynamics::DYNAMICS, "sidechain"), Signal::gate(0.02, 0.06))
         .param(param!(dynamics::DYNAMICS, "detect"), 1.0)
-        .param(param!(dynamics::DYNAMICS, "match"), 1.0)
+        .param(param!(dynamics::DYNAMICS, "make_up"), 2.0)
         .param(param!(dynamics::DYNAMICS, "mix"), 0.75)
         .param(param!(dynamics::DYNAMICS, "output"), 1.412538)
         .check(reference!("dynamics_sidechain"));
