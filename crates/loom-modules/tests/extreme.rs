@@ -13,7 +13,9 @@ use loom_modules::{ALL, distort, fx, level, math, mix, note, phase, time};
 use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 mod lists;
-use lists::{ALL_INPUT_EXCEPTIONS, EXCEPTIONS, FINITE_INPUTS, HOLDS_UNTIL_NEXT_TRIGGER, NOTE_SOURCES_HOLD};
+use lists::{
+    ALL_INPUT_EXCEPTIONS, EXCEPTIONS, FINITE_INPUTS, FINITE_ONLY, HOLDS_UNTIL_NEXT_TRIGGER, NOTE_SOURCES_HOLD,
+};
 
 /// Inputs where a huge value rightly leaves a module different from a clean
 /// render, and why: `(module, input, reason)`. The module must still stay finite
@@ -236,6 +238,11 @@ fn turned_up(descriptor: &'static ModuleDescriptor, harness: Harness) -> Harness
         .fold(harness, |h, key| h.param(key, key.spec().max))
 }
 
+/// True when `descriptor` is in [`FINITE_ONLY`].
+fn finite_only(descriptor: &ModuleDescriptor) -> bool {
+    FINITE_ONLY.iter().any(|(input, _)| input.is_of(descriptor))
+}
+
 /// The DSP modules of part `part` ([`in_part`]). On a playing transport,
 /// only those that follow it: any other renders as it does stopped, which
 /// the stopped sweep checks (module-test-harness.md, "Playing runs").
@@ -251,6 +258,10 @@ fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
     for descriptor in playing_part(part, running) {
         let harness = harness(descriptor, running, busy);
+        if finite_only(descriptor) {
+            failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
+            continue;
+        }
         let finite = |port: InputKey| busy && FINITE_INPUTS.iter().any(|(input, _)| *input == port);
         if descriptor.input_keys().any(finite) {
             // The harness has no finite check for one input, so every input
@@ -302,7 +313,7 @@ fn check_all_at_once(part: usize, running: bool, busy: bool) {
     for descriptor in playing_part(part, running) {
         for run in Run::each(descriptor, running, busy) {
             let message = failure(descriptor.id, || {
-                if run.holds() {
+                if run.holds() || finite_only(descriptor) {
                     run.harness().check_extreme_finite_all();
                 } else if all_input_excused(&run) || run.busy && NOTE_SOURCES_BOUNDED_ON_BUSY.contains(&descriptor.id) {
                     run.harness().check_extreme_stays_bounded_all();
@@ -892,5 +903,28 @@ fn a_note_source_reusing_a_voice_drops_its_huge_note() {
                 "{id}: voice 1 plays at 650"
             );
         }
+    }
+}
+
+/// Each [`FINITE_ONLY`] entry names a module with that one input, and the
+/// module still fails to come back to a normal size within the window, so
+/// the entry is needed.
+#[test]
+fn every_finite_only_entry_is_needed() {
+    for &(input, _) in FINITE_ONLY {
+        let descriptor = input.descriptor();
+        let inputs: Vec<InputKey> = descriptor.input_keys().collect();
+        assert_eq!(
+            inputs,
+            [input],
+            "{}: an entry names a module with that one input",
+            descriptor.id
+        );
+        let harness = harness(descriptor, false, false);
+        assert!(
+            failure(descriptor.id, || harness.check_extreme_stays_bounded_on(input)).is_some(),
+            "{}: comes back within the window, so it needs no entry",
+            descriptor.id
+        );
     }
 }

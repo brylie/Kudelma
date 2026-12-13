@@ -98,6 +98,7 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &join::<_, { count(TIMES_FROM_0_PAR
 const TIMES_FROM_0_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     clock::TIMES_FROM_0,
+    env::TIMES_FROM_0,
     fx::TIMES_FROM_0,
     gate::TIMES_FROM_0,
     midi::TIMES_FROM_0,
@@ -126,6 +127,7 @@ pub(super) const MULTIPLES: &[ParamKey] = &join::<_, { count(MULTIPLES_PARTS) }>
 const MULTIPLES_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     dynamics::MULTIPLES,
+    env::MULTIPLES,
     eq::MULTIPLES,
     phys::MULTIPLES,
     // keep-sorted end

@@ -7,6 +7,18 @@ use loom_modules::logic;
 /// The logic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (
+        input!(logic::VALUE_STACK, "push"),
+        "A huge push is a real rising edge, so the store really keeps a value.",
+    ),
+    (
+        input!(logic::VALUE_STACK, "pop"),
+        "A huge pop is a real rising edge, so a value really leaves the store.",
+    ),
+    (
+        input!(logic::VALUE_STACK, "clear"),
+        "A huge clear is a real rising edge, so the store really empties.",
+    ),
+    (
         input!(logic::MEMORY, "a"),
         "A huge input is a real gate, and the module's job is to remember it.",
     ),
@@ -34,6 +46,12 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
 
 /// The logic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+    AllInputException {
+        module: logic::VALUE_STACK.id,
+        inputs: Inputs::Default,
+        setting: None,
+        reason: "A huge push is a real rising edge, so the store keeps a value and is no longer empty, and the module's job is to keep it. Busy inputs recover only because the pop, the push, and the clear get the same wave.",
+    },
     AllInputException {
         module: logic::MEMORY.id,
         inputs: Inputs::Default,

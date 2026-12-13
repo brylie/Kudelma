@@ -83,6 +83,22 @@ const FINITE_INPUTS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     // keep-sorted end
 ];
 
+/// Inputs where a huge value rightly leaves a module large for longer than
+/// the harness's recovery window, so their runs only have to stay finite:
+/// `(input, reason)`. The harness checks each input of the module in
+/// turn, so an entry names a module with that one input. Each module here
+/// has its own test that it does come back (see the reason), and
+/// `every_finite_only_entry_is_needed` keeps the list honest.
+pub(super) const FINITE_ONLY: &[(loom_core::InputKey, &str)] =
+    &join::<_, { count(FINITE_ONLY_PARTS) }>(FINITE_ONLY_PARTS);
+
+/// The sets' parts of [`FINITE_ONLY`], one line each.
+const FINITE_ONLY_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
+    // keep-sorted start
+    env::FINITE_ONLY,
+    // keep-sorted end
+];
+
 /// Where every input being huge at once rightly leaves a module different from a
 /// clean render, and why. The module must still stay finite and return to a
 /// normal size. An entry names the inputs and the setting it is about, so a bug

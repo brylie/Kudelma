@@ -5,6 +5,10 @@ use loom_modules::logic;
 
 /// The logic set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(OutputKey, &str)] = &[
+    (
+        output!(logic::VALUE_STACK, "full"),
+        "the pops keep the store below its size of 8",
+    ),
     (output!(logic::STEP_SELECT, "gate5"), "the cycle has four steps"),
     (output!(logic::STEP_SELECT, "gate6"), "the cycle has four steps"),
     (output!(logic::STEP_SELECT, "gate7"), "the cycle has four steps"),

@@ -223,3 +223,21 @@ fn envelope_loop() {
         .param(param!(env::ENVELOPE, "decay"), 0.015)
         .check(reference!("envelope_loop"));
 }
+
+/// Reference render for `loom.mod.slope`: a slow sine with a fast ripple, so
+/// the rising, falling, and still gates each open, and the slope follows.
+#[test]
+fn slope_detector() {
+    Harness::new(&env::SLOPE)
+        .seconds(0.1)
+        .param(param!(env::SLOPE, "threshold"), 1.0)
+        .param(param!(env::SLOPE, "smoothing"), 0.002)
+        .input(
+            input!(env::SLOPE, "in"),
+            Signal::from_fn(|frame| {
+                let t = frame as f32 / 48_000.0;
+                (t * 30.0).sin() * 0.1 + (frame as f32 * 0.3).sin() * 0.0005
+            }),
+        )
+        .check(reference!("slope_detector"));
+}

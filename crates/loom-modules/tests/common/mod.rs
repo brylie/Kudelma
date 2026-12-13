@@ -293,7 +293,7 @@ pub fn playing_short_bar() -> TransportSettings {
 /// belong to a voice (ADR-0045). These take the strict copy check. A new
 /// seeded module of either kind belongs here, or it gets the check for the
 /// other seeded modules.
-pub const SEEDED_SIDES_TOGETHER: &[&str] = &[route::SELECTOR.id, voice::SPREAD.id];
+pub const SEEDED_SIDES_TOGETHER: &[&str] = &[route::SELECTOR.id, route::DISTRIBUTOR.id, voice::SPREAD.id];
 
 /// A trigger every 100 frames from frame `first`.
 pub fn pulses(first: usize) -> Signal {

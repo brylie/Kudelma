@@ -13,8 +13,10 @@ use loom_dsp::envelope::{self, Mode, Settings, fall, power};
 
 mod follower;
 mod function;
+mod slope;
 pub use follower::ENVELOPE_FOLLOWER;
 pub use function::FUNCTION_GENERATOR;
+pub use slope::SLOPE;
 
 /// `loom.mod.envelope`: an envelope with an ADSR mode that follows a gate,
 /// an AD mode that runs once from a gate or a trigger, and an AR mode that
@@ -399,7 +401,11 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &ENVELOPE,
     &ENVELOPE_FOLLOWER,
     &FUNCTION_GENERATOR,
+    &SLOPE,
 ];
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod slope_tests;
