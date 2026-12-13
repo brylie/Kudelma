@@ -11,6 +11,11 @@ fn seed(app: &crate::App, id: ModuleId) -> f32 {
     app.session.controller.graph().node(id).unwrap().params[param_index!(rand::RANDOM, "seed")]
 }
 
+/// True when `id` is no longer in `app`'s patch.
+fn node_gone(app: &crate::App, id: ModuleId) -> bool {
+    app.session.controller.graph().node(id).is_none()
+}
+
 /// The one selected module.
 fn selected(app: &crate::App) -> ModuleId {
     assert_eq!(app.session.selection.len(), 1);
@@ -18,7 +23,9 @@ fn selected(app: &crate::App) -> ModuleId {
 }
 
 /// Two Randoms added from the browser get different seeds, a duplicate and a
-/// paste get seeds of their own too, and a save and load keeps every seed.
+/// paste get seeds of their own too, undo takes each copy away in one step
+/// and redo brings it back with its new seed, and a save and load keeps every
+/// seed.
 #[test]
 fn copies_of_a_seeded_module_get_their_own_seeds_and_keep_them_on_load() {
     let mut app = app();
@@ -28,15 +35,32 @@ fn copies_of_a_seeded_module_get_their_own_seeds_and_keep_them_on_load() {
     let second = selected(&app);
     assert_eq!(seed(&app, first), 1.0, "the first copy keeps the default seed");
     assert_eq!(seed(&app, second), 2.0, "the second copy takes the lowest free seed");
+    app.undo();
+    assert!(node_gone(&app, second), "one undo takes the add and its seed away");
+    assert_eq!(seed(&app, first), 1.0);
+    app.redo();
+    assert_eq!(seed(&app, second), 2.0, "redo brings the copy back with its new seed");
 
     app.duplicate();
     let duplicate = selected(&app);
     assert_eq!(seed(&app, duplicate), 3.0, "a duplicate gets a seed of its own");
+    app.undo();
+    assert!(node_gone(&app, duplicate), "one undo takes the duplicate away");
+    app.redo();
+    assert_eq!(
+        seed(&app, duplicate),
+        3.0,
+        "redo brings the duplicate back with its seed"
+    );
 
     let copied = app.copy().unwrap();
     app.paste(Point::new(400.0, 400.0), loom_ui::ClipboardText::Text(copied));
     let pasted = selected(&app);
     assert_eq!(seed(&app, pasted), 4.0, "a paste gets a seed of its own");
+    app.undo();
+    assert!(node_gone(&app, pasted), "one undo takes the paste away");
+    app.redo();
+    assert_eq!(seed(&app, pasted), 4.0, "redo brings the paste back with its seed");
 
     let text = app.current_patch().to_ron().unwrap();
     let loaded = app_with_text(&text);
