@@ -314,6 +314,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "taps",
     "tilt",
     "time",
+    "to",
     "tone",
     "top",
     "tune",
