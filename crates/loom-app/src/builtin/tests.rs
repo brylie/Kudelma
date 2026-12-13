@@ -167,7 +167,10 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Effect chain",
             "Chord sequencer",
             "Euclidean rings",
-            "Vibrato"
+            "Vibrato",
+            "Scale melody",
+            "Changing melody",
+            "Fade"
         ]
     );
 }

@@ -1,0 +1,42 @@
+// Scale melody (MT-SEQ-04), built into LoomDSP: a new random note in the
+// patch scale on each clock (docs/design/generators.md, Scale melody).
+// A Clock locked to the transport triggers Random, and Pitch Quantise
+// snaps its value to the patch scale. Low and High are pitches at 0.1 per
+// octave: 0 to 0.2 is middle C to two octaves up. Walk mode moves a little
+// from the last note instead of jumping. Reset restarts the line from the
+// seed, so a phrase clock repeats it. examples/patches/scale-melody.ron
+// holds the same definition; a test keeps the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Scale melody",
+        description: "A new random note in the patch scale on each clock, jumping or walking within a range. The seed makes it repeatable.",
+        authors: ["LoomDSP contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("reset"), position: Some((0.0, 510.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 15.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.random@1", label: Some("Notes"), params: {"low": 0.0, "high": 0.2}, position: Some((330.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.pitch.quantise@1", position: Some((660.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("pitch"), position: Some((960.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("gate"), position: Some((960.0, 150.0))),
+        PatchModule(id: 7, kind: "loom.struct.output@1", label: Some("trigger"), position: Some((960.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "trigger")),
+        PatchCable(from: (1, "out"), to: (3, "reset")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (2, "gate"), to: (6, "in")),
+        PatchCable(from: (2, "trigger"), to: (7, "in")),
+    ],
+    exposed: [
+        Exposed(name: "note", module: 2, param: "note"),
+        Exposed(name: "low", module: 3, param: "low", range: Some((-0.5, 0.5))),
+        Exposed(name: "high", module: 3, param: "high", range: Some((-0.5, 0.5))),
+        Exposed(name: "mode", module: 3, param: "mode"),
+        Exposed(name: "walk size", module: 3, param: "walk_size"),
+        Exposed(name: "seed", module: 3, param: "seed"),
+    ],
+)

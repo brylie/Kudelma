@@ -1,0 +1,44 @@
+// Changing melody (MT-SEQ-04), built into LoomDSP: a loop of notes in the
+// patch scale that slowly changes as it goes round (docs/design/
+// generators.md, Changing melody). A Clock locked to the transport steps a
+// Shift Register in Values mode, whose loop holds values from 0 to 1; Range
+// scales them to a span of pitch (0.2 is two octaves up from middle C), and
+// Pitch Quantise snaps them to the patch scale. Change is the chance that
+// the note coming round the loop is replaced: 0 repeats the loop for ever.
+// examples/patches/changing-melody.ron holds the same definition; a test
+// keeps the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Changing melody",
+        description: "A loop of notes in the patch scale that slowly changes as it goes round. Change sets how often a note is replaced.",
+        authors: ["LoomDSP contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("reset"), position: Some((0.0, 510.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 15.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.logic.shift-register@1", label: Some("Loop"), params: {"mode": 1.0, "change": 0.1}, position: Some((330.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.factor-offset@1", label: Some("Range"), params: {"factor": 0.2}, position: Some((660.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.pitch.quantise@1", position: Some((960.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("pitch"), position: Some((1260.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.struct.output@1", label: Some("gate"), position: Some((1260.0, 150.0))),
+        PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("trigger"), position: Some((1260.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "clock")),
+        PatchCable(from: (1, "out"), to: (3, "reset")),
+        PatchCable(from: (3, "out1"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (2, "gate"), to: (7, "in")),
+        PatchCable(from: (2, "trigger"), to: (8, "in")),
+    ],
+    exposed: [
+        Exposed(name: "note", module: 2, param: "note"),
+        Exposed(name: "length", module: 3, param: "length"),
+        Exposed(name: "change", module: 3, param: "change"),
+        Exposed(name: "range", module: 4, param: "factor", range: Some((0.0, 0.5))),
+        Exposed(name: "seed", module: 3, param: "seed"),
+    ],
+)
