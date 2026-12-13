@@ -22,6 +22,10 @@ pub enum FaceKind {
     /// Stems on a log time axis: when a sound comes back, and how loud
     /// (module-faces.md, The taps face).
     Taps,
+    /// The State space archetype in its chain form: learned notes on a
+    /// line, moves as arcs, and the note now (module-faces.md, The chain
+    /// form).
+    Chain,
 }
 
 impl FaceKind {
@@ -33,6 +37,7 @@ impl FaceKind {
             Self::NumberLine => "number line",
             Self::PhaseRing => "phase ring",
             Self::Taps => "taps",
+            Self::Chain => "chain",
         }
     }
 }
@@ -488,6 +493,48 @@ pub enum FaceDraw {
         /// handle twins a choice, as the Delay's Note does.
         choice_place: Option<ChoicePlace>,
     },
+    /// A chain of learned notes and the moves between them, read from the
+    /// module's read-out (module-faces.md, The chain form; telemetry.md,
+    /// Module read-outs).
+    Chain {
+        /// How many words the module's read-out has.
+        words: usize,
+        /// Turns the read-out's words into the chain the face draws. The
+        /// module owns the layout of its words; the face reads only this.
+        chain: fn(&[u32]) -> ChainState,
+    },
+}
+
+/// The most notes a chain face draws.
+pub const CHAIN_NOTES: usize = 16;
+
+/// What a chain face draws, decoded from a module's read-out: plain data,
+/// so the app needs no module's word layout (module-faces.md, The chain
+/// form).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ChainState {
+    /// How many notes it has learned, at most [`CHAIN_NOTES`].
+    pub notes: usize,
+    /// Each learned note in cents from middle C, in the order learned.
+    pub cents: [i32; CHAIN_NOTES],
+    /// `counts[from][to]`: how many times note `to` followed note `from`.
+    pub counts: [[u16; CHAIN_NOTES]; CHAIN_NOTES],
+    /// The note playing now, by its place in the order learned.
+    pub now: Option<usize>,
+    /// The note just heard while learning, until the next one.
+    pub heard: Option<usize>,
+    /// True while Learn is on.
+    pub learning: bool,
+    /// The take number, counted from 1; 0 before the first.
+    pub take: u32,
+    /// True from the start of a take until its first note.
+    pub take_started: bool,
+    /// The last note refused because the table was full, in cents, until
+    /// the table changes.
+    pub refused: Option<i32>,
+    /// How many notes the last Clear forgot, until the next note is
+    /// learned.
+    pub cleared: Option<usize>,
 }
 
 impl PartialEq for FaceDraw {
@@ -537,6 +584,7 @@ impl PartialEq for FaceDraw {
                     ..
                 },
             ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some(),
+            (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -544,7 +592,8 @@ impl PartialEq for FaceDraw {
                 | Self::Measured { .. }
                 | Self::NumberLine { .. }
                 | Self::PhaseRing { .. }
-                | Self::Taps { .. },
+                | Self::Taps { .. }
+                | Self::Chain { .. },
                 _,
             ) => false,
         }
@@ -561,7 +610,8 @@ impl FaceSpec {
             FaceDraw::ResponseCurve { .. }
             | FaceDraw::NumberLine { .. }
             | FaceDraw::PhaseRing { .. }
-            | FaceDraw::Taps { .. } => None,
+            | FaceDraw::Taps { .. }
+            | FaceDraw::Chain { .. } => None,
         }
     }
 
@@ -573,7 +623,8 @@ impl FaceSpec {
             FaceDraw::Measured { .. }
             | FaceDraw::NumberLine { .. }
             | FaceDraw::PhaseRing { .. }
-            | FaceDraw::Taps { .. } => &[],
+            | FaceDraw::Taps { .. }
+            | FaceDraw::Chain { .. } => &[],
         }
     }
 

@@ -345,7 +345,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::PhaseRing { .. }
                     | loom_core::FaceDraw::ResponseCurve { .. }
                     | loom_core::FaceDraw::Measured { .. }
-                    | loom_core::FaceDraw::Taps { .. } => "",
+                    | loom_core::FaceDraw::Taps { .. }
+                    | loom_core::FaceDraw::Chain { .. } => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if w.shows_output() && d.meter_display(w).is_none() {
@@ -990,6 +991,30 @@ fn fill_face(
 /// its fixed normal with no cable (ADR-0043); its output from its own
 /// probe; Divide's counts since its reset (module-faces.md, Where a face's
 /// live values come from). The marks and the words are live values.
+/// A chain face's picture and words from its module's read-out
+/// (module-faces.md, The chain form).
+fn fill_chain(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+) {
+    let state = crate::faces::chain::state_now(controller, id, face);
+    let voices = crate::faces::voices(controller, id);
+    let name = crate::faces::name(node.descriptor, face, &node.params);
+    let face_value = crate::faces::chain::value(name, crate::faces::chain::words(&state, voices));
+    let text = face_value.parts.iter().skip(1).cloned().collect::<Vec<_>>().join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+    }
+}
+
 fn fill_line(
     values: &mut PanelValues,
     controller: &Controller,
@@ -1134,7 +1159,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                 Some(
                     loom_core::FaceDraw::ResponseCurve { .. }
                     | loom_core::FaceDraw::Measured { .. }
-                    | loom_core::FaceDraw::Taps { .. },
+                    | loom_core::FaceDraw::Taps { .. }
+                    | loom_core::FaceDraw::Chain { .. },
                 )
                 | None => {
                     continue;
@@ -1357,6 +1383,10 @@ pub fn update_panel_values_dragging(
                     }
                     loom_core::FaceDraw::PhaseRing { form } => {
                         fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::Chain { .. } => {
+                        fill_chain(values, controller, hierarchy, (id, node, index, face));
                         continue;
                     }
                     loom_core::FaceDraw::ResponseCurve { .. }

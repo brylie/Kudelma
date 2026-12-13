@@ -6061,6 +6061,125 @@
         }
       }
     },
+    "chain": {
+      "$description": "A chain face's notes, moves, and marks (module-faces.md, The chain form).",
+      "web": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2431, 0.2784], "alpha": 1.0000, "hex": "#3a3e47" },
+        "$description": "The arcs of every move but the note now's: decoration, so it needs no contrast.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 26.1, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "arc_min": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The thinnest arc, a move with a small share of its note's moves.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arc_max": {
+        "$type": "dimension",
+        "$value": { "value": 4.5, "unit": "px" },
+        "$description": "The widest arc, a note's only move.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 3.25, "unit": "px" },
+        "$description": "A learned note's hollow dot: its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot_now": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The note now's filled dot: its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A learned note's dot's edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "heard_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The dashed ring round the note just heard: its gap outside the dot, and its dash and space.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "heard_dash": {
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "An empty slot's tick on the line, while nothing is learned: decoration.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "repeat": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A repeat's loop above its dot: its height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -6177,6 +6296,31 @@
           "$type": "dimension",
           "$value": { "value": 64, "unit": "px" },
           "$description": "A taps face with its row of readouts: width and height. Under it the face leaves the row out, and its words keep the values.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 64 }
+            }
+          }
+        }
+      },
+      "chain": {
+        "$description": "A chain face with its row of readouts: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A chain face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 120 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A chain face with its row of readouts: width and height.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "size",

@@ -111,7 +111,8 @@ impl App {
                             loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
                             loom_core::FaceDraw::Measured { .. }
                             | loom_core::FaceDraw::NumberLine { .. }
-                            | loom_core::FaceDraw::PhaseRing { .. } => false,
+                            | loom_core::FaceDraw::PhaseRing { .. }
+                            | loom_core::FaceDraw::Chain { .. } => false,
                         };
                         return face
                             .reads

@@ -157,6 +157,8 @@ pub(crate) enum Command {
         triggers: u8,
         /// One value per data slot of the module's descriptor.
         data: Box<[crate::SlotData]>,
+        /// The store its face reads, if its face names a read-out.
+        readout: Option<Arc<crate::ReadoutStore>>,
     },
     RemoveModule {
         slot: usize,
@@ -212,10 +214,15 @@ pub(crate) enum Command {
     ReleaseInput(crate::MidiInputId),
 }
 
+/// A slot's read-out store, and the version last published to it: `None`
+/// until the module first publishes (telemetry.md, Module read-outs).
+type SlotReadout = (Arc<crate::ReadoutStore>, Option<u32>);
+
 pub(crate) enum Garbage {
     Module(
         #[expect(dead_code, reason = "dropped on the control thread")] Option<Box<dyn Module>>,
         #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::SlotData]>,
+        #[expect(dead_code, reason = "dropped on the control thread")] Option<Arc<crate::ReadoutStore>>,
     ),
     Data(
         #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::data::SlotSwap]>,
@@ -303,6 +310,11 @@ pub struct Engine {
     /// Display values per slot (0 for most modules), and where they go.
     display_counts: Box<[u8]>,
     displays: Arc<DisplayTable>,
+    /// Each slot's read-out store and the version last published to it;
+    /// None for most slots (telemetry.md, Module read-outs).
+    readouts: Box<[Option<SlotReadout>]>,
+    /// Room to write one read-out before it is published, allocated once.
+    readout_words: Box<[u32]>,
     live: Arc<LiveTable>,
     schedule: Box<Schedule>,
     commands: Consumer<Command>,
@@ -392,6 +404,8 @@ impl Engine {
             data: (0..config.max_modules).map(|_| Box::default()).collect(),
             display_counts: vec![0; config.max_modules].into_boxed_slice(),
             displays,
+            readouts: (0..config.max_modules).map(|_| None).collect(),
+            readout_words: vec![0; crate::MAX_READOUT].into_boxed_slice(),
             live,
             schedule: Box::new(Schedule::empty()),
             commands,
@@ -590,6 +604,7 @@ impl Engine {
             );
             self.send_telemetry(n);
             self.publish_displays();
+            self.publish_readouts();
             self.publish_live(n);
             self.frame += n as u64;
             self.last_frames = n;
@@ -740,6 +755,29 @@ impl Engine {
     }
 
     /// Asks every module that has display values for them, after a block.
+    /// Copies each read-out whose module says it changed into its store
+    /// (telemetry.md, Module read-outs). Costs one call per module with a
+    /// read-out in a block where nothing changed.
+    fn publish_readouts(&mut self) {
+        for (slot, entry) in self.readouts.iter_mut().enumerate() {
+            let Some((store, published)) = entry else {
+                continue;
+            };
+            let Some(module) = self.slots[slot].as_ref() else {
+                continue;
+            };
+            let version = module.readout_version();
+            if *published == Some(version) {
+                continue;
+            }
+            let words = &mut self.readout_words[..store.len()];
+            words.fill(0);
+            module.readout(words);
+            store.publish(words);
+            *published = Some(version);
+        }
+    }
+
     fn publish_displays(&self) {
         for (slot, &count) in self.display_counts.iter().enumerate() {
             if count == 0 {
@@ -794,11 +832,14 @@ impl Engine {
                     displays,
                     triggers,
                     data,
+                    readout,
                 } => {
                     let old = self.slots[slot].replace(module);
                     let old_data = std::mem::replace(&mut self.data[slot], data);
-                    if old.is_some() || !old_data.is_empty() {
-                        self.discard(Garbage::Module(old, old_data));
+                    // A new module always publishes once: no version yet.
+                    let old_readout = std::mem::replace(&mut self.readouts[slot], readout.map(|r| (r, None)));
+                    if old.is_some() || !old_data.is_empty() || old_readout.is_some() {
+                        self.discard(Garbage::Module(old, old_data, old_readout.map(|(r, _)| r)));
                     }
                     self.display_counts[slot] = displays;
                     self.displays.claim(slot, id, triggers);
@@ -806,8 +847,9 @@ impl Engine {
                 Command::RemoveModule { slot } => {
                     let old = self.slots[slot].take();
                     let old_data = std::mem::take(&mut self.data[slot]);
-                    if old.is_some() || !old_data.is_empty() {
-                        self.discard(Garbage::Module(old, old_data));
+                    let old_readout = self.readouts[slot].take();
+                    if old.is_some() || !old_data.is_empty() || old_readout.is_some() {
+                        self.discard(Garbage::Module(old, old_data, old_readout.map(|(r, _)| r)));
                     }
                     self.display_counts[slot] = 0;
                     self.displays.release(slot);

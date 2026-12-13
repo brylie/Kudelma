@@ -122,6 +122,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         panic_request,
         cable_fades: CableFades::default(),
         tables: BTreeMap::new(),
+        readouts: BTreeMap::new(),
     };
     EngineParts {
         controller,
@@ -192,6 +193,10 @@ struct Fresh {
     triggers: u8,
     /// One value per data slot, handed to the engine with the module.
     data: Box<[crate::SlotData]>,
+    /// The store its face reads, for a module whose face names a read-out;
+    /// the controller keeps another handle to it (telemetry.md, Module
+    /// read-outs). None for every copy: voice 1 is the module's own slot.
+    readout: Option<Arc<crate::ReadoutStore>>,
 }
 
 /// Edits the graph and keeps the engine in sync.
@@ -240,6 +245,9 @@ pub struct Controller {
     /// made from. It keeps each place's levels while the graph holds the
     /// table alone, and lets places that hold one table share one build.
     tables: BTreeMap<(ModuleId, usize), wavetables::Playing>,
+    /// The read-out store of each module whose face names one; the engine
+    /// holds the other handle (telemetry.md, Module read-outs).
+    readouts: BTreeMap<ModuleId, Arc<crate::ReadoutStore>>,
 }
 
 /// What the last schedule sent was compiled from, and the fades that may
@@ -575,6 +583,7 @@ impl Controller {
                 displays: 0,
                 triggers: 0,
                 data,
+                readout: None,
             },
         )
     }
@@ -598,6 +607,7 @@ impl Controller {
                 displays: fresh.displays,
                 triggers: fresh.triggers,
                 data: fresh.data,
+                readout: fresh.readout,
             })
             .is_ok();
         debug_assert!(pushed, "capacity was checked before sending the module");

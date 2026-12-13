@@ -77,7 +77,12 @@ impl CanvasModel<'_> {
                             ));
                         }
                     }
-                    (crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_), _)
+                    (
+                        crate::face::FacePicture::Response
+                        | crate::face::FacePicture::Taps(_)
+                        | crate::face::FacePicture::Chain(_),
+                        _,
+                    )
                     | (crate::face::FacePicture::NumberLine(_) | crate::face::FacePicture::PhaseRing(_), None) => {}
                 }
                 if !full {
