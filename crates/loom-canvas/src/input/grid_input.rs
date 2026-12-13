@@ -12,6 +12,10 @@ use event::GridEdit;
 /// What the status line says over a gate cell (panel-widgets.md, Step
 /// grid, Status line).
 pub const GATE_HINT: &str = "Click to flip. Drag to paint a run.";
+
+/// The status line over the Keys widget in learn mode: a press there does
+/// nothing, as the keys hold transient parameters that cannot be learned.
+pub const KEYS_LEARN_HINT: &str = "The keys cannot be learned.";
 /// What the status line says over a value cell.
 pub const VALUE_HINT: &str = "Drag up or down to change. Alt-drag to draw. Double-click to reset.";
 /// What the status line says over a cell of both lanes.
@@ -187,6 +191,9 @@ impl CanvasModel<'_> {
                     (LaneForm::Chords, true) => CHORD_SCROLL_HINT,
                 })
             }
+            // In learn mode a press on the keys does nothing, and the
+            // line says why (panel-widgets.md, Keys).
+            Some(Hit::Key { .. }) if idle && self.learn.is_some() => Some(KEYS_LEARN_HINT),
             // Over the scrollbar's row or the lane names of a grid that
             // can scroll, the line says how.
             Some(Hit::Grid {

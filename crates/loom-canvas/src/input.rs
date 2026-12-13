@@ -64,8 +64,8 @@ pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdi
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
-    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, VALUE_HINT,
-    VALUE_SCROLL_HINT,
+    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, KEYS_LEARN_HINT,
+    VALUE_HINT, VALUE_SCROLL_HINT,
 };
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,

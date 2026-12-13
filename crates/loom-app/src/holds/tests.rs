@@ -349,3 +349,20 @@ fn the_keys_play_from_the_keyboard() {
     let _ = ui.redraw();
     assert_eq!(value(&ui, KEYS_MODULE, "octave"), 0.0, "one undo step lowers it");
 }
+
+/// In learn mode a press on the keys holds nothing and arms nothing, and
+/// the status line over them says they cannot be learned
+/// (panel-widgets.md, Keys).
+#[test]
+fn in_learn_mode_the_keys_say_they_cannot_be_learned() {
+    let mut ui = keyboard();
+    ui.send(Message::Learn(crate::learn::Message::Toggle));
+    let c = key_point(&mut ui, 0);
+    ui.move_to(c);
+    assert_eq!(ui.app().alerts.status(), loom_canvas::KEYS_LEARN_HINT);
+    ui.press();
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 1), 0.0, "nothing is held");
+    assert!(ui.app().session.learn.armed().is_none(), "nothing is armed");
+    ui.release();
+}
