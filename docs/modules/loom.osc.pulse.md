@@ -53,7 +53,7 @@ Patch a pitch into it and it plays, at middle C with nothing connected. Tune and
 
 For hard sync, patch a second Phase into Sync. Each time that phase wraps, the wave starts its cycle again, so the tone takes that phase's pitch, and this oscillator's own pitch, Tune, and Octave move a bright edge through it: sweep Tune for the classic sync sound. The restarts are smoothed like the wave's own edges, so they do not alias. While a Sync cable is in, the wave plays one sample late (21 microseconds at 48 kHz), which lets the smoothing cover both sides of each restart. Sync restarts only the oscillator's own phase: with a cable in Phase, Sync does nothing, so put Phase Reset in that phase's path instead.
 
-For a sub octave under another oscillator, share its phase: patch one Phase into that oscillator and into Phase Scale with Divide at 2 or 4, then Phase Scale into this Pulse's Phase, at width 0.5 for a square. The sub stays locked to the main wave. The Phase Scale page has this patch as its example.
+For a sub octave under another oscillator, share its phase: patch one Phase into that oscillator and into Phase Scale with Divide at 2 or 4, then Phase Scale into this Pulse's Phase, at width 0.5 for a square. The sub stays locked to the main wave. The Phase Scale page has this patch as its example. For a sub under audio that has no phase you can share, such as a sample or a live input, use [Subharmonic](loom.fx.subharmonic.md), which follows the input's pitch.
 
 ## Example patch
 
