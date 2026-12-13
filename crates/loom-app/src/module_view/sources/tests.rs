@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod lists;
 use lists::{QUIET, STEADY};
-use loom_modules::{clock, io, note, phys, sample, transport};
+use loom_modules::{chaos, clock, io, note, phys, sample, transport};
 
 /// The test run: 2.2 seconds at 48 kHz.
 const RUN: usize = 105_600;
@@ -188,9 +188,11 @@ fn every_input_gets_a_source_of_its_own() {
             let reader = descriptor.id == sample::READER.id;
             let hub = descriptor.id == clock::START_RESET.id;
             let bounce = descriptor.id == phys::BOUNCE.id;
+            let attractor = descriptor.id == chaos::ATTRACTOR.id;
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],
+                _ if attractor => &["phase", "reset"],
                 (_, true, ..) => &["reset", "velocity"],
                 (_, _, true, _) => &["trigger"],
                 (.., true) => &["drop"],

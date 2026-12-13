@@ -13,6 +13,7 @@ use loom_core::{LoomError, ModuleDescriptor, Registry};
 use std::sync::Arc;
 
 mod cached;
+pub mod chaos;
 pub mod clock;
 pub mod display;
 pub mod distort;
@@ -56,6 +57,7 @@ pub mod voice;
 /// sees: the browser's groups are [`loom_core::Family`].
 pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     // keep-sorted start
+    chaos::MODULES,
     clock::MODULES,
     display::MODULES,
     distort::MODULES,

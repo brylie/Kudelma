@@ -3,11 +3,11 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, and Coupled Phases.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Attractor, Bounce, Brownian, Fractal Noise, and Coupled Phases.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/chaos.rs`, `phys.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -137,9 +137,40 @@ Rules:
 7. **Bound:** phases stay in 0 to 1.
 8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
+## Attractor (MT-MOD-06)
+
+`loom.pattern.attractor`, Pattern. A point that moves on a strange attractor: Lorenz's flow (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) or Hénon's map (M. Hénon, "A Two-Dimensional Mapping with a Strange Attractor", 1976). It never repeats and never leaves the shape. One control, Chaos, moves each system from a still point, through cycles, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapters 9 and 12).
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Phase | Phase in | Its own phase at Rate | Drives the system. Lorenz moves on by 128 steps of 1/128 of its time per cycle of the phase; Hénon takes one step each time the phase wraps. A cable replaces the own phase. |
+| Reset | Gate in | The transport's reset | A rising edge puts the point back at its start, so the same path plays from bar 1. |
+| X | Out, -1 to 1 | | Lorenz's x / 20, or Hénon's x / 1.5. |
+| Y | Out, -1 to 1 | | Lorenz's y / 30, or Hénon's y / 0.5. |
+| Z | Out, -1 to 1 | | Lorenz's (z - 25) / 25. 0 for Hénon, which has two coordinates. |
+| Side | Gate out | | High while x is above 0: which lobe Lorenz is on, or which half Hénon is in. |
+| Step | Trigger out | | Fires at each local maximum of Lorenz's z, the sequence Lorenz studied, each peak setting the next (Lorenz 1963); or at each step of Hénon's map. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| System (`system`) | Lorenz, Hénon | Lorenz | A select list. |
+| Rate (`rate`) | 0.01 to 20 Hz, logarithmic | 0.5 Hz | The own phase's rate. Ignored while Phase has a cable. |
+| Chaos (`chaos`) | 0 to 1, shown as a percent | 1 | Lorenz's ρ from 14 to 28 (σ = 10, β = 8/3): below about 24.74 every path settles on one of two still points, and 28 is Lorenz's own chaotic setting. Hénon's `a` from 0.2 to 1.4 with `b = 0.3`: a still point below about 0.37, then cycles of 2, 4, and 8, then chaos, and 1.4 is Hénon's own setting. |
+
+Rules:
+
+1. **Lorenz runs in fixed steps** of 1/128 of its time with the `Stepper` (rule 10), and starts at (1, 1, 1), off the still point at the origin. A phase that moves more than half a cycle in one frame moves nothing, so a jump in a cable is not read as a run of steps.
+2. **Hénon steps on a wrap** of the phase, so a clock's phase patched in steps it once per beat. A path that escapes (only possible at settings outside Chaos's range) starts again from (0, 0), as `systems::henon` does.
+3. **A Chaos change takes effect at the next step.** *Why:* a change is a new system from the point where it is, as a turned knob on a real flow would be.
+4. **Spans are fixed** (rule 7): they cover each system's attractor at full Chaos, and a value past them is held at -1 or 1.
+5. **The scope follows System.** The panel (9 by 11) shows an XY scope of X against Z for Lorenz, its two lobes seen from the side, and of X against Y for Hénon; then the System list; then Rate, Chaos, and a Step light, with every row centred. *Why:* each system's own picture is the one a player recognises from the books.
+6. **Bound:** Lorenz's speed is bounded on its attractor, and the `Stepper` holds at the last good state if a step would leave the finite numbers. Settings that are not finite move nothing.
+7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Bounce, Fractal Noise, and Coupled Phases compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Attractor, Bounce, Fractal Noise, and Coupled Phases compare at tolerance 0.
+- [x] Attractor's Lorenz settles on its still point at ρ = 14 and visits both lobes at 28, with each Step at a maximum of z; Hénon settles at `a = 0.2`, cycles with period 2 at 0.8, and stays on its attractor at 1.4; a phase cable drives it and a held phase stops it (`systems::attractor` tests; `chaos` tests).
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
@@ -149,7 +180,7 @@ Rules:
 
 ## Out of scope
 
-- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map, Voronoi field, Escape-time fractal), which follow in their own changes with their own sections.
+- The modules of #995 and #996 not listed here (Pendulum, Iterated map, Voronoi field, Escape-time fractal), which follow in their own changes with their own sections.
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
 - The catalogue's "Proposed" parts: a cooling Brownian mode.

@@ -6,6 +6,7 @@
 use super::MODULE;
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use loom_modules::{
+    chaos,
     clock::{CLOCK, START_RESET},
     display,
     lfo::LFO,
@@ -152,6 +153,9 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
         // A short fall, so the ball rests (about 0.39 s) and End fires
         // within the run.
         &[("fall", 0.05)]
+    } else if descriptor.id == chaos::ATTRACTOR.id {
+        // A fast own phase, so the point crosses both lobes within the run.
+        &[("rate", 20.0)]
     } else {
         &[]
     }
@@ -167,9 +171,13 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// work that does nothing (buffer-reader.md, Words). Bounce's drop restarts
 /// the fall as a reset does, and a clock on it would drop the ball again
 /// before it lands, so it keeps its normal: the Transport starting drops it once.
+/// Attractor's phase keeps its normal too: its own phase at Rate moves the
+/// point steadily, where a driven phase would jump it back and forth.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
+    } else if descriptor.id == chaos::ATTRACTOR.id {
+        !matches!(input.name, "phase" | "reset")
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == sample::READER.id {

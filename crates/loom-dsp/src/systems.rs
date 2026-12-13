@@ -3,6 +3,7 @@
 //! (dsp-algorithms.md), and each module that wraps one is in the module
 //! catalogue's Physics or Phase groups (docs/design/living-systems.md).
 
+pub mod attractor;
 pub mod bounce;
 pub mod brownian;
 pub mod flow;
