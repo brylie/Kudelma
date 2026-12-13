@@ -19,26 +19,27 @@ A player can make a filter follow how hard they play, or a pedal, and make a sou
 
 A built-in abstraction: a sub-patch shipped with the app, listed in the module browser and inserted as a copy ([built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)).
 
-- **Ports:** inputs `in` (the sound) and `pedal` (0 to 1, normal 0); output `out`.
+- **Ports:** inputs `in` (the sound) and `sweep` (0 to 1, normal 0), which opens the filter on top of the playing, for a wah pedal; output `out`.
 - **Inside:**
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
 | Level | `loom.mod.envelope-follower` | attack 5 ms, release 80 ms | Patch input `in` into `in`; out to Sensitivity |
-| Sensitivity | `loom.level.factor-offset` | factor 0.25 | out to Sweep `a` |
-| Pedal span | `loom.level.factor-offset` | factor 0.4 | Patch input `pedal` into `in`; out to Sweep `b` |
-| Sweep | `loom.math.add` | | out to Wah `cutoff` |
+| Sensitivity | `loom.level.factor-offset` | factor 0.25 | out to Opening `a` |
+| Sweep span | `loom.level.factor-offset` | factor 0.4 | Patch input `sweep` into `in`; out to Opening `b` |
+| Opening | `loom.math.add` | | out to Wah `cutoff` |
 | Wah | `loom.filter.multimode` | cutoff 300 Hz, resonance 0.5 | Patch input `in` into `in`; `band_pass` to Trim |
 | Trim | `loom.level.amplifier` | gain 0.2 | out to Patch output `out` |
 
-- **Surface, in order:** `amount` (Sensitivity's factor, 0 to 0.5), `cutoff` (100 to 2000 Hz), `res` (0 to 1), `attack` (1 to 100 ms), `release` (10 ms to 1 s). The names are short so no caption is cut on the tile.
+- **Surface, in order:** `amount` (Sensitivity's factor, 0 to 0.5), `cutoff` (100 to 2000 Hz), `res` (0 to 1), `attack` (1 to 100 ms), `release` (10 ms to 1 s).
+- **Panel** (designed, 17 by 9 units): knobs Amount, Cutoff, and Resonance in the first row; Attack and Release under them, centred. The exposed name stays `res`, as on the Synth voice; the caption spells it out, and the hover text names the Wah's resonance.
 
 Rules:
 
-1. The cutoff jack reads pitch, 0.1 per octave. So the filter sits `10 × (amount × level + 0.4 × pedal)` octaves above `cutoff`. At the most amount, 0.5, a full-scale level of 1 opens it five octaves. A pedal at 1 opens it four.
+1. The cutoff jack reads pitch, 0.1 per octave. So the filter sits `10 × (amount × level + 0.4 × sweep)` octaves above `cutoff`. At the most amount, 0.5, a full-scale level of 1 opens it five octaves. A sweep of 1 opens it four.
 2. The sound is the band-pass output. *Why:* a wah's voice is a resonant band-pass whose centre moves (Zölzer, DAFX, wah-wah filter). An auto-wah moves the same band by the input's level. The SVF has one output for each response and no choice parameter, so a response choice cannot be exposed. A low-pass auto-filter is a Filter slot or SVF patched by hand.
-3. The band-pass peak rises with the resonance: about 2 times at 0.3, 5 times at 0.5, and 10 times at 0.7. Trim at 0.2 brings a tone at the band's centre back to its own level at the default resonance. *Why a fixed trim:* without it the defaults raise the band by 14 dB, and a player who drops the built-in into a chain hears a jump.
-4. `pedal` unpatched reads its normal of 0 (ADR-0043), so only the playing moves the filter. For a wah, set `amount` to 0 and cable an expression pedal (a MIDI Controller) into `pedal`.
+3. The band-pass peak rises with the resonance: about 2 times at 0.3, 5 times at 0.5, and 10 times at 0.7. Trim at 0.2 brings a tone at the band's centre back to its own level at the default resonance. *Why a fixed trim:* without it the defaults raise the band by 14 dB, and a player who drops the built-in into a chain hears a jump. **The level still moves with `res`,** as on any resonant band-pass: at the centre it is about 20 dB down at 0, 8 dB down at 0.3, level at 0.5, and 6 dB up at 0.7. Away from the centre the band passes less. *Why the trim does not follow `res`:* `res` is a parameter, not a signal, so no cable can carry it to the trim. A player who turns `res` up sets the level after the built-in.
+4. `sweep` unpatched reads its normal of 0 (ADR-0043), so only the playing moves the filter. For a wah, set `amount` to 0 and cable an expression pedal (a MIDI Controller) into `sweep`. *Why the name:* the input does not replace the playing; it adds to it, and sweeping the filter is what it does.
 
 ## Tremolo, Harmonic tremolo, and Auto-pan (MT-FX-03)
 
@@ -49,6 +50,7 @@ All three share these:
 - **Ports:** input `in`; output `out`.
 - **The LFO** (`loom.mod.lfo`) runs free at its rate, or in Synced mode follows the bar, `cycles` waves to a bar. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
 - **Surface, in order:** `rate`, `sync`, `cycles`, `shape`, then the amount: `depth` for the two tremolos and `width` for Auto-pan.
+- **Panel** (designed, 21 by 9 units, the same for all three): Sync, Cycles, and Shape in the first row, with Cycles beside the Sync choice it follows; knobs Rate and Depth (or Width) under them, centred. In Free mode Cycles is dimmed, and in Synced mode Rate is, as on every designed panel: still editable, with hover text that says why ([panels](panels.md)).
 
 ### Tremolo
 
@@ -96,7 +98,7 @@ Rules:
 ## Acceptance criteria
 
 - [x] A tone two octaves above the cutoff passes more than twice as strongly when the input is loud as when it is soft (`a_louder_input_opens_the_filter`).
-- [x] With `amount` 0, a pedal at 1 opens the filter four octaves: a 4.8 kHz tone passes at least four times as strongly as with the pedal at rest, near the band's peak (`the_pedal_opens_the_filter_four_octaves`).
+- [x] With `amount` 0, a sweep of 1 opens the filter four octaves: a 4.8 kHz tone passes at least four times as strongly as with the sweep at rest, near the band's peak (`the_pedal_opens_the_filter_four_octaves`).
 - [x] At the defaults, a tone at the 300 Hz centre comes out at its own level within 0.5 dB (`a_tone_at_the_centre_keeps_its_level`).
 - [x] Tremolo: a steady 0.5 swings between 0.25 and 0.5 at depth 0.5, and between 0 and 0.5 at depth 1 (`tremolo_swings_between_one_less_depth_and_one`).
 - [x] Harmonic tremolo: the levels of a tone two octaves below the split and one two octaves above it move in opposite directions, with a correlation below -0.8 (`harmonic_tremolo_swings_the_bands_in_turn`).
@@ -106,7 +108,6 @@ Rules:
 ## Out of scope
 
 - A choice of filter response on the surface (rule 2).
-- A designed panel: the surfaces are the derived ones until the module designer draws them.
 - One built-in that switches between Tremolo, Harmonic tremolo, and Auto-pan ([sub-patches](sub-patches.md#out-of-scope)).
 - A stereo offset between the two sides' tremolo.
 

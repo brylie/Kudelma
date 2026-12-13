@@ -46,4 +46,14 @@ Patch(
         Exposed(name: "shape", module: 4, param: "shape"),
         Exposed(name: "depth", module: 9, param: "mix", range: Some((0.0, 1.0))),
     ],
+    panel: Some(Panel(
+        size: (21, 9),
+        widgets: [
+            Widget(kind: Select, at: (1, 1), bind: "sync", caption: Some("Sync")),
+            Widget(kind: Number, at: (8, 1), bind: "cycles", caption: Some("Cycles")),
+            Widget(kind: Select, at: (14, 1), bind: "shape", caption: Some("Shape")),
+            Widget(kind: Knob, at: (5, 4), bind: "rate", caption: Some("Rate")),
+            Widget(kind: Knob, at: (13, 4), bind: "depth", caption: Some("Depth")),
+        ],
+    )),
 )

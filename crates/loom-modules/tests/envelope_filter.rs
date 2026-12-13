@@ -49,7 +49,7 @@ fn module(id: u32, kind: String, param: &str, value: f32) -> PatchModule {
 
 /// The example's Envelope filter alone, fed a sine `semitones` above
 /// middle C at linear gain `gain` and, when `pedal` is `Some`, a Constant
-/// into its pedal input, with `params` set on the tile. Returns the left
+/// into its sweep input, with `params` set on the tile. Returns the left
 /// channel of the audio output.
 fn filtered(semitones: f32, gain: f32, pedal: Option<f32>, params: &[(&str, f32)]) -> Vec<f32> {
     let mut patch = common::load_patch(&patch_path("envelope-filter.ron"));
@@ -71,7 +71,7 @@ fn filtered(semitones: f32, gain: f32, pedal: Option<f32>, params: &[(&str, f32)
     ];
     if let Some(value) = pedal {
         patch.modules.push(module(PEDAL, math::CONSTANT.kind(), "value", value));
-        patch.cables.push(cable((PEDAL, "out"), (TILE, "pedal")));
+        patch.cables.push(cable((PEDAL, "out"), (TILE, "sweep")));
     }
     play(&patch)
 }

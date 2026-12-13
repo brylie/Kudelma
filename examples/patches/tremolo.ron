@@ -38,6 +38,16 @@ Patch(
                 Exposed(name: "shape", module: 3, param: "shape"),
                 Exposed(name: "depth", module: 5, param: "mix", range: Some((0.0, 1.0))),
             ],
+            panel: Some(Panel(
+                size: (21, 9),
+                widgets: [
+                    Widget(kind: Select, at: (1, 1), bind: "sync", caption: Some("Sync")),
+                    Widget(kind: Number, at: (8, 1), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Select, at: (14, 1), bind: "shape", caption: Some("Shape")),
+                    Widget(kind: Knob, at: (5, 4), bind: "rate", caption: Some("Rate")),
+                    Widget(kind: Knob, at: (13, 4), bind: "depth", caption: Some("Depth")),
+                ],
+            )),
         ),
     },
     modules: [
@@ -46,7 +56,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}, position: Some((0.0, 300.0))),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((240.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("tremolo"), position: Some((480.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((780.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((900.0, 0.0))),
         PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((-240.0, 600.0))),
     ],
     cables: [
