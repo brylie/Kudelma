@@ -342,6 +342,11 @@ impl App {
             CanvasEvent::TabOut { .. }
             | CanvasEvent::ButtonPressed { .. }
             | CanvasEvent::ButtonReleased { .. }
+            | CanvasEvent::KeyDown { .. }
+            | CanvasEvent::KeyUp { .. }
+            | CanvasEvent::KeyLatch { .. }
+            | CanvasEvent::KeysUnlatch { .. }
+            | CanvasEvent::KeysOctave { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::SetValue { .. }
             | CanvasEvent::GridEdit { .. }

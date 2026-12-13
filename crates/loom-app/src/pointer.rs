@@ -632,6 +632,9 @@ impl App {
             Hit::Grid { module, widget: w, .. } => {
                 part(crate::targets::Part::Data(module, w)).map(|target| HoverState::Display { target })
             }
+            // The keys have no hover text, as a whole or per key
+            // (panel-widgets.md, Keys).
+            Hit::Key { .. } => None,
             Hit::Widget { module, widget: w } => {
                 let target = widget(module, w)?;
                 Some(if crate::surface::is_control(graph, hierarchy, module, w) {

@@ -2117,6 +2117,101 @@
           }
         }
       },
+      "key_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The gap of the tile's colour between two keys of the Keys widget (panel-widgets.md, Keys).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "key_black": {
+        "$description": "A black key's width and height: a 24 px target.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 24, "unit": "px" },
+          "$description": "A black key's width and height: a 24 px target.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 45, "unit": "px" },
+          "$description": "A black key's width and height: a 24 px target.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "key_radius": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The corner radius of a key.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "key_bar_room": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room under the keys for the focus bar.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "key_bar": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The focus bar under the focused key.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "key_ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The ring inset inside the focused key, and how far in it is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "key_ring_inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far inside the focused key its ring is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "key_dot": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The dot at a latched key's foot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "meter_radius": {
         "$type": "dimension",
         "$value": { "value": 2.5, "unit": "px" },

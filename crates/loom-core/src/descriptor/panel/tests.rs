@@ -1244,3 +1244,83 @@ fn the_registry_refuses_each_bad_taps_face() {
     let error = module.check_panel().unwrap_err();
     assert!(error.contains("never a level handle"), "{error}");
 }
+
+/// Twelve transient whole-number holds from 0 to 1, named `key1` on.
+const fn hold(name: &'static str) -> ParamSpec {
+    param(name, 0.0, 1.0, 0.0, "").integer().transient()
+}
+
+/// The parameters of a module with a Keys widget: an octave, then 12 holds.
+static KEY_PARAMS: [ParamSpec; 13] = [
+    param("octave", -4.0, 4.0, 0.0, "").integer(),
+    hold("key1"),
+    hold("key2"),
+    hold("key3"),
+    hold("key4"),
+    hold("key5"),
+    hold("key6"),
+    hold("key7"),
+    hold("key8"),
+    hold("key9"),
+    hold("key10"),
+    hold("key11"),
+    hold("key12"),
+];
+
+/// A Keys widget on a module with `params`, binding `first` and `octave`.
+fn keys_module(params: &'static [ParamSpec], first: &'static str, octave: &'static str) -> ModuleDescriptor {
+    let widgets: &'static [Widget] = Box::leak(Box::new([Widget::keys(0, 0, first, octave)]));
+    ModuleDescriptor {
+        params,
+        panel: Panel::new(14, 5, widgets),
+        ..NAMED
+    }
+}
+
+/// A Keys widget binds 12 holds in a run and an octave: the registry takes
+/// it, and finds their indexes. It is no control, so nothing learns,
+/// modulates, or exposes its holds (panel-widgets.md, Keys).
+#[test]
+fn a_keys_widget_binds_twelve_holds_and_an_octave() {
+    let module = keys_module(&KEY_PARAMS, "key1", "octave");
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    let widget = &module.panel.widgets[0];
+    assert_eq!(module.keys_params(widget), Some((1..13, 0)));
+    assert!(!widget.is_control());
+    assert!(!widget.binds("key1") && !widget.binds("octave"));
+    assert_eq!(widget.kind.size(0), (14, 5));
+    assert!(module.keys_params(&Widget::knob(0, 0, "octave")).is_none());
+}
+
+/// The registry refuses a Keys widget whose holds are too few, not
+/// transient, or not 0 to 1, or whose octave is missing, not a whole
+/// number, or transient.
+#[test]
+fn the_registry_refuses_a_keys_widget_that_does_not_fit() {
+    let refused = |module: ModuleDescriptor, why: &str| {
+        let problem = module.check_panel().expect_err(why);
+        assert!(problem.contains("(keys)"), "{why}: {problem}");
+    };
+    refused(keys_module(&KEY_PARAMS, "key2", "octave"), "only 11 holds from key2");
+    refused(keys_module(&KEY_PARAMS, "nothing", "octave"), "no first key");
+    refused(keys_module(&KEY_PARAMS, "key1", "nothing"), "no octave");
+    refused(keys_module(&KEY_PARAMS, "key1", "key1"), "a transient octave");
+    static SAVED: [ParamSpec; 13] = {
+        let mut params = KEY_PARAMS;
+        params[5] = param("key5", 0.0, 1.0, 0.0, "").integer();
+        params
+    };
+    refused(keys_module(&SAVED, "key1", "octave"), "a saved hold");
+    static WIDE: [ParamSpec; 13] = {
+        let mut params = KEY_PARAMS;
+        params[12] = param("key12", 0.0, 2.0, 0.0, "").integer().transient();
+        params
+    };
+    refused(keys_module(&WIDE, "key1", "octave"), "a hold up to 2");
+    static SMOOTH: [ParamSpec; 13] = {
+        let mut params = KEY_PARAMS;
+        params[0] = param("octave", -4.0, 4.0, 0.0, "");
+        params
+    };
+    refused(keys_module(&SMOOTH, "key1", "octave"), "a smooth octave");
+}

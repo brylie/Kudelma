@@ -443,7 +443,7 @@ impl CanvasModel<'_> {
             // to a slot whose part was just removed, gets no ring. A face
             // draws its own (`face_marks`). A step grid is no control but
             // takes the ring round it, as a control does.
-            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_)))
+            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Keys))
         {
             let (ring, radius) = match view.kind {
                 // A step grid's lane names and cells reach its edges, so its
@@ -480,6 +480,38 @@ impl CanvasModel<'_> {
                     width,
                     p.canvas.part_focus_ring,
                 ));
+            }
+            // The focused key: a ring inset inside it, against its fill,
+            // and a bar in the focus colour on the tile under it. At the
+            // middle zoom step only the widget's ring shows
+            // (panel-widgets.md, Keys).
+            if matches!(view.kind, WidgetViewKind::Keys) && self.steps(state).of(module) == Detail::Full {
+                let key = usize::from(self.roving_key(state, module, widget));
+                let controls = &p.canvas.controls;
+                let body = crate::keys::key_rect(rect, key, self.style);
+                let held = self
+                    .values
+                    .and_then(|v| v.get(module, widget))
+                    .and_then(|v| v.keys.as_ref())
+                    .is_some_and(|k| k.is_held(key));
+                // Light on a dark fill, dark on a light one.
+                let dark_fill = crate::keys::is_black(key) != held;
+                let colour = if dark_fill {
+                    p.surfaces.key_white
+                } else {
+                    p.surfaces.key_black
+                };
+                let inset = controls.key_ring_inset + controls.key_ring * 0.5;
+                overlay.shapes.push(marks::ring(
+                    body.expand(-inset),
+                    (controls.key_radius - inset).max(0.0),
+                    controls.key_ring,
+                    colour,
+                ));
+                let bar = crate::keys::bar_rect(rect, key, self.style);
+                overlay
+                    .shapes
+                    .push(Shape::new(bar, 0.0, p.roles.focus, p.roles.focus, 0.0));
             }
             if let Some(cell) = state.focus.grid_cell() {
                 overlay

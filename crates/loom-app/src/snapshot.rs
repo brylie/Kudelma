@@ -680,6 +680,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::XyScope => "xy_scope",
         WidgetViewKind::Shape { .. } => "shape",
         WidgetViewKind::Button => "button",
+        WidgetViewKind::Keys => "keys",
         WidgetViewKind::Face(_) => "face",
         WidgetViewKind::Grid(_) => "step_grid",
         WidgetViewKind::Curve(_) => "curve",

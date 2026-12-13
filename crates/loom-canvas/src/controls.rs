@@ -110,6 +110,32 @@ pub struct WidgetValue {
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
+    /// The Keys widget: which keys are held and latched, and its C's name.
+    /// `None` for every other widget.
+    pub keys: Option<KeysValue>,
+}
+
+/// What a Keys widget shows (panel-widgets.md, Keys).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct KeysValue {
+    /// A bit per key, C in bit 0: high while the key is held, latched or not.
+    pub held: u16,
+    /// A bit per key: high while the key is latched.
+    pub latched: u16,
+    /// The name of the C the keys start on, such as "C4".
+    pub c_name: String,
+}
+
+impl KeysValue {
+    /// True while key `key` is held.
+    pub fn is_held(&self, key: usize) -> bool {
+        self.held & (1 << key) != 0
+    }
+
+    /// True while key `key` is latched.
+    pub fn is_latched(&self, key: usize) -> bool {
+        self.latched & (1 << key) != 0
+    }
 }
 
 /// The end of a control's travel its value is past.
@@ -1216,6 +1242,10 @@ impl ControlGeometry {
                     // (`data_view.rs`).
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
+                    WidgetViewKind::Keys => {
+                        let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
+                        shapes.extend(keys_shapes(rect, keys, style));
+                    }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
                         let bands: Vec<[f32; 2]> = face
@@ -1638,6 +1668,40 @@ pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
     style.meter(zone)
 }
 
+/// The keys of a Keys widget: white keys first, then the black keys over
+/// them, each held key in the amber of its own kind, and a dot at the foot
+/// of each latched key (panel-widgets.md, Keys). The gaps are the tile's
+/// colour showing between the keys, so a key has no edge.
+fn keys_shapes(rect: Rect, keys: Option<&crate::KeysValue>, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let surfaces = &style.surfaces;
+    let order = (0..crate::keys::KEYS)
+        .filter(|&key| !crate::keys::is_black(key))
+        .chain((0..crate::keys::KEYS).filter(|&key| crate::keys::is_black(key)));
+    let mut shapes = Vec::with_capacity(crate::keys::KEYS + 2);
+    for key in order {
+        let black = crate::keys::is_black(key);
+        let held = keys.is_some_and(|k| k.is_held(key));
+        let fill = match (black, held) {
+            (false, false) => surfaces.key_white,
+            (true, false) => surfaces.key_black,
+            (false, true) => surfaces.key_held_white,
+            (true, true) => surfaces.key_held_black,
+        };
+        let body = crate::keys::key_rect(rect, key, style);
+        shapes.push(Shape::new(body, controls.key_radius, fill, fill, 0.0));
+        if keys.is_some_and(|k| k.is_latched(key)) {
+            // Against the held fill: the light of a white key on a dark
+            // amber, the dark of a black key on a bright one.
+            let dot = if black { surfaces.key_black } else { surfaces.key_white };
+            let size = controls.key_dot;
+            let centre = Point::new(body.center_x(), body.y + body.height - size * 1.5);
+            shapes.push(circle(centre, size * 0.5, dot, dot, 0.0));
+        }
+    }
+    shapes
+}
+
 /// The keyboard focus ring of a control, and its corner radius: around the
 /// control itself, never its caption, so a value shown there stays clear
 /// (panels.md, Interaction).
@@ -1694,6 +1758,9 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
             )
         }
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
+        // Round the whole keyboard; the focused key has its own ring and
+        // bar inside (panel-widgets.md, Keys).
+        WidgetViewKind::Keys => (rect.expand(plain.gap), plain.radius),
         // The options, below the caption row.
         WidgetViewKind::Radio { .. } => (
             Rect::new(

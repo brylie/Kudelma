@@ -298,6 +298,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Curve { spec } => WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec))),
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
+                WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -310,6 +311,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 param.map_or((w.bind(), HoverText::default()), |p| {
                     (p.label, HoverText::new(p.label, p.description, p.name))
                 })
+            } else if matches!(w.kind, WidgetKind::Keys { .. }) {
+                // No caption and no hover text: the name on the C key says
+                // where the keys are (panel-widgets.md, Keys).
+                ("", HoverText::default())
             } else if let WidgetKind::Shape { label, .. } = w.kind {
                 let output = d.outputs.iter().find(|p| p.name == w.bind());
                 output.map_or((label, HoverText::default()), |p| {

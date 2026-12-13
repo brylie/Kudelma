@@ -2317,6 +2317,7 @@ fn losing_the_window_releases_a_hold() {
                 key: Key::Space,
                 module: 1,
                 widget: 0,
+                piano: None,
             }),
             None,
         ],

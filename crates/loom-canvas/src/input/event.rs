@@ -261,6 +261,54 @@ pub enum CanvasEvent {
         /// Index in the module's panel widgets.
         widget: usize,
     },
+    /// A key of a Keys widget went down, by the pointer or by Space
+    /// (panel-widgets.md, Keys). `key` counts from C. The app holds its
+    /// parameter until [`CanvasEvent::KeyUp`].
+    KeyDown {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// A key of a Keys widget came up. As for [`CanvasEvent::ButtonReleased`],
+    /// pointer up, key up, and the window losing focus send it.
+    KeyUp {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// Shift-click or Enter on a key of a Keys widget: latch it, or release
+    /// it if it is latched.
+    KeyLatch {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// Backspace or Delete on a Keys widget: release every latched key.
+    KeysUnlatch {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+    },
+    /// Up or Down on a Keys widget: raise or lower its octave by one. One
+    /// undo step.
+    KeysOctave {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// Up. Down is false.
+        up: bool,
+    },
     /// An arrow key on a focused button. `high` is up or right.
     ButtonArrow {
         /// Module ID.

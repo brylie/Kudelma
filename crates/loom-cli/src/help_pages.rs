@@ -407,6 +407,12 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             param(hold),
             param(mode)
         ),
+        // The keys: one octave, the octave it plays, and the holds that are
+        // never saved (panel-widgets.md, Keys).
+        WidgetKind::Keys { octave } => format!(
+            "Keys: one octave, C to B, at {}; each key holds one of 12 parameters that are never saved",
+            param(octave)
+        ),
         WidgetKind::Light => {
             let light = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
                 || format!("`{}`", w.bind()),

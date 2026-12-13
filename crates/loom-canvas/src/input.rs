@@ -48,6 +48,7 @@ mod grid_keys;
 mod grid_scroll;
 mod handle;
 mod hover_text;
+mod keys_input;
 mod map;
 mod overlay;
 mod paint;
@@ -503,7 +504,9 @@ impl PointerDrag {
             | Interaction::Pad { module, widget, .. }
             | Interaction::Handle { module, widget, .. }
             | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
-            Interaction::Holding { module, widget } => Self::Button(*module, *widget),
+            Interaction::Holding { module, widget } | Interaction::Playing { module, widget, .. } => {
+                Self::Button(*module, *widget)
+            }
             Interaction::Wiring { from, pulled } => Self::Wire {
                 from: *from,
                 pulled: *pulled,
@@ -694,6 +697,14 @@ impl<'a> CanvasModel<'a> {
             && let Some((widget, handle)) = self.handle_at(module, world)
         {
             return Hit::Handle { module, widget, handle };
+        }
+        // The keys take the pointer where a tile draws its controls, as a
+        // step grid does.
+        if let Hit::Module(module) = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, key)) = self.key_at(module, world)
+        {
+            return Hit::Key { module, widget, key };
         }
         // A step grid is drawn, and so takes the pointer, where a tile draws
         // its controls.
@@ -1471,6 +1482,10 @@ enum Interaction {
     /// is, so a release always follows the press. The tile does not move.
     /// The app decides whether that release changes a parameter.
     Holding { module: u32, widget: usize },
+    /// The pointer holds one key of a Keys widget. Dragging onto another
+    /// key moves the hold there; pointer up lets go (panel-widgets.md,
+    /// Keys).
+    Playing { module: u32, widget: usize, key: u8 },
     Wiring {
         from: PortRef,
         /// True when the drag began by pulling a cable off an input. Then a
@@ -1556,7 +1571,7 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
-            Self::Holding { .. } => Cursor::Pointer,
+            Self::Holding { .. } | Self::Playing { .. } => Cursor::Pointer,
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
             Self::Grid { drag, moved, .. } => match drag {
@@ -1684,6 +1699,9 @@ pub struct CanvasInput {
     /// other key is still down on it. Replacing a key's hold releases the
     /// button that key was holding, when nothing else is holding it.
     key_holds: [Option<KeyHold>; 2],
+    /// The key of each Keys widget last pressed or moved to, so Tab lands
+    /// on it again (panel-widgets.md, Keys). Keyed by module and widget.
+    keys_last: std::collections::BTreeMap<(u32, usize), u8>,
     /// Modules with lights on screen, as last reported.
     reported_lights: Option<Vec<u32>>,
     /// Modules with controls on screen, as last reported.
@@ -2149,12 +2167,14 @@ impl CanvasInput {
     }
 }
 
-/// One key holding one button down.
+/// One key holding one button, or one key of a Keys widget, down.
 #[derive(Clone, Copy)]
 struct KeyHold {
     key: Key,
     module: u32,
     widget: usize,
+    /// The key of a Keys widget it plays, from C, or `None` for a button.
+    piano: Option<u8>,
 }
 
 /// True when a press at `screen` is the second click of a double-click

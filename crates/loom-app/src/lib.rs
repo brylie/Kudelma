@@ -989,6 +989,7 @@ impl Message {
             Self::Canvas(event) | Self::Pane(event) => matches!(
                 event,
                 CanvasEvent::ButtonReleased { .. }
+                    | CanvasEvent::KeyUp { .. }
                     | CanvasEvent::GestureEnd
                     | CanvasEvent::GridRelease { .. }
                     | CanvasEvent::GridCancel { .. }
@@ -1569,6 +1570,7 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
+        self.fill_keys();
         self.session.data_widgets.refresh(
             &self.session.controller,
             &self.session.hierarchy,
