@@ -9,9 +9,8 @@
 use crate::audio_folder::{Encoded, encode_at_most};
 use loom_codecs::flac;
 use loom_core::{
-    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, MAX_TABLE_FRAMES,
-    MAX_WAVETABLE_SAMPLES, ModuleId, Scale, SlotData, WAVETABLE_FRAME, wavetable_default_length,
-    wavetable_length_problem,
+    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
+    WAVETABLE_FRAME, wavetable_default_length, wavetable_length_problem,
 };
 use loom_patch::data::name;
 use std::collections::{BTreeSet, HashMap};
@@ -203,6 +202,21 @@ pub enum Kept {
     /// Frames of the slot's frame length kept, and in the file when that is
     /// known.
     Frames(u64, Option<u64>),
+}
+
+impl Kept {
+    /// A cut of a wavetable, counted in samples, as frames of `length`: the
+    /// whole frames kept, and those the file holds, its last one counted when it
+    /// is not whole (`docs/design/wavetables.md`, Words).
+    fn in_frames_of(self, length: u32) -> Self {
+        match self {
+            Self::Frames(kept, of) => {
+                let length = u64::from(length.max(1));
+                Self::Frames(kept / length, of.map(|of| of.div_ceil(length)))
+            }
+            seconds @ Self::Seconds(..) => seconds,
+        }
+    }
 }
 
 /// What was changed on the way in.
@@ -465,6 +479,10 @@ fn read_audio(
     };
     let (frames, kept) = frames_to_read(&facts, in_file, &load.limits)?;
     let table_length = table_length(frames, &load.limits, stated)?;
+    let kept = match (kept, table_length) {
+        (Some(kept), Some(length)) => Some(kept.in_frames_of(length)),
+        (kept, _) => kept,
+    };
     let channels = facts.channels.min(load.limits.channels);
     check_room(frames, channels, table_length, &facts, load)?;
 
@@ -533,13 +551,14 @@ fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(u
     // What a FLAC file states is only checked when all of it is read.
     let is_known = !facts.is_claim || !is_cut;
     // A wavetable keeps its audio whole, as only the build of its levels cuts
-    // it to frames, up to 256 frames of 4,096. A cut past that is said in those
-    // frames, as a table is counted in frames (`docs/design/wavetables.md`,
-    // Frame length and Words).
+    // it to frames: up to 1,048,576 samples, whatever its frame length. The cut
+    // is said in frames of 1 sample here, and in the table's own frames once
+    // its length is known ([`Kept::in_frames_of`]).
     if limits.wavetable {
-        let widest = (MAX_WAVETABLE_SAMPLES / MAX_TABLE_FRAMES) as u64;
-        let of = is_known.then(|| in_file.div_ceil(widest));
-        return Ok((frames, is_cut.then(|| Kept::Frames(frames as u64 / widest, of))));
+        return Ok((
+            frames,
+            is_cut.then(|| Kept::Frames(frames as u64, is_known.then_some(in_file))),
+        ));
     }
     let Some(length) = limits.frame_length else {
         let seconds = |frames: u64| frames as f64 / f64::from(facts.sample_rate);
