@@ -4,7 +4,7 @@ How a row of on and off steps can grow the next row from a tiny rule, why one nu
 
 - **Kind:** explainer.
 - **Used by:** [Generators specification](../design/generators.md#automaton-mt-seq-09).
-- **Code:** none yet. The module will be `loom.seq.automaton`.
+- **Code:** the module `loom.seq.automaton` in `crates/loom-modules/src/gate/automaton.rs`, and the algorithm `loom_dsp::automaton` in `crates/loom-dsp/src/automaton.rs`.
 
 ## The idea
 
