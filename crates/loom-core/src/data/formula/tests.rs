@@ -23,12 +23,10 @@ fn names_are_the_inputs_and_pi() {
     assert_eq!(of("pi"), std::f32::consts::PI);
 }
 
-/// The default formula plays the first input, and so do its program and
-/// the default program.
+/// `a` plays the first input, and the program of an error plays 0.
 #[test]
-fn the_default_is_a() {
-    assert_eq!(compile(DEFAULT).unwrap(), Program::DEFAULT);
-    assert_eq!(Program::DEFAULT.run([0.5, 1.0, 1.0, 1.0]), 0.5);
+fn a_plays_the_first_input() {
+    assert_eq!(compile("a").unwrap().run([0.5, 1.0, 1.0, 1.0]), 0.5);
     assert_eq!(Program::ZERO.run([0.5, 1.0, 1.0, 1.0]), 0.0);
 }
 

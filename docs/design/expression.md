@@ -23,7 +23,7 @@ A module that works out a short formula the player types, on up to four inputs.
 |---|---|
 | Inputs | `a`, `b`, `c`, `d` (modulation, default 0, each side of a stereo cable on its own), as the arithmetic modules |
 | Output | `out` (modulation) |
-| Data | `formula`: a Text slot of at most 256 characters that holds a formula. Its default is `a` |
+| Data | `formula`: a Text slot of at most 256 characters that holds a formula. Its descriptor declares the default, `a` (`DataDefault::Text`), so a new Expression shows `a` in its field. No default is made in code (ADR-0043's rule for inputs, applied to data) |
 | Display | `out`: the output's value, for the readout |
 | Panel | A readout of the formula and the output, "a * b + 0.1 = 0.30", or of the formula's error. The inspector edits the formula in a text field |
 
@@ -51,15 +51,15 @@ name    := a letter, then letters, digits, or "_"
 3. **`%` is floored:** its result takes the sign of the divisor, so `a % 1` wraps a phase below 0 up to just under 1.
 4. **True and false.** A comparison, `and`, `or`, and `not` give 1 or 0. A value counts as true above 0.2, the threshold of a gate input, with no hysteresis. `c ? x : y` gives `x` where `c` is true. *Why 0.2:* a gate from any module reads the same in a formula as on a gate input.
 5. **Precedence** is the usual one: `-a^2` is `−(a²)`, `2^3^2` is `2⁹`, and `a < b < c` is an error. *Why the error:* one comparison per level never means something the player did not expect.
-6. **Safe arithmetic** (ADR-0037, and as on Divide). Each step works in double precision and the output is rounded to single precision. A division or `%` by a number within 1e-9 of 0 gives 0. A step whose operands are finite and whose result is not holds an infinity at the largest finite single-precision value of its sign, and gives 0 for NaN (such as `sqrt(-1)`). A non-finite input passes by IEEE rules, as on the arithmetic modules.
+6. **Safe arithmetic** (ADR-0037, and as on Divide). Each step works in double precision and the output is rounded to single precision. A division or `%` by a number within 1e-9 of 0 gives 0. A step whose operands are finite and whose result is not holds an infinity at the largest finite single-precision value of its sign, and gives 0 for NaN (such as `sqrt(-1)`). A non-finite input passes by IEEE rules, as on the arithmetic modules. The functions that are not plain arithmetic (`sin`, `exp`, `log`, `pow`, and the rest) come from Rust's standard maths, as on the Function module, so they follow its rule for determinism: on one machine the output is the same bit for bit at every block size, and between platforms the last bits may differ, which the reference render allows ([module test harness](module-test-harness.md), rule 6).
 7. **Spaces and tabs** between pieces are ignored. Any other character outside the grammar is an error, and an invisible or control character is named by its code, such as U+202E, never shown.
 
 ## Checking and limits
 
 8. **When:** each time the formula changes, on the control thread: when a patch opens, when the player commits an edit, and on paste, undo, and a library item. Never on the audio thread.
 9. **Limits:** at most 256 characters, 64 steps once compiled, 16 values held at once, and 8 brackets, calls, or choices inside one another. A chain of signs and powers is limited to 64. *Why:* the audio thread runs a fixed-size program with a fixed-size stack, so the cost of the worst formula is known in advance, and the reader on the control thread never goes deeper than these limits, whatever the text.
-10. **What the audio thread gets:** a program of at most 64 steps in a fixed array, sent and swapped like any data ([module data](module-data.md#reaching-the-audio-thread)). The control thread compiles it when it gives the slot to the engine. Running it uses a stack of 16 values: no allocation, no recursion, no lock. Both sides of `? :` are worked out and one is picked, so the time a frame takes never depends on the signal.
-11. **A slot at its default plays `a`. A formula with an error plays 0.** These are different programs.
+10. **What the audio thread gets:** a program of at most 64 steps in a fixed array, sent and swapped like any data ([module data](module-data.md#reaching-the-audio-thread)). The control thread compiles it when it gives the slot to the engine (`SlotData::for_engine`, through `SlotData::formula_program`). *A departure:* every other kind of data reaches the engine as the graph holds it, or as a table built from it. A formula is the first that is translated on the way. Running it uses a stack of 16 values: no allocation, no recursion, no lock. Both sides of `? :` are worked out and one is picked, so the time a frame takes never depends on the signal.
+11. **A slot at its default plays its declared default, `a`. A formula with an error plays 0.** These are different programs. As for every slot, the graph holds a slot at its default as empty, and no patch writes it ([module data](module-data.md#rules)), so a file that leaves the formula out opens with `a`. A module that reads a formula slot that holds no program plays 0, so no default is made in the engine either.
 
 ## How an error shows
 

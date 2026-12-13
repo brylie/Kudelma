@@ -1784,7 +1784,13 @@ impl App {
                 }
                 let saved = node.data(index).and_then(loom_core::SlotData::text);
                 let draft = self.session.gestures.formula_draft(id, index);
-                let text = draft.or(saved).unwrap_or(limits.default).to_string();
+                // At its default the slot holds nothing, and shows the text
+                // its descriptor declares.
+                let declared = match spec.default {
+                    loom_core::DataDefault::Text(text) => text,
+                    _ => "",
+                };
+                let text = draft.or(saved).unwrap_or(declared).to_string();
                 let error = loom_core::formula::compile(&text).err().map(|error| error.to_string());
                 Some(FormulaRow {
                     index,

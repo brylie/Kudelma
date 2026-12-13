@@ -233,7 +233,7 @@ Text the player types, such as the [Expression](expression.md)'s formula.
 ```
 
 - **A slot says how many characters it holds,** at most 256, counted in characters and not bytes. Text past it is cut as it is read, and the message counts what was left out: `Expression "Formula": 12 characters were left out`.
-- **Written on one line, quoted as RON quotes a string,** and only while the slot holds text. An empty slot is the default, which no patch writes, and plays the slot's own default text.
+- **Written on one line, quoted as RON quotes a string,** and only while the slot holds text. An empty slot is the default, which no patch writes, and holds the text its descriptor declares (`DataDefault::Text`). The registry refuses a text default on another kind of slot, and a formula slot's default that does not read.
 - **A formula slot reaches the engine compiled** ([Expression](expression.md), rules 8 to 11): the control thread reads the text and sends a fixed-size program. The engine never reads the text itself. A formula with an error is kept as written and saved back unchanged, and the module outputs 0 until it is fixed.
 
 ## Buffer data

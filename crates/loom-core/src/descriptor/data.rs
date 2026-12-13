@@ -74,8 +74,6 @@ pub struct TextSpec {
     /// Whether the text is a formula, which the engine gets compiled
     /// (`docs/design/expression.md`).
     pub formula: bool,
-    /// The text of a new module, and of a slot at its default.
-    pub default: &'static str,
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
@@ -144,6 +142,9 @@ pub enum DataDefault {
     Gates(&'static [&'static [usize]]),
     /// A built-in table, in a slot with the `wavetable` option.
     Builtin(Builtin),
+    /// This text, in a text slot. A formula slot's default must compile
+    /// (expression.md, rule 11).
+    Text(&'static str),
 }
 
 impl DataSlotSpec {

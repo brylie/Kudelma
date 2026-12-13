@@ -9,6 +9,9 @@ use loom_core::{
     TextSpec, Widget, data_index,
 };
 
+/// The formula of a new Expression: it passes input A.
+const DEFAULT_FORMULA: &str = "a";
+
 /// An input of the formula, named as the formula names it.
 const fn input(name: &'static str, label: &'static str) -> PortSpec {
     PortSpec {
@@ -65,19 +68,18 @@ pub static EXPRESSION: ModuleDescriptor = ModuleDescriptor {
         kind: DataKind::Text(TextSpec {
             max_chars: formula::MAX_CHARS,
             formula: true,
-            default: formula::DEFAULT,
         }),
         saved: true,
-        default: DataDefault::Empty,
+        default: DataDefault::Text(DEFAULT_FORMULA),
     }],
     roles: &[],
 };
 
-/// The formula text a panel reads: the slot's, or the default at its
-/// default.
+/// The formula text a panel reads: the slot's, or the declared default
+/// while the slot is at its default.
 fn formula_text<'a>(read: &PanelRead<'a>) -> &'a str {
     let slot = read.data.get(Expression::FORMULA);
-    slot.and_then(loom_core::SlotData::text).unwrap_or(formula::DEFAULT)
+    slot.and_then(loom_core::SlotData::text).unwrap_or(DEFAULT_FORMULA)
 }
 
 /// The formula's error, if it has one. Runs on the UI thread.

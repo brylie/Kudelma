@@ -155,7 +155,11 @@ impl SlotData {
         let text = match self {
             _ if !limits.formula => return None,
             Self::Text(text) => text,
-            Self::Empty => limits.default,
+            // At its default: the text the descriptor declares.
+            Self::Empty => match spec.default {
+                DataDefault::Text(text) => text,
+                _ => "",
+            },
             _ => return None,
         };
         Some(Self::Program(Arc::new(
@@ -228,11 +232,12 @@ impl SlotData {
             (DataDefault::Curve(points), _) => Self::Curve(Arc::new(Curve::new(points.to_vec(), []).0)),
             (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
             (DataDefault::Builtin(table), _) => Self::Builtin(table),
+            (DataDefault::Text(text), _) => Self::Text(Arc::from(text)),
             (DataDefault::Empty, DataKind::Buffer(limits)) if limits.wavetable => Self::Builtin(Builtin::Basic),
             (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
             (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
             (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
-            (DataDefault::Empty, DataKind::Text(limits)) => Self::Text(Arc::from(limits.default)),
+            (DataDefault::Empty, DataKind::Text(_)) => Self::Text(Arc::from("")),
             (DataDefault::Empty, DataKind::Buffer(_) | DataKind::Tuning) => Self::Empty,
         }
     }
@@ -243,7 +248,16 @@ impl SlotData {
             DataDefault::Builtin(_) if !spec.buffer().is_some_and(|limits| limits.wavetable) => {
                 return Some("a built-in table is the default only of a wavetable slot");
             }
-            DataDefault::Empty | DataDefault::Builtin(_) => true,
+            DataDefault::Text(_) if !matches!(spec.kind, DataKind::Text(_)) => {
+                return Some("a text default is the default only of a text slot");
+            }
+            DataDefault::Text(text) if matches!(spec.kind, DataKind::Text(limits) if limits.formula) => {
+                if formula::compile(text).is_err() {
+                    return Some("a formula slot's default must be a formula that reads");
+                }
+                true
+            }
+            DataDefault::Empty | DataDefault::Builtin(_) | DataDefault::Text(_) => true,
             DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
             DataDefault::Gates(lanes) => {
                 let fits = |on: &&[usize]| on.iter().all(|&step| step < Pattern::MAX_STEPS);

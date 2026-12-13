@@ -18,8 +18,6 @@ pub const MAX_STACK: usize = 16;
 pub const MAX_NESTING: usize = 8;
 /// The inputs a formula reads, in order.
 pub const INPUTS: [&str; 4] = ["a", "b", "c", "d"];
-/// The formula of a new module, and of a slot at its default.
-pub const DEFAULT: &str = "a";
 
 /// The largest magnitude a finite step gives (ADR-0037): a module's output
 /// is an `f32`, so a step that would overflow it holds here.
@@ -125,8 +123,6 @@ pub struct Program {
 impl Program {
     /// The program that always gives 0: what a formula with an error plays.
     pub const ZERO: Self = Self::of(Op::Number(0.0));
-    /// The default formula's program, `a`.
-    pub const DEFAULT: Self = Self::of(Op::Input(0));
 
     /// A program of one step.
     const fn of(op: Op) -> Self {

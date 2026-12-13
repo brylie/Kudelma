@@ -252,10 +252,9 @@ fn formula_slot(max_chars: usize) -> DataSlotSpec {
         kind: DataKind::Text(crate::descriptor::TextSpec {
             max_chars,
             formula: true,
-            default: formula::DEFAULT,
         }),
         saved: true,
-        default: DataDefault::Empty,
+        default: DataDefault::Text("a"),
     }
 }
 
@@ -295,4 +294,23 @@ fn a_formula_reaches_the_engine_compiled() {
         panic!("{default:?}")
     };
     assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.25, "the default text, a");
+}
+
+/// A text default is the descriptor's, never made in code: the registry
+/// refuses one on a slot that is not text, and a formula slot's default
+/// that does not read (expression.md, rule 11).
+#[test]
+fn a_text_default_must_suit_its_slot() {
+    let good = formula_slot(formula::MAX_CHARS);
+    assert_eq!(SlotData::default_problem(&good), None);
+    let broken = DataSlotSpec {
+        default: DataDefault::Text("a * q"),
+        ..good
+    };
+    assert!(SlotData::default_problem(&broken).is_some());
+    let audio = DataSlotSpec {
+        default: DataDefault::Text("a"),
+        ..slot(None)
+    };
+    assert!(SlotData::default_problem(&audio).is_some());
 }
