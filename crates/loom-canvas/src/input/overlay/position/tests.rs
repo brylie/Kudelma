@@ -11,6 +11,7 @@ fn data() -> CurveData {
         bends: vec![0.0; 4],
         line: vec![[0.0, 0.0], [0.5, 1.0], [0.5, 0.2], [1.0, 0.2]],
         words: String::new(),
+        flags: Vec::new(),
     }
 }
 

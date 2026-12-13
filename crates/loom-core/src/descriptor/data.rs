@@ -82,12 +82,47 @@ pub struct CurveMarker {
     pub id: &'static str,
     /// What the player reads, such as "Loop start".
     pub label: &'static str,
+    /// The flag it is drawn as, which says what it bounds.
+    pub flag: MarkerFlag,
+}
+
+/// The shape of a marker's flag on a curve (panel-widgets.md, Curve,
+/// Markers). *Why a shape:* two markers on one point share one stem, and
+/// a pennant's direction says which side of a span it bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkerFlag {
+    /// A square flag: a point the module reads, such as a hold.
+    Point,
+    /// A pennant pointing right, into the span it starts: a loop start.
+    Starts,
+    /// A pennant pointing left, back into the span it ends: a loop end.
+    Ends,
 }
 
 impl CurveMarker {
-    /// A marker with this ID and label.
+    /// A marker with this ID and label, drawn as a square flag.
     pub const fn new(id: &'static str, label: &'static str) -> Self {
-        Self { id, label }
+        Self {
+            id,
+            label,
+            flag: MarkerFlag::Point,
+        }
+    }
+
+    /// This marker, drawn as a pennant pointing into the span it starts.
+    pub const fn starts(self) -> Self {
+        Self {
+            flag: MarkerFlag::Starts,
+            ..self
+        }
+    }
+
+    /// This marker, drawn as a pennant pointing back into the span it ends.
+    pub const fn ends(self) -> Self {
+        Self {
+            flag: MarkerFlag::Ends,
+            ..self
+        }
     }
 }
 

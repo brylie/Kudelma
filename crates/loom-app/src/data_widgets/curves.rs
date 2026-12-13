@@ -5,8 +5,8 @@
 // edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
 #![allow(clippy::disallowed_methods)]
 
-use loom_canvas::{CurveData, CurveView};
-use loom_core::{Curve, CurveWidget, Node, SlotData, Widget, WidgetKind};
+use loom_canvas::{CurveData, CurveFlag, CurveView, FlagShape};
+use loom_core::{Curve, CurveSpec, CurveWidget, DataKind, MarkerFlag, Node, SlotData, Widget, WidgetKind};
 use std::sync::Arc;
 
 /// How far, as a part of the unit square, the middle of a drawn piece of
@@ -65,10 +65,47 @@ pub(super) fn shown(node: &Node, widget: &Widget, source: &CurveSource) -> Curve
         WidgetKind::Curve { spec } => (spec.x_word, spec.y_word),
         _ => ("x", "y"),
     };
-    match source.curve.as_deref() {
-        Some(curve) => curve_data(curve, x_word, y_word),
-        None => curve_data(&default_curve(node, widget), x_word, y_word),
+    let default;
+    let curve = match source.curve.as_deref() {
+        Some(curve) => curve,
+        None => {
+            default = default_curve(node, widget);
+            &default
+        }
+    };
+    let spec = widget
+        .data_slot()
+        .and_then(|name| node.descriptor.data_index(name))
+        .and_then(|index| match &node.descriptor.data[index].kind {
+            DataKind::Curve(spec) => Some(spec),
+            _ => None,
+        });
+    CurveData {
+        flags: spec.map_or_else(Vec::new, |spec| flags_of(curve, spec)),
+        ..curve_data(curve, x_word, y_word)
     }
+}
+
+/// The flags of `curve`'s markers, in the order the slot `spec` declares
+/// them, each with its label and its shape (panel-widgets.md, Curve,
+/// Markers). A marker the curve does not hold has no flag.
+pub(crate) fn flags_of(curve: &Curve, spec: &CurveSpec) -> Vec<CurveFlag> {
+    spec.markers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, marker)| {
+            Some(CurveFlag {
+                marker: index,
+                label: marker.label.to_lowercase(),
+                point: curve.marker(marker.id)?,
+                shape: match marker.flag {
+                    MarkerFlag::Point => FlagShape::Point,
+                    MarkerFlag::Starts => FlagShape::Starts,
+                    MarkerFlag::Ends => FlagShape::Ends,
+                },
+            })
+        })
+        .collect()
 }
 
 /// What `curve` draws and says, read in its axis words `x_word` and
@@ -98,6 +135,7 @@ pub(crate) fn curve_data(curve: &Curve, x_word: &str, y_word: &str) -> CurveData
         words: curve_words(x_word, y_word, &points),
         points,
         line,
+        flags: Vec::new(),
     }
 }
 

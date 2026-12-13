@@ -69,6 +69,7 @@ pub(in crate::input) fn views() -> DataViews {
             bends: vec![0.5, 0.0, 0.0],
             line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
             words: String::new(),
+            flags: Vec::new(),
         },
     );
     views
@@ -475,4 +476,85 @@ fn a_point_dragged_past_its_limits_comes_back_at_once() {
         panic!("a move");
     };
     assert!((to[0] - 0.1).abs() < 1e-4 && (to[1] - 0.9).abs() < 1e-4, "{to:?}");
+}
+
+/// `views()` with a hold flag on the middle point, marker 0.
+fn flagged_views() -> DataViews {
+    let mut views = views();
+    let mut data = views.curve(TILE, CURVE).unwrap().clone();
+    data.flags = vec![crate::CurveFlag {
+        marker: 0,
+        label: "Hold".into(),
+        point: 1,
+        shape: crate::FlagShape::Point,
+    }];
+    views.set_curve(TILE, CURVE, data);
+    views
+}
+
+/// A press on a marker's flag finds the flag, not the point under it, and
+/// leaves the keys' part alone; a drag across moves the marker to the
+/// point nearest the pointer, once for each point it passes, and a drag
+/// that stays nearest its point edits nothing.
+#[test]
+fn a_flag_drag_moves_its_marker_to_the_nearest_point() {
+    let (scene, views, selected) = (scene(), flagged_views(), [TILE].into_iter().collect());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let (_, layout, data) = canvas.curve_parts(TILE, CURVE).unwrap();
+    let flag = crate::flag_places(data, &layout, &DARK)[0].flag.center();
+    assert_eq!(canvas.curve_at(TILE, flag), Some((CURVE, CurvePart::Flag(0))));
+    let mut state = state();
+    let now = Instant::now();
+    press(&canvas, &mut state, flag, now);
+    assert_eq!(state.focus.curve_part().map(|focus| focus.part), None);
+    let width = layout.area().width;
+    // A little way right: still nearest the middle point.
+    let near = drag(&canvas, &mut state, flag + Vector::new(width * 0.1, 0.0), now);
+    assert!(curve_events(near).is_empty());
+    // Past three quarters: nearest the last point.
+    let moved = curve_events(drag(&canvas, &mut state, flag + Vector::new(width * 0.4, 0.0), now));
+    assert_eq!(
+        moved,
+        vec![PRESSED, edit(CurveEdit::Mark { marker: 0, point: 2 }, true)]
+    );
+    let back = curve_events(drag(&canvas, &mut state, flag - Vector::new(width * 0.4, 0.0), now));
+    assert_eq!(back, vec![edit(CurveEdit::Mark { marker: 0, point: 0 }, true)]);
+    let end = curve_events(release(&canvas, &mut state, flag, now));
+    assert_eq!(end, vec![RELEASED]);
+}
+
+/// A right-click on a curve's point opens the tile's menu for that point,
+/// and one on a segment for the curve alone (panel-widgets.md, Curve,
+/// Context menu).
+#[test]
+fn a_right_click_on_a_point_opens_its_menu() {
+    let (scene, views, selected) = (scene(), views(), [TILE].into_iter().collect());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let mut menu_point = |at: Point| {
+        pointer(&canvas, &mut state, PointerEvent::Moved, at, now);
+        let mut events = pointer(
+            &canvas,
+            &mut state,
+            PointerEvent::Pressed(PointerButton::Right),
+            at,
+            now,
+        );
+        events.extend(pointer(
+            &canvas,
+            &mut state,
+            PointerEvent::Released(PointerButton::Right),
+            at,
+            now,
+        ));
+        events.into_iter().find_map(|event| match event {
+            CanvasEvent::TileMenu { widget, point, .. } => Some((widget, point)),
+            _ => None,
+        })
+    };
+    let middle = place(&canvas, [0.5, 1.0]);
+    assert_eq!(menu_point(middle), Some((Some(CURVE), Some(1))));
+    let on_fall = place(&canvas, [0.75, 0.5]);
+    assert_eq!(menu_point(on_fall), Some((Some(CURVE), None)));
 }

@@ -1040,12 +1040,16 @@ impl crate::App {
             // On a step grid's cell, the menu has the cell's items first, as
             // a right-click on it gives (panel-widgets.md, Step grid, Context
             // menu). A chord cell offers no menu.
-            let (module, widget, cell) = match tree::tile_of(id) {
-                Some(module) => (module, None, None),
+            // On a curve point's slider, it has the point's items first.
+            let (module, widget, cell, point) = match tree::tile_of(id) {
+                Some(module) => (module, None, None, None),
                 None => match ids.find_piece(id) {
-                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None),
+                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None, None),
                     Some((module, widget, tree::Piece::Cell { lane, step })) => {
-                        (module, Some(widget), Some((lane, step)))
+                        (module, Some(widget), Some((lane, step)), None)
+                    }
+                    Some((module, widget, tree::Piece::CurvePoint { point, .. })) => {
+                        (module, Some(widget), None, Some(point))
                     }
                     _ => return Vec::new(),
                 },
@@ -1062,6 +1066,7 @@ impl crate::App {
                 at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
                 area: view.bounds,
                 cell,
+                point,
                 by_key: true,
             };
             self.reader_event(ReaderEvent::Close);
