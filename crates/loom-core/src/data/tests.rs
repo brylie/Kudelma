@@ -242,3 +242,57 @@ fn a_wavetable_slot_plays_its_builtin_table() {
         "audio in a wavetable slot never reaches the engine without its levels"
     );
 }
+
+/// A formula slot of `max_chars` characters, at its default `a`.
+fn formula_slot(max_chars: usize) -> DataSlotSpec {
+    DataSlotSpec {
+        name: "formula",
+        label: "Formula",
+        description: "A test slot.",
+        kind: DataKind::Text(crate::descriptor::TextSpec {
+            max_chars,
+            formula: true,
+            default: formula::DEFAULT,
+        }),
+        saved: true,
+        default: DataDefault::Empty,
+    }
+}
+
+/// Text that is too long is cut to the slot with a count of the characters
+/// left out, counted in characters, not bytes; the default text fits as the
+/// slot's empty value (module-data.md, Text).
+#[test]
+fn text_is_cut_to_its_slot() {
+    let spec = formula_slot(4);
+    let fitted = SlotData::Text(Arc::from("ééééab")).fitted(&spec).unwrap();
+    assert_eq!(fitted.value, SlotData::Text(Arc::from("éééé")));
+    assert_eq!(fitted.cut.characters, 2);
+    assert_eq!(fitted.cut.to_string(), "2 characters were left out");
+    let default = SlotData::Text(Arc::from("a")).fitted(&spec).unwrap();
+    assert_eq!(default.value, SlotData::Empty, "the default text is the empty value");
+    assert!(
+        SlotData::Text(Arc::from("a")).fitted(&slot(None)).is_none(),
+        "text does not fit audio"
+    );
+    assert_eq!(spec.problem(), None);
+}
+
+/// The engine gets a formula's program, 0 for a formula with an error, and
+/// the default program for a slot at its default (expression.md, rule 11).
+#[test]
+fn a_formula_reaches_the_engine_compiled() {
+    let spec = formula_slot(formula::MAX_CHARS);
+    let engine = SlotData::Text(Arc::from("a * 2")).for_engine(&spec, 48_000.0);
+    let SlotData::Program(program) = engine else {
+        panic!("{engine:?}")
+    };
+    assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.5);
+    let broken = SlotData::Text(Arc::from("a * q")).for_engine(&spec, 48_000.0);
+    assert_eq!(broken, SlotData::Program(Arc::new(formula::Program::ZERO)));
+    let default = SlotData::Empty.for_engine(&spec, 48_000.0);
+    let SlotData::Program(program) = default else {
+        panic!("{default:?}")
+    };
+    assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.25, "the default text, a");
+}

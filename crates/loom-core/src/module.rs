@@ -472,6 +472,17 @@ impl<'a> PortIo<'a> {
         }
     }
 
+    /// The compiled formula in data slot `index`, lent as [`Self::buffer`]
+    /// is. A slot at its default plays the default formula, `a`.
+    #[inline]
+    pub fn program(&self, index: usize) -> &'a crate::formula::Program {
+        static DEFAULT: crate::formula::Program = crate::formula::Program::DEFAULT;
+        match self.data.get(index) {
+            Some(crate::SlotData::Program(program)) => program,
+            _ => &DEFAULT,
+        }
+    }
+
     /// The notes in data slot `index`, lent as [`Self::buffer`] is. A slot at
     /// its default has none.
     #[inline]

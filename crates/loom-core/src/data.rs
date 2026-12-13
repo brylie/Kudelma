@@ -18,6 +18,7 @@ use std::sync::Arc;
 mod buffer;
 mod curve;
 mod cut;
+pub mod formula;
 mod notes;
 mod pattern;
 mod scale;
@@ -59,6 +60,11 @@ pub enum SlotData {
     /// A table with its levels, as the engine reads it. Never in the graph:
     /// [`crate::Controller`] makes it for the engine.
     Wavetable(Arc<Wavetable>),
+    /// Text the player typed, such as a formula. The engine never reads it.
+    Text(Arc<str>),
+    /// A compiled formula, as the engine reads it. Never in the graph:
+    /// [`SlotData::for_engine`] makes it from a formula slot's text.
+    Program(Arc<formula::Program>),
 }
 
 /// A value made to fit a slot.
@@ -131,6 +137,14 @@ impl SlotData {
         }
     }
 
+    /// The text, when the slot holds some.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
     /// True for audio, in memory or not.
     pub fn is_audio(&self) -> bool {
         matches!(self, Self::Buffer(_) | Self::File(_))
@@ -162,6 +176,16 @@ impl SlotData {
                 Some((curve, cut)) => (Self::Curve(Arc::new(curve)), cut),
                 None => (self.clone(), Cut::default()),
             },
+            (Self::Text(text), DataKind::Text(limits)) => match text.char_indices().nth(limits.max_chars) {
+                Some((end, _)) => (
+                    Self::Text(Arc::from(&text[..end])),
+                    Cut {
+                        characters: text[end..].chars().count(),
+                        ..Cut::default()
+                    },
+                ),
+                None => (self.clone(), Cut::default()),
+            },
             (Self::Pattern(pattern), DataKind::Pattern(limits)) if pattern.has_lanes_of(&limits) => {
                 match pattern.fitted(&limits) {
                     Some((pattern, cut)) => (Self::Pattern(Arc::new(pattern)), cut),
@@ -190,6 +214,7 @@ impl SlotData {
             (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
             (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
             (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
+            (DataDefault::Empty, DataKind::Text(limits)) => Self::Text(Arc::from(limits.default)),
             (DataDefault::Empty, DataKind::Buffer(_) | DataKind::Tuning) => Self::Empty,
         }
     }
@@ -251,6 +276,15 @@ impl SlotData {
             // The module reads its tuning through the scale tables, which
             // the controller builds from the graph's value.
             (Self::Tuning(_), DataKind::Tuning) => Self::Empty,
+            // A formula plays its program, and one with an error plays 0
+            // (expression.md, rule 11). Other text is never read.
+            (Self::Text(text), DataKind::Text(limits)) if limits.formula => {
+                Self::Program(Arc::new(formula::compile(text).unwrap_or(formula::Program::ZERO)))
+            }
+            // A formula slot at its default plays its default text.
+            (Self::Empty, DataKind::Text(limits)) if limits.formula => Self::Program(Arc::new(
+                formula::compile(limits.default).unwrap_or(formula::Program::ZERO),
+            )),
             _ => Self::played_default(spec),
         }
     }
