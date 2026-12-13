@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod transport_readers;
+
 use loom_core::{
     EngineConfig, EngineParts, MeterReading, MidiEvent, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, ParamSpec,
     ProbeId, TimeSignature, TransportSettings, create_engine, input, offline, param,

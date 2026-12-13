@@ -1,6 +1,8 @@
-//! Research for #560, not used by the EQ: Vicanek's matched bell, run on the
-//! same trapezoidal state variable filter as today's bell. Findings:
-//! `docs/research/2026-12-12-spike-recovery-and-bell.md`.
+//! Research for #560: Vicanek's matched bell against the bilinear bell the EQ
+//! ran before it. Findings: `docs/research/2026-12-12-spike-recovery-and-bell.md`.
+//! The EQ now runs the matched bell from `loom_dsp::filter::eq`, whose own
+//! tests check its accuracy, stability, and curve. This file keeps a copy of
+//! the design whose steps can be rounded, to reproduce the snapshot's tables.
 //!
 //! The matched design takes its poles from impulse invariance and fits its
 //! numerator so that the gain is 1 at DC and `G` at the centre, with a peak
@@ -24,14 +26,12 @@ use std::f64::consts::{PI, TAU};
 #[derive(Debug, Clone, Copy)]
 struct Mixed {
     filter: svf::Coefficients,
-    g: f64,
-    k: f64,
     dry: f32,
     band: f32,
     low: f32,
 }
 
-/// Today's bell, as `Shape::Bell` mixes it: centre prewarped, damping
+/// The bilinear bell the EQ ran before the matched one: centre prewarped, damping
 /// `1 / (q a)`, and `band = (a² - 1)·damping`.
 fn bilinear(hz: f64, gain_db: f64, q: f64, rate: f64) -> Mixed {
     let a = 10f64.powf(gain_db / 40.0);
@@ -39,8 +39,6 @@ fn bilinear(hz: f64, gain_db: f64, q: f64, rate: f64) -> Mixed {
     let g = (PI * hz / rate).tan();
     Mixed {
         filter: svf::Coefficients::from_gain(g as f32, k as f32),
-        g,
-        k,
         dry: 1.0,
         band: ((a * a - 1.0) * k) as f32,
         low: 0.0,
@@ -110,8 +108,6 @@ fn to_svf(([b0, b1, b2], [a1, a2]): Biquad, round: &impl Fn(f64) -> f64) -> Mixe
     let c_band = r(r(2.0 * r(b0 - b2)) / r(g * high_sum));
     Mixed {
         filter: svf::Coefficients::from_gain(g as f32, k as f32),
-        g,
-        k,
         dry: c_high as f32,
         band: r(c_band - c_high * k) as f32,
         low: r(c_low - c_high) as f32,
@@ -189,66 +185,16 @@ fn worst_error(mixed: Mixed, hz: f64, gain_db: f64, q: f64, rate: f64) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// A matched bell, and a cut built as the inverse of a matched boost, keep the SVF's own condition for stability under any
-/// modulation, `g > 0` and `k > 0`, across the EQ's whole range of settings
-/// at 44.1 to 192 kHz, worked out in `f64`.
-#[test]
-fn matched_bells_keep_positive_g_and_k() {
-    for rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
-        for hz in [40.0, 100.0, 1_000.0, 8_000.0, 16_000.0] {
-            for gain_db in [-24.0, -6.0, 6.0, 24.0] {
-                for q in [0.1, 1.0, 10.0] {
-                    let m = matched(hz, gain_db, q, rate, |x| x).expect("a solution");
-                    assert!(m.g > 0.0 && m.k > 0.0, "{hz} Hz {gain_db} dB Q {q} at {rate}: {m:?}");
-                    if gain_db < 0.0 {
-                        let m = matched_inverse(hz, gain_db, q, rate).expect("a solution");
-                        assert!(
-                            m.g > 0.0 && m.k > 0.0,
-                            "inverse, {hz} Hz {gain_db} dB Q {q} at {rate}: {m:?}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// The matched bell on the SVF, with its centre, gain, and Q swept at audio
-/// rate over the whole range on full-scale noise, stays bounded: the SVF's
-/// state never passes a small multiple of the largest static gain.
-#[test]
-fn a_matched_bell_swept_at_audio_rate_stays_bounded() {
-    let rate = 44_100.0;
-    let mut filter = Svf::new();
-    let mut noise = 0x1234_5678u32;
-    let mut most = 0.0f32;
-    for i in 0..200_000 {
-        let t = f64::from(i) / rate;
-        let hz = 40.0 * 400f64.powf(0.5 + 0.5 * (TAU * 3_000.0 * t).sin());
-        let gain_db = 24.0 * (TAU * 1_700.0 * t).sin();
-        let q = 0.1 * 100f64.powf(0.5 + 0.5 * (TAU * 2_300.0 * t).sin());
-        let m = matched(hz, gain_db, q, rate, |x| x).expect("a solution");
-        noise ^= noise << 13;
-        noise ^= noise >> 17;
-        noise ^= noise << 5;
-        let x = (noise as f32 / u32::MAX as f32) * 2.0 - 1.0;
-        let o = filter.tick(x, m.filter);
-        let y = m.dry * x + m.band * o.band + m.low * o.low;
-        assert!(y.is_finite(), "frame {i}");
-        most = most.max(y.abs());
-    }
-    // +24 dB is a factor of 15.85; a modulated filter may overshoot a little.
-    assert!(most < 100.0, "largest output {most}");
-}
-
 /// Prints the accuracy table: the worst error against the analogue bell, for
-/// today's bell, today's at twice the rate, and the matched bell worked out in
+/// the bilinear bell, the bilinear bell at twice the rate, and the matched bell worked out in
 /// `f64` and with its steps rounded to `f32` (see [`single`]), all run on the
 /// real `f32` SVF.
 #[test]
 #[ignore = "measurement for the research snapshot"]
 fn print_accuracy_table() {
-    println!("| Bell | Rate | Today | Today at 2× | Matched, `f64` | Matched, steps in `f32` | Cut as inverse boost |");
+    println!(
+        "| Bell | Rate | Bilinear | Bilinear at 2× | Matched, `f64` | Matched, steps in `f32` | Cut as inverse boost |"
+    );
     println!("|---|---|---|---|---|---|---|");
     let cases = [
         (16_000.0, 12.0, 1.0, 44_100.0),
@@ -287,8 +233,8 @@ fn print_accuracy_table() {
     }
 }
 
-/// Prints how long one set of coefficients takes to work out, today's and the
-/// matched bell's, as a ratio. Only the ratio means anything.
+/// Prints how long one set of coefficients takes to work out, the bilinear
+/// bell's, the matched bell's, and the shipped bell's, as a ratio. Only the ratio means anything.
 #[test]
 #[ignore = "timing for the research snapshot; run in release"]
 fn print_coefficient_cost() {
@@ -305,20 +251,24 @@ fn print_coefficient_cost() {
         start.elapsed().as_secs_f64() / f64::from(n) * 1e9
     };
     let today = time(&|hz| {
-        // As `Coefficients::new` for a bell: a tangent and powers, in f32.
+        // As the bilinear bell's coefficients: a tangent and powers.
+        let m = bilinear(hz, 6.0, 1.0, 48_000.0);
+        black_box(m);
+        0.0
+    });
+    let shipped = time(&|hz| {
         let shape = Shape::Bell {
             hz: hz as f32,
             gain_db: 6.0,
             q: 1.0,
         };
-        let c = Coefficients::new(shape, 48_000.0);
-        black_box(c);
+        black_box(Coefficients::new(shape, 48_000.0));
         0.0
     });
     // The whole result goes through `black_box`, so no field's work is dropped.
     let matched_f64 = time(&|hz| black_box(matched(hz, 6.0, 1.0, 48_000.0, |x| x)).map_or(0.0, |m| m.dry));
     println!(
-        "Today: {today:.1} ns. Matched, f64: {matched_f64:.1} ns. Ratio {:.1}.",
+        "Bilinear: {today:.1} ns. Matched, f64: {matched_f64:.1} ns. Shipped: {shipped:.1} ns. Ratio {:.1}.",
         matched_f64 / today
     );
 }

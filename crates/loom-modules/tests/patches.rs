@@ -135,6 +135,11 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // hour-long run of this patch was checked once by hand, in the
         // practitioner review of 2026-12-12, not by this render.
         Some("drifting-bed") => (96_000, &[]),
+        // 2.6 s holds the first heartbeat, which ends at 2 s, and the lead's
+        // first note. The voices that listen to the lead, and the hour-long
+        // run, were checked once by hand, in the practitioner review of
+        // 2026-12-13, not by this render.
+        Some("listening-voices") => (124_800, &[]),
         // 0.8 s holds the first chord as its envelopes rise. The chord
         // changes, one a bar, are checked by the library item's test in
         // `tests/chord.rs`, not by this render.

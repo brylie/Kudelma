@@ -65,7 +65,7 @@ Use EQ to clean up and balance a sound. The signal passes through five sections 
 
 - **Low cut** removes what is below its frequency, such as rumble. It is off until you pick a slope.
 - **Low shelf** raises or lowers everything below its frequency by the same amount.
-- **Mid band** is a bell: a bump or dip centred on its frequency. Mid Q sets how narrow it is.
+- **Mid band** is a bell: a bump or dip centred on its frequency. Mid Q sets how narrow it is. It keeps its shape up to the top of the range, also at 44.1 kHz, where many digital bells grow narrower ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
 - **High shelf** raises or lowers everything above its frequency by the same amount.
 - **High cut** removes what is above its frequency, such as hiss. It is off until you pick a slope.
 

@@ -11,9 +11,7 @@ use crate::{App, Message};
 use accesskit::{Action, ActionData, Node, NodeId, Role, TreeId, TreeUpdate};
 use loom_canvas::{CanvasEvent, ControlPart};
 use loom_core::{data_index, input, output, param};
-use loom_modules::{
-    clock, display, distort, dynamics, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui,
-};
+use loom_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
 mod announced;
 mod grid;
@@ -3136,17 +3134,17 @@ fn an_inspector_option_click_chooses_it() {
 fn an_off_and_on_parameter_is_a_switch_in_the_inspector() {
     use crate::inspector::ids::{Kind, part, row};
     let mut app = App::new(crate::tests::app_args());
-    let dynamics = app.session.controller.add_module(&dynamics::DYNAMICS).unwrap();
+    let envelope = app.session.controller.add_module(&loom_modules::env::ENVELOPE).unwrap();
     let eq = app.session.controller.add_module(&eq::EQ).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    let _ = inspector_of(&mut ui, &[dynamics.0]);
-    let switch = part(&row(dynamics.0, Kind::Param, "match"), "value");
+    let _ = inspector_of(&mut ui, &[envelope.0]);
+    let switch = part(&row(envelope.0, Kind::Param, "loop"), "value");
     let before = {
         let tree = ui.a11y_tree();
         let node = tree.node_by_id(&switch);
         assert_eq!(node.role(), accesskit::Role::Switch);
-        assert_eq!(node.name(), Some("Match"));
+        assert_eq!(node.name(), Some("Loop"));
         node.toggled()
     };
     ui.a11y_action(&switch, Action::Click);

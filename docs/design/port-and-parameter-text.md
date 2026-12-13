@@ -171,7 +171,7 @@ For the parameters of modules a player can add, the label says what the control 
 |---|---|---|---|
 | **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
 | **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
-| **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because it is Dynamics' only make-up gain. |
+| **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because Dynamics' make-up gain can be set by hand here, and Auto make-up stops at +24 dB too. |
 | **Factor** | a plain number, which may be negative | the number | A multiplier: Factor and Offset, Sum, Dynamics' Factor output. |
 | **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, All-Pass. |
 | **Drive** | 0 to 1; the text may show the gain in dB | 0 to 1 | How hard a signal is pushed into a curve. |

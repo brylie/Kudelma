@@ -38,7 +38,7 @@ Other example patches are in [`examples/patches`](../../examples/patches). Run t
 
 ## Play a note
 
-The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs.
+The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs: open [Wandering in Key](../../examples/patches/wandering-in-key.ron) for one voice that stays in key, or [Drifting Bed](../../examples/patches/drifting-bed.ron) for a slow piece of four voices over a self-changing pulse.
 
 - **MIDI keyboard.** Connect it and play a note. The app listens to MIDI inputs by default. You can check the bottom bar and choose inputs in **Preferences**.
 - **No keyboard.** Click **Hold note** in the toolbar, then **Release note** to stop. Hold note sends an A3 note to the patch's MIDI Note modules. A new patch has only Transport, so open a playable example first.
