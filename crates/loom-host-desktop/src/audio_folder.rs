@@ -469,7 +469,7 @@ impl AudioStore {
     }
 
     /// All the places of `patch` with audio, and the built-in tables it plays
-    /// ([`builtin_places`]).
+    /// ([`Tables`]).
     pub fn places(&self, mut patch: Patch, registry: &Registry, rate: f32) -> Vec<Place> {
         let mut places = Vec::new();
         let mut tables = Tables::default();
