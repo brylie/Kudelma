@@ -2306,3 +2306,53 @@ fn a_voice_past_a_narrower_modulator_bundle_plays_the_own_sine() {
         assert!((sample - expected).abs() < 1e-5, "frame {n}: {sample} != {expected}");
     }
 }
+
+/// A running `modulator` bundle that narrows from four voices to two
+/// leaves voices 3 and 4 with no cable and no engine fade. Their Ring
+/// copies fade from the last cable value to the own sine, so the output
+/// never steps by more than the own sine moves (shapers.md, rule 28).
+#[test]
+fn a_narrowing_modulator_bundle_does_not_click() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let signal = c.add_module(&test_modules::VOICES).unwrap();
+    let modulator = c.add_module(&test_modules::VOICES).unwrap();
+    let ring = c.add_module(&fx::ring::RING).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(signal, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(modulator, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(modulator, param!(test_modules::VOICES, "value"), 0.5).unwrap();
+    c.connect_ports(
+        signal,
+        output!(test_modules::VOICES, "out"),
+        ring,
+        input!(fx::ring::RING, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        modulator,
+        output!(test_modules::VOICES, "out"),
+        ring,
+        input!(fx::ring::RING, "modulator"),
+    )
+    .unwrap();
+    c.connect_ports(ring, output!(fx::ring::RING, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let before = render(&mut parts);
+    parts
+        .controller
+        .set(modulator, param!(test_modules::VOICES, "voices"), 2.0)
+        .unwrap();
+    parts.controller.commit().unwrap();
+    let mut played = vec![before[511]];
+    for _ in 0..2 {
+        let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+        parts.engine.process(&mut left, &mut right);
+        played.extend(left);
+    }
+    let step = played.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    // The own sine of voices 3 and 4 moves by at most 0.07 × 2π × 100 / 48000
+    // per frame; a step to 0 would be 0.03 × 0.52 + 0.04 × 0.53 = 0.0368.
+    assert!(step < 0.002, "the largest step is {step}");
+}

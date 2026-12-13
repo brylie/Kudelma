@@ -232,6 +232,25 @@ fn plugging_and_pulling_fades_between_the_sources() {
     }
 }
 
+/// When a voice falls past a narrower `modulator` bundle, its buffer reads
+/// the default 0 at once, with no engine fade. The fade to the own sine
+/// starts from the last cable value, held, so the output does not step to
+/// 0 (shapers.md, rule 28).
+#[test]
+fn a_narrowing_bundle_fades_from_the_last_cable_value() {
+    let frames = 960;
+    let input = vec![0.5; frames];
+    let mut modulator = vec![0.52; 480];
+    modulator.extend(vec![0.0; 480]);
+    // 480 frames in blocks of 48: ten blocks with the cable, then the default.
+    let mut cabled = vec![true; 10];
+    cabled.push(false);
+    let out = process(&mut ring(&[]), &input, &modulator, 48, &cabled);
+    assert!((out[479] - 0.26).abs() < 1e-6, "{}", out[479]);
+    let step = largest_step(&out[470..]);
+    assert!(step < 0.01, "the largest step is {step}");
+}
+
 /// A module whose first call has a cable in `modulator`, as a patch that loads
 /// with one does, plays the cable from its first frame with no fade, after
 /// `new` and after `reset` (shapers.md, rule 28).

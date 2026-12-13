@@ -162,6 +162,20 @@ struct Ring {
     /// False after `new` and `reset`, until the first call takes its
     /// source with no fade (rule 28).
     started: bool,
+    /// The source the last frame faded toward: `OWN` or `CABLE`.
+    target: usize,
+    /// The cable member's value on the last frame, with its offset.
+    last_cable: f32,
+    /// Added to the cable member so it does not step when the source
+    /// changes. A voice that falls past a narrower bundle reads the
+    /// default 0 at once, with no engine fade, and the fade away from the
+    /// cable starts from its last value instead (rule 28). The offset
+    /// moves to 0 in a straight line over the switch.
+    cable_offset: f32,
+    /// How far `cable_offset` moves toward 0 each frame.
+    offset_step: f32,
+    /// Frames left until `cable_offset` is exactly 0.
+    offset_frames: u32,
 }
 
 impl Ring {
@@ -194,6 +208,11 @@ impl Ring {
             phasor: Phasor::new(),
             source: MemberFade::new((SWITCH_SECONDS * rate).round() as u32, Self::OWN),
             started: false,
+            target: Self::OWN,
+            last_cable: 0.0,
+            cable_offset: 0.0,
+            offset_step: 0.0,
+            offset_frames: 0,
         }
     }
 }
@@ -221,6 +240,17 @@ impl Module for Ring {
         // `split` binds by position: `in`, then `modulator`, then `out`.
         const { assert!(Self::IN == 0 && Self::MOD_IN == 1) };
         let ([input, modulator], [out]) = io.split::<2, 1>();
+        if target != self.target
+            && let Some(&first) = modulator.first()
+        {
+            // The cable member goes on from where it was, and the offset
+            // that keeps it there falls to 0 over the switch.
+            let frames = (SWITCH_SECONDS * self.sample_rate).round().max(1.0);
+            self.cable_offset = self.last_cable - loom_dsp::guard(first);
+            self.offset_step = self.cable_offset / frames;
+            self.offset_frames = frames as u32;
+        }
+        self.target = target;
         for i in 0..input.len() {
             let dry = loom_dsp::guard(input[i]);
             // The frequency glides in pitch, and once it settles it is the
@@ -235,7 +265,16 @@ impl Module for Ring {
             let own = sine(self.phasor.phase() as f32);
             self.phasor.advance(Phasor::step_for(hz, self.sample_rate));
 
-            let cable = loom_dsp::guard(modulator[i]);
+            let cable = loom_dsp::guard(modulator[i]) + self.cable_offset;
+            self.last_cable = cable;
+            if self.offset_frames > 0 {
+                self.offset_frames -= 1;
+                self.cable_offset = if self.offset_frames == 0 {
+                    0.0
+                } else {
+                    self.cable_offset - self.offset_step
+                };
+            }
             let blend = self.source.tick_with(target, Law::Linear);
             let member = |m: usize| if m == Self::OWN { own } else { cable };
             let mut m = blend.gain_to * member(blend.to);
@@ -275,6 +314,9 @@ impl Module for Ring {
         }
         self.phasor = Phasor::new();
         self.started = false;
+        self.last_cable = 0.0;
+        self.cable_offset = 0.0;
+        self.offset_frames = 0;
     }
 }
 
