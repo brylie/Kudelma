@@ -74,8 +74,9 @@ pub struct Tick {
 pub struct Sweep {
     /// The own position, from 0 to 1.
     position: f64,
-    /// The last position a cable gave, to find its wrap.
-    cable: f64,
+    /// The last position a cable gave, to find its wrap, or `None` before
+    /// the first.
+    cable: Option<f64>,
     /// The wave's phase, from 0 up to but not including 1.
     wave: f64,
     stage: Stage,
@@ -166,13 +167,18 @@ impl Sweep {
     }
 
     /// One frame at `position` from a cable, wrapped to 0 to 1. The own
-    /// position holds. `done` is true when the cable wraps, falling by more
-    /// than half.
+    /// position holds. `done` is true when the cable wraps: a jump of more
+    /// than half in either direction, so a phase running backward wraps too.
+    /// On the first frame it is true only at position 0. This is the shared
+    /// rule of `loom_core::signal::WrapDetector` (phase-and-cycles.md).
     #[inline]
     pub fn tick_at(&mut self, start: f64, end: f64, curve: Curve, position: f64, rate: f64) -> Tick {
         let p = position - position.floor();
-        let done = p < self.cable - 0.5;
-        self.cable = p;
+        let done = match self.cable {
+            Some(last) => (p - last).abs() > 0.5,
+            None => p == 0.0,
+        };
+        self.cable = Some(p);
         if self.stage == Stage::Silent {
             self.wave = 0.0;
         }
