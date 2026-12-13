@@ -6,9 +6,9 @@ Modules that make melodies and rhythms from a rule and a seed, so a living patch
 - **Status:** Each section gives its own status.
 - **Decision behind it:** none of its own. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (a patched phase cable always wins), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), and [ADR-0081](../adr/0081-a-module-does-its-job-once.md) (a module does its job once).
 - **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
-- **Background:** [Cellular automata](../learn/cellular-automata.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
+- **Background:** [Cellular automata](../learn/cellular-automata.md), [Markov chains](../learn/markov-chains.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
-- **Code:** `loom_dsp::automaton`; `loom.seq.automaton` in `loom-modules/src/gate/automaton.rs`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/loom-app/library/`, listed in `crates/loom-app/src/builtin.rs`, with their behaviour tests in `crates/loom-modules/tests/melody_builtins.rs`.
+- **Code:** `loom_dsp::automaton` and `loom_dsp::markov`; `loom.seq.automaton` and `loom.seq.markov` in `loom-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/loom-app/library/`, listed in `crates/loom-app/src/builtin.rs`, with their behaviour tests in `crates/loom-modules/tests/melody_builtins.rs`.
 
 ## Goal
 
@@ -74,6 +74,55 @@ Acceptance criteria:
 - [x] Random start with the same seed gives the same rows on every load, and each voice and side draws its own row (test).
 - [x] A state copy keeps the row and the step (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+
+## Markov (MT-SEQ-10)
+
+**Status:** Implemented, as a prototype that learns. Agreed with the navigator on Brylie's handover of 2026-12-13: learning first, a table editor later ("C then A"), with what it learns kept in module state only. Saving waits for a module that writes into its own data ([#311](https://github.com/brylie/LoomDSP/issues/311)).
+
+`loom.seq.markov`: counts which note follows which while Learn is on, and on each step picks the next note from the current note's counts.
+
+The module is in the gate set in the code, beside Automaton, whose step follower and gate length it shares.
+
+Theory: a first-order Markov chain. Each next state is picked from chances that depend only on the current state. The chance of a move from note `a` to note `b` is the number of times `b` followed `a` over all the moves out of `a`, the maximum-likelihood estimate (T. W. Anderson and L. A. Goodman, "Statistical Inference about Markov Chains", *Annals of Mathematical Statistics* 28, 1957, pages 89 to 110). C. Ames, "The Markov Process as a Compositional Model: A Survey and Tutorial", *Leonardo* 22, 1989, pages 175 to 187, describes the use for melody: a line keeps the moves it was taught, in their proportions, but never quite repeats.
+
+| | |
+|---|---|
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `pitch` (pitch, default 0), `played` (gate, default 0) |
+| Outputs | `pitch`, `gate`, `trigger` |
+| Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 8. `learn` ("Learn"): Off (default) or On. `clear` ("Clear"): a press, never saved ([transient](transient-params.md)). `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 0.5. `seed` ("Seed"): in the inspector only. |
+| Displays | `notes`: how many notes it has learned, with a readout of notes and moves: "5 notes, 12 moves", "Full: 16 notes, 40 moves", or "Nothing learned". `moves`: how many moves. `note`: the learned note it is playing, counted from 1 in the order learned, and 0 before the first. `saved`: 1 while anything learned is not saved, with a readout that says "Learned, not saved yet", or "Turn on Learn and play" while nothing is learned; its hover text says what clears it. |
+| Panel | A select list for `source`, a number for `steps`, a toggle for `learn`, a knob for `length`, a button for `clear`, and the `notes` and `saved` readouts. |
+
+- **Learning.** While `learn` is On, each rising edge on `played` reads `pitch` as one note, and adds one count to the move from the note learned before it in the take. A note is its pitch rounded to the cent, so it plays back exactly as it was played. *Why notes, not scale steps:* a line played in a key is already in that key, and a first-order chain over the notes as played is the textbook form. Learning over scale steps, so that a key change moves the line, needs a root and the module's own scale (TR-08); it comes with the table editor, which shows steps. Agreed with the navigator on Brylie's handover of 2026-12-13.
+- **A take.** Turning `learn` On starts a take: the first note learned has no move into it, so no move joins two takes. A held note when Learn turns on is not learned; the next rising edge is.
+- **The table** holds up to 16 notes, and their moves. A 17th new note is not learned, and it breaks the chain: the next note learned has no move into it. The readout then starts with "Full:". A count stops at 65,535. A pitch more than 10 octaves from middle C, or not a number, is not learned, and the take goes on.
+- **Playing.** It plays while it learns, so a new move counts at once. The steps come from `phase` or `clock` by `source`, exactly as on Automaton and [Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02): `steps` steps to a phase cycle, with nothing patched one cycle a bar. On each step it plays a note: the first note it learned on the first step after a start, a `reset`, or a Clear, and after that a pick from the current note's moves, weighted by their counts, from the seeded stream (rule 1). A note with no move out, such as the last of a take, plays again. `trigger` is high for one sample on each step, and `gate` rises on each step and falls after `length` of it. `pitch` holds the note between steps.
+- **Before it learns anything** it is silent: `trigger` and `gate` stay low, and `pitch` is 0 until its first step with a note. *Why:* a note made up in code would be a default the module makes itself, which [ADR-0043](../adr/0043-unpatched-means-normalled.md) rules out. A silent module that has learned nothing reads as "teach me". Agreed with the navigator on Brylie's handover of 2026-12-13.
+- **`reset`** goes back to the first note it learned, at the next step, and forgets nothing. In Clock mode it also returns to the wait, as on Automaton.
+- **Clear** forgets every note and move, on the rising edge of its press, so a held button or a modulated value forgets once. It then goes silent, and `pitch` is 0.
+- **Learned, not saved yet.** What it learns lives in the module's state while the patch is open. An edit elsewhere in the patch keeps it, as any module keeps its state on a new schedule. Closing the patch, reopening it, and Panic clear it: Panic returns every module to its start ([module test harness](module-test-harness.md#reset-returns-a-module-to-its-start)), with no exception for Markov. The second readout says "Learned, not saved yet", its hover text and the help page say what clears it. Saving it needs a module that writes into its own data, which is designed with recording ([#311](https://github.com/brylie/LoomDSP/issues/311)).
+- **Each voice and each side is its own copy** ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27): `pitch` and `played` are per channel, so a polyphonic cable runs one copy per voice, and each copy learns its own voice. Learning chords is out of scope.
+- **A state copy keeps the table, the note, and the stream.** A copy that runs on another channel starts that channel's stream when it first runs.
+- **No latency.** The outputs change on the frame the step does. A note learned on the frame of a step is in the table for that step's pick.
+- **The table lives in `loom-dsp`** (`loom_dsp::markov::Chain`): fixed counts, so learning and picking allocate nothing. A pick walks the row's running total to `u` times the row's total (inverse transform sampling). It is tested against the theory ([dsp algorithms](dsp-algorithms.md)).
+- The example `examples/patches/markov-learner.ron` teaches it with the built-in Changing melody.
+- [Markov chains](../learn/markov-chains.md) explains the table, the chances, and why the line keeps its character.
+
+Acceptance criteria:
+
+- [x] An even sweep of the pick gives each move exactly its share of the counts, a single move is always taken, an empty row has no pick, and counts saturate (test, in `loom-dsp`).
+- [x] Before it learns anything, clocks fire no trigger and no gate, and `pitch` is 0 (`gate/markov/tests.rs`: `it_is_silent_until_it_learns`).
+- [x] A line whose notes each have one move out plays back exactly, from the first note learned (`single_moves_play_back_exactly`).
+- [x] Moves counted 3 to 1 are picked near 3 to 1 over 8,000 steps (`picks_follow_the_counts`).
+- [x] A note with no move out repeats (`a_note_with_no_move_out_repeats`).
+- [x] A new take does not join the last; with Learn off nothing is learned (`a_new_take_does_not_join_the_last`, `learn_off_learns_nothing`).
+- [x] A 17th note is refused, breaks the chain, and the readout says "Full:" (`a_full_table_refuses_a_new_note_and_breaks_the_chain`).
+- [x] Clear forgets once per press (`clear_forgets_once_per_press`).
+- [x] `reset` goes back to the first note and keeps the table; `reset()`, as Panic calls it, forgets it (`the_reset_input_keeps_what_it_learned_and_panic_forgets`).
+- [x] A non-finite pitch is not learned, and notes are learned to the cent (`a_non_finite_pitch_is_not_learned`, `notes_are_learned_to_the_cent`).
+- [x] The same seed gives the same line, and another seed another (`the_seed_picks_the_line`).
+- [x] An edit elsewhere in the patch keeps what it learned (`markov_learner.rs`: `an_edit_elsewhere_keeps_what_it_learned`).
+- [x] The output is the same at block sizes 1, 77, and 512, after a reset, and after a state copy (reference test `markov_learning`).
 
 ## Scale melody and Changing melody (MT-SEQ-04)
 

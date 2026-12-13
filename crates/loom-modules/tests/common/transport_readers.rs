@@ -23,6 +23,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("fx/delay.rs", &[("DELAY", &fx::delay::DELAY)]),
     ("gate.rs", &[("EUCLID", &gate::EUCLID)]),
     ("gate/automaton.rs", &[("AUTOMATON", &gate::AUTOMATON)]),
+    ("gate/markov.rs", &[("MARKOV", &gate::MARKOV)]),
     ("gate/repeater.rs", &[("REPEATER", &gate::REPEATER)]),
     ("gate/shaper.rs", &[("SHAPER", &gate::SHAPER)]),
     ("note/arpeggiator.rs", &[("ARPEGGIATOR", &note::ARPEGGIATOR)]),

@@ -36,6 +36,7 @@ pub(crate) const fn gate_output(name: &'static str, label: &'static str, descrip
 
 pub(crate) mod automaton;
 mod hit_length;
+pub(crate) mod markov;
 mod repeater;
 mod shaper;
 pub(crate) mod step_follower;
@@ -45,6 +46,7 @@ use step_follower::{StepFollower, StepFrame, StepSource};
 
 use crate::phase;
 pub use automaton::AUTOMATON;
+pub use markov::MARKOV;
 pub use repeater::REPEATER;
 pub use shaper::SHAPER;
 
@@ -365,6 +367,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &SHAPER,
     &REPEATER,
     &AUTOMATON,
+    &MARKOV,
 ];
 
 #[cfg(test)]

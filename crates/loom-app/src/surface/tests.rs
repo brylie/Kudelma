@@ -1136,21 +1136,19 @@ fn a_panel_is_saved_the_same_each_time() {
 /// large, for every widget a surface can show.
 #[test]
 fn a_written_out_panel_is_what_was_shown() {
-    use loom_patch::arrange::{Change, Way};
     let registry = crate::registry(true);
-    let mut definition = loom_patch::SubPatch::new("All");
     let mut kinds = std::collections::BTreeSet::new();
     // The patch-wide modules and the structure's own modules cannot be
     // inside.
     let inside = |id: &str| {
         !id.starts_with("loom.struct.") && ![transport::TRANSPORT.id, pitch::SCALE.id, io::AUDIO_OUT.id].contains(&id)
     };
+    // One item of each widget and size, with the kind of its module.
+    let mut exposed: Vec<(ItemRef, String)> = Vec::new();
     for descriptor in registry.iter().filter(|d| inside(d.id)) {
-        let member = u32::try_from(definition.modules.len()).unwrap() + 1;
         let mut items: Vec<ItemRef> = descriptor.params.iter().map(|p| ItemRef::param(p.name)).collect();
         items.extend(descriptor.displays.iter().map(|d| ItemRef::display(d.name)));
         items.extend(descriptor.outputs.iter().map(|o| ItemRef::output(o.name)));
-        let mut exposed = Vec::new();
         for item in items {
             let mut one = loom_patch::SubPatch::new("One");
             let kind = format!("{}@{}", descriptor.id, descriptor.version);
@@ -1164,30 +1162,46 @@ fn a_written_out_panel_is_what_was_shown() {
             let mut patch = Patch::new("P");
             patch.subpatches.insert("one".to_string(), one);
             let facts = patch.item_facts(&registry, "one");
-            // One of each widget and size is enough.
             if kinds.insert(format!("{:?} {}", facts[0].1.own, facts[0].1.choices)) {
                 exposed.push((item, kind));
             }
         }
-        for (item, kind) in exposed {
-            if definition.modules.last().is_none_or(|module| module.id != member) {
-                definition.modules.push(loom_patch::PatchModule::new(member, &kind));
-            }
-            definition.exposed.push(Exposed {
-                name: format!("{} {member}", item.name),
-                module: member,
-                item,
-                range: None,
-            });
-        }
     }
     assert!(kinds.len() > 12, "{kinds:?}");
+    // Two panels, so each stays within the 64 rows a designed panel takes.
+    let half = exposed.len().div_ceil(2);
+    for part in exposed.chunks(half) {
+        check_written_out_panel(&registry, part);
+    }
+}
+
+/// A derived panel of the items in `part`, each `(item, module kind)`, is
+/// written out by its first change with every widget where it was shown.
+fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part: &[(ItemRef, String)]) {
+    use loom_patch::arrange::{Change, Way};
+    let mut definition = loom_patch::SubPatch::new("All");
+    for (item, kind) in part {
+        let member = match definition.modules.last() {
+            Some(module) if module.kind == *kind => module.id,
+            _ => {
+                let member = u32::try_from(definition.modules.len()).unwrap() + 1;
+                definition.modules.push(loom_patch::PatchModule::new(member, kind));
+                member
+            }
+        };
+        definition.exposed.push(Exposed {
+            name: format!("{} {member}", item.name),
+            module: member,
+            item: item.clone(),
+            range: None,
+        });
+    }
     let mut patch = Patch::new("P");
     patch.subpatches.insert("all".to_string(), definition);
     let mut tile = loom_patch::PatchModule::new(1, loom_patch::SUBPATCH_KIND);
     tile.subpatch = Some("all".to_string());
     patch.modules.push(tile);
-    let EngineParts { mut controller, .. } = create_engine(registry, EngineConfig::default());
+    let EngineParts { mut controller, .. } = create_engine(registry.clone(), EngineConfig::default());
     let mut ids = loom_patch::FlatIds::new();
     patch.load_with_ids(&mut controller, &mut ids).unwrap();
     let mut hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();

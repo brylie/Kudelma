@@ -4,7 +4,7 @@ use crate::gate;
 use loom_core::{ParamKey, param};
 
 /// The gate set's part of [`super::INSPECTOR_ONLY`].
-pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(gate::AUTOMATON, "seed")];
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(gate::AUTOMATON, "seed"), param!(gate::MARKOV, "seed")];
 
 /// The gate set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
@@ -16,6 +16,8 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(gate::REPEATER, "time_mode"),
     param!(gate::AUTOMATON, "source"),
     param!(gate::AUTOMATON, "start"),
+    param!(gate::MARKOV, "source"),
+    param!(gate::MARKOV, "learn"),
 ];
 
 /// The gate set's part of [`super::TIMES_FROM_0`].
@@ -25,4 +27,5 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(gate::SHAPER, "delay")];
 #[rustfmt::skip]
 pub(super) const STREAMS: &[&crate::rand::Streams] = &[
     &crate::gate::automaton::AUTOMATON_STREAMS,
+    &crate::gate::markov::MARKOV_STREAMS,
 ];

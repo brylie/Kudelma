@@ -35,6 +35,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Licences for shared patches](patch-licences.md) | What a licence on a patch says, why two questions pick a Creative Commons licence, how SPDX expressions combine, and why the licence filters treat unknown terms as no. |
 | [Euclidean rhythms](euclidean-rhythms.md) | How to spread hits evenly with one line of arithmetic, why so many traditional rhythms come out of it, and why a clocked pattern waits for its first clock. |
 | [Cellular automata](cellular-automata.md) | How a row of steps grows the next row from its neighbours, why one number from 0 to 255 names every rule, and why some rules give order and others look random. |
+| [Markov chains](markov-chains.md) | How a table of what followed what plays a line that sounds like the one it learned from but never quite repeats, and why counting moves fills the table. |
 | [Why a triggered scope holds still](triggered-scope.md) | How the trigger anchors a wave, why sample points slide along it, and why the line reaches past both edges. |
 | [Reading an XY scope](reading-an-xy-scope.md) | What one signal against another shows, why a circle means a quarter cycle, what stereo width looks like, and why samples must be paired. |
 | [Reading a spectrum](reading-a-spectrum.md) | What an FFT gives, why a window is needed, why low columns hold no bin, and why the line falls slowly. |

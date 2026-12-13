@@ -12,4 +12,8 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &[
         input!(gate::AUTOMATON, "phase"),
         "Clock mode steps on each clock while unplugged",
     ),
+    (
+        input!(gate::MARKOV, "phase"),
+        "Clock mode steps on each clock while unplugged",
+    ),
 ];

@@ -32,6 +32,7 @@ mod follows_the_bar;
 mod gate_thresholds;
 mod hot_patch;
 mod live_changes;
+mod markov_learner;
 mod matched_bell;
 mod math_stereo;
 mod melody_builtins;

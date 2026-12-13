@@ -120,3 +120,30 @@ fn automaton_clock_random() {
     assert!(harness.check_copy_state(3_000));
     harness.check(reference!("automaton_clock_random"));
 }
+
+/// The line the Markov reference learns, in semitones: one note every 500
+/// frames.
+const MARKOV_LINE: [i32; 8] = [0, 2, 4, 7, 4, 2, 0, 5];
+
+/// Reference render for `loom.seq.markov`, learning while it plays: a line
+/// of eight notes on `pitch` and `played`, and 8 steps on a 20 Hz phase,
+/// so each pick lands on the same sample at every block size.
+#[test]
+fn markov_learning() {
+    let harness = Harness::new(&gate::MARKOV)
+        .seconds(0.4)
+        .param(param!(gate::MARKOV, "learn"), 1.0)
+        .param(param!(gate::MARKOV, "seed"), 7.0)
+        .input(input!(gate::MARKOV, "phase"), Signal::phase(20.0))
+        .input(
+            input!(gate::MARKOV, "pitch"),
+            Signal::from_fn(|frame| MARKOV_LINE[frame / 500 % MARKOV_LINE.len()] as f32 * 0.1 / 12.0),
+        )
+        .input(
+            input!(gate::MARKOV, "played"),
+            Signal::from_fn(|frame| trigger(frame % 500 < 250)),
+        );
+    harness.check_reset();
+    assert!(harness.check_copy_state(9_000));
+    harness.check(reference!("markov_learning"));
+}

@@ -8,6 +8,7 @@ use loom_test::lists::{count, join};
 
 mod clock;
 mod env;
+mod gate;
 mod io;
 mod level;
 mod logic;
@@ -30,6 +31,7 @@ pub(super) const QUIET: &[(OutputKey, &str)] = &join::<_, { count(QUIET_PARTS) }
 const QUIET_PARTS: &[&[(OutputKey, &str)]] = &[
     // keep-sorted start
     env::QUIET,
+    gate::QUIET,
     io::QUIET,
     logic::QUIET,
     math::QUIET,
