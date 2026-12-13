@@ -179,6 +179,24 @@ impl Curve {
         self.short
     }
 
+    /// This curve as a slot with `spec` needs it: with wrap, the last point's
+    /// value is the first's; with odd symmetry, the left half is the right
+    /// half turned around the centre; and only `spec`'s markers stay. What an
+    /// editor calls after each edit (panel-widgets.md, Curve, Options).
+    /// Control thread only, as it allocates.
+    #[must_use]
+    pub fn fit(&self, spec: &CurveSpec) -> Self {
+        self.fitted(spec).map_or_else(|| self.clone(), |(curve, _)| curve)
+    }
+
+    /// The curve through `points` with `markers`, cut to fit, with no word of
+    /// what was cut: for an editor whose edits keep the limits already.
+    /// Control thread only, as it allocates.
+    #[must_use]
+    pub fn of_points(points: Vec<CurvePoint>, markers: Vec<(String, usize)>) -> Self {
+        Self::new(points, markers).0
+    }
+
     /// This curve as a slot with `spec` needs it, with what that changed, or
     /// `None` when it fits as it is.
     pub(crate) fn fitted(&self, spec: &CurveSpec) -> Option<(Self, Cut)> {

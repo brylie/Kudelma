@@ -160,3 +160,34 @@ fn a_picker_watches_no_light() {
         "nothing at the picker's index"
     );
 }
+
+/// The light thread watches a curve's live position as a plain reading,
+/// not a playing step, and the overlay gets it from 0 to 1; a curve with
+/// no position display gets none (panel-widgets.md, Curve, Live position).
+#[test]
+fn a_curve_shows_where_its_module_reads_it() {
+    let (mut app, id, _) = sequence();
+    let widgets = test_modules::SEQUENCE.panel.widgets;
+    let slot = |name| widgets.iter().position(|w| w.data_slot() == Some(name)).unwrap();
+    let (curve, shape) = (slot("curve"), slot("shape"));
+    let on = app.watched_lights().expect("lights on screen");
+    let entry = on
+        .lights
+        .iter()
+        .find(|entry| entry.light == (id, curve, 0))
+        .expect("the curve's position is watched");
+    assert!(!entry.playing, "a position is no step");
+    assert!(!on.lights.iter().any(|entry| entry.light == (id, shape, 0)));
+    app.process(512);
+    let on = app.watched_lights().unwrap();
+    app.apply(crate::Message::Lights(on.read()));
+    let position = |app: &crate::App, widget| {
+        app.session
+            .values
+            .curve_positions()
+            .find(|&(key, _)| key == (id, widget))
+            .map(|(_, x)| x)
+    };
+    assert_eq!(position(&app, curve), Some(0.0), "read at the start");
+    assert_eq!(position(&app, shape), None);
+}

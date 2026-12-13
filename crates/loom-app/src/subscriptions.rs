@@ -143,6 +143,20 @@ impl App {
                             })
                             .collect::<Vec<_>>();
                     }
+                    // A curve reads its live position, a display value
+                    // from 0 to 1, under its own widget (panel-widgets.md,
+                    // Curve, Live position).
+                    if let loom_core::WidgetKind::Curve { spec } = w.kind {
+                        return spec
+                            .position
+                            .and_then(|name| d.display_index(name))
+                            .map(|display| {
+                                let range = Some(d.displays[display].range);
+                                ((id, index, 0), (module, display), range, None, false)
+                            })
+                            .into_iter()
+                            .collect::<Vec<_>>();
+                    }
                     // A data widget's name is its slot's, which may also
                     // be a display's: it reads none.
                     let display = w.reads_display().then(|| d.display_index(w.bind())).flatten();

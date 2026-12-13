@@ -1,0 +1,364 @@
+//! Tests for a curve's pointer input (panel-widgets.md, Curve, Pointer).
+
+use super::*;
+use crate::DataViews;
+use crate::camera::Camera;
+use crate::curve_view::CurveView;
+use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
+use loom_ui_core::Code;
+
+/// The tile's ID.
+const TILE: u32 = 1;
+/// The curve's widget index: a knob comes first.
+const CURVE: usize = 1;
+
+/// A tile with a knob, then a curve 12 by 8 units.
+fn scene() -> Scene {
+    let widget = |kind, y| WidgetView {
+        kind,
+        x: 0,
+        y,
+        label: String::new(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        unused: None,
+        given_size: None,
+        takes_modulation: false,
+    };
+    let curve = CurveView {
+        size: (12, 8),
+        x_word: "time".into(),
+        y_word: "level".into(),
+        snap: 4,
+    };
+    let tile = ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id: TILE,
+        title: "Shape".into(),
+        hover: HoverText::default(),
+        icon: None,
+        position: Point::ORIGIN,
+        inputs: vec![],
+        outputs: vec![],
+        panel: PanelView {
+            width: 12,
+            height: 12,
+            widgets: vec![
+                widget(WidgetViewKind::Knob { steps: 0 }, 0),
+                widget(WidgetViewKind::Curve(Box::new(curve)), 3),
+            ],
+            ..PanelView::default()
+        },
+    };
+    Scene::new(vec![tile], Vec::new())
+}
+
+/// The curve: three points, a rise to the middle and a fall, the rise
+/// bent by 0.5.
+fn views() -> DataViews {
+    let mut views = DataViews::default();
+    views.set_curve(
+        TILE,
+        CURVE,
+        CurveData {
+            points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+            bends: vec![0.5, 0.0, 0.0],
+            line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+            words: String::new(),
+        },
+    );
+    views
+}
+
+/// A state at zoom 1, so a screen point is the world point.
+fn state() -> CanvasInput {
+    CanvasInput {
+        camera: Camera {
+            origin: Point::ORIGIN,
+            zoom: 1.0,
+        },
+        ..CanvasInput::default()
+    }
+}
+
+/// The screen point of curve place `at`.
+fn place(canvas: &CanvasModel<'_>, at: [f32; 2]) -> Point {
+    let (_, layout, _) = canvas.curve_parts(TILE, CURVE).unwrap();
+    layout.to_world(at)
+}
+
+/// Sends one pointer event at `at`, and what the canvas reported.
+fn pointer(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    event: PointerEvent,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(state, Some(&Event::Pointer(event)), Some(at), bounds, now, &mut out);
+    out.events
+}
+
+/// A press at `at`: the pointer moves there first.
+fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    pointer(canvas, state, PointerEvent::Moved, at, now);
+    pointer(canvas, state, PointerEvent::Pressed(PointerButton::Left), at, now)
+}
+
+/// A move to `at` with the button held.
+fn drag(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    pointer(canvas, state, PointerEvent::Moved, at, now)
+}
+
+/// A release at `at`.
+fn release(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    pointer(canvas, state, PointerEvent::Released(PointerButton::Left), at, now)
+}
+
+/// Only the curve's own events, and a tile's move, in order.
+fn curve_events(events: Vec<CanvasEvent>) -> Vec<CanvasEvent> {
+    events
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                CanvasEvent::CurvePress { .. }
+                    | CanvasEvent::CurveEdit { .. }
+                    | CanvasEvent::CurveRelease { .. }
+                    | CanvasEvent::CurveCancel { .. }
+                    | CanvasEvent::Move { .. }
+            )
+        })
+        .collect()
+}
+
+/// The curve's press.
+const PRESSED: CanvasEvent = CanvasEvent::CurvePress {
+    module: TILE,
+    widget: CURVE,
+};
+/// The curve's release.
+const RELEASED: CanvasEvent = CanvasEvent::CurveRelease {
+    module: TILE,
+    widget: CURVE,
+};
+
+/// The curve's edit `edit`.
+fn edit(edit: CurveEdit, moving: bool) -> CanvasEvent {
+    CanvasEvent::CurveEdit {
+        module: TILE,
+        widget: CURVE,
+        edit,
+        moving,
+    }
+}
+
+/// The edit in `events`, which must hold one.
+fn the_edit(events: &[CanvasEvent]) -> CurveEdit {
+    events
+        .iter()
+        .find_map(|event| match event {
+            CanvasEvent::CurveEdit { edit, .. } => Some(edit.clone()),
+            _ => None,
+        })
+        .expect("an edit")
+}
+
+/// The hit test finds a point within its target, the segment along its
+/// line, and the empty space elsewhere.
+#[test]
+fn a_press_finds_a_point_a_segment_or_space() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let middle = place(&canvas, [0.5, 1.0]);
+    assert_eq!(
+        canvas.curve_at(TILE, middle + Vector::new(8.0, 8.0)),
+        Some((CURVE, CurvePart::Point(1)))
+    );
+    let on_fall = place(&canvas, [0.75, 0.5]);
+    assert_eq!(canvas.curve_at(TILE, on_fall), Some((CURVE, CurvePart::Segment(1))));
+    let below = place(&canvas, [0.75, 0.0]);
+    assert_eq!(
+        canvas.curve_at(TILE, below + Vector::new(0.0, -2.0)),
+        Some((CURVE, CurvePart::Space))
+    );
+}
+
+/// A click on a point selects it and edits nothing; a drag moves it by the
+/// pointer's movement, Shift ten times finer, as one gesture.
+#[test]
+fn a_point_drag_is_relative_and_a_click_edits_nothing() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = place(&canvas, [0.5, 1.0]);
+    assert!(curve_events(press(&canvas, &mut state, at, now)).is_empty());
+    assert!(
+        curve_events(release(&canvas, &mut state, at, now)).is_empty(),
+        "a click edits nothing"
+    );
+    assert_eq!(state.curve_selected, Some((TILE, CURVE, CurvePart::Point(1))));
+
+    let mut state = self::state();
+    press(&canvas, &mut state, at, now);
+    let (_, layout, _) = canvas.curve_parts(TILE, CURVE).unwrap();
+    let quarter = layout.area().width * 0.25;
+    let moved = curve_events(drag(&canvas, &mut state, at + Vector::new(-quarter, 0.0), now));
+    assert_eq!(moved[0], PRESSED, "the first edit starts the gesture");
+    let CurveEdit::Move { point: 1, to } = the_edit(&moved) else {
+        panic!("a move of point 1");
+    };
+    assert!((to[0] - 0.25).abs() < 1e-4 && (to[1] - 1.0).abs() < 1e-4, "{to:?}");
+    state.modifiers.shift = true;
+    let fine = curve_events(drag(&canvas, &mut state, at, now));
+    let CurveEdit::Move { to, .. } = the_edit(&fine) else {
+        panic!("a move");
+    };
+    assert!((to[0] - 0.275).abs() < 1e-4, "a tenth of the way back: {to:?}");
+    assert_eq!(curve_events(release(&canvas, &mut state, at, now)), [RELEASED]);
+}
+
+/// With the shortcut key held, a dragged point lands on the curve's grid.
+#[test]
+fn the_shortcut_key_snaps_a_point_to_the_grid() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = place(&canvas, [0.5, 1.0]);
+    press(&canvas, &mut state, at, now);
+    if cfg!(target_os = "macos") {
+        state.modifiers.meta = true;
+    } else {
+        state.modifiers.control = true;
+    }
+    let to = place(&canvas, [0.3, 0.6]);
+    let CurveEdit::Move { to, .. } = the_edit(&drag(&canvas, &mut state, to, now)) else {
+        panic!("a move");
+    };
+    assert_eq!(to, [0.25, 0.5], "the grid has 4 steps each way");
+}
+
+/// A drag up on a segment raises its bend from the bend it had, 200 px for
+/// the whole range; a double-click straightens it.
+#[test]
+fn a_segment_drag_bends_and_a_double_click_straightens() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let on_rise = place(&canvas, [0.25, 0.5]);
+    assert_eq!(canvas.curve_at(TILE, on_rise), Some((CURVE, CurvePart::Segment(0))));
+    press(&canvas, &mut state, on_rise, now);
+    let up = curve_events(drag(&canvas, &mut state, on_rise + Vector::new(0.0, -50.0), now));
+    assert_eq!(
+        the_edit(&up),
+        CurveEdit::Bend { segment: 0, bend: 1.0 },
+        "0.5 and a quarter of the throw's 2"
+    );
+    release(&canvas, &mut state, on_rise, now);
+
+    let mut state = self::state();
+    press(&canvas, &mut state, on_rise, now);
+    release(&canvas, &mut state, on_rise, now);
+    let again = curve_events(press(&canvas, &mut state, on_rise, now + Duration::from_millis(100)));
+    assert_eq!(again, [PRESSED, edit(CurveEdit::Bend { segment: 0, bend: 0.0 }, false)]);
+    assert_eq!(curve_events(release(&canvas, &mut state, on_rise, now)), [RELEASED]);
+}
+
+/// A double-click on a point removes it, as one gesture.
+#[test]
+fn a_double_click_on_a_point_removes_it() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = place(&canvas, [0.5, 1.0]);
+    press(&canvas, &mut state, at, now);
+    release(&canvas, &mut state, at, now);
+    let again = curve_events(press(&canvas, &mut state, at, now + Duration::from_millis(100)));
+    assert_eq!(again, [PRESSED, edit(CurveEdit::Remove { point: 1 }, false)]);
+}
+
+/// A click on empty space adds a point at its place across, as one step;
+/// the second press of a double-click adds nothing more; a drag there
+/// moves the tile and adds nothing.
+#[test]
+fn a_click_on_space_adds_a_point_and_a_drag_moves_the_tile() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let space = place(&canvas, [0.75, 0.0]) + Vector::new(0.0, -2.0);
+    press(&canvas, &mut state, space, now);
+    let added = curve_events(release(&canvas, &mut state, space, now));
+    assert_eq!(added.len(), 3);
+    assert_eq!(added[0], PRESSED);
+    let CurveEdit::Add { x } = the_edit(&added) else {
+        panic!("an added point");
+    };
+    assert!((x - 0.75).abs() < 1e-4, "{x}");
+    assert_eq!(added[2], RELEASED);
+    let second = press(&canvas, &mut state, space, now + Duration::from_millis(100));
+    let second = [second, release(&canvas, &mut state, space, now)].concat();
+    assert!(curve_events(second).is_empty(), "the double-click adds one point");
+
+    let mut state = self::state();
+    press(&canvas, &mut state, space, now);
+    let moved = [
+        drag(&canvas, &mut state, space + Vector::new(30.0, 0.0), now),
+        release(&canvas, &mut state, space + Vector::new(30.0, 0.0), now),
+    ]
+    .concat();
+    let moved = curve_events(moved);
+    assert!(
+        moved.iter().any(|event| matches!(event, CanvasEvent::Move { .. })),
+        "{moved:?}"
+    );
+    assert!(!moved.iter().any(|event| matches!(event, CanvasEvent::CurveEdit { .. })));
+}
+
+/// Escape during a drag that edited cancels it; one before any edit sends
+/// nothing.
+#[test]
+fn escape_cancels_a_drag() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = place(&canvas, [0.5, 1.0]);
+    press(&canvas, &mut state, at, now);
+    drag(&canvas, &mut state, at + Vector::new(-20.0, 0.0), now);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let escape = |state: &mut CanvasInput| {
+        let mut out = Reaction::default();
+        let key = Event::Key(KeyEvent::Pressed {
+            key: Key::Escape,
+            code: Code::Other,
+            modifiers: Modifiers::default(),
+            repeat: false,
+            text: None,
+        });
+        canvas.handle(state, Some(&key), Some(at), bounds, now, &mut out);
+        curve_events(out.events)
+    };
+    assert_eq!(
+        escape(&mut state),
+        [CanvasEvent::CurveCancel {
+            module: TILE,
+            widget: CURVE
+        }]
+    );
+    assert!(curve_events(release(&canvas, &mut state, at, now)).is_empty());
+
+    let mut state = self::state();
+    press(&canvas, &mut state, at, now);
+    assert!(escape(&mut state).is_empty());
+}
