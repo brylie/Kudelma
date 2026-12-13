@@ -29,6 +29,7 @@ pub mod hard_sync;
 pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
+pub mod markov;
 pub mod noise;
 pub mod oscillator;
 pub mod phase;
