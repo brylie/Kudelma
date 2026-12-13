@@ -95,18 +95,33 @@ fn a_screen_readers_text_applies_it() {
     assert_eq!(formula(&ui, module).as_deref(), Some("max(a, b)"));
 }
 
-/// The tile's readout reads the formula from the module's data, through the
-/// scene, as the canvas draws it (expression.md, rule 16).
+/// What the tile's readout and spoken line show now, as the canvas draws
+/// them.
+fn tile_words(ui: &mut Ui, module: u32) -> (String, String) {
+    let _ = ui.redraw();
+    let values = &ui.app().session.values;
+    let readout = values
+        .get(module, 0)
+        .map(|value| value.text.clone())
+        .unwrap_or_default();
+    (readout, values.spoken(module).unwrap_or_default().to_string())
+}
+
+/// **Apply** commits a formula that reads, and the tile's readout and
+/// spoken line follow the new formula at once, though the output, 0 with
+/// nothing patched, does not change. Undo brings the old words back
+/// (expression.md, rule 16).
 #[test]
-fn the_tile_reads_the_applied_formula() {
+fn apply_commits_and_the_tile_follows() {
     let (mut ui, module, field) = with_expression();
-    type_formula(&mut ui, &field, "a * b + 0.1");
-    ui.tap(Key::Enter, Modifiers::NONE);
-    let loom_core::WidgetKind::Readout { text: Some(text), .. } = EXPRESSION.panel.widgets[0].kind else {
-        panic!("the Expression's readout forms its own text")
-    };
-    let controller = &ui.app().session.controller;
-    let node = controller.graph().node(ModuleId(module)).unwrap();
-    let words = crate::scene::panel_text(controller, (ModuleId(module), node), text, None);
-    assert_eq!(words, "a * b + 0.1 = 0.00");
+    assert_eq!(tile_words(&mut ui, module).0, "a = 0.00");
+    type_formula(&mut ui, &field, "b");
+    ui.click_text("Apply");
+    assert_eq!(formula(&ui, module).as_deref(), Some("b"));
+    assert_eq!(
+        tile_words(&mut ui, module),
+        ("b = 0.00".to_string(), "Expression: b. Out 0.00".to_string())
+    );
+    ui.send(Message::Undo);
+    assert_eq!(tile_words(&mut ui, module).0, "a = 0.00");
 }

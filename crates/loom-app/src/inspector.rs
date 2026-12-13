@@ -884,8 +884,11 @@ impl App {
         {
             return;
         }
-        if let Err(error) = self.set_module_data(ModuleId(module), index, loom_core::SlotData::Text(text.into())) {
-            self.alerts.warn(error.to_string());
+        match self.set_module_data(ModuleId(module), index, loom_core::SlotData::Text(text.into())) {
+            // The tile's readout reads the formula, and no display value
+            // changes with it, so the scene is built again now.
+            Ok(()) => self.refresh(),
+            Err(error) => self.alerts.warn(error.to_string()),
         }
     }
 
