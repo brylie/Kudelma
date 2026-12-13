@@ -579,6 +579,7 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::Radio { .. } | WidgetViewKind::Segmented { .. } => Role::RadioGroup,
         WidgetViewKind::Select { .. } => Role::ComboBox,
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => Role::Group,
+        WidgetViewKind::Keys => Role::Toolbar,
         _ => Role::Image,
     }
 }
@@ -639,6 +640,15 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // Curve, Screen reader).
         WidgetViewKind::Curve(_) => {
             return Access::new(Role::Image, detail.name.clone()).description(widget.text.clone());
+        }
+        // A toolbar of toggle buttons, one per key, inside; it says how
+        // many keys are held (panel-widgets.md, Keys).
+        WidgetViewKind::Keys => {
+            let access = Access::new(Role::Toolbar, detail.name.clone());
+            return match &detail.keys {
+                Some(keys) => access.description(keys.held_words()),
+                None => access,
+            };
         }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
@@ -1266,6 +1276,15 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         // Built by `canvas_nodes` from the twin it moves, and a grid's
         // lanes, cells, and scrollbar by `GridNodes`.
         Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } | Piece::Bar => Access::label(detail.name.clone()),
+        // A key is a toggle button with a pressed state. A click latches
+        // it, as Enter does, because a click cannot hold
+        // (panel-widgets.md, Keys).
+        Piece::Key(key) => {
+            let keys = detail.keys.clone().unwrap_or_default();
+            Access::new(Role::Button, keys.key_words(key))
+                .value(Value::On(keys.is_held(key)))
+                .action(Action::Click)
+        }
         Piece::Second => {
             let second = widget.second.as_ref();
             let position = second.map_or(0.0, |second| second.position);
@@ -1287,6 +1306,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
     let found = match piece {
         Piece::Whole | Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } | Piece::Bar => None,
+        Piece::Key(key) => Some(loom_canvas::key_rect(core, key, crate::canvas::canvas_style())),
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,

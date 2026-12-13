@@ -17,6 +17,7 @@ mod announced;
 mod grid;
 mod grid_attributes;
 mod grid_scroll;
+mod keys;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.
@@ -742,6 +743,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             resets_clip: false,
             grid: None,
             about: None,
+            keys: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);

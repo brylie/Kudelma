@@ -124,6 +124,8 @@ pub struct KeysValue {
     pub latched: u16,
     /// The name of the C the keys start on, such as "C4".
     pub c_name: String,
+    /// The octave number the keys play in: 4 for C4 to B4.
+    pub octave: i32,
 }
 
 impl KeysValue {
@@ -135,6 +137,51 @@ impl KeysValue {
     /// True while key `key` is latched.
     pub fn is_latched(&self, key: usize) -> bool {
         self.latched & (1 << key) != 0
+    }
+
+    /// The range the keys play, as a screen reader says it: "C4 to B4".
+    pub fn range_words(&self) -> String {
+        format!("C{0} to B{0}", self.octave)
+    }
+
+    /// Key `key` as a screen reader says it, with its state: "C4", "C sharp
+    /// 4, held", "C4, latched" (panel-widgets.md, Keys).
+    pub fn key_words(&self, key: usize) -> String {
+        const NAMES: [&str; crate::keys::KEYS] = [
+            "C",
+            "C sharp",
+            "D",
+            "D sharp",
+            "E",
+            "F",
+            "F sharp",
+            "G",
+            "G sharp",
+            "A",
+            "A sharp",
+            "B",
+        ];
+        let name = NAMES[key.min(crate::keys::KEYS - 1)];
+        let note = if name.len() > 1 {
+            format!("{name} {}", self.octave)
+        } else {
+            format!("{name}{}", self.octave)
+        };
+        if self.is_latched(key) {
+            format!("{note}, latched")
+        } else if self.is_held(key) {
+            format!("{note}, held")
+        } else {
+            note
+        }
+    }
+
+    /// How many keys are held, latched or not, as words: "2 keys held".
+    pub fn held_words(&self) -> String {
+        match self.held.count_ones() {
+            1 => "1 key held".to_string(),
+            count => format!("{count} keys held"),
+        }
     }
 }
 

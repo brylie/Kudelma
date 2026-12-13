@@ -227,3 +227,125 @@ fn closing_the_pane_lets_go_of_a_held_key() {
     let _ = ui.redraw();
     assert_eq!(held(&ui), 0.0);
 }
+
+/// The Keyboard alone on a patch, drawn, with the Keys widget on screen.
+fn keyboard() -> Ui {
+    let patch = crate::module_view::hollow(&ui::KEYBOARD);
+    let app = crate::module_sheet::open(patch, crate::preferences::ReducedMotion::Off).expect("the Keyboard opens");
+    let mut ui = Ui::with_app(app);
+    ui.centre_on(KEYS_MODULE);
+    let _ = ui.redraw();
+    ui
+}
+
+/// The Keyboard's module ID in [`keyboard`].
+const KEYS_MODULE: u32 = crate::module_view::MODULE;
+
+/// Where key `key` is drawn, in the window: the middle of its free part,
+/// below the black keys for a white key.
+fn key_point(ui: &mut Ui, key: usize) -> Point {
+    let rect = ui
+        .app()
+        .session
+        .scene
+        .module(KEYS_MODULE)
+        .and_then(|m| m.widget_bounds(0))
+        .expect("the keys are drawn");
+    let body = loom_canvas::key_rect(rect, key, crate::canvas::canvas_style());
+    let y = if [1, 3, 6, 8, 10].contains(&key) {
+        body.y + body.height * 0.5
+    } else {
+        body.y + body.height - 6.0
+    };
+    ui.canvas().to_window(Point::new(body.center_x(), y))
+}
+
+/// The hold of key `key`, counted from 1 as the parameters are named.
+fn key(ui: &Ui, key: usize) -> f32 {
+    value(ui, KEYS_MODULE, &format!("key{key}"))
+}
+
+/// A press holds the key under it until the pointer is let go, and a drag
+/// moves the hold from key to key (panel-widgets.md, Keys).
+#[test]
+fn a_press_holds_a_key_and_a_drag_moves_the_hold() {
+    let mut ui = keyboard();
+    let c = key_point(&mut ui, 0);
+    let d = key_point(&mut ui, 2);
+    ui.move_to(c);
+    ui.press();
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 1), 1.0, "C is held");
+    ui.move_to(d);
+    let _ = ui.redraw();
+    assert_eq!((key(&ui, 1), key(&ui, 3)), (0.0, 1.0), "the hold moved to D");
+    ui.release();
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 3), 0.0, "letting go releases D");
+    let keys = ui.app().session.values.get(KEYS_MODULE, 0).and_then(|v| v.keys.clone());
+    assert_eq!(keys.map(|k| k.c_name), Some("C4".to_string()));
+}
+
+/// Shift-click latches a key past the pointer's release; Backspace lets
+/// go of the latched keys, and so does Panic (panel-widgets.md, Keys).
+#[test]
+fn shift_click_latches_a_key_until_backspace_or_panic() {
+    let mut ui = keyboard();
+    let e = key_point(&mut ui, 4);
+    ui.move_to(e);
+    let _ = ui.hold(Modifiers::SHIFT);
+    ui.press();
+    ui.release();
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 5), 1.0, "E stays down");
+    let latched = ui.app().session.values.get(KEYS_MODULE, 0).and_then(|v| v.keys.clone());
+    assert_eq!(latched.map(|k| k.latched), Some(1 << 4), "E is drawn latched");
+    let _ = ui.tap(Key::Backspace, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 5), 0.0, "Backspace lets go of it");
+
+    ui.move_to(e);
+    let _ = ui.hold(Modifiers::SHIFT);
+    ui.press();
+    ui.release();
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 5), 1.0);
+    ui.send(Message::Panic);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 5), 0.0, "Panic lets go of it");
+}
+
+/// On the focused keys, Right moves the key Space plays, Space held plays
+/// it until it comes up, Enter latches it, and Up raises the octave by one
+/// undo step (panel-widgets.md, Keys).
+#[test]
+fn the_keys_play_from_the_keyboard() {
+    let mut ui = keyboard();
+    let c = key_point(&mut ui, 0);
+    ui.move_to(c);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    let _ = ui.tap(Key::Right, Modifiers::NONE);
+    let _ = ui.key_down(Key::Space, false);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 2), 1.0, "Space holds C sharp");
+    let _ = ui.key_down(Key::Space, true);
+    let _ = ui.key_up(Key::Space);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 2), 0.0, "and lets go as it comes up");
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 2), 1.0, "Enter latches it");
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(key(&ui, 2), 0.0, "and Enter again lets go");
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(value(&ui, KEYS_MODULE, "octave"), 1.0, "Up raises the octave");
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(value(&ui, KEYS_MODULE, "octave"), 0.0, "one undo step lowers it");
+}

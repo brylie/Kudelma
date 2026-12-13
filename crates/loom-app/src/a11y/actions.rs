@@ -222,6 +222,13 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
+        (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {
+            vec![CanvasEvent::KeyLatch {
+                module,
+                widget: index,
+                key: key as u8,
+            }]
+        }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Button) => {
             vec![CanvasEvent::ButtonPressed { module, widget: index }]
         }

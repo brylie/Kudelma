@@ -133,7 +133,7 @@ impl App {
         let Some((module, param)) = self.hold_of(tile, widget, Some(key)) else {
             return;
         };
-        self.set_param(module.0, param, 1.0);
+        // Noted first, so the refresh the change brings draws it latched.
         self.note_hold(Hold {
             view,
             tile,
@@ -143,6 +143,7 @@ impl App {
             key: Some(key),
             latched: true,
         });
+        self.set_param(module.0, param, 1.0);
     }
 
     /// Lets go of every latched key of the Keys widget `widget` of `tile`
@@ -223,6 +224,7 @@ impl App {
                     held,
                     latched: self.latched_keys(id, keys.start),
                     c_name: format!("C{}", 4 + node.params[octave].round() as i32),
+                    octave: 4 + node.params[octave].round() as i32,
                 };
                 let tile = crate::surface::drawn_tile(&self.session.hierarchy, id.0);
                 shown.push((tile, widget, value));

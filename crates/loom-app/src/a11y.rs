@@ -417,6 +417,7 @@ impl crate::App {
             let face = described.is_some_and(|w| w.face_spec().is_some());
             let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
             let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
+            let keys = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Keys { .. }));
             let show = described.is_some_and(|w| w.shows_grid().is_some());
             let chord = described.and_then(|w| w.picks_chord());
             let kind = if let Some((_, field)) = chord {
@@ -427,6 +428,8 @@ impl crate::App {
                 tree::WidgetKey::Grid
             } else if curve {
                 tree::WidgetKey::Curve
+            } else if keys {
+                tree::WidgetKey::Keys
             } else if show {
                 tree::WidgetKey::Show
             } else if !control {
@@ -457,6 +460,16 @@ impl crate::App {
                 name
             } else if !view.label.is_empty() {
                 view.label.clone()
+            } else if let Some(keys) = self
+                .session
+                .values
+                .get(tile.id, index)
+                .and_then(|value| value.keys.as_ref())
+            {
+                // The toolbar is named by its module and the notes it plays:
+                // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
+                let module = node.map_or("Keys", |node| node.descriptor.name);
+                format!("{module}, {}", keys.range_words())
             } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID.
@@ -521,6 +534,11 @@ impl crate::App {
                         }
                     }),
                     about,
+                    keys: self
+                        .session
+                        .values
+                        .get(tile.id, index)
+                        .and_then(|value| value.keys.clone()),
                 },
             );
         }

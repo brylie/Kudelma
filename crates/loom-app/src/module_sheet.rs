@@ -821,7 +821,7 @@ fn room(zoom: f32) -> f32 {
 
 /// Opens a patch as `--dump-ui` does, with this motion whatever the system
 /// says.
-fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
+pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.

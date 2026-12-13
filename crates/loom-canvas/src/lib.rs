@@ -42,6 +42,7 @@ mod grid_attribute;
 mod hover;
 mod input;
 mod keys;
+pub use keys::{KEYS, key_rect};
 mod reaction;
 mod record;
 mod scene;
