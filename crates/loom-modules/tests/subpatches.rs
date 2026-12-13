@@ -7,7 +7,8 @@
 use crate::common;
 
 use common::{Note, SAMPLE_RATE, load_patch, patch_path, render, render_with};
-use loom_core::{EngineConfig, EngineParts, ModuleId, ModuleNames, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, param};
+use loom_modules::{filter, osc};
 use loom_patch::Patch;
 
 /// Length of each render: 0.2 s, as the golden patch tests use.
@@ -125,7 +126,7 @@ fn a_collapse_renders_bit_identical_to_the_flat_patch() {
     let oscillator = flat
         .modules
         .iter()
-        .filter(|m| ["loom.osc.saw@1", "loom.filter.multimode@1"].contains(&m.kind.as_str()))
+        .filter(|m| [osc::SAW.kind(), filter::SVF.kind()].contains(&m.kind))
         .map(|m| m.id)
         .collect::<Vec<_>>();
     assert_eq!(oscillator.len(), 2, "the subtractive example has these two");
@@ -159,7 +160,7 @@ fn an_edit_inside_keeps_the_state_of_the_other_inner_modules() {
         if position >= 2_048 && !added {
             // As the app does for a module added inside the Voice: a new
             // flat module, unconnected, and one commit.
-            parts.controller.add_module("loom.osc.sine").unwrap();
+            parts.controller.add_module(&osc::SINE).unwrap();
             parts.controller.commit().unwrap();
             added = true;
         }
@@ -178,7 +179,7 @@ const THREE_SOURCES: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.5}),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.148354}),
         PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 3.0}),
         PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0.3}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
@@ -189,7 +190,7 @@ const THREE_SOURCES: &str = r#"Patch(
         PatchCable(from: (2, "phase"), to: (3, "phase")),
         PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (1, "gate"), to: (6, "gate")),
-        PatchCable(from: (4, "lowpass"), to: (9, "in")),
+        PatchCable(from: (4, "low_pass"), to: (9, "in")),
     ],
 )"#;
 
@@ -253,13 +254,7 @@ fn assignments_from_both_sides_sum_as_the_file_loads_them() {
         hierarchy.sync(&mut parts.controller).unwrap();
         let svf = hierarchy.id_at(&inside, 4).unwrap();
         let saw = hierarchy.id_at(&inside, 3).unwrap();
-        let cutoff = parts
-            .controller
-            .graph()
-            .node(svf)
-            .unwrap()
-            .parameter_index("cutoff")
-            .unwrap();
+        let cutoff = param!(filter::SVF, "cutoff").index();
         parts.controller.add_assignment(out(5), svf, cutoff, 0.13).unwrap();
         parts.controller.add_assignment(out(6), svf, cutoff, 0.31).unwrap();
         parts.controller.add_assignment(out(saw.0), svf, cutoff, 0.07).unwrap();
@@ -299,13 +294,7 @@ fn assignments_from_both_sides_sum_as_the_file_loads_them() {
 fn a_collapse_with_three_sources_reloads_as_it_plays() {
     use loom_patch::{Layout, ModulePath};
     let (mut parts, mut hierarchy, _) = three_sources();
-    let cutoff = parts
-        .controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     // The saw's assignment sits between the two outer ones.
     parts
         .controller
@@ -371,13 +360,13 @@ fn ranged(mode: &str, value: f32) -> Patch {
 
 /// The flat filter's id and its cutoff index.
 fn cutoff_of(parts: &EngineParts) -> (ModuleId, usize) {
-    let (svf, node) = parts
+    let (svf, _) = parts
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+        .find(|(_, n)| n.descriptor.id == filter::SVF.id)
         .unwrap();
-    (svf, node.parameter_index("cutoff").unwrap())
+    (svf, param!(filter::SVF, "cutoff").index())
 }
 
 /// Sends CC [`CUTOFF_CC`] with `value`, plays one short buffer, and
@@ -525,6 +514,8 @@ fn a_control_change_at_the_top_renders_as_the_top_of_the_range() {
 /// and 512: Save to library and Insert keep what plays (sub-patches.md,
 /// Library).
 #[test]
+// edge: sets a parameter by the name the sub-patch file exposes (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn a_sub_patch_saved_to_the_library_plays_the_same_inserted_again() {
     use loom_patch::{FlatIds, Hierarchy, Layout, ModulePath};
     let nested = load_patch(&patch_path("nested-subtractive.ron"));

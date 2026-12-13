@@ -7,13 +7,17 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 mod counter;
+pub(crate) mod shift_register;
+mod state_machine;
 mod step_select;
 
 pub use counter::COUNTER;
+pub use shift_register::SHIFT_REGISTER;
+pub use state_machine::STATE_MACHINE;
 pub use step_select::STEP_SELECT;
 
 /// `loom.clock.divide`: fires on the first trigger after a reset, then on
@@ -31,13 +35,13 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     name: "Clock Divide",
     category: "Clock",
     family: loom_core::Family::TimeAndRhythm,
-    description: "With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger.",
+    description: "With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock.",
     inputs: &[
         PortSpec {
-            name: "trigger",
-            label: "Trigger",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
-            description: "The triggers to count.",
+            description: "The clock to count.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -46,7 +50,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "Starts the count again, so the next trigger is the first.",
+            description: "Starts the count again, so the next clock is the first.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -56,16 +60,16 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         name: "trigger",
         label: "Trigger",
         signal: SignalType::Gate,
-        description: "Fires on every Nth trigger.",
+        description: "Fires once every Division clocks.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }],
     params: &[
         ParamSpec {
-            name: "n",
+            name: "division",
             label: "Division",
-            description: "Fires on every Nth trigger.",
+            description: "How many clocks make one firing.",
             min: 1.0,
             max: 64.0,
             default: 2.0,
@@ -76,7 +80,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "offset",
             label: "Offset",
-            description: "Makes each firing this many triggers later. Offset N minus 1 fires on the Nth trigger, once per whole group. A larger offset counts as N minus 1.",
+            description: "Makes each firing this many clocks later. Offset Division minus 1 fires on the last clock of each group. A larger offset counts as Division minus 1.",
             min: 0.0,
             max: 63.0,
             default: 0.0,
@@ -90,7 +94,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         13,
         2,
         &[
-            Widget::number(0, 0, "n"),
+            Widget::number(0, 0, "division"),
             Widget::number(5, 0, "offset"),
             Widget::light(10, 0, "fired"),
         ],
@@ -121,8 +125,8 @@ struct Divide {
 }
 
 impl Divide {
-    const N: usize = DIVIDE.param_index("n").unwrap();
-    const OFFSET: usize = DIVIDE.param_index("offset").unwrap();
+    const DIVISION: usize = param_index!(DIVIDE, "division");
+    const OFFSET: usize = param_index!(DIVIDE, "offset");
 
     fn new() -> Self {
         Self {
@@ -153,7 +157,7 @@ impl Module for Divide {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let n = io.param(Self::N);
+        let n = io.param(Self::DIVISION);
         let offset = io.param(Self::OFFSET);
         let ([trigger_in, reset], [out]) = io.split::<2, 1>();
         for (i, ((out, &t), &r)) in out.iter_mut().zip(trigger_in).zip(reset).enumerate() {
@@ -180,7 +184,7 @@ impl Module for Divide {
         // The engine clamps and rounds whole-number parameters, so the
         // casts below are exact. `max(1)` guards the division all the same.
         match index {
-            Self::N => self.n = (value as u64).max(1),
+            Self::DIVISION => self.n = (value as u64).max(1),
             Self::OFFSET => self.offset = value as u64,
             _ => {}
         }
@@ -317,9 +321,9 @@ struct Compare {
 }
 
 impl Compare {
-    const MODE: usize = COMPARE.param_index("mode").unwrap();
-    const HYSTERESIS: usize = COMPARE.param_index("hysteresis").unwrap();
-    const WIDTH: usize = COMPARE.param_index("width").unwrap();
+    const MODE: usize = param_index!(COMPARE, "mode");
+    const HYSTERESIS: usize = param_index!(COMPARE, "hysteresis");
+    const WIDTH: usize = param_index!(COMPARE, "width");
     /// The modes, as their choice values.
     const ABOVE_MODE: u8 = 0;
     const BELOW_MODE: u8 = 1;
@@ -442,8 +446,8 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[
         ParamSpec {
-            name: "op",
-            label: "Operation",
+            name: "mode",
+            label: "Mode",
             description: "And: all connected inputs are high. Or: any is high. Xor: an odd number are high.",
             min: 0.0,
             max: 2.0,
@@ -473,7 +477,7 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
             gates: [GateReader::new(); 4],
         })
     }),
-    panel: Panel::new(9, 2, &[Widget::select(0, 0, "op"), Widget::toggle(6, 0, "invert")]),
+    panel: Panel::new(9, 2, &[Widget::select(0, 0, "mode"), Widget::toggle(6, 0, "invert")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -490,8 +494,8 @@ struct Logic {
 }
 
 impl Logic {
-    const OP: usize = LOGIC.param_index("op").unwrap();
-    const INVERT: usize = LOGIC.param_index("invert").unwrap();
+    const OP: usize = param_index!(LOGIC, "mode");
+    const INVERT: usize = param_index!(LOGIC, "invert");
 }
 
 impl Module for Logic {
@@ -619,7 +623,7 @@ struct Memory {
 }
 
 impl Memory {
-    const MODE: usize = MEMORY.param_index("mode").unwrap();
+    const MODE: usize = param_index!(MEMORY, "mode");
 }
 
 impl Module for Memory {
@@ -664,6 +668,22 @@ impl Module for Memory {
         values[0] = trigger(self.out);
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &DIVIDE,
+    &COMPARE,
+    &LOGIC,
+    &MEMORY,
+    &COUNTER,
+    &STEP_SELECT,
+    &SHIFT_REGISTER,
+    &STATE_MACHINE,
+];
 
 #[cfg(test)]
 mod tests;

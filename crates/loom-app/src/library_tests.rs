@@ -7,7 +7,8 @@
 use crate::files::fake::{self, Asked};
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source, browser};
-use loom_core::{EngineConfig, ModuleId, ModuleNames};
+use loom_core::{EngineConfig, ModuleId, ModuleNames, param};
+use loom_modules::{filter, level, osc, phase, transport};
 use loom_patch::{ModulePath, Patch};
 use loom_test::TempDir;
 use loom_ui_core::{Modifiers, Point};
@@ -50,7 +51,7 @@ const ARP_FILE: &str = r#"Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
-        PatchCable(from: (5, "beat-phase"), to: (3, "phase")),
+        PatchCable(from: (5, "beat_phase"), to: (3, "phase")),
         PatchCable(from: (6, "pitch"), to: (2, "reset")),
         PatchCable(from: (3, "out"), to: (4, "in")),
     ],
@@ -132,7 +133,7 @@ fn midi_gain_range(app: &App, instance: u32) -> Option<(f32, f32)> {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let amp = app.session.hierarchy.id_at(&inside, 4).expect("the Amplifier");
     let node = app.session.controller.graph().node(amp).unwrap();
-    let index = node.parameter_index("gain").unwrap();
+    let index = param!(level::AMP, "gain").index();
     node.limit(index).map(|limit| (limit.min, limit.max))
 }
 
@@ -206,7 +207,7 @@ fn inner_gain(app: &App, instance: u32) -> f32 {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let amp = app.session.hierarchy.id_at(&inside, 4).expect("the Amplifier");
     let node = app.session.controller.graph().node(amp).unwrap();
-    let gain = node.parameter_index("gain").unwrap();
+    let gain = param!(level::AMP, "gain").index();
     node.descriptor.saved_values(&node.params)[gain]
 }
 
@@ -216,7 +217,7 @@ fn inner_tune(app: &App, instance: u32) -> f32 {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let generator = app.session.hierarchy.id_at(&inside, 2).expect("the phase generator");
     let node = app.session.controller.graph().node(generator).unwrap();
-    let tune = node.parameter_index("tune").unwrap();
+    let tune = param!(phase::PHASE, "tune").index();
     node.descriptor.saved_values(&node.params)[tune]
 }
 
@@ -225,14 +226,7 @@ fn inner_tune(app: &App, instance: u32) -> f32 {
 fn set_inner_tune(app: &mut App, instance: u32, value: f32) {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let generator = app.session.hierarchy.id_at(&inside, 2).expect("the phase generator");
-    let tune = app
-        .session
-        .controller
-        .graph()
-        .node(generator)
-        .unwrap()
-        .parameter_index("tune")
-        .unwrap();
+    let tune = param!(phase::PHASE, "tune").index();
     app.show_level(&inside);
     app.edit(|app| {
         app.set_param(generator.0, tune, value);
@@ -417,6 +411,8 @@ fn two_linked_instances_have_separate_definitions() {
 /// value keeps the link; Unlink on the tile menu is a step of its own
 /// (sub-patches.md, Copies and editing).
 #[test]
+// edge: reads the parameter the sub-patch file exposes (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
@@ -896,7 +892,7 @@ fn duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out()
     let mut with_transport = Patch::from_ron(&text).unwrap();
     with_transport.modules.push(loom_patch::PatchModule {
         id: 99,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -964,7 +960,7 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     assert_eq!(app.ui_snapshot().status, "Copied Sine");
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.modules.len(), 1);
-    assert_eq!(copied.modules[0].kind, "loom.osc.sine@1");
+    assert_eq!(copied.modules[0].kind, osc::SINE.kind());
     app.duplicate();
     assert_eq!(app.ui_snapshot().status, "Duplicated Sine");
     assert_eq!(
@@ -1135,6 +1131,8 @@ fn save_to_library_asks_before_replacing_a_file_named_without_its_extension() {
 /// exposed changes the stored copy, so it unlinks the tile as an edit
 /// would; one on an exposed value keeps the link (Notes from building).
 #[test]
+// edge: reads the parameter the sub-patch file exposes (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
@@ -1216,7 +1214,7 @@ const COMB_FILE: &str = r#"Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+        PatchCable(from: (2, "low_pass"), to: (3, "in")),
     ],
     exposed: [Exposed(name: "cutoff", module: 2, param: "cutoff")],
     roles: ["loom.role.filter@1"],
@@ -1228,7 +1226,7 @@ const SLOT_HOST: &str = r#"Patch(
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),
@@ -1264,7 +1262,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
         .exposed_target(part, loom_patch::ItemIndex(0))
         .expect("the comb's cutoff");
     let node = app.session.controller.graph().node(target.module).unwrap();
-    let index = loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap();
+    let index = param!(filter::ONEPOLE, "cutoff").index();
     assert_eq!(node.params[index], 300.0, "the SVF's cutoff came across");
     let saved = app.current_patch();
     assert_eq!(saved.subpatches.len(), 1);
@@ -1639,7 +1637,10 @@ fn a_library_part_past_the_data_limit_is_refused() {
     let data = crate::tests::unknown_data();
     let comb = COMB_FILE.replace("@1\", params: {\"cutoff\": 500.0}", &format!("@1\", {data}"));
     write(&dir.0, "Filters/Comb.ron", &comb);
-    let host = SLOT_HOST.replace("@1\", params: {\"cutoff\": 300.0}", &format!("@1\", {data}"));
+    let host = SLOT_HOST.replace(
+        "@2\", params: {\"resonance\": 0.0479128, \"cutoff\": 300.0}",
+        &format!("@2\", {data}"),
+    );
     let mut app = app_with(&host, &dir.0);
     let before = app.current_patch();
     let _ = app.send(Message::SwapSlot {
@@ -1863,4 +1864,24 @@ fn an_expose_drag_from_under_the_hint_says_both() {
     assert!(status.contains(&format!("{label} is exposed on Voice")), "{status}");
     assert!(status.contains(&copy), "{status}");
     assert_eq!(listener.hears(&mut ui), [status]);
+}
+
+/// An edit inside a linked instance that a message which keeps the patch
+/// finishes, such as an audio reconnect's `finish_edits`, still tells
+/// autosave: the unlink it makes changes the patch (#1097).
+#[test]
+fn an_unlink_at_the_end_of_an_edit_wakes_autosave() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let first = insert(&mut ui, "Voice", true);
+    let app = ui.app_mut();
+    let inside = app.session.hierarchy.path_of(ModuleId(first));
+    let generator = app.session.hierarchy.id_at(&inside, 2).unwrap();
+    app.show_level(&inside);
+    app.start_slider_edit();
+    app.set_param(generator.0, 0, 0.1);
+    app.session.document.settle();
+    app.finish_edits();
+    assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None, "unlinked");
+    assert!(!app.session.document.is_settled(), "autosave looks again");
 }

@@ -1,0 +1,21 @@
+# Structure, arrangement, and state
+
+Part of the [module catalogue](../module-catalogue.md), which says how to read an entry and how to change one.
+
+| ID | Type | What it does | Traits | Phase | Req. | Status |
+|---|---|---|---|---|---|---|
+| MT-STRUCT-01 | Sub-patch | A group of modules collapsed into one, with its own ports and panel. Modes: single, layer (all members run and mix), select (one member runs, chosen by a control), and stack (N copies, each with its own spread values). | Spread | M2 | FR-ENCAP-01, FR-ENCAP-10 | Built: the file format, flattening, the editor (collapse, dissolve, open, breadcrumb, undo across levels), exposed parameters and displays on the surface, designed panels in the file, the library with linked items, copies on the clipboard, roles and slots, and the layer, select, and stack modes with spread and stereo spread ([sub-patches](../../design/sub-patches.md)); the panel editor follows ([#76](https://github.com/brylie/LoomDSP/issues/76)) |
+| MT-STRUCT-02 | Patch input and output | Ports inside a sub-patch that become its outer ports. | | M2 | FR-ENCAP-01 | Built (`loom.struct.input`, `loom.struct.output`) |
+| MT-STRUCT-03 | Slot | A place that holds any module or sub-patch that fills a given role. Swapped from a menu, with cables kept and a 10 ms crossfade. | | M2 | FR-ENCAP-08 | Built (`loom.struct.slot`, with the hidden `loom.struct.fade`; [sub-patches](../../design/sub-patches.md#slots)) |
+| MT-STRUCT-04 | Effect chain (abstraction) | Several effect slots in series, each with its own mix. | | M2 | FR-ENCAP-08 | Built (`crates/loom-app/library/Effect chain.ron`, a built-in; [sub-patches](../../design/sub-patches.md#the-effect-chain-mt-struct-04)) |
+| MT-ARR-01 | Note cycle | Plays stored notes of any length and pitch, drawn or recorded, in a loop that is N bars long, and fires an end trigger. It is read by a phase, which follows the bar when unpatched, so phase modules play the same notes faster, backward, or later. The play gate counts as high when unpatched, so a cycle with nothing patched is a plain sequencer. Its editor is a piano roll. | Timebase, Scale awareness | M3 | FR-LIB-20 | Specified ([arrangement](../../design/arrangement.md), with its notes in [module data](../../design/module-data.md#notes). Its editor, playing backward, and how chance is drawn are not specified yet) |
+| MT-ARR-02 | Audio cycle | Plays a stored audio loop that is N bars long, read from the bar phase, and fires an end trigger. | | M4 | FR-LIB-20 | Specified ([arrangement](../../design/arrangement.md)) |
+| MT-ARR-03 | Looper group (abstraction) | Rotates through its cycles, N loops each, and fires a trigger when a round completes. | | M3 | FR-LIB-21 | Specified ([arrangement](../../design/arrangement.md)) |
+| MT-ARR-04 | Part (abstraction) | A looper group plus a rounds counter. | | M3 | FR-LIB-24 | Specified ([arrangement](../../design/arrangement.md)) |
+| MT-ARR-05 | Song sequencer (abstraction) | Steps through parts as each one finishes. | | M3 | FR-LIB-24 | Specified ([arrangement](../../design/arrangement.md)) |
+| MT-ARR-06 | Fade controller (abstraction) | Fades the whole patch in or out on cue, and can start and stop a recorder. | | M3 | New | Planned |
+| MT-ARR-07 | Conductor (abstraction) | A list of sections with lengths in bars. Each section switches sequencer patterns and recalls scenes. | | M3 | New | Planned |
+| MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M3 | New | Planned |
+| MT-STATE-01 | Scene | Stores the state of chosen modules and recalls it on a trigger, with an optional morph time. | | M3 | FR-LIB-23 | Planned |
+| MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M3 | FR-LIB-23, FR-PERF-03 (presets, M4) | Planned |
+| MT-MULTI-01 | Split processors (abstraction) | A family of four built-in patches. Each splits a sound, has an effect slot on each part, and adds the parts again. The splits are by frequency, left and right, mid and side, and quiet and loud. Proposed: a fifth split, attack and sustain, which waits for MT-SPEC-03. | | M3.5 | FR-ENCAP-08 | Planned |

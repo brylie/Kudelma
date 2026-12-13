@@ -5,7 +5,7 @@ use super::{LINE_COLUMNS, RING_TWO_ROWS, ring_face};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleConfig, ModuleDescriptor,
     ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
-    Widget,
+    Widget, param_index,
 };
 use loom_dsp::phase::warp;
 use loom_rt::Smoothed;
@@ -169,8 +169,8 @@ struct PhaseWarp {
 }
 
 impl PhaseWarp {
-    const SHAPE: usize = WARP.param_index("shape").unwrap();
-    const AMOUNT: usize = WARP.param_index("amount").unwrap();
+    const SHAPE: usize = param_index!(WARP, "shape");
+    const AMOUNT: usize = param_index!(WARP, "amount");
 
     /// At the default settings.
     fn new(config: &ModuleConfig) -> Self {

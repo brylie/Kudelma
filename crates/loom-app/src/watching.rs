@@ -14,6 +14,7 @@
 
 use crate::watcher::{Ledger, Watched, Watcher, keep};
 use crate::{App, Message, audio_watch, bench, control, devices, input_watch, learn, lights, monitor, preferences};
+use loom_modules::io;
 use loom_ui::Waker;
 
 /// How many audio or input events may be in flight, as their channels held
@@ -327,8 +328,8 @@ impl App {
                 .graph()
                 .nodes()
                 .filter_map(|(id, node)| {
-                    (node.descriptor.id == "loom.io.audio-in")
-                        .then(|| self.session.controller.display_source(id, 0))
+                    (node.descriptor.id == io::AUDIO_IN.id)
+                        .then(|| self.session.controller.display_source(id, crate::input_session::ACTIVE))
                         .flatten()
                 })
                 .collect(),

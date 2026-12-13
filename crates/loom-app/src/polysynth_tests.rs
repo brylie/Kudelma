@@ -8,7 +8,8 @@ use crate::a11y::tree::{list_id, tile_id};
 use crate::inspector::ids::{Kind, row};
 use crate::ui_test::{A11yNode, A11yTree, Ui};
 use accesskit::{Action, Role};
-use loom_core::{ModuleId, ModuleNames};
+use loom_core::{ModuleId, ModuleNames, ParamKey, param};
+use loom_modules::{env, midi, voice};
 use loom_patch::FRONT_PANEL;
 use loom_ui_core::{Key, Modifiers};
 
@@ -31,11 +32,12 @@ fn output_hover(ui: &Ui, module: u32) -> String {
 }
 
 /// The value as text the tile shows for `param` on `module`.
-fn shown_text(ui: &Ui, module: u32, param: &str) -> String {
+fn shown_text(ui: &Ui, module: u32, key: ParamKey) -> String {
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == module).expect("the tile");
     let node = ui.app().session.controller.graph().node(ModuleId(module)).unwrap();
-    let label = node.descriptor.params[node.descriptor.param_index(param).unwrap()].label;
+    assert!(key.is_of(node.descriptor), "{key} is not on {}", node.descriptor.id);
+    let label = key.spec().label;
     tile.widgets
         .iter()
         .find(|w| w.label == label)
@@ -103,7 +105,7 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     assert_eq!(amount.range(), Some((-0.01, 0.01)));
     assert_eq!(amount.number(), Some(0.0003));
     assert_eq!(amount.numeric_step(), Some(0.0002));
-    assert_eq!(shown_text(&ui, SPREAD, "amount"), "0.0003");
+    assert_eq!(shown_text(&ui, SPREAD, param!(voice::SPREAD, "amount")), "0.0003");
     let limit = "The front panel limits it to 0.0000 to 0.0030";
     assert_eq!(amount.description(), Some(format!("0.0003. {limit}").as_str()));
     assert!(amount.offers(Action::Increment));
@@ -124,9 +126,9 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
 
     ui.a11y_action(&tile_id(SPREAD).with("param").with("amount"), Action::Increment);
     let node = ui.app().session.controller.graph().node(ModuleId(SPREAD)).unwrap();
-    let value = node.params[node.descriptor.param_index("amount").unwrap()];
+    let value = node.params[param!(voice::SPREAD, "amount").index()];
     assert!(value > 0.0003, "an Increment raises the amount: {value}");
-    let shown = shown_text(&ui, SPREAD, "amount");
+    let shown = shown_text(&ui, SPREAD, param!(voice::SPREAD, "amount"));
     assert_ne!(shown, "0.0003", "the tile shows the new value");
     let tree = ui.a11y_tree();
     assert_eq!(
@@ -153,7 +155,7 @@ fn spreads_seed_row_is_in_use_only_in_random() {
     let even = even.ui_id().expect("the option has a UI ID").clone();
     ui.a11y_action(&even, Action::Click);
     let node = ui.app().session.controller.graph().node(ModuleId(SPREAD)).unwrap();
-    assert_eq!(node.params[node.descriptor.param_index("mode").unwrap()], 0.0);
+    assert_eq!(node.params[param!(voice::SPREAD, "mode").index()], 0.0);
     assert_eq!(ui.a11y_tree().node_by_id(&seed).name(), Some("Seed, Not used in Even"));
 }
 
@@ -166,7 +168,7 @@ fn a_screen_reader_finds_voice_splits_first_voice() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.voice.split")
+        .add_module(&voice::SPLIT)
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.redraw();
@@ -183,7 +185,7 @@ fn add_assigner(ui: &mut Ui) -> u32 {
         .app_mut()
         .session
         .controller
-        .add_module("loom.voice.assign")
+        .add_module(&voice::ASSIGN)
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.redraw();
@@ -194,8 +196,12 @@ fn add_assigner(ui: &mut Ui) -> u32 {
 /// would, without the count edit's mode switch.
 fn store(ui: &mut Ui, module: u32, voices: f32, mode: f32) {
     let controller = &mut ui.app_mut().session.controller;
-    controller.set_param_named(ModuleId(module), "voices", voices).unwrap();
-    controller.set_param_named(ModuleId(module), "mode", mode).unwrap();
+    controller
+        .set(ModuleId(module), param!(voice::ASSIGN, "voices"), voices)
+        .unwrap();
+    controller
+        .set(ModuleId(module), param!(voice::ASSIGN, "mode"), mode)
+        .unwrap();
     ui.app_mut().commit();
     ui.redraw();
 }
@@ -322,7 +328,7 @@ fn midi_notes_mode_says_the_choice_it_plays() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.io.midi-note")
+        .add_module(&midi::NOTE_IN)
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.redraw();
@@ -335,13 +341,15 @@ fn midi_notes_mode_says_the_choice_it_plays() {
 const KNOBS: [(&str, u32, &str, &str); 6] = [
     ("Detune", SPREAD, "amount", "10%"),
     ("Cutoff", 7, "cutoff", "1.2 kHz"),
-    ("Resonance", 7, "resonance", "0.400"),
+    ("Resonance", 7, "resonance", "0.109"),
     ("LFO rate", 5, "rate", "0.25 Hz"),
     ("LFO depth", 6, "factor", "50%"),
     ("Release", 8, "release", "1.2 s"),
 ];
 
 /// The value of `param` of module `id`.
+// edge: reads a parameter by name on whichever module a test gives it (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn value(ui: &Ui, id: u32, param: &str) -> f32 {
     let node = ui
         .app()
@@ -405,8 +413,7 @@ fn expose_puts_a_seventh_knob_on_the_designed_panel() {
         hierarchy.panel_of(FRONT_PANEL).cloned().expect("a designed panel")
     };
     let before = design(&ui);
-    let node = ui.app().session.controller.graph().node(ModuleId(8)).expect("it");
-    let attack = node.parameter_index("attack").expect("its attack");
+    let attack = param!(env::ENVELOPE, "attack").index();
     ui.app_mut().expose(8, attack);
     let _ = ui.redraw();
     assert_eq!(ui.app().ui_snapshot().status, "Attack added to the panel");

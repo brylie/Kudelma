@@ -1285,6 +1285,8 @@ impl Saving<'_> {
 
 /// The limits of the data slot `slot` of a module of this `kind`, when it is one for
 /// audio that this build knows.
+// edge: a saved kind and data slot name (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 pub fn audio_limits(registry: &Registry, kind: &str, slot: &str) -> Option<&'static BufferSpec> {
     let known = registry.resolve(kind).ok()?;
     known.data.get(known.data_index(slot)?)?.buffer()

@@ -5,6 +5,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -21,8 +22,8 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     description: "Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.",
     inputs: &[
         PortSpec {
-            name: "trigger",
-            label: "Trigger",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
             description: "Each rising edge moves one step. The first after the start or a reset plays step 1.",
             default: PortDefault::Value(0.0),
@@ -33,7 +34,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge goes back to step 1, and the next trigger plays it.",
+            description: "A rising edge goes back to step 1, and the next clock plays it.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -127,7 +128,7 @@ struct Counter {
 }
 
 impl Counter {
-    const STEPS: usize = COUNTER.param_index("steps").unwrap();
+    const STEPS: usize = param_index!(COUNTER, "steps");
 
     fn new() -> Self {
         Self {

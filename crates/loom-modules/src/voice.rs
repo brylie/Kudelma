@@ -3,18 +3,20 @@
 #[cfg(test)]
 mod tests;
 
-use crate::rand::{VOICE_SPREAD_STREAM, seed_from, seed_param, stream};
+use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{GateReader, hold_finite};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    input_index, output_index, param_index,
 };
 use loom_rt::Smoothed;
 
 /// The `voices` parameter that the note sources share: how many output voices
 /// the module has, starting at `default`. It shapes the graph, so it is not
-/// modulated. Every source starts at 1 voice except Chord, at 8 (polyphony,
-/// rule 12).
+/// modulated. Every source starts at 1 voice except Chord and the note effects
+/// that play several notes at once, at 8 (polyphony, rule 12).
 pub(crate) const fn voices_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "voices",
@@ -142,8 +144,8 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Sum", "Average", "Last", "Lowest", "Highest"]),
         ParamSpec {
-            name: "handoff",
-            label: "Gate hand-off",
+            name: "hand_off",
+            label: "Hand-off",
             description: "When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again.",
             min: 0.0,
             max: 1.0,
@@ -156,7 +158,7 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[2, 3, 4]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "handoff")]),
+    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "hand_off")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -172,7 +174,7 @@ struct Merge {
     selected: usize,
     mode: usize,
     previous_mode: Option<usize>,
-    /// The `handoff` choice as last set: 0 Legato, 1 Retrigger.
+    /// The `hand_off` choice as last set: 0 Legato, 1 Retrigger.
     handoff: usize,
     /// In Retrigger and a selection mode, the voice chosen on the frame
     /// before and whether its gate was high then. `None` until a frame in
@@ -182,12 +184,12 @@ struct Merge {
 }
 
 impl Merge {
-    const IN: usize = MERGE.input_index("in").unwrap();
-    const GATE_IN: usize = MERGE.input_index("gate").unwrap();
-    const OUT: usize = MERGE.output_index("out").unwrap();
-    const GATE_OUT: usize = MERGE.output_index("gate").unwrap();
-    const MODE: usize = MERGE.param_index("mode").unwrap();
-    const HANDOFF: usize = MERGE.param_index("handoff").unwrap();
+    const IN: usize = input_index!(MERGE, "in");
+    const GATE_IN: usize = input_index!(MERGE, "gate");
+    const OUT: usize = output_index!(MERGE, "out");
+    const GATE_OUT: usize = output_index!(MERGE, "gate");
+    const MODE: usize = param_index!(MERGE, "mode");
+    const HANDOFF: usize = param_index!(MERGE, "hand_off");
 
     /// True when `candidate` should replace `previous` in Lowest (mode 3) or
     /// Highest (mode 4). A non-finite value never wins over a finite one
@@ -419,17 +421,17 @@ struct Split {
 }
 
 impl Split {
-    const IN: usize = SPLIT.input_index("in").unwrap();
-    const FIRST: usize = SPLIT.param_index("first").unwrap();
+    const IN: usize = input_index!(SPLIT, "in");
+    const FIRST: usize = param_index!(SPLIT, "first");
     const OUTS: [usize; 8] = [
-        SPLIT.output_index("out1").unwrap(),
-        SPLIT.output_index("out2").unwrap(),
-        SPLIT.output_index("out3").unwrap(),
-        SPLIT.output_index("out4").unwrap(),
-        SPLIT.output_index("out5").unwrap(),
-        SPLIT.output_index("out6").unwrap(),
-        SPLIT.output_index("out7").unwrap(),
-        SPLIT.output_index("out8").unwrap(),
+        output_index!(SPLIT, "out1"),
+        output_index!(SPLIT, "out2"),
+        output_index!(SPLIT, "out3"),
+        output_index!(SPLIT, "out4"),
+        output_index!(SPLIT, "out5"),
+        output_index!(SPLIT, "out6"),
+        output_index!(SPLIT, "out7"),
+        output_index!(SPLIT, "out8"),
     ];
     /// What an output past the input's last voice holds: `in`'s declared
     /// default (ADR-0043).
@@ -549,6 +551,9 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Voice spread's streams: one lane, its Random offsets.
+pub(crate) const SPREAD_STREAMS: Streams = Streams::of(&SPREAD, 1);
+
 /// How Voice spread places the voices.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum SpreadMode {
@@ -614,7 +619,7 @@ impl Offsets {
     /// own stream, from -1 up to 1. The side bit stays 0, so both sides of a
     /// voice draw the same offset (ADR-0045).
     fn random(index: usize, seed: u32) -> f32 {
-        2.0 * stream(seed, index.min(15) * 2, VOICE_SPREAD_STREAM).draw() - 1.0
+        2.0 * SPREAD_STREAMS.rng(seed, index.min(15) * 2, 0).draw() - 1.0
     }
 
     /// The offset `mode` uses.
@@ -640,9 +645,9 @@ struct Spread {
 }
 
 impl Spread {
-    const AMOUNT: usize = SPREAD.param_index("amount").unwrap();
-    const MODE: usize = SPREAD.param_index("mode").unwrap();
-    const SEED: usize = SPREAD.param_index("seed").unwrap();
+    const AMOUNT: usize = param_index!(SPREAD, "amount");
+    const MODE: usize = param_index!(SPREAD, "mode");
+    const SEED: usize = param_index!(SPREAD, "seed");
 
     /// A module with every parameter at its default. The cache starts at voice
     /// 0, which no copy has, so the first call fills it.
@@ -791,6 +796,59 @@ pub(crate) const VOICE_OUTPUTS: [PortSpec; 5] = [
     ),
 ];
 
+/// The six note inputs of Voice assigner, which the note effects that are
+/// sources share (`docs/design/note-effects.md`, Rules for sources).
+pub(crate) const NOTE_INPUTS: [PortSpec; 6] = [
+    assign_port(
+        "pitch",
+        "Pitch",
+        "The pitch of each input voice's note. 0 is middle C.",
+        SignalType::Pitch,
+        0.0,
+        PortRange::Signal,
+    ),
+    assign_port(
+        "gate",
+        "Gate",
+        "Each rising edge starts a note on this input voice. Nothing plays without a cable here.",
+        SignalType::Gate,
+        0.0,
+        PortRange::Signal,
+    ),
+    assign_port(
+        "velocity",
+        "Velocity",
+        "The velocity of each input voice's note, from 0 to 1.",
+        SignalType::Modulation,
+        1.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "pressure",
+        "Pressure",
+        "The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "timbre",
+        "Timbre",
+        "The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "level",
+        "Level",
+        "The loudness of each output voice, patched back from its envelope, for Quietest stealing.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Signal,
+    ),
+];
+
 /// `loom.voice.assign` (MT-VOICE-04): gives notes from any source to this
 /// module's own voices, with unison. Spec: `docs/design/polyphony.md`, Voice
 /// assigner.
@@ -801,56 +859,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     category: "Voice",
     family: loom_core::Family::LevelAndRouting,
     description: "Gives notes from any source to this module's own voices, with unison.",
-    inputs: &[
-        assign_port(
-            "pitch",
-            "Pitch",
-            "The pitch of each input voice's note. 0 is middle C.",
-            SignalType::Pitch,
-            0.0,
-            PortRange::Signal,
-        ),
-        assign_port(
-            "gate",
-            "Gate",
-            "Each rising edge starts a note on this input voice. Nothing plays without a cable here.",
-            SignalType::Gate,
-            0.0,
-            PortRange::Signal,
-        ),
-        assign_port(
-            "velocity",
-            "Velocity",
-            "The velocity of each input voice's note, from 0 to 1.",
-            SignalType::Modulation,
-            1.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "pressure",
-            "Pressure",
-            "The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "timbre",
-            "Timbre",
-            "The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "level",
-            "Level",
-            "The loudness of each output voice, patched back from its envelope, for Quietest stealing.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Signal,
-        ),
-    ],
+    inputs: &NOTE_INPUTS,
     outputs: &VOICE_OUTPUTS,
     params: &[
         voices_param(1.0),
@@ -891,24 +900,12 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// An input voice's latest finite note values.
-#[derive(Clone, Copy)]
-struct Values {
-    pitch: f32,
-    velocity: f32,
-    pressure: f32,
-    timbre: f32,
-}
-
-/// Voice assigner's state, all fixed-size (hard rule 1).
+/// Voice assigner's state, all fixed-size (hard rule 1): the shared input
+/// and output halves of a note source (`crate::note::stream`).
 #[derive(Clone)]
 struct Assign {
-    allocator: loom_dsp::voice::Allocator,
-    /// Each input voice's gate, read with the gate thresholds (ADR-0068):
-    /// whether it was high on the last frame.
-    gates: [GateReader; loom_dsp::voice::MAX_VOICES],
-    /// Each input voice's latest finite values, held after its note-off.
-    last: [Values; loom_dsp::voice::MAX_VOICES],
+    reader: NoteReader,
+    writer: NoteWriter,
     mode: usize,
     unison: usize,
 }
@@ -916,9 +913,8 @@ struct Assign {
 impl Default for Assign {
     fn default() -> Self {
         Self {
-            allocator: loom_dsp::voice::Allocator::default(),
-            gates: [GateReader::new(); loom_dsp::voice::MAX_VOICES],
-            last: [Self::DEFAULTS; loom_dsp::voice::MAX_VOICES],
+            reader: NoteReader::new(Self::DEFAULTS),
+            writer: NoteWriter::default(),
             mode: ASSIGN.params[Self::MODE].default as usize,
             unison: ASSIGN.params[Self::UNISON].default as usize,
         }
@@ -926,30 +922,38 @@ impl Default for Assign {
 }
 
 impl Assign {
-    const PITCH_IN: usize = ASSIGN.input_index("pitch").unwrap();
-    const GATE_IN: usize = ASSIGN.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = ASSIGN.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = ASSIGN.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = ASSIGN.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = ASSIGN.input_index("level").unwrap();
-    const PITCH_OUT: usize = ASSIGN.output_index("pitch").unwrap();
-    const GATE_OUT: usize = ASSIGN.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = ASSIGN.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = ASSIGN.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = ASSIGN.output_index("timbre").unwrap();
-    const MODE: usize = ASSIGN.param_index("mode").unwrap();
-    const UNISON: usize = ASSIGN.param_index("unison").unwrap();
-    /// The inputs that set how many input voices can play (rule 4). `level`
-    /// is indexed by output voice, so it does not count.
-    const NOTE_INPUTS: [usize; 5] = [
-        Self::PITCH_IN,
-        Self::GATE_IN,
-        Self::VELOCITY_IN,
-        Self::PRESSURE_IN,
-        Self::TIMBRE_IN,
-    ];
+    const PITCH_IN: usize = input_index!(ASSIGN, "pitch");
+    const GATE_IN: usize = input_index!(ASSIGN, "gate");
+    const VELOCITY_IN: usize = input_index!(ASSIGN, "velocity");
+    const PRESSURE_IN: usize = input_index!(ASSIGN, "pressure");
+    const TIMBRE_IN: usize = input_index!(ASSIGN, "timbre");
+    const LEVEL_IN: usize = input_index!(ASSIGN, "level");
+    const PITCH_OUT: usize = output_index!(ASSIGN, "pitch");
+    const GATE_OUT: usize = output_index!(ASSIGN, "gate");
+    const VELOCITY_OUT: usize = output_index!(ASSIGN, "velocity");
+    const PRESSURE_OUT: usize = output_index!(ASSIGN, "pressure");
+    const TIMBRE_OUT: usize = output_index!(ASSIGN, "timbre");
+    const MODE: usize = param_index!(ASSIGN, "mode");
+    const UNISON: usize = param_index!(ASSIGN, "unison");
+    /// The note inputs. `level` is indexed by output voice, so it is not
+    /// one of them and does not count toward the input voices (rule 4).
+    const NOTE_INPUTS: NotePorts = NotePorts {
+        pitch: Self::PITCH_IN,
+        gate: Self::GATE_IN,
+        velocity: Self::VELOCITY_IN,
+        pressure: Self::PRESSURE_IN,
+        timbre: Self::TIMBRE_IN,
+    };
+    /// The note outputs.
+    const NOTE_OUTPUTS: NotePorts = NotePorts {
+        pitch: Self::PITCH_OUT,
+        gate: Self::GATE_OUT,
+        velocity: Self::VELOCITY_OUT,
+        pressure: Self::PRESSURE_OUT,
+        timbre: Self::TIMBRE_OUT,
+    };
     /// The note inputs' declared defaults (ADR-0043), never literals.
-    const DEFAULTS: Values = Values {
+    const DEFAULTS: NoteValues = NoteValues {
         pitch: Self::port_default(Self::PITCH_IN),
         velocity: Self::port_default(Self::VELOCITY_IN),
         pressure: Self::port_default(Self::PRESSURE_IN),
@@ -982,91 +986,36 @@ impl Assign {
             value.round().clamp(0.0, 3.0) as usize
         }
     }
-
-    /// Input voice `voice`'s note, from its latest finite values.
-    fn note(&self, voice: usize) -> loom_dsp::voice::Note {
-        let values = self.last[voice];
-        loom_dsp::voice::Note {
-            id: loom_dsp::voice::NoteId(voice as u64),
-            pitch: values.pitch,
-            velocity: values.velocity,
-            pressure: values.pressure,
-            timbre: values.timbre,
-        }
-    }
 }
 
 impl Module for Assign {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        use loom_dsp::voice::MAX_VOICES;
+        use loom_dsp::voice::{MAX_VOICES, NoteId};
         // Capped so a broken width rule loses a voice instead of panicking.
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
-        let inputs = Self::NOTE_INPUTS
-            .iter()
-            .map(|&port| io.input_width(port).voices)
-            .max()
-            .unwrap_or(1)
-            .clamp(1, MAX_VOICES);
+        self.reader.begin(io, Self::NOTE_INPUTS);
+        let inputs = self.reader.inputs();
         let mode = io.param(Self::MODE);
         let unison = io.param(Self::UNISON);
-        let level_patched = !io.uses_default(Self::LEVEL_IN);
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             let unison = unison.map_or(frame, self.unison, Self::unison_from);
-            self.allocator.configure(capacity, allocator_mode(mode), unison);
-            let mut levels = [0.0; MAX_VOICES];
-            for (voice, level) in levels[..capacity].iter_mut().enumerate() {
-                *level = stereo_mean(io, Self::LEVEL_IN, voice, frame);
-            }
-            self.allocator.begin_frame(level_patched.then_some(&levels[..capacity]));
-            let mut rises = [false; MAX_VOICES];
-            let mut falls = [false; MAX_VOICES];
-            if frame == 0 {
-                // Input voices a narrower cable dropped release their notes.
-                for voice in inputs..MAX_VOICES {
-                    falls[voice] = self.gates[voice].is_high();
-                    self.gates[voice].reset();
-                }
-            }
-            for voice in 0..inputs {
-                let gate =
-                    io.voice_input(Self::GATE_IN, voice, 0)[frame].max(io.voice_input(Self::GATE_IN, voice, 1)[frame]);
-                let was_high = self.gates[voice].is_high();
-                let high = self.gates[voice].read(gate);
-                rises[voice] = high && !was_high;
-                falls[voice] = !high && was_high;
-                let values = &mut self.last[voice];
-                for (port, value) in [
-                    (Self::PITCH_IN, &mut values.pitch),
-                    (Self::VELOCITY_IN, &mut values.velocity),
-                    (Self::PRESSURE_IN, &mut values.pressure),
-                    (Self::TIMBRE_IN, &mut values.timbre),
-                ] {
-                    let read = stereo_mean(io, port, voice, frame);
-                    if read.is_finite() {
-                        *value = read;
-                    }
-                }
-            }
+            self.writer
+                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), unison, frame);
+            let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
+            let allocator = self.writer.allocator();
             // Note-offs first, so an ending note frees its voice for a new one.
-            for voice in (0..MAX_VOICES).filter(|&v| falls[v]) {
-                self.allocator.note_off(loom_dsp::voice::NoteId(voice as u64));
+            for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {
+                allocator.note_off(NoteId(voice as u64));
             }
-            for voice in (0..inputs).filter(|&v| rises[v]) {
-                self.allocator.note_on(self.note(voice));
+            for voice in (0..inputs).filter(|&v| edges.rises[v]) {
+                allocator.note_on(self.reader.note(voice));
             }
             // A stolen note's voice is no longer held, so this changes nothing there.
-            for voice in (0..inputs).filter(|&v| self.gates[v].is_high()) {
-                self.allocator.update_note(self.note(voice));
+            for voice in (0..inputs).filter(|&v| self.reader.is_high(v)) {
+                allocator.update_note(self.reader.note(voice));
             }
-            for (voice, state) in self.allocator.voices().iter().enumerate() {
-                let note = state.note;
-                io.voice_output(Self::PITCH_OUT, voice, 0)[frame] = note.map_or(UNUSED_PITCH, |note| note.pitch);
-                io.voice_output(Self::GATE_OUT, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
-                io.voice_output(Self::VELOCITY_OUT, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
-                io.voice_output(Self::PRESSURE_OUT, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
-                io.voice_output(Self::TIMBRE_OUT, voice, 0)[frame] = note.map_or(0.0, |note| note.timbre);
-            }
+            self.writer.write(io, Self::NOTE_OUTPUTS, frame);
         }
     }
 
@@ -1079,9 +1028,8 @@ impl Module for Assign {
     }
 
     fn reset(&mut self) {
-        self.allocator.reset();
-        self.gates = [GateReader::new(); loom_dsp::voice::MAX_VOICES];
-        self.last = [Self::DEFAULTS; loom_dsp::voice::MAX_VOICES];
+        self.writer.reset();
+        self.reader.reset();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -1089,10 +1037,18 @@ impl Module for Assign {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = if self.allocator.voices().iter().any(|voice| voice.gate) {
-            1.0
-        } else {
-            0.0
-        };
+        values[0] = if self.writer.any_high() { 1.0 } else { 0.0 };
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &MERGE,
+    &SPLIT,
+    &SPREAD,
+    &ASSIGN,
+];

@@ -12,9 +12,10 @@ use crate::devices::fake::{self, Fake};
 use crate::preferences::DeviceChoice;
 use crate::settings::{Change, Message as Prefs};
 use loom_analysis::{max_step, peak};
-use loom_core::EngineConfig;
 use loom_core::safety::{CEILING, FADE_SECONDS};
+use loom_core::{EngineConfig, input, output};
 use loom_host_desktop::{OutputInfo, Tape};
+use loom_modules::{filter, io, level, math, mix, structure};
 use loom_test::TempDir;
 use std::rc::Rc;
 use std::time::Duration;
@@ -604,7 +605,7 @@ fn a_late_audio_failure_on_open_preserves_the_playing_document() {
             ..Setup::new("open-start-failure", PatchFrom::Text(CONSTANT_ONE))
         }
         .start();
-        let constant = loom_modules::registry().resolve("loom.math.constant").unwrap();
+        let constant = &math::CONSTANT;
         run.app.add_module(constant, loom_ui_core::Point::new(100.0, 100.0));
         let id = run.app.session.id;
         let before = run.app.current_patch();
@@ -643,12 +644,13 @@ fn a_late_audio_failure_keeps_an_over_budget_edit_repairable() {
     }
     .start();
     let c = &mut run.app.session.controller;
-    let join = c.add_module("loom.mix.join").unwrap();
-    let mul = c.add_module("loom.math.multiply").unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let mul = c.add_module(&math::MUL).unwrap();
     while c.free_module_slots() > 0 {
-        c.add_module("loom.math.constant").unwrap();
+        c.add_module(&math::CONSTANT).unwrap();
     }
-    c.connect_named(join, "out", mul, "a").unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), mul, input!(math::MUL, "a"))
+        .unwrap();
     assert!(matches!(c.commit(), Err(loom_core::LoomError::TooManyModules(_))));
 
     let document = run.app.session.id;
@@ -710,7 +712,7 @@ fn a_lost_named_device_survives_takes_edits_and_reconnects_when_back() {
 
     // 2. Edits made while lost are kept and status bar continues to display the lost device message
     let initial_modules = run.app.session.controller.graph().len();
-    let constant = loom_modules::registry().resolve("loom.math.constant").unwrap();
+    let constant = &math::CONSTANT;
     run.app.add_module(constant, loom_ui_core::Point::new(50.0, 50.0));
     assert_eq!(run.app.session.controller.graph().len(), initial_modules + 1);
     assert_eq!(
@@ -1322,7 +1324,7 @@ fn a_new_patch_ends_the_loss_of_a_system_default() {
 /// the player would swap it on stage.
 const NOISE_SLOT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise slot"), modules: [
     PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.5}),
+    PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     PatchModule(id: 4, kind: "loom.clock.transport@1"),
     PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -1333,7 +1335,7 @@ const NOISE_SLOT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise sl
 
 /// The 10 ms swap fade in frames at the test rate.
 fn swap_fade_frames() -> usize {
-    (loom_modules::structure::SWAP_FADE_SECONDS * RATE as f32).round() as usize
+    (structure::SWAP_FADE_SECONDS * RATE as f32).round() as usize
 }
 
 /// The largest step a swap may have, given steady audio on one side of
@@ -1357,7 +1359,7 @@ fn a_slot_swap_during_playback_has_no_click() {
     let switch = run.left().len();
     let _ = run.app.send(Message::SwapSlot {
         slot: 9,
-        to: crate::slots::SwapTarget::Module("loom.filter.ladder@1".to_string()),
+        to: crate::slots::SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(run.app.alerts.status(), "Swapped Filter to Ladder.");
     run.play(0.1);
@@ -1397,24 +1399,24 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
             metadata: Metadata(name: "Low"),
             modules: [
                 PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 1.0}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.5}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
-                PatchCable(from: (2, "lowpass"), to: (3, "in")),
+                PatchCable(from: (2, "low_pass"), to: (3, "in")),
             ],
         ),
         "high": SubPatch(
             metadata: Metadata(name: "High"),
             modules: [
                 PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 2.0}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 900.0, "resonance": 0.5}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.148354}),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
-                PatchCable(from: (2, "lowpass"), to: (3, "in")),
+                PatchCable(from: (2, "low_pass"), to: (3, "in")),
             ],
         ),
     },
@@ -1572,6 +1574,8 @@ const VOICE_TILE: u32 = 2;
 /// Swaps the Synth voice's Filter slot to the Ladder from the voice tile's
 /// menu, `Swap Filter to Ladder`, and checks the swap on the tape: no step
 /// larger than the fade allows, the cables kept, and the cutoff carried.
+// edge: reads the cutoff of each filter kind, a name both share (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn swap_the_voice_filter(run: &mut Run) {
     use loom_core::ModuleNames as _;
     let definition_cables = |app: &App| {
@@ -1594,7 +1598,7 @@ fn swap_the_voice_filter(run: &mut Run) {
         (node.descriptor.id, node.params[node.parameter_index("cutoff").unwrap()])
     };
     let (svf, cutoff) = cutoff_of(&run.app);
-    assert_eq!(svf, "loom.filter.multimode");
+    assert_eq!(svf, filter::SVF.id);
     let swap = run
         .app
         .tile_menu_items(VOICE_TILE)
@@ -1618,7 +1622,7 @@ fn swap_the_voice_filter(run: &mut Run) {
     assert!(across <= limit, "swap step {across} > {limit}");
     assert_eq!(
         cutoff_of(&run.app),
-        ("loom.filter.ladder", cutoff),
+        (filter::LADDER.id, cutoff),
         "the cutoff carried across"
     );
     assert_eq!(definition_cables(&run.app), cables, "the cables stay");
@@ -1688,9 +1692,7 @@ fn the_synth_voice_stacks_for_unison() {
     let mut cents: Vec<f32> = graph
         .assignments()
         .filter(|(_, a)| {
-            graph
-                .node(a.target)
-                .is_some_and(|n| n.descriptor.id == "loom.level.factor-offset")
+            graph.node(a.target).is_some_and(|n| n.descriptor.id == level::SCALE.id)
                 && run.app.session.hierarchy.path_of(a.target).last() == 5
         })
         .map(|(_, a)| {
@@ -1769,9 +1771,12 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
         ..EngineConfig::with_sample_rate(RATE as f32)
     };
     let mut parts = loom_core::create_engine(std::sync::Arc::new(registry), config);
-    let input = parts.controller.add_module(BAD_OUTPUT.id).unwrap();
-    let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-    parts.controller.connect_named(input, "out", out, "in").unwrap();
+    let input = parts.controller.add_module(&BAD_OUTPUT).unwrap();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts
+        .controller
+        .connect_ports(input, output!(BAD_OUTPUT, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     parts.controller.commit().unwrap();
 
     let mut app = crate::tests::app();

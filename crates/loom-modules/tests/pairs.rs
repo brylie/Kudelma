@@ -5,7 +5,10 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, EngineParts, LoomError, ModuleId, OutputRef, PairChunk, ProbeKind, Telemetry};
+use loom_core::{
+    EngineConfig, EngineParts, LoomError, ModuleId, OutputRef, PairChunk, ProbeKind, Telemetry, input, output, param,
+};
+use loom_modules::{display, env, math, mix, osc, phase};
 use std::sync::atomic::Ordering;
 
 /// An engine with two free-running oscillators at different pitches, and
@@ -13,12 +16,17 @@ use std::sync::atomic::Ordering;
 fn two_oscillators(config: EngineConfig) -> (EngineParts, OutputRef, OutputRef) {
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let saw = c.add_module("loom.osc.saw").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", saw, "phase").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    let (x, y) = (c.output_ref(saw, "out").unwrap(), c.output_ref(sine, "out").unwrap());
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let saw = c.add_module(&osc::SAW).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
+        .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    let (x, y) = (
+        c.output(saw, output!(osc::SAW, "out")).unwrap(),
+        c.output(sine, output!(osc::SINE, "out")).unwrap(),
+    );
     (parts, x, y)
 }
 
@@ -94,8 +102,12 @@ fn a_full_queue_drops_whole_chunks() {
 fn a_pair_does_not_change_the_output() {
     let reference = render(&mut load("sine.ron"), 9_600, 128, &one_note());
     let mut parts = load("sine.ron");
-    let port = parts.controller.output_ref(ModuleId(3), "out").unwrap();
-    let other = parts.controller.output_ref(ModuleId(4), "out").unwrap();
+    // sine.ron's module 3 is its Sine, and module 4 its Envelope.
+    let port = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let other = parts
+        .controller
+        .output(ModuleId(4), output!(env::ENVELOPE, "out"))
+        .unwrap();
     parts.controller.add_probe_pair(port, other, None).unwrap();
     parts.controller.commit().unwrap();
     assert_eq!(render(&mut parts, 9_600, 128, &one_note()), reference);
@@ -108,17 +120,22 @@ fn an_xy_module_off_the_output_still_sends_pairs() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let (a, b) = (
-        c.add_module("loom.math.constant").unwrap(),
-        c.add_module("loom.math.constant").unwrap(),
+        c.add_module(&math::CONSTANT).unwrap(),
+        c.add_module(&math::CONSTANT).unwrap(),
     );
-    let xy = c.add_module("loom.display.xy").unwrap();
-    let value = c.graph().node(a).unwrap().descriptor.param_index("value").unwrap();
+    let xy = c.add_module(&display::XY).unwrap();
+    let value = param!(math::CONSTANT, "value").index();
     c.set_param(a, value, 0.25).unwrap();
     c.set_param(b, value, -0.5).unwrap();
-    c.connect_named(a, "out", xy, "x").unwrap();
-    c.connect_named(b, "out", xy, "y").unwrap();
-    let (x, y) = (c.output_ref(xy, "x_out").unwrap(), c.output_ref(xy, "y_out").unwrap());
-    let input = c.input_ref(xy, "y").unwrap();
+    c.connect_ports(a, output!(math::CONSTANT, "out"), xy, input!(display::XY, "x"))
+        .unwrap();
+    c.connect_ports(b, output!(math::CONSTANT, "out"), xy, input!(display::XY, "y"))
+        .unwrap();
+    let (x, y) = (
+        c.output(xy, output!(display::XY, "x")).unwrap(),
+        c.output(xy, output!(display::XY, "y")).unwrap(),
+    );
+    let input = c.input(xy, input!(display::XY, "y")).unwrap();
     c.add_probe_pair(x, y, Some(input)).unwrap();
     c.commit().unwrap();
     play(&mut parts, 770, |_| {});
@@ -139,24 +156,31 @@ fn stereo_x(with_y: bool) -> [f32; 2] {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let (a, b, d) = (
-        c.add_module("loom.math.constant").unwrap(),
-        c.add_module("loom.math.constant").unwrap(),
-        c.add_module("loom.math.constant").unwrap(),
+        c.add_module(&math::CONSTANT).unwrap(),
+        c.add_module(&math::CONSTANT).unwrap(),
+        c.add_module(&math::CONSTANT).unwrap(),
     );
-    let join = c.add_module("loom.mix.join").unwrap();
-    let xy = c.add_module("loom.display.xy").unwrap();
-    let value = c.graph().node(a).unwrap().descriptor.param_index("value").unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let xy = c.add_module(&display::XY).unwrap();
+    let value = param!(math::CONSTANT, "value").index();
     c.set_param(a, value, 0.25).unwrap();
     c.set_param(b, value, 0.75).unwrap();
     c.set_param(d, value, -0.5).unwrap();
-    c.connect_named(a, "out", join, "left").unwrap();
-    c.connect_named(b, "out", join, "right").unwrap();
-    c.connect_named(join, "out", xy, "x").unwrap();
+    c.connect_ports(a, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(b, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), xy, input!(display::XY, "x"))
+        .unwrap();
     if with_y {
-        c.connect_named(d, "out", xy, "y").unwrap();
+        c.connect_ports(d, output!(math::CONSTANT, "out"), xy, input!(display::XY, "y"))
+            .unwrap();
     }
-    let (x, y) = (c.output_ref(xy, "x_out").unwrap(), c.output_ref(xy, "y_out").unwrap());
-    let input = c.input_ref(xy, "y").unwrap();
+    let (x, y) = (
+        c.output(xy, output!(display::XY, "x")).unwrap(),
+        c.output(xy, output!(display::XY, "y")).unwrap(),
+    );
+    let input = c.input(xy, input!(display::XY, "y")).unwrap();
     c.add_probe_pair(x, y, Some(input)).unwrap();
     c.commit().unwrap();
     play(&mut parts, 770, |_| {});
@@ -210,12 +234,12 @@ fn a_pair_refuses_a_wrong_input() {
         c.add_probe_pair(x, y, Some(missing)),
         Err(LoomError::NoSuchPort { .. })
     ));
-    let elsewhere = c.input_ref(x.module, "phase").unwrap();
+    let elsewhere = c.input(x.module, input!(osc::SAW, "phase")).unwrap();
     assert!(matches!(
         c.add_probe_pair(x, y, Some(elsewhere)),
         Err(LoomError::NoSuchPort { .. })
     ));
-    let own = c.input_ref(y.module, "phase").unwrap();
+    let own = c.input(y.module, input!(osc::SINE, "phase")).unwrap();
     assert!(c.add_probe_pair(x, y, Some(own)).is_ok());
     assert_eq!(c.probes().count(), 0, "a pair is not a port probe");
 }

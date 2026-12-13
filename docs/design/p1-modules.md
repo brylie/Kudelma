@@ -20,7 +20,7 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 ## Rules for all modules here
 
 1. **Names follow the catalogue, IDs follow the category.** A module ID is `loom.<slug>.<name>`, where the slug is the category's from the table in [port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories) (ADR-0075).
-2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in Title Case unless noted.
+2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in sentence case unless noted.
 3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
 5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order, from 0.
@@ -34,12 +34,12 @@ The catalogue type is built as three modules, one per unit. *Why not one module 
 | Module | Output | Parameter | Range | Default |
 |---|---|---|---|---|
 | `loom.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
-| `loom.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB (the decibel mapping with -inf at the bottom, [#99](https://github.com/brylie/LoomDSP/issues/99), comes later) | 0 dB |
+| `loom.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
 | `loom.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave | `semitones` | -48 to 48 | 0 |
 
 - Level output is `10^(dB/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
 - Both smooth over 5 ms and ignore `value` modulation rules beyond the ordinary [parameter mapping](modulation.md#parameter-mapping).
-- **Level Constant stores its value in dB with the linear mapping,** so the knob is even in dB and the lowest setting is -60 dB (a factor of 0.001). The decibel mapping with -inf at the bottom ([#99](https://github.com/brylie/LoomDSP/issues/99)) is a later change to the knob, not to the module. *Why:* a value in dB needs no new mapping to sound right; -inf is a nicety of the control. The ranges for `loom.math.constant` come with [control ranges](control-ranges.md).
+- **Level Constant stores its value in dB with the linear mapping,** so the knob is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: its level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence. The ranges for `loom.math.constant` come with [control ranges](control-ranges.md).
 - **Ratio is dropped from MT-LEVEL-01.** Nothing says what a ratio outputs, and a ratio is `semitones / 12` through [Convert](https://github.com/brylie/LoomDSP/blob/main/crates/loom-modules/src/math.rs) when needed. The catalogue entry changes to match.
 - Existing patches that use `loom.math.constant` load and sound the same.
 
@@ -97,8 +97,8 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `in1` to `in4` (gates, default 0) |
 | Output | `out` |
-| Parameters | `op`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A select list for `op`, a toggle |
+| Parameters | `mode`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
+| Panel | A select list for `mode`, a toggle |
 
 - **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
@@ -281,9 +281,9 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | | |
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `reset` (gate, default 0, downmixed) |
-| Outputs | `out` (bipolar, −1 to 1; the Wavetable shape plays its table as stored, which can pass 1), `out90`, `out180`, and `out270` (the same wave a quarter, a half, and three quarters of a cycle ahead; labels "Out +90°", "Out +180°", and "Out +270°"), `phase` (the 0 to 1 phase being used) |
-| Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape)). With Wavetable come a `table` slot and a `position` knob, 0 to 1, default 0, shown only for this shape |
-| Panel | A shape preview, a select list for `sync`, a select list for `shape`, a knob for `rate` and a number for `cycles`, one of them shown at a time, in one centred place ([panels](panels.md), principle 11). With the Wavetable shape, the frames view of `table` with `position` as its marker, and a knob for `position` |
+| Outputs | `out` (bipolar, −1 to 1 at the default `amount` and `offset`; the Wavetable shape plays its table as stored, which can pass 1), `out90`, `out180`, and `out270` (the same wave a quarter, a half, and three quarters of a cycle ahead; labels "Out +90°", "Out +180°", and "Out +270°"), `phase` (the 0 to 1 phase being used) |
+| Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape)). With Wavetable come a `table` slot and a `position` knob, 0 to 1, default 0, shown only for this shape. `amount`: −1 to 1, default 1. `offset`: −1 to 1, default 0 |
+| Panel | A shape preview, a select list for `sync`, a select list for `shape`, a knob for `rate` and a number for `cycles`, one of them shown at a time, in one centred place ([panels](panels.md), principle 11), and a knob each for `amount` and `offset`. With the Wavetable shape, the frames view of `table` with `position` as its marker, and a knob for `position` |
 
 - **Free:** an internal phase moves at `rate` Hz while `phase` has no cable. **Synced:** the used phase is `fract(phase × cycles)`, so `cycles` is how many waves fit in one input cycle. `rate` is ignored. A whole `cycles` keeps the wave continuous where the input wraps.
 - **A cable in `phase` drives the LFO in either mode** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). The used phase is then `fract(phase × cycles)`, as in Synced mode, and `rate` is ignored. The mode picks the source only while `phase` is unplugged: Free runs at `rate`, Synced follows the bar phase. A voice past a narrower cable counts as unplugged. *Why:* a patched jack always does something, as a normalled jack does, so phase follows one rule on every module. The port's default stays the bar phase, because the engine binds defaults when the patch changes, not when a parameter moves ([clock.md](clock.md#default-inputs)).
@@ -293,7 +293,11 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **What a cable does** shows in the same three places: the port says "Connected, drives the module in every mode.", and the `sync` and `rate` rows say "Not used while a phase cable is connected". *Why:* a player who sees Free and a Rate knob would otherwise not know why the knob does nothing.
 - **`cycles` shows on the tile in Synced mode only** (ADR-0030), as `rate` shows in Free mode only. A cable in Free mode still applies `cycles`; the inspector lists it in every mode. *Why:* which controls show follows the stored mode, which cannot see a cable, and showing `cycles` in Free mode would put a dead knob on every unplugged free LFO.
 - **Shapes** are at their middle at phase 0. The sine, the triangle, and ramp up rise through 0 there, ramp down falls through it, and the square jumps up, so a sine and a triangle line up. The built-in wavetables follow the same rule ([wavetables](wavetables.md#built-in-tables), rule 18): sine `sin(2πp)`; triangle `1 − 4·|fract(p + 0.25) − 0.5|`; ramp up `2·fract(p + 0.5) − 1`; ramp down is its negation; square is +1 for `p < 0.5` and −1 after.
-- `out90`, `out180`, and `out270` are the same shape at `fract(p + 0.25)`, `fract(p + 0.5)`, and `fract(p + 0.75)`. A sine on `out` and `out90` into an XY scope draws a circle. The four quarters drive a quadrature pan or a four-voice chorus. For the sine, the triangle, and the square, `out180` is `out` inverted; for the ramps it is not, so it is an output of its own. *Why quarters only:* any other offset is Phase Shift between a phase and the LFO's `phase` input, so the LFO has no offset control ([Phase and cycles](../learn/phase-and-cycles.md#restarting-and-spreading-a-cycle)).
+- `out90`, `out180`, and `out270` are the same shape at `fract(p + 0.25)`, `fract(p + 0.5)`, and `fract(p + 0.75)`. A sine on `out` and `out90` into an XY scope draws a circle. The four quarters drive a quadrature pan or a four-voice chorus. For the sine, the triangle, and the square, `out180` is `out` inverted; for the ramps it is not, so it is an output of its own. *Why quarters only:* any other offset is Phase Shift between a phase and the LFO's `phase` input, so the LFO has no phase offset control; its `offset` moves the level, not the phase ([Phase and cycles](../learn/phase-and-cycles.md#restarting-and-spreading-a-cycle)).
+- **Amount and Offset** set the level of the four wave outputs: each is `amount × wave + offset`. A negative `amount` turns the wave upside down, and 0 leaves a flat line at `offset`. The main use is a 0 to 1 LFO: `amount` 0.5 and `offset` 0.5, with no other module after it. Labels "Amount" and "Offset". The `phase` output does not change: it stays the 0 to 1 phase being used. *Why not the phase:* the phase drives other modules' cycles, and a scaled phase would no longer wrap at 1.
+- **Nothing is clamped.** An `offset` that pushes the wave past ±1 leaves it there, as every cable carries any value (ADR-0007). *Why:* a clamp would bend the wave into a shape the player did not choose. Folding or clipping a wave is the job of a shaper after the LFO.
+- **Both glide** over 5 ms, as `rate` does, so a turn of either knob makes no step. Each reports its glide (ADR-0022). The defaults give the same values as the wave without them, so a patch made before them plays as it did.
+- **The preview** draws the wave the outputs give, with `amount` and `offset`, in the same −1 to 1 box. Any part past ±1 is drawn at the edge of the box.
 - **Reset.** A rising edge on `reset` (ADR-0068 thresholds) sets the free phase to 0 on that frame, in Free mode with no phase cable. All four outputs read their offsets from phase 0 on the reset frame. The jump is not smoothed: a reset is meant to be heard as a restart, and a Slew after the LFO softens it. A high on the first frame counts as an edge, as Phase Reset's does ([P2 modules](p2-modules.md)). The input is read on every frame in every mode, so a gate held high across a switch from Synced to Free, or across a pulled phase cable, does not reset: the wave runs on from the last phase it used. In Synced mode, or with a cable in `phase`, `reset` does nothing: a synced or patched LFO restarts with Phase Reset in front of it. Each voice has its own edge and phase, so a polyphonic gate restarts each voice's LFO on its own note. The port's description says "It acts only in Free mode, with no cable on Phase". *Why Free mode only:* a free LFO has no phase cable to put a Phase Reset on, and a second way to restart a followed phase would compete with Phase Reset.
 - Shapes 0 to 4 are not band-limited. *Why:* an LFO is slow. For audio rate use the oscillators. The Wavetable shape uses the band-limited reader of the oscillator ([wavetables](wavetables.md)), which at LFO rates plays the table as stored.
 - A free LFO starts at phase 0. Its output is the same at any block size: the phase is advanced one sample at a time in `f64`.
@@ -308,15 +312,21 @@ The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelop
 
 Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
+### SVF resonance `loom.filter.multimode`
+
+- **Resonance steps the Q evenly in its logarithm.** The damping is `k = 2 × 100^(−resonance)` and `Q = 1/k`, so Q runs from 0.5 at 0 to 50 at 1, and each tenth of the knob multiplies Q by the same amount (about 1.58). *Why:* a straight line in `k` packed most of the audible change into the last tenth of the knob (module audit, A-19).
+- **The default 0.2 gives a small peak:** Q ≈ 1.26, so the low-pass is 1.98 dB up at the cutoff and peaks 2.73 dB up just below it.
+- The Multimode is at version 2 for this change. An old patch's resonance converts as `r_new = log10(2 / (2 − 1.98 r_old)) / 2`, which keeps its Q ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)).
+
 ### One-Pole `loom.filter.one-pole`
 
 | | |
 |---|---|
 | Input | `in`, `cutoff` (pitch, default 0) |
-| Outputs | `lowpass`, `highpass` |
+| Outputs | `low_pass`, `high_pass` |
 | Parameter | `cutoff`: 1 to 20000 Hz, logarithmic, default 1000 |
 
-- First order, 6 dB per octave. `highpass = in − lowpass`.
+- First order, 6 dB per octave. `high_pass = in − low_pass`.
 - **The cutoff is smoothed like the SVF, and the coefficient follows the smoothed value each sample.** *Why:* one rule for every filter. A cable into `cutoff` is applied per sample.
 - At the cutoff frequency both outputs are 3 dB down (the −3 dB test, at 100 Hz, 1 kHz, and 10 kHz).
 

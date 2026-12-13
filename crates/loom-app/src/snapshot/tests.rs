@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{display, env, filter, io, level, lfo, math, mix, osc, test_modules};
 use std::path::PathBuf;
 
 /// The app with a patch from `examples/patches` and no audio.
@@ -65,15 +67,7 @@ fn a_dump_shows_the_focused_value_in_place_of_the_caption() {
 fn a_focused_mapped_caption_shows_its_mapping_in_learn_mode() {
     let mut app = open("subtractive.ron");
     let id = loom_core::ModuleId(4);
-    let parameter = app
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let parameter = param!(filter::SVF, "cutoff").index();
     app.session
         .controller
         .map_midi(
@@ -257,19 +251,30 @@ fn running_the_subtractive_patch_shows_scope_trace() {
 #[test]
 fn headless_snapshot_shows_right_only_stereo_activity() {
     let mut app = crate::tests::app();
-    let source = app.session.controller.add_module("loom.math.constant").unwrap();
-    let join = app.session.controller.add_module("loom.mix.join").unwrap();
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap();
-    let output = app.session.controller.add_module("loom.io.audio-out").unwrap();
-    app.session.controller.set_param_named(source, "value", 0.5).unwrap();
+    let source = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    let join = app.session.controller.add_module(&mix::JOIN).unwrap();
+    let meter = app.session.controller.add_module(&display::METER).unwrap();
+    let output = app.session.controller.add_module(&io::AUDIO_OUT).unwrap();
     app.session
         .controller
-        .connect_named(source, "out", join, "right")
+        .set(source, param!(math::CONSTANT, "value"), 0.5)
         .unwrap();
-    app.session.controller.connect_named(join, "out", meter, "in").unwrap();
     app.session
         .controller
-        .connect_named(meter, "out", output, "in")
+        .connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
+    app.session
+        .controller
+        .connect_ports(join, output!(mix::JOIN, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
+    app.session
+        .controller
+        .connect_ports(
+            meter,
+            output!(display::METER, "out"),
+            output,
+            input!(io::AUDIO_OUT, "in"),
+        )
         .unwrap();
     assert!(app.commit());
     app.run_engine(4_800);
@@ -286,7 +291,7 @@ fn headless_snapshot_shows_right_only_stereo_activity() {
 
     app.session
         .controller
-        .set_param_named(source, "value", 0.00005)
+        .set(source, param!(math::CONSTANT, "value"), 0.00005)
         .unwrap();
     // Silent at most 432 ms after the signal stops, after two quiet peak
     // reads 208 ms apart, as on the live path (#424): 500 ms of the quiet
@@ -295,7 +300,10 @@ fn headless_snapshot_shows_right_only_stereo_activity() {
     let quiet = app.ui_snapshot();
     assert!(!quiet.tiles.iter().find(|tile| tile.id == join.0).unwrap().outputs[0].carrying);
 
-    app.session.controller.set_param_named(source, "value", -0.5).unwrap();
+    app.session
+        .controller
+        .set(source, param!(math::CONSTANT, "value"), -0.5)
+        .unwrap();
     app.run_engine(4_800);
     let negative = app.ui_snapshot();
     assert!(negative.tiles.iter().find(|tile| tile.id == join.0).unwrap().outputs[0].carrying);
@@ -329,12 +337,15 @@ fn trace_snapshot_bounds() {
 fn a_long_run_drops_no_telemetry() {
     let mut app = open("subtractive.ron");
     let c = &mut app.session.controller;
-    let xy = c.add_module("loom.display.xy").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let meter = c.add_module("loom.display.meter").unwrap();
-    c.connect_named(lfo, "out", xy, "x").unwrap();
-    c.connect_named(lfo, "out90", xy, "y").unwrap();
-    c.connect_named(lfo, "out", meter, "in").unwrap();
+    let xy = c.add_module(&display::XY).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    let meter = c.add_module(&display::METER).unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "out"), xy, input!(display::XY, "x"))
+        .unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "out90"), xy, input!(display::XY, "y"))
+        .unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
     assert!(app.commit());
     app.run_engine(4 * 48_000);
     let watch = app.session.engine.monitor.watched();
@@ -355,16 +366,25 @@ fn a_long_run_drops_no_telemetry() {
 fn a_clip_in_the_lead_in_lights_the_meter() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let gate = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(gate, "value", 1.0).unwrap();
-    let envelope = c.add_module("loom.mod.envelope").unwrap();
-    c.set_param_named(envelope, "mode", 1.0).unwrap(); // AD: once
-    let twice = c.add_module("loom.math.add").unwrap();
-    let meter = c.add_module("loom.display.meter").unwrap();
-    c.connect_named(gate, "out", envelope, "gate").unwrap();
-    c.connect_named(envelope, "out", twice, "a").unwrap();
-    c.connect_named(envelope, "out", twice, "b").unwrap();
-    c.connect_named(twice, "out", meter, "in").unwrap();
+    let gate = c.add_module(&math::CONSTANT).unwrap();
+    c.set(gate, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    c.set(envelope, param!(env::ENVELOPE, "mode"), 1.0).unwrap(); // AD: once
+    let twice = c.add_module(&math::ADD).unwrap();
+    let meter = c.add_module(&display::METER).unwrap();
+    c.connect_ports(
+        gate,
+        output!(math::CONSTANT, "out"),
+        envelope,
+        input!(env::ENVELOPE, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(envelope, output!(env::ENVELOPE, "out"), twice, input!(math::ADD, "a"))
+        .unwrap();
+    c.connect_ports(envelope, output!(env::ENVELOPE, "out"), twice, input!(math::ADD, "b"))
+        .unwrap();
+    c.connect_ports(twice, output!(math::ADD, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
     assert!(app.commit());
     app.run_engine(3 * 48_000);
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == meter.0).unwrap();
@@ -392,16 +412,29 @@ struct Parity {
 fn parity_patch() -> Parity {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let scope = c.add_module("loom.display.scope").unwrap();
-    c.connect_named(sine, "out", scope, "in").unwrap();
-    let spectrum = c.add_module("loom.display.spectrum").unwrap();
-    c.connect_named(sine, "out", spectrum, "in").unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let scope = c.add_module(&display::SCOPE).unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), scope, input!(display::SCOPE, "in"))
+        .unwrap();
+    let spectrum = c.add_module(&display::SPECTRUM).unwrap();
+    c.connect_ports(
+        sine,
+        output!(osc::SINE, "out"),
+        spectrum,
+        input!(display::SPECTRUM, "in"),
+    )
+    .unwrap();
     let mut metered = |value: f32| {
-        let constant = c.add_module("loom.math.constant").unwrap();
-        c.set_param_named(constant, "value", value).unwrap();
-        let meter = c.add_module("loom.display.meter").unwrap();
-        c.connect_named(constant, "out", meter, "in").unwrap();
+        let constant = c.add_module(&math::CONSTANT).unwrap();
+        c.set(constant, param!(math::CONSTANT, "value"), value).unwrap();
+        let meter = c.add_module(&display::METER).unwrap();
+        c.connect_ports(
+            constant,
+            output!(math::CONSTANT, "out"),
+            meter,
+            input!(display::METER, "in"),
+        )
+        .unwrap();
         constant
     };
     let (quiet, early, late) = (metered(0.00005), metered(0.5), metered(0.5));
@@ -510,7 +543,10 @@ fn the_headless_run_shows_what_the_live_path_shows() {
     let stops = |p: &Parity| [None, Some(p.early), Some(p.late)];
     let stop = |app: &mut App, module: Option<loom_core::ModuleId>| {
         if let Some(module) = module {
-            app.session.controller.set_param_named(module, "value", 0.0).unwrap();
+            app.session
+                .controller
+                .set(module, param!(math::CONSTANT, "value"), 0.0)
+                .unwrap();
         }
     };
 
@@ -560,11 +596,18 @@ fn the_headless_run_shows_what_the_live_path_shows() {
 fn a_second_run_replaces_the_first_runs_pictures() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let level = c.add_module("loom.level.amplifier").unwrap();
-    let spectrum = c.add_module("loom.display.spectrum").unwrap();
-    c.connect_named(sine, "out", level, "in").unwrap();
-    c.connect_named(level, "out", spectrum, "in").unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let level = c.add_module(&level::AMP).unwrap();
+    let spectrum = c.add_module(&display::SPECTRUM).unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), level, input!(level::AMP, "in"))
+        .unwrap();
+    c.connect_ports(
+        level,
+        output!(level::AMP, "out"),
+        spectrum,
+        input!(display::SPECTRUM, "in"),
+    )
+    .unwrap();
     assert!(app.commit());
     let trace = |app: &App| {
         app.ui_snapshot()
@@ -581,9 +624,40 @@ fn a_second_run_replaces_the_first_runs_pictures() {
     let loud = trace(&app);
     assert!(loud.high > loud.low, "the sine shows: {loud:?}");
 
-    app.session.controller.set_param_named(level, "gain", 0.0).unwrap();
+    app.session
+        .controller
+        .set(level, param!(level::AMP, "gain"), 0.0)
+        .unwrap();
     app.run_engine(48_000);
     let quiet = trace(&app);
     assert_ne!(quiet, loud, "the first run's picture is gone");
     assert_eq!(quiet.high, quiet.low, "a silent input shows a flat spectrum: {quiet:?}");
+}
+
+/// A step grid reports its value as text: each lane's name and summary, as a screen
+/// reader's description gives them (panel-widgets.md, Acceptance criteria).
+#[test]
+fn a_step_grid_reports_its_lanes_as_text() {
+    let mut ui = crate::ui_test::Ui::with_app(App::new(Args {
+        test_modules: true,
+        ..crate::tests::app_args()
+    }));
+    let sequence = &test_modules::SEQUENCE;
+    ui.app_mut()
+        .add_module(sequence, loom_ui_core::Point::new(200.0, 200.0));
+    ui.send(crate::Message::Tick);
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.title.contains("Sequence")).unwrap();
+    let grids: Vec<&str> = (tile.widgets.iter())
+        .filter(|w| w.kind == "step_grid")
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(grids.len(), 3);
+    assert_eq!(
+        grids[0],
+        "Gate and value: Values set on 0 of 16 steps. Gate: 0 of 16 steps on. \
+         Value: Values set on 0 of 16 steps. Chord: Chords set on 0, rests on 0 of 16 steps."
+    );
+    assert_eq!(grids[1], "Scale: Steps on: 1, 2, 3 of 12.");
+    assert!(grids[2].starts_with("Row 1: 0 of 64 steps on. Row 2:"), "{}", grids[2]);
 }

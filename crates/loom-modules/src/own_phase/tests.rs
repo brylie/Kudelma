@@ -1,4 +1,5 @@
 use super::shift;
+use crate::phase;
 use loom_dsp::phase::wrap;
 
 /// Phase Shift's sum as it was written before `shift` existed, copied
@@ -86,7 +87,7 @@ fn a_phase_or_offset_that_is_not_finite() {
 }
 
 /// With no knob and no offset, a phase in its cycle comes back unchanged,
-/// bit for bit, so an unplugged `pm` changes nothing (rule 16).
+/// bit for bit, so an unplugged `phase_mod` changes nothing (rule 16).
 #[test]
 fn no_offset_changes_no_bit() {
     let mut state = 11;
@@ -106,24 +107,31 @@ fn an_offset_reads_ahead() {
 }
 
 /// `OwnPhasePorts::of` finds the ports each oscillator binds, and refuses a
-/// descriptor whose `pm` is not input 2 (ADR-0071). The modules call it at
+/// descriptor whose `phase_mod` is not input 2 (ADR-0071). The modules call it at
 /// compile time; this runs the same checks at run time.
 #[test]
+// edge: checks each oscillator against the own-phase shared names (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn of_finds_pitch_phase_and_pm_in_order() {
     use super::OwnPhasePorts;
     use crate::osc::{PULSE, SAW, SINE, TRIANGLE};
     for descriptor in [&SINE, &SAW, &PULSE, &TRIANGLE] {
         let ports = OwnPhasePorts::of(descriptor);
         assert_eq!(ports.phase_in, 1, "{}", descriptor.id);
-        assert_eq!(Some(ports.tune), descriptor.param_index("tune"), "{}", descriptor.id);
+        assert_eq!(
+            Some(ports.tune),
+            descriptor.param_index(loom_core::shared_names::own_phase::TUNE),
+            "{}",
+            descriptor.id
+        );
         assert_eq!(
             Some(ports.octave),
-            descriptor.param_index("octave"),
+            descriptor.param_index(loom_core::shared_names::own_phase::OCTAVE),
             "{}",
             descriptor.id
         );
     }
-    // Phase has a pitch at input 0 but no phase or pm input, so it fails.
-    let refused = std::panic::catch_unwind(|| OwnPhasePorts::of(&crate::phase::PHASE));
+    // Phase has a pitch at input 0 but no phase or phase_mod input, so it fails.
+    let refused = std::panic::catch_unwind(|| OwnPhasePorts::of(&phase::PHASE));
     assert!(refused.is_err(), "Phase is no own-phase oscillator");
 }

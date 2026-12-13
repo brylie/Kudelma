@@ -5,7 +5,8 @@
 //! own descriptor. Their IDs start with `test.`, so they never clash with a
 //! real module, except the Buffer Reader, `loom.sample.reader`, which waits
 //! here until each audio file can state its rights (buffer-reader.md,
-//! rule 18). Add them to a registry with [`register`]. They build only
+//! rule 18), and the Slice Map, `loom.math.slices`, which waits beside it
+//! (sampling.md, rule 8). Add them to a registry with [`register`]. They build only
 //! with the `test-modules` feature, so a plugin build does not carry them.
 //!
 //! - [`PANEL`] (`test.panel`) has every widget kind on its panel, every
@@ -26,13 +27,15 @@
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
     FillsRole, LoomError, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Polarity,
-    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget, roles,
+    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget, data_index, input_index, output_index,
+    param_index, roles,
 };
 use loom_rt::Smoothed;
 
 mod follow;
 mod modulator;
 mod sequence;
+use crate::{math, sample};
 pub use follow::FOLLOW;
 pub use modulator::MODULATOR;
 pub use sequence::SEQUENCE;
@@ -51,7 +54,8 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &SEQUENCE,
     &FOLLOW,
     &MODULATOR,
-    &crate::sample::READER,
+    &sample::READER,
+    &sample::SLICES,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
@@ -109,9 +113,9 @@ struct VoiceSource {
 }
 
 impl VoiceSource {
-    const SIGNAL_IN: usize = VOICES.input_index("in").unwrap();
-    const SIGNAL_OUT: usize = VOICES.output_index("out").unwrap();
-    const VALUE: usize = VOICES.param_index("value").unwrap();
+    const SIGNAL_IN: usize = input_index!(VOICES, "in");
+    const SIGNAL_OUT: usize = output_index!(VOICES, "out");
+    const VALUE: usize = param_index!(VOICES, "value");
 }
 
 impl Module for VoiceSource {
@@ -188,7 +192,7 @@ const LEVEL: usize = 0;
 /// Index of `on` in [`PANEL`]: the parameter its light shows.
 const ON: usize = 4;
 /// Index of `glide` in [`PANEL`]: its smoothed parameter.
-const GLIDE: usize = PANEL.param_index("glide").unwrap();
+const GLIDE: usize = param_index!(PANEL, "glide");
 
 /// `test.panel`: one of every panel widget and parameter mapping.
 ///
@@ -234,14 +238,28 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         param("mode", 0.0, 1.0, 0.0, "").integer(),
         param("held", 0.0, 1.0, 0.0, "").integer().transient(),
         param("long", 0.0, 15.0, 0.0, "").integer().choices(&[
-            "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo",
-            "Lima", "Mike", "November", "Oscar", "Papa",
+            "Alpha",
+            "Bravo",
+            "Charlie",
+            "Delta",
+            "Echo",
+            "Foxtrot",
+            "Golf",
+            "Hotel",
+            "India",
+            "Juliet",
+            "Kilo",
+            "Lima",
+            "Mike",
+            "November",
+            "Oscar",
+            "Papa",
         ]),
-        param("voices", 1.0, 16.0, 1.0, "voices").integer(),
+        param("copies", 1.0, 16.0, 1.0, "voices").integer(),
         param("pad_x", 0.0, 1.0, 0.5, ""),
         param("pad_y", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
-        param("span_low", -10.0, 10.0, 0.0, "").ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE),
-        param("span_high", -10.0, 10.0, 1.0, "").ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE),
+        param("span_low", -10.0, 10.0, 0.0, "").ranges(math::WIDE_RANGES, math::DEFAULT_RANGE),
+        param("span_high", -10.0, 10.0, 1.0, "").ranges(math::WIDE_RANGES, math::DEFAULT_RANGE),
         param("tall_low", 0.0, 1.0, 0.25, ""),
         param("tall_high", 0.0, 1.0, 0.75, ""),
         param("tall", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
@@ -276,7 +294,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             Widget::spectrum(18, 7, "bi"),
             Widget::xy_scope(18, 12, "bi", "uni"),
             Widget::select(9, 8, "long"),
-            Widget::select(9, 10, "voices"),
+            Widget::select(9, 10, "copies"),
             Widget::fader(15, 7, "tall"),
             Widget::fader_horizontal(9, 12, "wide"),
             Widget::number(0, 16, "count"),
@@ -434,13 +452,13 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Index of `cutoff` in [`SHAPE`].
-const SHAPE_CUTOFF: usize = SHAPE.param_index("cutoff").unwrap();
+const SHAPE_CUTOFF: usize = param_index!(SHAPE, "cutoff");
 /// Index of `steps` in [`SHAPE`].
-const SHAPE_STEPS: usize = SHAPE.param_index("steps").unwrap();
+const SHAPE_STEPS: usize = param_index!(SHAPE, "steps");
 /// Index of `choice` in [`SHAPE`].
-const SHAPE_CHOICE: usize = SHAPE.param_index("choice").unwrap();
+const SHAPE_CHOICE: usize = param_index!(SHAPE, "choice");
 /// Index of `level` in [`SHAPE`].
-const SHAPE_LEVEL: usize = SHAPE.param_index("level").unwrap();
+const SHAPE_LEVEL: usize = param_index!(SHAPE, "level");
 
 /// `test.shape`: a read-only shape preview of one parameter of each mapping.
 /// Each quarter of the shape, from the left, is flat at one of them:
@@ -720,14 +738,14 @@ const fn buffer_slot(
 struct DataReader;
 
 impl DataReader {
-    const POSITION_IN: usize = DATA.input_index("position").unwrap();
-    const OUT: usize = DATA.output_index("out").unwrap();
-    const TABLE_OUT: usize = DATA.output_index("table").unwrap();
-    const WAVETABLE: usize = DATA.data_index("wavetable").unwrap();
+    const POSITION_IN: usize = input_index!(DATA, "position");
+    const OUT: usize = output_index!(DATA, "out");
+    const TABLE_OUT: usize = output_index!(DATA, "table");
+    const WAVETABLE: usize = data_index!(DATA, "wavetable");
     const SLOTS: [usize; 3] = [
-        DATA.data_index("audio").unwrap(),
-        DATA.data_index("table").unwrap(),
-        DATA.data_index("scratch").unwrap(),
+        data_index!(DATA, "audio"),
+        data_index!(DATA, "table"),
+        data_index!(DATA, "scratch"),
     ];
 }
 

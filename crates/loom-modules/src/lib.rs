@@ -19,6 +19,7 @@ pub mod distort;
 pub mod dynamics;
 pub mod env;
 pub mod eq;
+mod fade;
 pub mod filter;
 pub mod fx;
 pub mod gate;
@@ -33,6 +34,7 @@ pub mod note;
 pub mod osc;
 mod own_phase;
 pub mod phase;
+pub mod phys;
 pub mod pitch;
 pub mod rand;
 pub mod route;
@@ -47,97 +49,76 @@ pub mod transport;
 pub mod ui;
 pub mod voice;
 
-/// Every built-in module.
-pub static ALL: &[&ModuleDescriptor] = &[
-    &phase::PHASE,
-    &phase::PHASE_TRIGGER,
-    &phase::WRAP,
-    &phase::SCALE,
-    &phase::RESET,
-    &phase::SHIFT,
-    &phase::REVERSE,
-    &phase::WARP,
-    &phase::MIRROR,
-    &phase::FROM_CLOCK,
-    &lfo::LFO,
-    &osc::SINE,
-    &osc::SAW,
-    &osc::PULSE,
-    &osc::TRIANGLE,
-    &osc::NOISE,
-    &filter::SVF,
-    &filter::ONEPOLE,
-    &filter::LADDER,
-    &filter::CROSSOVER,
-    &eq::EQ,
-    &dynamics::DYNAMICS,
-    &fx::delay::DELAY,
-    &fx::reverb::REVERB,
-    &distort::shaper::SHAPER,
-    &distort::reducer::REDUCER,
-    &distort::drive::DRIVE,
-    &env::ENVELOPE,
-    &math::ADD,
-    &math::MUL,
-    &math::SUB,
-    &math::DIV,
-    &math::CONSTANT,
-    &math::PITCH_CONSTANT,
-    &math::CONVERT,
-    &level::AMP,
-    &level::CONSTANT,
-    &level::CLAMP,
-    &level::SCALE,
-    &level::REMAP,
-    &mix::MIXER,
-    &mix::STEREO_MIXER,
-    &mix::CROSSFADE,
-    &mix::JOIN,
-    &mix::SPLIT,
-    &route::SELECTOR,
-    &io::UNIT_DELAY,
-    &io::AUDIO_OUT,
-    &io::AUDIO_IN,
-    &midi::NOTE_IN,
-    &voice::MERGE,
-    &voice::SPLIT,
-    &voice::SPREAD,
-    &voice::ASSIGN,
-    &note::CHORD,
-    &midi::CONTROLLER_IN,
-    &display::METER,
-    &display::NUMBER,
-    &display::SCOPE,
-    &display::SPECTRUM,
-    &display::XY,
-    &clock::CLOCK,
-    &transport::TRANSPORT,
-    &pitch::SCALE,
-    &pitch::QUANTISE,
-    &gate::EUCLID,
-    &gate::SHAPER,
-    &logic::DIVIDE,
-    &logic::COMPARE,
-    &logic::LOGIC,
-    &logic::MEMORY,
-    &logic::COUNTER,
-    &logic::STEP_SELECT,
-    &rand::SAMPLE_HOLD,
-    &rand::CHANCE,
-    &rand::RANDOM,
-    &level::SLEW,
-    &ui::BUTTON,
-    &ui::MACRO,
-    &time::DELAY,
-    &time::ALLPASS,
-    &structure::INPUT,
-    &structure::OUTPUT,
-    &structure::FADE,
-    &structure::modes::SUM,
-    &structure::modes::SPREAD_SUM,
-    &structure::modes::MEMBER,
-    &structure::modes::SELECT,
+/// The module sets: one per module of this crate that defines built-in
+/// modules, one line each, in name order. Each lists its own modules in its
+/// `MODULES`, so a new module touches only its own file (CONTRIBUTING.md,
+/// Lists Git can merge). A set is where the code lives, not what the user
+/// sees: the browser's groups are [`loom_core::Family`].
+pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
+    // keep-sorted start
+    clock::MODULES,
+    display::MODULES,
+    distort::MODULES,
+    dynamics::MODULES,
+    env::MODULES,
+    eq::MODULES,
+    filter::MODULES,
+    fx::MODULES,
+    gate::MODULES,
+    io::MODULES,
+    level::MODULES,
+    lfo::MODULES,
+    logic::MODULES,
+    math::MODULES,
+    midi::MODULES,
+    mix::MODULES,
+    note::MODULES,
+    osc::MODULES,
+    phase::MODULES,
+    phys::MODULES,
+    pitch::MODULES,
+    rand::MODULES,
+    route::MODULES,
+    structure::MODULES,
+    time::MODULES,
+    transport::MODULES,
+    ui::MODULES,
+    voice::MODULES,
+    // keep-sorted end
 ];
+
+/// The number of modules in all of `sets`.
+const fn count(sets: &[&[&ModuleDescriptor]]) -> usize {
+    let (mut n, mut i) = (0, 0);
+    while i < sets.len() {
+        n += sets[i].len();
+        i += 1;
+    }
+    n
+}
+
+/// The modules of all of `sets`, one set after another. `N` is their
+/// [`count`].
+const fn join<const N: usize>(sets: &[&[&'static ModuleDescriptor]]) -> [&'static ModuleDescriptor; N] {
+    let mut out = [&structure::INPUT; N];
+    let (mut n, mut i) = (0, 0);
+    while i < sets.len() {
+        let mut j = 0;
+        while j < sets[i].len() {
+            out[n] = sets[i][j];
+            n += 1;
+            j += 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// [`ALL`] as an array.
+static JOINED: [&ModuleDescriptor; count(MODULE_SETS)] = join(MODULE_SETS);
+
+/// Every built-in module, set by set ([`MODULE_SETS`]).
+pub static ALL: &[&ModuleDescriptor] = &JOINED;
 
 // Every built-in port and parameter has a label and a description, or this
 // crate does not compile.

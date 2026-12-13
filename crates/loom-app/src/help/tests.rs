@@ -1,6 +1,7 @@
 use super::*;
 use crate::question::{Answer, Message as QuestionMessage};
 use crate::{CanvasEvent, Message, files, tests, ui_test::Ui};
+use loom_modules::{display, distort, filter, osc};
 use loom_ui_core::{Key, Modifiers, Point};
 
 /// Every built-in example parses and loads with the running registry.
@@ -83,7 +84,7 @@ fn help_from_focused_browser_preserves_search() {
     ui.typewrite("svf");
     ui.tap(Key::F1, Modifiers::NONE);
     let help = ui.app().ui_snapshot().help.expect("help is open");
-    assert_eq!(help.id, "loom.filter.multimode");
+    assert_eq!(help.id, filter::SVF.id);
     assert!(!help.inputs.is_empty());
     assert!(help.notes.contains("Example patch"));
     let example = crate::overlays::access::help_id().with("body").with("example");
@@ -92,7 +93,7 @@ fn help_from_focused_browser_preserves_search() {
     assert!(ui.app().overlays.help.is_none());
     assert_eq!(
         ui.app().overlays.browser().unwrap().highlighted().unwrap().id,
-        "loom.filter.multimode"
+        filter::SVF.id
     );
     ui.typewrite("x");
     assert!(
@@ -204,7 +205,7 @@ fn example_button_honors_unsaved_changes() {
             .controller
             .graph()
             .nodes()
-            .filter(|(_, node)| node.descriptor.id == "loom.osc.sine")
+            .filter(|(_, node)| node.descriptor.id == osc::SINE.id)
             .count(),
         1
     );
@@ -341,7 +342,7 @@ fn the_shortcuts_say_that_escape_cancels_a_check() {
 /// spaces, and lower-case signal kinds (#457).
 #[test]
 fn help_details_read_as_words_with_units() {
-    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
+    let svf = &filter::SVF;
     let help = Help::new(svf);
     let m = &help.model;
     assert_eq!(m.params[0].details, "20 to 20000 Hz, logarithmic. Default 1000 Hz.");
@@ -357,10 +358,13 @@ fn help_details_read_as_words_with_units() {
 /// help page does (shapers.md, rule 41).
 #[test]
 fn help_names_the_choice_a_span_follows() {
-    let drive = loom_modules::registry().resolve("loom.distort.drive").unwrap();
+    let drive = &distort::drive::DRIVE;
     let help = Help::new(drive);
     let entry = help.model.params.iter().find(|p| p.name == "drive").unwrap();
-    assert_eq!(entry.details, "0 dB to +30 dB in Overdrive. Default +12 dB.");
+    assert_eq!(
+        entry.details,
+        "0 to 1 (shown as 0 dB to +30 dB in Overdrive). Default +12 dB."
+    );
 }
 
 /// Help text wraps inside the overlay, and a click on the dimmed
@@ -563,7 +567,7 @@ fn a_link_help_cannot_follow_is_plain_text() {
         .modules
         .iter()
         .copied()
-        .find(|d| d.id == "loom.display.meter")
+        .find(|d| d.id == display::METER.id)
         .expect("the meter is registered");
     let help = Help::new(meter);
     let targets: Vec<String> = help
@@ -746,7 +750,7 @@ fn the_slash_shortcut_opens_help_as_f1_does() {
     press_typing(&mut ui, Key::Character('/'), shifted, "?");
     assert_eq!(
         ui.app().ui_snapshot().help.map(|help| help.id),
-        Some("loom.filter.multimode"),
+        Some(filter::SVF.id),
         "the highlighted row's help"
     );
     ui.tap(Key::Escape, Modifiers::NONE);

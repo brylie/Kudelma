@@ -1,13 +1,15 @@
 use super::*;
 use crate::{Exposed, ItemRef, PatchModule};
+use loom_core::ModuleDescriptor;
+use loom_modules::{display, env, filter};
 
 /// A file with one sub-patch that exposes `items` (name, kind of module,
 /// item) and has the panel `panel`.
-fn file(items: &[(&str, &str, ItemRef)], panel: &str) -> Patch {
+fn file(items: &[(&str, &ModuleDescriptor, ItemRef)], panel: &str) -> Patch {
     let mut definition = SubPatch::new("Voice");
     for (index, (name, kind, item)) in items.iter().enumerate() {
         let id = index as u32 + 1;
-        definition.modules.push(PatchModule::new(id, *kind));
+        definition.modules.push(PatchModule::new(id, kind.kind()));
         definition.exposed.push(Exposed {
             name: (*name).to_string(),
             module: id,
@@ -54,19 +56,15 @@ fn at(patch: &Patch, name: &str) -> (i64, i64) {
 }
 
 /// A filter's cutoff, as an item called `name`.
-fn knob(name: &str) -> (&str, &'static str, ItemRef) {
-    (name, "loom.filter.multimode@1", ItemRef::param("cutoff"))
+fn knob(name: &str) -> (&str, &'static ModuleDescriptor, ItemRef) {
+    (name, &filter::SVF, ItemRef::param("cutoff"))
 }
 
 /// A panel that matches its items is left as it is.
 #[test]
 fn a_good_panel_is_not_touched() {
     let mut patch = file(
-        &[
-            knob("A"),
-            knob("B"),
-            ("S", "loom.display.scope@1", ItemRef::output("out")),
-        ],
+        &[knob("A"), knob("B"), ("S", &display::SCOPE, ItemRef::output("out"))],
         r#"Panel(
             size: (20, 12),
             widgets: [
@@ -113,11 +111,7 @@ fn every_item_has_exactly_one_widget() {
 #[test]
 fn kinds_and_sizes_are_put_right() {
     let mut patch = file(
-        &[
-            knob("A"),
-            knob("B"),
-            ("S", "loom.display.scope@1", ItemRef::output("out")),
-        ],
+        &[knob("A"), knob("B"), ("S", &display::SCOPE, ItemRef::output("out"))],
         r#"Panel(size: (9, 8), widgets: [
             Widget(kind: Toggle, at: (0, 0), bind: "A", size: Some((9, 9))),
             Widget(kind: Theremin, at: (3, 0), bind: "B"),
@@ -285,7 +279,7 @@ fn the_note_lists_what_changed() {
 #[test]
 fn the_front_panel_settles_too() {
     let mut patch = Patch::new("P");
-    patch.modules.push(PatchModule::new(1, "loom.filter.multimode@1"));
+    patch.modules.push(PatchModule::new(1, filter::SVF.kind()));
     patch.exposed.push(Exposed {
         name: "Cutoff".into(),
         module: 1,
@@ -345,7 +339,7 @@ fn a_shorter_panel_is_said_beside_the_rest() {
 
 /// `count` lights, and an item for each.
 fn lights(count: usize) -> Vec<PanelItem> {
-    let patch = file(&[("L", "loom.mod.envelope@1", ItemRef::display("level"))], "Panel()");
+    let patch = file(&[("L", &env::ENVELOPE, ItemRef::display("level"))], "Panel()");
     let light = patch.item_facts(&loom_modules::registry(), "voice")[0].1;
     (0..count).map(|index| (format!("L{index}"), light)).collect()
 }
@@ -414,10 +408,7 @@ fn too_many_labels_and_frames_are_cut() {
 /// Of two items with one name, the first decides, and settling is stable.
 #[test]
 fn of_two_items_with_one_name_the_first_counts() {
-    let patch = file(
-        &[knob("A"), ("B", "loom.display.scope@1", ItemRef::output("out"))],
-        "Panel()",
-    );
+    let patch = file(&[knob("A"), ("B", &display::SCOPE, ItemRef::output("out"))], "Panel()");
     let mut items = patch.item_facts(&loom_modules::registry(), "voice");
     items[1].0 = "A".to_string();
     let mut panel = DesignedPanel::default();

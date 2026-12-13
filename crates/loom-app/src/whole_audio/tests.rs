@@ -9,6 +9,7 @@ use crate::question::{AfterDiscard, Answer, Message as QuestionMessage};
 use crate::terminal;
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
+use loom_modules::{filter, osc, test_modules};
 use loom_test::TempDir;
 use loom_ui_core::Point;
 
@@ -79,7 +80,7 @@ fn is_open(app: &App, dir: &TempDir) -> bool {
 
 /// Adds a module, as one undo step.
 fn edit(app: &mut App) {
-    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
+    let svf = &filter::SVF;
     app.add_module(svf, Point::new(300.0, 300.0));
 }
 
@@ -257,11 +258,7 @@ fn a_save_during_the_check_reads_again() {
     while app.run_held_work(0) {}
     drop(held);
     let kinds = app.current_patch().modules;
-    assert!(
-        kinds
-            .iter()
-            .any(|module| module.kind.starts_with("loom.filter.multimode"))
-    );
+    assert!(kinds.iter().any(|module| module.kind.starts_with(filter::SVF.id)));
 
     // The item, with other audio, while the patch is opened again.
     let other = dir.join("other.wav");
@@ -323,6 +320,35 @@ fn what_is_newer_takes_its_place() {
         assert!(stop.load(Ordering::Relaxed));
         assert!(!app.checks.open_waits());
     }
+}
+
+/// 100 opens in a row, with unsaved changes, leave one open that waits, one look in
+/// the folder, and work that does not grow with the opens. The last one asked for is
+/// the one asked about, once, and opens (module-data.md, Sizes and opening).
+#[test]
+fn a_hundred_opens_leave_one_that_waits() {
+    let dir = library("whole-hundred");
+    let mut app = empty_app(&dir);
+    edit(&mut app);
+    let held = hold_work();
+    for n in 0..100 {
+        let file = if n % 2 == 0 { "Outer.ron" } else { "Linked.ron" };
+        app.open_path(&dir.join(file));
+        let _ = app.send(AppMessage::Tick);
+        assert_eq!(app.checks.waiting().count(), 1, "open {n}: one waits");
+        assert_eq!(held.len(), 1, "open {n}: one look in the folder, and no more work");
+    }
+    let mut questions = 0;
+    while app.run_held_work(0) {
+        if app.overlays.question.is_some() {
+            questions += 1;
+            answer(&mut app, Answer::DontSave);
+        }
+    }
+    assert_eq!(questions, 1);
+    assert!(is_open(&app, &dir), "the last one asked for opens");
+    assert!(!app.checks.open_waits());
+    drop(held);
 }
 
 /// While a question is open, an open that is ready waits for its answer.
@@ -561,7 +587,7 @@ fn an_added_item_waits_for_the_check_and_a_drag() {
     assert!(
         names
             .flat_map(|inside| inside.modules)
-            .any(|module| module.kind == "test.data@1")
+            .any(|module| module.kind == test_modules::DATA.kind())
     );
 }
 
@@ -704,8 +730,7 @@ fn a_panel_and_audio_of_an_item_come_together() {
         let dir = library("whole-panel");
         let path = dir.join("Sampler.ron");
         let mut item = crate::patch_file::load(&path).unwrap();
-        item.modules
-            .push(loom_patch::PatchModule::new(3, "loom.filter.multimode@1"));
+        item.modules.push(loom_patch::PatchModule::new(3, filter::SVF.kind()));
         item.exposed = ron::from_str(r#"[(name: "Cutoff", module: 3, param: "cutoff")]"#).unwrap();
         let panel = r#"Panel(size: (12, 8), widgets: [Widget(kind: Knob, at: (6, 2), bind: "Cutoff")])"#;
         item.panel = Some(ron::from_str(panel).unwrap());
@@ -942,7 +967,7 @@ fn part(name: &str) -> SwapTarget {
 /// again is not.
 #[test]
 fn a_newer_choice_for_a_slot_wins() {
-    let sine = || SwapTarget::Module("loom.osc.sine@1".to_string());
+    let sine = || SwapTarget::Module(osc::SINE.kind());
     let dropped = "\"Part\" was not put in: another choice was made for its slot.";
     for newer in [sine(), SwapTarget::Empty] {
         let (_dir, mut app) = slot_library("whole-newer-part");

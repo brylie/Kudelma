@@ -47,6 +47,9 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 
 ## Index
 
+The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and the ADR status check fails while it is out of date. Do not edit a row by hand, except to add the bracket after a title that says which part a later ADR replaced; the script keeps it. *Why:* two pull requests that each add an ADR then fix a conflict here by running the script again.
+
+<!-- adr-index start: written by scripts/adr-index.sh fix -->
 | ADR | Title | Status |
 |---|---|---|
 | [0000](0000-template.md) | Template | n/a |
@@ -125,3 +128,8 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0073](0073-a-ui-kind-lives-in-one-module.md) | A UI kind lives in one module, and the order between kinds lives in one table | Accepted |
 | [0074](0074-quality-standard-is-todays-sound.md) | Quality has two levels, Standard is today's sound, and no level adds latency | Accepted |
 | [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names | Accepted |
+| [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
+| [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
+| [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
+| [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
+<!-- adr-index end -->

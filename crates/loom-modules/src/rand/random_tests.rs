@@ -1,10 +1,13 @@
 use super::*;
+use loom_core::ParamKey;
+use loom_core::param;
+use loom_core::param_index;
 use loom_core::testing::run;
 
 const RATE: f32 = 48_000.0;
 
 /// A Random module with these parameters, by name, at their values at once.
-fn random(params: &[(&str, f32)]) -> Box<dyn Module> {
+fn random(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = RANDOM.role else {
         unreachable!()
     };
@@ -12,8 +15,8 @@ fn random(params: &[(&str, f32)]) -> Box<dyn Module> {
         sample_rate: RATE,
         max_block: 64,
     });
-    for (name, value) in params {
-        m.set_param(RANDOM.param_index(name).unwrap(), *value);
+    for &(key, value) in params {
+        m.set_param(key.index(), value);
     }
     m.reset();
     m
@@ -45,7 +48,7 @@ fn clock(count: usize) -> Vec<f32> {
 /// Both outputs start in the middle of the range and hold until a trigger.
 #[test]
 fn outputs_start_in_the_middle_and_hold() {
-    let mut m = random(&[("low", 2.0), ("high", 4.0)]);
+    let mut m = random(&[(param!(RANDOM, "low"), 2.0), (param!(RANDOM, "high"), 4.0)]);
     let [out, out2] = render(m.as_mut(), &[0.0; 16], &[0.0; 16], 16);
     assert!(out.iter().chain(&out2).all(|&v| v == 3.0));
 }
@@ -72,7 +75,7 @@ fn uniform_fills_each_tenth_of_the_range() {
 #[test]
 fn centred_prefers_the_middle() {
     let trigger = clock(20_000);
-    let mut m = random(&[("shape", 1.0)]);
+    let mut m = random(&[(param!(RANDOM, "distribution"), 1.0)]);
     let [out, _] = render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64);
     let count = |low: f32, high: f32| out.iter().step_by(2).filter(|&&v| v >= low && v < high).count();
     let middle = count(0.4, 0.6);
@@ -106,7 +109,12 @@ fn the_two_outputs_are_independent() {
 fn a_walk_stays_in_the_range_and_covers_it() {
     let trigger = clock(50_000);
     for step in [0.1, 1.0] {
-        let mut m = random(&[("mode", 1.0), ("step", step), ("low", -2.0), ("high", 3.0)]);
+        let mut m = random(&[
+            (param!(RANDOM, "mode"), 1.0),
+            (param!(RANDOM, "walk_size"), step),
+            (param!(RANDOM, "low"), -2.0),
+            (param!(RANDOM, "high"), 3.0),
+        ]);
         for out in render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64) {
             let (min, max) = out
                 .iter()
@@ -121,7 +129,7 @@ fn a_walk_stays_in_the_range_and_covers_it() {
 #[test]
 fn a_walk_moves_by_at_most_the_step() {
     let trigger = clock(10_000);
-    let mut m = random(&[("mode", 1.0), ("step", 0.05)]);
+    let mut m = random(&[(param!(RANDOM, "mode"), 1.0), (param!(RANDOM, "walk_size"), 0.05)]);
     let [out, _] = render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64);
     for pair in out.windows(2) {
         assert!((pair[1] - pair[0]).abs() <= 0.05 + 1e-5, "{pair:?}");
@@ -143,11 +151,11 @@ fn edges_bounce() {
 #[test]
 fn a_moved_range_rescales_the_walk() {
     let trigger = clock(2_000);
-    let mut m = random(&[("mode", 1.0), ("step", 0.5)]);
+    let mut m = random(&[(param!(RANDOM, "mode"), 1.0), (param!(RANDOM, "walk_size"), 0.5)]);
     let [before, _] = render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64);
     assert!(before.iter().all(|v| (0.0..=1.0).contains(v)));
-    m.set_param(RANDOM.param_index("low").unwrap(), 5.0);
-    m.set_param(RANDOM.param_index("high").unwrap(), 6.0);
+    m.set_param(param_index!(RANDOM, "low"), 5.0);
+    m.set_param(param_index!(RANDOM, "high"), 6.0);
     let settle = 48_000 / 10;
     let quiet = vec![0.0; settle];
     let [held, _] = render(m.as_mut(), &quiet, &quiet, 64);
@@ -162,8 +170,18 @@ fn a_moved_range_rescales_the_walk() {
 fn crossed_limits_swap() {
     let trigger = clock(100);
     let reset = vec![0.0; trigger.len()];
-    let [ordered, _] = render(random(&[("low", -1.0), ("high", 1.0)]).as_mut(), &trigger, &reset, 64);
-    let [crossed, _] = render(random(&[("low", 1.0), ("high", -1.0)]).as_mut(), &trigger, &reset, 64);
+    let [ordered, _] = render(
+        random(&[(param!(RANDOM, "low"), -1.0), (param!(RANDOM, "high"), 1.0)]).as_mut(),
+        &trigger,
+        &reset,
+        64,
+    );
+    let [crossed, _] = render(
+        random(&[(param!(RANDOM, "low"), 1.0), (param!(RANDOM, "high"), -1.0)]).as_mut(),
+        &trigger,
+        &reset,
+        64,
+    );
     assert_eq!(ordered, crossed);
 }
 
@@ -175,7 +193,7 @@ fn a_reset_replays_the_values() {
     let mut reset = vec![0.0; trigger.len()];
     reset[2_000] = 1.0;
     for mode in [0.0, 1.0] {
-        let mut m = random(&[("mode", mode)]);
+        let mut m = random(&[(param!(RANDOM, "mode"), mode)]);
         for out in render(m.as_mut(), &trigger, &reset, 64) {
             assert_eq!(out[..2_000], out[2_000..], "mode {mode}");
         }
@@ -201,7 +219,11 @@ fn a_glide_reaches_its_value_in_a_straight_line() {
     let mut trigger = vec![0.0; frames + 100];
     trigger[0] = 1.0;
     let reset = vec![0.0; trigger.len()];
-    let mut m = random(&[("glide", 0.1), ("low", 0.0), ("high", 1.0)]);
+    let mut m = random(&[
+        (param!(RANDOM, "glide"), 0.1),
+        (param!(RANDOM, "low"), 0.0),
+        (param!(RANDOM, "high"), 1.0),
+    ]);
     let [out, _] = render(m.as_mut(), &trigger, &reset, 64);
     let target = out[frames];
     assert_ne!(target, 0.5);
@@ -220,7 +242,7 @@ fn a_trigger_during_a_glide_starts_from_where_the_output_is() {
     trigger[0] = 1.0;
     trigger[500] = 1.0;
     let reset = vec![0.0; 2_000];
-    let mut m = random(&[("glide", 0.1)]);
+    let mut m = random(&[(param!(RANDOM, "glide"), 0.1)]);
     let [out, _] = render(m.as_mut(), &trigger, &reset, 64);
     assert!((out[500] - out[499]).abs() < 1e-3, "{} then {}", out[499], out[500]);
 }
@@ -232,7 +254,11 @@ fn a_reset_in_walk_mode_ends_a_glide_at_the_middle() {
     trigger[0] = 1.0;
     let mut reset = vec![0.0; 1_000];
     reset[500] = 1.0;
-    let mut m = random(&[("mode", 1.0), ("step", 1.0), ("glide", 1.0)]);
+    let mut m = random(&[
+        (param!(RANDOM, "mode"), 1.0),
+        (param!(RANDOM, "walk_size"), 1.0),
+        (param!(RANDOM, "glide"), 1.0),
+    ]);
     let [out, _] = render(m.as_mut(), &trigger, &reset, 64);
     assert_ne!(out[499], 0.5);
     assert!(out[500..].iter().all(|&v| v == 0.5));
@@ -247,9 +273,14 @@ fn a_reset_in_step_mode_lets_a_glide_finish() {
     let mut reset = vec![0.0; frames * 2];
     reset[frames / 2] = 1.0;
     let glide = frames as f32 / RATE;
-    let with_reset = render(random(&[("glide", glide)]).as_mut(), &trigger, &reset, 64);
+    let with_reset = render(
+        random(&[(param!(RANDOM, "glide"), glide)]).as_mut(),
+        &trigger,
+        &reset,
+        64,
+    );
     let without = render(
-        random(&[("glide", glide)]).as_mut(),
+        random(&[(param!(RANDOM, "glide"), glide)]).as_mut(),
         &trigger,
         &vec![0.0; frames * 2],
         64,
@@ -263,7 +294,14 @@ fn a_reset_in_step_mode_lets_a_glide_finish() {
 fn values_depend_on_the_seed_and_not_the_block_size() {
     let trigger = clock(500);
     let reset = vec![0.0; trigger.len()];
-    let values = |seed: f32, block: usize| render(random(&[("seed", seed)]).as_mut(), &trigger, &reset, block);
+    let values = |seed: f32, block: usize| {
+        render(
+            random(&[(param!(RANDOM, "seed"), seed)]).as_mut(),
+            &trigger,
+            &reset,
+            block,
+        )
+    };
     let first = values(1.0, 1);
     assert_eq!(first, values(1.0, 77));
     assert_eq!(first, values(1.0, 512));
@@ -277,9 +315,9 @@ fn a_change_of_shape_does_not_shift_the_stream() {
     let trigger = clock(4);
     let reset = vec![0.0; trigger.len()];
     let values = |shape: [f32; 2]| {
-        let mut m = random(&[("shape", shape[0])]);
+        let mut m = random(&[(param!(RANDOM, "distribution"), shape[0])]);
         let [first, _] = render(m.as_mut(), &trigger, &reset, 64);
-        m.set_param(RANDOM.param_index("shape").unwrap(), shape[1]);
+        m.set_param(param_index!(RANDOM, "distribution"), shape[1]);
         let [second, _] = render(m.as_mut(), &trigger, &reset, 64);
         (first, second)
     };

@@ -1,6 +1,7 @@
 use super::*;
 use crate::{FlatIds, Hierarchy, SUBPATCH_KIND};
 use loom_core::{EngineConfig, EngineParts, create_engine};
+use loom_modules::{lfo, osc, transport};
 
 /// The registry every test resolves with.
 fn registry() -> std::sync::Arc<Registry> {
@@ -25,8 +26,8 @@ const ARP: &str = r#"Patch(
         PatchModule(id: 8, kind: "loom.phase.generator@1", position: Some((200.0, 300.0))),
     ],
     cables: [
-        PatchCable(from: (2, "beat-phase"), to: (3, "phase")),
-        PatchCable(from: (2, "beat-phase"), to: (4, "phase")),
+        PatchCable(from: (2, "beat_phase"), to: (3, "phase")),
+        PatchCable(from: (2, "beat_phase"), to: (4, "phase")),
         PatchCable(from: (3, "out"), to: (5, "in")),
         PatchCable(from: (4, "out"), to: (5, "level")),
         PatchCable(from: (5, "out"), to: (2, "run")),
@@ -34,7 +35,7 @@ const ARP: &str = r#"Patch(
         PatchCable(from: (7, "pitch"), to: (8, "pitch")),
     ],
     modulation: [
-        PatchModulation(source: (2, "beat"), target: (5, "gain"), depth: 0.5),
+        PatchModulation(source: (2, "on_beat"), target: (5, "gain"), depth: 0.5),
         PatchModulation(source: (3, "out"), target: (2, "tempo"), depth: 0.1),
     ],
     midi: [
@@ -240,7 +241,7 @@ fn a_patch_wide_module_with_no_cables_leaves_no_port() {
     let mut file = patch(VOICE);
     file.modules.push(PatchModule {
         id: 9,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -480,7 +481,7 @@ fn refresh_drops_a_transport_the_file_gained_with_a_note() {
     let mut voice = patch(VOICE);
     voice.modules.push(PatchModule {
         id: 9,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -491,7 +492,7 @@ fn refresh_drops_a_transport_the_file_gained_with_a_note() {
         data: Default::default(),
     });
     voice.cables.push(PatchCable {
-        from: (9, "beat-phase".to_string()),
+        from: (9, "beat_phase".to_string()),
         to: (3, "phase".to_string()),
     });
     let library: BTreeMap<String, Patch> = [("Voices/Voice.ron".to_string(), voice)].into_iter().collect();
@@ -535,7 +536,7 @@ fn refresh_gives_the_file_s_nested_definitions_free_keys() {
     let mut other = SubPatch::new("Other");
     other.modules.push(PatchModule {
         id: 1,
-        kind: "loom.osc.sine@1".to_string(),
+        kind: osc::SINE.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -668,10 +669,12 @@ fn a_link_loop_keeps_the_stored_copy_with_a_note_naming_the_loop() {
 /// version; nothing else is.
 #[test]
 fn patch_wide_kinds() {
-    assert!(is_patch_wide(&registry(), "loom.clock.transport@1"));
+    assert!(is_patch_wide(&registry(), &transport::TRANSPORT.kind()));
+    // Kept as text (ADR-0080): a version no module has, on purpose.
+    // ast-grep-ignore: module-id-literal
     assert!(is_patch_wide(&registry(), "loom.clock.transport@7"));
     assert!(is_patch_wide(&registry(), SCALE_MODULE));
-    assert!(!is_patch_wide(&registry(), "loom.osc.sine@1"));
+    assert!(!is_patch_wide(&registry(), &osc::SINE.kind()));
     assert!(!is_patch_wide(&registry(), INPUT_KIND));
     assert!(!patch(VOICE).has_links());
     assert!(patch(LINKED).has_links());
@@ -687,7 +690,7 @@ fn refresh_drops_what_names_a_port_or_exposed_name_the_file_no_longer_has() {
     let mut linked = patch(LINKED);
     linked.modules.push(PatchModule {
         id: 5,
-        kind: "loom.mod.lfo@1".to_string(),
+        kind: lfo::LFO.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -926,7 +929,7 @@ fn an_unsettled_library_panel_gives_no_second_note() {
         metadata: Metadata(name: "Outer"),
         subpatches: {"in": SubPatch(
             metadata: Metadata(name: "Inner"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
             panel: Some(Panel(widgets: [Widget(kind: Theremin, at: (-4, 900), bind: "Cutoff")])),
         )},
@@ -977,7 +980,7 @@ fn a_refresh_settles_the_panels_around_it() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
+                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
                     exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
@@ -1045,7 +1048,7 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
     let file = patch(
         r#"Patch(version: 1, metadata: Metadata(name: "Timed"), modules: [
             PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1078,7 +1081,7 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
 fn a_refresh_settles_the_front_panel() {
     let file = r#"Patch(version: 1, metadata: Metadata(name: "Inner"), modules: [
             PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1090,7 +1093,7 @@ fn a_refresh_settles_the_front_panel() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 2, kind: "loom.filter.multimode@1")],
+                    modules: [PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
                     exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
@@ -1363,7 +1366,7 @@ fn refresh_says_once_that_data_became_the_default() {
         (
             "\"shape\": Curve(points: [(0.0, 1.0, 0.0), (1.0, 1.0, 0.0)])",
             "\"shape\": Curve()",
-            "Test Sequence \"shape\": the curve had fewer than 2 points, so the default is used",
+            "Test Sequence \"Shape\": the curve had fewer than 2 points, so the default is used",
         ),
     ] {
         let library = BTreeMap::from([("Voices/Voice.ron".to_string(), item(after))]);

@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{EngineConfig, EngineParts, ModuleId, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, create_engine, input, output};
+use loom_modules::{display, env, filter, level, osc};
 use std::time::Duration;
 
 /// The sine example: a free-running sine on module 3, silent envelope.
@@ -32,7 +33,7 @@ fn no_probes_until_something_asks() {
 fn meters_on_screen_get_probes_and_lose_them_off_screen() {
     let mut parts = sine_patch();
     let mut live = Live::new();
-    let sine = parts.controller.output_ref(ModuleId(3), "out").unwrap();
+    let sine = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
     live.sync(&mut parts.controller, &BTreeSet::from([sine]));
     assert!(live.probe(sine).is_some());
     assert_eq!(parts.controller.probes().count(), 1);
@@ -50,8 +51,11 @@ fn engine_telemetry_reaches_levels_and_traces() {
     live.sync(&mut parts.controller, &BTreeSet::new());
     // One meter per output with a cable.
     assert_eq!(live.meters.len(), 5);
-    let sine = parts.controller.output_ref(ModuleId(3), "out").unwrap();
-    let env = parts.controller.output_ref(ModuleId(4), "out").unwrap();
+    let sine = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let env = parts
+        .controller
+        .output(ModuleId(4), output!(env::ENVELOPE, "out"))
+        .unwrap();
     let probe = parts.controller.add_probe(sine, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();
 
@@ -189,16 +193,16 @@ fn meters_on_the_subtractive_patch_rise_fall_and_change_colour() {
         .unwrap()
         .load_into(&mut parts.controller)
         .unwrap();
-    let mut level_meter = |module: u32, output: &str| {
-        let meter = parts.controller.add_module("loom.display.meter").unwrap();
+    let mut level_meter = |module: u32, output: loom_core::OutputKey| {
+        let meter = parts.controller.add_module(&display::METER).unwrap();
         parts
             .controller
-            .connect_named(ModuleId(module), output, meter, "in")
+            .connect_ports(ModuleId(module), output, meter, input!(display::METER, "in"))
             .unwrap();
-        parts.controller.output_ref(meter, "out").unwrap()
+        parts.controller.output(meter, output!(display::METER, "out")).unwrap()
     };
-    let vca = level_meter(8, "out");
-    let filter = level_meter(4, "lowpass");
+    let vca = level_meter(8, output!(level::AMP, "out"));
+    let filter = level_meter(4, output!(filter::SVF, "low_pass"));
     let mut live = Live::new();
     live.sync(&mut parts.controller, &BTreeSet::from([vca, filter]));
     parts.controller.commit().unwrap();

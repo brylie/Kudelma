@@ -5,7 +5,8 @@ use super::panels::settled;
 use super::*;
 use crate::slot::tests::SLOT_FILE;
 use crate::{Mode, RangeChange, RangeRefusal};
-use loom_core::{MidiControl, MidiEvent, ParamRange};
+use loom_core::{MidiControl, MidiEvent, ParamRange, param};
+use loom_modules::{filter, gate, level};
 
 /// The Voice's path in [`SLOT_FILE`].
 fn voice() -> ModulePath {
@@ -35,6 +36,8 @@ fn comb_in_the_slot(outer: &str) -> String {
 
 /// What MIDI sweeps on the flat parameter behind the `index`th item of
 /// `tile`.
+// edge: reads the parameter the sub-patch file exposes (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn limit(controller: &Controller, hierarchy: &Hierarchy, tile: ModuleId, index: usize) -> Option<(f32, f32)> {
     let target = hierarchy.exposed_target(tile, ItemIndex(index)).unwrap();
     let node = controller.graph().node(target.module).unwrap();
@@ -375,7 +378,7 @@ fn low_must_be_below_high() {
 #[test]
 fn a_whole_number_is_rounded_first() {
     let exposed = r#"Exposed(name: "Steps", module: 1, param: "steps")"#;
-    let (mut parts, mut hierarchy) = one("loom.gate.euclidean", "", exposed);
+    let (mut parts, mut hierarchy) = one(gate::EUCLID.id, "", exposed);
     let item = hierarchy
         .item_range(parts.controller.graph(), &root(), "Steps")
         .unwrap();
@@ -414,7 +417,7 @@ fn a_range_selects_a_control_range_that_holds_it() {
         ((None, None), None),
     ] {
         for mapped in [false, true] {
-            let (mut parts, mut hierarchy) = one("loom.level.factor-offset", "\"factor\": 0.25", exposed);
+            let (mut parts, mut hierarchy) = one(level::SCALE.id, "\"factor\": 0.25", exposed);
             let item = hierarchy.item_range(parts.controller.graph(), &root(), "Gain").unwrap();
             if mapped {
                 let control = MidiControl {
@@ -457,7 +460,7 @@ fn both_parameters_of_a_range_widget_get_one_control_range() {
         Exposed(name: "Low", module: 1, param: "low"),
         Exposed(name: "High", module: 1, param: "high"),
     "#;
-    let (mut parts, mut hierarchy) = one("loom.level.clamp", "", exposed);
+    let (mut parts, mut hierarchy) = one(level::CLAMP.id, "", exposed);
     let item = hierarchy.item_range(parts.controller.graph(), &root(), "High").unwrap();
     let change = set(&mut parts, &mut hierarchy, &root(), "High", (Some(2.0), Some(4.0)));
     // From 0 to 5 is smaller, and would move the Low of -1.
@@ -771,7 +774,7 @@ fn a_swapped_part_clears_no_range() {
     hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
     settled(&mut hierarchy, &mut parts.controller);
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.ladder@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &filter::LADDER.kind())
         .unwrap();
     settled(&mut hierarchy, &mut parts.controller);
     assert_eq!(front(&parts, &hierarchy), first);
@@ -811,7 +814,7 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
                 PatchCable(from: (2, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],"#;
     let nested = format!(
@@ -837,7 +840,7 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some(({:?}, {:?})))],
         ),"#,
@@ -981,7 +984,7 @@ fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
         exposed: [Exposed(name: "Amount", module: 1, param: "factor", range: Some((0.0, 4.0)))])"#;
     let (controller, _) = load_text(front);
     let node = controller.graph().node(ModuleId(1)).unwrap();
-    let gain = node.parameter_index("factor").unwrap();
+    let gain = param!(level::SCALE, "factor").index();
     assert_eq!(node.range(gain), Some(ParamRange::new(-5.0, 5.0)));
     assert_eq!(node.params[gain], 0.25);
 }

@@ -1,6 +1,9 @@
 //! The step grid on a panel: its binding to a pattern slot, and the
 //! registry's checks of it (panel-widgets.md, Step grid).
 
+// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::{Widget, WidgetKind};
 use crate::descriptor::{DataKind, DisplayKind, LaneKind, ModuleDescriptor};
 
@@ -220,18 +223,18 @@ impl Widget {
 
     /// True for a widget that shows what the module reads out: a light, a
     /// readout, a meter, a scope, a face, or a shape. Every widget that is
-    /// not a control reads one, except a step grid and the app lists that
+    /// not a control reads one, except a step grid, a curve, and the app lists that
     /// serve it, whose names are a data slot's, which a display may share.
     pub const fn reads_display(&self) -> bool {
         !self.is_control() && self.data_slot().is_none() && self.serves_grid().is_none()
     }
 
-    /// The data slot this widget edits: a step grid's slot. `None` for
-    /// every other widget. A data widget binds no parameter or display
-    /// value, so a slot may share its name with either.
+    /// The data slot this widget edits: a step grid's or a curve's slot.
+    /// `None` for every other widget. A data widget binds no parameter or
+    /// display value, so a slot may share its name with either.
     pub const fn data_slot(&self) -> Option<&'static str> {
         match self.kind {
-            WidgetKind::Grid { .. } => Some(self.bind),
+            WidgetKind::Grid { .. } | WidgetKind::Curve { .. } => Some(self.bind),
             _ => None,
         }
     }

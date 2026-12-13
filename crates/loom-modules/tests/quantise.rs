@@ -8,9 +8,10 @@ use crate::common::render;
 use loom_core::scale::{BuiltIn, Tuning};
 use loom_core::{
     EngineConfig, EngineParts, ImportedTuning, Lane, ModuleId, OutputRef, Pattern, Registry, SlotData, Step,
-    TimeSignature,
+    TimeSignature, data_index, input, output, output_index, param,
 };
 use loom_modules::pitch::{QUANTISE, SCALE};
+use loom_modules::{io, lfo, math, phase, pitch, test_modules, voice};
 use std::sync::Arc;
 
 /// C major's classes in a 12-note tuning.
@@ -68,21 +69,33 @@ fn lanes(on: &[&[usize]]) -> SlotData {
 /// bar. Gives the Scale module and the bar trigger.
 fn major_and_minor(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    c.set_param_named(scale, "scales", 2.0).unwrap();
-    c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
+    c.set_data(scale, data_index!(SCALE, "scales"), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
     (scale, bar)
 }
 
 /// A constant at `cents` into a quantiser.
 fn fed(parts: &mut EngineParts, quantiser: ModuleId, cents: f64) {
     let c = &mut parts.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", pitch(cents)).unwrap();
-    c.connect_named(constant, "out", quantiser, "in").unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), pitch(cents)).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        quantiser,
+        input!(pitch::QUANTISE, "in"),
+    )
+    .unwrap();
 }
 
 /// Renders a patch with the key changing on each bar and a quantiser
@@ -93,25 +106,38 @@ fn fed(parts: &mut EngineParts, quantiser: ModuleId, cents: f64) {
 /// `trigger`.
 fn key_changes(block: usize, quantiser_first: bool, on_trigger: bool, from_scale: bool) -> Vec<f32> {
     let mut parts = engine();
-    let early = quantiser_first.then(|| parts.controller.add_module("loom.pitch.quantise").unwrap());
+    let early = quantiser_first.then(|| parts.controller.add_module(&pitch::QUANTISE).unwrap());
     let (scale, bar) = major_and_minor(&mut parts);
-    let quantiser = early.unwrap_or_else(|| parts.controller.add_module("loom.pitch.quantise").unwrap());
+    let quantiser = early.unwrap_or_else(|| parts.controller.add_module(&pitch::QUANTISE).unwrap());
     fed(&mut parts, quantiser, 390.0);
     let c = &mut parts.controller;
     if on_trigger {
-        c.set_param_named(quantiser, "mode", 1.0).unwrap();
-        c.connect_named(bar, "trigger", quantiser, "trigger").unwrap();
+        c.set(quantiser, param!(pitch::QUANTISE, "mode"), 1.0).unwrap();
+        c.connect_ports(
+            bar,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            quantiser,
+            input!(pitch::QUANTISE, "trigger"),
+        )
+        .unwrap();
     }
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     if from_scale {
-        c.connect_named(scale, "scale", out, "in").unwrap();
+        c.connect_ports(scale, output!(pitch::SCALE, "scale"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         let snapped = OutputRef {
             module: quantiser,
-            port: QUANTISE.output_index("out").unwrap(),
+            port: output_index!(QUANTISE, "out"),
         };
         c.add_probe(snapped, loom_core::ProbeKind::Meter).unwrap();
     } else {
-        c.connect_named(quantiser, "out", out, "in").unwrap();
+        c.connect_ports(
+            quantiser,
+            output!(pitch::QUANTISE, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     }
     c.commit().unwrap();
     render(&mut parts, 1_200, block, &[]).0
@@ -171,10 +197,18 @@ fn an_edge_on_the_key_change_sample_uses_the_new_scale() {
 fn snapped(cents: f64, with_scale: bool, setup: impl FnOnce(&mut EngineParts, ModuleId, Option<ModuleId>)) -> Vec<f32> {
     let mut parts = engine();
     let scale = with_scale.then(|| major_and_minor(&mut parts).0);
-    let quantiser = parts.controller.add_module("loom.pitch.quantise").unwrap();
+    let quantiser = parts.controller.add_module(&pitch::QUANTISE).unwrap();
     fed(&mut parts, quantiser, cents);
-    let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-    parts.controller.connect_named(quantiser, "out", out, "in").unwrap();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts
+        .controller
+        .connect_ports(
+            quantiser,
+            output!(pitch::QUANTISE, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     setup(&mut parts, quantiser, scale);
     parts.controller.commit().unwrap();
     render(&mut parts, 64, 64, &[]).0
@@ -196,19 +230,25 @@ fn with_no_scale_module_the_quantiser_is_chromatic_in_12_equal() {
 fn own_ignores_the_key_but_follows_the_tuning() {
     let mut parts = engine();
     let (scale, _) = major_and_minor(&mut parts);
-    let quantiser = parts.controller.add_module("loom.pitch.quantise").unwrap();
+    let quantiser = parts.controller.add_module(&pitch::QUANTISE).unwrap();
     fed(&mut parts, quantiser, 390.0);
     let c = &mut parts.controller;
-    c.set_param_named(quantiser, "scale", 1.0).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(quantiser, "out", out, "in").unwrap();
+    c.set(quantiser, param!(pitch::QUANTISE, "scale"), 1.0).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        quantiser,
+        output!(pitch::QUANTISE, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let before = render(&mut parts, 1_200, 77, &[]).0;
     assert!(before[SETTLED..].iter().all(|&x| x == note12(4)));
     let nineteen = BuiltIn::ALL.iter().position(|&t| t == BuiltIn::Equal19).unwrap();
     parts
         .controller
-        .set_param_named(scale, "tuning", nineteen as f32)
+        .set(scale, param!(pitch::SCALE, "tuning"), nineteen as f32)
         .unwrap();
     parts.controller.commit().unwrap();
     let after = render(&mut parts, 64, 64, &[]).0;
@@ -226,13 +266,16 @@ fn own_ignores_the_key_but_follows_the_tuning() {
 #[test]
 fn an_all_off_own_lane_set_through_the_controller_passes_the_input() {
     let chromatic = snapped(390.0, false, |parts, quantiser, _| {
-        parts.controller.set_param_named(quantiser, "scale", 1.0).unwrap();
+        parts
+            .controller
+            .set(quantiser, param!(pitch::QUANTISE, "scale"), 1.0)
+            .unwrap();
     });
     assert!(chromatic[SETTLED..].iter().all(|&x| x == note12(4)));
     let empty = snapped(390.0, false, |parts, quantiser, _| {
         let c = &mut parts.controller;
-        c.set_param_named(quantiser, "scale", 1.0).unwrap();
-        c.set_data(quantiser, QUANTISE.data_index("scale").unwrap(), lanes(&[&[]]))
+        c.set(quantiser, param!(pitch::QUANTISE, "scale"), 1.0).unwrap();
+        c.set_data(quantiser, data_index!(QUANTISE, "scale"), lanes(&[&[]]))
             .unwrap();
     });
     assert!(
@@ -251,35 +294,73 @@ fn an_all_off_own_lane_set_through_the_controller_passes_the_input() {
 fn per_voice(voice: usize, block: usize, on_trigger: bool) -> Vec<f32> {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let pitches = c.add_module("test.voices").unwrap();
-    c.set_param_named(pitches, "voices", 2.0).unwrap();
-    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
-    c.connect_named(pitches, "out", quantiser, "in").unwrap();
+    let pitches = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(pitches, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+    let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
+    c.connect_ports(
+        pitches,
+        output!(test_modules::VOICES, "out"),
+        quantiser,
+        input!(pitch::QUANTISE, "in"),
+    )
+    .unwrap();
     if on_trigger {
-        c.set_param_named(pitches, "value", 0.0).unwrap();
-        let lfo = c.add_module("loom.mod.lfo").unwrap();
-        c.connect_named(lfo, "out", pitches, "in").unwrap();
-        let bar = c.add_module("loom.phase.trigger").unwrap();
-        let gates = c.add_module("test.voices").unwrap();
-        c.set_param_named(gates, "voices", 2.0).unwrap();
-        c.set_param_named(gates, "value", 0.0).unwrap();
-        c.connect_named(bar, "trigger", gates, "in").unwrap();
+        c.set(pitches, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+        let lfo = c.add_module(&lfo::LFO).unwrap();
+        c.connect_ports(
+            lfo,
+            output!(lfo::LFO, "out"),
+            pitches,
+            input!(test_modules::VOICES, "in"),
+        )
+        .unwrap();
+        let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+        let gates = c.add_module(&test_modules::VOICES).unwrap();
+        c.set(gates, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+        c.set(gates, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+        c.connect_ports(
+            bar,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            gates,
+            input!(test_modules::VOICES, "in"),
+        )
+        .unwrap();
         // Series lifts voice 2 by 1, so it is high from the start and never
         // rises again; voice 1 keeps the bar triggers.
-        let spread = c.add_module("loom.voice.spread").unwrap();
-        c.set_param_named(spread, "mode", 1.0).unwrap();
-        c.set_param_named(spread, "amount", 1.0).unwrap();
-        c.connect_named(gates, "out", spread, "in").unwrap();
-        c.set_param_named(quantiser, "mode", 1.0).unwrap();
-        c.connect_named(spread, "out", quantiser, "trigger").unwrap();
+        let spread = c.add_module(&voice::SPREAD).unwrap();
+        c.set(spread, param!(voice::SPREAD, "mode"), 1.0).unwrap();
+        c.set(spread, param!(voice::SPREAD, "amount"), 1.0).unwrap();
+        c.connect_ports(
+            gates,
+            output!(test_modules::VOICES, "out"),
+            spread,
+            input!(voice::SPREAD, "in"),
+        )
+        .unwrap();
+        c.set(quantiser, param!(pitch::QUANTISE, "mode"), 1.0).unwrap();
+        c.connect_ports(
+            spread,
+            output!(voice::SPREAD, "out"),
+            quantiser,
+            input!(pitch::QUANTISE, "trigger"),
+        )
+        .unwrap();
     } else {
-        c.set_param_named(pitches, "value", pitch(40.0)).unwrap();
+        c.set(pitches, param!(test_modules::VOICES, "value"), pitch(40.0))
+            .unwrap();
     }
-    let split = c.add_module("loom.voice.split").unwrap();
-    c.set_param_named(split, "first", (voice + 1) as f32).unwrap();
-    c.connect_named(quantiser, "out", split, "in").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(split, "out1", out, "in").unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    c.set(split, param!(voice::SPLIT, "first"), (voice + 1) as f32).unwrap();
+    c.connect_ports(
+        quantiser,
+        output!(pitch::QUANTISE, "out"),
+        split,
+        input!(voice::SPLIT, "in"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     render(&mut parts, 1_200, block, &[]).0
 }
@@ -339,21 +420,28 @@ fn an_imported_tuning_reaches_the_quantiser() {
     for block in [1, 77, 512] {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.pitch.scale").unwrap();
-        let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+        let scale = c.add_module(&pitch::SCALE).unwrap();
+        let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
         fed(&mut parts, quantiser, 70.0);
         let c = &mut parts.controller;
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(quantiser, "out", out, "in").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(
+            quantiser,
+            output!(pitch::QUANTISE, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
         c.commit().unwrap();
         let before = render(&mut parts, 100, block, &[]).0;
         assert!(before[SETTLED..].iter().all(|&x| x == note12(1)), "12 equal before");
 
         let c = &mut parts.controller;
-        let slot = SCALE.data_index("tuning").unwrap();
+        let slot = data_index!(SCALE, "tuning");
         c.set_data(scale, slot, SlotData::Tuning(Arc::new(imported.clone())))
             .unwrap();
-        c.set_param_named(scale, "tuning", BuiltIn::ALL.len() as f32).unwrap();
+        c.set(scale, param!(pitch::SCALE, "tuning"), BuiltIn::ALL.len() as f32)
+            .unwrap();
         c.commit().unwrap();
         let after = render(&mut parts, 1_200, block, &[]).0;
         assert!(after.iter().all(|&x| x == expected), "block {block}: {:?}", &after[..4]);
@@ -366,13 +454,20 @@ fn an_imported_tuning_reaches_the_quantiser() {
 fn imported_picked(block: usize) -> (EngineParts, ModuleId) {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
     fed(&mut parts, quantiser, 70.0);
     let c = &mut parts.controller;
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(quantiser, "out", out, "in").unwrap();
-    c.set_param_named(scale, "tuning", BuiltIn::ALL.len() as f32).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        quantiser,
+        output!(pitch::QUANTISE, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
+    c.set(scale, param!(pitch::SCALE, "tuning"), BuiltIn::ALL.len() as f32)
+        .unwrap();
     c.commit().unwrap();
     let none = render(&mut parts, 100, block, &[]).0;
     assert!(none[SETTLED..].iter().all(|&x| x == note12(1)), "12 equal with none");
@@ -392,7 +487,7 @@ fn a_tuning_change_alone_reaches_the_quantiser() {
         .collect();
     let nineteen = ImportedTuning::new("19 equal", &nineteen).expect("reads");
     let tritave = ImportedTuning::new("Tritave", &["9/7", "3/1"]).expect("reads");
-    let slot = SCALE.data_index("tuning").unwrap();
+    let slot = data_index!(SCALE, "tuning");
     for block in [1, 77, 512] {
         let (mut parts, scale) = imported_picked(block);
         let steps = [
@@ -422,23 +517,30 @@ fn a_tuning_change_alone_reaches_the_quantiser() {
 #[test]
 fn an_imported_tritave_snaps_in_every_period() {
     let tritave = ImportedTuning::new("Tritave", &["9/7", "3/1"]).expect("reads");
-    let slot = SCALE.data_index("tuning").unwrap();
+    let slot = data_index!(SCALE, "tuning");
     for block in [1, 77, 512] {
         for period in -3..=3 {
             for ratio in [1.0, 9.0 / 7.0] {
                 let cents = 1200.0 * (3f64.powi(period) * ratio).log2();
                 let mut parts = engine();
                 let c = &mut parts.controller;
-                let scale = c.add_module("loom.pitch.scale").unwrap();
-                let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+                let scale = c.add_module(&pitch::SCALE).unwrap();
+                let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
                 // 20 cents above the class: nearer it than any other.
                 fed(&mut parts, quantiser, cents + 20.0);
                 let c = &mut parts.controller;
-                let out = c.add_module("loom.io.audio-out").unwrap();
-                c.connect_named(quantiser, "out", out, "in").unwrap();
+                let out = c.add_module(&io::AUDIO_OUT).unwrap();
+                c.connect_ports(
+                    quantiser,
+                    output!(pitch::QUANTISE, "out"),
+                    out,
+                    input!(io::AUDIO_OUT, "in"),
+                )
+                .unwrap();
                 c.set_data(scale, slot, SlotData::Tuning(Arc::new(tritave.clone())))
                     .unwrap();
-                c.set_param_named(scale, "tuning", BuiltIn::ALL.len() as f32).unwrap();
+                c.set(scale, param!(pitch::SCALE, "tuning"), BuiltIn::ALL.len() as f32)
+                    .unwrap();
                 c.commit().unwrap();
                 let out = render(&mut parts, 100, block, &[]).0;
                 let expected = cents / 12_000.0;

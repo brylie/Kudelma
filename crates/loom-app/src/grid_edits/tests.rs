@@ -6,7 +6,8 @@ use super::*;
 use crate::Message;
 use crate::edits::ArrowEvent;
 use loom_canvas::CanvasEvent;
-use loom_core::{EngineConfig, create_engine};
+use loom_core::{EngineConfig, create_engine, param};
+use loom_modules::test_modules;
 use std::collections::BTreeMap;
 
 /// The slot of `test.sequence` that its first grid shows.
@@ -240,7 +241,7 @@ fn sequence_app(capacity: usize) -> (App, ModuleId, loom_host_desktop::Tape) {
     let mut app = crate::tests::app_with_engine(config);
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let mut parts = create_engine(crate::registry(true), config);
-    let module = parts.controller.add_module("test.sequence").unwrap();
+    let module = parts.controller.add_module(&test_modules::SEQUENCE).unwrap();
     parts.controller.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let tape = crate::tests::start_stepped_engine(&mut app, parts);
@@ -420,15 +421,7 @@ fn a_click_on_another_cell_is_a_step_of_its_own() {
 #[test]
 fn a_slider_inside_the_window_is_its_own_step() {
     let (mut app, module, _tape) = sequence_app(64);
-    let length = app
-        .session
-        .controller
-        .graph()
-        .node(module)
-        .unwrap()
-        .descriptor
-        .param_index("length")
-        .unwrap();
+    let length = param!(test_modules::SEQUENCE, "length").index();
     click_gate(&mut app, module, 3, false);
     app.start_slider_edit();
     app.set_param(module.0, length, 8.0);
@@ -750,7 +743,7 @@ fn new_clears_the_busy_line() {
     // so this engine is idle; an idle engine drains at the end of each
     // turn, so the wait is set up by hand.
     let mut app = crate::tests::app_with_engine(EngineConfig::default());
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     app.session.grid.unsent = Some(Unsent {
         refused: Some((app.command_drains(), app.clock.now())),
@@ -1098,7 +1091,7 @@ fn a_new_engine_takes_a_waiting_pattern() {
     );
     let fake = std::rc::Rc::new(fake);
     let mut app = crate::settings::tests::start(crate::settings::tests::args(&dir), &fake);
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     hold_waiting(&mut app, module, 2);
     let generation = app.generation;
@@ -1191,7 +1184,7 @@ fn an_idle_engine_takes_a_waiting_pattern_in_the_same_turn() {
         command_capacity: 4,
         ..EngineConfig::default()
     });
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     press(&mut app, cell(module, GATE, 2), false);
     // Each turn ends with a drain, so the queue is filled after the press.
@@ -1283,15 +1276,7 @@ fn escape_before_the_first_frame_draws_the_cells_back() {
 #[test]
 fn a_menu_reset_ends_an_open_slider_step() {
     let (mut app, module, _tape) = sequence_app(64);
-    let length = app
-        .session
-        .controller
-        .graph()
-        .node(module)
-        .unwrap()
-        .descriptor
-        .param_index("length")
-        .unwrap();
+    let length = param!(test_modules::SEQUENCE, "length").index();
     click_gate(&mut app, module, 3, false);
     window_ends(&mut app);
     app.start_slider_edit();
@@ -1341,7 +1326,7 @@ fn an_idle_engine_after_a_lost_device_takes_a_waiting_pattern() {
     );
     let fake = std::rc::Rc::new(fake);
     let mut app = crate::settings::tests::start(crate::settings::tests::args(&dir), &fake);
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     fill_queue(&mut app);
     hold_waiting(&mut app, module, 2);

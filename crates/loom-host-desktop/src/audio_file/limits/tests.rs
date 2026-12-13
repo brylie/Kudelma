@@ -145,7 +145,14 @@ fn amounts_step_by_a_tenth_up() {
     assert_eq!(
         files.map(amount_text),
         [
-            "0 MB", "0.1 MB", "1 MB", "1.1 MB", "9.2 MB", "9.3 MB", "10 MB", "10.1 MB"
+            "0 MB",
+            "0.1 MB",
+            "1 MB",
+            "1.1 MB",
+            "9.2 MB",
+            "9.3 MB",
+            "10 MB",
+            "10.1 MB"
         ]
     );
 }

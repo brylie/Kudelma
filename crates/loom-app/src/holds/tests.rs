@@ -4,7 +4,8 @@ use crate::canvas::View;
 use crate::pane::tests::{CONTROL_SHIFT, open, toggle, value};
 use crate::ui_test::Ui;
 use crate::{CanvasEvent, Message};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, param};
+use loom_modules::ui;
 use loom_ui_core::{Key, Modifiers, Point};
 
 /// A way for the keys to leave a view, with its name.
@@ -185,10 +186,8 @@ fn undoing_the_sub_patch_of_a_held_button_lets_go() {
     let _ = ui.redraw();
     let hold = |ui: &Ui| {
         let graph = ui.app().session.controller.graph();
-        let held = graph
-            .nodes()
-            .filter(|(_, node)| node.descriptor.id == "loom.control.button");
-        held.map(|(id, node)| (id, node.params[node.descriptor.param_index("hold").expect("a hold")]))
+        let held = graph.nodes().filter(|(_, node)| node.descriptor.id == ui::BUTTON.id);
+        held.map(|(id, node)| (id, node.params[param!(ui::BUTTON, "hold").index()]))
             .collect::<Vec<(ModuleId, f32)>>()
     };
     assert_eq!(hold(&ui).len(), 1);

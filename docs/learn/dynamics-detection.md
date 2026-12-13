@@ -60,6 +60,22 @@ Duck is the same switch the other way around.
 
 If each side of a stereo signal had its own compressor, a hit on the left would turn only the left down, and the sound would jump to the right. So Dynamics reads the larger side, and both sides get one gain. This is why its ports are `Stereo`: the engine's usual two copies cannot share a gain.
 
+## Following a level
+
+An envelope follower is the first half of a compressor alone: it measures a level and gives it out as a control signal, with no curve and no gain after it. The Envelope follower module does this ([modulation sources](../design/modulation-sources.md#envelope-follower-mt-env-04)).
+
+It smooths the level itself, not a gain in dB, because its output is meant to move other things in proportion to how loud the sound is. In Peak, each sample moves the output a fixed share of the way to the detected value: the attack's share while the detected value is above the output, the release's share while it is below. In RMS the same shares move the power, the square, and the output is the root of the smoothed power, so the output does not move by that same share. The share is the one Dynamics uses, so 10 ms of attack means the same on both modules: in Peak, the output covers 63% of a step in 10 ms. In RMS the share moves the power, so the power covers 63% in 10 ms, and the output, its root, about 80% of a step from 0 to 1.
+
+Peak follows the size of each sample, so it catches a sharp hit at once. RMS squares the samples, smooths the squares, and takes the square root at the end. It follows power, which is closer to how loud a sound seems, and it reads a sine at 1/√2 of its peak, about −3 dB. In RMS the attack and release times apply to the power, before the root. So after a sound stops, the level, the root of the power, takes twice the release time to fall to 37%. A short attack with Peak gives a follower that jumps with every drum hit; a long release with RMS gives a slow swell that follows the loudness of a phrase.
+
+A filter in front of the detector chooses what it listens to. Cut the highs and it follows a bass line; cut the lows and it follows the cymbals.
+
+## After a huge spike
+
+A release in dB takes longer the deeper it starts. The gain falls back as `D × exp(-t / τ)` from a depth of `D` dB, so it is within 1 dB after about `τ × ln(D)`. In a modular patch a cable can carry a huge value, held at 300 dB by the input guard, which would push a compressor about 238 dB down and keep it there for about five release times.
+
+No detector in hardware reads that much: an analogue one saturates near its supply rail, and a fixed-point one at full scale. So Dynamics reads a key no louder than +24 dB, as the envelope follower does. After a huge spike it then recovers as after the loudest real sound, in about half the time it took before. Limit still turns a louder sample down to its threshold on that sample, and releases from where a +24 dB key would leave it. The [research snapshot](../research/2026-12-12-spike-recovery-and-bell.md#587-recovery-after-a-huge-spike) has the measurements.
+
 ## A limiter with no lookahead
 
 A limiter turns down any sample that would pass its ceiling. Here its attack is 0, so the gain falls on the very sample that goes over. There is no delay, so it is safe in a parallel path. The cost is a sudden change of gain, which adds some distortion on a fast peak. Limit has no true-peak mode either: it reads samples, and the wave between two samples can pass the ceiling. So it is for shaping sound in a patch, and is not a mastering limiter.

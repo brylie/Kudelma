@@ -1,10 +1,10 @@
 //! Picking between signals (FR-LIB-30). Spec: `docs/design/p2-modules.md`.
 
-use crate::rand::{seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, hold_finite};
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::random::Rng;
 
@@ -44,8 +44,8 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         // These three downmix, so both sides of a stereo signal make the same
         // picks (ADR-0036).
         PortSpec {
-            name: "step",
-            label: "Step",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
             description: "A rising edge moves to the next input, in Step mode, or picks one, in Random mode.",
             default: PortDefault::Value(0.0),
@@ -146,6 +146,9 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Selector's streams: one lane, its picks.
+pub(crate) const SELECTOR_STREAMS: Streams = Streams::of(&SELECTOR, 1);
+
 /// How Selector picks.
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -192,11 +195,11 @@ struct Selector {
 }
 
 impl Selector {
-    const MODE: usize = SELECTOR.param_index("mode").unwrap();
-    const COUNT: usize = SELECTOR.param_index("count").unwrap();
-    const FADE: usize = SELECTOR.param_index("fade").unwrap();
-    const REPEATS: usize = SELECTOR.param_index("repeats").unwrap();
-    const SEED: usize = SELECTOR.param_index("seed").unwrap();
+    const MODE: usize = param_index!(SELECTOR, "mode");
+    const COUNT: usize = param_index!(SELECTOR, "count");
+    const FADE: usize = param_index!(SELECTOR, "fade");
+    const REPEATS: usize = param_index!(SELECTOR, "repeats");
+    const SEED: usize = param_index!(SELECTOR, "seed");
 
     /// A module with every parameter at its default, on input 1.
     fn new(config: &ModuleConfig) -> Self {
@@ -228,7 +231,7 @@ impl Selector {
     /// The random stream for `seed`. The stereo channel stays out of it, so both
     /// sides of a stereo signal make the same picks (ADR-0036).
     fn stream_from(seed: u32, voice: usize) -> Rng {
-        stream(seed, voice * 2, 0)
+        SELECTOR_STREAMS.rng(seed, voice * 2, 0)
     }
 
     /// A count from a value of the `count` parameter.
@@ -351,6 +354,15 @@ impl Module for Selector {
         self.rng = Self::stream_from(self.active, self.voice);
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SELECTOR,
+];
 
 #[cfg(test)]
 mod tests;

@@ -5,7 +5,9 @@ use crate::devices::fake::{self as devices, Fake};
 use crate::preferences::RateChoice;
 use crate::settings::tests::{args, start};
 use crate::settings::{Change, Message as Settings};
+use loom_core::data;
 use loom_host_desktop::audio_file::{CONVERTED, memory_text};
+use loom_modules::{osc, test_modules};
 use std::rc::Rc;
 
 /// The app at 48 kHz with the test modules and one `test.data`, on fake
@@ -23,7 +25,7 @@ fn playing_app(dir: &Path) -> (App, ModuleId, Rc<Fake>) {
     let mut args = args(dir);
     args.test_modules = true;
     let mut app = start(args, &fake);
-    let module = app.session.controller.add_module("test.data").unwrap();
+    let module = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     (app, module, fake)
 }
@@ -85,7 +87,7 @@ fn another_rate_converts_the_audio() {
 fn a_load_waits_for_the_conversion() {
     let dir = TempDir::new("audio-rate-load");
     let (mut app, module, _) = playing_app(&dir);
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, module, 0, &kick(&dir));
     let jobs = at_rate(&mut app, 44_100);
@@ -170,7 +172,7 @@ fn a_refused_conversion_is_tried_once() {
 fn audio_without_room_says_so_and_is_tried_again() {
     let dir = TempDir::new("audio-rate-full");
     let (mut app, first, _) = playing_app(&dir);
-    let second = app.session.controller.add_module("test.data").unwrap();
+    let second = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for module in [first, second] {
         load(&mut app, module, 0, &kick(&dir));
@@ -189,7 +191,7 @@ fn audio_without_room_says_so_and_is_tried_again() {
     assert_eq!(rows(&mut app, first)[0].0, "1.20 s, stereo");
     assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo, silent at 44.1 kHz");
     // An edit that frees no room tries nothing again, and one that does, does.
-    app.session.controller.add_module("test.data").unwrap();
+    app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     assert!(held_work(&mut app, AppMessage::Tick).is_empty());
     app.edit(|app| {
@@ -207,7 +209,7 @@ fn audio_without_room_says_so_and_is_tried_again() {
 fn a_held_part_keeps_its_room() {
     let dir = TempDir::new("audio-rate-held");
     let (mut app, earlier, _) = playing_app(&dir);
-    let part = app.session.controller.add_module("test.data").unwrap();
+    let part = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, part, 0, &kick(&dir));
     let jobs = at_rate(&mut app, 44_100);
@@ -219,7 +221,7 @@ fn a_held_part_keeps_its_room() {
     let slot = app.session.hierarchy.slot_of_part(part).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
         slot: slot.0,
-        to: crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
+        to: crate::slots::SwapTarget::Module(osc::SINE.kind()),
     });
     app.finish_all_fades();
     let held = app.audio_count().amounts;
@@ -326,7 +328,7 @@ fn a_paste_after_a_rate_change_is_converted() {
 /// audio that plays.
 fn room_for_one(dir: &Path) -> (App, ModuleId, ModuleId) {
     let (mut app, first, _) = playing_app(dir);
-    let second = app.session.controller.add_module("test.data").unwrap();
+    let second = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     let jobs = at_rate(&mut app, 44_100);
     run(&mut app, jobs);
@@ -468,7 +470,7 @@ fn the_order_decides_which_sound_of_an_opened_patch_plays() {
 fn what_was_made_for_another_rate_is_let_go() {
     let dir = TempDir::new("audio-rate-let-go");
     let (mut app, first, _) = playing_app(&dir);
-    let second = app.session.controller.add_module("test.data").unwrap();
+    let second = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     let jobs = at_rate(&mut app, 44_100);
     run(&mut app, jobs);
@@ -501,7 +503,7 @@ fn what_was_made_for_another_rate_is_let_go() {
     let slot = app.session.hierarchy.slot_of_part(second).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
         slot: slot.0,
-        to: crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
+        to: crate::slots::SwapTarget::Module(osc::SINE.kind()),
     });
     // Audio that fades out of its slot is held already, so it counts once.
     let fading = app.session.audio.counted.as_ref().unwrap().count.clone();
@@ -523,7 +525,7 @@ fn what_was_made_for_another_rate_is_let_go() {
 fn undo_memory_counts_no_audio_that_plays_at_another_rate() {
     let dir = TempDir::new("audio-rate-undo-memory");
     let (mut app, first, _) = playing_app(&dir);
-    let second = app.session.controller.add_module("test.data").unwrap();
+    let second = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     let jobs = at_rate(&mut app, 44_100);
     run(&mut app, jobs);
@@ -554,17 +556,9 @@ fn audio_is_counted_when_some_changed() {
     let dir = TempDir::new("audio-rate-counts");
     let (mut app, module, _) = playing_app(&dir);
     let counts = |app: &App| app.session.audio.counts;
-    let curve = app.session.controller.add_module("test.sequence").unwrap();
+    let curve = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     app.commit();
-    let index = app
-        .session
-        .controller
-        .graph()
-        .node(curve)
-        .unwrap()
-        .descriptor
-        .data_index("curve")
-        .unwrap();
+    let index = data!(test_modules::SEQUENCE, "curve").index();
     let drag = |app: &mut App, y: f32| {
         app.set_module_data(curve, index, super::drawn::level(y)).unwrap();
         let _ = app.send(AppMessage::Tick);
@@ -618,11 +612,7 @@ fn held_at_another_rate(dir: &Path) -> (App, ModuleId, Arc<Buffer>) {
         role: "loom.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(part).unwrap();
-    swap_to(
-        &mut app,
-        slot,
-        crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
-    );
+    swap_to(&mut app, slot, crate::slots::SwapTarget::Module(osc::SINE.kind()));
     let held = held_audio(&app);
     assert!(held.is_converted());
     (app, part, held)
@@ -634,7 +624,7 @@ fn held_at_another_rate(dir: &Path) -> (App, ModuleId, Arc<Buffer>) {
 fn an_undo_leaves_what_a_held_part_has() {
     let dir = TempDir::new("audio-rate-held-undo");
     let (mut app, _, held) = held_at_another_rate(&dir);
-    let pair = ["loom.osc.sine", "loom.osc.saw"].map(|kind| app.session.new_module(kind).unwrap());
+    let pair = [&osc::SINE, &osc::SAW].map(|kind| app.session.new_module(kind).unwrap());
     app.commit();
     app.session.selection = pair.iter().map(|module| module.0).collect();
     app.make_subpatch();
@@ -696,7 +686,7 @@ fn parts_with_a_core(app: &mut App, dir: &Path) {
 
 /// A slot for a sound source.
 fn source_slot(app: &mut App) -> ModuleId {
-    let module = app.session.new_module("loom.osc.sine").unwrap();
+    let module = app.session.new_module(&osc::SINE).unwrap();
     app.commit();
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
@@ -732,7 +722,7 @@ fn a_held_part_silences_nothing_of_the_same_key() {
     let part = swap_to(&mut app, slot, SwapTarget::Library("Choir.ron".to_string()));
     let held = core_of(&app, part);
     load(&mut app, held, 0, &kick(&dir));
-    swap_to(&mut app, slot, SwapTarget::Module("loom.osc.sine@1".to_string()));
+    swap_to(&mut app, slot, SwapTarget::Module(osc::SINE.kind()));
     let items = crate::browser::library_items(&dir.join("library"));
     let choir = items.iter().find(|item| item.name == "Choir").unwrap();
     app.insert_library_item(choir, false, loom_ui_core::Point::new(0.0, 0.0).into());
@@ -773,7 +763,7 @@ fn held_parts_with_one_key_are_both_saved() {
                 .unwrap(),
         };
         load(&mut app, module, 0, &kick(&dir));
-        swap_to(&mut app, slot, SwapTarget::Module("loom.osc.sine@1".to_string()));
+        swap_to(&mut app, slot, SwapTarget::Module(osc::SINE.kind()));
     }
     assert_eq!(app.audio_count().amounts.places, 2);
     let patch = app.current_patch();

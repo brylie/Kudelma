@@ -50,11 +50,33 @@ pub enum LoomError {
     /// No module with this ID in the graph.
     #[error("no module with id {0}")]
     UnknownModule(ModuleId),
+    /// A module type that this controller's registry does not hold: no
+    /// module of that ID, or a different descriptor with the same ID
+    /// (ADR-0080).
+    #[error("module type `{0}` is not the one registered under that ID")]
+    UnregisteredDescriptor(&'static str),
+    /// A typed key used on a module of another type (ADR-0080): a port,
+    /// parameter, or data slot of `key` asked of a module that is a
+    /// `module_kind`.
+    #[error("module {module} is a `{module_kind}`, but the {what} key belongs to `{key}`")]
+    WrongModuleType {
+        /// The module.
+        module: ModuleId,
+        /// Its type's ID.
+        module_kind: &'static str,
+        /// The type the key was looked up on.
+        key: &'static str,
+        /// "input", "output", "parameter", or "data slot".
+        what: &'static str,
+    },
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),
-    /// A second Transport module. A patch has exactly one (clock.md).
-    #[error("the patch already has a Transport (module {0}), and a patch has only one")]
+    /// A second Transport module. A patch has exactly one (clock.md). The
+    /// ID is the Transport the patch has; the message leaves it out, since
+    /// a player knows the Transport by its tile, not its number
+    /// (module-browser.md, Rows that cannot be added).
+    #[error("This patch already has a Transport.")]
     SecondTransport(ModuleId),
     /// The Transport module cannot be removed: a patch has exactly one.
     #[error("the Transport (module {0}) cannot be removed, because every patch has one")]

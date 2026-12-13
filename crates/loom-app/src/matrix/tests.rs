@@ -5,6 +5,7 @@
 use super::panel::tests::{focused, key, key_with, matrix_open};
 use super::*;
 use crate::ui_test::Ui;
+use loom_modules::{lfo, rand, test_modules};
 use loom_ui_core::{Key, Modifiers};
 
 /// The rows the matrix shows now, by assignment.
@@ -32,7 +33,7 @@ fn matrix_keeps_a_modulation_from_a_subpatch_output() {
     let graph = ui.app().session.controller.graph();
     let (lfo, _) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.mod.lfo")
+        .find(|(_, node)| node.descriptor.id == lfo::LFO.id)
         .unwrap();
     ui.send(Message::MakeSubPatch(lfo.0));
     let tile = ModuleId(*ui.app().session.selection.first().unwrap());
@@ -128,11 +129,11 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
         version: 1,
         subpatches: {"filter": SubPatch(
             metadata: Metadata(name: "Sweep"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0})],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
             exposed: [Exposed(name: "Brightness", module: 1, param: "cutoff")],
         ), "filter-copy": SubPatch(
             metadata: Metadata(name: "Sweep"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0})],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
             exposed: [Exposed(name: "Brightness", module: 1, param: "cutoff")],
         )},
         modules: [
@@ -699,17 +700,8 @@ fn tab_survives_patch_change_and_bad_endpoint_changes_nothing() {
 #[test]
 fn cards_fit_the_column() {
     let mut ui = Ui::open("modulation.ron");
-    let hold = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.mod.sample-hold")
-        .unwrap();
-    ui.app_mut()
-        .session
-        .controller
-        .add_module("loom.mod.sample-hold")
-        .unwrap();
+    let hold = ui.app_mut().session.controller.add_module(&rand::SAMPLE_HOLD).unwrap();
+    ui.app_mut().session.controller.add_module(&rand::SAMPLE_HOLD).unwrap();
     ui.app_mut()
         .session
         .controller
@@ -1136,7 +1128,7 @@ fn add_offers_what_an_inspector_drop_takes() {
     args.test_modules = true;
     let mut app = crate::App::new(args);
     let registry = loom_modules::registry();
-    for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
+    for d in registry.iter().chain(test_modules::ALL.iter().copied()) {
         app.add_module(d, loom_ui_core::Point::new(0.0, 0.0));
     }
     let graph = app.session.controller.graph();

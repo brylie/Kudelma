@@ -11,7 +11,8 @@ use crate::common;
 
 use common::*;
 use loom_core::cable_fade::CABLE_FADE_SECONDS;
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, input, output, param, param_index};
+use loom_modules::{filter, io, level, logic, math, mix, osc, phase, structure, test_modules};
 
 /// Frames a fade takes at the test rate: 240.
 fn fade_length() -> usize {
@@ -75,26 +76,28 @@ fn render_changing(
 /// A sine at middle C, from a Phase module into a Sine module.
 fn sine(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
     sine
 }
 
 /// A Constant module at `value`.
 fn constant(parts: &mut EngineParts, value: f32) -> ModuleId {
     let c = &mut parts.controller;
-    let module = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(module, "value", value).unwrap();
+    let module = c.add_module(&math::CONSTANT).unwrap();
+    c.set(module, param!(math::CONSTANT, "value"), value).unwrap();
     module
 }
 
 /// A Scale whose output goes to the audio output: a window on its `in` input.
 fn window(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(scale, "out", out, "in").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     scale
 }
 
@@ -106,7 +109,7 @@ fn largest_step(signal: &[f32]) -> f32 {
 /// Rule 9's first criterion: a running sine into a filter, its cable
 /// pulled, and the filter's input ramps from the last value to 0 over
 /// 5 ms, the same at every block size. A window on the same cable shows
-/// the input exactly, sample by sample. The filter's highpass shows that
+/// the input exactly, sample by sample. The filter's high-pass shows that
 /// the step a pull would make is gone.
 #[test]
 fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
@@ -118,9 +121,10 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let source = sine(&mut parts);
         let seen = window(&mut parts);
         let c = &mut parts.controller;
-        c.connect_named(source, "out", seen, "in").unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+            .unwrap();
         c.commit().unwrap();
-        let input = c.input_ref(seen, "in").unwrap();
+        let input = c.input(seen, input!(level::SCALE, "in")).unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -138,7 +142,7 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
     }
     assert!(renders.windows(2).all(|w| w[0] == w[1]), "the same at every block size");
 
-    // The filter, on its highpass: with no fade, a pull makes the highpass
+    // The filter, on its high-pass: with no fade, a pull makes the high-pass
     // step by about the held input, because it passes a step whole. With
     // the fade it passes only the corner where the sine's slope meets the
     // ramp's, a small fraction of that. The render is the same at every
@@ -149,12 +153,19 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let svf = c.add_module("loom.filter.multimode").unwrap();
-        let audio = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", svf, "in").unwrap();
-        c.connect_named(svf, "highpass", audio, "in").unwrap();
+        let svf = c.add_module(&filter::SVF).unwrap();
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+            .unwrap();
+        c.connect_ports(
+            svf,
+            output!(filter::SVF, "high_pass"),
+            audio,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
         c.commit().unwrap();
-        let input = c.input_ref(svf, "in").unwrap();
+        let input = c.input(svf, input!(filter::SVF, "in")).unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -180,10 +191,14 @@ fn plugging_and_moving_a_cable_fade_from_the_held_value() {
         let low = constant(&mut parts, 0.25);
         let high = constant(&mut parts, 0.75);
         let c = &mut parts.controller;
-        c.connect_named(low, "out", seen, "in").unwrap();
+        c.connect_ports(low, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+            .unwrap();
         c.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(high, "out", seen, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(high, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+                .unwrap();
         });
         for k in 0..frames - at {
             assert_eq!(out[at + k], faded(0.25, 0.75, k), "moved, frame {k}, block {block}");
@@ -194,7 +209,10 @@ fn plugging_and_moving_a_cable_fade_from_the_held_value() {
         let high = constant(&mut parts, 0.75);
         parts.controller.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(high, "out", seen, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(high, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+                .unwrap();
         });
         for k in 0..frames - at {
             assert_eq!(out[at + k], faded(0.0, 0.75, k), "plugged, frame {k}, block {block}");
@@ -214,16 +232,23 @@ fn gate_and_trigger_inputs_switch_on_the_swap_frame() {
         // A gate: an Or of one input passes it through.
         let mut parts = engine();
         let c = &mut parts.controller;
-        let logic = c.add_module("loom.logic.logic").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(logic, "out", out, "in").unwrap();
-        c.set_param_named(logic, "op", 1.0).unwrap();
+        let logic = c.add_module(&logic::LOGIC).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(logic, output!(logic::LOGIC, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.set(logic, param!(logic::LOGIC, "mode"), 1.0).unwrap();
         let low = constant(&mut parts, 0.0);
         let high = constant(&mut parts, 1.0);
-        parts.controller.connect_named(low, "out", logic, "in1").unwrap();
+        parts
+            .controller
+            .connect_ports(low, output!(math::CONSTANT, "out"), logic, input!(logic::LOGIC, "in1"))
+            .unwrap();
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(high, "out", logic, "in1").unwrap();
+            parts
+                .controller
+                .connect_ports(high, output!(math::CONSTANT, "out"), logic, input!(logic::LOGIC, "in1"))
+                .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 0, "a gate input switches");
         assert_eq!(played[at - 1], 0.0);
@@ -236,15 +261,32 @@ fn gate_and_trigger_inputs_switch_on_the_swap_frame() {
         // swap frame, not 2.5 ms later when a ramp would cross 0.5.
         let mut parts = engine();
         let c = &mut parts.controller;
-        let phase = c.add_module("loom.phase.generator").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(phase, "phase", out, "in").unwrap();
+        let phase = c.add_module(&phase::PHASE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(phase, output!(phase::PHASE, "phase"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         let low = constant(&mut parts, 0.0);
         let high = constant(&mut parts, 1.0);
-        parts.controller.connect_named(low, "out", phase, "reset").unwrap();
+        parts
+            .controller
+            .connect_ports(
+                low,
+                output!(math::CONSTANT, "out"),
+                phase,
+                input!(phase::PHASE, "reset"),
+            )
+            .unwrap();
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(high, "out", phase, "reset").unwrap();
+            parts
+                .controller
+                .connect_ports(
+                    high,
+                    output!(math::CONSTANT, "out"),
+                    phase,
+                    input!(phase::PHASE, "reset"),
+                )
+                .unwrap();
         });
         assert_eq!(
             parts.controller.last_report().cable_fades,
@@ -266,7 +308,7 @@ fn assignments_ramp_their_contribution_in_and_out() {
     let frames = 2_000;
     let at = 1_000;
     let depth = 0.25;
-    let offset_index = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let offset_index = param_index!(level::SCALE, "offset");
     let spec = {
         let mut parts = engine();
         let seen = window(&mut parts);
@@ -286,7 +328,13 @@ fn assignments_ramp_their_contribution_in_and_out() {
             id = Some(
                 parts
                     .controller
-                    .add_assignment_named(source, "out", seen, "offset", depth)
+                    .assign(
+                        source,
+                        output!(math::CONSTANT, "out"),
+                        seen,
+                        param!(level::SCALE, "offset"),
+                        depth,
+                    )
                     .unwrap(),
             );
         });
@@ -309,7 +357,13 @@ fn assignments_ramp_their_contribution_in_and_out() {
         let source = constant(&mut parts, 1.0);
         let id = parts
             .controller
-            .add_assignment_named(source, "out", seen, "offset", depth)
+            .assign(
+                source,
+                output!(math::CONSTANT, "out"),
+                seen,
+                param!(level::SCALE, "offset"),
+                depth,
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
@@ -333,11 +387,17 @@ fn assignments_ramp_their_contribution_in_and_out() {
         let minus = constant(&mut parts, -1.0);
         let id = parts
             .controller
-            .add_assignment_named(one, "out", seen, "offset", depth)
+            .assign(
+                one,
+                output!(math::CONSTANT, "out"),
+                seen,
+                param!(level::SCALE, "offset"),
+                depth,
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         let param = offset_index;
-        let to = parts.controller.output_ref(minus, "out").unwrap();
+        let to = parts.controller.output(minus, output!(math::CONSTANT, "out")).unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.retarget_assignment(id, to, seen, param).unwrap();
         });
@@ -358,15 +418,22 @@ fn assignments_ramp_their_contribution_in_and_out() {
 fn an_assignment_onto_a_choice_switches() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let logic = c.add_module("loom.logic.logic").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(logic, "out", out, "in").unwrap();
+    let logic = c.add_module(&logic::LOGIC).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(logic, output!(logic::LOGIC, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     let source = constant(&mut parts, 1.0);
     parts.controller.commit().unwrap();
     render(&mut parts, 64, 64, &[]);
     parts
         .controller
-        .add_assignment_named(source, "out", logic, "op", 1.0)
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            logic,
+            param!(logic::LOGIC, "mode"),
+            1.0,
+        )
         .unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0);
 }
@@ -378,9 +445,12 @@ fn nothing_fades_on_load_or_without_a_cable_change() {
     let mut parts = engine();
     let source = sine(&mut parts);
     let seen = window(&mut parts);
-    parts.controller.connect_named(source, "out", seen, "in").unwrap();
+    parts
+        .controller
+        .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+        .unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0, "first schedule");
-    let output = parts.controller.output_ref(source, "out").unwrap();
+    let output = parts.controller.output(source, output!(osc::SINE, "out")).unwrap();
     parts
         .controller
         .add_probe(output, loom_core::ProbeKind::MeterAndScope)
@@ -400,7 +470,10 @@ fn nothing_fades_on_load_or_without_a_cable_change() {
         if edit {
             parts.controller.commit().unwrap();
         }
-        parts.controller.connect_named(source, "out", seen, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+            .unwrap();
         parts.controller.commit().unwrap();
         render(&mut parts, 1_000, 64, &[]).0
     };
@@ -419,18 +492,21 @@ fn a_swap_during_a_fade_continues_it() {
             let mut parts = engine();
             let seen = window(&mut parts);
             let high = constant(&mut parts, 0.75);
-            parts.controller.connect_named(high, "out", seen, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(high, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+                .unwrap();
             parts.controller.commit().unwrap();
             (parts, seen)
         };
         let (mut parts, seen) = build();
-        let input = parts.controller.input_ref(seen, "in").unwrap();
+        let input = parts.controller.input(seen, input!(level::SCALE, "in")).unwrap();
         let once = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
 
         let (mut parts, seen) = build();
-        let input = parts.controller.input_ref(seen, "in").unwrap();
+        let input = parts.controller.input(seen, input!(level::SCALE, "in")).unwrap();
         let mut left = vec![0.0; frames];
         let mut right = vec![0.0; frames];
         let mut position = 0;
@@ -441,7 +517,7 @@ fn a_swap_during_a_fade_continues_it() {
                     parts.controller.commit().unwrap();
                 }
                 2 => {
-                    parts.controller.add_module("loom.osc.noise").unwrap();
+                    parts.controller.add_module(&osc::NOISE).unwrap();
                     parts.controller.commit().unwrap();
                 }
                 _ => {}
@@ -459,13 +535,16 @@ fn a_swap_during_a_fade_continues_it() {
         // A second change 100 frames in starts from the faded value.
         let (mut parts, seen) = build();
         let low = constant(&mut parts, 0.25);
-        let input = parts.controller.input_ref(seen, "in").unwrap();
+        let input = parts.controller.input(seen, input!(level::SCALE, "in")).unwrap();
         let first = render_changing(&mut parts, at + 100, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
         let mut rest = vec![0.0; 1_000];
         let mut right = vec![0.0; 1_000];
-        parts.controller.connect_named(low, "out", seen, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(low, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+            .unwrap();
         parts.controller.commit().unwrap();
         let mut position = 0;
         while position < rest.len() {
@@ -492,11 +571,14 @@ fn pulling_the_output_cable_fades_the_output_out() {
     for block in BLOCKS {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let out = c.add_module("loom.io.audio-out").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
         let dc = constant(&mut parts, 0.8);
-        parts.controller.connect_named(dc, "out", out, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(dc, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         parts.controller.commit().unwrap();
-        let input = parts.controller.input_ref(out, "in").unwrap();
+        let input = parts.controller.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -518,12 +600,18 @@ fn two_swaps_before_one_block_stay_finite() {
     let seen = window(&mut parts);
     let high = constant(&mut parts, 0.75);
     let low = constant(&mut parts, 0.25);
-    parts.controller.connect_named(high, "out", seen, "in").unwrap();
+    parts
+        .controller
+        .connect_ports(high, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+        .unwrap();
     parts.controller.commit().unwrap();
     let (before, _) = render(&mut parts, 512, 512, &[]);
-    parts.controller.connect_named(low, "out", seen, "in").unwrap();
+    parts
+        .controller
+        .connect_ports(low, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+        .unwrap();
     parts.controller.commit().unwrap();
-    let input = parts.controller.input_ref(seen, "in").unwrap();
+    let input = parts.controller.input(seen, input!(level::SCALE, "in")).unwrap();
     parts.controller.disconnect(input).unwrap();
     parts.controller.commit().unwrap();
     let (after, _) = render(&mut parts, 512, 512, &[]);
@@ -539,9 +627,12 @@ fn a_faded_edit_is_deterministic() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let seen = window(&mut parts);
-        parts.controller.connect_named(source, "out", seen, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+            .unwrap();
         parts.controller.commit().unwrap();
-        let input = parts.controller.input_ref(seen, "in").unwrap();
+        let input = parts.controller.input(seen, input!(level::SCALE, "in")).unwrap();
         render_changing(&mut parts, 2_000, 777, 64, |parts| {
             parts.controller.disconnect(input).unwrap();
         })
@@ -557,33 +648,70 @@ fn a_faded_edit_is_deterministic() {
 fn mixers_fade_by_what_they_carry() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let gate = c.add_module("loom.logic.logic").unwrap();
-    let sum = c.add_module("loom.struct.sum").unwrap();
-    let inner = c.add_module("loom.struct.sum").unwrap();
-    let seen = c.add_module("loom.level.factor-offset").unwrap();
-    let logic = c.add_module("loom.logic.logic").unwrap();
-    let select = c.add_module("loom.struct.select").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    for (module, port) in [(seen, "out"), (logic, "out"), (select, "out")] {
-        let mix = c.add_module("loom.math.add").unwrap();
-        c.connect_named(module, port, mix, "a").unwrap();
-        c.connect_named(mix, "out", out, "in").unwrap();
+    let gate = c.add_module(&logic::LOGIC).unwrap();
+    let sum = c.add_module(&structure::modes::SUM).unwrap();
+    let inner = c.add_module(&structure::modes::SUM).unwrap();
+    let seen = c.add_module(&level::SCALE).unwrap();
+    let logic = c.add_module(&logic::LOGIC).unwrap();
+    let select = c.add_module(&structure::modes::SELECT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    for (module, port) in [
+        (seen, output!(level::SCALE, "out")),
+        (logic, output!(logic::LOGIC, "out")),
+        (select, output!(structure::modes::SELECT, "out")),
+    ] {
+        let mix = c.add_module(&math::ADD).unwrap();
+        c.connect_ports(module, port, mix, input!(math::ADD, "a")).unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     }
-    c.connect_named(gate, "out", inner, "in1").unwrap();
-    c.connect_named(inner, "out", sum, "in1").unwrap();
+    c.connect_ports(
+        gate,
+        output!(logic::LOGIC, "out"),
+        inner,
+        input!(structure::modes::SUM, "in1"),
+    )
+    .unwrap();
+    c.connect_ports(
+        inner,
+        output!(structure::modes::SUM, "out"),
+        sum,
+        input!(structure::modes::SUM, "in1"),
+    )
+    .unwrap();
     c.commit().unwrap();
     render(&mut parts, 64, 64, &[]);
     let c = &mut parts.controller;
-    c.connect_named(sum, "out", seen, "in").unwrap();
+    c.connect_ports(
+        sum,
+        output!(structure::modes::SUM, "out"),
+        seen,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
     assert_eq!(
         c.commit().unwrap().cable_fades,
         0,
         "a gate through nested Sums switches"
     );
-    c.connect_named(sum, "out", logic, "in1").unwrap();
+    c.connect_ports(
+        sum,
+        output!(structure::modes::SUM, "out"),
+        logic,
+        input!(logic::LOGIC, "in1"),
+    )
+    .unwrap();
     assert_eq!(c.commit().unwrap().cable_fades, 0, "a gate input switches");
     let member = constant(&mut parts, 2.0);
-    parts.controller.connect_named(member, "out", select, "member").unwrap();
+    parts
+        .controller
+        .connect_ports(
+            member,
+            output!(math::CONSTANT, "out"),
+            select,
+            input!(structure::modes::SELECT, "member"),
+        )
+        .unwrap();
     assert_eq!(
         parts.controller.commit().unwrap().cable_fades,
         0,
@@ -605,25 +733,43 @@ type Apply = fn(f32, f32) -> f32;
 fn inputs_that_read_1_unplugged_fade_from_1() {
     let a = 0.25;
     let plugged = 0.5;
-    let modules: [(&str, &str, Apply); 3] = [
-        ("loom.level.amplifier", "level", |a, level| a * level),
-        ("loom.math.multiply", "b", |a, b| a * b),
-        ("loom.math.divide", "b", |a, b| a / b),
+    use loom_core::{InputKey, OutputKey, input, output};
+    use loom_modules::{
+        level::AMP,
+        math::{DIV, MUL},
+    };
+    let modules: [(InputKey, InputKey, OutputKey, Apply); 3] = [
+        (
+            input!(AMP, "in"),
+            input!(AMP, "level"),
+            output!(AMP, "out"),
+            |a, level| a * level,
+        ),
+        (input!(MUL, "a"), input!(MUL, "b"), output!(MUL, "out"), |a, b| a * b),
+        (input!(DIV, "a"), input!(DIV, "b"), output!(DIV, "out"), |a, b| a / b),
     ];
-    for (kind, port, apply) in modules {
+    for (first, port, module_out, apply) in modules {
+        let kind = port.descriptor();
         for block in BLOCKS {
             let mut parts = engine();
             let c = &mut parts.controller;
             let module = c.add_module(kind).unwrap();
-            let out = c.add_module("loom.io.audio-out").unwrap();
-            let first = c.graph().node(module).unwrap().descriptor.inputs[0].name;
-            c.connect_named(module, "out", out, "in").unwrap();
+            let out = c.add_module(&io::AUDIO_OUT).unwrap();
+            assert_eq!(first.index(), 0, "{kind}: the signal goes into the first input");
+            c.connect_ports(module, module_out, out, input!(io::AUDIO_OUT, "in"))
+                .unwrap();
             let signal = constant(&mut parts, a);
             let value = constant(&mut parts, plugged);
-            parts.controller.connect_named(signal, "out", module, first).unwrap();
+            parts
+                .controller
+                .connect_ports(signal, output!(math::CONSTANT, "out"), module, first)
+                .unwrap();
             parts.controller.commit().unwrap();
             let played = render_changing(&mut parts, 1_000, 500, block, |parts| {
-                parts.controller.connect_named(value, "out", module, port).unwrap();
+                parts
+                    .controller
+                    .connect_ports(value, output!(math::CONSTANT, "out"), module, port)
+                    .unwrap();
             });
             assert_eq!(played[499], apply(a, 1.0), "{kind} {port}: the unplugged value");
             assert_ne!(played[999], played[499], "{kind} {port}: the cable changes the sound");
@@ -635,7 +781,7 @@ fn inputs_that_read_1_unplugged_fade_from_1() {
                     played[500 + k]
                 );
             }
-            let input = parts.controller.input_ref(module, port).unwrap();
+            let input = parts.controller.input(module, port).unwrap();
             let pulled = render_changing(&mut parts, 1_000, 500, block, |parts| {
                 parts.controller.disconnect(input).unwrap();
             });
@@ -691,29 +837,38 @@ fn a_stereo_input_s_right_side_fades_when_its_stereo_cable_goes() {
             let right = constant(&mut parts, -0.5);
             let mono = constant(&mut parts, 0.2);
             let c = &mut parts.controller;
-            let join = c.add_module("loom.mix.join").unwrap();
-            let split = c.add_module("loom.mix.split").unwrap();
-            let rejoin = c.add_module("loom.mix.join").unwrap();
-            let out = c.add_module("loom.io.audio-out").unwrap();
-            c.connect_named(left, "out", join, "left").unwrap();
-            c.connect_named(right, "out", join, "right").unwrap();
-            c.connect_named(join, "out", split, "in").unwrap();
-            c.connect_named(split, "left", rejoin, "left").unwrap();
-            c.connect_named(split, "right", rejoin, "right").unwrap();
-            c.connect_named(rejoin, "out", out, "in").unwrap();
+            let join = c.add_module(&mix::JOIN).unwrap();
+            let split = c.add_module(&mix::SPLIT).unwrap();
+            let rejoin = c.add_module(&mix::JOIN).unwrap();
+            let out = c.add_module(&io::AUDIO_OUT).unwrap();
+            c.connect_ports(left, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+                .unwrap();
+            c.connect_ports(right, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+                .unwrap();
+            c.connect_ports(join, output!(mix::JOIN, "out"), split, input!(mix::SPLIT, "in"))
+                .unwrap();
+            c.connect_ports(split, output!(mix::SPLIT, "left"), rejoin, input!(mix::JOIN, "left"))
+                .unwrap();
+            c.connect_ports(split, output!(mix::SPLIT, "right"), rejoin, input!(mix::JOIN, "right"))
+                .unwrap();
+            c.connect_ports(rejoin, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+                .unwrap();
             c.commit().unwrap();
             (parts, split, mono)
         };
         let (mut parts, split, mono) = build();
         let (left, right) = render_changing_stereo(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(mono, "out", split, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(mono, output!(math::CONSTANT, "out"), split, input!(mix::SPLIT, "in"))
+                .unwrap();
         });
         for k in 0..frames - at {
             assert_eq!(left[at + k], faded(0.3, 0.2, k), "left, frame {k}, block {block}");
             assert_eq!(right[at + k], faded(-0.5, 0.2, k), "right, frame {k}, block {block}");
         }
         let (mut parts, split, _) = build();
-        let input = parts.controller.input_ref(split, "in").unwrap();
+        let input = parts.controller.input(split, input!(mix::SPLIT, "in")).unwrap();
         let (_, right) = render_changing_stereo(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -738,19 +893,26 @@ fn a_stereo_source_into_a_running_mono_filter_fades_both_sides() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let saw = c.add_module("loom.osc.saw").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        let svf = c.add_module("loom.filter.multimode").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", join, "left").unwrap();
-        c.connect_named(saw, "out", join, "right").unwrap();
-        c.connect_named(source, "out", svf, "in").unwrap();
-        c.connect_named(svf, "lowpass", out, "in").unwrap();
-        let probe = c.output_ref(join, "out").unwrap();
+        let saw = c.add_module(&osc::SAW).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let svf = c.add_module(&filter::SVF).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(saw, output!(osc::SAW, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+            .unwrap();
+        c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        let probe = c.output(join, output!(mix::JOIN, "out")).unwrap();
         c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
         c.commit().unwrap();
         let (left, right) = render_changing_stereo(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(join, "out", svf, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(join, output!(mix::JOIN, "out"), svf, input!(filter::SVF, "in"))
+                .unwrap();
         });
         assert!(parts.controller.last_report().runs_per_channel(svf));
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
@@ -777,15 +939,24 @@ fn voices_the_output_loses_fade_out() {
     };
     let mut parts = create_engine(std::sync::Arc::new(registry), config);
     let c = &mut parts.controller;
-    let voices = c.add_module("test.voices").unwrap();
-    c.set_param_named(voices, "voices", 4.0).unwrap();
-    c.set_param_named(voices, "value", 0.1).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(voices, "out", out, "in").unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "value"), 0.1).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     let mono = constant(&mut parts, 0.2);
     parts.controller.commit().unwrap();
     let played = render_changing(&mut parts, 1_000, 500, 64, |parts| {
-        parts.controller.connect_named(mono, "out", out, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(mono, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     });
     let before = played[499];
     assert!((before - 0.46).abs() < 1e-5, "four voices sum: {before}");
@@ -811,21 +982,28 @@ fn a_gate_into_a_modulation_input_fades() {
         let seen = window(&mut parts);
         let high = constant(&mut parts, 1.0);
         let c = &mut parts.controller;
-        let gate = c.add_module("loom.logic.logic").unwrap();
-        c.set_param_named(gate, "op", 1.0).unwrap();
-        c.connect_named(high, "out", gate, "in1").unwrap();
-        let probe = c.output_ref(gate, "out").unwrap();
+        let gate = c.add_module(&logic::LOGIC).unwrap();
+        c.set(gate, param!(logic::LOGIC, "mode"), 1.0).unwrap();
+        c.connect_ports(high, output!(math::CONSTANT, "out"), gate, input!(logic::LOGIC, "in1"))
+            .unwrap();
+        let probe = c.output(gate, output!(logic::LOGIC, "out")).unwrap();
         c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
         c.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(gate, "out", seen, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(gate, output!(logic::LOGIC, "out"), seen, input!(level::SCALE, "in"))
+                .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 1, "block {block}");
         for k in 0..frames - at {
             assert_eq!(out[at + k], faded(0.0, 1.0, k), "plugged, frame {k}, block {block}");
         }
         let low = constant(&mut parts, 0.25);
-        parts.controller.connect_named(low, "out", seen, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(low, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+            .unwrap();
         assert_eq!(parts.controller.commit().unwrap().cable_fades, 1, "moved from a gate");
     }
 }
@@ -843,22 +1021,32 @@ fn a_divide_moved_across_zero_stays_under_the_ceiling() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let divide = c.add_module("loom.math.divide").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(divide, "out", out, "in").unwrap();
+    let divide = c.add_module(&math::DIV).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(divide, output!(math::DIV, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     let source = sine(&mut parts);
     let plus = constant(&mut parts, 1.0);
     let minus = constant(&mut parts, -1.0);
-    parts.controller.connect_named(source, "out", divide, "a").unwrap();
-    parts.controller.connect_named(plus, "out", divide, "b").unwrap();
-    let probe = parts.controller.output_ref(divide, "out").unwrap();
+    parts
+        .controller
+        .connect_ports(source, output!(osc::SINE, "out"), divide, input!(math::DIV, "a"))
+        .unwrap();
+    parts
+        .controller
+        .connect_ports(plus, output!(math::CONSTANT, "out"), divide, input!(math::DIV, "b"))
+        .unwrap();
+    let probe = parts.controller.output(divide, output!(math::DIV, "out")).unwrap();
     parts
         .controller
         .add_probe(probe, loom_core::ProbeKind::MeterAndScope)
         .unwrap();
     parts.controller.commit().unwrap();
     let played = render_changing(&mut parts, 2_000, at, 64, |parts| {
-        parts.controller.connect_named(minus, "out", divide, "b").unwrap();
+        parts
+            .controller
+            .connect_ports(minus, output!(math::CONSTANT, "out"), divide, input!(math::DIV, "b"))
+            .unwrap();
     });
     assert!(played.iter().all(|x| x.abs() <= loom_core::safety::CEILING + 1e-6));
     let divided: Vec<f32> = parts
@@ -874,18 +1062,28 @@ fn a_divide_moved_across_zero_stays_under_the_ceiling() {
     // With safety off, the output is `-a` again from the end of the fade.
     let mut plain = engine();
     let c = &mut plain.controller;
-    let divide = c.add_module("loom.math.divide").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(divide, "out", out, "in").unwrap();
+    let divide = c.add_module(&math::DIV).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(divide, output!(math::DIV, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     let source = sine(&mut plain);
     let plus = constant(&mut plain, 1.0);
     let minus = constant(&mut plain, -1.0);
-    plain.controller.connect_named(source, "out", divide, "a").unwrap();
-    plain.controller.connect_named(plus, "out", divide, "b").unwrap();
+    plain
+        .controller
+        .connect_ports(source, output!(osc::SINE, "out"), divide, input!(math::DIV, "a"))
+        .unwrap();
+    plain
+        .controller
+        .connect_ports(plus, output!(math::CONSTANT, "out"), divide, input!(math::DIV, "b"))
+        .unwrap();
     plain.controller.commit().unwrap();
     let before = render(&mut engine_with_sine(), 2_000, 64, &[]).0;
     let played = render_changing(&mut plain, 2_000, at, 64, |parts| {
-        parts.controller.connect_named(minus, "out", divide, "b").unwrap();
+        parts
+            .controller
+            .connect_ports(minus, output!(math::CONSTANT, "out"), divide, input!(math::DIV, "b"))
+            .unwrap();
     });
     for n in at + fade_length()..2_000 {
         assert_eq!(played[n], -before[n], "frame {n}: back to -a");
@@ -898,7 +1096,10 @@ fn engine_with_sine() -> EngineParts {
     let mut parts = engine();
     let source = sine(&mut parts);
     let seen = window(&mut parts);
-    parts.controller.connect_named(source, "out", seen, "in").unwrap();
+    parts
+        .controller
+        .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+        .unwrap();
     parts.controller.commit().unwrap();
     parts
 }
@@ -910,13 +1111,22 @@ fn a_unit_delay_input_fades() {
     for block in BLOCKS {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let delay = c.add_module("loom.route.one-sample-delay").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(delay, "out", out, "in").unwrap();
+        let delay = c.add_module(&io::UNIT_DELAY).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(delay, output!(io::UNIT_DELAY, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         let source = constant(&mut parts, 0.8);
-        parts.controller.connect_named(source, "out", delay, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(
+                source,
+                output!(math::CONSTANT, "out"),
+                delay,
+                input!(io::UNIT_DELAY, "in"),
+            )
+            .unwrap();
         parts.controller.commit().unwrap();
-        let input = parts.controller.input_ref(delay, "in").unwrap();
+        let input = parts.controller.input(delay, input!(io::UNIT_DELAY, "in")).unwrap();
         let played = render_changing(&mut parts, 1_000, 500, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -933,14 +1143,20 @@ fn a_unit_delay_input_fades() {
 fn a_resumed_module_fades_from_zero() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let source = constant(&mut parts, 0.5);
     let report = parts.controller.commit().unwrap();
     assert!(report.skipped.contains(&add));
     let played = render_changing(&mut parts, 1_000, 500, 64, |parts| {
-        parts.controller.connect_named(source, "out", add, "a").unwrap();
-        parts.controller.connect_named(add, "out", out, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(source, output!(math::CONSTANT, "out"), add, input!(math::ADD, "a"))
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(add, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
     });
     for k in 0..500 {
         // Both the Add's input and the output's input fade from 0.
@@ -957,13 +1173,16 @@ fn a_stereo_source_pulled_from_the_output_fades_each_side() {
         let left = constant(&mut parts, 0.3);
         let right = constant(&mut parts, -0.5);
         let c = &mut parts.controller;
-        let join = c.add_module("loom.mix.join").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(left, "out", join, "left").unwrap();
-        c.connect_named(right, "out", join, "right").unwrap();
-        c.connect_named(join, "out", out, "in").unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(left, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(right, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
-        let input = c.input_ref(out, "in").unwrap();
+        let input = c.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
         let (l, r) = render_changing_stereo(&mut parts, 1_000, 500, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -988,17 +1207,31 @@ fn voices_the_output_gains_fade_in_from_zero() {
     };
     let mut parts = create_engine(std::sync::Arc::new(registry), config);
     let c = &mut parts.controller;
-    let voices = c.add_module("test.voices").unwrap();
-    c.set_param_named(voices, "voices", 4.0).unwrap();
-    c.set_param_named(voices, "value", 0.1).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "value"), 0.1).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let mono = constant(&mut parts, 0.2);
-    parts.controller.connect_named(mono, "out", out, "in").unwrap();
-    let probe = parts.controller.output_ref(voices, "out").unwrap();
+    parts
+        .controller
+        .connect_ports(mono, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    let probe = parts
+        .controller
+        .output(voices, output!(test_modules::VOICES, "out"))
+        .unwrap();
     parts.controller.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
     parts.controller.commit().unwrap();
     let played = render_changing(&mut parts, 1_000, 500, 64, |parts| {
-        parts.controller.connect_named(voices, "out", out, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(
+                voices,
+                output!(test_modules::VOICES, "out"),
+                out,
+                input!(io::AUDIO_OUT, "in"),
+            )
+            .unwrap();
     });
     assert_eq!(played[500], 0.2, "the held value, not four times it");
     for k in 0..500 {
@@ -1017,8 +1250,19 @@ mod mixers {
     fn played_through(parts: &mut EngineParts, value: f32) -> (ModuleId, loom_core::InputRef) {
         let source = constant(parts, value);
         let seen = window(parts);
-        parts.controller.connect_named(source, "out", seen, "in").unwrap();
-        let input = parts.controller.input_ref(seen, "in").unwrap();
+        parts
+            .controller
+            .connect_ports(
+                source,
+                loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                seen,
+                loom_core::input!(loom_modules::level::SCALE, "in"),
+            )
+            .unwrap();
+        let input = parts
+            .controller
+            .input(seen, loom_core::input!(loom_modules::level::SCALE, "in"))
+            .unwrap();
         (source, input)
     }
 
@@ -1033,16 +1277,44 @@ mod mixers {
             let mut parts = engine();
             let first = sine(&mut parts);
             let seen = window(&mut parts);
-            parts.controller.connect_named(first, "out", seen, "in").unwrap();
-            let input = parts.controller.input_ref(seen, "in").unwrap();
+            parts
+                .controller
+                .connect_ports(
+                    first,
+                    loom_core::output!(loom_modules::osc::SINE, "out"),
+                    seen,
+                    loom_core::input!(loom_modules::level::SCALE, "in"),
+                )
+                .unwrap();
+            let input = parts
+                .controller
+                .input(seen, loom_core::input!(loom_modules::level::SCALE, "in"))
+                .unwrap();
             let second = constant(&mut parts, 0.5);
             parts.controller.commit().unwrap();
             let out = render_changing(&mut parts, 1_000, 500, block, |parts| {
                 let c = &mut parts.controller;
-                let sum = c.add_module("loom.struct.sum").unwrap();
-                c.connect_named(first, "out", sum, "in1").unwrap();
-                c.connect_named(second, "out", sum, "in2").unwrap();
-                c.connect(c.output_ref(sum, "out").unwrap(), input).unwrap();
+                let sum = c.add_module(&loom_modules::structure::modes::SUM).unwrap();
+                c.connect_ports(
+                    first,
+                    loom_core::output!(loom_modules::osc::SINE, "out"),
+                    sum,
+                    loom_core::input!(loom_modules::structure::modes::SUM, "in1"),
+                )
+                .unwrap();
+                c.connect_ports(
+                    second,
+                    loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                    sum,
+                    loom_core::input!(loom_modules::structure::modes::SUM, "in2"),
+                )
+                .unwrap();
+                c.connect(
+                    c.output(sum, loom_core::output!(loom_modules::structure::modes::SUM, "out"))
+                        .unwrap(),
+                    input,
+                )
+                .unwrap();
             });
             assert_eq!(
                 parts.controller.last_report().cable_fades,
@@ -1066,22 +1338,30 @@ mod mixers {
     /// nothing changes (rule A, leaving side).
     #[test]
     fn a_mixer_that_played_one_source_alone_leaves_with_no_fade() {
-        for kind in ["loom.struct.sum", "loom.struct.select"] {
+        use loom_core::{input, output, param};
+        use loom_modules::structure::modes::{SELECT, SUM};
+        let constant_out = output!(loom_modules::math::CONSTANT, "out");
+        for (in1, out) in [
+            (input!(SUM, "in1"), output!(SUM, "out")),
+            (input!(SELECT, "in1"), output!(SELECT, "out")),
+        ] {
+            let kind = in1.descriptor();
             let mut parts = engine();
             let (source, input) = played_through(&mut parts, 0.25);
             let other = constant(&mut parts, -0.5);
             let c = &mut parts.controller;
             let mixer = c.add_module(kind).unwrap();
-            c.connect_named(source, "out", mixer, "in1").unwrap();
-            if kind == "loom.struct.select" {
-                c.connect_named(other, "out", mixer, "in2").unwrap();
-                c.set_param_named(mixer, "members", 2.0).unwrap();
+            c.connect_ports(source, constant_out, mixer, in1).unwrap();
+            if in1.is_of(&SELECT) {
+                c.connect_ports(other, constant_out, mixer, input!(SELECT, "in2"))
+                    .unwrap();
+                c.set(mixer, param!(SELECT, "members"), 2.0).unwrap();
             }
-            c.connect(c.output_ref(mixer, "out").unwrap(), input).unwrap();
+            c.connect(c.output(mixer, out).unwrap(), input).unwrap();
             c.commit().unwrap();
             let out = render_changing(&mut parts, 1_000, 500, 64, |parts| {
                 parts.controller.remove_module(mixer).unwrap();
-                let from = parts.controller.output_ref(source, "out").unwrap();
+                let from = parts.controller.output(source, constant_out).unwrap();
                 parts.controller.connect(from, input).unwrap();
             });
             assert_eq!(parts.controller.last_report().cable_fades, 0, "{kind}");
@@ -1102,15 +1382,49 @@ mod mixers {
         parts.controller.commit().unwrap();
         let out = render_changing(&mut parts, 1_000, 500, 64, |parts| {
             let c = &mut parts.controller;
-            let select = c.add_module("loom.struct.select").unwrap();
-            let member = c.add_module("loom.struct.member").unwrap();
-            c.set_param_named(select, "members", 3.0).unwrap();
-            c.set_param_named(member, "member", 3.0).unwrap();
-            for (source, port) in [(first, "in1"), (second, "in2"), (third, "in3")] {
-                c.connect_named(source, "out", select, port).unwrap();
+            let select = c.add_module(&loom_modules::structure::modes::SELECT).unwrap();
+            let member = c.add_module(&loom_modules::structure::modes::MEMBER).unwrap();
+            c.set(
+                select,
+                loom_core::param!(loom_modules::structure::modes::SELECT, "members"),
+                3.0,
+            )
+            .unwrap();
+            c.set(
+                member,
+                loom_core::param!(loom_modules::structure::modes::MEMBER, "member"),
+                3.0,
+            )
+            .unwrap();
+            for (source, port) in [
+                (first, loom_core::input!(loom_modules::structure::modes::SELECT, "in1")),
+                (second, loom_core::input!(loom_modules::structure::modes::SELECT, "in2")),
+                (third, loom_core::input!(loom_modules::structure::modes::SELECT, "in3")),
+            ] {
+                c.connect_ports(
+                    source,
+                    loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                    select,
+                    port,
+                )
+                .unwrap();
             }
-            c.connect_named(member, "out", select, "member").unwrap();
-            c.connect(c.output_ref(select, "out").unwrap(), input).unwrap();
+            c.connect_ports(
+                member,
+                loom_core::output!(loom_modules::structure::modes::MEMBER, "out"),
+                select,
+                loom_core::input!(loom_modules::structure::modes::SELECT, "member"),
+            )
+            .unwrap();
+            c.connect(
+                c.output(
+                    select,
+                    loom_core::output!(loom_modules::structure::modes::SELECT, "out"),
+                )
+                .unwrap(),
+                input,
+            )
+            .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 0);
         // From the end of the output's 10 ms fade-in on.
@@ -1128,23 +1442,75 @@ mod mixers {
             let (first, input) = played_through(&mut parts, 0.25);
             let second = constant(&mut parts, 0.5);
             let c = &mut parts.controller;
-            let sum = c.add_module("loom.struct.sum").unwrap();
-            c.set_param_named(sum, "gain", std::f32::consts::FRAC_1_SQRT_2).unwrap();
-            c.connect_named(first, "out", sum, "in1").unwrap();
-            c.connect_named(second, "out", sum, "in2").unwrap();
-            c.connect(c.output_ref(sum, "out").unwrap(), input).unwrap();
+            let sum = c.add_module(&loom_modules::structure::modes::SUM).unwrap();
+            c.set(
+                sum,
+                loom_core::param!(loom_modules::structure::modes::SUM, "factor"),
+                std::f32::consts::FRAC_1_SQRT_2,
+            )
+            .unwrap();
+            c.connect_ports(
+                first,
+                loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                sum,
+                loom_core::input!(loom_modules::structure::modes::SUM, "in1"),
+            )
+            .unwrap();
+            c.connect_ports(
+                second,
+                loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                sum,
+                loom_core::input!(loom_modules::structure::modes::SUM, "in2"),
+            )
+            .unwrap();
+            c.connect(
+                c.output(sum, loom_core::output!(loom_modules::structure::modes::SUM, "out"))
+                    .unwrap(),
+                input,
+            )
+            .unwrap();
             c.commit().unwrap();
             let out = render_changing(&mut parts, 1_000, 500, 64, |parts| {
                 let c = &mut parts.controller;
                 c.remove_module(sum).unwrap();
                 if to_select {
-                    let select = c.add_module("loom.struct.select").unwrap();
-                    c.set_param_named(select, "members", 2.0).unwrap();
-                    c.connect_named(first, "out", select, "in1").unwrap();
-                    c.connect_named(second, "out", select, "in2").unwrap();
-                    c.connect(c.output_ref(select, "out").unwrap(), input).unwrap();
+                    let select = c.add_module(&loom_modules::structure::modes::SELECT).unwrap();
+                    c.set(
+                        select,
+                        loom_core::param!(loom_modules::structure::modes::SELECT, "members"),
+                        2.0,
+                    )
+                    .unwrap();
+                    c.connect_ports(
+                        first,
+                        loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                        select,
+                        loom_core::input!(loom_modules::structure::modes::SELECT, "in1"),
+                    )
+                    .unwrap();
+                    c.connect_ports(
+                        second,
+                        loom_core::output!(loom_modules::math::CONSTANT, "out"),
+                        select,
+                        loom_core::input!(loom_modules::structure::modes::SELECT, "in2"),
+                    )
+                    .unwrap();
+                    c.connect(
+                        c.output(
+                            select,
+                            loom_core::output!(loom_modules::structure::modes::SELECT, "out"),
+                        )
+                        .unwrap(),
+                        input,
+                    )
+                    .unwrap();
                 } else {
-                    c.connect(c.output_ref(first, "out").unwrap(), input).unwrap();
+                    c.connect(
+                        c.output(first, loom_core::output!(loom_modules::math::CONSTANT, "out"))
+                            .unwrap(),
+                        input,
+                    )
+                    .unwrap();
                 }
             });
             assert_eq!(parts.controller.last_report().cable_fades, 1, "to select: {to_select}");
@@ -1163,19 +1529,30 @@ fn an_assignment_moved_to_another_target_ramps_out_and_in() {
     let mut parts = engine();
     let source = constant(&mut parts, 1.0);
     let c = &mut parts.controller;
-    let first = c.add_module("loom.level.factor-offset").unwrap();
-    let second = c.add_module("loom.level.factor-offset").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(first, "out", join, "left").unwrap();
-    c.connect_named(second, "out", join, "right").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
-    let id = c.add_assignment_named(source, "out", first, "offset", 0.25).unwrap();
+    let first = c.add_module(&level::SCALE).unwrap();
+    let second = c.add_module(&level::SCALE).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(first, output!(level::SCALE, "out"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(second, output!(level::SCALE, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    let id = c
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            first,
+            param!(level::SCALE, "offset"),
+            0.25,
+        )
+        .unwrap();
     c.commit().unwrap();
-    let param = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let param = param_index!(level::SCALE, "offset");
     let spec = parts.controller.graph().node(first).unwrap().spec(param).unwrap();
     let offset = |contribution: f32| spec.denormalize(spec.normalize(0.0) + contribution);
-    let from = parts.controller.output_ref(source, "out").unwrap();
+    let from = parts.controller.output(source, output!(math::CONSTANT, "out")).unwrap();
     let (left, right) = render_changing_stereo(&mut parts, 1_000, 500, 64, |parts| {
         parts.controller.retarget_assignment(id, from, second, param).unwrap();
     });
@@ -1206,7 +1583,13 @@ fn a_leaving_contribution_continues_across_a_second_swap() {
         let source = constant(&mut parts, 1.0);
         let id = parts
             .controller
-            .add_assignment_named(source, "out", seen, "offset", 0.25)
+            .assign(
+                source,
+                output!(math::CONSTANT, "out"),
+                seen,
+                param!(level::SCALE, "offset"),
+                0.25,
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         (parts, id)
@@ -1220,7 +1603,7 @@ fn a_leaving_contribution_continues_across_a_second_swap() {
         parts.controller.remove_assignment(id).unwrap();
     });
     let rest = render_changing(&mut parts, 404, 0, 32, |parts| {
-        parts.controller.add_module("loom.osc.noise").unwrap();
+        parts.controller.add_module(&osc::NOISE).unwrap();
     });
     assert_eq!([&first[..], &rest[..]].concat(), once);
 }
@@ -1236,7 +1619,13 @@ fn a_disabled_assignment_s_ramp_still_ends() {
     render(&mut parts, 64, 64, &[]);
     let id = parts
         .controller
-        .add_assignment_named(source, "out", seen, "offset", 0.25)
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            seen,
+            param!(level::SCALE, "offset"),
+            0.25,
+        )
         .unwrap();
     parts.controller.commit().unwrap();
     parts.controller.set_assignment_enabled(id, false).unwrap();
@@ -1265,7 +1654,10 @@ fn a_panic_ends_every_fade() {
     parts.controller.panic();
     // The panic fades the output out over 10 ms, then resets.
     render(&mut parts, 400, 16, &[]);
-    parts.controller.connect_named(source, "out", seen, "in").unwrap();
+    parts
+        .controller
+        .connect_ports(source, output!(math::CONSTANT, "out"), seen, input!(level::SCALE, "in"))
+        .unwrap();
     parts.controller.commit().unwrap();
     // 160 frames on: past the panic's reset, before the 240-frame fade
     // would have ended by itself.
@@ -1284,19 +1676,26 @@ fn a_panic_ends_every_fade() {
 fn a_cable_edit_past_many_shared_mixers_compiles_quickly() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let sums: Vec<ModuleId> = (0..12).map(|_| c.add_module("loom.struct.sum").unwrap()).collect();
+    let sums: Vec<ModuleId> = (0..12).map(|_| c.add_module(&structure::modes::SUM).unwrap()).collect();
+    let sum_out = output!(structure::modes::SUM, "out");
+    // The sixteen member inputs come first.
+    let ins: Vec<_> = structure::modes::SUM.input_keys().take(16).collect();
     for pair in sums.windows(2) {
-        for k in 1..=16 {
-            c.connect_named(pair[1], "out", pair[0], &format!("in{k}")).unwrap();
+        for &port in &ins {
+            c.connect_ports(pair[1], sum_out, pair[0], port).unwrap();
         }
     }
-    let seen = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(seen, "out", out, "in").unwrap();
+    let seen = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(seen, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     render(&mut parts, 64, 64, &[]);
     let started = std::time::Instant::now();
-    parts.controller.connect_named(sums[0], "out", seen, "in").unwrap();
+    parts
+        .controller
+        .connect_ports(sums[0], sum_out, seen, input!(level::SCALE, "in"))
+        .unwrap();
     parts.controller.commit().unwrap();
     assert!(
         started.elapsed() < std::time::Duration::from_secs(2),
@@ -1316,11 +1715,17 @@ fn an_assignment_onto_a_new_module_applies_at_once() {
     let seen = window(&mut parts);
     parts
         .controller
-        .add_assignment_named(source, "out", seen, "offset", 0.25)
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            seen,
+            param!(level::SCALE, "offset"),
+            0.25,
+        )
         .unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0);
     let (out, _) = render(&mut parts, 512, 64, &[]);
-    let param = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let param = param_index!(level::SCALE, "offset");
     let spec = parts.controller.graph().node(seen).unwrap().spec(param).unwrap();
     let modulated = spec.denormalize(spec.normalize(0.0) + 0.25);
     // Past the output's own fade-in, which a new output still has.
@@ -1335,16 +1740,23 @@ fn an_assignment_from_a_gate_ramps() {
     let seen = window(&mut parts);
     let high = constant(&mut parts, 1.0);
     let c = &mut parts.controller;
-    let gate = c.add_module("loom.logic.logic").unwrap();
-    c.set_param_named(gate, "op", 1.0).unwrap();
-    c.connect_named(high, "out", gate, "in1").unwrap();
-    let probe = c.output_ref(gate, "out").unwrap();
+    let gate = c.add_module(&logic::LOGIC).unwrap();
+    c.set(gate, param!(logic::LOGIC, "mode"), 1.0).unwrap();
+    c.connect_ports(high, output!(math::CONSTANT, "out"), gate, input!(logic::LOGIC, "in1"))
+        .unwrap();
+    let probe = c.output(gate, output!(logic::LOGIC, "out")).unwrap();
     c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     render(&mut parts, 512, 64, &[]);
     parts
         .controller
-        .add_assignment_named(gate, "out", seen, "offset", 0.25)
+        .assign(
+            gate,
+            output!(logic::LOGIC, "out"),
+            seen,
+            param!(level::SCALE, "offset"),
+            0.25,
+        )
         .unwrap();
     assert_eq!(
         parts.controller.commit().unwrap().cable_fades,
@@ -1429,19 +1841,31 @@ fn blend_patch(parts: &mut EngineParts, depth: f32) -> loom_core::AssignmentId {
 /// not, so a fill that adds even 0 changes the base bits.
 fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> loom_core::AssignmentId {
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
     // 12 · log2(200 / 261.63) semitones below middle C.
-    c.set_param_named(phase, "tune", -4.65).unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    let seen = c.add_module("loom.level.factor-offset").unwrap();
-    c.set_param_named(seen, "offset", base).unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(seen, "out", join, "left").unwrap();
-    c.connect_named(sine, "out", join, "right").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
-    let id = c.add_assignment_named(sine, "out", seen, "offset", depth).unwrap();
+    c.set(phase, param!(phase::PHASE, "tune"), -4.65).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    let seen = c.add_module(&level::SCALE).unwrap();
+    c.set(seen, param!(level::SCALE, "offset"), base).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(seen, output!(level::SCALE, "out"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+        .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    let id = c
+        .assign(
+            sine,
+            output!(osc::SINE, "out"),
+            seen,
+            param!(level::SCALE, "offset"),
+            depth,
+        )
+        .unwrap();
     c.commit().unwrap();
     id
 }
@@ -1449,7 +1873,7 @@ fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> loom_core::
 /// The Scale offset a contribution gives, through the parameter's 0 to 1
 /// position, as fills add it.
 fn offset_of(contribution: f64) -> f32 {
-    let param = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let param = param_index!(level::SCALE, "offset");
     let mut parts = engine();
     let seen = window(&mut parts);
     let spec = parts.controller.graph().node(seen).unwrap().spec(param).unwrap();
@@ -1745,7 +2169,7 @@ fn a_swap_during_or_with_a_blend_carries_it_on() {
             render_with_changes(&mut parts, frames, block, vec![(1_000, set_depth(id, 0.1))])
         };
         let unrelated = |c: &mut loom_core::Controller| {
-            c.add_module("loom.osc.noise").unwrap();
+            c.add_module(&osc::NOISE).unwrap();
             c.commit().unwrap();
         };
         let mut parts = engine();
@@ -1834,18 +2258,30 @@ fn a_target_that_turns_stereo_during_a_blend_blends_both_sides() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let lfo_phase = c.add_module("loom.phase.generator").unwrap();
-        c.set_param_named(lfo_phase, "octave", -3.0).unwrap();
-        let lfo = c.add_module("loom.osc.sine").unwrap();
-        c.connect_named(lfo_phase, "phase", lfo, "phase").unwrap();
-        let svf = c.add_module("loom.filter.multimode").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", svf, "in").unwrap();
-        c.connect_named(source, "out", join, "left").unwrap();
-        c.connect_named(source, "out", join, "right").unwrap();
-        c.connect_named(svf, "lowpass", out, "in").unwrap();
-        let id = c.add_assignment_named(lfo, "out", svf, "cutoff", 0.3).unwrap();
+        let lfo_phase = c.add_module(&phase::PHASE).unwrap();
+        c.set(lfo_phase, param!(phase::PHASE, "octave"), -3.0).unwrap();
+        let lfo = c.add_module(&osc::SINE).unwrap();
+        c.connect_ports(
+            lfo_phase,
+            output!(phase::PHASE, "phase"),
+            lfo,
+            input!(osc::SINE, "phase"),
+        )
+        .unwrap();
+        let svf = c.add_module(&filter::SVF).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+            .unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        let id = c
+            .assign(lfo, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.3)
+            .unwrap();
         c.commit().unwrap();
         let (left, right) = render_with_changes(
             &mut parts,
@@ -1856,7 +2292,8 @@ fn a_target_that_turns_stereo_during_a_blend_blends_both_sides() {
                 (
                     1_100,
                     Box::new(move |c| {
-                        c.connect_named(join, "out", svf, "in").unwrap();
+                        c.connect_ports(join, output!(mix::JOIN, "out"), svf, input!(filter::SVF, "in"))
+                            .unwrap();
                         c.commit().unwrap();
                     }),
                 ),
@@ -1882,10 +2319,24 @@ fn turning_off_an_assignment_on_a_whole_number_switches() {
         let mut parts = create_engine(std::sync::Arc::new(registry), config);
         let source = constant(&mut parts, 1.0);
         let c = &mut parts.controller;
-        let steps = c.add_module("test.steps").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(steps, "out", out, "in").unwrap();
-        let id = c.add_assignment_named(source, "out", steps, "steps", 0.5).unwrap();
+        let steps = c.add_module(&test_modules::STEPS).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(
+            steps,
+            output!(test_modules::STEPS, "out"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
+        let id = c
+            .assign(
+                source,
+                output!(math::CONSTANT, "out"),
+                steps,
+                param!(test_modules::STEPS, "steps"),
+                0.5,
+            )
+            .unwrap();
         c.commit().unwrap();
         let (played, _) = render_with_changes(
             &mut parts,
@@ -1932,9 +2383,9 @@ fn a_panic_ends_a_setting_blend() {
 /// runs from the first frame even before a cable reaches it (rule 8).
 fn probed_phase(parts: &mut EngineParts, tune: f32) -> ModuleId {
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    c.set_param_named(phase, "tune", tune).unwrap();
-    let output = c.output_ref(phase, "phase").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    c.set(phase, param!(phase::PHASE, "tune"), tune).unwrap();
+    let output = c.output(phase, output!(phase::PHASE, "phase")).unwrap();
     c.add_probe(output, loom_core::ProbeKind::Meter).unwrap();
     phase
 }
@@ -1942,9 +2393,10 @@ fn probed_phase(parts: &mut EngineParts, tune: f32) -> ModuleId {
 /// A Sine module straight into the audio output.
 fn sine_out(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(sine, "out", out, "in").unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     sine
 }
 
@@ -1965,14 +2417,27 @@ fn ideal_sine(tune: Option<f32>, shift: bool, frames: usize, block: usize) -> Ve
         let phase = probed_phase(&mut parts, tune);
         let c = &mut parts.controller;
         if shift {
-            let shifter = c.add_module("loom.phase.shift").unwrap();
-            c.connect_named(phase, "phase", shifter, "phase").unwrap();
-            c.connect_named(shifter, "phase", sine, "phase").unwrap();
+            let shifter = c.add_module(&phase::SHIFT).unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                shifter,
+                input!(phase::SHIFT, "phase"),
+            )
+            .unwrap();
+            c.connect_ports(
+                shifter,
+                output!(phase::SHIFT, "phase"),
+                sine,
+                input!(osc::SINE, "phase"),
+            )
+            .unwrap();
         } else {
-            c.connect_named(phase, "phase", sine, "phase").unwrap();
+            c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .unwrap();
         }
     }
-    let output = parts.controller.output_ref(sine, "out").unwrap();
+    let output = parts.controller.output(sine, output!(osc::SINE, "out")).unwrap();
     parts
         .controller
         .add_probe(output, loom_core::ProbeKind::MeterAndScope)
@@ -2020,7 +2485,10 @@ fn a_phase_cable_plugged_moved_or_pulled_fades_what_the_sine_feeds() {
         let other = probed_phase(&mut parts, 7.0);
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(other, "phase", sine, "phase").unwrap();
+            parts
+                .controller
+                .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 2, "plugged, block {block}");
         check_phase_ramp("plugged", block, &played, at, &fifth[at..]);
@@ -2030,10 +2498,16 @@ fn a_phase_cable_plugged_moved_or_pulled_fades_what_the_sine_feeds() {
         let sine = sine_out(&mut parts);
         let first = probed_phase(&mut parts, 0.0);
         let other = probed_phase(&mut parts, 7.0);
-        parts.controller.connect_named(first, "phase", sine, "phase").unwrap();
+        parts
+            .controller
+            .connect_ports(first, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+            .unwrap();
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(other, "phase", sine, "phase").unwrap();
+            parts
+                .controller
+                .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 2, "moved, block {block}");
         check_phase_ramp("moved", block, &played, at, &fifth[at..]);
@@ -2044,9 +2518,12 @@ fn a_phase_cable_plugged_moved_or_pulled_fades_what_the_sine_feeds() {
         let mut parts = engine();
         let sine = sine_out(&mut parts);
         let other = probed_phase(&mut parts, 7.0);
-        parts.controller.connect_named(other, "phase", sine, "phase").unwrap();
+        parts
+            .controller
+            .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+            .unwrap();
         parts.controller.commit().unwrap();
-        let input = parts.controller.input_ref(sine, "phase").unwrap();
+        let input = parts.controller.input(sine, input!(osc::SINE, "phase")).unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -2071,14 +2548,31 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
         let first = probed_phase(&mut parts, 0.0);
         let other = probed_phase(&mut parts, 7.0);
         let c = &mut parts.controller;
-        let shifter = c.add_module("loom.phase.shift").unwrap();
-        c.connect_named(first, "phase", shifter, "phase").unwrap();
-        c.connect_named(shifter, "phase", sine, "phase").unwrap();
+        let shifter = c.add_module(&phase::SHIFT).unwrap();
+        c.connect_ports(
+            first,
+            output!(phase::PHASE, "phase"),
+            shifter,
+            input!(phase::SHIFT, "phase"),
+        )
+        .unwrap();
+        c.connect_ports(
+            shifter,
+            output!(phase::SHIFT, "phase"),
+            sine,
+            input!(osc::SINE, "phase"),
+        )
+        .unwrap();
         c.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_named(other, "phase", shifter, "phase")
+                .connect_ports(
+                    other,
+                    output!(phase::PHASE, "phase"),
+                    shifter,
+                    input!(phase::SHIFT, "phase"),
+                )
                 .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 2, "block {block}");
@@ -2089,15 +2583,29 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
         let gated = |parts: &mut EngineParts, tune: f32| {
             let phase = probed_phase(parts, tune);
             let c = &mut parts.controller;
-            let shifter = c.add_module("loom.phase.shift").unwrap();
-            let sine = c.add_module("loom.osc.sine").unwrap();
-            let logic = c.add_module("loom.logic.logic").unwrap();
-            let out = c.add_module("loom.io.audio-out").unwrap();
-            c.set_param_named(logic, "op", 1.0).unwrap();
-            c.connect_named(phase, "phase", shifter, "phase").unwrap();
-            c.connect_named(shifter, "phase", sine, "phase").unwrap();
-            c.connect_named(sine, "out", logic, "in1").unwrap();
-            c.connect_named(logic, "out", out, "in").unwrap();
+            let shifter = c.add_module(&phase::SHIFT).unwrap();
+            let sine = c.add_module(&osc::SINE).unwrap();
+            let logic = c.add_module(&logic::LOGIC).unwrap();
+            let out = c.add_module(&io::AUDIO_OUT).unwrap();
+            c.set(logic, param!(logic::LOGIC, "mode"), 1.0).unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                shifter,
+                input!(phase::SHIFT, "phase"),
+            )
+            .unwrap();
+            c.connect_ports(
+                shifter,
+                output!(phase::SHIFT, "phase"),
+                sine,
+                input!(osc::SINE, "phase"),
+            )
+            .unwrap();
+            c.connect_ports(sine, output!(osc::SINE, "out"), logic, input!(logic::LOGIC, "in1"))
+                .unwrap();
+            c.connect_ports(logic, output!(logic::LOGIC, "out"), out, input!(io::AUDIO_OUT, "in"))
+                .unwrap();
             shifter
         };
         let mut ideal = engine();
@@ -2111,7 +2619,12 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_named(other, "phase", shifter, "phase")
+                .connect_ports(
+                    other,
+                    output!(phase::PHASE, "phase"),
+                    shifter,
+                    input!(phase::SHIFT, "phase"),
+                )
                 .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 0, "a gate switches");
@@ -2139,12 +2652,23 @@ fn an_assignment_from_a_replugged_module_ramps_its_contribution() {
         let first = probed_phase(&mut parts, 0.0);
         let other = probed_phase(&mut parts, 7.0);
         let c = &mut parts.controller;
-        let sine = c.add_module("loom.osc.sine").unwrap();
-        c.connect_named(first, "phase", sine, "phase").unwrap();
-        c.add_assignment_named(sine, "out", seen, "offset", depth).unwrap();
+        let sine = c.add_module(&osc::SINE).unwrap();
+        c.connect_ports(first, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+            .unwrap();
+        c.assign(
+            sine,
+            output!(osc::SINE, "out"),
+            seen,
+            param!(level::SCALE, "offset"),
+            depth,
+        )
+        .unwrap();
         c.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(other, "phase", sine, "phase").unwrap();
+            parts
+                .controller
+                .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 1, "block {block}");
         let held = f64::from(depth * old[at - 1]);
@@ -2186,7 +2710,10 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
         let mut parts = engine();
         let sine = sine_out(&mut parts);
         let value = constant(&mut parts, phase);
-        parts.controller.connect_named(value, "out", sine, "phase").unwrap();
+        parts
+            .controller
+            .connect_ports(value, output!(math::CONSTANT, "out"), sine, input!(osc::SINE, "phase"))
+            .unwrap();
         parts.controller.commit().unwrap();
         render(&mut parts, 1_000, 64, &[]).0[999]
     };
@@ -2195,14 +2722,23 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
         let mut parts = create_engine(registry.clone(), config);
         let sine = sine_out(&mut parts);
         let c = &mut parts.controller;
-        let voices = c.add_module("test.voices").unwrap();
-        c.set_param_named(voices, "voices", 4.0).unwrap();
-        c.set_param_named(voices, "value", 0.005).unwrap();
-        c.connect_named(voices, "out", sine, "phase").unwrap();
+        let voices = c.add_module(&test_modules::VOICES).unwrap();
+        c.set(voices, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+        c.set(voices, param!(test_modules::VOICES, "value"), 0.005).unwrap();
+        c.connect_ports(
+            voices,
+            output!(test_modules::VOICES, "out"),
+            sine,
+            input!(osc::SINE, "phase"),
+        )
+        .unwrap();
         let mono = constant(&mut parts, 0.2);
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, 1_000, at, block, |parts| {
-            parts.controller.connect_named(mono, "out", sine, "phase").unwrap();
+            parts
+                .controller
+                .connect_ports(mono, output!(math::CONSTANT, "out"), sine, input!(osc::SINE, "phase"))
+                .unwrap();
         });
         // Small phases, so the four voices sum under full scale.
         let held: Vec<f32> = (0..4).map(|voice| sine_of(0.005 + voice as f32 * 0.01)).collect();
@@ -2225,7 +2761,7 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
     }
 }
 
-/// Oscillators, rule 16: pulling a `pm` cable that carries 0.25 from a Sine
+/// Oscillators, rule 16: pulling a `phase_mod` cable that carries 0.25 from a Sine
 /// at middle C ramps the read position back over 5 ms, so the wave does
 /// not jump. The pull lands on frame 39,424, a whole number of buffers at
 /// every block size, where a skipped ramp would jump by about 1.4. From the
@@ -2238,9 +2774,10 @@ fn pulling_a_pm_cable_ramps_the_read_back() {
     let plain = {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let sine = c.add_module("loom.osc.sine").unwrap();
-        let audio = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(sine, "out", audio, "in").unwrap();
+        let sine = c.add_module(&osc::SINE).unwrap();
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(sine, output!(osc::SINE, "out"), audio, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         render_changing(&mut parts, frames, AT, 512, |_| {})
     };
@@ -2249,12 +2786,19 @@ fn pulling_a_pm_cable_ramps_the_read_back() {
         let mut parts = engine();
         let quarter = constant(&mut parts, 0.25);
         let c = &mut parts.controller;
-        let sine = c.add_module("loom.osc.sine").unwrap();
-        let audio = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(sine, "out", audio, "in").unwrap();
-        c.connect_named(quarter, "out", sine, "pm").unwrap();
+        let sine = c.add_module(&osc::SINE).unwrap();
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(sine, output!(osc::SINE, "out"), audio, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.connect_ports(
+            quarter,
+            output!(math::CONSTANT, "out"),
+            sine,
+            input!(osc::SINE, "phase_mod"),
+        )
+        .unwrap();
         c.commit().unwrap();
-        let input = c.input_ref(sine, "pm").unwrap();
+        let input = c.input(sine, input!(osc::SINE, "phase_mod")).unwrap();
         let out = render_changing(&mut parts, frames, AT, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });

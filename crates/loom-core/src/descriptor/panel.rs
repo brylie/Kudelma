@@ -1,11 +1,16 @@
 //! Panels: the widgets on a module tile and the checks that keep them valid.
 
+// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::{
     DbSpan, DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor,
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod curve;
 mod grid;
+pub use curve::{CURVE_MIN, CurveWidget};
 pub use grid::{BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
@@ -584,12 +589,14 @@ impl Widget {
 
     /// True for widgets bound to a parameter. A face is not one: its handles
     /// edit parameters whose control is the knob twin. A step grid is not
-    /// one either: it edits a data slot, which nothing learns or modulates.
+    /// one either, nor is a curve: each edits a data slot, which nothing
+    /// learns or modulates.
     pub const fn is_control(&self) -> bool {
         !matches!(
             self.kind,
             WidgetKind::Face { .. }
                 | WidgetKind::Grid { .. }
+                | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
                 | WidgetKind::Light
@@ -752,6 +759,14 @@ pub enum WidgetKind {
         /// The lanes it shows and how many steps it draws across.
         spec: &'static GridSpec,
     },
+    /// The points of a curve data slot (panel-widgets.md, Curve). Not a
+    /// control: the widget's `bind` is the slot, which
+    /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
+    /// name.
+    Curve {
+        /// Its size and what it shows besides its points.
+        spec: &'static CurveWidget,
+    },
     /// The attribute picker of a step grid (panel-widgets.md, Step grid,
     /// Step attributes): a select list of Value, Chance, Repeat, and Accent
     /// that says which part of each step its grid shows and edits. Not a
@@ -826,6 +841,7 @@ impl WidgetKind {
             Self::Shape { width, .. } => (width, 5),
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
+            Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
@@ -911,6 +927,7 @@ impl PartialEq for WidgetKind {
                 },
             ) => a == b && aw == bw && ah == bh,
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
+            (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
             (Self::GridShow, Self::GridShow) => true,
             (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
             // Every kind is named here, not matched by `_`, so a new kind
@@ -936,6 +953,7 @@ impl PartialEq for WidgetKind {
                 | Self::Face { .. }
                 | Self::Button { .. }
                 | Self::Grid { .. }
+                | Self::Curve { .. }
                 | Self::GridShow
                 | Self::ChordField { .. },
                 _,
@@ -1294,6 +1312,7 @@ impl ModuleDescriptor {
                 // whole spec, so it is named by what it is.
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
                 WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
+                WidgetKind::Curve { .. } => format!("panel widget `{}` (curve): {problem}", widget.bind),
                 WidgetKind::GridShow => format!("panel widget `{}` (attribute picker): {problem}", widget.bind),
                 WidgetKind::ChordField { field } => {
                     format!("panel widget `{}` ({} list): {problem}", widget.bind, field.word())
@@ -1411,6 +1430,8 @@ impl ModuleDescriptor {
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
+            } else if let WidgetKind::Curve { spec } = widget.kind {
+                self.check_curve(i, spec).map_err(name)?;
             } else if let WidgetKind::GridShow = widget.kind {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
@@ -1625,7 +1646,7 @@ impl ModuleDescriptor {
                 if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
                     return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
                 }
-                if !face.reads.contains(&"time_now") {
+                if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
                     return Err("a taps face reads `time_now`, the time its band runs to".to_string());
                 }
                 for handle in face.handles {

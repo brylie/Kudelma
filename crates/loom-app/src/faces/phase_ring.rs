@@ -9,9 +9,15 @@
 //! Euclidean Rhythm's step in Clock mode with no cable in its phase input,
 //! and Phase Trigger's lamp, from their display values.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::number_line::{said, said_phase};
 use loom_canvas::{FaceValue, HandlePlace, RingLive, RingPicture, phase_ring};
-use loom_core::{Controller, FaceSpec, ModuleDescriptor, ModuleId, Node, PortDefault, RingForm};
+use loom_core::{
+    Controller, FaceSpec, InputKey, ModuleDescriptor, ModuleId, Node, PortDefault, RingForm, input, param,
+};
+use loom_modules::{clock, gate, phase};
 
 /// What a phase ring reads now.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -108,8 +114,8 @@ pub(crate) fn inputs_now(
 /// when the input is the bar phase (module-faces.md, the phase ring's row:
 /// "Ratio and meeting point always").
 fn meeting(node: &Node, from_bar: bool) -> Option<String> {
-    let param = |name: &str| node.descriptor.param_index(name).map(|i| node.params[i].round());
-    let (multiply, divide) = (param("multiply")?, param("divide")?);
+    let (multiply, divide) = scale_ratio(node)?;
+    let (multiply, divide) = (multiply.round(), divide.round());
     if !(multiply >= 1.0 && divide >= 1.0) {
         return None;
     }
@@ -177,14 +183,18 @@ pub(crate) fn picture(form: &RingForm, node: &Node) -> (RingPicture, Vec<HandleP
     (picture, shift_handles(node, None))
 }
 
+/// Phase Scale's multiply and divide, when `node` is a Phase Scale.
+fn scale_ratio(node: &Node) -> Option<(f32, f32)> {
+    let (multiply, divide) = (param!(phase::SCALE, "multiply"), param!(phase::SCALE, "divide"));
+    multiply
+        .is_of(node.descriptor)
+        .then(|| (node.params[multiply.index()], node.params[divide.index()]))
+}
+
 /// Phase Shift's offset, if the module has one.
 fn offset(node: &Node) -> Option<f32> {
-    let index = node.descriptor.param_index("offset")?;
-    let face = node.descriptor.face()?.1;
-    face.handles
-        .iter()
-        .any(|h| h.along == "offset")
-        .then(|| node.params[index])
+    let offset = param!(phase::SHIFT, "offset");
+    offset.is_of(node.descriptor).then(|| node.params[offset.index()])
 }
 
 /// The handles' places: Phase Shift's at the far end of its arc, the
@@ -236,11 +246,12 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
 /// The settings a ring says on focus: Phase Scale's ratio, Phase Shift's
 /// offset, and Euclidean Rhythm's rotation when it is not 0.
 fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
-    let param = |name: &str| d.param_index(name).map(|i| node.params[i]);
-    if let Some(rotation) = param("rotation").map(f32::round).filter(|&r| r != 0.0) {
+    let rotation = param!(gate::EUCLID, "rotation");
+    let rotation = rotation.is_of(d).then(|| node.params[rotation.index()]);
+    if let Some(rotation) = rotation.map(f32::round).filter(|&r| r != 0.0) {
         return vec![format!("Rotation {rotation}.")];
     }
-    if let (Some(multiply), Some(divide)) = (param("multiply"), param("divide")) {
+    if let Some((multiply, divide)) = scale_ratio(node) {
         return vec![format!("{} over {}.", multiply.round(), divide.round())];
     }
     match offset(node) {
@@ -329,11 +340,13 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
 /// True when phase input `name` of module `id` carries the transport's
 /// timing; `depth` stops a chain that loops.
 fn input_is_driven(controller: &Controller, id: ModuleId, name: &str, depth: usize) -> bool {
-    const CHAIN: [&str; 4] = [
-        "loom.phase.reset",
-        "loom.phase.reverse",
-        "loom.phase.ratio",
-        "loom.phase.shift",
+    // The phase modules a ring follows back to the transport, by their
+    // phase input.
+    const CHAIN: [InputKey; 4] = [
+        input!(phase::RESET, "phase"),
+        input!(phase::REVERSE, "phase"),
+        input!(phase::SCALE, "phase"),
+        input!(phase::SHIFT, "phase"),
     ];
     let graph = controller.graph();
     let Some(node) = graph.node(id) else {
@@ -349,13 +362,17 @@ fn input_is_driven(controller: &Controller, id: ModuleId, name: &str, depth: usi
         return false;
     };
     let d = source.descriptor;
-    if d.id == loom_core::TRANSPORT_MODULE || d.id == "loom.clock.clock" {
+    if d.id == loom_core::TRANSPORT_MODULE || d.id == clock::CLOCK.id {
         return d
             .outputs
             .get(from.port)
             .is_some_and(|p| p.signal == loom_core::SignalType::Phase);
     }
-    depth < 16 && CHAIN.contains(&d.id) && input_is_driven(controller, from.module, "phase", depth + 1)
+    depth < 16
+        && CHAIN
+            .iter()
+            .find(|key| key.is_of(d))
+            .is_some_and(|key| input_is_driven(controller, from.module, key.name(), depth + 1))
 }
 
 /// How a ring steps while motion is reduced (module-faces.md, Reduced

@@ -8,6 +8,8 @@
 
 use super::*;
 use crate::question::{self, Answer};
+use loom_core::param;
+use loom_modules::filter;
 use std::time::Duration;
 
 /// The patch the tests play with, and its filter: module 4, whose Cutoff
@@ -35,13 +37,15 @@ fn open_on_cutoff() -> Ui {
 /// The filter's cutoff, in Hz.
 fn cutoff(ui: &Ui) -> f32 {
     let node = ui.app().session.controller.graph().node(ModuleId(FILTER)).unwrap();
-    node.params[node.descriptor.param_index("cutoff").unwrap()]
+    node.params[param!(filter::SVF, "cutoff").index()]
 }
 
 /// The index of the cutoff parameter, for inspector messages.
 fn cutoff_index(ui: &Ui) -> usize {
+    let cutoff = param!(filter::SVF, "cutoff");
     let node = ui.app().session.controller.graph().node(ModuleId(FILTER)).unwrap();
-    node.descriptor.param_index("cutoff").unwrap()
+    assert!(cutoff.is_of(node.descriptor), "module {FILTER} is the SVF");
+    cutoff.index()
 }
 
 /// Turns the inspector's Cutoff slider, as a drag on it does, without

@@ -12,8 +12,10 @@
 //! cable that replaces it, and no check here matches it to a Phase module.
 
 use crate::common::slot_data;
+use loom_core::shared_names::own_phase::PHASE_MOD;
 use loom_core::testing::run_with_context;
 use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext};
+use loom_modules::sample;
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 4_800;
@@ -23,7 +25,7 @@ const FRAMES: usize = 4_800;
 fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
     loom_modules::registry()
         .iter()
-        .chain(std::iter::once(&loom_modules::sample::READER))
+        .chain(std::iter::once(&sample::READER))
         .filter(|d| d.role.factory().is_some())
         .filter_map(|d| {
             d.inputs
@@ -36,7 +38,7 @@ fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
 
 /// The first output of `descriptor` over [`FRAMES`] frames, with `phase_in`
 /// on a cable of zeros when `cabled`.
-fn render(descriptor: &ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
+fn render(descriptor: &'static ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
     let zeros = [0.0; FRAMES];
     let cables: &[(usize, &[f32])] = if cabled { &[(phase_in, &zeros)] } else { &[] };
     render_with(descriptor, cables)
@@ -47,7 +49,7 @@ fn render(descriptor: &ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f
 /// `Value` input reads its value, and any other input reads zeros, what an
 /// own phase feeds, and what bar phase, beat phase, and the play gate read
 /// on the stopped transport `run` uses.
-fn render_with(descriptor: &ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
+fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
     let Some(create) = descriptor.role.factory() else {
         unreachable!("filtered to DSP modules")
     };
@@ -105,24 +107,26 @@ fn every_own_phase_module_runs_its_own_phase() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Every module that declares a `pm` input has it at input 2, where the
+/// Every module that declares a `phase_mod` input has it at input 2, where the
 /// shared own-phase code binds it, and it moves the wave: a constant 0.25
 /// changes the output, and no cable plays the same as a cable of zeros
 /// ([ADR-0071](../../../docs/adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)).
 #[test]
+// edge: finds every module with the shared own-phase `phase_mod` input (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn every_pm_input_is_input_2_and_moves_the_wave() {
     let modules: Vec<&ModuleDescriptor> = loom_modules::registry()
         .iter()
-        .filter(|d| d.role.factory().is_some() && d.input_index("pm").is_some())
+        .filter(|d| d.role.factory().is_some() && d.input_index(PHASE_MOD).is_some())
         .collect();
-    assert!(modules.len() >= 4, "the four oscillators take pm");
+    assert!(modules.len() >= 4, "the four oscillators take phase_mod");
     let zeros = [0.0; FRAMES];
     let quarter = [0.25; FRAMES];
     let mut failed = Vec::new();
     for descriptor in modules {
-        let pm = descriptor.input_index("pm").unwrap_or_default();
+        let pm = descriptor.input_index(PHASE_MOD).unwrap_or_default();
         if pm != 2 {
-            failed.push(format!("{}: pm is input {pm}, not 2", descriptor.id));
+            failed.push(format!("{}: phase_mod is input {pm}, not 2", descriptor.id));
             continue;
         }
         let unplugged = render_with(descriptor, &[]);
@@ -133,7 +137,7 @@ fn every_pm_input_is_input_2_and_moves_the_wave() {
             ));
         }
         if render_with(descriptor, &[(pm, &quarter)]) == unplugged {
-            failed.push(format!("{}: pm 0.25 changes nothing", descriptor.id));
+            failed.push(format!("{}: phase_mod 0.25 changes nothing", descriptor.id));
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));

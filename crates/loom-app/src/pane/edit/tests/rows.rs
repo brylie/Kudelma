@@ -7,7 +7,8 @@ use crate::pane::edit::inspect::{Field, ItemRow, ItemRows, Row};
 use crate::pane::edit::range::RangeError;
 use crate::pane::tests::go_inside;
 use crate::ui_test::announced::Listener;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, param};
+use loom_modules::filter;
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
 
@@ -87,7 +88,7 @@ fn range(ui: &Ui, name: &str) -> Option<(f32, f32)> {
 fn cutoff(ui: &Ui) -> f32 {
     let graph = ui.app().session.controller.graph();
     let filter = graph.node(ModuleId(2)).expect("the filter");
-    filter.params[filter.descriptor.param_index("cutoff").expect("its cutoff")]
+    filter.params[param!(filter::SVF, "cutoff").index()]
 }
 
 /// A widget has the rows that apply to it, each with a field that is named,
@@ -220,9 +221,11 @@ fn a_range_is_typed() {
     let id = field(&ui, Row::Low);
     ui.a11y_set_value(&id, "");
     assert_eq!(status(&ui), "Cutoff: 20 Hz to 4.0 kHz.");
+    assert_eq!(cutoff(&ui), 2_000.0, "a wider range keeps the value");
     let id = field(&ui, Row::High);
     ui.a11y_set_value(&id, " ");
     assert_eq!(status(&ui), "Cutoff: the full range.");
+    assert_eq!(cutoff(&ui), 2_000.0, "the full range keeps it too");
     assert_eq!((range(&ui, "Cutoff"), steps(&ui)), (None, before + 3));
     for _ in 0..3 {
         ui.send(Message::Undo);
@@ -1166,8 +1169,8 @@ fn the_range_list_offers_what_holds_a_narrower_range() {
 fn a_span_that_follows_the_mode_is_read_in_it() {
     let drive = patch(false)
         .replace(
-            r#"PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0},"#,
-            r#"PatchModule(id: 2, kind: "loom.distort.drive@1", params: {"mode": 5.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": 5.0},"#,
         )
         .replace(
             r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,

@@ -9,6 +9,9 @@
 //!
 //! Explainer: `docs/learn/reading-a-module-face.md`.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
@@ -18,7 +21,8 @@ pub(crate) use ring::BandRing;
 use loom_canvas::{
     AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz, axis_position,
 };
-use loom_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind};
+use loom_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, display, param};
+use loom_modules::{display, math};
 
 /// Points sampled across a response curve's axis: smooth at the largest
 /// face's width on screen, and few enough to sample on every change.
@@ -751,8 +755,10 @@ pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
     if !spec.options.choices.is_empty() {
         return crate::param::format(spec, value);
     }
+    if spec.options.percent {
+        return loom_core::percent_text(value);
+    }
     match spec.unit {
-        "%" => format!("{}%", value.round()),
         "Hz" => hz_words(value),
         "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),
@@ -793,9 +799,9 @@ pub(crate) fn spectrum_words(peak: Option<[f32; 2]>, tilt: bool, hold: bool) -> 
     words
 }
 
-/// Whether the choice parameter `name` of `node` is on.
-fn is_on(node: &Node, name: &str) -> bool {
-    node.descriptor.param_index(name).is_some_and(|i| node.params[i] >= 0.5)
+/// Whether the choice parameter `key` of `node` is on.
+fn is_on(node: &Node, key: loom_core::ParamKey) -> bool {
+    key.is_of(node.descriptor) && node.params[key.index()] >= 0.5
 }
 
 /// The words a face adds while more than one voice reaches its module: it
@@ -1094,11 +1100,12 @@ impl crate::App {
         // screen keeps the module's counts (#947 fixes, item 11).
         let controller = &self.session.controller;
         let reader = controller.display_reader();
-        let read = |name: &str| {
-            let index = node.descriptor.display_index(name)?;
+        let read = |key: loom_core::DisplayKey| {
+            let index = key.is_of(node.descriptor).then(|| key.index())?;
             Some(reader.read(controller.display_source(id, index)?))
         };
-        Some((widget, [read("guards").unwrap_or(0.0), read("clips").unwrap_or(0.0)]))
+        let (guards, clips) = (display!(math::DIV, "guards"), display!(math::DIV, "clips"));
+        Some((widget, [read(guards).unwrap_or(0.0), read(clips).unwrap_or(0.0)]))
     }
 
     /// Drops each kept reset that a count has fallen below: the module's
@@ -1186,7 +1193,11 @@ impl crate::App {
     /// A measured face's words, from its spectrum trace now.
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
-        spectrum_words(peak, is_on(node, "tilt"), is_on(node, "hold"))
+        spectrum_words(
+            peak,
+            is_on(node, param!(display::SPECTRUM, "tilt")),
+            is_on(node, param!(display::SPECTRUM, "peak_hold")),
+        )
     }
 
     /// A measured face's description: its words from the spectrum now,

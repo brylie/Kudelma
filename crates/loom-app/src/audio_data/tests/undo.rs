@@ -3,6 +3,8 @@
 use super::clipboard::{paste, taken};
 use super::*;
 use crate::ui_test::Ui;
+use loom_core::{data_index, param};
+use loom_modules::{filter, osc, test_modules};
 
 /// The bytes of [`kick`]'s audio.
 const KICK: usize = 57_600 * 2 * 4;
@@ -122,7 +124,7 @@ fn a_deleted_module_comes_back_silent() {
     let (mut app, module) = app_with_module();
     load(&mut app, module, 0, &kick(&dir));
     delete(&mut app, module);
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for _ in 0..2 {
         load(&mut app, other, 0, &kick(&dir));
@@ -149,7 +151,7 @@ fn dropped_audio_comes_back_from_its_file() {
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
     delete(&mut app, ModuleId(6));
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for _ in 0..2 {
         load(&mut app, other, 0, &kick(&dir));
@@ -178,7 +180,7 @@ fn a_dropped_step_whose_file_is_gone_keeps_the_name() {
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
     delete(&mut app, ModuleId(6));
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for _ in 0..2 {
         load(&mut app, other, 0, &kick(&dir));
@@ -205,7 +207,7 @@ fn a_dropped_step_whose_file_changed_says_so() {
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
     delete(&mut app, ModuleId(6));
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for _ in 0..2 {
         load(&mut app, other, 0, &kick(&dir));
@@ -242,7 +244,7 @@ fn thirty_steps_count_shared_audio_once() {
     delete(&mut app, module);
     limit(&mut app, KICK);
     assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for _ in 0..2 {
         load(&mut app, other, 0, &kick(&dir));
@@ -311,14 +313,13 @@ fn undo_in_a_stack_needs_room_for_the_copies() {
 fn undo_of_a_value_in_a_stack_needs_room_for_the_copies() {
     let dir = TempDir::new("undo-queue-value");
     let output = "PatchModule(id: 2, kind: \"loom.struct.output@1\"";
-    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.multimode@1\", position: Some((0.0, 9.0))), {output}");
+    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.multimode@2\", position: Some((0.0, 9.0))), {output}");
     let host = sampler_host(false, 4).replacen(output, &filter, 1);
     let mut app = app_with_library(&host, &dir.0);
     let inside = app.session.hierarchy.path_of(ModuleId(2));
     let module = app.session.hierarchy.id_at(&inside, 3).unwrap();
     assert_eq!(app.session.hierarchy.copies_of(module).len(), 3);
-    let node = app.session.controller.graph().node(module).unwrap();
-    let index = node.descriptor.param_index("cutoff").unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     let cutoff = |app: &App| app.session.controller.graph().node(module).unwrap().params[index];
     let before = cutoff(&app);
     app.edit(|app| {
@@ -373,11 +374,11 @@ fn a_held_part_counts_once_its_slot_is_gone() {
         });
         app.finish_all_fades();
     };
-    swap(&mut app, "loom.osc.sine@1");
+    swap(&mut app, &osc::SINE.kind());
     limit(&mut app, 0);
     assert!(!app.alerts.status().contains("Undo memory"), "the patch holds it");
     delete(&mut app, slot);
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for _ in 0..2 {
         load(&mut app, other, 0, &kick(&dir));
@@ -388,7 +389,7 @@ fn a_held_part_counts_once_its_slot_is_gone() {
     }
     let said = app.alerts.status();
     assert!(said.contains("will not bring back its audio"), "{said}");
-    swap(&mut app, "test.data@1");
+    swap(&mut app, &test_modules::DATA.kind());
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     assert_eq!(buffer(&app, part, 0), None);
 }
@@ -400,7 +401,7 @@ fn a_held_part_counts_once_its_slot_is_gone() {
 fn a_step_never_fills_the_patch_past_its_limit() {
     let dir = TempDir::new("undo-full");
     let (mut app, module) = app_with_module();
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, module, 0, &kick(&dir));
     app.session.edits.history.clear();
@@ -451,7 +452,7 @@ fn undo_brings_a_module_back_when_a_file_took_the_room() {
     let path = saved_song(&dir, "Song.ron");
     let mut app = app();
     app.replace(Source::File(&path));
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     let _ = app.send(AppMessage::Tick);
     app.session.edits.history.clear();
@@ -482,7 +483,7 @@ fn undo_brings_a_module_back_when_a_file_took_the_room() {
 fn deleted_beside_another(path: &Path) -> (App, ModuleId) {
     let mut app = app();
     app.replace(Source::File(path));
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     let _ = app.send(AppMessage::Tick);
     app.session.edits.history.clear();
@@ -602,7 +603,7 @@ fn a_file_that_nothing_names_stays_after_an_open() {
 fn a_step_brings_back_the_audio_that_fits() {
     let dir = TempDir::new("undo-some");
     let (mut app, first) = app_with_module();
-    let others = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+    let others = [0; 2].map(|_| app.session.controller.add_module(&test_modules::DATA).unwrap());
     app.commit();
     let short = dir.join("short.wav");
     write_wav(&short, 2, 48_000, 9_600, 0.25);
@@ -668,7 +669,7 @@ fn each_slot_keeps_its_own_slice_points() {
         app.replace(Source::File(&path));
         let _ = app.send(AppMessage::Tick);
         let first = ModuleId(6);
-        let [second, third] = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+        let [second, third] = [0; 2].map(|_| app.session.controller.add_module(&test_modules::DATA).unwrap());
         app.commit();
         let held = buffer(&app, first, 0).unwrap();
         let cuts = [(first, vec![10, 20]), (second, vec![]), (third, vec![30])];
@@ -684,7 +685,7 @@ fn each_slot_keeps_its_own_slice_points() {
         delete_all(&mut app, &cuts.each_ref().map(|(module, _)| *module));
         if dropped {
             // A newer step with audio, so memory drops the older.
-            let other = app.session.controller.add_module("test.data").unwrap();
+            let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
             app.commit();
             load(&mut app, other, 0, &kick(&dir));
             delete(&mut app, other);
@@ -725,7 +726,7 @@ fn each_slot_keeps_its_own_slice_points() {
 fn a_held_part_keeps_the_audio_that_another_goes_without() {
     let dir = TempDir::new("undo-held-shared");
     let (mut app, module) = app_with_module();
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, module, 0, &kick(&dir));
     load(&mut app, other, 0, &kick(&dir));
@@ -744,7 +745,7 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
         });
         app.finish_all_fades();
     };
-    swap(&mut app, first, "loom.osc.sine@1");
+    swap(&mut app, first, &osc::SINE.kind());
     app.session.selection = [first.0].into();
     let text = taken(&mut app, App::copy);
     let second = paste(&mut app, &text);
@@ -774,7 +775,7 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
     app.undo();
     hold_at_most(&mut app, stereo_seconds(10.0));
     for (slot, has) in [(first, true), (second, false)] {
-        swap(&mut app, slot, "test.data@1");
+        swap(&mut app, slot, &test_modules::DATA.kind());
         let part = app.session.hierarchy.part_of_slot(slot).unwrap();
         assert_eq!(buffer(&app, part, 0).is_some(), has, "slot {}", slot.0);
     }
@@ -785,7 +786,7 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
 fn shared_audio_comes_back_whole_or_not_at_all() {
     let dir = TempDir::new("undo-shared");
     let (mut app, first) = app_with_module();
-    let second = app.session.controller.add_module("test.data").unwrap();
+    let second = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, first, 0, &kick(&dir));
     let audio = buffer(&app, first, 0).unwrap();
@@ -813,7 +814,7 @@ fn shared_audio_comes_back_whole_or_not_at_all() {
 fn the_limit_that_is_named_is_the_one_in_the_way() {
     let dir = TempDir::new("undo-why");
     let (mut app, first) = app_with_module();
-    let second = app.session.controller.add_module("test.data").unwrap();
+    let second = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     // Longer, but of less memory, as it is mono.
     let long = dir.join("long.wav");
@@ -869,7 +870,7 @@ fn hold_in_slot(app: &mut App, module: ModuleId) -> ModuleId {
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
         slot: slot.0,
-        to: crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
+        to: crate::slots::SwapTarget::Module(osc::SINE.kind()),
     });
     app.finish_all_fades();
     slot
@@ -881,7 +882,7 @@ fn hold_in_slot(app: &mut App, module: ModuleId) -> ModuleId {
 fn a_slot_that_keeps_its_audio_counts() {
     let dir = TempDir::new("undo-keeps");
     let (mut app, first) = app_with_module();
-    let others = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+    let others = [0; 2].map(|_| app.session.controller.add_module(&test_modules::DATA).unwrap());
     app.commit();
     let long = dir.join("long.wav");
     write_wav(&long, 2, 48_000, 240_000, 0.25);
@@ -923,7 +924,7 @@ fn a_step_that_names_too_much_audio_is_refused() {
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, other, 0, &kick(&dir));
     app.session.edits.history.clear();
@@ -955,7 +956,7 @@ fn a_step_that_names_too_much_audio_is_refused() {
 fn what_a_short_step_leaves_is_known_before() {
     let dir = TempDir::new("undo-short-said");
     let (mut app, module) = app_with_module();
-    let others = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+    let others = [0; 2].map(|_| app.session.controller.add_module(&test_modules::DATA).unwrap());
     app.commit();
     let short = dir.join("short.wav");
     write_wav(&short, 2, 48_000, 9_600, 0.25);
@@ -985,7 +986,7 @@ fn what_a_short_step_leaves_is_known_before() {
 fn a_file_is_refused_when_an_undo_took_its_room() {
     let dir = TempDir::new("undo-while-loading");
     let (mut app, module) = app_with_module();
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, module, 0, &kick(&dir));
     delete(&mut app, module);
@@ -1047,14 +1048,14 @@ fn what_a_step_leaves_is_known_before() {
         role: "loom.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
-    for kind in ["loom.osc.sine@1", "test.data@1", "loom.osc.sine@1"] {
+    for kind in [&osc::SINE.kind(), &test_modules::DATA.kind(), &osc::SINE.kind()] {
         let _ = app.send(AppMessage::SwapSlot {
             slot: slot.0,
             to: crate::slots::SwapTarget::Module(kind.to_string()),
         });
         app.finish_all_fades();
     }
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     for index in [0, 1, 0] {
         load(&mut app, other, index, &kick(&dir));
@@ -1117,9 +1118,9 @@ fn a_dropped_wavetable_keeps_its_frame_length() {
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
-    let table = app.session.controller.add_module("test.data").unwrap();
+    let table = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
-    let slot = loom_modules::test_modules::DATA.data_index("wavetable").unwrap();
+    let slot = data_index!(test_modules::DATA, "wavetable");
     let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(1_024));
     app.session
         .controller
@@ -1128,7 +1129,7 @@ fn a_dropped_wavetable_keeps_its_frame_length() {
     assert!(app.save_now());
     delete(&mut app, table);
     // A newer step with audio, so memory drops the older.
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, other, 0, &kick(&dir));
     delete(&mut app, other);

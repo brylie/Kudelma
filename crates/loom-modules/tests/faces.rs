@@ -5,28 +5,59 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, EngineParts, FaceDraw, ModuleDescriptor, ModuleId};
+use loom_core::{
+    DisplayKey, EngineConfig, EngineParts, FaceDraw, InputKey, ModuleDescriptor, ModuleId, ParamKey, input, output,
+    param,
+};
 use loom_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
+use loom_modules::{clock, display, eq, filter, fx, gate, io, level, math, osc, phase, time, transport, ui};
+
+/// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
+/// cutoff and audio inputs, and its `cutoff` display value.
+#[derive(Clone, Copy)]
+struct Filter {
+    cutoff: ParamKey,
+    cutoff_in: InputKey,
+    input: InputKey,
+    display: DisplayKey,
+}
+
+/// The [`Filter`] keys of filter `$d`.
+macro_rules! filter {
+    ($d:path) => {
+        Filter {
+            cutoff: loom_core::param!($d, "cutoff"),
+            cutoff_in: loom_core::input!($d, "cutoff"),
+            input: loom_core::input!($d, "in"),
+            display: loom_core::display!($d, "cutoff"),
+        }
+    };
+}
 
 /// An engine with `filter` fed a sine, its cutoff knob at `cutoff`, and a
 /// moving modulator on its cutoff input: a saw, scaled to a twentieth,
 /// so the cutoff ramps up and down an octave around the knob. Returns the
 /// engine and the filter.
-fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
+fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
+    let descriptor = filter.cutoff.descriptor();
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
-    let module = c.add_module(filter).unwrap();
-    let ramp = c.add_module("loom.osc.saw").unwrap();
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(scale, "factor", 0.05).unwrap();
-    c.set_param_named(module, "cutoff", cutoff).unwrap();
-    c.connect_named(ramp, "out", scale, "in").unwrap();
-    c.connect_named(scale, "out", module, "cutoff").unwrap();
-    c.connect_named(sine, "out", module, "in").unwrap();
-    let output = c.graph().node(module).unwrap().descriptor.outputs[0].name;
-    c.connect_named(module, output, out, "in").unwrap();
+    let module = c.add_module(descriptor).unwrap();
+    let ramp = c.add_module(&osc::SAW).unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(scale, param!(level::SCALE, "factor"), 0.05).unwrap();
+    c.set(module, filter.cutoff, cutoff).unwrap();
+    c.connect_ports(ramp, output!(osc::SAW, "out"), scale, input!(level::SCALE, "in"))
+        .unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), module, filter.cutoff_in)
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), module, filter.input)
+        .unwrap();
+    let output = descriptor.output_keys().next().expect("a filter has an output");
+    c.connect_ports(module, output, out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     (parts, module)
 }
@@ -37,11 +68,12 @@ fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
 fn a_filter_publishes_the_cutoff_it_uses() {
-    for id in ["loom.filter.multimode", "loom.filter.ladder", "loom.filter.one-pole"] {
+    for filter in [filter!(SVF), filter!(LADDER), filter!(ONEPOLE)] {
+        let id = filter.cutoff.descriptor().id;
         let mut seen = Vec::new();
         for block in [1, 77, 512] {
-            let (mut parts, module) = filter_with_a_ramp(id, 700.0);
-            let index = display_index(&parts, module, "cutoff");
+            let (mut parts, module) = filter_with_a_ramp(filter, 700.0);
+            let index = display_index(&parts, module, filter.display);
             render(&mut parts, 4_001, block, &[]);
             let value = parts.controller.display(module, index).expect("a display value");
             assert!((349.0..=1_401.0).contains(&value), "{id} at block {block}: {value}");
@@ -55,16 +87,40 @@ fn a_filter_publishes_the_cutoff_it_uses() {
 /// Each face's magnitude, for each response its module draws, matches a
 /// quiet sine measured through the module, within 0.2 dB where the response
 /// is above -40 dB: the face draws what the module does.
+/// One case of [`each_face_draws_what_its_module_does`]: the module, its
+/// audio input, and the settings to measure at.
+type FaceCase = (&'static ModuleDescriptor, InputKey, &'static [(ParamKey, f32)]);
+
 #[test]
 fn each_face_draws_what_its_module_does() {
-    let cases: [(&ModuleDescriptor, &[(&str, f32)]); 4] = [
-        (&SVF, &[("cutoff", 800.0), ("resonance", 0.6)]),
-        (&ONEPOLE, &[("cutoff", 300.0)]),
-        (&LADDER, &[("cutoff", 900.0), ("resonance", 0.5), ("slope", 1.0)]),
-        (&CROSSOVER, &[("low_split", 250.0), ("high_split", 3_000.0)]),
+    use loom_core::{input, param};
+    let cases: [FaceCase; 4] = [
+        (
+            &SVF,
+            input!(SVF, "in"),
+            &[(param!(SVF, "cutoff"), 800.0), (param!(SVF, "resonance"), 0.6)],
+        ),
+        (&ONEPOLE, input!(ONEPOLE, "in"), &[(param!(ONEPOLE, "cutoff"), 300.0)]),
+        (
+            &LADDER,
+            input!(LADDER, "in"),
+            &[
+                (param!(LADDER, "cutoff"), 900.0),
+                (param!(LADDER, "resonance"), 0.5),
+                (param!(LADDER, "slope"), 1.0),
+            ],
+        ),
+        (
+            &CROSSOVER,
+            input!(CROSSOVER, "in"),
+            &[
+                (param!(CROSSOVER, "low_split"), 250.0),
+                (param!(CROSSOVER, "high_split"), 3_000.0),
+            ],
+        ),
     ];
     let mut compared = 0;
-    for (descriptor, settings) in cases {
+    for (descriptor, input, settings) in cases {
         let (_, face) = descriptor.face().expect("a face");
         let FaceDraw::ResponseCurve {
             responses, magnitude, ..
@@ -73,13 +129,12 @@ fn each_face_draws_what_its_module_does() {
             panic!("{} computes its curve", descriptor.id);
         };
         let params: Vec<f32> = descriptor
-            .params
-            .iter()
-            .map(|p| {
+            .param_keys()
+            .map(|key| {
                 settings
                     .iter()
-                    .find(|(n, _)| *n == p.name)
-                    .map_or(p.default, |(_, v)| *v)
+                    .find(|(changed, _)| *changed == key)
+                    .map_or(key.spec().default, |(_, v)| *v)
             })
             .collect();
         for (index, output) in responses.iter().enumerate() {
@@ -91,14 +146,19 @@ fn each_face_draws_what_its_module_does() {
                 }
                 let step = std::f32::consts::TAU * hz / SAMPLE_RATE;
                 let mut harness = loom_test::Harness::new(descriptor).seconds(0.5).input(
-                    "in",
+                    input,
                     loom_test::Signal::from_fn(move |f| 0.01 * (f as f32 * step).sin()),
                 );
-                for (spec, value) in descriptor.params.iter().zip(&params) {
-                    harness = harness.param(spec.name, *value);
+                for (key, value) in descriptor.param_keys().zip(&params) {
+                    harness = harness.param(key, *value);
                 }
                 let render = harness.render();
-                let out = render.output(output);
+                // The face names its responses by output name, as data.
+                let key = descriptor
+                    .output_keys()
+                    .find(|key| key.name() == *output)
+                    .expect("a face names its own outputs");
+                let out = render.output(key);
                 let tail = &out[out.len() - 12_000..];
                 let power: f32 = tail.iter().map(|x| x * x).sum::<f32>() / tail.len() as f32;
                 // A sine of amplitude 0.01 has a power of 0.00005.
@@ -147,7 +207,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// number line on Add, Subtract, Divide, Scale, Clamp, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
-/// Clock to Phase, Transport, and Euclidean Rhythm; and the taps face on the
+/// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
 /// Delay Line, the All-Pass, and the Delay (The taps face). Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
@@ -155,38 +215,40 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 fn the_built_faces_match_their_archetype() {
     use loom_core::FaceKind::{NumberLine, PhaseRing, ResponseCurve, Taps};
     let built = [
-        ("loom.filter.multimode", ResponseCurve),
-        ("loom.filter.one-pole", ResponseCurve),
-        ("loom.filter.ladder", ResponseCurve),
-        ("loom.filter.eq", ResponseCurve),
-        ("loom.filter.crossover", ResponseCurve),
-        ("loom.display.spectrum", ResponseCurve),
-        ("loom.math.add", NumberLine),
-        ("loom.math.subtract", NumberLine),
-        ("loom.math.divide", NumberLine),
-        ("loom.level.factor-offset", NumberLine),
-        ("loom.level.remap", NumberLine),
-        ("loom.level.clamp", NumberLine),
-        ("loom.math.constant", NumberLine),
-        ("loom.level.constant", NumberLine),
-        ("loom.pitch.constant", NumberLine),
-        ("loom.math.convert", NumberLine),
-        ("loom.control.macro", NumberLine),
-        ("loom.phase.wrap", NumberLine),
-        ("loom.phase.generator", PhaseRing),
-        ("loom.phase.reset", PhaseRing),
-        ("loom.phase.reverse", PhaseRing),
-        ("loom.phase.mirror", PhaseRing),
-        ("loom.phase.ratio", PhaseRing),
-        ("loom.phase.shift", PhaseRing),
-        ("loom.phase.trigger", PhaseRing),
-        ("loom.phase.from-clock", PhaseRing),
-        ("loom.clock.clock", PhaseRing),
-        ("loom.clock.transport", PhaseRing),
-        ("loom.gate.euclidean", PhaseRing),
-        ("loom.fx.delay-line", Taps),
-        ("loom.filter.all-pass", Taps),
-        ("loom.fx.delay", Taps),
+        (filter::SVF.id, ResponseCurve),
+        (filter::ONEPOLE.id, ResponseCurve),
+        (filter::LADDER.id, ResponseCurve),
+        (eq::EQ.id, ResponseCurve),
+        (filter::CROSSOVER.id, ResponseCurve),
+        (display::SPECTRUM.id, ResponseCurve),
+        (math::ADD.id, NumberLine),
+        (math::SUB.id, NumberLine),
+        (math::DIV.id, NumberLine),
+        (level::SCALE.id, NumberLine),
+        (level::REMAP.id, NumberLine),
+        (level::CLAMP.id, NumberLine),
+        (math::CONSTANT.id, NumberLine),
+        (level::CONSTANT.id, NumberLine),
+        (math::PITCH_CONSTANT.id, NumberLine),
+        (math::CONVERT.id, NumberLine),
+        (ui::MACRO.id, NumberLine),
+        (phase::WRAP.id, NumberLine),
+        (phase::PHASE.id, PhaseRing),
+        (phase::RESET.id, PhaseRing),
+        (phase::REVERSE.id, PhaseRing),
+        (phase::MIRROR.id, PhaseRing),
+        (phase::SCALE.id, PhaseRing),
+        (phase::SHIFT.id, PhaseRing),
+        (phase::PHASE_TRIGGER.id, PhaseRing),
+        (phase::FROM_CLOCK.id, PhaseRing),
+        (phase::SPLIT.id, PhaseRing),
+        (phase::SPAN.id, PhaseRing),
+        (clock::CLOCK.id, PhaseRing),
+        (transport::TRANSPORT.id, PhaseRing),
+        (gate::EUCLID.id, PhaseRing),
+        (time::DELAY.id, Taps),
+        (time::ALLPASS.id, Taps),
+        (fx::delay::DELAY.id, Taps),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();
@@ -198,7 +260,7 @@ fn the_built_faces_match_their_archetype() {
     let mut expected = built.to_vec();
     expected.sort_unstable_by_key(|(id, _)| *id);
     assert_eq!(found, expected);
-    let spectrum = registry.get("loom.display.spectrum").expect("Spectrum");
+    let spectrum = &display::SPECTRUM;
     assert!(
         !spectrum
             .panel
@@ -214,6 +276,8 @@ fn the_built_faces_match_their_archetype() {
 /// knob twin shows exactly when the parameter is used, so the face has
 /// handles only for the parameters its mode uses (module-faces.md, Modes).
 #[test]
+// edge: reads names from each descriptor's own panel and face data (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn a_handles_axis_hides_with_its_twin_under_every_mode() {
     for d in loom_modules::registry().iter() {
         let Some((_, face)) = d.face() else { continue };
@@ -248,24 +312,27 @@ fn a_handles_axis_hides_with_its_twin_under_every_mode() {
 /// twin on its panel (the registry checks the twin).
 #[test]
 fn the_number_lines_have_exactly_their_handles() {
-    let registry = loom_modules::registry();
-    for (id, handles) in [
-        ("loom.math.add", &[][..]),
-        ("loom.math.subtract", &[]),
-        ("loom.math.divide", &[]),
-        ("loom.level.factor-offset", &["offset"]),
-        ("loom.level.remap", &[]),
-        ("loom.level.clamp", &["low", "high"]),
-        ("loom.math.constant", &["value"]),
-        ("loom.level.constant", &["level"]),
-        ("loom.pitch.constant", &["semitones"]),
-        ("loom.math.convert", &[]),
-        ("loom.control.macro", &["value"]),
-        ("loom.phase.wrap", &[]),
+    for (d, handles) in [
+        (&math::ADD, &[][..]),
+        (&math::SUB, &[]),
+        (&math::DIV, &[]),
+        (&level::SCALE, &[param!(level::SCALE, "offset")]),
+        (&level::REMAP, &[]),
+        (
+            &level::CLAMP,
+            &[param!(level::CLAMP, "low"), param!(level::CLAMP, "high")],
+        ),
+        (&math::CONSTANT, &[param!(math::CONSTANT, "value")]),
+        (&level::CONSTANT, &[param!(level::CONSTANT, "level")]),
+        (&math::PITCH_CONSTANT, &[param!(math::PITCH_CONSTANT, "semitones")]),
+        (&math::CONVERT, &[]),
+        (&ui::MACRO, &[param!(ui::MACRO, "value")]),
+        (&phase::WRAP, &[]),
     ] {
-        let d = registry.get(id).expect(id);
+        let id = d.id;
         let (_, face) = d.face().expect("a face");
         let found: Vec<&str> = face.handles.iter().map(|h| h.along).collect();
+        let handles: Vec<&str> = handles.iter().map(|key| key.name()).collect();
         assert_eq!(found, handles, "{id}");
         assert!(face.handles.iter().all(|h| h.across.is_none()), "{id}: one axis");
     }
@@ -277,8 +344,7 @@ fn the_number_lines_have_exactly_their_handles() {
 #[test]
 fn converts_map_is_the_modules_output() {
     use loom_core::{FaceDraw, LineForm, testing::run};
-    let registry = loom_modules::registry();
-    let d = registry.get("loom.math.convert").unwrap();
+    let d = &math::CONVERT;
     let FaceDraw::NumberLine {
         form: LineForm::Convert { map, .. },
     } = d.face().unwrap().1.draws
@@ -309,19 +375,19 @@ fn converts_map_is_the_modules_output() {
 /// Builds a Euclidean Rhythm with `steps`, `hits`, and `rotation`, in
 /// Phase (0) or Clock (1) mode.
 fn euclid(source: f32, steps: f32, hits: f32, rotation: f32) -> Box<dyn loom_core::Module> {
-    let d = loom_modules::registry().get("loom.gate.euclidean").unwrap();
+    let d = &gate::EUCLID;
     let config = loom_core::ModuleConfig {
         sample_rate: SAMPLE_RATE,
         max_block: 512,
     };
     let mut module = d.role.factory().unwrap()(&config);
-    for (name, value) in [
-        ("source", source),
-        ("steps", steps),
-        ("hits", hits),
-        ("rotation", rotation),
+    for (key, value) in [
+        (param!(gate::EUCLID, "source"), source),
+        (param!(gate::EUCLID, "steps"), steps),
+        (param!(gate::EUCLID, "hits"), hits),
+        (param!(gate::EUCLID, "rotation"), rotation),
     ] {
-        module.set_param(d.param_index(name).unwrap(), value);
+        module.set_param(key.index(), value);
     }
     module
 }
@@ -332,7 +398,7 @@ fn euclid(source: f32, steps: f32, hits: f32, rotation: f32) -> Box<dyn loom_cor
 #[test]
 fn the_euclid_faces_pattern_is_the_modules_gates() {
     use loom_core::{FaceDraw, RingForm, testing::run};
-    let d = loom_modules::registry().get("loom.gate.euclidean").unwrap();
+    let d = &gate::EUCLID;
     let FaceDraw::PhaseRing {
         form: RingForm::Euclid { pattern, .. },
     } = d.face().unwrap().1.draws
@@ -406,23 +472,23 @@ fn euclid_publishes_the_step_it_is_on() {
 /// Phase Shift's Offset, on one axis, and none on the others.
 #[test]
 fn the_phase_rings_have_exactly_their_handles() {
-    let registry = loom_modules::registry();
-    for (id, handles) in [
-        ("loom.phase.generator", &[][..]),
-        ("loom.phase.reset", &[]),
-        ("loom.phase.reverse", &[]),
-        ("loom.phase.mirror", &[]),
-        ("loom.phase.ratio", &[]),
-        ("loom.phase.shift", &["offset"]),
-        ("loom.phase.trigger", &[]),
-        ("loom.phase.from-clock", &[]),
-        ("loom.clock.clock", &[]),
-        ("loom.clock.transport", &[]),
-        ("loom.gate.euclidean", &[]),
+    for (d, handles) in [
+        (&phase::PHASE, &[][..]),
+        (&phase::RESET, &[]),
+        (&phase::REVERSE, &[]),
+        (&phase::MIRROR, &[]),
+        (&phase::SCALE, &[]),
+        (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
+        (&phase::PHASE_TRIGGER, &[]),
+        (&phase::FROM_CLOCK, &[]),
+        (&clock::CLOCK, &[]),
+        (&transport::TRANSPORT, &[]),
+        (&gate::EUCLID, &[]),
     ] {
-        let d = registry.get(id).expect(id);
+        let id = d.id;
         let (_, face) = d.face().expect("a face");
         let found: Vec<&str> = face.handles.iter().map(|h| h.along).collect();
+        let handles: Vec<&str> = handles.iter().map(|key| key.name()).collect();
         assert_eq!(found, handles, "{id}");
         assert!(face.handles.iter().all(|h| h.across.is_none()), "{id}: one axis");
     }

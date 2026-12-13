@@ -6,7 +6,10 @@
 use loom_core::audio_input::input_ring;
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::testing::output_high;
-use loom_core::{Controller, EngineConfig, ModuleId, ProbeKind, create_engine};
+use loom_core::{
+    Controller, EngineConfig, InputKey, ModuleId, OutputKey, ParamKey, ProbeKind, create_engine, input, output, param,
+};
+use loom_modules::{gate, io, logic, phase, transport};
 
 /// The block sizes every test here runs at.
 const BLOCKS: [usize; 3] = [1, 77, 512];
@@ -27,7 +30,7 @@ fn rises(gate: &[f32]) -> Vec<usize> {
 fn play(
     block: usize,
     input: &[f32],
-    build: impl Fn(&mut Controller, ModuleId) -> Vec<(ModuleId, &'static str)>,
+    build: impl Fn(&mut Controller, ModuleId) -> Vec<(ModuleId, OutputKey)>,
 ) -> Vec<Vec<f32>> {
     play_with(block, input, build, &[], |_, _| {})
 }
@@ -37,7 +40,7 @@ fn play(
 fn play_with(
     block: usize,
     input: &[f32],
-    build: impl Fn(&mut Controller, ModuleId) -> Vec<(ModuleId, &'static str)>,
+    build: impl Fn(&mut Controller, ModuleId) -> Vec<(ModuleId, OutputKey)>,
     at: &[usize],
     mut change: impl FnMut(usize, &mut Controller),
 ) -> Vec<Vec<f32>> {
@@ -54,12 +57,12 @@ fn play_with(
     }
     let c = &mut parts.controller;
     c.set_audio_input(Some(reader)).unwrap();
-    let source = c.add_module("loom.io.audio-in").unwrap();
+    let source = c.add_module(&io::AUDIO_IN).unwrap();
     let outputs = build(c, source);
     let probes: Vec<_> = outputs
         .iter()
-        .map(|&(module, name)| {
-            let port = c.output_ref(module, name).unwrap();
+        .map(|&(module, key)| {
+            let port = c.output(module, key).unwrap();
             c.add_probe(port, ProbeKind::Scope).unwrap()
         })
         .collect();
@@ -95,14 +98,35 @@ fn a_clock_is_multiplied_by_four() {
     let input = triggers(9_500, &ticks);
     for block in BLOCKS {
         let out = play(block, &input, |c, source| {
-            let phase = c.add_module("loom.phase.from-clock").unwrap();
-            let scale = c.add_module("loom.phase.ratio").unwrap();
-            let fire = c.add_module("loom.phase.trigger").unwrap();
-            c.set_param_named(scale, "multiply", 4.0).unwrap();
-            c.connect_named(source, "out", phase, "clock").unwrap();
-            c.connect_named(phase, "phase", scale, "phase").unwrap();
-            c.connect_named(scale, "phase", fire, "phase").unwrap();
-            vec![(fire, "trigger"), (phase, "running")]
+            let phase = c.add_module(&phase::FROM_CLOCK).unwrap();
+            let scale = c.add_module(&phase::SCALE).unwrap();
+            let fire = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+            c.set(scale, param!(phase::SCALE, "multiply"), 4.0).unwrap();
+            c.connect_ports(
+                source,
+                output!(io::AUDIO_IN, "out"),
+                phase,
+                input!(phase::FROM_CLOCK, "clock"),
+            )
+            .unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::FROM_CLOCK, "phase"),
+                scale,
+                input!(phase::SCALE, "phase"),
+            )
+            .unwrap();
+            c.connect_ports(
+                scale,
+                output!(phase::SCALE, "phase"),
+                fire,
+                input!(phase::PHASE_TRIGGER, "phase"),
+            )
+            .unwrap();
+            vec![
+                (fire, output!(phase::PHASE_TRIGGER, "trigger")),
+                (phase, output!(phase::FROM_CLOCK, "running")),
+            ]
         });
         // The first frame fires because the phase is exactly 0 there, and the
         // second trigger finds it still at 0. From then on, every 250 samples.
@@ -113,10 +137,10 @@ fn a_clock_is_multiplied_by_four() {
 }
 
 /// Adds a module with these parameters.
-fn add(c: &mut Controller, id: &str, params: &[(&str, f32)]) -> ModuleId {
+fn add(c: &mut Controller, id: &'static loom_core::ModuleDescriptor, params: &[(ParamKey, f32)]) -> ModuleId {
     let module = c.add_module(id).unwrap();
-    for &(name, value) in params {
-        c.set_param_named(module, name, value).unwrap();
+    for &(key, value) in params {
+        c.set(module, key, value).unwrap();
     }
     module
 }
@@ -139,30 +163,64 @@ fn spans(gate: &[f32]) -> Vec<(usize, usize)> {
 fn steps_follow_each_other_in_a_loop() {
     const FRAMES: usize = 2_500;
     const LENGTHS: [usize; 3] = [100, 250, 400];
+    const GATES: [OutputKey; 3] = [
+        output!(logic::STEP_SELECT, "gate1"),
+        output!(logic::STEP_SELECT, "gate2"),
+        output!(logic::STEP_SELECT, "gate3"),
+    ];
+    const ANY: [InputKey; 3] = [
+        input!(logic::LOGIC, "in1"),
+        input!(logic::LOGIC, "in2"),
+        input!(logic::LOGIC, "in3"),
+    ];
     for block in BLOCKS {
         let out = play(block, &vec![0.0; FRAMES], |c, _| {
-            let counter = add(c, "loom.clock.counter", &[("steps", 3.0)]);
-            let select = add(c, "loom.gate.step-select", &[("steps", 3.0)]);
-            let any = add(c, "loom.logic.logic", &[("op", 1.0)]);
-            let delay = add(c, "loom.route.one-sample-delay", &[]);
-            c.connect_named(counter, "phase", select, "phase").unwrap();
-            c.connect_named(any, "out", delay, "in").unwrap();
-            c.connect_named(delay, "out", counter, "trigger").unwrap();
+            let counter = add(c, &logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 3.0)]);
+            let select = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 3.0)]);
+            let any = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+            let delay = add(c, &io::UNIT_DELAY, &[]);
+            c.connect_ports(
+                counter,
+                output!(logic::COUNTER, "phase"),
+                select,
+                input!(logic::STEP_SELECT, "phase"),
+            )
+            .unwrap();
+            c.connect_ports(any, output!(logic::LOGIC, "out"), delay, input!(io::UNIT_DELAY, "in"))
+                .unwrap();
+            c.connect_ports(
+                delay,
+                output!(io::UNIT_DELAY, "out"),
+                counter,
+                input!(logic::COUNTER, "clock"),
+            )
+            .unwrap();
             // The first clock is the start, so step 1 plays first, and its
             // end moves to step 2 (after a reset, the first clock plays the
             // first step).
-            let transport = add(c, "loom.clock.transport", &[]);
-            let start = add(c, "loom.gate.shaper", &[]);
-            c.connect_named(transport, "playing", start, "gate").unwrap();
-            c.connect_named(start, "start", any, "in4").unwrap();
+            let transport = add(c, &transport::TRANSPORT, &[]);
+            let start = add(c, &gate::SHAPER, &[]);
+            c.connect_ports(
+                transport,
+                output!(transport::TRANSPORT, "playing"),
+                start,
+                input!(gate::SHAPER, "gate"),
+            )
+            .unwrap();
+            c.connect_ports(start, output!(gate::SHAPER, "start"), any, input!(logic::LOGIC, "in4"))
+                .unwrap();
             for (step, length) in LENGTHS.into_iter().enumerate() {
-                let shaper = add(c, "loom.gate.shaper", &[("length", length as f32 / 48_000.0)]);
-                c.connect_named(select, ["gate1", "gate2", "gate3"][step], shaper, "gate")
+                let shaper = add(
+                    c,
+                    &gate::SHAPER,
+                    &[(param!(gate::SHAPER, "length"), length as f32 / 48_000.0)],
+                );
+                c.connect_ports(select, GATES[step], shaper, input!(gate::SHAPER, "gate"))
                     .unwrap();
-                c.connect_named(shaper, "end", any, ["in1", "in2", "in3"][step])
+                c.connect_ports(shaper, output!(gate::SHAPER, "end"), any, ANY[step])
                     .unwrap();
             }
-            vec![(select, "gate1"), (select, "gate2"), (select, "gate3")]
+            GATES.iter().map(|&gate| (select, gate)).collect()
         });
         let mut expected = [const { Vec::new() }; 3];
         let mut start = 0;
@@ -186,42 +244,115 @@ fn steps_follow_each_other_in_a_loop() {
 /// `transport`'s `reset`, sends the part back to its first loop on the
 /// reset's frame.
 fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
-    let select = add(c, "loom.gate.step-select", &[("steps", 2.0)]);
-    let ends = add(c, "loom.logic.logic", &[("op", 1.0)]);
-    for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {
-        let end = add(c, "loom.logic.logic", &[]);
-        c.connect_named(bar, "out", end, "in1").unwrap();
-        c.connect_named(select, gate, end, "in2").unwrap();
-        c.connect_named(end, "out", ends, input).unwrap();
+    let select = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 2.0)]);
+    let ends = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+    for (gate, input) in [
+        (output!(logic::STEP_SELECT, "gate1"), input!(logic::LOGIC, "in1")),
+        (output!(logic::STEP_SELECT, "gate2"), input!(logic::LOGIC, "in2")),
+    ] {
+        let end = add(c, &logic::LOGIC, &[]);
+        c.connect_ports(bar, output!(io::AUDIO_IN, "out"), end, input!(logic::LOGIC, "in1"))
+            .unwrap();
+        c.connect_ports(select, gate, end, input!(logic::LOGIC, "in2")).unwrap();
+        c.connect_ports(end, output!(logic::LOGIC, "out"), ends, input).unwrap();
     }
-    let delay = add(c, "loom.route.one-sample-delay", &[]);
-    // N 2 and Offset 1: each Divide fires after two triggers, on the second.
-    let each = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
-    let counter = add(c, "loom.clock.counter", &[("steps", 2.0)]);
-    let rounds = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
-    let step = add(c, "loom.logic.logic", &[("op", 1.0)]);
-    c.connect_named(ends, "out", delay, "in").unwrap();
-    c.connect_named(delay, "out", each, "trigger").unwrap();
-    c.connect_named(each, "trigger", step, "in1").unwrap();
-    c.connect_named(step, "out", counter, "trigger").unwrap();
-    c.connect_named(counter, "phase", select, "phase").unwrap();
-    c.connect_named(counter, "wrap", rounds, "trigger").unwrap();
+    let delay = add(c, &io::UNIT_DELAY, &[]);
+    // Division 2 and Offset 1: each Divide fires after two triggers, on the second.
+    let each = add(
+        c,
+        &logic::DIVIDE,
+        &[
+            (param!(logic::DIVIDE, "division"), 2.0),
+            (param!(logic::DIVIDE, "offset"), 1.0),
+        ],
+    );
+    let counter = add(c, &logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 2.0)]);
+    let rounds = add(
+        c,
+        &logic::DIVIDE,
+        &[
+            (param!(logic::DIVIDE, "division"), 2.0),
+            (param!(logic::DIVIDE, "offset"), 1.0),
+        ],
+    );
+    let step = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+    c.connect_ports(ends, output!(logic::LOGIC, "out"), delay, input!(io::UNIT_DELAY, "in"))
+        .unwrap();
+    c.connect_ports(
+        delay,
+        output!(io::UNIT_DELAY, "out"),
+        each,
+        input!(logic::DIVIDE, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(
+        each,
+        output!(logic::DIVIDE, "trigger"),
+        step,
+        input!(logic::LOGIC, "in1"),
+    )
+    .unwrap();
+    c.connect_ports(
+        step,
+        output!(logic::LOGIC, "out"),
+        counter,
+        input!(logic::COUNTER, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(
+        counter,
+        output!(logic::COUNTER, "phase"),
+        select,
+        input!(logic::STEP_SELECT, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        counter,
+        output!(logic::COUNTER, "wrap"),
+        rounds,
+        input!(logic::DIVIDE, "clock"),
+    )
+    .unwrap();
     // The part starts from its first loop each time (arrangement.md, rule 6).
     // The restart is also the Counter's first clock: the reset comes first on
     // that frame, so the clock plays loop 1. The restart is a gate, so a Gate
     // Shaper's Start makes the clock a trigger, and the Divide's triggers
     // still reach the Counter while the part plays.
-    let restart = add(c, "loom.route.one-sample-delay", &[]);
-    let start = add(c, "loom.gate.shaper", &[]);
-    c.connect_named(restart, "out", start, "gate").unwrap();
-    c.connect_named(start, "start", step, "in2").unwrap();
+    let restart = add(c, &io::UNIT_DELAY, &[]);
+    let start = add(c, &gate::SHAPER, &[]);
+    c.connect_ports(
+        restart,
+        output!(io::UNIT_DELAY, "out"),
+        start,
+        input!(gate::SHAPER, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(start, output!(gate::SHAPER, "start"), step, input!(logic::LOGIC, "in2"))
+        .unwrap();
     // The Transport's Reset also resets the part, on its own frame, so the
     // part's select never shows its old loop while the restart is on its way.
-    let resets = add(c, "loom.logic.logic", &[("op", 1.0)]);
-    c.connect_named(start, "start", resets, "in1").unwrap();
-    c.connect_named(transport, "reset", resets, "in2").unwrap();
-    for module in [each, counter, rounds] {
-        c.connect_named(resets, "out", module, "reset").unwrap();
+    let resets = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+    c.connect_ports(
+        start,
+        output!(gate::SHAPER, "start"),
+        resets,
+        input!(logic::LOGIC, "in1"),
+    )
+    .unwrap();
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "reset"),
+        resets,
+        input!(logic::LOGIC, "in2"),
+    )
+    .unwrap();
+    for (module, reset) in [
+        (each, input!(logic::DIVIDE, "reset")),
+        (counter, input!(logic::COUNTER, "reset")),
+        (rounds, input!(logic::DIVIDE, "reset")),
+    ] {
+        c.connect_ports(resets, output!(logic::LOGIC, "out"), module, reset)
+            .unwrap();
     }
     Part {
         select,
@@ -240,44 +371,116 @@ struct Part {
 /// The song of [`two_parts_take_turns`]: two [`part`]s, which a Counter and
 /// a Step Select take turns between, clocked by each part's rounds. Gives
 /// the gates of A1, A2, B1, and B2.
-fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, &'static str)> {
-    let song = add(c, "loom.clock.counter", &[("steps", 2.0)]);
-    let parts = add(c, "loom.gate.step-select", &[("steps", 2.0)]);
-    let done = add(c, "loom.logic.logic", &[("op", 1.0)]);
-    c.connect_named(done, "out", song, "trigger").unwrap();
+fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
+    let song = add(c, &logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 2.0)]);
+    let parts = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 2.0)]);
+    let done = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+    c.connect_ports(
+        done,
+        output!(logic::LOGIC, "out"),
+        song,
+        input!(logic::COUNTER, "clock"),
+    )
+    .unwrap();
     // The song's first clock is its start: the Transport's Playing,
     // made a trigger by a Gate Shaper's Start, plays part A.
-    let transport = add(c, "loom.clock.transport", &[]);
-    let start = add(c, "loom.gate.shaper", &[]);
-    c.connect_named(transport, "playing", start, "gate").unwrap();
-    c.connect_named(start, "start", done, "in3").unwrap();
+    let transport = add(c, &transport::TRANSPORT, &[]);
+    let start = add(c, &gate::SHAPER, &[]);
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "playing"),
+        start,
+        input!(gate::SHAPER, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(start, output!(gate::SHAPER, "start"), done, input!(logic::LOGIC, "in3"))
+        .unwrap();
     // The Transport's Reset sends the song to the top (arrangement.md, the
     // worked example). It resets the song Counter, and while the transport
     // runs it is also the Counter's first clock; while stopped, Run's start
     // is. Its inverse drops every part's gate for one frame, so the part
     // that stays enabled restarts too.
-    c.connect_named(transport, "reset", song, "reset").unwrap();
-    let running_reset = add(c, "loom.logic.logic", &[]);
-    c.connect_named(transport, "reset", running_reset, "in1").unwrap();
-    c.connect_named(transport, "playing", running_reset, "in2").unwrap();
-    c.connect_named(running_reset, "out", done, "in4").unwrap();
-    let dip = add(c, "loom.logic.logic", &[("op", 1.0), ("invert", 1.0)]);
-    c.connect_named(transport, "reset", dip, "in1").unwrap();
-    c.connect_named(dip, "out", parts, "enable").unwrap();
-    c.connect_named(song, "phase", parts, "phase").unwrap();
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "reset"),
+        song,
+        input!(logic::COUNTER, "reset"),
+    )
+    .unwrap();
+    let running_reset = add(c, &logic::LOGIC, &[]);
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "reset"),
+        running_reset,
+        input!(logic::LOGIC, "in1"),
+    )
+    .unwrap();
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "playing"),
+        running_reset,
+        input!(logic::LOGIC, "in2"),
+    )
+    .unwrap();
+    c.connect_ports(
+        running_reset,
+        output!(logic::LOGIC, "out"),
+        done,
+        input!(logic::LOGIC, "in4"),
+    )
+    .unwrap();
+    let dip = add(
+        c,
+        &logic::LOGIC,
+        &[
+            (param!(logic::LOGIC, "mode"), 1.0),
+            (param!(logic::LOGIC, "invert"), 1.0),
+        ],
+    );
+    c.connect_ports(
+        transport,
+        output!(transport::TRANSPORT, "reset"),
+        dip,
+        input!(logic::LOGIC, "in1"),
+    )
+    .unwrap();
+    c.connect_ports(
+        dip,
+        output!(logic::LOGIC, "out"),
+        parts,
+        input!(logic::STEP_SELECT, "enable"),
+    )
+    .unwrap();
+    c.connect_ports(
+        song,
+        output!(logic::COUNTER, "phase"),
+        parts,
+        input!(logic::STEP_SELECT, "phase"),
+    )
+    .unwrap();
     let mut outputs = Vec::new();
-    for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {
+    let (gate1, gate2) = (
+        output!(logic::STEP_SELECT, "gate1"),
+        output!(logic::STEP_SELECT, "gate2"),
+    );
+    for (gate, input) in [
+        (gate1, input!(logic::LOGIC, "in1")),
+        (gate2, input!(logic::LOGIC, "in2")),
+    ] {
         let part = part(c, source, transport);
-        c.connect_named(parts, gate, part.select, "enable").unwrap();
-        c.connect_named(parts, gate, part.restart, "in").unwrap();
-        c.connect_named(part.rounds, "trigger", done, input).unwrap();
-        outputs.extend([(part.select, "gate1"), (part.select, "gate2")]);
+        c.connect_ports(parts, gate, part.select, input!(logic::STEP_SELECT, "enable"))
+            .unwrap();
+        c.connect_ports(parts, gate, part.restart, input!(io::UNIT_DELAY, "in"))
+            .unwrap();
+        c.connect_ports(part.rounds, output!(logic::DIVIDE, "trigger"), done, input)
+            .unwrap();
+        outputs.extend([(part.select, gate1), (part.select, gate2)]);
     }
     outputs
 }
 
 /// A change to a Transport parameter: the frame, the parameter, the value.
-type Change = (usize, &'static str, f32);
+type Change = (usize, ParamKey, f32);
 
 /// The Transport's Reset sends the song to the top (arrangement.md, the
 /// worked example): A1 starts one frame after the reset, from its first
@@ -295,20 +498,28 @@ fn a_reset_sends_the_song_to_the_top() {
     let input = triggers(FRAMES, &bars);
     let cases: [(&str, usize, Vec<Change>); 3] = [
         // Bar 10 is B2's first bar, so B comes back after this reset too.
-        ("running on B", 10 * BAR + 200, vec![(10 * BAR + 300, "reset", 0.0)]),
-        ("running on A2", 3 * BAR + 200, vec![(3 * BAR + 300, "reset", 0.0)]),
+        (
+            "running on B",
+            10 * BAR + 200,
+            vec![(10 * BAR + 300, param!(transport::TRANSPORT, "reset"), 0.0)],
+        ),
+        (
+            "running on A2",
+            3 * BAR + 200,
+            vec![(3 * BAR + 300, param!(transport::TRANSPORT, "reset"), 0.0)],
+        ),
         (
             "stopped on B",
             10 * BAR + 200,
             vec![
-                (10 * BAR + 100, "run", 0.0),
-                (10 * BAR + 300, "reset", 0.0),
-                (10 * BAR + 400, "run", 1.0),
+                (10 * BAR + 100, param!(transport::TRANSPORT, "run"), 0.0),
+                (10 * BAR + 300, param!(transport::TRANSPORT, "reset"), 0.0),
+                (10 * BAR + 400, param!(transport::TRANSPORT, "run"), 1.0),
             ],
         ),
     ];
     for (name, reset, mut changes) in cases {
-        changes.push((reset, "reset", 1.0));
+        changes.push((reset, param!(transport::TRANSPORT, "reset"), 1.0));
         changes.sort_by_key(|change| change.0);
         // From the reset: A1 to the end of the next bar but one, then two
         // bars for each loop in turn.
@@ -327,7 +538,7 @@ fn a_reset_sends_the_song_to_the_top() {
             let out = play_with(block, &input, song, &at, |frame, c| {
                 let transport = c.transport_module().unwrap();
                 for &(_, param, value) in changes.iter().filter(|change| change.0 == frame) {
-                    c.set_param_named(transport, param, value).unwrap();
+                    c.set(transport, param, value).unwrap();
                 }
             });
             for (loop_, expected) in expected.iter().enumerate() {
@@ -396,7 +607,7 @@ fn a_stop_and_a_start_move_the_song_to_its_next_part() {
         let out = play_with(block, &input, song, &[stop, run], |frame, c| {
             let transport = c.transport_module().unwrap();
             let running = if frame == stop { 0.0 } else { 1.0 };
-            c.set_param_named(transport, "run", running).unwrap();
+            c.set(transport, param!(transport::TRANSPORT, "run"), running).unwrap();
         });
         assert!(output_high(out[1][stop - 1]), "A2 plays before the stop, block {block}");
         let b1 = rises(&out[2]);

@@ -2,15 +2,19 @@
 //! their cells from the node's pattern (panel-widgets.md, Step grid).
 
 use super::*;
-use loom_core::{Chord, ChordRoot, ChordShape, EngineConfig, ModuleId, NoteName, Step};
+use loom_core::{
+    Chord, ChordRoot, ChordShape, EngineConfig, ModuleId, NoteName, Step, data_index, display, input, output, param,
+    param_index,
+};
 use loom_modules::test_modules::SEQUENCE;
+use loom_modules::{osc, phase, test_modules};
 use std::sync::Arc;
 
 /// A controller with one `test.sequence`, and its module ID.
 fn sequence() -> (Controller, ModuleId) {
     let parts = loom_core::create_engine(crate::registry(true), EngineConfig::with_sample_rate(48_000.0));
     let mut controller = parts.controller;
-    let module = controller.add_module("test.sequence").unwrap();
+    let module = controller.add_module(&test_modules::SEQUENCE).unwrap();
     controller.commit().unwrap();
     (controller, module)
 }
@@ -91,7 +95,7 @@ fn the_cells_are_the_pattern() {
         .and_then(|p| p.with_step(2, 5, Step { on: false, ..set }))
         .and_then(|p| p.with_chord(3, 1, Some(c_major().into())))
         .unwrap();
-    let slot = SEQUENCE.data_index("pattern").unwrap();
+    let slot = data_index!(SEQUENCE, "pattern");
     controller
         .set_data_all(vec![(module, slot, SlotData::Pattern(Arc::new(pattern)))])
         .unwrap();
@@ -119,7 +123,7 @@ fn the_cells_are_the_pattern() {
 #[test]
 fn a_lane_is_as_long_as_its_length() {
     let (mut controller, module) = sequence();
-    let length = SEQUENCE.param_index("length").unwrap();
+    let length = param_index!(SEQUENCE, "length");
     let drawn = |controller: &Controller| shown(controller, module, "scale").lanes[0].len();
     assert_eq!(drawn(&controller), 12, "the default");
     for (value, expected) in [(5.0, 5), (1.0, 1), (16.0, 16)] {
@@ -144,7 +148,7 @@ fn the_views_follow_the_graph() {
     widgets.refresh(&controller, &Hierarchy::default(), None);
     assert_eq!(widgets.views().generation(), generation, "nothing changed");
     assert_eq!(widgets.builds(), builds, "no cells worked out");
-    let length = SEQUENCE.param_index("length").unwrap();
+    let length = param_index!(SEQUENCE, "length");
     controller.set_param(module, length, 4.0).unwrap();
     widgets.refresh(&controller, &Hierarchy::default(), None);
     assert_eq!(views(&widgets, scale).unwrap().lanes[0].len(), 4);
@@ -163,7 +167,7 @@ fn the_views_follow_the_graph() {
 #[test]
 fn two_modules_at_their_defaults_are_two_sources() {
     let (mut controller, first) = sequence();
-    let second = controller.add_module("test.sequence").unwrap();
+    let second = controller.add_module(&test_modules::SEQUENCE).unwrap();
     controller.commit().unwrap();
     let (_, widget, spec) = grid("scale");
     let source = |module: ModuleId| {
@@ -185,7 +189,7 @@ fn new_data_works_its_grid_out_again() {
     let (mut controller, module) = sequence();
     let mut widgets = DataWidgets::new(&controller, &Hierarchy::default());
     let builds = widgets.builds();
-    let slot = SEQUENCE.data_index("pattern").unwrap();
+    let slot = data_index!(SEQUENCE, "pattern");
     let pattern = Pattern::empty()
         .with_step(
             1,
@@ -219,7 +223,7 @@ fn a_tick_or_another_knob_works_out_no_cells() {
         .find(|(_, node)| !node.descriptor.params.is_empty())
         .map(|(id, node)| (id, node.descriptor.id))
         .expect("a module with a parameter");
-    let sequence = app.session.controller.add_module("test.sequence").unwrap();
+    let sequence = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     app.commit();
     assert!(app.session.data_widgets.views().grid(sequence.0, 1).is_some());
     let builds = app.session.data_widgets.builds();
@@ -237,14 +241,22 @@ fn a_modulated_length_draws_its_base_value() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let app = ui.app_mut();
     let c = &mut app.session.controller;
-    let sequence = c.add_module("test.sequence").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    c.add_assignment_named(sine, "out", sequence, "length", 1.0).unwrap();
+    let sequence = c.add_module(&test_modules::SEQUENCE).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    c.assign(
+        sine,
+        output!(osc::SINE, "out"),
+        sequence,
+        param!(test_modules::SEQUENCE, "length"),
+        1.0,
+    )
+    .unwrap();
     app.commit();
     app.process(4_800);
-    let length = SEQUENCE.param_index("length").unwrap();
+    let length = param_index!(SEQUENCE, "length");
     let base = app.session.controller.graph().node(sequence).unwrap().params[length];
     let live = app
         .session
@@ -292,7 +304,7 @@ fn a_short_lane_s_mark_names_its_knob() {
         Some("Length: 12 steps. The most is 16. Set it with the Length knob.")
     );
     assert_eq!(values.grid_mark(module.0, pattern, 0), None, "no length parameter");
-    let length = SEQUENCE.param_index("length").unwrap();
+    let length = param_index!(SEQUENCE, "length");
     controller.set_param(module, length, 16.0).unwrap();
     fill_marks(&mut values, &controller, &hierarchy);
     assert_eq!(values.grid_mark(module.0, scale, 0), None, "the full length");
@@ -303,9 +315,15 @@ fn a_short_lane_s_mark_names_its_knob() {
 /// and the only light it has is its lane's playing step, read as a step.
 #[test]
 fn a_grid_is_no_display_of_its_slots_name() {
-    assert!(SEQUENCE.display_index("pattern").is_some(), "the shared name");
+    assert!(Some(display!(SEQUENCE, "pattern").index()).is_some(), "the shared name");
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    let id = ui.app_mut().session.controller.add_module("test.sequence").unwrap().0;
+    let id = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module(&test_modules::SEQUENCE)
+        .unwrap()
+        .0;
     ui.app_mut().session.positions.insert(id, (600.0, 0.0));
     ui.app_mut().commit();
     let (pattern, _, _) = grid("pattern");
@@ -367,7 +385,7 @@ fn every_shipped_lane_name_fits_its_column() {
 fn the_fit_check_finds_a_cut_lane_name() {
     assert_eq!(
         cut_lane_names(&crate::registry(true)),
-        [("test.sequence", "Gate and value".to_owned())]
+        [(test_modules::SEQUENCE.id, "Gate and value".to_owned())]
     );
 }
 
@@ -394,7 +412,12 @@ fn no_two_lanes_of_a_grid_read_alike() {
 #[test]
 fn a_grid_in_a_slot_is_kept_by_the_slots_tile() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    let module = ui.app_mut().session.controller.add_module("test.sequence").unwrap();
+    let module = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module(&test_modules::SEQUENCE)
+        .unwrap();
     ui.app_mut().commit();
     let _ = ui.app_mut().send(crate::Message::MakeSlot {
         module: module.0,

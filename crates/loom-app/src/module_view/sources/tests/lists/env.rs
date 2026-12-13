@@ -1,0 +1,15 @@
+//! The env set's entries in the lists of `sources/tests.rs`.
+
+use loom_core::{OutputKey, output};
+use loom_modules::env;
+/// The env set's part of [`super::QUIET`].
+pub(super) const QUIET: &[(OutputKey, &str)] = &[(
+    output!(env::FUNCTION_GENERATOR, "end"),
+    "the clock triggers again before the 0.2 s fall ends",
+)];
+
+/// The env set's part of [`super::STEADY`].
+pub(super) const STEADY: &[(OutputKey, &str)] = &[(
+    output!(env::ENVELOPE_FOLLOWER, "gate"),
+    "the driven noise stays above the -30 dB threshold",
+)];

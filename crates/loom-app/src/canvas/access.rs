@@ -236,7 +236,11 @@ fn panel_nodes(
             _ => access,
         };
         let built = add(nodes, widget_id, access, bounds);
-        if control {
+        // A curve holds no live value, but it has nothing to do with the
+        // keys yet, so it is no Tab stop (panel-widgets.md, Curve, Screen
+        // reader; APG: only interactive widgets join the Tab sequence).
+        let curve = detail.is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Curve(_)));
+        if control && !curve {
             built.focusable();
         }
         designed.hold(index, built);
@@ -625,6 +629,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::Grid(view) => {
             return grid_access(&detail.name, view, detail.grid.as_ref());
         }
+        // A curve is a picture named by its slot, its summary and points
+        // read in its axis words as its description (panel-widgets.md,
+        // Curve, Screen reader).
+        WidgetViewKind::Curve(_) => {
+            return Access::new(Role::Image, detail.name.clone()).description(widget.text.clone());
+        }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
         }
@@ -839,6 +849,16 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
             format!("Chords set on {set}, rests on {rests} of {drawn} steps")
         }
     }
+}
+
+/// A step grid's value as text, for the UI snapshot: each lane's name and
+/// summary, as its node's description starts ("Gate: Steps on: 1, 5 of
+/// 16. Pitch: Values set on 7 of 16 steps.").
+pub(crate) fn grid_text(view: &GridView, cells: &GridCells) -> String {
+    let lanes: Vec<String> = (view.lanes.iter().enumerate())
+        .map(|(lane, lane_view)| format!("{}: {}", lane_view.label, lane_summary(lane_view.form, cells, lane)))
+        .collect();
+    sentences(&lanes)
 }
 
 /// Which of lane `lane`'s steps are in view, when not all are: "Showing

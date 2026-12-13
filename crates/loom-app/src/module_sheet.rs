@@ -5,6 +5,9 @@
 //! This file says what the sheet holds: the cells, the patch and the pose of
 //! each, and where each one goes. It needs no GPU. [`draw`] draws them.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::module_view::{self, MODULE, sources};
 use crate::preferences::ReducedMotion;
 use crate::{App, Loaded, Source, clock::Clock, motion, param, settings};
@@ -12,8 +15,9 @@ use loom_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
     READABLE_ZOOM, Still, TARGET,
 };
-use loom_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
+use loom_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
 use loom_modules::lfo::LFO;
+use loom_modules::transport;
 use loom_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
 use loom_style::measure::Vision;
 use loom_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
@@ -293,6 +297,20 @@ impl Sheet {
                 hover: Some(widget),
                 ..Pose::default()
             }));
+        }
+        // The first curve, with its words in its hover text, as its node
+        // says them (panel-widgets.md, Curve, Screen reader).
+        let curve = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Curve { .. }));
+        if let Some(widget) = curve {
+            let slot = self.module.panel.widgets[widget].bind();
+            let label = (self.module.data.iter())
+                .find(|spec| spec.name == slot)
+                .map_or(slot, |spec| spec.label);
+            self.cells
+                .push(Cell::new(format!("{label} hover text"), plain).posed(Pose {
+                    hover: Some(widget),
+                    ..Pose::default()
+                }));
         }
         // Where every control is a mode or a button, the first one, as it comes.
         let widest = self.widest_control(|_| true).map(|(widget, wide)| {
@@ -740,7 +758,7 @@ impl Sheet {
 
     /// The module's own cases ([`cases`]), each in a patch of its own.
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
-        for case in cases::of(self.module.id) {
+        for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
             let patch = if case.assigned.is_some() {
                 self.add_played(patch, frames)?
@@ -946,9 +964,9 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
         let transport = patch
             .modules
             .iter_mut()
-            .find(|m| m.kind == loom_modules::transport::TRANSPORT.kind())
+            .find(|m| m.kind == transport::TRANSPORT.kind())
             .ok_or_else(|| unknown("no Transport to set the tempo on"))?;
-        transport.params.insert("tempo".to_owned(), tempo);
+        transport.params.insert(crate::TRANSPORT_TEMPO.name().to_owned(), tempo);
     }
     if let Some(target) = case.assigned {
         module
@@ -1017,7 +1035,7 @@ fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
     patch
         .modulation
         .extend(targets.into_iter().map(|target| PatchModulation {
-            source: (source, "out".to_owned()),
+            source: (source, output!(LFO, "out").name().to_owned()),
             target: (MODULE, target.to_owned()),
             depth: DEPTH,
             polarity: None,

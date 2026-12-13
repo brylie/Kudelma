@@ -21,14 +21,16 @@
 //! - **Pictures for people:** with `LOOM_GALLERY_CAPTURE=1`, each view is
 //!   drawn with the real fonts and saved as a PNG in the normal vision and
 //!   the three colour-vision simulations, under the workspace's
-//!   `target/gallery`. The Gallery job in CI attaches them; they are never
-//!   compared.
+//!   `target/gallery` (`mise run gallery-pictures`). They are never compared,
+//!   and CI does not draw them.
 
 use crate::canvas::View as PatchView;
 use crate::preferences::{Preferences, ReducedMotion};
 use crate::ui_test::Ui;
 use crate::{App, Args};
 use loom_canvas::FrameRecord;
+use loom_core::data_index;
+use loom_modules::{note, test_modules};
 use loom_style::DARK;
 use loom_style::measure::Vision;
 use loom_test::TempDir;
@@ -664,7 +666,7 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
 /// grid, Playing step). Step 4 is an off gate, step 1 an on gate, filled.
 fn playing_step(g: &mut Gallery, step: f32, zoom: f32) -> Recording {
     let id = sequence_grid(g, zoom);
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = widgets
         .iter()
         .position(|w| w.data_slot() == Some("pattern"))
@@ -684,9 +686,7 @@ fn playing_step(g: &mut Gallery, step: f32, zoom: f32) -> Recording {
 fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32) -> Recording {
     use loom_core::{ModuleId, Pattern, SlotData, Step};
     let id = sequence_grid(g, zoom);
-    let slot = loom_modules::test_modules::SEQUENCE
-        .data_index("pattern")
-        .expect("the slot");
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     let app = g.ui.app_mut();
     let Some(SlotData::Pattern(pattern)) = app
         .session
@@ -715,7 +715,7 @@ fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32)
             SlotData::Pattern(std::sync::Arc::new(marked)),
         )])
         .expect("the pattern");
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let picker = widgets
         .iter()
         .position(|w| w.shows_grid() == Some("pattern"))
@@ -770,7 +770,7 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
     let id = app
         .session
         .controller
-        .add_module("test.sequence")
+        .add_module(&test_modules::SEQUENCE)
         .expect("the test modules");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
@@ -803,9 +803,7 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
         .try_fold(Pattern::empty(), |p, (lane, at, s)| p.with_step(lane, at, s))
         .and_then(|p| p.with_chord(3, 1, Some(chord.into())))
         .expect("a pattern that fits the slot");
-    let slot = loom_modules::test_modules::SEQUENCE
-        .data_index("pattern")
-        .expect("the slot");
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     app.session
         .controller
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
@@ -821,14 +819,14 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
 fn chord_grid(g: &mut Gallery, entries: &[(usize, loom_core::ChordEntry)], zoom: f32) -> Recording {
     use loom_core::{Pattern, SlotData};
     let app = g.ui.app_mut();
-    let id = app.session.controller.add_module("loom.note.chord").expect("Chord");
+    let id = app.session.controller.add_module(&note::CHORD).expect("Chord");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
     app.commit();
     let pattern = (entries.iter())
         .try_fold(Pattern::empty(), |p, &(step, entry)| p.with_chord(0, step, Some(entry)))
         .expect("a pattern that fits the slot");
-    let slot = loom_modules::note::CHORD.data_index("chords").expect("the slot");
+    let slot = data_index!(note::CHORD, "chords");
     app.session
         .controller
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
@@ -1692,7 +1690,7 @@ fn no_reference_is_left_over() {
 fn check_failed(failed: &[String]) {
     assert!(
         failed.is_empty(),
-        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. Pictures for this run: the `gallery` artifact on the CI run's summary page, or `mise run gallery-pictures` locally.",
+        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. To look at the views, draw them with `mise run gallery-pictures`.",
         failed.join("\n")
     );
 }
@@ -2084,8 +2082,8 @@ fn a_gallery_view_reads_no_machine_settings() {
 }
 
 /// With `LOOM_GALLERY_CAPTURE=1`, saves each view drawn with the real
-/// fonts as a PNG in each vision under `target/gallery`, for people; CI's
-/// Gallery job attaches them. Never compared. Without the variable it does
+/// fonts as a PNG in each vision under `target/gallery`, for people
+/// (`mise run gallery-pictures`). Never compared. Without the variable it does
 /// nothing.
 #[test]
 fn capture() {
@@ -2098,7 +2096,7 @@ fn capture() {
         let mut g = open(view.patch, view.test_modules, view.reduced);
         let _ = (view.build)(&mut g);
         let Some(((width, height), rgba)) = g.ui.capture_window() else {
-            panic!("no GPU adapter: the Gallery job needs lavapipe (mesa-vulkan-drivers)");
+            panic!("no GPU adapter: on Linux, install lavapipe (mesa-vulkan-drivers)");
         };
         for vision in VISIONS {
             let pixels = vision.simulate_rgba(&rgba);

@@ -1,5 +1,7 @@
 use super::*;
 use crate::{Exposed, ItemRef, Patch, PatchModule, SubPatch};
+use loom_core::ModuleDescriptor;
+use loom_modules::{env, filter};
 
 /// What a test puts on a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,11 +16,11 @@ pub(super) enum What {
 
 impl What {
     /// The module and the item it is of.
-    fn item(self) -> (&'static str, ItemRef) {
+    fn item(self) -> (&'static ModuleDescriptor, ItemRef) {
         match self {
-            Self::Knob => ("loom.filter.multimode@1", ItemRef::param("cutoff")),
-            Self::Light => ("loom.mod.envelope@1", ItemRef::display("level")),
-            Self::Meter => ("loom.filter.multimode@1", ItemRef::output("lowpass")),
+            Self::Knob => (&filter::SVF, ItemRef::param("cutoff")),
+            Self::Light => (&env::ENVELOPE, ItemRef::display("level")),
+            Self::Meter => (&filter::SVF, ItemRef::output("low_pass")),
         }
     }
 }
@@ -29,7 +31,7 @@ pub(super) fn facts(items: &[(String, What)]) -> Vec<PanelItem> {
     for (index, (name, what)) in items.iter().enumerate() {
         let id = index as u32 + 1;
         let (kind, item) = what.item();
-        definition.modules.push(PatchModule::new(id, kind));
+        definition.modules.push(PatchModule::new(id, kind.kind()));
         definition.exposed.push(Exposed {
             name: name.clone(),
             module: id,
@@ -557,7 +559,8 @@ fn random_changes(mut seed: u64, count: usize) -> (usize, usize) {
             2 => Change::Step(way, 1),
             3 => Change::Step(way, 10),
             // Resize and grow take one part, or they are refused before they
-            // run.
+            // run. Three in four get one part; the rest keep the random
+            // selection, so their refusals are checked too.
             4 => Change::Resize(by),
             5 => Change::Grow(way),
             6 => Change::Align(edges[dice(&mut seed, 6) as usize]),
@@ -580,7 +583,7 @@ fn random_changes(mut seed: u64, count: usize) -> (usize, usize) {
             _ if by.1 > 0 => Change::AddFrame,
             _ => Change::AddLabel,
         };
-        let selection = if matches!(change, Change::Resize(_) | Change::Grow(_)) {
+        let selection = if matches!(change, Change::Resize(_) | Change::Grow(_)) && dice(&mut seed, 4) != 0 {
             vec![one]
         } else {
             selection

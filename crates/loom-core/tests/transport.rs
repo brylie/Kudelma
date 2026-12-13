@@ -6,7 +6,8 @@ use crate::common;
 use common::out::*;
 use common::*;
 use loom_core::{
-    InputRef, LoomError, ModuleConfig, ModuleRole, TimeSignature, TransportInfo, TransportSettings, testing,
+    InputRef, LoomError, ModuleConfig, ModuleRole, TimeSignature, TransportInfo, TransportSettings, input, output,
+    testing,
 };
 
 /// Beats per sample at 120 BPM and 48 kHz.
@@ -40,8 +41,8 @@ fn a_new_engine_runs_at_120_in_four_four() {
 #[test]
 fn unconnected_inputs_follow_their_defaults_and_cables_override_them() {
     let mut parts = engine(128);
-    let follower = parts.controller.add_module("test.follower").unwrap();
-    let source = parts.controller.add_module("test.follower").unwrap();
+    let follower = parts.controller.add_module(&FOLLOWER).unwrap();
+    let source = parts.controller.add_module(&FOLLOWER).unwrap();
     let mut capture = Capture::new(
         &mut parts,
         &[
@@ -69,7 +70,7 @@ fn unconnected_inputs_follow_their_defaults_and_cables_override_them() {
     // A cable replaces the default for this module.
     parts
         .controller
-        .connect_named(source, "value", follower, "bar")
+        .connect_ports(source, output!(FOLLOWER, "value"), follower, input!(FOLLOWER, "bar"))
         .unwrap();
     parts.controller.commit().unwrap();
     render(&mut parts, &mut capture, 1024, 128, |_, _| {});
@@ -99,12 +100,17 @@ fn unconnected_inputs_follow_their_defaults_and_cables_override_them() {
 /// signature, at the given block size. Returns every captured output.
 fn eventful_run(block: usize) -> Vec<Vec<f32>> {
     let mut parts = engine(block);
-    let plain = parts.controller.add_module("test.follower").unwrap();
+    let plain = parts.controller.add_module(&FOLLOWER).unwrap();
     // A self-loop makes the engine call this one a frame at a time.
-    let looped = parts.controller.add_module("test.follower").unwrap();
+    let looped = parts.controller.add_module(&FOLLOWER).unwrap();
     parts
         .controller
-        .connect_named(looped, "feedback", looped, "feedback")
+        .connect_ports(
+            looped,
+            output!(FOLLOWER, "feedback"),
+            looped,
+            input!(FOLLOWER, "feedback"),
+        )
         .unwrap();
     let mut capture = Capture::new(
         &mut parts,
@@ -117,6 +123,8 @@ fn eventful_run(block: usize) -> Vec<Vec<f32>> {
             (looped, BAR),
             (looped, JUMPED),
             (looped, CTX_BAR),
+            (plain, RESET),
+            (looped, RESET),
         ],
     );
     let report = parts.controller.commit().unwrap();
@@ -132,7 +140,7 @@ fn eventful_run(block: usize) -> Vec<Vec<f32>> {
             _ => {}
         }
     });
-    (0..8).map(|i| capture.get(i).to_vec()).collect()
+    (0..10).map(|i| capture.get(i).to_vec()).collect()
 }
 
 #[test]
@@ -142,7 +150,19 @@ fn transport_signals_do_not_depend_on_block_size() {
         assert!(eventful_run(block) == reference, "block size {block} differs from 1024");
     }
 
-    let [bar, beat, play, jumped, ctx_bar, loop_bar, loop_jumped, loop_ctx_bar] = &reference[..] else {
+    let [
+        bar,
+        beat,
+        play,
+        jumped,
+        ctx_bar,
+        loop_bar,
+        loop_jumped,
+        loop_ctx_bar,
+        reset,
+        loop_reset,
+    ] = &reference[..]
+    else {
         unreachable!()
     };
     assert_eq!(bar.len(), 16 * 1024);
@@ -182,6 +202,13 @@ fn transport_signals_do_not_depend_on_block_size() {
         let at: Vec<usize> = (0..jumps.len()).filter(|&i| jumps[i] != 0.0).collect();
         assert_eq!(at, vec![8192, 10_240]);
     }
+    // The transport reset default (ADR-0043) fires once, on the first frame
+    // of the reset, and the time signature's jump is no reset.
+    for resets in [reset, loop_reset] {
+        let at: Vec<usize> = (0..resets.len()).filter(|&i| resets[i] != 0.0).collect();
+        assert_eq!(at, vec![8192]);
+        assert_eq!(resets[8192], 1.0);
+    }
 }
 
 #[test]
@@ -190,7 +217,7 @@ fn transport_stays_in_step_for_an_hour() {
     // last sample matches the exact value within one sample.
     let hour = 3_600 * 48_000;
     let mut parts = engine(1024);
-    let bar = parts.controller.add_module("test.bar").unwrap();
+    let bar = parts.controller.add_module(&BAR_COPY).unwrap();
     parts.controller.commit().unwrap();
     let mut nothing = Capture::new(&mut parts, &[]);
     render(&mut parts, &mut nothing, hour - 1024, 1024, |_, _| {});
@@ -231,7 +258,7 @@ fn tempo_is_clamped_and_bad_time_signatures_are_refused() {
     assert_eq!(parts.controller.transport(), before);
 
     // The engine still plays in 4/4.
-    let follower = parts.controller.add_module("test.follower").unwrap();
+    let follower = parts.controller.add_module(&FOLLOWER).unwrap();
     let mut capture = Capture::new(&mut parts, &[(follower, BAR)]);
     parts.controller.commit().unwrap();
     render(&mut parts, &mut capture, 256, 128, |_, _| {});
@@ -250,12 +277,12 @@ fn modules_can_be_tested_with_a_transport() {
         max_block: 4,
     });
     let zeros = [0.0f32; 4];
-    let inputs: [&[f32]; 5] = [&zeros; 5];
-    let mut outputs = [[0.0f32; 4]; 8];
+    let inputs: [&[f32]; 6] = [&zeros; 6];
+    let mut outputs = [[0.0f32; 4]; 9];
 
     // The default test transport is stopped at position 0.
     let mut outs: Vec<&mut [f32]> = outputs.iter_mut().map(|o| &mut o[..]).collect();
-    testing::run(module.as_mut(), SAMPLE_RATE, &inputs, &[false; 5], &mut outs, &[]);
+    testing::run(module.as_mut(), SAMPLE_RATE, &inputs, &[false; 6], &mut outs, &[]);
     assert_eq!(outputs[CTX_BAR], [0.0; 4]);
     assert_eq!(outputs[JUMPED], [0.0; 4]);
 
@@ -267,7 +294,7 @@ fn modules_can_be_tested_with_a_transport() {
         SAMPLE_RATE,
         transport,
         &inputs,
-        &[false; 5],
+        &[false; 6],
         &mut outs,
         &[],
     );

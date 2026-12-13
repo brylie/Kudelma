@@ -4,9 +4,19 @@
 //! module sheet share them.
 
 use super::MODULE;
-use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
+use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use loom_modules::{
-    clock::CLOCK, display, lfo::LFO, math, midi, note::CHORD, osc, pitch::SCALE, rand::RANDOM, transport::TRANSPORT, ui,
+    clock::{CLOCK, START_RESET},
+    display,
+    lfo::LFO,
+    math, midi,
+    note::CHORD,
+    osc, phys,
+    pitch::SCALE,
+    rand::RANDOM,
+    sample,
+    transport::TRANSPORT,
+    ui,
 };
 use loom_patch::{Patch, PatchCable, PatchModule};
 
@@ -85,7 +95,7 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
 /// by that top as often as needed, through Multiply modules, so a sheet can
 /// show a long number.
 pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
-    let index = math::CONSTANT.param_index("value").expect("the Constant has a value");
+    let index = param_index!(math::CONSTANT, "value");
     let top = math::CONSTANT.params[index].max;
     let next = patch
         .modules
@@ -127,8 +137,9 @@ pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
     }
 }
 
-/// The values a driven module gets because it has no input to drive, or
-/// because what it holds as it comes never changes.
+/// The values a driven module gets because it has no input to drive,
+/// because what it holds as it comes never changes, or, for Bounce, because
+/// its default fall is too long for End to fire within the run.
 fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     if descriptor.id == ui::BUTTON.id {
         &[("on", 1.0)]
@@ -137,6 +148,10 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == SCALE.id {
         // Four scales on different roots, so each step moves every output.
         &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
+    } else if descriptor.id == phys::BOUNCE.id {
+        // A short fall, so the ball rests (about 0.39 s) and End fires
+        // within the run.
+        &[("fall", 0.05)]
     } else {
         &[]
     }
@@ -144,16 +159,23 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 
 /// Whether an input gets a source. A reset would restart its sequence each
 /// time, and a low gate on the Transport's run would stop it for good. The
-/// Transport's reset is driven, so that its position jumps. Chord reads its
+/// Transport's reset is driven, so that its position jumps, and the Start and
+/// Reset Hub's, since passing resets on is its job. Chord reads its
 /// velocity only when a note starts, where a sine source can be below 0 each
 /// time, so it keeps its default of 1. The Buffer Reader ignores its trigger
 /// while its phase has a cable, so a trigger cable would show an input at
-/// work that does nothing (buffer-reader.md, Words).
+/// work that does nothing (buffer-reader.md, Words). Bounce's drop restarts
+/// the fall as a reset does, and a clock on it would drop the ball again
+/// before it lands, so it keeps its normal: the Transport starting drops it once.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
-    if descriptor.id == TRANSPORT.id {
+    if descriptor.id == phys::BOUNCE.id {
+        input.name != "drop"
+    } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
-    } else if descriptor.id == loom_modules::sample::READER.id {
+    } else if descriptor.id == sample::READER.id {
         input.name != "trigger"
+    } else if descriptor.id == START_RESET.id {
+        true
     } else if descriptor.id == CHORD.id {
         !matches!(input.name, "reset" | "velocity")
     } else {
@@ -222,11 +244,9 @@ impl Bench<'_> {
 
     /// Adds a Clock at a rate, high for half of each cycle, as it comes.
     fn clock(&mut self, rate: &str) -> u32 {
-        let choices = CLOCK.params[CLOCK.param_index("rate").expect("a Clock has a rate")]
-            .options
-            .choices;
+        let choices = CLOCK.params[param_index!(CLOCK, "note")].options.choices;
         let index = choices.iter().position(|name| *name == rate).expect("a Clock rate");
-        self.add(&CLOCK, Side::Left, &[("rate", index as f32)])
+        self.add(&CLOCK, Side::Left, &[("note", index as f32)])
     }
 
     /// Adds a module with these values, and gives its number.

@@ -1,6 +1,9 @@
 //! The control range of a parameter that a surface gives a narrower range
 //! (sub-patches.md, Flattening, rule 12).
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::{Flat, FlatModule, Limits};
 use crate::hierarchy::{is_span, smallest_holding};
 use crate::{LoadWarning, PatchModule, ResolvedModule};

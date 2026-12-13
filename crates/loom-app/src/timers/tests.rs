@@ -4,7 +4,9 @@
 use super::*;
 use crate::Args;
 use crate::devices::fake::{self, Fake};
+use loom_core::{output, param};
 use loom_host_desktop::Tape;
+use loom_modules::{fx, lfo, transport};
 use loom_test::TempDir;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -215,11 +217,19 @@ fn a_tempo_the_faces_cap_held_back_keeps_the_live_frame_until_drawn() {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
-    let delay = c.add_module("loom.fx.delay").unwrap();
+    let delay = c.add_module(&fx::delay::DELAY).unwrap();
     let transport = c.transport_module().expect("the Transport");
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "rate", 2.0).unwrap();
-    let ramp = c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 2.0).unwrap();
+    let ramp = c
+        .assign(
+            lfo,
+            output!(lfo::LFO, "out"),
+            transport,
+            param!(transport::TRANSPORT, "tempo"),
+            0.3,
+        )
+        .unwrap();
     app.commit();
     app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
@@ -295,7 +305,7 @@ fn a_swap_fade_with_no_stream_does_not_tick() {
     version: 1,
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
     ],
@@ -344,4 +354,24 @@ fn a_swap_fade_ticks_while_audio_plays() {
     });
     assert!(app.session.hierarchy.is_fading());
     assert!(app.timers.due(Timer::Tick).is_some(), "the fade wants the tick");
+}
+
+/// `Timer::ALL` lists every timer, once: a timer left out would never be
+/// kept. The match below has no wildcard, so a new timer does not build
+/// until it has a place here.
+#[test]
+fn all_lists_every_timer() {
+    let place = |timer: Timer| match timer {
+        Timer::Frame => 0,
+        Timer::LiveFrame => 1,
+        Timer::Tick => 2,
+        Timer::Autosave => 3,
+        Timer::MidiPoll => 4,
+        Timer::AudioPoll => 5,
+        Timer::MidiGhosts => 6,
+        Timer::DropsDone => 7,
+    };
+    let mut places: Vec<usize> = Timer::ALL.into_iter().map(place).collect();
+    places.sort_unstable();
+    assert_eq!(places, (0..Timer::ALL.len()).collect::<Vec<_>>());
 }

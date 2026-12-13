@@ -3,7 +3,8 @@
 
 use loom_canvas::{GRID, TILE_WIDTH, tile_size};
 use loom_core::ModuleNames;
-use loom_core::{Controller, LoomError, ModuleId, ModuleRole, Node};
+use loom_core::{Controller, LoomError, ModuleId, ModuleRole, Node, input, output, param};
+use loom_modules::{display, filter, io, level, lfo, midi, osc, phase};
 use loom_patch::{Direction, Hierarchy, ModulePath, Tile};
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet};
@@ -346,39 +347,49 @@ pub const SPECTRUM_EVERY: usize = 3;
 /// whose output sounds with no note.
 pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Generate) -> Result<(), LoomError> {
     let c = controller;
-    let out = c.add_module("loom.io.audio-out")?;
-    let note = c.add_module("loom.io.midi-note")?;
+    let out = c.add_module(&io::AUDIO_OUT)?;
+    let note = c.add_module(&midi::NOTE_IN)?;
     let mut made = 2;
     let mut voice = 0;
     let mut filters = Vec::new();
     while made + 4 <= n {
-        let phase = c.add_module("loom.phase.generator")?;
-        let saw = c.add_module("loom.osc.saw")?;
-        let svf = c.add_module("loom.filter.multimode")?;
-        let amp = c.add_module("loom.level.amplifier")?;
-        c.connect_named(note, "pitch", phase, "pitch")?;
-        c.connect_named(phase, "phase", saw, "phase")?;
-        c.connect_named(saw, "out", svf, "in")?;
-        c.connect_named(svf, "lowpass", amp, "in")?;
+        let phase = c.add_module(&phase::PHASE)?;
+        let saw = c.add_module(&osc::SAW)?;
+        let svf = c.add_module(&filter::SVF)?;
+        let amp = c.add_module(&level::AMP)?;
+        c.connect_ports(
+            note,
+            output!(midi::NOTE_IN, "pitch"),
+            phase,
+            input!(phase::PHASE, "pitch"),
+        )?;
+        c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))?;
+        c.connect_ports(saw, output!(osc::SAW, "out"), svf, input!(filter::SVF, "in"))?;
+        c.connect_ports(svf, output!(filter::SVF, "low_pass"), amp, input!(level::AMP, "in"))?;
         filters.push(svf);
-        c.connect_named(note, "gate", amp, "level")?;
-        c.set_param_named(amp, "gain", if voice == 0 { 0.2 } else { 0.0 })?;
+        c.connect_ports(note, output!(midi::NOTE_IN, "gate"), amp, input!(level::AMP, "level"))?;
+        c.set(amp, param!(level::AMP, "gain"), if voice == 0 { 0.2 } else { 0.0 })?;
         if voice == 0 {
-            c.connect_named(amp, "out", out, "in")?;
+            c.connect_ports(amp, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))?;
         }
         made += 4;
         voice += 1;
     }
     // Last, so the voices keep their rows (`generated_layout`).
     if moving {
-        let lfo = c.add_module("loom.mod.lfo")?;
+        let lfo = c.add_module(&lfo::LFO)?;
         for (v, svf) in filters.iter().enumerate() {
-            c.connect_named(lfo, "out", *svf, "cutoff")?;
+            c.connect_ports(lfo, output!(lfo::LFO, "out"), *svf, input!(filter::SVF, "cutoff"))?;
             // The gain after the filter silences it until a note plays, so
             // the Spectrum listens before it.
             if v % SPECTRUM_EVERY == 0 {
-                let spectrum = c.add_module("loom.display.spectrum")?;
-                c.connect_named(*svf, "lowpass", spectrum, "in")?;
+                let spectrum = c.add_module(&display::SPECTRUM)?;
+                c.connect_ports(
+                    *svf,
+                    output!(filter::SVF, "low_pass"),
+                    spectrum,
+                    input!(display::SPECTRUM, "in"),
+                )?;
             }
         }
     }
@@ -395,7 +406,7 @@ pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (
     let extra = |id: u32| {
         graph
             .node(loom_core::ModuleId(id))
-            .is_some_and(|node| matches!(node.descriptor.id, "loom.mod.lfo" | "loom.display.spectrum"))
+            .is_some_and(|node| [lfo::LFO.id, display::SPECTRUM.id].contains(&node.descriptor.id))
     };
     let ids: Vec<u32> = graph.nodes().map(|(id, _)| id.0).filter(|id| !extra(*id)).collect();
     // One pitch for every row, tall enough for the tallest tile, and one
@@ -424,10 +435,10 @@ pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (
     }
     for (id, node) in graph.nodes() {
         match node.descriptor.id {
-            "loom.mod.lfo" => {
+            kind if kind == lfo::LFO.id => {
                 positions.insert(id.0, (0.0, 2.0 * row_height));
             }
-            "loom.display.spectrum" => {
+            kind if kind == display::SPECTRUM.id => {
                 // Beside the filter it listens to.
                 let filter = graph
                     .cables()

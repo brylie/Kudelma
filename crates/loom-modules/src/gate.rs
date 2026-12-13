@@ -1,16 +1,15 @@
 //! Rhythm patterns as gates and triggers (FR-LIB-08). Spec:
 //! `docs/design/p2-modules.md`. Background: `docs/learn/euclidean-rhythms.md`.
 
-use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
+use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use loom_dsp::euclid::Pattern;
-use loom_dsp::phase::wrap;
 
 /// A gate input of Euclidean rhythm.
-const fn gate_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+pub(crate) const fn gate_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
@@ -23,7 +22,7 @@ const fn gate_input(name: &'static str, label: &'static str, description: &'stat
 }
 
 /// A gate output of a gate module.
-const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+pub(crate) const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
@@ -35,8 +34,18 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
+pub(crate) mod automaton;
+mod hit_length;
+mod repeater;
 mod shaper;
+pub(crate) mod step_follower;
 
+use hit_length::HitLength;
+use step_follower::{StepFollower, StepFrame, StepSource};
+
+use crate::phase;
+pub use automaton::AUTOMATON;
+pub use repeater::REPEATER;
 pub use shaper::SHAPER;
 
 /// `loom.gate.euclidean` (MT-GATE-02): spreads a number of hits as evenly as
@@ -71,7 +80,11 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         gate_output("trigger", "Trigger", "Fires once on entering each hit."),
-        gate_output("gate", "Gate", "High for the whole of each hit step."),
+        gate_output(
+            "gate",
+            "Gate",
+            "Rises on each hit and falls after the length, or when the step ends.",
+        ),
         gate_output("accent", "Accent", "Fires once on the pattern's first hit."),
     ],
     params: &[
@@ -121,17 +134,29 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer(),
+        ParamSpec {
+            name: "length",
+            label: "Length",
+            description: "How much of each hit step the gate is high, read as the hit starts. At 100% hits next to each other join into one gate; lower it, or use Trigger, to start each hit again.",
+            min: 0.01,
+            max: 1.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
     panel: Panel::new(
         12,
-        4 + crate::phase::RING_STEP_ROWS,
+        7 + phase::RING_STEP_ROWS,
         &[
-            Widget::face(0, 0, 12, crate::phase::RING_STEP_ROWS, &EUCLID_FACE),
-            Widget::select(0, crate::phase::RING_STEP_ROWS, "source"),
-            Widget::number(6, crate::phase::RING_STEP_ROWS, "steps").wide(6),
-            Widget::number(0, crate::phase::RING_STEP_ROWS + 2, "hits").wide(6),
-            Widget::number(6, crate::phase::RING_STEP_ROWS + 2, "rotation").wide(6),
+            Widget::face(0, 0, 12, phase::RING_STEP_ROWS, &EUCLID_FACE),
+            Widget::select(0, phase::RING_STEP_ROWS, "source"),
+            Widget::number(6, phase::RING_STEP_ROWS, "steps").wide(6),
+            Widget::number(0, phase::RING_STEP_ROWS + 2, "hits").wide(6),
+            Widget::number(6, phase::RING_STEP_ROWS + 2, "rotation").wide(6),
+            Widget::knob(4, phase::RING_STEP_ROWS + 4, "length"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -192,31 +217,26 @@ struct Euclid {
     steps: u32,
     hits: u32,
     rotation: u32,
-    /// The step playing now. `None` before a step is entered: in Clock mode
-    /// that is the wait for the first clock, and in Phase mode it lasts until
-    /// the first frame. Keeping it in one value means the step number and the
-    /// wait cannot disagree.
-    step: Option<u32>,
-    /// The steps when the current step was entered. It says when that step
-    /// ends, so turning a knob never cuts it in half.
-    entered_steps: u32,
+    /// The gate's share of a step, 0.01 to 1.
+    length: f32,
+    /// How long the hit playing now holds its gate, and the clock
+    /// measurement (shared with Automaton).
+    hit: HitLength,
+    /// The steps, from the phase or the clock (shared with Quantise to Clock).
+    follower: StepFollower,
     /// The gate's level, held for the whole step.
     gate: bool,
-    /// Whether the last frame followed the bar: Phase mode with no cable.
-    /// A frame that starts following it, from Clock mode or when a cable is
-    /// pulled, enters its step silently, as the first running frame does.
-    following: bool,
     clock: EdgeDetector,
     reset: EdgeDetector,
-    wrap: WrapDetector,
 }
 
 impl Euclid {
-    const SOURCE: usize = EUCLID.param_index("source").unwrap();
-    const STEPS: usize = EUCLID.param_index("steps").unwrap();
-    const HITS: usize = EUCLID.param_index("hits").unwrap();
-    const ROTATION: usize = EUCLID.param_index("rotation").unwrap();
-    const PHASE_IN: usize = EUCLID.input_index("phase").unwrap();
+    const SOURCE: usize = param_index!(EUCLID, "source");
+    const STEPS: usize = param_index!(EUCLID, "steps");
+    const HITS: usize = param_index!(EUCLID, "hits");
+    const ROTATION: usize = param_index!(EUCLID, "rotation");
+    const LENGTH: usize = param_index!(EUCLID, "length");
+    const PHASE_IN: usize = input_index!(EUCLID, "phase");
 
     /// A module with every parameter at its default, before its first step.
     fn new() -> Self {
@@ -225,19 +245,13 @@ impl Euclid {
             steps: 16,
             hits: 4,
             rotation: 0,
-            step: None,
-            entered_steps: 16,
+            length: 1.0,
+            hit: HitLength::new(),
+            follower: StepFollower::new(),
             gate: false,
-            following: false,
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
-            wrap: WrapDetector::new(),
         }
-    }
-
-    /// The step a phase points at, with `steps` steps.
-    fn step_at(phase: f32, steps: u32) -> u32 {
-        ((phase * steps as f32) as u32).min(steps - 1)
     }
 }
 
@@ -253,6 +267,7 @@ impl Module for Euclid {
         let steps = io.param(Self::STEPS);
         let hits = io.param(Self::HITS);
         let rotation = io.param(Self::ROTATION);
+        let length = io.param(Self::LENGTH);
         // A cable in `phase` drives the module in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged. Plugging and
         // pulling follow the rules for changing the source.
@@ -264,54 +279,28 @@ impl Module for Euclid {
             // The detectors see every frame, so a change of source is no event.
             let clock_rose = self.clock.rising(clock[i]);
             let reset_rose = self.reset.rising(reset[i]);
-            // A bad phase holds the step, and must not reach the wrap detector.
-            let wrapped_phase = phase[i].is_finite().then(|| wrap(phase[i]));
-            let wrapped = wrapped_phase.is_some_and(|phase| self.wrap.wrapped(phase));
-
-            // With no cable, Phase mode follows the bar, and the transport
-            // rule of Phase Trigger applies (p2-modules.md, Euclidean rhythm):
-            // nothing plays while stopped, and a jump enters no step
-            // mid-way. The first running frame after either plays only at
-            // the very start of a bar; anywhere else it takes its step
-            // silently and plays from the next boundary.
-            let follows_bar = !cabled && !clocked;
-            let mut silent = false;
-            if follows_bar {
-                let stopped = !transport.playing();
-                if stopped || (i == 0 && transport.jumped()) {
-                    // The wrap detector keeps this frame's phase, as Clock
-                    // and Phase Trigger do, so a bar that starts on the
-                    // next frame still fires.
-                    self.step = None;
-                    self.gate = false;
+            self.hit.clock(clock_rose);
+            let step_source = if clocked {
+                StepSource::Clock {
+                    clock: clock_rose,
+                    reset: reset_rose,
                 }
-                if stopped {
-                    trigger_out[i] = 0.0;
-                    gate_out[i] = 0.0;
-                    accent_out[i] = 0.0;
-                    continue;
-                }
-                silent = (self.step.is_none() || !self.following) && wrapped_phase != Some(0.0);
-            }
-            self.following = follows_bar;
-
-            let enter = if clocked {
-                if reset_rose {
-                    self.step = None;
-                    self.gate = false;
-                }
-                clock_rose.then(|| match self.step {
-                    Some(step) if step + 1 < steps => step + 1,
-                    _ => 0,
-                })
             } else {
-                // The current step is judged with the steps it was entered
-                // with, so a turn of the knob waits for the next step.
-                wrapped_phase.and_then(|phase| match self.step {
-                    Some(step) if !wrapped && Self::step_at(phase, self.entered_steps) == step => None,
-                    _ => Some(Self::step_at(phase, steps)),
-                })
+                StepSource::Phase { follows_bar: !cabled }
             };
+            let StepFrame::Running {
+                enter, silent, cleared, ..
+            } = self.follower.frame(phase[i], steps, step_source, transport, i)
+            else {
+                self.gate = false;
+                trigger_out[i] = 0.0;
+                gate_out[i] = 0.0;
+                accent_out[i] = 0.0;
+                continue;
+            };
+            if cleared {
+                self.gate = false;
+            }
 
             let (mut fired, mut accent) = (false, false);
             if let Some(step) = enter {
@@ -320,13 +309,17 @@ impl Module for Euclid {
                     hits.map_or(i, self.hits, count),
                     rotation.map_or(i, self.rotation, count),
                 );
-                self.entered_steps = steps;
-                self.step = Some(step);
                 // The pattern is read only here, and the gate holds the result,
                 // so a knob changes the next step and not this one.
                 self.gate = pattern.is_hit(step) && !silent;
                 fired = self.gate;
                 accent = pattern.is_first_hit(step) && !silent;
+                if self.gate {
+                    let length = length.map_or(i, self.length, |v| v).clamp(0.01, 1.0);
+                    self.hit.start(clocked, phase[i], steps, length);
+                }
+            } else if self.gate && self.hit.falls(phase[i]) {
+                self.gate = false;
             }
             trigger_out[i] = trigger(fired);
             gate_out[i] = trigger(self.gate);
@@ -338,7 +331,7 @@ impl Module for Euclid {
     /// shows it in Clock mode, where no port carries it (module-faces.md,
     /// Which phase ring is which).
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.step.map_or(0.0, |step| (step + 1) as f32);
+        values[0] = self.follower.step().map_or(0.0, |step| (step + 1) as f32);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -347,20 +340,32 @@ impl Module for Euclid {
             Self::STEPS => self.steps = count(value),
             Self::HITS => self.hits = count(value),
             Self::ROTATION => self.rotation = count(value),
+            Self::LENGTH => self.length = value,
             _ => {}
         }
     }
 
     /// Back to before the first step.
     fn reset(&mut self) {
-        self.step = None;
+        self.follower.reset();
         self.gate = false;
-        self.following = false;
+        self.hit.reset();
         self.clock.reset();
         self.reset.reset();
-        self.wrap.reset();
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &EUCLID,
+    &SHAPER,
+    &REPEATER,
+    &AUTOMATON,
+];
 
 #[cfg(test)]
 mod tests;

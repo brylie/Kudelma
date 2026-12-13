@@ -1,5 +1,8 @@
 //! Reconciles implicit mode modules and their links with the engine.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 impl Hierarchy {

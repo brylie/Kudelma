@@ -1,7 +1,10 @@
 //! Proves that busy resets can hide lost state in the shared copy scenario.
 
 use super::{AT, harness};
-use loom_core::{Family, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext, signal::EdgeDetector};
+use loom_core::{
+    Family, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext, input_index, output_index,
+    signal::EdgeDetector,
+};
 use loom_modules::route::SELECTOR;
 
 /// Uses Selector's actual input layout so a port reorder or rename also changes
@@ -36,11 +39,11 @@ struct DroppedCount {
 
 impl DroppedCount {
     /// The clock input, found by name even if Selector's ports move.
-    const STEP_IN: usize = DROPPED_COUNT.input_index("step").unwrap();
+    const STEP_IN: usize = input_index!(DROPPED_COUNT, "clock");
     /// The reset input, which the reset-inactive busy scenario leaves off.
-    const RESET_IN: usize = DROPPED_COUNT.input_index("reset").unwrap();
+    const RESET_IN: usize = input_index!(DROPPED_COUNT, "reset");
     /// The count pulse output.
-    const OUT: usize = DROPPED_COUNT.output_index("out").unwrap();
+    const OUT: usize = output_index!(DROPPED_COUNT, "out");
 }
 
 impl Module for DroppedCount {

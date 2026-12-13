@@ -10,7 +10,9 @@ use crate::preferences::RateChoice;
 use crate::question::Kind;
 use crate::recent;
 use crate::settings::tests as settings_tests;
+use loom_core::{input, output};
 use loom_host_desktop::audio_file::{FILES, Limit};
+use loom_modules::{io, osc};
 use std::rc::Rc;
 
 /// The bytes of files that a patch holds here. The audio of `Own.ron` has more.
@@ -171,9 +173,11 @@ fn the_open_patch_plays_on() {
     ui.app_mut().session.audio.store.limits.files = LIMIT;
     let tape = fake.tape.clone().unwrap();
     let controller = &mut ui.app_mut().session.controller;
-    let sine = controller.add_module("loom.osc.sine").unwrap();
-    let out = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(sine, "out", out, "in").unwrap();
+    let sine = controller.add_module(&osc::SINE).unwrap();
+    let out = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(sine, output!(osc::SINE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     controller.commit().unwrap();
     let is_silent = |ui: &Ui| {
         assert!(ui.app().session.engine.stream.is_playing());
@@ -230,4 +234,47 @@ fn a_driven_run_says_why_it_starts_empty() {
     assert!(lines.contains(&line), "{lines:?}");
     assert_eq!(opened(&ui), None);
     assert!(ui.app().overlays.question.is_none());
+}
+
+/// With no output device at start, the rate that counts is 48 kHz. `Own.ron`'s audio is
+/// at 48 kHz, so it needs no converted audio, and it opens with nothing silent even
+/// when there is no room for converted audio (module-data.md, The rate that counts).
+#[test]
+fn no_device_at_start_counts_48_khz() {
+    let dir = TempDir::new("refusing-no-device");
+    let own = saved_song(&dir, "Own.ron");
+    let fake = Rc::new(Fake::new(&[], &[]));
+    let mut args = settings_tests::args(&dir);
+    args.test_modules = true;
+    let mut ui = Ui::with_app(settings_tests::start(args, &fake));
+    assert_eq!(ui.app().next_output().map(|next| next.rate), Ok(48_000.0));
+    ui.app_mut().session.audio.store.limits.converted = 0;
+    ask(&mut ui, &own);
+    assert_eq!(opened(&ui), Some(&*own));
+    assert_eq!(ui.app().audio_count().silent_sounds, 0);
+    assert!(frames(&ui).is_some(), "the audio is loaded");
+}
+
+/// A device that starts at another rate counts at that rate, not at 48 kHz. A patch
+/// opened on it opens with the audio that has no room at that rate silent, and that
+/// is said (module-data.md, The rate that counts).
+#[test]
+fn a_device_that_starts_at_another_rate_opens_the_rest() {
+    let dir = TempDir::new("refusing-start-rate");
+    let own = saved_song(&dir, "Own.ron");
+    let mut output = devices::device("Fake A");
+    output.configs[0].rates.1 = 96_000;
+    output.default_rate = 96_000;
+    let fake = Rc::new(Fake::new(&[output], &[]));
+    let mut args = settings_tests::args(&dir);
+    args.test_modules = true;
+    let mut ui = Ui::with_app(settings_tests::start(args, &fake));
+    assert_eq!(ui.app().next_output().map(|next| next.rate), Ok(96_000.0));
+    ui.app_mut().session.audio.store.limits.converted = 0;
+    ask(&mut ui, &own);
+    assert_eq!(opened(&ui), Some(&*own));
+    assert_eq!(ui.app().session.controller.config().sample_rate, 96_000.0);
+    assert_eq!(ui.app().audio_count().silent_sounds, 1);
+    assert_eq!(frames(&ui), None, "what is silent is not loaded");
+    assert!(status(&ui).contains("for 96 kHz"), "{}", status(&ui));
 }

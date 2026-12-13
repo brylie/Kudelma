@@ -4,7 +4,11 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, EngineParts, InputRef, LoomError, ModuleId, OutputSafety, TRANSPORT_GRID};
+use loom_core::{
+    EngineConfig, EngineParts, InputRef, LoomError, ModuleId, OutputKey, OutputSafety, TRANSPORT_GRID, input, output,
+    param,
+};
+use loom_modules::{io, lfo, mix, osc, phase, transport, ui};
 
 /// Frames in one bar at 120 BPM in 4/4 and 48 kHz.
 const BAR: usize = 96_000;
@@ -18,7 +22,7 @@ fn engine(block: usize, build: impl FnOnce(&mut loom_core::Controller, ModuleId)
         ..EngineConfig::with_sample_rate(48_000.0)
     };
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
-    let transport = parts.controller.add_module("loom.clock.transport").unwrap();
+    let transport = parts.controller.add_module(&transport::TRANSPORT).unwrap();
     build(&mut parts.controller, transport);
     parts.controller.commit().unwrap();
     (parts, transport)
@@ -26,12 +30,15 @@ fn engine(block: usize, build: impl FnOnce(&mut loom_core::Controller, ModuleId)
 
 /// Sends `port` of `module` to the left output and `right` of `other` to
 /// the right.
-fn listen(c: &mut loom_core::Controller, left: (ModuleId, &str), right: (ModuleId, &str)) {
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(left.0, left.1, join, "left").unwrap();
-    c.connect_named(right.0, right.1, join, "right").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
+fn listen(c: &mut loom_core::Controller, left: (ModuleId, OutputKey), right: (ModuleId, OutputKey)) {
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(left.0, left.1, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(right.0, right.1, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
 }
 
 /// Frames where `signal` is high.
@@ -47,7 +54,7 @@ fn a_patch_has_exactly_one_transport() {
     let c = &mut parts.controller;
     assert_eq!(c.transport_module(), Some(transport));
     assert!(matches!(
-        c.add_module("loom.clock.transport"),
+        c.add_module(&transport::TRANSPORT),
         Err(LoomError::SecondTransport(id)) if id == transport
     ));
     assert!(matches!(
@@ -57,19 +64,48 @@ fn a_patch_has_exactly_one_transport() {
     assert_eq!(c.transport_module(), Some(transport));
 }
 
+/// `Controller::refuses` says what adding refuses: nothing while the
+/// controller has no Transport, and a second Transport once it has one,
+/// with the same error adding gives and the words the player reads
+/// (module-browser.md, Rows that cannot be added).
+#[test]
+fn refuses_says_what_adding_refuses() {
+    let transport = &transport::TRANSPORT;
+    let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    assert!(c.refuses(transport).is_none(), "no Transport yet");
+    let first = c.add_module(transport).unwrap();
+    let why = c.refuses(transport).expect("a second is refused");
+    assert!(matches!(why, LoomError::SecondTransport(id) if id == first));
+    assert_eq!(why.to_string(), "This patch already has a Transport.");
+    assert_eq!(
+        c.add_module(transport).unwrap_err().to_string(),
+        why.to_string(),
+        "adding refuses with the same error"
+    );
+    let sine = &osc::SINE;
+    assert!(c.refuses(sine).is_none(), "other modules are never refused");
+}
+
 /// Run on the panel stops and starts the transport: stopping holds the
 /// phases, running continues from there. Reset returns to bar 1 and fires
 /// the jump trigger once.
 #[test]
 fn run_and_reset_on_the_panel() {
-    let (mut parts, transport) = engine(256, |c, t| listen(c, (t, "bar-phase"), (t, "jump")));
+    let (mut parts, transport) = engine(256, |c, t| {
+        listen(
+            c,
+            (t, output!(transport::TRANSPORT, "bar_phase")),
+            (t, output!(transport::TRANSPORT, "jump")),
+        )
+    });
     let (bar, jump) = render_with(&mut parts, 16 * 1024, 256, &[], |frame, parts| {
         let c = &mut parts.controller;
         match frame {
-            2048 => drop(c.set_param_named(transport, "run", 0.0)),
-            4096 => drop(c.set_param_named(transport, "run", 1.0)),
-            8192 => drop(c.set_param_named(transport, "reset", 1.0)),
-            9216 => drop(c.set_param_named(transport, "reset", 0.0)),
+            2048 => drop(c.set(transport, param!(transport::TRANSPORT, "run"), 0.0)),
+            4096 => drop(c.set(transport, param!(transport::TRANSPORT, "run"), 1.0)),
+            8192 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0)),
+            9216 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 0.0)),
             _ => {}
         }
     });
@@ -92,17 +128,23 @@ fn the_reset_trigger_fires_only_on_a_reset() {
     // A whole number of blocks at every size: 77 × 512.
     const STEP: usize = 39_424;
     for block in [1, 77, 512] {
-        let (mut parts, transport) = engine(block, |c, t| listen(c, (t, "jump"), (t, "reset")));
+        let (mut parts, transport) = engine(block, |c, t| {
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "jump")),
+                (t, output!(transport::TRANSPORT, "reset")),
+            )
+        });
         let (jump, reset) = render_with(&mut parts, 8 * STEP, block, &[], |frame, parts| {
             let c = &mut parts.controller;
             match frame / STEP {
                 _ if frame % STEP != 0 => {}
-                2 => drop(c.set_param_named(transport, "numerator", 3.0)),
-                3 => drop(c.set_param_named(transport, "run", 0.0)),
-                4 => drop(c.set_param_named(transport, "reset", 1.0)),
-                5 => drop(c.set_param_named(transport, "run", 1.0)),
-                6 => drop(c.set_param_named(transport, "reset", 0.0)),
-                7 => drop(c.set_param_named(transport, "reset", 1.0)),
+                2 => drop(c.set(transport, param!(transport::TRANSPORT, "beats"), 3.0)),
+                3 => drop(c.set(transport, param!(transport::TRANSPORT, "run"), 0.0)),
+                4 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0)),
+                5 => drop(c.set(transport, param!(transport::TRANSPORT, "run"), 1.0)),
+                6 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 0.0)),
+                7 => drop(c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0)),
                 _ => {}
             }
         });
@@ -117,7 +159,13 @@ fn the_reset_trigger_fires_only_on_a_reset() {
 #[test]
 fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
     let render_clock = |block| {
-        let (mut parts, _) = engine(block, |c, t| listen(c, (t, "jump"), (t, "reset")));
+        let (mut parts, _) = engine(block, |c, t| {
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "jump")),
+                (t, output!(transport::TRANSPORT, "reset")),
+            )
+        });
         let input = loom_core::MidiInputId(1);
         parts.controller.open_midi_input(input).unwrap();
         parts.controller.select_midi_clock(Some(input), false).unwrap();
@@ -166,17 +214,27 @@ fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
 /// the bar and beat phase outputs, in normal playback.
 #[test]
 fn bar_and_beat_triggers_agree_with_phase_trigger() {
-    for (phase, trigger) in [("bar-phase", "bar"), ("beat-phase", "beat")] {
+    for (phase, trigger) in [
+        (
+            output!(transport::TRANSPORT, "bar_phase"),
+            output!(transport::TRANSPORT, "on_bar"),
+        ),
+        (
+            output!(transport::TRANSPORT, "beat_phase"),
+            output!(transport::TRANSPORT, "on_beat"),
+        ),
+    ] {
         let (mut parts, _) = engine(512, |c, t| {
-            let watch = c.add_module("loom.phase.trigger").unwrap();
-            c.connect_named(t, phase, watch, "phase").unwrap();
-            listen(c, (t, trigger), (watch, "trigger"));
+            let watch = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+            c.connect_ports(t, phase, watch, input!(phase::PHASE_TRIGGER, "phase"))
+                .unwrap();
+            listen(c, (t, trigger), (watch, output!(phase::PHASE_TRIGGER, "trigger")));
         });
         let (own, watched) = render(&mut parts, 2 * BAR + 1, 512, &[]);
         assert_eq!(highs(&own), highs(&watched), "{trigger}");
         // Bar 1 fires on frame 0 too, but the output's fade-in, which runs
         // even with the safety stage off, scales that frame to 0.
-        let expected: Vec<usize> = if trigger == "bar" {
+        let expected: Vec<usize> = if trigger.index() == output!(transport::TRANSPORT, "on_bar").index() {
             vec![BAR, 2 * BAR]
         } else {
             (1..=8).map(|beat| beat * BAR / 4).collect()
@@ -190,16 +248,24 @@ fn unpatched_phase_trigger_follows_the_running_bar() {
     for block in [1, 77, 512] {
         let mut button = None;
         let (mut parts, _) = engine(block, |c, t| {
-            let b = c.add_module("loom.control.button").unwrap();
-            c.connect_named(b, "gate", t, "run").unwrap();
+            let b = c.add_module(&ui::BUTTON).unwrap();
+            c.connect_ports(b, output!(ui::BUTTON, "gate"), t, input!(transport::TRANSPORT, "run"))
+                .unwrap();
             button = Some(b);
-            let watch = c.add_module("loom.phase.trigger").unwrap();
-            listen(c, (t, "bar"), (watch, "trigger"));
+            let watch = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "on_bar")),
+                (watch, output!(phase::PHASE_TRIGGER, "trigger")),
+            );
         });
         let (bar, watched) = render(&mut parts, 2048, block, &[]);
         assert!(highs(&bar).is_empty(), "block {block}: transport stopped");
         assert!(highs(&watched).is_empty(), "block {block}: trigger stopped");
-        parts.controller.set_param_named(button.unwrap(), "on", 1.0).unwrap();
+        parts
+            .controller
+            .set(button.unwrap(), param!(ui::BUTTON, "on"), 1.0)
+            .unwrap();
         let (bar, watched) = render(&mut parts, 2 * BAR + 1024, block, &[]);
         let expected = highs(&bar);
         assert_eq!(expected.len(), 3, "block {block}: three bar starts");
@@ -217,9 +283,14 @@ fn the_beat_follows_the_bottom_number() {
     for block in [1, 77, 512] {
         for (numerator, denominator, bar, beats) in [(6.0, 3.0, 72_000, 6), (2.0, 1.0, BAR, 2)] {
             let (mut parts, _) = engine(block, |c, t| {
-                c.set_param_named(t, "numerator", numerator).unwrap();
-                c.set_param_named(t, "denominator", denominator).unwrap();
-                listen(c, (t, "beat"), (t, "beat-phase"));
+                c.set(t, param!(transport::TRANSPORT, "beats"), numerator).unwrap();
+                c.set(t, param!(transport::TRANSPORT, "beat_unit"), denominator)
+                    .unwrap();
+                listen(
+                    c,
+                    (t, output!(transport::TRANSPORT, "on_beat")),
+                    (t, output!(transport::TRANSPORT, "beat_phase")),
+                );
             });
             let (beat, phase) = render(&mut parts, bar + 1, block, &[]);
             let at = format!("{numerator}/{denominator}, block {block}");
@@ -238,11 +309,20 @@ fn the_beat_follows_the_bottom_number() {
 #[test]
 fn a_time_signature_change_is_one_jump() {
     let run = |block: usize| {
-        let (mut parts, transport) = engine(block, |c, t| listen(c, (t, "jump"), (t, "bar")));
+        let (mut parts, transport) = engine(block, |c, t| {
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "jump")),
+                (t, output!(transport::TRANSPORT, "on_bar")),
+            )
+        });
         render_with(&mut parts, 3 * BAR, block, &[], |frame, parts| {
             // Half way through bar 2, in buffers of every size.
             if frame == 147 * 1024 {
-                parts.controller.set_param_named(transport, "numerator", 3.0).unwrap();
+                parts
+                    .controller
+                    .set(transport, param!(transport::TRANSPORT, "beats"), 3.0)
+                    .unwrap();
             }
         })
     };
@@ -265,21 +345,32 @@ fn a_time_signature_change_is_one_jump() {
 fn run_and_reset_inputs_are_read_on_the_grid() {
     // Square LFOs make edges at frames that are not on the grid.
     let sources = |c: &mut loom_core::Controller| {
-        let run = c.add_module("loom.mod.lfo").unwrap();
-        c.set_param_named(run, "rate", 7.0).unwrap();
-        c.set_param_named(run, "shape", 4.0).unwrap();
-        let reset = c.add_module("loom.mod.lfo").unwrap();
-        c.set_param_named(reset, "rate", 3.0).unwrap();
-        c.set_param_named(reset, "shape", 4.0).unwrap();
+        let run = c.add_module(&lfo::LFO).unwrap();
+        c.set(run, param!(lfo::LFO, "rate"), 7.0).unwrap();
+        c.set(run, param!(lfo::LFO, "shape"), 4.0).unwrap();
+        let reset = c.add_module(&lfo::LFO).unwrap();
+        c.set(reset, param!(lfo::LFO, "rate"), 3.0).unwrap();
+        c.set(reset, param!(lfo::LFO, "shape"), 4.0).unwrap();
         (run, reset)
     };
     let frames = 48_000;
     let run = |block: usize| {
         let (mut parts, _) = engine(block, |c, t| {
             let (run, reset) = sources(c);
-            c.connect_named(run, "out", t, "run").unwrap();
-            c.connect_named(reset, "out", t, "reset").unwrap();
-            listen(c, (t, "playing"), (t, "bar-phase"));
+            c.connect_ports(run, output!(lfo::LFO, "out"), t, input!(transport::TRANSPORT, "run"))
+                .unwrap();
+            c.connect_ports(
+                reset,
+                output!(lfo::LFO, "out"),
+                t,
+                input!(transport::TRANSPORT, "reset"),
+            )
+            .unwrap();
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "playing")),
+                (t, output!(transport::TRANSPORT, "bar_phase")),
+            );
         });
         render(&mut parts, frames, block, &[])
     };
@@ -291,7 +382,7 @@ fn run_and_reset_inputs_are_read_on_the_grid() {
     // Where the run square changes, rendered alone.
     let (mut parts, _) = engine(1024, |c, _| {
         let (run, reset) = sources(c);
-        listen(c, (run, "out"), (reset, "out"));
+        listen(c, (run, output!(lfo::LFO, "out")), (reset, output!(lfo::LFO, "out")));
     });
     let (gate, _) = render(&mut parts, frames, 1024, &[]);
     // After the output's fade-in, so levels are exact.
@@ -317,9 +408,19 @@ fn run_and_reset_inputs_are_read_on_the_grid() {
 #[test]
 fn removing_the_run_cable_leaves_the_transport_as_it_was() {
     let (mut parts, transport) = engine(256, |c, t| {
-        let button = c.add_module("loom.control.button").unwrap();
-        c.connect_named(button, "gate", t, "run").unwrap();
-        listen(c, (t, "playing"), (t, "bar-phase"));
+        let button = c.add_module(&ui::BUTTON).unwrap();
+        c.connect_ports(
+            button,
+            output!(ui::BUTTON, "gate"),
+            t,
+            input!(transport::TRANSPORT, "run"),
+        )
+        .unwrap();
+        listen(
+            c,
+            (t, output!(transport::TRANSPORT, "playing")),
+            (t, output!(transport::TRANSPORT, "bar_phase")),
+        );
     });
     // The button's gate is low, so the transport stops, though Run is on.
     let (playing, _) = render(&mut parts, 1024, 256, &[]);
@@ -336,9 +437,15 @@ fn removing_the_run_cable_leaves_the_transport_as_it_was() {
     assert!(playing.iter().all(|&x| x == 0.0), "still stopped");
     // The toggle works again: off, as the app shows it after the cable
     // goes, then on.
-    parts.controller.set_param_named(transport, "run", 0.0).unwrap();
+    parts
+        .controller
+        .set(transport, param!(transport::TRANSPORT, "run"), 0.0)
+        .unwrap();
     render(&mut parts, 256, 256, &[]);
-    parts.controller.set_param_named(transport, "run", 1.0).unwrap();
+    parts
+        .controller
+        .set(transport, param!(transport::TRANSPORT, "run"), 1.0)
+        .unwrap();
     let (playing, _) = render(&mut parts, 1024, 256, &[]);
     assert!(playing.iter().all(|&x| x == 1.0), "running again");
 }
@@ -352,15 +459,23 @@ fn a_fresh_transport_waits_for_a_low_run_cable() {
     for block in [1, 77, 512] {
         let mut button = None;
         let (mut parts, _) = engine(block, |c, t| {
-            let b = c.add_module("loom.control.button").unwrap();
-            c.connect_named(b, "gate", t, "run").unwrap();
+            let b = c.add_module(&ui::BUTTON).unwrap();
+            c.connect_ports(b, output!(ui::BUTTON, "gate"), t, input!(transport::TRANSPORT, "run"))
+                .unwrap();
             button = Some(b);
-            listen(c, (t, "playing"), (t, "bar"));
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "playing")),
+                (t, output!(transport::TRANSPORT, "on_bar")),
+            );
         });
         let (playing, bar) = render(&mut parts, 2048, block, &[]);
         assert!(playing.iter().all(|&x| x == 0.0), "block {block}: playing");
         assert!(highs(&bar).is_empty(), "block {block}: bar trigger");
-        parts.controller.set_param_named(button.unwrap(), "on", 1.0).unwrap();
+        parts
+            .controller
+            .set(button.unwrap(), param!(ui::BUTTON, "on"), 1.0)
+            .unwrap();
         let (playing, bar) = render(&mut parts, 512, block, &[]);
         let start = playing.iter().position(|&x| x == 1.0).expect("starts");
         assert!(start <= TRANSPORT_GRID + block, "block {block}: starts at {start}");
@@ -373,9 +488,19 @@ fn a_fresh_transport_waits_for_a_low_run_cable() {
 #[test]
 fn run_edited_off_and_on_after_the_cable_goes_starts() {
     let (mut parts, transport) = engine(256, |c, t| {
-        let button = c.add_module("loom.control.button").unwrap();
-        c.connect_named(button, "gate", t, "run").unwrap();
-        listen(c, (t, "playing"), (t, "bar-phase"));
+        let button = c.add_module(&ui::BUTTON).unwrap();
+        c.connect_ports(
+            button,
+            output!(ui::BUTTON, "gate"),
+            t,
+            input!(transport::TRANSPORT, "run"),
+        )
+        .unwrap();
+        listen(
+            c,
+            (t, output!(transport::TRANSPORT, "playing")),
+            (t, output!(transport::TRANSPORT, "bar_phase")),
+        );
     });
     let (playing, _) = render(&mut parts, 1024, 256, &[]);
     assert_eq!(*playing.last().unwrap(), 0.0);
@@ -387,8 +512,14 @@ fn run_edited_off_and_on_after_the_cable_goes_starts() {
         })
         .unwrap();
     parts.controller.commit().unwrap();
-    parts.controller.set_param_named(transport, "run", 0.0).unwrap();
-    parts.controller.set_param_named(transport, "run", 1.0).unwrap();
+    parts
+        .controller
+        .set(transport, param!(transport::TRANSPORT, "run"), 0.0)
+        .unwrap();
+    parts
+        .controller
+        .set(transport, param!(transport::TRANSPORT, "run"), 1.0)
+        .unwrap();
     let (playing, _) = render(&mut parts, 1024, 256, &[]);
     assert_eq!(*playing.last().unwrap(), 1.0, "Run is on, so it plays");
 }
@@ -397,7 +528,13 @@ fn run_edited_off_and_on_after_the_cable_goes_starts() {
 #[test]
 fn midi_clock_does_not_wrap_until_the_bar_pulse() {
     let render_clock = |block| {
-        let (mut parts, _) = engine(block, |c, t| listen(c, (t, "bar-phase"), (t, "bar")));
+        let (mut parts, _) = engine(block, |c, t| {
+            listen(
+                c,
+                (t, output!(transport::TRANSPORT, "bar_phase")),
+                (t, output!(transport::TRANSPORT, "on_bar")),
+            )
+        });
         let input = loom_core::MidiInputId(1);
         parts.controller.open_midi_input(input).unwrap();
         parts.controller.select_midi_clock(Some(input), false).unwrap();

@@ -1,0 +1,28 @@
+id: name-lookup-literal
+language: rust
+severity: error
+message: Name a port or parameter with a typed key, not a string literal (ADR-0080).
+note: |
+  Use `param!(X, "name")`, `input!`, `output!`, `data!`, or `display!`, or
+  their `_index!` forms. The name lookups are for names read as data, so a
+  file that allows them for its edge still cannot pass them a literal. Tests
+  that check a bad name on purpose are not scanned.
+rule:
+  kind: string_literal
+  inside:
+    kind: arguments
+    inside:
+      kind: call_expression
+      has:
+        field: function
+        kind: field_expression
+        has:
+          field: field
+          regex: '^(add_module_by_kind|add_module_by_kind_with_id|connect_named|set_param_named|add_assignment_named|map_midi_named|map_midi_named_with|output_ref|input_ref|param_index|input_index|output_index|data_index|display_index|param_key|input_key|output_key|data_key|display_key)$'
+files:
+  - crates/**/*.rs
+ignores:
+  - crates/**/tests.rs
+  - crates/**/tests/**
+  - crates/**/*_tests.rs
+  - crates/**/benches/**

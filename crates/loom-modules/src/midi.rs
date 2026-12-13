@@ -1,9 +1,11 @@
 //! MIDI input modules (FR-LIB-07).
 
+use crate::voice;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, MidiMessage, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 
 /// `loom.io.midi-note`: polyphonic MIDI notes with per-voice expression.
@@ -72,7 +74,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[
         crate::voice::voices_param(1.0),
-        crate::voice::mode_param(crate::voice::LEGATO),
+        crate::voice::mode_param(voice::LEGATO),
         ParamSpec {
             name: "channel",
             label: "Channel",
@@ -85,8 +87,8 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         }
         .integer(),
         ParamSpec {
-            name: "bend-range",
-            label: "Bend Range",
+            name: "bend_range",
+            label: "Bend range",
             description: "How far a full pitch bend moves the pitch.",
             min: 0.0,
             max: 48.0,
@@ -176,15 +178,15 @@ impl NoteIn {
         listen == 0 || listen == channel + 1
     }
 
-    const CHANNEL: usize = NOTE_IN.param_index("channel").unwrap();
-    const BEND_RANGE: usize = NOTE_IN.param_index("bend-range").unwrap();
-    const MODE: usize = NOTE_IN.param_index("mode").unwrap();
-    const LEVEL: usize = NOTE_IN.input_index("level").unwrap();
-    const PITCH: usize = NOTE_IN.output_index("pitch").unwrap();
-    const GATE: usize = NOTE_IN.output_index("gate").unwrap();
-    const VELOCITY: usize = NOTE_IN.output_index("velocity").unwrap();
-    const PRESSURE: usize = NOTE_IN.output_index("pressure").unwrap();
-    const TIMBRE: usize = NOTE_IN.output_index("timbre").unwrap();
+    const CHANNEL: usize = param_index!(NOTE_IN, "channel");
+    const BEND_RANGE: usize = param_index!(NOTE_IN, "bend_range");
+    const MODE: usize = param_index!(NOTE_IN, "mode");
+    const LEVEL: usize = input_index!(NOTE_IN, "level");
+    const PITCH: usize = output_index!(NOTE_IN, "pitch");
+    const GATE: usize = output_index!(NOTE_IN, "gate");
+    const VELOCITY: usize = output_index!(NOTE_IN, "velocity");
+    const PRESSURE: usize = output_index!(NOTE_IN, "pressure");
+    const TIMBRE: usize = output_index!(NOTE_IN, "timbre");
 
     /// Packs all three identity parts without collisions, including untracked input 0.
     fn identity(input: u16, channel: u8, note: u8) -> loom_dsp::voice::NoteId {
@@ -425,8 +427,7 @@ impl Module for NoteIn {
             self.previous_range = Some(range);
             for (voice, state) in self.allocator.voices().iter().enumerate() {
                 let note = state.note;
-                io.voice_output(Self::PITCH, voice, 0)[frame] =
-                    note.map_or(crate::voice::UNUSED_PITCH, |note| note.pitch);
+                io.voice_output(Self::PITCH, voice, 0)[frame] = note.map_or(voice::UNUSED_PITCH, |note| note.pitch);
                 io.voice_output(Self::GATE, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
                 io.voice_output(Self::VELOCITY, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
                 io.voice_output(Self::PRESSURE, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
@@ -573,10 +574,10 @@ struct ControllerIn {
 }
 
 impl ControllerIn {
-    const SOURCE: usize = CONTROLLER_IN.param_index("source").unwrap();
-    const CONTROLLER: usize = CONTROLLER_IN.param_index("controller").unwrap();
-    const CHANNEL: usize = CONTROLLER_IN.param_index("channel").unwrap();
-    const SMOOTHING: usize = CONTROLLER_IN.param_index("smoothing").unwrap();
+    const SOURCE: usize = param_index!(CONTROLLER_IN, "source");
+    const CONTROLLER: usize = param_index!(CONTROLLER_IN, "controller");
+    const CHANNEL: usize = param_index!(CONTROLLER_IN, "channel");
+    const SMOOTHING: usize = param_index!(CONTROLLER_IN, "smoothing");
 
     /// A module that has seen no messages, with the default parameters.
     fn new(sample_rate: f32) -> Self {
@@ -696,6 +697,16 @@ impl Module for ControllerIn {
         self.out = 0.0;
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &NOTE_IN,
+    &CONTROLLER_IN,
+];
 
 #[cfg(test)]
 mod tests;

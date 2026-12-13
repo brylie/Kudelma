@@ -1,73 +1,17 @@
 use super::*;
-use loom_core::{EngineConfig, ModuleId, OutputRef, ProbeKind};
+use loom_core::{EngineConfig, ModuleId, OutputKey, OutputRef, ProbeKind};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The test run: 1.1 seconds at 48 kHz.
-const RUN: usize = 52_800;
+mod lists;
+use lists::{QUIET, STEADY};
+use loom_modules::{clock, io, note, phys, sample, transport};
+
+/// The test run: 2.2 seconds at 48 kHz.
+const RUN: usize = 105_600;
 /// How long parameters and fades settle before an output is heard.
 const SETTLE: usize = 4_800;
 /// How much a block must differ for its output to change.
 const CHANGE: f32 = 1e-4;
-
-/// The outputs that stay at 0 for the whole run, each with its reason.
-const QUIET: &[(&str, &str, &str)] = &[
-    ("loom.gate.step-select", "gate5", "the cycle has four steps"),
-    ("loom.gate.step-select", "gate6", "the cycle has four steps"),
-    ("loom.gate.step-select", "gate7", "the cycle has four steps"),
-    ("loom.gate.step-select", "gate8", "the cycle has four steps"),
-    ("loom.math.constant", "out", "a constant, 0 as it comes"),
-    ("loom.pitch.constant", "out", "a constant, middle C (0) as it comes"),
-    ("loom.struct.input", "out", "at the root nothing feeds a Patch Input"),
-    ("loom.io.audio-in", "out", "no audio device in a test"),
-    ("loom.io.midi-note", "pressure", "no key pressure in the test message"),
-    ("loom.io.midi-note", "timbre", "no timbre message in the test message"),
-    ("loom.note.chord", "pressure", "Chord sends no key pressure"),
-    ("loom.note.chord", "timbre", "Chord sends no timbre"),
-    ("loom.voice.split", "out2", "one voice comes in"),
-    ("loom.voice.split", "out3", "one voice comes in"),
-    ("loom.voice.split", "out4", "one voice comes in"),
-    ("loom.voice.split", "out5", "one voice comes in"),
-    ("loom.voice.split", "out6", "one voice comes in"),
-    ("loom.voice.split", "out7", "one voice comes in"),
-    ("loom.voice.split", "out8", "one voice comes in"),
-    (
-        "test.data",
-        "table",
-        "the app builds no wavetable levels yet, so its slot plays nothing",
-    ),
-    ("test.linear", "out", "a mirror of its parameter, 0 as it comes"),
-    ("test.panel", "bi", "it has an output for its polarity alone"),
-    ("test.panel", "uni", "it has an output for its polarity alone"),
-    ("test.sequence", "chord", "its pattern holds no chord"),
-    ("test.sequence", "notes", "its clip holds no notes"),
-    ("test.shape", "out", "it has an output for its colour alone"),
-    ("test.smooth", "out", "a mirror of its parameter, 0 as it comes"),
-    ("test.steps", "out", "a mirror of its parameter, 0 as it comes"),
-];
-
-/// The outputs that hold one value for the whole run, each with its reason.
-const STEADY: &[(&str, &str, &str)] = &[
-    ("loom.clock.transport", "playing", "the Transport runs throughout"),
-    ("loom.level.constant", "out", "a constant, 1 as it comes"),
-    ("loom.io.midi-controller", "out", "one control change, held"),
-    ("loom.io.midi-note", "gate", "one note, held"),
-    ("loom.io.midi-note", "pitch", "one note, held"),
-    ("loom.io.midi-note", "velocity", "one note, held"),
-    (
-        "loom.note.chord",
-        "velocity",
-        "its velocity input keeps its default of 1",
-    ),
-    ("loom.control.button", "gate", "on throughout"),
-    ("loom.control.macro", "out", "one value throughout"),
-    (
-        "test.follow",
-        "notes",
-        "no Scale and Tuning module: 12 notes throughout",
-    ),
-    ("test.log", "out", "a mirror of its parameter"),
-    ("test.modulator", "out", "its level, at rate 0 by default"),
-];
 
 /// Every module of the app with its driven patch, the test modules too.
 fn every_module() -> Vec<&'static ModuleDescriptor> {
@@ -155,8 +99,10 @@ fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard>
 /// steady. No driven patch sends a sound to the audio output.
 #[test]
 fn every_driven_output_carries_a_signal() {
-    let named = |list: &[(&'static str, &'static str, &'static str)]| -> BTreeSet<_> {
-        list.iter().map(|&(id, output, _)| (id, output)).collect()
+    let named = |list: &[(OutputKey, &'static str)]| -> BTreeSet<_> {
+        list.iter()
+            .map(|&(output, _)| (output.descriptor().id, output.name()))
+            .collect()
     };
     let (mut quiet, mut steady) = (BTreeSet::new(), BTreeSet::new());
     for descriptor in every_module() {
@@ -176,7 +122,7 @@ fn every_driven_output_carries_a_signal() {
 /// view must not play noise at full scale to the speakers.
 #[test]
 fn a_driven_audio_out_is_silent() {
-    let out = super::super::find("loom.io.audio-out", false).unwrap();
+    let out = super::super::find(io::AUDIO_OUT.id, false).unwrap();
     let patch = super::super::driven(out);
     let cable = patch.cables.iter().find(|c| c.to == (MODULE, "in".to_owned()));
     let source = cable.map(|c| c.from.0).expect("the jack is patched");
@@ -218,12 +164,12 @@ fn triggers_and_memory_need_no_exception() {
             .into_iter()
             .find(|d| d.name == name)
             .unwrap_or_else(|| panic!("no module {name}"));
-        assert!(QUIET.iter().all(|&(id, ..)| id != module.id), "{name}");
+        assert!(QUIET.iter().all(|&(output, _)| !output.is_of(module)), "{name}");
     }
 }
 
 /// Every input gets a source of its own, except a reset, the Transport's
-/// run, Chord's velocity, and the Buffer Reader's trigger, and every output
+/// run, Chord's velocity, the Buffer Reader's trigger, and Bounce's drop, and every output
 /// a Scope.
 #[test]
 fn every_input_gets_a_source_of_its_own() {
@@ -237,13 +183,17 @@ fn every_input_gets_a_source_of_its_own() {
                 .filter(|c| c.to == (MODULE, input.name.to_owned()))
                 .collect();
             // Written out here, not taken from the code it checks.
-            let transport = descriptor.id == "loom.clock.transport";
-            let chord = descriptor.id == "loom.note.chord";
-            let reader = descriptor.id == "loom.sample.reader";
-            let left_out: &[&str] = match (transport, chord, reader) {
+            let transport = descriptor.id == transport::TRANSPORT.id;
+            let chord = descriptor.id == note::CHORD.id;
+            let reader = descriptor.id == sample::READER.id;
+            let hub = descriptor.id == clock::START_RESET.id;
+            let bounce = descriptor.id == phys::BOUNCE.id;
+            let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
-                (_, true, _) => &["reset", "velocity"],
-                (.., true) => &["trigger"],
+                _ if hub => &[],
+                (_, true, ..) => &["reset", "velocity"],
+                (_, _, true, _) => &["trigger"],
+                (.., true) => &["drop"],
                 _ => &["reset"],
             };
             let wanted = usize::from(!left_out.contains(&input.name));
@@ -290,6 +240,8 @@ fn two_inputs_of_one_type_differ() {
 
 /// The drive rules name values and ports that exist.
 #[test]
+// edge: checks that the drive rules name parameters that exist (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn the_values_exist() {
     for descriptor in every_module() {
         for (name, _) in values(descriptor) {

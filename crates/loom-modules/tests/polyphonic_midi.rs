@@ -1,13 +1,14 @@
 //! Polyphonic MIDI Note input acceptance and expression routing.
-use loom_core::{MidiEvent, MidiInputId};
+use loom_core::{MidiEvent, MidiInputId, input, output, param};
 use loom_modules::midi::NOTE_IN;
+use loom_modules::{env, filter, io, level, midi, osc, voice};
 use loom_test::{Harness, Signal};
 
 /// A source with distinct, input-tagged events at all supported block sizes.
 fn source(voices: usize, events: impl IntoIterator<Item = MidiEvent>) -> Harness {
     Harness::new(&NOTE_IN)
         .frames(1024)
-        .param("voices", voices as f32)
+        .param(param!(NOTE_IN, "voices"), voices as f32)
         .midi(events)
 }
 
@@ -35,10 +36,10 @@ fn identity_contains_input_channel_and_pitch() {
         ],
     )
     .check_block_sizes();
-    assert_eq!(render.voice_output("gate", 0, 0)[100], 0.0);
-    assert_eq!(render.voice_output("gate", 1, 0)[100], 1.0);
-    assert_eq!(render.voice_output("gate", 2, 0)[199], 1.0);
-    assert_eq!(render.voice_output("gate", 2, 0)[200], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[100], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 1, 0)[100], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 2, 0)[199], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 2, 0)[200], 0.0);
 }
 
 /// Quietest steals the lowest connected level, while Oldest steals the first note.
@@ -51,13 +52,16 @@ fn stealing_reads_levels_and_pulses_the_gate() {
     ];
     for (mode, victim) in [(0.0, 0), (1.0, 1)] {
         let render = source(2, events)
-            .param("mode", mode)
-            .bundle_input("level", vec![Signal::constant(0.8), Signal::constant(0.1)])
+            .param(param!(NOTE_IN, "mode"), mode)
+            .bundle_input(
+                input!(NOTE_IN, "level"),
+                vec![Signal::constant(0.8), Signal::constant(0.1)],
+            )
             .check_block_sizes();
-        let gate = render.voice_output("gate", victim, 0);
+        let gate = render.voice_output(output!(NOTE_IN, "gate"), victim, 0);
         assert_eq!(&gate[99..102], &[1.0, 0.0, 1.0]);
         assert_eq!(
-            render.voice_output("pitch", victim, 0)[100],
+            render.voice_output(output!(NOTE_IN, "pitch"), victim, 0)[100],
             loom_core::signal::pitch::from_midi_note(67.0)
         );
     }
@@ -72,21 +76,31 @@ fn mode_fallback_and_mono_return_articulation() {
         MidiEvent::note_off(200, 0, 64),
     ];
     for mode in [0.0, 1.0, 2.0] {
-        let render = source(1, events).param("mode", mode).check_block_sizes();
-        assert!(render.output("gate")[10..1024].iter().all(|v| *v == 1.0));
-        assert_eq!(render.output("pitch")[200], 0.0);
+        let render = source(1, events)
+            .param(param!(NOTE_IN, "mode"), mode)
+            .check_block_sizes();
+        assert!(
+            render.output(output!(NOTE_IN, "gate"))[10..1024]
+                .iter()
+                .all(|v| *v == 1.0)
+        );
+        assert_eq!(render.output(output!(NOTE_IN, "pitch"))[200], 0.0);
     }
-    let render = source(1, events).param("mode", 3.0).check_block_sizes();
-    assert_eq!(&render.output("gate")[99..102], &[1.0, 0.0, 1.0]);
+    let render = source(1, events)
+        .param(param!(NOTE_IN, "mode"), 3.0)
+        .check_block_sizes();
+    assert_eq!(&render.output(output!(NOTE_IN, "gate"))[99..102], &[1.0, 0.0, 1.0]);
     assert_eq!(
-        render.output("gate")[200],
+        render.output(output!(NOTE_IN, "gate"))[200],
         1.0,
         "returning to a held note is not a new note-on"
     );
     for mode in [2.0, 3.0] {
-        let render = source(2, events).param("mode", mode).check_block_sizes();
-        assert_eq!(render.voice_output("gate", 0, 0)[100], 1.0);
-        assert_eq!(render.voice_output("gate", 1, 0)[100], 1.0);
+        let render = source(2, events)
+            .param(param!(NOTE_IN, "mode"), mode)
+            .check_block_sizes();
+        assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[100], 1.0);
+        assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 1, 0)[100], 1.0);
     }
 }
 
@@ -107,14 +121,20 @@ fn ordinary_expression_and_release_values() {
         ],
     )
     .check_block_sizes();
-    assert_eq!(render.voice_output("pressure", 0, 0)[50], 1.0);
-    assert_eq!(render.voice_output("pressure", 1, 0)[50], 0.0);
-    assert_eq!(render.voice_output("pressure", 0, 0)[900], 1.0);
-    assert_eq!(render.voice_output("timbre", 0, 0)[900], 100.0 / 127.0);
-    assert_eq!(render.voice_output("pressure", 1, 0)[900], 50.0 / 127.0);
-    assert_eq!(render.voice_output("pitch", 0, 0)[900], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pressure"), 0, 0)[50], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pressure"), 1, 0)[50], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pressure"), 0, 0)[900], 1.0);
     assert_eq!(
-        render.voice_output("pitch", 1, 0)[900],
+        render.voice_output(output!(NOTE_IN, "timbre"), 0, 0)[900],
+        100.0 / 127.0
+    );
+    assert_eq!(
+        render.voice_output(output!(NOTE_IN, "pressure"), 1, 0)[900],
+        50.0 / 127.0
+    );
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pitch"), 0, 0)[900], 0.0);
+    assert_eq!(
+        render.voice_output(output!(NOTE_IN, "pitch"), 1, 0)[900],
         loom_core::signal::pitch::from_midi_note(64.0) + loom_core::signal::pitch::PER_SEMITONE
     );
 }
@@ -133,14 +153,17 @@ fn mpe_expression_follows_each_inputs_announced_zone() {
         MidiEvent::control_change(100, 1, 74, 90).from_input(MidiInputId(1)),
     ]);
     let render = source(2, events).check_block_sizes();
-    assert_eq!(render.voice_output("pitch", 0, 0)[99], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pitch"), 0, 0)[99], 0.0);
     assert_eq!(
-        render.voice_output("pitch", 0, 0)[100],
+        render.voice_output(output!(NOTE_IN, "pitch"), 0, 0)[100],
         25.0 * loom_core::signal::pitch::PER_SEMITONE
     );
-    assert_eq!(render.voice_output("pitch", 1, 0)[100], 0.0);
-    assert_eq!(render.voice_output("pressure", 0, 0)[100], 100.0 / 127.0);
-    assert_eq!(render.voice_output("timbre", 0, 0)[100], 90.0 / 127.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pitch"), 1, 0)[100], 0.0);
+    assert_eq!(
+        render.voice_output(output!(NOTE_IN, "pressure"), 0, 0)[100],
+        100.0 / 127.0
+    );
+    assert_eq!(render.voice_output(output!(NOTE_IN, "timbre"), 0, 0)[100], 90.0 / 127.0);
 }
 
 /// A late announcement cannot change an earlier note's bend in the same buffer.
@@ -160,23 +183,33 @@ fn mpe_configuration_is_sample_accurate_and_manager_notes_bend_once() {
         MidiEvent::pitch_bend(210, 0, 4096).from_input(MidiInputId(1)),
     ]);
     let render = source(1, events).check_block_sizes();
-    assert_eq!(render.output("pitch")[99], loom_core::signal::pitch::PER_SEMITONE);
     assert_eq!(
-        render.output("gate")[100],
+        render.output(output!(NOTE_IN, "pitch"))[99],
+        loom_core::signal::pitch::PER_SEMITONE
+    );
+    assert_eq!(
+        render.output(output!(NOTE_IN, "gate"))[100],
         0.0,
         "entering MPE releases an old ordinary note"
     );
     assert_eq!(
-        render.output("pitch")[100],
+        render.output(output!(NOTE_IN, "pitch"))[100],
         loom_core::signal::pitch::PER_SEMITONE,
         "release values hold"
     );
-    assert_eq!(render.output("pitch")[110], 0.0, "the old bend was reset");
     assert_eq!(
-        render.output("pitch")[120],
+        render.output(output!(NOTE_IN, "pitch"))[110],
+        0.0,
+        "the old bend was reset"
+    );
+    assert_eq!(
+        render.output(output!(NOTE_IN, "pitch"))[120],
         24.0 * loom_core::signal::pitch::PER_SEMITONE
     );
-    assert_eq!(render.output("pitch")[210], loom_core::signal::pitch::PER_SEMITONE);
+    assert_eq!(
+        render.output(output!(NOTE_IN, "pitch"))[210],
+        loom_core::signal::pitch::PER_SEMITONE
+    );
 }
 
 /// Builds the acceptance synth. The source precedes its envelope to delay level.
@@ -189,35 +222,51 @@ fn synth(voices: usize, channel: u8) -> loom_core::EngineParts {
         },
     );
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    c.set_param_named(note, "voices", voices as f32).unwrap();
-    c.set_param_named(note, "channel", f32::from(channel)).unwrap();
-    let saw = c.add_module("loom.osc.saw").unwrap();
-    let filter = c.add_module("loom.filter.multimode").unwrap();
-    let envelope = c.add_module("loom.mod.envelope").unwrap();
-    let amp = c.add_module("loom.level.amplifier").unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(amp, "gain", 0.03).unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "voices"), voices as f32).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "channel"), f32::from(channel))
+        .unwrap();
+    let saw = c.add_module(&osc::SAW).unwrap();
+    let filter = c.add_module(&filter::SVF).unwrap();
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let amp = c.add_module(&level::AMP).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(amp, param!(level::AMP, "gain"), 0.03).unwrap();
     for (from, port, to, input) in [
-        (note, "pitch", saw, "pitch"),
-        (saw, "out", filter, "in"),
-        (filter, "lowpass", amp, "in"),
-        (note, "gate", envelope, "gate"),
-        (envelope, "out", amp, "level"),
-        (envelope, "out", note, "level"),
-        (amp, "out", merge, "in"),
-        (merge, "out", out, "in"),
+        (note, output!(midi::NOTE_IN, "pitch"), saw, input!(osc::SAW, "pitch")),
+        (saw, output!(osc::SAW, "out"), filter, input!(filter::SVF, "in")),
+        (filter, output!(filter::SVF, "low_pass"), amp, input!(level::AMP, "in")),
+        (
+            note,
+            output!(midi::NOTE_IN, "gate"),
+            envelope,
+            input!(env::ENVELOPE, "gate"),
+        ),
+        (
+            envelope,
+            output!(env::ENVELOPE, "out"),
+            amp,
+            input!(level::AMP, "level"),
+        ),
+        (
+            envelope,
+            output!(env::ENVELOPE, "out"),
+            note,
+            input!(midi::NOTE_IN, "level"),
+        ),
+        (amp, output!(level::AMP, "out"), merge, input!(voice::MERGE, "in")),
+        (merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in")),
     ] {
-        c.connect_named(from, port, to, input).unwrap();
+        c.connect_ports(from, port, to, input).unwrap();
     }
     c.commit().unwrap();
     assert_eq!(c.last_report().loops.len(), 1);
     assert_eq!(
         c.last_report().loops[0].inserted_delays,
         vec![(
-            c.output_ref(envelope, "out").unwrap(),
-            c.input_ref(note, "level").unwrap()
+            c.output(envelope, output!(env::ENVELOPE, "out")).unwrap(),
+            c.input(note, input!(midi::NOTE_IN, "level")).unwrap()
         )]
     );
     parts
@@ -286,10 +335,16 @@ fn ninth_note_and_repeated_identity_preserve_other_gates() {
         .map(|voice| MidiEvent::note_on(10 + voice, 0, 60 + voice as u8, 100))
         .chain([MidiEvent::note_on(100, 0, 64, 100), MidiEvent::note_on(200, 0, 80, 100)]);
     let render = source(8, events).check_block_sizes();
-    assert_eq!(&render.voice_output("gate", 4, 0)[99..102], &[1.0, 0.0, 1.0]);
-    assert_eq!(&render.voice_output("gate", 0, 0)[199..202], &[1.0, 0.0, 1.0]);
+    assert_eq!(
+        &render.voice_output(output!(NOTE_IN, "gate"), 4, 0)[99..102],
+        &[1.0, 0.0, 1.0]
+    );
+    assert_eq!(
+        &render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[199..202],
+        &[1.0, 0.0, 1.0]
+    );
     for voice in 1..8 {
-        assert_eq!(render.voice_output("gate", voice, 0)[200], 1.0);
+        assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), voice, 0)[200], 1.0);
     }
 }
 
@@ -297,13 +352,13 @@ fn ninth_note_and_repeated_identity_preserve_other_gates() {
 #[test]
 fn output_capacity_controls_allocation_across_live_edits() {
     let render = source(4, (0..4).map(|voice| MidiEvent::note_on(10, 0, 60 + voice, 100)))
-        .param_at(100.0 / 48000.0, "voices", 1.0)
-        .param_at(200.0 / 48000.0, "voices", 4.0)
+        .param_at(100.0 / 48000.0, param!(NOTE_IN, "voices"), 1.0)
+        .param_at(200.0 / 48000.0, param!(NOTE_IN, "voices"), 4.0)
         .check_block_sizes();
-    assert_eq!(render.voice_output("gate", 0, 0)[300], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[300], 1.0);
     for voice in 1..4 {
-        assert_eq!(render.voice_output("gate", voice, 0)[99], 1.0);
-        assert_eq!(render.voice_output("gate", voice, 0)[300], 0.0);
+        assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), voice, 0)[99], 1.0);
+        assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), voice, 0)[300], 0.0);
     }
 }
 
@@ -316,11 +371,11 @@ fn upper_and_lower_zones_follow_the_channel_filter() {
             MidiEvent::pitch_bend(20, member, 4096).from_input(MidiInputId(1)),
         ]);
         let render = source(1, events)
-            .param("channel", f32::from(manager + 1))
+            .param(param!(NOTE_IN, "channel"), f32::from(manager + 1))
             .check_block_sizes();
-        assert_eq!(render.output("gate")[10], 1.0);
+        assert_eq!(render.output(output!(NOTE_IN, "gate"))[10], 1.0);
         assert_eq!(
-            render.output("pitch")[20],
+            render.output(output!(NOTE_IN, "pitch"))[20],
             24.0 * loom_core::signal::pitch::PER_SEMITONE
         );
     }
@@ -329,9 +384,9 @@ fn upper_and_lower_zones_follow_the_channel_filter() {
         .chain([MidiEvent::note_on(10, 2, 60, 100).from_input(MidiInputId(1))]);
     assert_eq!(
         source(1, events)
-            .param("channel", 2.0)
+            .param(param!(NOTE_IN, "channel"), 2.0)
             .check_block_sizes()
-            .output("gate")[10],
+            .output(output!(NOTE_IN, "gate"))[10],
         0.0
     );
 }
@@ -348,17 +403,17 @@ fn expression_slots_follow_sounding_notes_after_quietest_steals() {
                 MidiEvent::poly_pressure(200, 0, 60, 127),
             ]),
     )
-    .param("mode", 1.0)
+    .param(param!(NOTE_IN, "mode"), 1.0)
     .bundle_input(
-        "level",
+        input!(NOTE_IN, "level"),
         (0..16)
             .map(|voice| Signal::constant(if voice == 15 { 0.0 } else { 1.0 }))
             .collect(),
     )
     .check_block_sizes();
-    assert_eq!(render.voice_output("pressure", 0, 0)[200], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "pressure"), 0, 0)[200], 1.0);
     assert_eq!(
-        render.voice_output("pitch", 15, 0)[101],
+        render.voice_output(output!(NOTE_IN, "pitch"), 15, 0)[101],
         loom_core::signal::pitch::from_midi_note(90.0)
     );
 }
@@ -374,17 +429,17 @@ fn quietest_compares_both_sides_of_a_stereo_level_voice() {
             MidiEvent::note_on(100, 0, 67, 100),
         ],
     )
-    .param("mode", 1.0)
+    .param(param!(NOTE_IN, "mode"), 1.0)
     .stereo_bundle_input(
-        "level",
+        input!(NOTE_IN, "level"),
         vec![
             [Signal::constant(0.0), Signal::constant(1.0)],
             [Signal::constant(0.25), Signal::constant(0.25)],
         ],
     )
     .check_block_sizes();
-    assert_eq!(render.voice_output("gate", 0, 0)[100], 1.0);
-    assert_eq!(render.voice_output("gate", 1, 0)[100], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[100], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 1, 0)[100], 0.0);
 }
 
 /// The retained voice keeps its audible velocity across either mono/poly crossing.
@@ -394,10 +449,13 @@ fn count_crossings_preserve_the_surviving_velocity() {
         2,
         [MidiEvent::note_on(10, 0, 60, 100), MidiEvent::note_on(20, 0, 64, 40)],
     )
-    .param_at(100.0 / 48000.0, "voices", 1.0)
+    .param_at(100.0 / 48000.0, param!(NOTE_IN, "voices"), 1.0)
     .check_block_sizes();
-    assert_eq!(poly.voice_output("velocity", 0, 0)[99], 100.0 / 127.0);
-    assert_eq!(poly.voice_output("velocity", 0, 0)[100], 100.0 / 127.0);
+    assert_eq!(poly.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[99], 100.0 / 127.0);
+    assert_eq!(
+        poly.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[100],
+        100.0 / 127.0
+    );
     let mono = source(
         1,
         [
@@ -406,10 +464,10 @@ fn count_crossings_preserve_the_surviving_velocity() {
             MidiEvent::note_off(30, 0, 64),
         ],
     )
-    .param_at(100.0 / 48000.0, "voices", 2.0)
+    .param_at(100.0 / 48000.0, param!(NOTE_IN, "voices"), 2.0)
     .check_block_sizes();
-    assert_eq!(mono.voice_output("velocity", 0, 0)[99], 40.0 / 127.0);
-    assert_eq!(mono.voice_output("velocity", 0, 0)[100], 40.0 / 127.0);
+    assert_eq!(mono.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[99], 40.0 / 127.0);
+    assert_eq!(mono.voice_output(output!(NOTE_IN, "velocity"), 0, 0)[100], 40.0 / 127.0);
 }
 
 /// Zone activation/deactivation leaves ordinary channels outside it untouched.
@@ -429,15 +487,19 @@ fn zone_changes_release_only_affected_channels() {
     ])
     .chain(zone(1, 0, 0, 200));
     let render = source(2, events).check_block_sizes();
-    assert_eq!(render.voice_output("gate", 0, 0)[100], 0.0);
-    assert_eq!(render.voice_output("gate", 0, 0)[150], 1.0);
-    assert_eq!(render.voice_output("gate", 0, 0)[200], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[100], 0.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[150], 1.0);
+    assert_eq!(render.voice_output(output!(NOTE_IN, "gate"), 0, 0)[200], 0.0);
     assert_eq!(
-        render.voice_output("pitch", 0, 0)[200],
+        render.voice_output(output!(NOTE_IN, "pitch"), 0, 0)[200],
         24.0 * loom_core::signal::pitch::PER_SEMITONE
     );
-    assert!(render.voice_output("gate", 1, 0)[10..].iter().all(|v| *v == 1.0));
-    assert_eq!(render.voice_output("timbre", 1, 0)[900], 90.0 / 127.0);
+    assert!(
+        render.voice_output(output!(NOTE_IN, "gate"), 1, 0)[10..]
+            .iter()
+            .all(|v| *v == 1.0)
+    );
+    assert_eq!(render.voice_output(output!(NOTE_IN, "timbre"), 1, 0)[900], 90.0 / 127.0);
 }
 
 /// Mono history evicts the seventeenth-oldest key and retains expression for remembered keys.
@@ -453,21 +515,21 @@ fn mono_held_history_and_expression_cache_evict_the_same_key() {
         );
     let render = source(1, events).check_block_sizes();
     assert_eq!(
-        render.output("pitch")[240],
+        render.output(output!(NOTE_IN, "pitch"))[240],
         loom_core::signal::pitch::from_midi_note(49.0)
     );
     assert_eq!(
-        render.output("pressure")[240],
+        render.output(output!(NOTE_IN, "pressure"))[240],
         1.0,
         "the oldest remembered key keeps its pressure"
     );
-    assert_eq!(render.output("gate")[249], 1.0);
+    assert_eq!(render.output(output!(NOTE_IN, "gate"))[249], 1.0);
     assert_eq!(
-        render.output("gate")[250],
+        render.output(output!(NOTE_IN, "gate"))[250],
         0.0,
         "the evicted key must not keep the gate high"
     );
-    assert_eq!(render.output("gate")[260], 0.0);
+    assert_eq!(render.output(output!(NOTE_IN, "gate"))[260], 0.0);
 }
 
 /// Range changes refresh held pitches without events, while release values stay frozen.
@@ -481,13 +543,13 @@ fn ordinary_bend_range_changes_refresh_held_notes_without_midi_events() {
             MidiEvent::note_off(200, 0, 60),
         ],
     )
-    .param_at(50.0 / 48000.0, "bend-range", 12.0)
-    .param_at(150.0 / 48000.0, "bend-range", 2.0)
-    .param_at(250.0 / 48000.0, "bend-range", 48.0)
+    .param_at(50.0 / 48000.0, param!(NOTE_IN, "bend_range"), 12.0)
+    .param_at(150.0 / 48000.0, param!(NOTE_IN, "bend_range"), 2.0)
+    .param_at(250.0 / 48000.0, param!(NOTE_IN, "bend_range"), 48.0)
     .check_block_sizes();
     let semitone = loom_core::signal::pitch::PER_SEMITONE;
-    assert_eq!(render.output("pitch")[49], semitone);
-    assert_eq!(render.output("pitch")[50], 6.0 * semitone);
-    assert_eq!(render.output("pitch")[150], semitone);
-    assert_eq!(render.output("pitch")[300], semitone);
+    assert_eq!(render.output(output!(NOTE_IN, "pitch"))[49], semitone);
+    assert_eq!(render.output(output!(NOTE_IN, "pitch"))[50], 6.0 * semitone);
+    assert_eq!(render.output(output!(NOTE_IN, "pitch"))[150], semitone);
+    assert_eq!(render.output(output!(NOTE_IN, "pitch"))[300], semitone);
 }

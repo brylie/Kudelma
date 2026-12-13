@@ -1,0 +1,19 @@
+//! The env set's entries in the lists of `tests.rs`.
+
+use crate::env;
+use loom_core::{ParamKey, param};
+/// The env set's part of [`super::NON_KNOB`].
+pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(env::ENVELOPE, "mode"),
+    param!(env::ENVELOPE, "loop"),
+    param!(env::ENVELOPE_FOLLOWER, "detect"),
+    param!(env::ENVELOPE_FOLLOWER, "filter"),
+    param!(env::FUNCTION_GENERATOR, "time_mode"),
+    param!(env::FUNCTION_GENERATOR, "rise_note"),
+    param!(env::FUNCTION_GENERATOR, "fall_note"),
+    param!(env::FUNCTION_GENERATOR, "after"),
+    param!(env::FUNCTION_GENERATOR, "loop"),
+];
+
+/// The env set's part of [`super::TRIMS_IN_DB`].
+pub(super) const TRIMS_IN_DB: &[ParamKey] = &[param!(env::ENVELOPE_FOLLOWER, "gain")];

@@ -157,7 +157,24 @@ fn interleaved_input_is_packed_into_frames() {
     let (writer, mut reader) = input_ring(2, 8);
     let mut callback = input_callback(writer, 9);
     callback(&[
-        1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+        14.0,
+        15.0,
+        16.0,
+        17.0,
+        18.0,
     ]);
     let mut frames = [[0.0; 8]; 2];
     assert!(reader.read_block(&mut frames));

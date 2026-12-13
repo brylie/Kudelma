@@ -3,13 +3,15 @@
 //! in loom-core.
 
 use super::{CHORD, ChordPlayer};
+use crate::{note, voice};
+use loom_core::param_index;
 
 /// A whole-number parameter is rounded into its range, and NaN reads its
 /// default.
 #[test]
 fn whole_numbers_are_rounded_into_their_range() {
-    let steps = CHORD.param_index("steps").unwrap();
-    let octave = CHORD.param_index("octave").unwrap();
+    let steps = param_index!(CHORD, "steps");
+    let octave = param_index!(CHORD, "octave");
     assert_eq!(ChordPlayer::whole(steps, f32::NAN), 4);
     assert_eq!(ChordPlayer::whole(steps, 0.0), 1);
     assert_eq!(ChordPlayer::whole(steps, 99.0), 64);
@@ -17,22 +19,27 @@ fn whole_numbers_are_rounded_into_their_range() {
     assert_eq!(ChordPlayer::whole(octave, f32::INFINITY), 4);
 }
 
-/// Every note source starts at one voice in Legato, except Chord, which
-/// starts at 8 voices in Oldest (polyphony, rule 12).
+/// Every note source starts at one voice in Legato, except Chord and the
+/// note effects that play several notes at once, which start at 8 voices in
+/// Oldest (polyphony, rule 12; note effects, Rules for sources, rule 5).
 #[test]
-fn every_source_but_chord_starts_at_one_voice() {
+// edge: reads every module's voice count and mode by their shared names (ADR-0080).
+#[allow(clippy::disallowed_methods)]
+fn every_source_starts_at_its_rule_12_voice_count() {
+    const EIGHT: [&str; 4] = [note::CHORD.id, note::STRUM.id, note::HOLD.id, note::REPEAT.id];
     for descriptor in crate::ALL {
-        let Some(voices) = descriptor.param_index("voices") else {
+        let Some(voices) = descriptor.param_index(loom_core::shared_names::VOICES) else {
             continue;
         };
         let mode = descriptor.param_index("mode").map(|m| descriptor.params[m].default);
         let voices = descriptor.params[voices].default;
-        if descriptor.id == CHORD.id {
-            assert_eq!((voices, mode), (8.0, Some(crate::voice::OLDEST)));
+        if EIGHT.contains(&descriptor.id) {
+            assert_eq!((voices, mode), (8.0, Some(voice::OLDEST)), "{}", descriptor.id);
         } else {
             assert_eq!(voices, 1.0, "{}", descriptor.id);
         }
     }
+    assert_eq!(CHORD.id, EIGHT[0]);
 }
 
 /// The descriptor's helpers, run here as well as when the descriptor is
@@ -61,7 +68,7 @@ fn the_descriptor_helpers_build_what_chord_declares() {
 /// timbre say they are always 0.
 #[test]
 fn the_outputs_match_voice_assigner_and_say_what_chord_sends() {
-    let assigner = &crate::voice::ASSIGN;
+    let assigner = &voice::ASSIGN;
     let names = |d: &loom_core::ModuleDescriptor| d.outputs.iter().map(|o| (o.name, o.label)).collect::<Vec<_>>();
     assert_eq!(names(&CHORD), names(assigner));
     for (chord, theirs) in CHORD.outputs.iter().zip(assigner.outputs).take(3) {

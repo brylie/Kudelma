@@ -6,7 +6,9 @@
 use crate::common::render;
 use loom_core::{
     EngineConfig, EngineParts, InputRef, Lane, ModuleId, OutputRef, Pattern, Registry, SlotData, Step, TimeSignature,
+    data_index, input, output, output_index, param,
 };
+use loom_modules::{io, level, math, phase, pitch, test_modules};
 use std::sync::Arc;
 
 /// Frames a new cable takes to fade in at 1 kHz, and a margin: the checks
@@ -41,11 +43,17 @@ fn engine() -> EngineParts {
 /// a bar trigger.
 fn two_keys(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    c.set_param_named(scale, "scales", 2.0).unwrap();
-    c.set_param_named(scale, "root2", 7.0).unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
+    c.set(scale, param!(pitch::SCALE, "root2"), 7.0).unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
     scale
 }
 
@@ -54,13 +62,14 @@ fn two_keys(parts: &mut EngineParts) -> ModuleId {
 /// `follower_first` gives the follower the lower ID.
 fn follow(block: usize, follower_first: bool, from_scale: bool) -> Vec<f32> {
     let mut parts = engine();
-    let early = follower_first.then(|| parts.controller.add_module("test.follow").unwrap());
+    let early = follower_first.then(|| parts.controller.add_module(&test_modules::FOLLOW).unwrap());
     let scale = two_keys(&mut parts);
     let c = &mut parts.controller;
-    let follower = early.unwrap_or_else(|| c.add_module("test.follow").unwrap());
-    let out = c.add_module("loom.io.audio-out").unwrap();
+    let follower = early.unwrap_or_else(|| c.add_module(&test_modules::FOLLOW).unwrap());
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     if from_scale {
-        c.connect_named(scale, "root", out, "in").unwrap();
+        c.connect_ports(scale, output!(pitch::SCALE, "root"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         // Keep the follower live too, with no cable of its own to the output.
         let root = OutputRef {
             module: follower,
@@ -68,7 +77,13 @@ fn follow(block: usize, follower_first: bool, from_scale: bool) -> Vec<f32> {
         };
         c.add_probe(root, loom_core::ProbeKind::Meter).unwrap();
     } else {
-        c.connect_named(follower, "root", out, "in").unwrap();
+        c.connect_ports(
+            follower,
+            output!(test_modules::FOLLOW, "root"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     }
     c.commit().unwrap();
     render(&mut parts, 1_200, block, &[]).0
@@ -104,13 +119,25 @@ fn a_key_change_reaches_a_follower_on_the_trigger_sample() {
 fn a_loop_through_the_follow_edge_delays_its_cable() {
     for follower_first in [true, false] {
         let mut parts = engine();
-        let early = follower_first.then(|| parts.controller.add_module("test.follow").unwrap());
+        let early = follower_first.then(|| parts.controller.add_module(&test_modules::FOLLOW).unwrap());
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.pitch.scale").unwrap();
-        let follower = early.unwrap_or_else(|| c.add_module("test.follow").unwrap());
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(follower, "root", scale, "next").unwrap();
-        c.connect_named(follower, "root", out, "in").unwrap();
+        let scale = c.add_module(&pitch::SCALE).unwrap();
+        let follower = early.unwrap_or_else(|| c.add_module(&test_modules::FOLLOW).unwrap());
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(
+            follower,
+            output!(test_modules::FOLLOW, "root"),
+            scale,
+            input!(pitch::SCALE, "clock"),
+        )
+        .unwrap();
+        c.connect_ports(
+            follower,
+            output!(test_modules::FOLLOW, "root"),
+            out,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
         let report = c.commit().unwrap().clone();
         assert_eq!(report.loops.len(), 1, "follower first: {follower_first}");
         let feedback = &report.loops[0];
@@ -140,12 +167,32 @@ fn a_loop_through_the_follow_edge_delays_its_cable() {
 fn a_loop_through_the_follow_edge_and_an_assignment_delays_each_once() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(follower, "root", scale, "next").unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
-    let id = c.add_assignment_named(follower, "notes", scale, "mode", 0.5).unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
+    let id = c
+        .assign(
+            follower,
+            output!(test_modules::FOLLOW, "notes"),
+            scale,
+            param!(pitch::SCALE, "mode"),
+            0.5,
+        )
+        .unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1);
     let feedback = &report.loops[0];
@@ -161,12 +208,19 @@ fn a_loop_through_the_follow_edge_and_an_assignment_delays_each_once() {
 fn only_a_patch_follower_makes_a_follow_edge() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(follower, "scale", 1.0).unwrap();
-    c.connect_named(follower, "root", scale, "next").unwrap();
-    c.connect_named(scale, "root", out, "in").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(follower, param!(test_modules::FOLLOW, "scale"), 1.0).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(scale, output!(pitch::SCALE, "root"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     let report = c.commit().unwrap().clone();
     assert!(
         report.loops.is_empty(),
@@ -182,13 +236,19 @@ fn only_a_patch_follower_makes_a_follow_edge() {
 fn the_scale_module_is_always_scheduled() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     let report = c.commit().unwrap().clone();
     assert!(!report.skipped.contains(&scale));
-    c.set_param_named(follower, "scale", 1.0).unwrap();
+    c.set(follower, param!(test_modules::FOLLOW, "scale"), 1.0).unwrap();
     let report = c.commit().unwrap().clone();
     assert!(!report.skipped.contains(&scale));
 }
@@ -199,13 +259,19 @@ fn the_scale_module_is_always_scheduled() {
 fn the_lowest_scale_module_wins() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let first = c.add_module("loom.pitch.scale").unwrap();
-    let second = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(first, "root1", 3.0).unwrap();
-    c.set_param_named(second, "root1", 5.0).unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
+    let first = c.add_module(&pitch::SCALE).unwrap();
+    let second = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(first, param!(pitch::SCALE, "root1"), 3.0).unwrap();
+    c.set(second, param!(pitch::SCALE, "root1"), 5.0).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.unused_scales, vec![second]);
     let left = render(&mut parts, 100, 64, &[]).0;
@@ -223,17 +289,29 @@ fn the_lowest_scale_module_wins() {
 fn a_poly_next_gives_one_scale_buffer() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let voices = c.add_module("test.voices").unwrap();
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(voices, "voices", 4.0).unwrap();
-    c.connect_named(voices, "out", scale, "next").unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     let report = c.commit().unwrap().clone();
     let output = OutputRef {
         module: scale,
-        port: loom_modules::pitch::SCALE.output_index("scale").unwrap(),
+        port: output_index!(pitch::SCALE, "scale"),
     };
     assert_eq!(report.width(output).voices, 1);
     assert!(!report.runs_per_channel(scale));
@@ -245,12 +323,19 @@ fn a_poly_next_gives_one_scale_buffer() {
 fn no_scale_module_gives_twelve_equal_divisions_chromatic() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let follower = c.add_module("test.follow").unwrap();
-    let scaled = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(scaled, "factor", 0.01).unwrap();
-    c.connect_named(follower, "notes", scaled, "in").unwrap();
-    c.connect_named(scaled, "out", out, "in").unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let scaled = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(scaled, param!(level::SCALE, "factor"), 0.01).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "notes"),
+        scaled,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(scaled, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let left = render(&mut parts, 100, 64, &[]).0;
     assert!(left[SETTLED..].iter().all(|&x| (x - 0.12).abs() < 1e-6), "{left:?}");
@@ -263,11 +348,17 @@ fn own_ignores_a_key_change_but_follows_the_tuning() {
     let mut parts = engine();
     let scale = two_keys(&mut parts);
     let c = &mut parts.controller;
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(follower, "scale", 1.0).unwrap();
-    c.set_param_named(follower, "own_root", 1.0).unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(follower, param!(test_modules::FOLLOW, "scale"), 1.0).unwrap();
+    c.set(follower, param!(test_modules::FOLLOW, "own_root"), 1.0).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let left = render(&mut parts, 1_000, 77, &[]).0;
     assert!(
@@ -277,7 +368,7 @@ fn own_ignores_a_key_change_but_follows_the_tuning() {
 
     // 19 equal divisions: class 1 is 1200 / 19 cents.
     let c = &mut parts.controller;
-    c.set_param_named(scale, "tuning", 4.0).unwrap();
+    c.set(scale, param!(pitch::SCALE, "tuning"), 4.0).unwrap();
     c.commit().unwrap();
     let left = render(&mut parts, 100, 77, &[]).0;
     let expected = (1_200.0 / 19.0 / 12_000.0) as f32;
@@ -290,13 +381,20 @@ fn own_ignores_a_key_change_but_follows_the_tuning() {
 fn a_scales_edit_reaches_the_tables_in_the_same_block() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let scaled = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(scaled, "factor", 0.01).unwrap();
-    c.connect_named(follower, "notes", scaled, "in").unwrap();
-    c.connect_named(scaled, "out", out, "in").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let scaled = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(scaled, param!(level::SCALE, "factor"), 0.01).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "notes"),
+        scaled,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(scaled, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let before = render(&mut parts, 64, 64, &[]).0;
     assert!(before[SETTLED..].iter().all(|&x| (x - 0.12).abs() < 1e-6));
@@ -310,7 +408,7 @@ fn a_scales_edit_reaches_the_tables_in_the_same_block() {
         })
         .collect();
     let (pattern, _) = Pattern::new(vec![Lane::Steps(steps)], Vec::new());
-    let index = loom_modules::pitch::SCALE.data_index("scales").unwrap();
+    let index = data_index!(pitch::SCALE, "scales");
     let generation = parts.controller.last_report().clone();
     parts
         .controller
@@ -335,16 +433,32 @@ fn a_scales_edit_reaches_the_tables_in_the_same_block() {
 fn the_loop_breaker_picks_a_member_that_does_not_wait_on_a_follow_edge() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let q = c.add_module("test.follow").unwrap();
-    let a = c.add_module("loom.math.add").unwrap();
-    let s = c.add_module("loom.pitch.scale").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(a, "out", q, "in").unwrap();
-    c.connect_named(q, "root", s, "next").unwrap();
-    c.connect_named(a, "out", s, "select").unwrap();
-    c.connect_named(q, "root", a, "a").unwrap();
-    c.connect_named(s, "root", a, "b").unwrap();
-    c.connect_named(q, "root", out, "in").unwrap();
+    let q = c.add_module(&test_modules::FOLLOW).unwrap();
+    let a = c.add_module(&math::ADD).unwrap();
+    let s = c.add_module(&pitch::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(a, output!(math::ADD, "out"), q, input!(test_modules::FOLLOW, "in"))
+        .unwrap();
+    c.connect_ports(
+        q,
+        output!(test_modules::FOLLOW, "root"),
+        s,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(a, output!(math::ADD, "out"), s, input!(pitch::SCALE, "select"))
+        .unwrap();
+    c.connect_ports(q, output!(test_modules::FOLLOW, "root"), a, input!(math::ADD, "a"))
+        .unwrap();
+    c.connect_ports(s, output!(pitch::SCALE, "root"), a, input!(math::ADD, "b"))
+        .unwrap();
+    c.connect_ports(
+        q,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1);
     let feedback = &report.loops[0];
@@ -366,22 +480,28 @@ fn the_loop_breaker_picks_a_member_that_does_not_wait_on_a_follow_edge() {
 /// output is the Scale module's `root` or the follower's.
 fn follow_in_a_loop(block: usize, follower_first: bool, from_scale: bool) -> Vec<f32> {
     let mut parts = engine();
-    let early = follower_first.then(|| parts.controller.add_module("test.follow").unwrap());
+    let early = follower_first.then(|| parts.controller.add_module(&test_modules::FOLLOW).unwrap());
     let scale = two_keys(&mut parts);
     let c = &mut parts.controller;
-    let follower = early.unwrap_or_else(|| c.add_module("test.follow").unwrap());
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(follower, "root", scale, "reset").unwrap();
+    let follower = early.unwrap_or_else(|| c.add_module(&test_modules::FOLLOW).unwrap());
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        scale,
+        input!(pitch::SCALE, "reset"),
+    )
+    .unwrap();
+    let scale_root = (scale, output!(pitch::SCALE, "root"));
+    let follower_root = (follower, output!(test_modules::FOLLOW, "root"));
     let (heard, kept) = if from_scale {
-        (scale, follower)
+        (scale_root, follower_root)
     } else {
-        (follower, scale)
+        (follower_root, scale_root)
     };
-    c.connect_named(heard, "root", out, "in").unwrap();
-    let root = OutputRef {
-        module: kept,
-        port: c.graph().node(kept).unwrap().descriptor.output_index("root").unwrap(),
-    };
+    c.connect_ports(heard.0, heard.1, out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    let root = c.output(kept.0, kept.1).unwrap();
     c.add_probe(root, loom_core::ProbeKind::Meter).unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1);
@@ -413,12 +533,30 @@ fn a_loop_beside_the_follow_edge_is_not_through_it() {
     let mut parts = engine();
     two_keys(&mut parts);
     let c = &mut parts.controller;
-    let follower = c.add_module("test.follow").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(follower, "root", add, "a").unwrap();
-    c.connect_named(add, "out", follower, "in").unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        add,
+        input!(math::ADD, "a"),
+    )
+    .unwrap();
+    c.connect_ports(
+        add,
+        output!(math::ADD, "out"),
+        follower,
+        input!(test_modules::FOLLOW, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1, "{:?}", report.loops);
     assert!(!report.loops[0].through_follow);
@@ -431,14 +569,21 @@ fn a_loop_beside_the_follow_edge_is_not_through_it() {
 fn a_data_edit_to_an_unused_scale_module_changes_nothing() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let _used = c.add_module("loom.pitch.scale").unwrap();
-    let unused = c.add_module("loom.pitch.scale").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let scaled = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(scaled, "factor", 0.01).unwrap();
-    c.connect_named(follower, "notes", scaled, "in").unwrap();
-    c.connect_named(scaled, "out", out, "in").unwrap();
+    let _used = c.add_module(&pitch::SCALE).unwrap();
+    let unused = c.add_module(&pitch::SCALE).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let scaled = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(scaled, param!(level::SCALE, "factor"), 0.01).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "notes"),
+        scaled,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(scaled, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let before = render(&mut parts, 64, 64, &[]).0;
     assert!(before[SETTLED..].iter().all(|&x| (x - 0.12).abs() < 1e-6));
@@ -449,7 +594,7 @@ fn a_data_edit_to_an_unused_scale_module_changes_nothing() {
         })
         .collect();
     let (pattern, _) = Pattern::new(vec![Lane::Steps(steps)], Vec::new());
-    let index = loom_modules::pitch::SCALE.data_index("scales").unwrap();
+    let index = data_index!(pitch::SCALE, "scales");
     parts
         .controller
         .set_data(unused, index, SlotData::Pattern(Arc::new(pattern)))

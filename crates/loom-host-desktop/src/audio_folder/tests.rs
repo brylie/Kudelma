@@ -2,7 +2,8 @@ use super::*;
 use crate::audio_file::{Amounts, Limit, Limits, Load, Named, Reading, load_named, pending};
 use crate::opening::ReadPatch;
 use crate::patch_file::load;
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, Scale, SlotData};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, Scale, SlotData, data};
+use loom_modules::test_modules;
 use loom_patch::data::Refusal;
 use loom_test::TempDir;
 use std::fs;
@@ -918,7 +919,7 @@ fn letter_case_makes_no_second_copy() {
     let loaded = open(&renamed).0;
     let node = loaded.controller.graph().node(ModuleId(6)).unwrap();
     let held = node
-        .data(node.descriptor.data_index("audio").unwrap())
+        .data(data!(test_modules::DATA, "audio").index())
         .unwrap()
         .buffer()
         .unwrap()

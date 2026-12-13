@@ -5,8 +5,9 @@ use crate::common;
 use common::*;
 use loom_core::{
     EngineConfig, EngineParts, LoomError, MidiEvent, ModuleId, OutputRef, OutputSafety, ProbeKind, create_engine,
-    offline,
+    display, input, offline, output, param,
 };
+use loom_modules::{clock, env, io, level, lfo, math, midi, mix, osc, phase, time};
 use std::sync::atomic::Ordering;
 
 #[test]
@@ -134,12 +135,18 @@ fn final_output_is_clipped_and_never_non_finite() {
     // becoming silence there (#121) is `infinity_becomes_silence_at_the_output` in `loom-core`.
     let mut parts = load_raw("sine.ron");
     let c = &mut parts.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(constant, "out", out, "in").unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     // The default control range is -1 to 1 (control-ranges.md).
     c.set_range(constant, 0, loom_core::ParamRange::new(-5.0, 5.0)).unwrap();
-    c.set_param_named(constant, "value", 5.0).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), 5.0).unwrap();
     c.commit().unwrap();
     // Constant smooths its value, so look after the ramp.
     let (left, right) = render(&mut parts, 2_048, 128, &[]);
@@ -148,21 +155,27 @@ fn final_output_is_clipped_and_never_non_finite() {
         "5 clips to 1"
     );
 
-    parts.controller.set_param_named(constant, "value", -5.0).unwrap();
+    parts
+        .controller
+        .set(constant, param!(math::CONSTANT, "value"), -5.0)
+        .unwrap();
     let (left, _) = render(&mut parts, 2_048, 128, &[]);
     assert!(left[1_024..].iter().all(|&x| x == -1.0), "-5 clips to -1");
 
     // x = 10 * (x + 1) each sample: it would pass f32's range in about 40 samples.
     let c = &mut parts.controller;
     c.remove_module(constant).unwrap();
-    let shift = c.add_module("loom.level.factor-offset").unwrap();
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    c.set_param_named(shift, "offset", 1.0).unwrap();
+    let shift = c.add_module(&level::SCALE).unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
     c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
-    c.set_param_named(scale, "factor", 10.0).unwrap();
-    c.connect_named(shift, "out", scale, "in").unwrap();
-    c.connect_named(scale, "out", shift, "in").unwrap();
-    c.connect_named(scale, "out", out, "in").unwrap();
+    c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+    c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
+        .unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))
+        .unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let (left, _) = render(&mut parts, 256, 128, &[]);
     assert!(left.iter().all(|x| x.is_finite()));
@@ -175,7 +188,10 @@ fn final_output_is_clipped_and_never_non_finite() {
     );
 
     // The loop recovers when its gain falls: x = 0.1 * (x + 1) settles at 1/9.
-    parts.controller.set_param_named(scale, "factor", 0.1).unwrap();
+    parts
+        .controller
+        .set(scale, param!(level::SCALE, "factor"), 0.1)
+        .unwrap();
     let (left, _) = render(&mut parts, 4_800, 128, &[]);
     let settled = left[4_799];
     assert!((settled - 1.0 / 9.0).abs() < 1e-4, "the loop recovers: {settled}");
@@ -220,14 +236,15 @@ fn explicit_and_automatic_delays_sound_the_same() {
 fn self_loop_gets_a_delay() {
     let mut parts = load("sine.ron");
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    c.connect_named(scale, "out", scale, "in").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
+        .unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1);
     assert_eq!(report.loops[0].modules, vec![scale]);
     assert_eq!(report.loops[0].inserted_delays.len(), 1);
     // An integrator with offset 1 counts up by one per sample.
-    c.set_param_named(scale, "offset", 1.0).unwrap();
+    c.set(scale, param!(level::SCALE, "offset"), 1.0).unwrap();
     render(&mut parts, 256, 128, &[]);
 }
 
@@ -243,12 +260,13 @@ fn edits_during_playback_do_not_change_the_sound() {
         let c = &mut parts.controller;
         match (position / 128) % 4 {
             0 => {
-                let noise = c.add_module("loom.osc.noise").unwrap();
-                let gain = c.add_module("loom.level.factor-offset").unwrap();
-                c.connect_named(noise, "out", gain, "in").unwrap();
+                let noise = c.add_module(&osc::NOISE).unwrap();
+                let gain = c.add_module(&level::SCALE).unwrap();
+                c.connect_ports(noise, output!(osc::NOISE, "out"), gain, input!(level::SCALE, "in"))
+                    .unwrap();
                 // A Scale at factor 0 that feeds nothing: the graph
                 // changes, the sound must not.
-                c.set_param_named(gain, "factor", 0.0).unwrap();
+                c.set(gain, param!(level::SCALE, "factor"), 0.0).unwrap();
                 extra.push((noise, gain));
             }
             2 => {
@@ -274,7 +292,7 @@ fn unit_delay_state_survives_recompiles() {
     let mut parts = load("fm-feedback-delay1.ron");
     let edited = render_with(&mut parts, 9_600, 64, &one_note(), |_, parts| {
         let c = &mut parts.controller;
-        let id = c.add_module("loom.math.constant").unwrap();
+        let id = c.add_module(&math::CONSTANT).unwrap();
         c.commit().unwrap();
         c.remove_module(id).unwrap();
         c.commit().unwrap();
@@ -286,7 +304,7 @@ fn unit_delay_state_survives_recompiles() {
 fn removed_modules_are_returned_for_freeing() {
     let mut parts = load("sine.ron");
     for _ in 0..50 {
-        let id = parts.controller.add_module("loom.osc.noise").unwrap();
+        let id = parts.controller.add_module(&osc::NOISE).unwrap();
         parts.controller.commit().unwrap();
         render(&mut parts, 128, 128, &[]);
         parts.controller.remove_module(id).unwrap();
@@ -305,7 +323,11 @@ fn scope_probe_reproduces_the_signal_and_meters_match_it() {
     // output is the port's signal (after the fade-in, which starts before
     // the note).
     let mut parts = load_raw("sine.ron");
-    let gain = parts.controller.output_ref(ModuleId(5), "out").unwrap();
+    // sine.ron's module 5 is its Amplifier.
+    let gain = parts
+        .controller
+        .output(ModuleId(5), output!(level::AMP, "out"))
+        .unwrap();
     let probe = parts.controller.add_probe(gain, ProbeKind::MeterAndScope).unwrap();
     parts.controller.commit().unwrap();
 
@@ -386,8 +408,13 @@ fn full_telemetry_queues_drop_telemetry_not_audio() {
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
     };
     let mut parts = load_with("sine.ron", config);
-    for module in [3, 4, 5] {
-        let port = parts.controller.output_ref(ModuleId(module), "out").unwrap();
+    // sine.ron's Sine, Envelope, and Amplifier.
+    for (module, out) in [
+        (3, output!(osc::SINE, "out")),
+        (4, output!(env::ENVELOPE, "out")),
+        (5, output!(level::AMP, "out")),
+    ] {
+        let port = parts.controller.output(ModuleId(module), out).unwrap();
         parts.controller.add_probe(port, ProbeKind::MeterAndScope).unwrap();
     }
     parts.controller.commit().unwrap();
@@ -410,8 +437,9 @@ fn full_telemetry_queues_drop_telemetry_not_audio() {
 fn removing_a_probe_or_its_module_stops_telemetry() {
     let mut parts = load("sine.ron");
     let c = &mut parts.controller;
-    let sine = c.output_ref(ModuleId(3), "out").unwrap();
-    let env = c.output_ref(ModuleId(4), "out").unwrap();
+    // sine.ron's module 3 is its Sine, and module 4 its Envelope.
+    let sine = c.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let env = c.output(ModuleId(4), output!(env::ENVELOPE, "out")).unwrap();
     let a = c.add_probe(sine, ProbeKind::Meter).unwrap();
     let b = c.add_probe(env, ProbeKind::Meter).unwrap();
     assert!(c.has_uncommitted_changes(), "probes take effect at commit");
@@ -453,20 +481,30 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         };
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let trig = c.add_module("loom.phase.trigger").unwrap();
-        let add = c.add_module("loom.math.add").unwrap();
-        let delay = c.add_module("loom.fx.delay-line").unwrap();
-        let feedback = c.add_module("loom.level.factor-offset").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
+        let trig = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+        let add = c.add_module(&math::ADD).unwrap();
+        let delay = c.add_module(&time::DELAY).unwrap();
+        let feedback = c.add_module(&level::SCALE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
         // Default `time` is 0.2 s = 200 samples at 1,000 Hz (already settled).
         // With the inserted 1-sample unit delay on the return cable, echoes
         // are spaced by `200 + 1 = 201` samples.
-        c.set_param_named(feedback, "factor", 0.5).unwrap();
-        c.connect_named(trig, "trigger", add, "a").unwrap();
-        c.connect_named(add, "out", delay, "in").unwrap();
-        c.connect_named(delay, "out", feedback, "in").unwrap();
-        c.connect_named(feedback, "out", add, "b").unwrap();
-        c.connect_named(delay, "out", out, "in").unwrap();
+        c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
+        c.connect_ports(
+            trig,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            add,
+            input!(math::ADD, "a"),
+        )
+        .unwrap();
+        c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
+            .unwrap();
+        c.connect_ports(delay, output!(time::DELAY, "out"), feedback, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(feedback, output!(level::SCALE, "out"), add, input!(math::ADD, "b"))
+            .unwrap();
+        c.connect_ports(delay, output!(time::DELAY, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         let report = c.commit().unwrap().clone();
         assert_eq!(report.loops.len(), 1);
         assert_eq!(report.loops[0].inserted_delays.len(), 1);
@@ -499,7 +537,7 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
     // ADR-0020 and docs/design/delay.md, Stereo: `in` and `out` are
     // `PerChannel`, `time` is `Downmix`.
     use loom_core::Channels;
-    for descriptor in [&loom_modules::time::DELAY, &loom_modules::time::ALLPASS] {
+    for descriptor in [&time::DELAY, &time::ALLPASS] {
         assert_eq!(descriptor.inputs[0].name, "in");
         assert_eq!(descriptor.inputs[0].channels, Channels::PerChannel);
         assert_eq!(descriptor.inputs[1].name, "time");
@@ -518,36 +556,57 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
         };
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let phase_l = c.add_module("loom.phase.generator").unwrap();
-        let sine_l = c.add_module("loom.osc.sine").unwrap();
-        let phase_r = c.add_module("loom.phase.generator").unwrap();
-        let saw_r = c.add_module("loom.osc.saw").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(join, "out", out, "in").unwrap();
-        c.set_param_named(phase_r, "tune", 7.0).unwrap();
-        c.connect_named(phase_l, "phase", sine_l, "phase").unwrap();
-        c.connect_named(phase_r, "phase", saw_r, "phase").unwrap();
+        let phase_l = c.add_module(&phase::PHASE).unwrap();
+        let sine_l = c.add_module(&osc::SINE).unwrap();
+        let phase_r = c.add_module(&phase::PHASE).unwrap();
+        let saw_r = c.add_module(&osc::SAW).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.set(phase_r, param!(phase::PHASE, "tune"), 7.0).unwrap();
+        c.connect_ports(
+            phase_l,
+            output!(phase::PHASE, "phase"),
+            sine_l,
+            input!(osc::SINE, "phase"),
+        )
+        .unwrap();
+        c.connect_ports(
+            phase_r,
+            output!(phase::PHASE, "phase"),
+            saw_r,
+            input!(osc::SAW, "phase"),
+        )
+        .unwrap();
         if with_delays {
             // At 1,000 Hz, default `Delay.time` is 0.2 s (200 samples) and
             // default `Allpass.time` is 0.01 s (10 samples). With `gain = 0`,
             // the all-pass is a 10-sample delay, so each side is delayed by
             // `200 + 10 = 210` samples.
-            let delay_l = c.add_module("loom.fx.delay-line").unwrap();
-            let ap_l = c.add_module("loom.filter.all-pass").unwrap();
-            let delay_r = c.add_module("loom.fx.delay-line").unwrap();
-            let ap_r = c.add_module("loom.filter.all-pass").unwrap();
-            c.set_param_named(ap_l, "gain", 0.0).unwrap();
-            c.set_param_named(ap_r, "gain", 0.0).unwrap();
-            c.connect_named(sine_l, "out", delay_l, "in").unwrap();
-            c.connect_named(delay_l, "out", ap_l, "in").unwrap();
-            c.connect_named(ap_l, "out", join, "left").unwrap();
-            c.connect_named(saw_r, "out", delay_r, "in").unwrap();
-            c.connect_named(delay_r, "out", ap_r, "in").unwrap();
-            c.connect_named(ap_r, "out", join, "right").unwrap();
+            let delay_l = c.add_module(&time::DELAY).unwrap();
+            let ap_l = c.add_module(&time::ALLPASS).unwrap();
+            let delay_r = c.add_module(&time::DELAY).unwrap();
+            let ap_r = c.add_module(&time::ALLPASS).unwrap();
+            c.set(ap_l, param!(time::ALLPASS, "feedback"), 0.0).unwrap();
+            c.set(ap_r, param!(time::ALLPASS, "feedback"), 0.0).unwrap();
+            c.connect_ports(sine_l, output!(osc::SINE, "out"), delay_l, input!(time::DELAY, "in"))
+                .unwrap();
+            c.connect_ports(delay_l, output!(time::DELAY, "out"), ap_l, input!(time::ALLPASS, "in"))
+                .unwrap();
+            c.connect_ports(ap_l, output!(time::ALLPASS, "out"), join, input!(mix::JOIN, "left"))
+                .unwrap();
+            c.connect_ports(saw_r, output!(osc::SAW, "out"), delay_r, input!(time::DELAY, "in"))
+                .unwrap();
+            c.connect_ports(delay_r, output!(time::DELAY, "out"), ap_r, input!(time::ALLPASS, "in"))
+                .unwrap();
+            c.connect_ports(ap_r, output!(time::ALLPASS, "out"), join, input!(mix::JOIN, "right"))
+                .unwrap();
         } else {
-            c.connect_named(sine_l, "out", join, "left").unwrap();
-            c.connect_named(saw_r, "out", join, "right").unwrap();
+            c.connect_ports(sine_l, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+                .unwrap();
+            c.connect_ports(saw_r, output!(osc::SAW, "out"), join, input!(mix::JOIN, "right"))
+                .unwrap();
         }
         c.commit().unwrap();
         render(&mut parts, 512, 64, &[])
@@ -623,7 +682,7 @@ fn modulation_patch_differs_from_the_same_patch_without_assignments() {
 fn plucked_string_patch_rings_at_a3() {
     // docs/design/delay.md, Worked example: `plucked-string.ron` is tuned to
     // A3 (220 Hz at 48 kHz) once `time` (212.88 samples), `delay1` (1 sample),
-    // and the 3,500 Hz SVF lowpass phase delay (~4.28 samples) are summed.
+    // and the 3,500 Hz SVF low-pass phase delay (~4.28 samples) are summed.
     let mut parts = load_raw("plucked-string.ron");
     let note = [Note {
         note: 57,
@@ -671,42 +730,98 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         let c = &mut parts.controller;
 
         // Audio source: 220 Hz saw oscillator.
-        let src_phase = c.add_module("loom.phase.generator").unwrap();
-        let src = c.add_module("loom.osc.saw").unwrap();
-        c.connect_named(src_phase, "phase", src, "phase").unwrap();
+        let src_phase = c.add_module(&phase::PHASE).unwrap();
+        let src = c.add_module(&osc::SAW).unwrap();
+        c.connect_ports(
+            src_phase,
+            output!(phase::PHASE, "phase"),
+            src,
+            input!(osc::SAW, "phase"),
+        )
+        .unwrap();
 
         // Audio-rate modulator (~440 Hz sine) driving both the `time` cable
         // (scaled to ±2 ms) and wireless assignments on `time` and `gain`.
-        let mod_phase = c.add_module("loom.phase.generator").unwrap();
-        c.set_param_named(mod_phase, "tune", 9.0).unwrap();
-        let mod_osc = c.add_module("loom.osc.sine").unwrap();
-        let mod_scale = c.add_module("loom.level.factor-offset").unwrap();
-        c.set_param_named(mod_scale, "factor", 0.002).unwrap();
-        c.connect_named(mod_phase, "phase", mod_osc, "phase").unwrap();
-        c.connect_named(mod_osc, "out", mod_scale, "in").unwrap();
+        let mod_phase = c.add_module(&phase::PHASE).unwrap();
+        c.set(mod_phase, param!(phase::PHASE, "tune"), 9.0).unwrap();
+        let mod_osc = c.add_module(&osc::SINE).unwrap();
+        let mod_scale = c.add_module(&level::SCALE).unwrap();
+        c.set(mod_scale, param!(level::SCALE, "factor"), 0.002).unwrap();
+        c.connect_ports(
+            mod_phase,
+            output!(phase::PHASE, "phase"),
+            mod_osc,
+            input!(osc::SINE, "phase"),
+        )
+        .unwrap();
+        c.connect_ports(
+            mod_osc,
+            output!(osc::SINE, "out"),
+            mod_scale,
+            input!(level::SCALE, "in"),
+        )
+        .unwrap();
 
-        let delay = c.add_module("loom.fx.delay-line").unwrap();
-        c.set_param_named(delay, "time", 0.008).unwrap();
-        let allpass = c.add_module("loom.filter.all-pass").unwrap();
-        c.set_param_named(allpass, "time", 0.008).unwrap();
-        c.set_param_named(allpass, "gain", 0.9).unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(join, "out", out, "in").unwrap();
+        let delay = c.add_module(&time::DELAY).unwrap();
+        c.set(delay, param!(time::DELAY, "time"), 0.008).unwrap();
+        let allpass = c.add_module(&time::ALLPASS).unwrap();
+        c.set(allpass, param!(time::ALLPASS, "time"), 0.008).unwrap();
+        c.set(allpass, param!(time::ALLPASS, "feedback"), 0.9).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
 
-        c.connect_named(src, "out", delay, "in").unwrap();
-        c.connect_named(mod_scale, "out", delay, "time").unwrap();
-        c.connect_named(src, "out", allpass, "in").unwrap();
-        c.connect_named(mod_scale, "out", allpass, "time").unwrap();
-        c.connect_named(delay, "out", join, "left").unwrap();
-        c.connect_named(allpass, "out", join, "right").unwrap();
+        c.connect_ports(src, output!(osc::SAW, "out"), delay, input!(time::DELAY, "in"))
+            .unwrap();
+        c.connect_ports(
+            mod_scale,
+            output!(level::SCALE, "out"),
+            delay,
+            input!(time::DELAY, "time"),
+        )
+        .unwrap();
+        c.connect_ports(src, output!(osc::SAW, "out"), allpass, input!(time::ALLPASS, "in"))
+            .unwrap();
+        c.connect_ports(
+            mod_scale,
+            output!(level::SCALE, "out"),
+            allpass,
+            input!(time::ALLPASS, "time"),
+        )
+        .unwrap();
+        c.connect_ports(delay, output!(time::DELAY, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(allpass, output!(time::ALLPASS, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
 
-        c.add_assignment_named(mod_osc, "out", delay, "time", 0.1).unwrap();
-        c.add_assignment_named(mod_osc, "out", allpass, "time", 0.1).unwrap();
-        c.add_assignment_named(mod_osc, "out", allpass, "gain", 0.1).unwrap();
+        c.assign(
+            mod_osc,
+            output!(osc::SINE, "out"),
+            delay,
+            param!(time::DELAY, "time"),
+            0.1,
+        )
+        .unwrap();
+        c.assign(
+            mod_osc,
+            output!(osc::SINE, "out"),
+            allpass,
+            param!(time::ALLPASS, "time"),
+            0.1,
+        )
+        .unwrap();
+        c.assign(
+            mod_osc,
+            output!(osc::SINE, "out"),
+            allpass,
+            param!(time::ALLPASS, "feedback"),
+            0.1,
+        )
+        .unwrap();
 
-        let delay_ref = c.output_ref(delay, "out").unwrap();
-        let allpass_ref = c.output_ref(allpass, "out").unwrap();
+        let delay_ref = c.output(delay, output!(time::DELAY, "out")).unwrap();
+        let allpass_ref = c.output(allpass, output!(time::ALLPASS, "out")).unwrap();
         let delay_probe = c.add_probe(delay_ref, ProbeKind::Scope).unwrap();
         let allpass_probe = c.add_probe(allpass_ref, ProbeKind::Scope).unwrap();
         c.commit().unwrap();
@@ -753,12 +868,12 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 #[test]
 fn midi_note_runs_unconnected_and_an_oscillator_does_not() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
-    let note = parts.controller.add_module("loom.io.midi-note").unwrap();
-    let sine = parts.controller.add_module("loom.osc.sine").unwrap();
+    let note = parts.controller.add_module(&midi::NOTE_IN).unwrap();
+    let sine = parts.controller.add_module(&osc::SINE).unwrap();
     let report = parts.controller.commit().unwrap();
     assert_eq!(report.skipped.iter().copied().collect::<Vec<_>>(), vec![sine]);
 
-    let gate = display_index(&parts, note, "gate");
+    let gate = display_index(&parts, note, display!(midi::NOTE_IN, "gate"));
     let held = Note {
         note: 60,
         on: 10,
@@ -785,16 +900,30 @@ fn clock_against_bar(block: usize) -> EngineParts {
     };
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let clock = c.add_module("loom.clock.clock").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "sync", 1.0).unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
-    c.connect_named(clock, "trigger", join, "left").unwrap();
-    c.connect_named(lfo, "phase", bar, "phase").unwrap();
-    c.connect_named(bar, "trigger", join, "right").unwrap();
+    let clock = c.add_module(&clock::CLOCK).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.connect_ports(clock, output!(clock::CLOCK, "trigger"), join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(
+        lfo,
+        output!(lfo::LFO, "phase"),
+        bar,
+        input!(phase::PHASE_TRIGGER, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
     c.commit().unwrap();
     // Play past the fade-in, which runs even with the safety stage off.
     render(&mut parts, 1_024, block, &[]);
@@ -893,9 +1022,10 @@ fn offline_events_play_on_their_frames_at_any_block_size() {
         };
         let mut parts = create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let note = c.add_module("loom.io.midi-note").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(note, "gate", out, "in").unwrap();
+        let note = c.add_module(&midi::NOTE_IN).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         let (mut left, mut right) = (vec![0.0; 1_500], vec![0.0; 1_500]);
         for (start, n) in offline::blocks(left.len(), block) {

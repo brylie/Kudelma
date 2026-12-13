@@ -25,7 +25,7 @@ Each kind of document has one job, so readers know what to trust and writers kno
 |---|---|---|---|
 | **Decision (ADR)** | [`adr/`](adr/README.md) | One decision: context, options, the choice, consequences. | Frozen once accepted. A changed decision gets a new ADR that [refines or supersedes](adr/README.md#when-a-new-adr-changes-an-old-one) the old one. |
 | **Specification** | [`design/`](design/README.md) | How a feature works: behaviour, rules, acceptance criteria, out of scope, open points. | Written before the code ([spec first](design/README.md#spec-first)). Living: updated with the code it describes. |
-| **Product** | [`product/`](product/vision.md) | Vision, personas and use cases, requirements, roadmap, open questions. | Living. |
+| **Product** | [`product/`](product/vision.md) | Vision, design philosophy, personas and use cases, requirements, roadmap, open questions. | Living. |
 | **Guide** | `guide/`, `dev/` | How to use LoomDSP, or how to work on it. | Living. |
 | **Explainer** | [`learn/`](learn/README.md) | The theory behind a feature: what the signal is, why the obvious approach fails, how other modular systems do it. | Living: updated with the behaviour it explains. |
 | **Benchmark** | [`benchmarks/`](benchmarks/) | Measurements on a stated machine and date. | Add new results; keep old ones for comparison. |
@@ -38,6 +38,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | Document | Purpose |
 |---|---|
 | [Vision](product/vision.md) | Why LoomDSP exists, goals, non-goals, and success measures |
+| [Design philosophy](product/philosophy.md) | The leanings behind the design, such as living systems and creativity by constraint, and how they trade off |
 | [Personas and use cases](product/personas-and-use-cases.md) | Who we build for and what they need to do |
 | [Functional requirements](product/requirements.md) | What the system must do, with IDs and priorities |
 | [Non-functional requirements](product/non-functional-requirements.md) | Performance, real-time safety, portability, quality |
@@ -64,6 +65,10 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [UI redesign canvas, 2026-11-27](research/2026-11-ui-redesign.md) | A design canvas for module anatomy, faces, and signal colours, its two reviews, and the colours measured on the real tile |
 | [VCV collections against our catalogue, 2026-11-28](research/2026-11-vcv-collections-survey.md) | Eleven VCV Rack collections sorted into kinds of module, mapped to the catalogue, with 22 gaps |
 | [Living systems brainstorm, 2026-11-28](research/2026-11-living-systems-brainstorm.md) | Module ideas from physics, chaos, geometry, biology, and number theory, sorted by mechanism, with candidate traits |
+| [Automation lane conventions, 2026-12-08](research/2026-12-08-automation-lane-conventions.md) | What DAW players expect from automation lanes, and which conventions the Automation dock keeps or leaves, behind ADR-0077 |
+| [Built-in copies in the module library, 2026-12-12](research/2026-12-12-built-in-copies-audit.md) | Which modules hold their job more than once, by the test in ADR-0081, and which of them Brylie decides on |
+| [Tape processing, 2026-12-12](research/2026-12-12-tape-processing.md) | Published theory of tape saturation, loss, head bump, wow and flutter, and noise, and what tape effects commonly offer, behind the Tape module and the shared tape DSP |
+| [Spike recovery, the bell near Nyquist, and make-up gain, 2026-12-12](research/2026-12-12-spike-recovery-and-bell.md) | How long Dynamics and the All-Pass stay affected after a huge spike and the fixes, a matched bell on the EQ's own filter, and a draft for automatic make-up gain |
 | [Wavetable aliasing, 2026-12-04](research/2026-12-wavetable-aliasing.md) | Aliasing and the loss in the top band, measured for each level spacing and length, behind ADR-0065 |
 
 ## Benchmarks

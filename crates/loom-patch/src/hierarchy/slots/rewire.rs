@@ -1,5 +1,8 @@
 //! Preserves links and mappings when a slot changes its part.
 
+// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 impl Hierarchy {

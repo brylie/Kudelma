@@ -17,7 +17,18 @@ const SLOT: DataSlotSpec = DataSlotSpec {
 
 /// The pitches of the 5-limit just set, as a Scala file writes them.
 const JUST: [&str; 12] = [
-    "16/15", "9/8", "6/5", "5/4", "4/3", "45/32", "3/2", "8/5", "5/3", "9/5", "15/8", "2/1",
+    "16/15",
+    "9/8",
+    "6/5",
+    "5/4",
+    "4/3",
+    "45/32",
+    "3/2",
+    "8/5",
+    "5/3",
+    "9/5",
+    "15/8",
+    "2/1",
 ];
 
 /// Pitches as a file writes them make the same tuning as the file, and keep

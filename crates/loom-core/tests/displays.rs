@@ -9,7 +9,7 @@ use assert_no_alloc::assert_no_alloc;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleRole,
     Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget,
-    create_engine,
+    create_engine, param,
 };
 use std::sync::Arc;
 
@@ -122,8 +122,8 @@ fn process(parts: &mut EngineParts, frames: usize) -> Vec<f32> {
 #[test]
 fn values_reach_the_controller_after_the_block() {
     let mut parts = engine(4);
-    let lamp = parts.controller.add_module("test.lamp").unwrap();
-    parts.controller.set_param_named(lamp, "level", 0.75).unwrap();
+    let lamp = parts.controller.add_module(&LAMP).unwrap();
+    parts.controller.set(lamp, param!(LAMP, "level"), 0.75).unwrap();
     parts.controller.commit().unwrap();
     // Not run yet: 0.
     assert_eq!(parts.controller.display(lamp, 0), Some(0.0));
@@ -145,7 +145,7 @@ fn values_reach_the_controller_after_the_block() {
 #[test]
 fn a_trigger_stays_until_it_is_read() {
     let mut parts = engine(4);
-    let lamp = parts.controller.add_module("test.lamp").unwrap();
+    let lamp = parts.controller.add_module(&LAMP).unwrap();
     parts.controller.commit().unwrap();
     // Ten blocks: the trigger fired in the first one.
     process(&mut parts, 640);
@@ -161,15 +161,15 @@ fn a_trigger_stays_until_it_is_read() {
 fn a_reused_slot_starts_at_zero() {
     // One slot, so the second module must reuse the first one's.
     let mut parts = engine(1);
-    let first = parts.controller.add_module("test.lamp").unwrap();
-    parts.controller.set_param_named(first, "level", 1.0).unwrap();
+    let first = parts.controller.add_module(&LAMP).unwrap();
+    parts.controller.set(first, param!(LAMP, "level"), 1.0).unwrap();
     parts.controller.commit().unwrap();
     process(&mut parts, 64);
     assert_eq!(parts.controller.display(first, 0), Some(1.0));
 
     parts.controller.remove_module(first).unwrap();
     parts.controller.commit().unwrap();
-    let second = parts.controller.add_module("test.lamp").unwrap();
+    let second = parts.controller.add_module(&LAMP).unwrap();
     parts.controller.commit().unwrap();
     // The engine still holds the first module's values, but they are not
     // the second module's.
@@ -185,9 +185,9 @@ fn a_reused_slot_starts_at_zero() {
 fn reading_values_does_not_change_the_audio() {
     let render = |read: bool| {
         let mut parts = engine(4);
-        let lamp = parts.controller.add_module("test.lamp").unwrap();
-        let out = parts.controller.add_module("test.lamp").unwrap();
-        parts.controller.set_param_named(out, "level", 0.25).unwrap();
+        let lamp = parts.controller.add_module(&LAMP).unwrap();
+        let out = parts.controller.add_module(&LAMP).unwrap();
+        parts.controller.set(out, param!(LAMP, "level"), 0.25).unwrap();
         parts.controller.commit().unwrap();
         let mut audio = Vec::new();
         for _ in 0..10 {
@@ -211,7 +211,7 @@ fn display_values_never_allocate_on_the_audio_thread() {
     for i in 0..200usize {
         // Control thread: allocation allowed here.
         if i % 3 == 0 {
-            lamps.push(parts.controller.add_module("test.lamp").unwrap());
+            lamps.push(parts.controller.add_module(&LAMP).unwrap());
         }
         if i % 5 == 0
             && lamps.len() > 2

@@ -1,12 +1,17 @@
 use super::*;
+use loom_core::{input, output};
+use loom_modules::{display, env, filter, note, test_modules};
 
 /// A patch with an envelope, whose light is `level`, and a Level Meter
 /// on its output, whose meter shares the name `out` with the output.
 fn patch() -> (crate::App, u32, u32) {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap();
-    app.session.controller.connect_named(env, "out", meter, "in").unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    let meter = app.session.controller.add_module(&display::METER).unwrap();
+    app.session
+        .controller
+        .connect_ports(env, output!(env::ENVELOPE, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
     app.commit();
     (app, env.0, meter.0)
 }
@@ -77,7 +82,7 @@ fn every_part_of_every_module_round_trips_through_its_name() {
     let mut app = crate::App::new(crate::tests::app_args());
     for descriptor in loom_modules::ALL {
         // A new patch has its one Transport already.
-        let id = match app.session.controller.add_module(descriptor.id) {
+        let id = match app.session.controller.add_module(descriptor) {
             Err(loom_core::LoomError::SecondTransport(existing)) => existing.0,
             added => added.unwrap().0,
         };
@@ -124,10 +129,10 @@ fn every_part_of_every_module_round_trips_through_its_name() {
 #[test]
 fn a_data_widget_shares_its_name_and_round_trips() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let seq = app.session.controller.add_module("test.sequence").unwrap().0;
+    let seq = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = |slot: &str| widgets.iter().position(|w| w.data_slot() == Some(slot)).unwrap();
     let rows = Part::Data(seq, grid("length"));
     assert!(
@@ -169,7 +174,7 @@ fn a_data_widget_shares_its_name_and_round_trips() {
 #[test]
 fn prefixes_and_errors() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let svf = app.session.controller.add_module(&filter::SVF).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
     assert!(matches!(find(graph, h, svf, "cutoff"), Ok(Part::Control(..))));
@@ -177,11 +182,11 @@ fn prefixes_and_errors() {
     assert!(matches!(input, Part::Port(PortRef { output: false, .. })));
     assert_eq!(name(graph, h, input), Some(format!("{svf}:input:cutoff")));
     assert!(matches!(
-        find(graph, h, svf, "output:lowpass"),
+        find(graph, h, svf, "output:low_pass"),
         Ok(Part::Port(PortRef { output: true, .. }))
     ));
-    let error = find(graph, h, svf, "input:lowpass").unwrap_err();
-    assert!(error.contains("no input `lowpass`"), "{error}");
+    let error = find(graph, h, svf, "input:low_pass").unwrap_err();
+    assert!(error.contains("no input `low_pass`"), "{error}");
     let error = find(graph, h, svf, "output:cutoff").unwrap_err();
     assert!(error.contains("no output `cutoff`"), "{error}");
     assert_eq!(find(graph, h, 999, "cutoff"), Err("no module 999".to_string()));
@@ -259,7 +264,7 @@ fn param_and_exposed_prefixes_name_one_kind() {
     assert!(error.contains("exposes no `nonsense`"), "{error}");
 
     let mut app = crate::App::new(crate::tests::app_args());
-    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let svf = app.session.controller.add_module(&filter::SVF).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
     assert_eq!(find(graph, h, svf, "param:cutoff"), find(graph, h, svf, "cutoff"));
@@ -310,10 +315,10 @@ fn every_display_kind_has_its_word() {
 #[test]
 fn a_chord_list_is_named_by_its_field_and_slot() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let chord = app.session.controller.add_module("loom.note.chord").unwrap().0;
+    let chord = app.session.controller.add_module(&note::CHORD).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = loom_modules::note::CHORD.panel.widgets;
+    let widgets = note::CHORD.panel.widgets;
     for field in loom_core::ChordField::ALL {
         let index = widgets
             .iter()

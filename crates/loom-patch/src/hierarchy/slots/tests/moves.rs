@@ -1,6 +1,7 @@
 //! Moving a slot across an editor boundary or copying it.
 
 use super::*;
+use loom_modules::filter;
 
 /// The slot, its held parts, its cables, and the audio all survive
 /// moving it into and back out of another sub-patch.
@@ -160,7 +161,7 @@ fn moving_a_fading_slot_requires_the_swap_to_finish() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(SLOT_FILE).unwrap());
     let slot = inside(&hierarchy, 9);
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, &filter::SVF.kind())
         .unwrap();
     let level = ModulePath::top(2);
     let before = hierarchy.clone();
@@ -208,7 +209,7 @@ fn an_empty_slot_can_be_reexposed_and_resolves_when_filled() {
     invalid.subpatches.get_mut("voice").unwrap().exposed[0].item.name = "made up".to_string();
     assert!(invalid.flatten(controller.registry(), &mut FlatIds::new()).is_err());
     let part = hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.one-pole@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, &filter::ONEPOLE.kind())
         .unwrap()
         .part;
     hierarchy.sync(&mut controller).unwrap();
@@ -305,7 +306,7 @@ fn a_departing_subpatch_retires_its_nested_slot() {
     let nested = hierarchy.id_at(&hierarchy.path_of(comb), 9).unwrap();
     assert!(hierarchy.slot(nested).is_some());
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.ladder@1")
+        .swap_to_module(&mut controller, &layout, slot, &filter::LADDER.kind())
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     hierarchy.finish_all_fades(&mut controller);

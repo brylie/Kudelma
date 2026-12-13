@@ -1,0 +1,384 @@
+//! Live values on the canvas: cables, modulation dots, knobs, and previews.
+
+use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{display, env, eq, filter, io, math, midi, mix, transport, ui};
+
+/// Stereo cable widths appear on both ports and clear after disconnection.
+#[test]
+fn stereo_cable_hover_follows_the_compile_report() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
+    assert_eq!(scene.cables()[0].width, loom_canvas::CableWidth::Stereo);
+    assert!(
+        scene.module(join.0).unwrap().outputs[0]
+            .hover
+            .description
+            .contains("Stereo")
+    );
+    assert!(
+        scene.module(out.0).unwrap().inputs[0]
+            .hover
+            .description
+            .contains("Stereo")
+    );
+    let input = c.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
+    c.disconnect(input).unwrap();
+    c.commit().unwrap();
+    let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
+    assert!(
+        !scene.module(out.0).unwrap().inputs[0]
+            .hover
+            .description
+            .contains("Stereo")
+    );
+}
+
+/// A voice bundle uses its compiled stroke and the inspector names its exact width.
+#[test]
+fn bundle_cable_and_inspector_use_compiled_voice_width() {
+    let mut ui = crate::ui_test::Ui::open("polysynth.ron");
+    let graph = ui.app().session.controller.graph();
+    let (note, _) = graph
+        .nodes()
+        .find(|(_, node)| node.descriptor.id == midi::NOTE_IN.id)
+        .unwrap();
+    assert!(
+        ui.app()
+            .session
+            .scene
+            .cables()
+            .iter()
+            .any(|wire| wire.from.0 == note.0 && wire.width == loom_canvas::CableWidth::Bundle)
+    );
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![note.0])));
+    let crate::inspector::Inspector::Module(model) = ui.app().inspector_model() else {
+        panic!("note inspector")
+    };
+    assert!(
+        model
+            .ports
+            .iter()
+            .any(|port| port.direction == "Output" && port.details.ends_with("8 voices"))
+    );
+}
+
+/// A modulated knob carries the engine's live value while an
+/// assignment is on, and none when every assignment is off.
+#[test]
+fn modulated_knobs_carry_the_live_value() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let controller = &mut parts.controller;
+    let source = controller.add_module(&math::CONSTANT).unwrap();
+    controller.set(source, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
+    let id = controller
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.2,
+        )
+        .unwrap();
+    let cutoff = controller.graph().node(filter).unwrap().descriptor;
+    let knob = cutoff.panel.widgets.iter().position(|w| w.binds("cutoff")).unwrap();
+    controller.commit().unwrap();
+    let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+    parts.engine.process(&mut left, &mut right);
+
+    let mut values = PanelValues::new();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    let live = values.get(filter.0, knob).unwrap().live.expect("a live value");
+    assert_eq!(Some(live), parts.controller.modulated(filter, 0));
+    // The resonance knob is not modulated.
+    let other = 1 - knob;
+    assert_eq!(values.get(filter.0, other).unwrap().live, None);
+
+    parts.controller.set_assignment_enabled(id, false).unwrap();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    assert_eq!(values.get(filter.0, knob).unwrap().live, None);
+}
+
+/// The frame refresh changes only the live dot, and only when it moved,
+/// so a still value keeps the panel generation.
+#[test]
+fn the_frame_refresh_touches_only_live_dots() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let controller = &mut parts.controller;
+    let source = controller.add_module(&math::CONSTANT).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
+    controller
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.2,
+        )
+        .unwrap();
+    let d = controller.graph().node(filter).unwrap().descriptor;
+    let knob = d.panel.widgets.iter().position(|w| w.binds("cutoff")).unwrap();
+    controller.commit().unwrap();
+
+    let mut values = PanelValues::new();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    assert_eq!(values.get(filter.0, knob).unwrap().live, None, "not swapped in yet");
+    let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+    parts.engine.process(&mut left, &mut right);
+    let before = values.get(filter.0, knob).unwrap().clone();
+    update_live_values(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        LiveScope::All,
+        &mut LiveSource::Now,
+    );
+    let after = values.get(filter.0, knob).unwrap().clone();
+    assert!(after.live.is_some());
+    assert_eq!(WidgetValue { live: None, ..after }, before, "only the dot changed");
+    let generation = values.generation();
+    update_live_values(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        LiveScope::All,
+        &mut LiveSource::Now,
+    );
+    assert_eq!(values.generation(), generation, "a still value changes nothing");
+}
+
+/// Dragging an assignment that is off shows only its arc, but the knob
+/// keeps its live dot while another assignment is on.
+#[test]
+fn dragging_an_off_assignment_keeps_the_live_dot() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let controller = &mut parts.controller;
+    let source = controller.add_module(&math::CONSTANT).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
+    controller
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.2,
+        )
+        .unwrap();
+    let off = controller
+        .assign(
+            filter,
+            output!(filter::SVF, "low_pass"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.1,
+        )
+        .unwrap();
+    controller.set_assignment_enabled(off, false).unwrap();
+    let d = controller.graph().node(filter).unwrap().descriptor;
+    let knob = d.panel.widgets.iter().position(|w| w.binds("cutoff")).unwrap();
+    controller.commit().unwrap();
+    let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+    parts.engine.process(&mut left, &mut right);
+
+    let mut values = PanelValues::new();
+    update_panel_values_dragging(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        &BTreeMap::new(),
+        &TextValues::new(),
+        &ClipHolds::default(),
+        Some(off),
+        None,
+        &crate::faces::FaceReadings::default(),
+        &mut LiveSource::Now,
+    );
+    let value = values.get(filter.0, knob).unwrap();
+    assert!(value.live.is_some());
+    assert_eq!(
+        value.modulation,
+        loom_canvas::ModulationMark::Ring,
+        "only the off one's arc"
+    );
+}
+
+#[test]
+fn halfway_up_the_cutoff_knob_is_632_hz() {
+    let value = control_value(WidgetKind::Knob, &CUTOFF, 0.5, &[]);
+    assert!((value - 632.46).abs() < 0.1, "{value}");
+    let back = control_position(WidgetKind::Knob, &CUTOFF, value);
+    assert!((back - 0.5).abs() < 1e-4);
+}
+
+/// A button shows its latch in toggle mode and its hold in momentary
+/// mode, so a latched `on` does not show as a hold (clock.md, Button
+/// details).
+#[test]
+fn a_button_shows_the_parameter_its_mode_chooses() {
+    use loom_core::{EngineConfig, create_engine};
+
+    let parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let mut controller = parts.controller;
+    let id = controller.add_module(&ui::BUTTON).unwrap();
+    controller.set(id, param!(ui::BUTTON, "on"), 1.0).unwrap();
+    let flat = loom_patch::Hierarchy::flat();
+    let index = crate::surface::control_target(
+        controller.graph(),
+        &flat,
+        id.0,
+        crate::surface::WidgetIndex(0),
+        loom_canvas::ControlPart::Main,
+    )
+    .unwrap()
+    .index;
+    assert_eq!(controller.graph().node(id).unwrap().descriptor.params[index].name, "on");
+    controller.set(id, param!(ui::BUTTON, "mode"), 1.0).unwrap();
+    let target = crate::surface::control_target(
+        controller.graph(),
+        &flat,
+        id.0,
+        crate::surface::WidgetIndex(0),
+        loom_canvas::ControlPart::Main,
+    )
+    .unwrap();
+    let (index, spec) = (target.index, target.spec);
+    assert_eq!(spec.name, "hold");
+    let node = controller.graph().node(id).unwrap();
+    // The latch is kept, and the hold is released.
+    assert_eq!(node.params[param!(ui::BUTTON, "on").index()], 1.0);
+    assert_eq!(node.params[index], 0.0);
+}
+
+/// A parameter edit changes the result samples in panel values without
+/// changing the module's panel declaration or rebuilding the scene.
+#[test]
+fn envelope_preview_follows_parameter_edits() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let envelope = parts.controller.add_module(&env::ENVELOPE).unwrap();
+    let mut values = PanelValues::new();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    let before = values.get(envelope.0, 0).unwrap().shape.clone();
+    let panel = panel_view(&env::ENVELOPE);
+    assert_eq!(panel.widgets[0].label, "Shape");
+    assert!(!panel.widgets[0].is_control());
+    let mode = env::ENVELOPE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "mode")
+        .expect("Mode");
+    assert!(matches!(panel.widgets[mode].kind, WidgetViewKind::Select { .. }));
+    let still_generation = values.generation();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    assert_eq!(
+        values.generation(),
+        still_generation,
+        "an unchanged preview needs no redraw"
+    );
+    parts
+        .controller
+        .set(envelope, param!(env::ENVELOPE, "attack"), 1.0)
+        .unwrap();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    assert_ne!(values.get(envelope.0, 0).unwrap().shape, before);
+    assert_eq!(panel, panel_view(&env::ENVELOPE));
+}
+
+/// The EQ's curve is drawn for the engine's sample rate: the same knobs make a
+/// different sound at a different rate, so they draw a different curve.
+#[test]
+fn the_eq_curve_uses_the_engines_sample_rate() {
+    let curve = |sample_rate: f32| {
+        let config = loom_core::EngineConfig::with_sample_rate(sample_rate);
+        let mut parts = loom_core::create_engine(loom_modules::registry(), config);
+        let eq = parts.controller.add_module(&eq::EQ).unwrap();
+        parts.controller.set(eq, param!(eq::EQ, "mid_freq"), 16_000.0).unwrap();
+        parts.controller.set(eq, param!(eq::EQ, "mid_gain"), 12.0).unwrap();
+        let mut values = PanelValues::new();
+        update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+        values.get(eq.0, 0).unwrap().face.as_ref().unwrap().curves[0]
+            .points
+            .clone()
+    };
+    let (low, high) = (curve(44_100.0), curve(96_000.0));
+    // At 20 kHz, the right edge of the curve, the bell measures 1.6 dB at
+    // 44.1 kHz and 8.7 dB at 96 kHz. The curve spans 48 dB.
+    let last = low.len() - 1;
+    let difference = (high[last][1] - low[last][1]) * 48.0;
+    assert!((difference - 7.1).abs() < 0.5, "{difference} dB apart at 20 kHz");
+}
+
+/// A cable is drawn as the signal its output carries, whatever its input
+/// expects, and a scope's line takes the colour of the cable into it, or
+/// with none its port's (panels.md, Drawing the scope trace).
+#[test]
+fn a_cable_and_a_scope_show_the_signal_of_the_output() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let scope = c.add_module(&display::SCOPE).unwrap();
+    let shown = |c: &Controller| {
+        let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
+        let widgets = &scene.module(scope.0).unwrap().panel.widgets;
+        let signal = widgets.iter().find_map(|w| match w.kind {
+            WidgetViewKind::Scope { signal } => Some(signal),
+            _ => None,
+        });
+        (signal.unwrap(), scene.cables().first().map(|cable| cable.signal))
+    };
+    assert_eq!(shown(c), (SignalRole::Audio, None), "its port's");
+    let (from, to) = (
+        c.output(envelope, output!(env::ENVELOPE, "out")).unwrap(),
+        c.input(scope, input!(display::SCOPE, "in")).unwrap(),
+    );
+    c.connect(from, to).unwrap();
+    assert_eq!(shown(c), (SignalRole::Modulation, Some(SignalRole::Modulation)));
+    c.disconnect(to).unwrap();
+    assert_eq!(shown(c), (SignalRole::Audio, None));
+}
+
+/// A known value is not rounded to the key step: 120.37 BPM stays 120.37. A
+/// place with no known value still lands on a tenth of the step.
+#[test]
+fn a_known_value_is_not_rounded_to_the_key_step() {
+    let tempo = ParamSpec {
+        name: "tempo",
+        label: "Tempo",
+        description: "A test parameter.",
+        min: 20.0,
+        max: 300.0,
+        default: 120.0,
+        unit: "BPM",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .key_step(1.0);
+    let knob = WidgetKind::Knob;
+    let position = tempo.normalize(120.37);
+    assert_eq!(control_value(knob, &tempo, position, &[120.37]), 120.37);
+    assert_eq!(control_value(knob, &tempo, position, &[]), 120.4);
+}
+
+/// The tempo and time signature the app shows and steps rings by are the
+/// ones set on the Transport's tile, at once: the controller's own
+/// settings never hear the tile (module audit A-09).
+#[test]
+fn the_played_transport_is_the_transport_tiles() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let transport = c.add_module(&transport::TRANSPORT).unwrap();
+    c.commit().unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "tempo"), 90.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beats"), 6.0).unwrap();
+    // `beat_unit`'s choices are 1, 2, 4, 8, and 16.
+    c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
+        .unwrap();
+    assert_eq!(played_tempo(c), 90.0);
+    assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));
+}

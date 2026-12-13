@@ -6,11 +6,43 @@ use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::{crossover, ladder, one_pole, svf};
 use loom_rt::Smoothed;
+
+pub mod all_pass_stage;
+pub mod bank;
+pub mod biquad;
+pub mod comb;
+pub mod hilbert;
+pub mod low_pass_gate;
+pub mod slope;
+#[cfg(test)]
+pub(crate) mod test_support;
+
+/// The most a long-ringing filter takes in: +60 dB, far above any real signal.
+/// The Hilbert Pair's lowest poles, the Filter Bank's resonant bands, and the
+/// All-Pass's loop ring for seconds, so a peak held only at `loom_dsp::MOST_INPUT` (300 dB) would still
+/// be huge long after the input returns to normal. Below this the filters are
+/// exactly linear.
+const RINGING_INPUT_LIMIT: f32 = 1_000.0;
+
+/// [`loom_dsp::guard`], then held at [`RINGING_INPUT_LIMIT`].
+#[inline]
+pub(crate) fn guard_ringing(x: f32) -> f32 {
+    loom_dsp::guard(x).clamp(-RINGING_INPUT_LIMIT, RINGING_INPUT_LIMIT)
+}
+
+/// A tuned frequency in Hz for a pitch, clamped to 5 Hz and to 0.45 of the
+/// sample rate; a NaN pitch reads 1 kHz for that frame, so it never reaches
+/// a filter's state (filters.md, rule 2).
+#[inline]
+pub(crate) fn tuned_hz(pitch_value: f32, sample_rate: f32) -> f32 {
+    let hz = pitch::to_hz(pitch_value);
+    if hz.is_nan() { 1_000.0 } else { hz }.clamp(5.0, sample_rate * 0.45)
+}
 
 /// The cutoff a filter used on its last sample, voice 1, after its cutoff
 /// input and every assignment: what a response curve's band reads
@@ -57,11 +89,11 @@ const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
 /// tile and has room for its readouts.
 const FACE_COLUMNS: u8 = 11;
 
-/// `loom.filter.multimode`: state variable filter with lowpass, bandpass,
-/// highpass, and notch outputs.
+/// `loom.filter.multimode`: state variable filter with low-pass, band-pass,
+/// high-pass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
     id: "loom.filter.multimode",
-    version: 1,
+    version: 2,
     name: "SVF",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
@@ -88,8 +120,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         PortSpec {
-            name: "lowpass",
-            label: "Lowpass",
+            name: "low_pass",
+            label: "Low-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies below the cutoff.",
             default: PortDefault::Value(0.0),
@@ -97,8 +129,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "bandpass",
-            label: "Bandpass",
+            name: "band_pass",
+            label: "Band-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies near the cutoff.",
             default: PortDefault::Value(0.0),
@@ -106,8 +138,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "highpass",
-            label: "Highpass",
+            name: "high_pass",
+            label: "High-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies above the cutoff.",
             default: PortDefault::Value(0.0),
@@ -151,7 +183,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Svf::new(config))),
     // Eight units wide with the knobs centred: the gutters give the
-    // Resonance caption and the Bandpass and Highpass labels room (#455).
+    // Resonance caption and the Band-pass and High-pass labels room (#455).
     panel: Panel::new(
         FACE_COLUMNS,
         TWO_LEGEND_ROWS + 3,
@@ -164,7 +196,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     displays: &[cutoff_display(24_000.0)],
     data: &[],
     roles: &[FillsRole {
-        outputs: &[("out", "lowpass")],
+        outputs: &[("out", "low_pass")],
         ..FillsRole::of(&roles::FILTER)
     }],
 };
@@ -177,17 +209,20 @@ static SVF_FACE: FaceSpec = FaceSpec {
     reads: &["cutoff"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
-        responses: &["lowpass", "bandpass", "highpass", "notch"],
+        responses: &["low_pass", "band_pass", "high_pass", "notch"],
         magnitude: svf_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
     },
 };
 
-/// SVF's damping for a resonance: 0 to 1 maps to `k` = 2 to 0.02, a Q from
-/// 0.5 to 50.
-fn svf_damping(resonance: f32) -> f32 {
-    2.0 - 1.98 * resonance
+/// SVF's damping for a resonance: 0 to 1 maps to `k = 2 · 100^-r`, from 2
+/// to 0.02, a Q from 0.5 to 50 (ADR-0076, A-19). Each equal step of the knob
+/// multiplies the Q by the same amount, so the resonance grows evenly to the
+/// ear instead of all at the top. At the default 0.2 the Q is about 1.26: the
+/// low-pass is 1.98 dB up at the cutoff and 2.73 dB up at its peak.
+pub(crate) fn svf_damping(resonance: f32) -> f32 {
+    2.0 * (-resonance * core::f32::consts::LN_10 * 2.0).exp()
 }
 
 /// The magnitude of SVF's response `response`, in output order, for the
@@ -229,8 +264,8 @@ struct Svf {
 }
 
 impl Svf {
-    const CUTOFF: usize = SVF.param_index("cutoff").unwrap();
-    const RESONANCE: usize = SVF.param_index("resonance").unwrap();
+    const CUTOFF: usize = param_index!(SVF, "cutoff");
+    const RESONANCE: usize = param_index!(SVF, "resonance");
     fn new(config: &ModuleConfig) -> Self {
         Self {
             sample_rate: config.sample_rate,
@@ -322,7 +357,7 @@ impl Module for Svf {
     }
 }
 
-/// `loom.filter.one-pole`: a first-order filter with lowpass and highpass
+/// `loom.filter.one-pole`: a first-order filter with low-pass and high-pass
 /// outputs, for smoothing and gentle tone control (MT-FILTER-03).
 pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.filter.one-pole",
@@ -353,8 +388,8 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         PortSpec {
-            name: "lowpass",
-            label: "Lowpass",
+            name: "low_pass",
+            label: "Low-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies below the cutoff.",
             default: PortDefault::Value(0.0),
@@ -362,8 +397,8 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "highpass",
-            label: "Highpass",
+            name: "high_pass",
+            label: "High-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies above the cutoff.",
             default: PortDefault::Value(0.0),
@@ -395,7 +430,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     displays: &[cutoff_display(24_000.0)],
     data: &[],
     roles: &[FillsRole {
-        outputs: &[("out", "lowpass")],
+        outputs: &[("out", "low_pass")],
         ..FillsRole::of(&roles::FILTER)
     }],
 };
@@ -407,7 +442,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
     reads: &["cutoff"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
-        responses: &["lowpass", "highpass"],
+        responses: &["low_pass", "high_pass"],
         magnitude: onepole_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
@@ -436,7 +471,7 @@ struct OnePole {
 }
 
 impl OnePole {
-    const CUTOFF: usize = ONEPOLE.param_index("cutoff").unwrap();
+    const CUTOFF: usize = param_index!(ONEPOLE, "cutoff");
     /// A one-pole at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -683,10 +718,10 @@ struct Ladder {
 }
 
 impl Ladder {
-    const CUTOFF: usize = LADDER.param_index("cutoff").unwrap();
-    const RESONANCE: usize = LADDER.param_index("resonance").unwrap();
-    const DRIVE: usize = LADDER.param_index("drive").unwrap();
-    const SLOPE: usize = LADDER.param_index("slope").unwrap();
+    const CUTOFF: usize = param_index!(LADDER, "cutoff");
+    const RESONANCE: usize = param_index!(LADDER, "resonance");
+    const DRIVE: usize = param_index!(LADDER, "drive");
+    const SLOPE: usize = param_index!(LADDER, "slope");
     /// A 24 dB ladder at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         let params = LADDER.params;
@@ -932,9 +967,9 @@ struct Crossover {
 }
 
 impl Crossover {
-    const BANDS: usize = CROSSOVER.param_index("bands").unwrap();
-    const LOW_SPLIT: usize = CROSSOVER.param_index("low_split").unwrap();
-    const HIGH_SPLIT: usize = CROSSOVER.param_index("high_split").unwrap();
+    const BANDS: usize = param_index!(CROSSOVER, "bands");
+    const LOW_SPLIT: usize = param_index!(CROSSOVER, "low_split");
+    const HIGH_SPLIT: usize = param_index!(CROSSOVER, "high_split");
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = config.sample_rate;
@@ -1023,6 +1058,25 @@ impl Module for Crossover {
         self.three.reset(if self.bands >= 0.5 { 1.0 } else { 0.0 });
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &SVF,
+    &ONEPOLE,
+    &LADDER,
+    &CROSSOVER,
+    &slope::SLOPE,
+    &all_pass_stage::ALL_PASS_STAGE,
+    &comb::COMB,
+    &low_pass_gate::LOW_PASS_GATE,
+    &biquad::BIQUAD,
+    &hilbert::HILBERT,
+    &bank::BANK,
+];
 
 #[cfg(test)]
 mod tests;

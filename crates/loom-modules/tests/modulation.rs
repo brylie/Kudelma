@@ -1,11 +1,11 @@
 //! Engine acceptance tests for parameter modulation.
 
 use loom_core::{
-    AssignmentId, Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Polarity, ProbeKind,
-    create_engine,
+    AssignmentId, Controller, EngineConfig, EngineParts, InputKey, MidiEvent, ModuleDescriptor, ModuleId, OutputKey,
+    OutputSafety, ParamKey, Polarity, ProbeKind, create_engine, input, output, param,
 };
-use loom_modules::register_all;
 use loom_modules::test_modules;
+use loom_modules::{dynamics, env, eq, filter, io, level, lfo, logic, math, midi, mix, osc, phase, register_all, ui};
 use std::sync::Arc;
 
 fn engine() -> EngineParts {
@@ -41,8 +41,8 @@ fn render(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
 
 /// Reads a module output through a scope probe, so values outside -1 to 1
 /// are not clipped the way the final audio output is.
-fn capture(parts: &mut EngineParts, module: ModuleId, frames: usize, block: usize) -> Vec<f32> {
-    let output = parts.controller.output_ref(module, "out").unwrap();
+fn capture(parts: &mut EngineParts, module: ModuleId, out: OutputKey, frames: usize, block: usize) -> Vec<f32> {
+    let output = parts.controller.output(module, out).unwrap();
     parts.controller.add_probe(output, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();
     let mut left = vec![0.0; block];
@@ -60,27 +60,45 @@ fn capture(parts: &mut EngineParts, module: ModuleId, frames: usize, block: usiz
     got
 }
 
-fn listen(controller: &mut Controller, module: ModuleId, port: &str) {
-    let audio = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(module, port, audio, "in").unwrap();
+fn listen(controller: &mut Controller, module: ModuleId, port: OutputKey) {
+    let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(module, port, audio, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
 }
 
-fn module(controller: &mut Controller, kind: &str, param: &str, value: f32) -> ModuleId {
+fn module(
+    controller: &mut Controller,
+    kind: &'static loom_core::ModuleDescriptor,
+    param: loom_core::ParamKey,
+    value: f32,
+) -> ModuleId {
     let id = controller.add_module(kind).unwrap();
-    controller.set_param_named(id, param, value).unwrap();
+    controller.set(id, param, value).unwrap();
     id
 }
 
 #[test]
 fn constant_source_lands_on_the_midpoint() {
     let mut parts = engine();
-    let source = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let source = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     parts
         .controller
-        .add_assignment_named(source, "out", sink, "level", 0.5)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        )
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
 
     let left = render(&mut parts, 32, 32);
@@ -95,16 +113,22 @@ fn a_macro_moves_every_parameter_it_is_assigned_to() {
     const DEPTHS: [f32; 3] = [0.1, 0.2, 0.4];
     for (target, depth) in DEPTHS.into_iter().enumerate() {
         let mut parts = engine();
-        let knob = module(&mut parts.controller, "loom.control.macro", "value", 1.0);
+        let knob = module(&mut parts.controller, &ui::MACRO, param!(ui::MACRO, "value"), 1.0);
         let sinks = DEPTHS.map(|depth| {
-            let sink = parts.controller.add_module("test.linear").unwrap();
+            let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
             parts
                 .controller
-                .add_assignment_named(knob, "out", sink, "level", depth)
+                .assign(
+                    knob,
+                    output!(ui::MACRO, "out"),
+                    sink,
+                    param!(test_modules::LINEAR, "level"),
+                    depth,
+                )
                 .unwrap();
             sink
         });
-        let left = capture(&mut parts, sinks[target], 8, 8);
+        let left = capture(&mut parts, sinks[target], output!(test_modules::LINEAR, "out"), 8, 8);
         assert!(left.iter().all(|&sample| sample == depth), "{left:?} vs {depth}");
     }
 }
@@ -115,47 +139,102 @@ fn cutoff_depth_moves_a_tenth_of_the_knob() {
     let expected = spec.denormalize(spec.normalize(1_000.0) + 0.1);
 
     let mut parts = engine();
-    let source = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let sink = parts.controller.add_module("test.log").unwrap();
+    let source = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let sink = parts.controller.add_module(&test_modules::LOG).unwrap();
     parts
         .controller
-        .add_assignment_named(source, "out", sink, "cutoff", 0.1)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LOG, "cutoff"),
+            0.1,
+        )
         .unwrap();
-    let left = capture(&mut parts, sink, 8, 8);
+    let left = capture(&mut parts, sink, output!(test_modules::LOG, "out"), 8, 8);
     assert!(left.iter().all(|&sample| sample == expected), "{left:?} vs {expected}");
 }
 
 #[test]
 fn assignments_sum_then_clamp_and_integers_stay_whole() {
     let mut parts = engine();
-    let a = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let b = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let a = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let b = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     parts
         .controller
-        .add_assignment_named(a, "out", sink, "level", 0.25)
+        .assign(
+            a,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.25,
+        )
         .unwrap();
     parts
         .controller
-        .add_assignment_named(b, "out", sink, "level", 0.25)
+        .assign(
+            b,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.25,
+        )
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     assert!(render(&mut parts, 4, 4).iter().all(|&sample| sample == 0.5));
 
     let mut parts = engine();
-    let a = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let b = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let a = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let b = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     parts
         .controller
-        .add_assignment_named(a, "out", sink, "level", 0.75)
+        .assign(
+            a,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.75,
+        )
         .unwrap();
     parts
         .controller
-        .add_assignment_named(b, "out", sink, "level", 0.75)
+        .assign(
+            b,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.75,
+        )
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     assert!(render(&mut parts, 4, 4).iter().all(|&sample| sample == 1.0));
 
@@ -164,13 +243,24 @@ fn assignments_sum_then_clamp_and_integers_stay_whole() {
     assert_eq!(expected, 1.0);
 
     let mut parts = engine();
-    let source = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let sink = parts.controller.add_module("test.steps").unwrap();
+    let source = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let sink = parts.controller.add_module(&test_modules::STEPS).unwrap();
     parts
         .controller
-        .add_assignment_named(source, "out", sink, "steps", 0.125)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::STEPS, "steps"),
+            0.125,
+        )
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::STEPS, "out"));
     parts.controller.commit().unwrap();
     assert!(render(&mut parts, 4, 4).iter().all(|&sample| sample == expected));
 }
@@ -179,15 +269,21 @@ fn assignments_sum_then_clamp_and_integers_stay_whole() {
 fn depth_zero_matches_no_assignment() {
     fn run(assign: bool) -> Vec<f32> {
         let mut parts = engine();
-        let source = parts.controller.add_module("loom.phase.generator").unwrap();
-        let sink = parts.controller.add_module("test.log").unwrap();
+        let source = parts.controller.add_module(&phase::PHASE).unwrap();
+        let sink = parts.controller.add_module(&test_modules::LOG).unwrap();
         if assign {
             parts
                 .controller
-                .add_assignment_named(source, "phase", sink, "cutoff", 0.0)
+                .assign(
+                    source,
+                    output!(phase::PHASE, "phase"),
+                    sink,
+                    param!(test_modules::LOG, "cutoff"),
+                    0.0,
+                )
                 .unwrap();
         }
-        capture(&mut parts, sink, 256, 64)
+        capture(&mut parts, sink, output!(test_modules::LOG, "out"), 256, 64)
     }
 
     let with = run(true);
@@ -200,13 +296,19 @@ fn depth_zero_matches_no_assignment() {
 fn modulated_output_is_independent_of_block_size() {
     fn run(block: usize) -> Vec<f32> {
         let mut parts = engine();
-        let source = parts.controller.add_module("loom.phase.generator").unwrap();
-        let sink = parts.controller.add_module("test.linear").unwrap();
+        let source = parts.controller.add_module(&phase::PHASE).unwrap();
+        let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
         parts
             .controller
-            .add_assignment_named(source, "phase", sink, "level", 0.2)
+            .assign(
+                source,
+                output!(phase::PHASE, "phase"),
+                sink,
+                param!(test_modules::LINEAR, "level"),
+                0.2,
+            )
             .unwrap();
-        listen(&mut parts.controller, sink, "out");
+        listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
         parts.controller.commit().unwrap();
         render(&mut parts, 512, block)
     }
@@ -220,14 +322,33 @@ fn modulated_output_is_independent_of_block_size() {
 #[test]
 fn assignment_loop_delays_the_assignment_and_plays() {
     let mut parts = engine();
-    let source = module(&mut parts.controller, "test.linear", "level", 0.5);
-    let filter = parts.controller.add_module("loom.math.add").unwrap();
-    parts.controller.connect_named(source, "out", filter, "a").unwrap();
+    let source = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        0.5,
+    );
+    let filter = parts.controller.add_module(&math::ADD).unwrap();
     parts
         .controller
-        .add_assignment_named(filter, "out", source, "level", 0.5)
+        .connect_ports(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            filter,
+            input!(math::ADD, "a"),
+        )
         .unwrap();
-    listen(&mut parts.controller, filter, "out");
+    parts
+        .controller
+        .assign(
+            filter,
+            output!(math::ADD, "out"),
+            source,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        )
+        .unwrap();
+    listen(&mut parts.controller, filter, output!(math::ADD, "out"));
     let report = parts.controller.commit().unwrap();
     assert_eq!(report.inserted_assignment_delays().count(), 1);
     assert_eq!(report.inserted_delays().count(), 0);
@@ -242,12 +363,23 @@ fn assignment_loop_delays_the_assignment_and_plays() {
 #[test]
 fn self_assignment_is_a_one_sample_loop() {
     let mut parts = engine();
-    let sink = module(&mut parts.controller, "test.linear", "level", 0.5);
+    let sink = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        0.5,
+    );
     parts
         .controller
-        .add_assignment_named(sink, "out", sink, "level", 1.0)
+        .assign(
+            sink,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            1.0,
+        )
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     let report = parts.controller.commit().unwrap();
     assert_eq!(report.inserted_assignment_delays().count(), 1);
     assert_eq!(report.inserted_delays().count(), 0);
@@ -260,16 +392,22 @@ fn self_assignment_is_a_one_sample_loop() {
 fn polarity_override_remaps_a_bipolar_source() {
     fn run(polarity: Option<Polarity>) -> f32 {
         let mut parts = engine();
-        let source = parts.controller.add_module("test.linear").unwrap();
-        let sink = parts.controller.add_module("test.linear").unwrap();
+        let source = parts.controller.add_module(&test_modules::LINEAR).unwrap();
+        let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
         let id = parts
             .controller
-            .add_assignment_named(source, "out", sink, "level", 1.0)
+            .assign(
+                source,
+                output!(test_modules::LINEAR, "out"),
+                sink,
+                param!(test_modules::LINEAR, "level"),
+                1.0,
+            )
             .unwrap();
         if let Some(polarity) = polarity {
             parts.controller.set_assignment_polarity(id, Some(polarity)).unwrap();
         }
-        listen(&mut parts.controller, sink, "out");
+        listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
         parts.controller.commit().unwrap();
         render(&mut parts, 1, 1)[0]
     }
@@ -281,6 +419,8 @@ fn polarity_override_remaps_a_bipolar_source() {
 
 /// A missing source remains inert even when its assignment forces unipolar.
 #[test]
+// edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn unknown_source_never_moves_a_modulated_parameter() {
     let mut parts = engine();
     let source = ModuleId(100);
@@ -299,7 +439,7 @@ fn unknown_source_never_moves_a_modulated_parameter() {
             },
         )
         .unwrap();
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     let id = parts
         .controller
         .add_assignment_named(source, "out", sink, "level", 1.0)
@@ -308,7 +448,7 @@ fn unknown_source_never_moves_a_modulated_parameter() {
         .controller
         .set_assignment_polarity(id, Some(Polarity::Unipolar))
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     assert!(render(&mut parts, 512, 77).iter().all(|&sample| sample == 0.0));
     parts.controller.set_assignment_depth(id, 0.5).unwrap();
@@ -317,6 +457,8 @@ fn unknown_source_never_moves_a_modulated_parameter() {
 
 /// Links into a placeholder still participate in feedback detection.
 #[test]
+// edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn unknown_target_keeps_the_feedback_edge() {
     let mut parts = engine();
     let missing = ModuleId(100);
@@ -335,7 +477,7 @@ fn unknown_target_keeps_the_feedback_edge() {
             },
         )
         .unwrap();
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     parts
         .controller
         .add_assignment_named(missing, "out", sink, "level", 1.0)
@@ -344,7 +486,7 @@ fn unknown_target_keeps_the_feedback_edge() {
         .controller
         .add_assignment_named(sink, "out", missing, "depth", 1.0)
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     assert_eq!(parts.controller.last_report().loops.len(), 1);
     assert_eq!(parts.controller.last_report().inserted_assignment_delays().count(), 1);
@@ -358,13 +500,24 @@ fn unknown_target_keeps_the_feedback_edge() {
 #[test]
 fn depth_and_enabled_apply_at_the_next_buffer() {
     let mut parts = engine();
-    let source = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let source = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     let id = parts
         .controller
-        .add_assignment_named(source, "out", sink, "level", 0.5)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        )
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     assert!(render(&mut parts, 4, 4).iter().all(|&sample| sample == 0.5));
 
@@ -383,19 +536,31 @@ fn depth_and_enabled_apply_at_the_next_buffer() {
 #[test]
 fn deleting_a_module_removes_its_assignments() {
     let mut parts = engine();
-    let source = parts.controller.add_module("test.linear").unwrap();
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let source = parts.controller.add_module(&test_modules::LINEAR).unwrap();
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     parts
         .controller
-        .add_assignment_named(source, "out", sink, "level", 0.5)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        )
         .unwrap();
     parts.controller.remove_module(source).unwrap();
     assert!(parts.controller.graph().assignments().next().is_none());
 
-    let source = parts.controller.add_module("test.linear").unwrap();
+    let source = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     parts
         .controller
-        .add_assignment_named(source, "out", sink, "level", 0.5)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        )
         .unwrap();
     parts.controller.remove_module(sink).unwrap();
     assert!(parts.controller.graph().assignments().next().is_none());
@@ -420,13 +585,18 @@ struct Rig {
 }
 
 impl Rig {
-    fn new(kind: &str, base: &[(&str, f32)]) -> Self {
+    fn new(kind: &'static ModuleDescriptor, base: &[(ParamKey, f32)]) -> Self {
         let mut parts = engine();
         let sink = parts.controller.add_module(kind).unwrap();
         for &(param, value) in base {
-            parts.controller.set_param_named(sink, param, value).unwrap();
+            parts.controller.set(sink, param, value).unwrap();
         }
-        let source = module(&mut parts.controller, "test.linear", "level", 1.0);
+        let source = module(
+            &mut parts.controller,
+            &test_modules::LINEAR,
+            param!(test_modules::LINEAR, "level"),
+            1.0,
+        );
         Self {
             parts,
             sink,
@@ -435,23 +605,30 @@ impl Rig {
         }
     }
 
-    fn assign(&mut self, param: &str, depth: f32) {
+    fn assign(&mut self, param: ParamKey, depth: f32) {
+        let source = output!(test_modules::LINEAR, "out");
         let id = self
             .parts
             .controller
-            .add_assignment_named(self.source, "out", self.sink, param, depth)
+            .assign(self.source, source, self.sink, param, depth)
             .unwrap();
         self.assignments.push(id);
     }
 
     /// Plays `left` and `right` of the sink to the audio output.
-    fn listen(&mut self, left: &str, right: &str) {
-        let audio = self.parts.controller.add_module("loom.io.audio-out").unwrap();
+    fn listen(&mut self, left: OutputKey, right: OutputKey) {
+        let audio = self.parts.controller.add_module(&io::AUDIO_OUT).unwrap();
         let controller = &mut self.parts.controller;
-        let join = controller.add_module("loom.mix.join").unwrap();
-        controller.connect_named(self.sink, left, join, "left").unwrap();
-        controller.connect_named(self.sink, right, join, "right").unwrap();
-        controller.connect_named(join, "out", audio, "in").unwrap();
+        let join = controller.add_module(&mix::JOIN).unwrap();
+        controller
+            .connect_ports(self.sink, left, join, input!(mix::JOIN, "left"))
+            .unwrap();
+        controller
+            .connect_ports(self.sink, right, join, input!(mix::JOIN, "right"))
+            .unwrap();
+        controller
+            .connect_ports(join, output!(mix::JOIN, "out"), audio, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         controller.commit().unwrap();
     }
 
@@ -487,16 +664,30 @@ impl Rig {
 fn envelope_returns_to_base_sustain() {
     for how in REMOVALS {
         let mut rig = Rig::new(
-            "loom.mod.envelope",
-            &[("attack", 0.0005), ("decay", 0.0005), ("sustain", 0.5)],
+            &env::ENVELOPE,
+            &[
+                (param!(env::ENVELOPE, "attack"), 0.0005),
+                (param!(env::ENVELOPE, "decay"), 0.0005),
+                (param!(env::ENVELOPE, "sustain"), 0.5),
+            ],
         );
-        let gate = module(&mut rig.parts.controller, "test.linear", "level", 1.0);
+        let gate = module(
+            &mut rig.parts.controller,
+            &test_modules::LINEAR,
+            param!(test_modules::LINEAR, "level"),
+            1.0,
+        );
         rig.parts
             .controller
-            .connect_named(gate, "out", rig.sink, "gate")
+            .connect_ports(
+                gate,
+                output!(test_modules::LINEAR, "out"),
+                rig.sink,
+                input!(env::ENVELOPE, "gate"),
+            )
             .unwrap();
-        rig.assign("sustain", 0.5);
-        rig.listen("out", "out");
+        rig.assign(param!(env::ENVELOPE, "sustain"), 0.5);
+        rig.listen(output!(env::ENVELOPE, "out"), output!(env::ENVELOPE, "out"));
 
         let (modulated, _) = rig.render(4_800);
         let last = modulated[modulated.len() - 1];
@@ -512,20 +703,38 @@ fn envelope_returns_to_base_sustain() {
 #[test]
 fn divide_returns_to_base_n_and_offset() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.clock.divide", &[("n", 2.0), ("offset", 0.0)]);
+        let mut rig = Rig::new(
+            &logic::DIVIDE,
+            &[
+                (param!(logic::DIVIDE, "division"), 2.0),
+                (param!(logic::DIVIDE, "offset"), 0.0),
+            ],
+        );
         let controller = &mut rig.parts.controller;
-        let phase = controller.add_module("loom.phase.generator").unwrap();
-        let triggers = controller.add_module("loom.phase.trigger").unwrap();
-        controller.connect_named(phase, "phase", triggers, "phase").unwrap();
+        let phase = controller.add_module(&phase::PHASE).unwrap();
+        let triggers = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
         controller
-            .connect_named(triggers, "trigger", rig.sink, "trigger")
+            .connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                triggers,
+                input!(phase::PHASE_TRIGGER, "phase"),
+            )
+            .unwrap();
+        controller
+            .connect_ports(
+                triggers,
+                output!(phase::PHASE_TRIGGER, "trigger"),
+                rig.sink,
+                input!(logic::DIVIDE, "clock"),
+            )
             .unwrap();
         if how.is_some() {
-            // n goes to 4 and offset to 1.
-            rig.assign("n", 2.0 / 63.0);
-            rig.assign("offset", 1.0 / 63.0);
+            // Division goes to 4 and offset to 1.
+            rig.assign(param!(logic::DIVIDE, "division"), 2.0 / 63.0);
+            rig.assign(param!(logic::DIVIDE, "offset"), 1.0 / 63.0);
         }
-        rig.listen("trigger", "trigger");
+        rig.listen(output!(logic::DIVIDE, "trigger"), output!(logic::DIVIDE, "trigger"));
         let before = rig.render(9_600).0;
         if let Some(how) = how {
             rig.remove(how);
@@ -545,14 +754,20 @@ fn divide_returns_to_base_n_and_offset() {
 #[test]
 fn note_in_returns_to_base_channel_and_bend_range() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.io.midi-note", &[("channel", 0.0), ("bend-range", 2.0)]);
+        let mut rig = Rig::new(
+            &midi::NOTE_IN,
+            &[
+                (param!(midi::NOTE_IN, "channel"), 0.0),
+                (param!(midi::NOTE_IN, "bend_range"), 2.0),
+            ],
+        );
         if how.is_some() {
             // The channel goes to 2, which ignores channel 1 below, and the
             // bend range goes to 12 semitones.
-            rig.assign("channel", 2.0 / 16.0);
-            rig.assign("bend-range", 10.0 / 48.0);
+            rig.assign(param!(midi::NOTE_IN, "channel"), 2.0 / 16.0);
+            rig.assign(param!(midi::NOTE_IN, "bend_range"), 10.0 / 48.0);
         }
-        rig.listen("pitch", "gate");
+        rig.listen(output!(midi::NOTE_IN, "pitch"), output!(midi::NOTE_IN, "gate"));
         rig.render(256);
         if let Some(how) = how {
             rig.remove(how);
@@ -573,12 +788,12 @@ fn note_in_returns_to_base_channel_and_bend_range() {
 #[test]
 fn noise_returns_to_base_seed() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.osc.noise", &[("seed", 1.0)]);
+        let mut rig = Rig::new(&osc::NOISE, &[(param!(osc::NOISE, "seed"), 1.0)]);
         if how.is_some() {
             // The seed goes to 101.
-            rig.assign("seed", 100.0 / 65_534.0);
+            rig.assign(param!(osc::NOISE, "seed"), 100.0 / 65_534.0);
         }
-        rig.listen("out", "out");
+        rig.listen(output!(osc::NOISE, "out"), output!(osc::NOISE, "out"));
         let before = rig.render(256).0;
         if let Some(how) = how {
             rig.remove(how);
@@ -602,14 +817,24 @@ fn noise_returns_to_base_seed() {
 fn cable_cycle_is_broken_before_an_assignment_that_needs_no_delay() {
     let mut parts = engine();
     let controller = &mut parts.controller;
-    let first = controller.add_module("loom.math.add").unwrap();
-    let second = controller.add_module("loom.level.factor-offset").unwrap();
-    controller.connect_named(first, "out", second, "in").unwrap();
-    controller.connect_named(second, "out", first, "a").unwrap();
+    let first = controller.add_module(&math::ADD).unwrap();
+    let second = controller.add_module(&level::SCALE).unwrap();
     controller
-        .add_assignment_named(first, "out", second, "offset", 0.5)
+        .connect_ports(first, output!(math::ADD, "out"), second, input!(level::SCALE, "in"))
         .unwrap();
-    listen(controller, second, "out");
+    controller
+        .connect_ports(second, output!(level::SCALE, "out"), first, input!(math::ADD, "a"))
+        .unwrap();
+    controller
+        .assign(
+            first,
+            output!(math::ADD, "out"),
+            second,
+            param!(level::SCALE, "offset"),
+            0.5,
+        )
+        .unwrap();
+    listen(controller, second, output!(level::SCALE, "out"));
     let report = controller.commit().unwrap();
     let delays: Vec<_> = report.inserted_delays().collect();
     assert_eq!(delays.len(), 1, "{delays:?}");
@@ -619,7 +844,7 @@ fn cable_cycle_is_broken_before_an_assignment_that_needs_no_delay() {
 
 /// A knob turn and when its first assignment arrives.
 struct Turn {
-    param: &'static str,
+    param: ParamKey,
     from: f32,
     to: f32,
     /// Frames after the turn at which the assignment is added.
@@ -628,7 +853,7 @@ struct Turn {
 
 impl Turn {
     /// A turn with the assignment added at frame 64, inside every glide.
-    fn new(param: &'static str, from: f32, to: f32) -> Self {
+    fn new(param: ParamKey, from: f32, to: f32) -> Self {
         Self {
             param,
             from,
@@ -641,15 +866,12 @@ impl Turn {
 /// Turns a knob, then adds its first assignment during the glide. The depth
 /// is 0, so the output must follow the same glide as with no assignment,
 /// instead of stepping to the new value (review on #133).
-fn glide_with_depth_zero(kind: &str, turn: &Turn, output: &str, setup: impl Fn(&mut Rig), assign: bool) -> Vec<f32> {
-    let mut rig = Rig::new(kind, &[(turn.param, turn.from)]);
+fn glide_with_depth_zero(turn: &Turn, output: OutputKey, setup: impl Fn(&mut Rig), assign: bool) -> Vec<f32> {
+    let mut rig = Rig::new(turn.param.descriptor(), &[(turn.param, turn.from)]);
     setup(&mut rig);
     rig.listen(output, output);
     rig.render(256);
-    rig.parts
-        .controller
-        .set_param_named(rig.sink, turn.param, turn.to)
-        .unwrap();
+    rig.parts.controller.set(rig.sink, turn.param, turn.to).unwrap();
     let mut out = rig.render(turn.at).0;
     if assign {
         rig.assign(turn.param, 0.0);
@@ -659,22 +881,22 @@ fn glide_with_depth_zero(kind: &str, turn: &Turn, output: &str, setup: impl Fn(&
     out
 }
 
-/// Noise on the sink's `in`.
-fn noise_in(rig: &mut Rig) {
-    let noise = rig.parts.controller.add_module("loom.osc.noise").unwrap();
+/// Noise on the sink's input `input`.
+fn noise_in(rig: &mut Rig, input: InputKey) {
+    let noise = rig.parts.controller.add_module(&osc::NOISE).unwrap();
     rig.parts
         .controller
-        .connect_named(noise, "out", rig.sink, "in")
+        .connect_ports(noise, output!(osc::NOISE, "out"), rig.sink, input)
         .unwrap();
 }
 
 /// Noise on the sink's `in`, with the EQ's mid band raised, so its frequency
 /// and Q change the sound. At 0 dB the bell is flat and they change nothing.
 fn noise_through_raised_mid(rig: &mut Rig) {
-    noise_in(rig);
+    noise_in(rig, input!(eq::EQ, "in"));
     rig.parts
         .controller
-        .set_param_named(rig.sink, "mid_gain", 12.0)
+        .set(rig.sink, param!(eq::EQ, "mid_gain"), 12.0)
         .unwrap();
 }
 
@@ -687,27 +909,39 @@ fn assert_close(got: &[f32], expected: &[f32], tolerance: f32) {
 
 #[test]
 fn depth_zero_added_during_a_glide_continues_the_glide() {
-    let turn = Turn::new("value", 0.0, 1.0);
-    let run = |assign| glide_with_depth_zero("loom.math.constant", &turn, "out", |_| {}, assign);
+    let turn = Turn::new(param!(math::CONSTANT, "value"), 0.0, 1.0);
+    let run = |assign| glide_with_depth_zero(&turn, output!(math::CONSTANT, "out"), |_| {}, assign);
     let without = run(false);
     let with = run(true);
     // Still gliding when the assignment arrives, so a step would show.
     assert!(without[64] < 0.9, "{}", without[64]);
     assert_close(&with, &without, 1e-5);
 
-    let turn = Turn::new("cutoff", 200.0, 8_000.0);
-    let run = |assign| glide_with_depth_zero("loom.filter.multimode", &turn, "lowpass", noise_in, assign);
+    let turn = Turn::new(param!(filter::SVF, "cutoff"), 200.0, 8_000.0);
+    let run = |assign| {
+        glide_with_depth_zero(
+            &turn,
+            output!(filter::SVF, "low_pass"),
+            |rig: &mut Rig| noise_in(rig, input!(filter::SVF, "in")),
+            assign,
+        )
+    };
     assert_close(&run(true), &run(false), 1e-4);
 
     let phase = |rig: &mut Rig| {
-        let phase = rig.parts.controller.add_module("loom.phase.generator").unwrap();
+        let phase = rig.parts.controller.add_module(&phase::PHASE).unwrap();
         rig.parts
             .controller
-            .connect_named(phase, "phase", rig.sink, "phase")
+            .connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                rig.sink,
+                input!(osc::PULSE, "phase"),
+            )
             .unwrap();
     };
-    let turn = Turn::new("width", 0.2, 0.8);
-    let run = |assign| glide_with_depth_zero("loom.osc.pulse", &turn, "out", phase, assign);
+    let turn = Turn::new(param!(osc::PULSE, "width"), 0.2, 0.8);
+    let run = |assign| glide_with_depth_zero(&turn, output!(osc::PULSE, "out"), phase, assign);
     assert_close(&run(true), &run(false), 1e-4);
 }
 
@@ -716,20 +950,41 @@ fn depth_zero_added_during_a_glide_continues_the_glide() {
 /// shows at once. `threshold` reaches the output through the detector.
 #[test]
 fn depth_zero_continues_the_glide_in_eq_crossover_and_dynamics() {
-    let turn = Turn::new("mid_freq", 200.0, 8_000.0);
-    let run = |assign| glide_with_depth_zero("loom.filter.eq", &turn, "out", noise_through_raised_mid, assign);
+    let turn = Turn::new(param!(eq::EQ, "mid_freq"), 200.0, 8_000.0);
+    let run = |assign| glide_with_depth_zero(&turn, output!(eq::EQ, "out"), noise_through_raised_mid, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
-    let turn = Turn::new("low_split", 200.0, 8_000.0);
-    let run = |assign| glide_with_depth_zero("loom.filter.crossover", &turn, "low", noise_in, assign);
+    let turn = Turn::new(param!(filter::CROSSOVER, "low_split"), 200.0, 8_000.0);
+    let run = |assign| {
+        glide_with_depth_zero(
+            &turn,
+            output!(filter::CROSSOVER, "low"),
+            |rig: &mut Rig| noise_in(rig, input!(filter::CROSSOVER, "in")),
+            assign,
+        )
+    };
     assert_close(&run(true), &run(false), 1e-4);
 
-    let turn = Turn::new("output", 0.0, -12.0);
-    let run = |assign| glide_with_depth_zero("loom.fx.dynamics", &turn, "out", noise_in, assign);
+    let turn = Turn::new(param!(dynamics::DYNAMICS, "output"), 1.0, 0.251189);
+    let run = |assign| {
+        glide_with_depth_zero(
+            &turn,
+            output!(dynamics::DYNAMICS, "out"),
+            |rig: &mut Rig| noise_in(rig, input!(dynamics::DYNAMICS, "in")),
+            assign,
+        )
+    };
     assert_close(&run(true), &run(false), 1e-4);
 
-    let turn = Turn::new("threshold", -18.0, -40.0);
-    let run = |assign| glide_with_depth_zero("loom.fx.dynamics", &turn, "out", noise_in, assign);
+    let turn = Turn::new(param!(dynamics::DYNAMICS, "threshold"), -18.0, -40.0);
+    let run = |assign| {
+        glide_with_depth_zero(
+            &turn,
+            output!(dynamics::DYNAMICS, "out"),
+            |rig: &mut Rig| noise_in(rig, input!(dynamics::DYNAMICS, "in")),
+            assign,
+        )
+    };
     assert_close(&run(true), &run(false), 1e-4);
 }
 
@@ -737,21 +992,26 @@ fn depth_zero_continues_the_glide_in_eq_crossover_and_dynamics() {
 /// during a glide does not bend it (#615).
 #[test]
 fn depth_zero_continues_a_logarithmic_glide() {
-    let turn = Turn::new("rate", 1.0, 40.0);
-    let run = |assign| glide_with_depth_zero("loom.mod.lfo", &turn, "out", |_| {}, assign);
+    let turn = Turn::new(param!(lfo::LFO, "rate"), 1.0, 40.0);
+    let run = |assign| glide_with_depth_zero(&turn, output!(lfo::LFO, "out"), |_| {}, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
-    let turn = Turn::new("mid_q", 0.5, 8.0);
-    let run = |assign| glide_with_depth_zero("loom.filter.eq", &turn, "out", noise_through_raised_mid, assign);
+    let turn = Turn::new(param!(eq::EQ, "mid_q"), 0.5, 8.0);
+    let run = |assign| glide_with_depth_zero(&turn, output!(eq::EQ, "out"), noise_through_raised_mid, assign);
     assert_close(&run(true), &run(false), 1e-4);
 }
 
 /// Renders a settled sink for one second, with or without a depth 0 assignment.
-fn settled_with_depth_zero(kind: &str, base: &[(&str, f32)], param: &str, setup: impl Fn(&mut Rig)) -> [Vec<f32>; 2] {
+fn settled_with_depth_zero(
+    base: &[(ParamKey, f32)],
+    param: ParamKey,
+    out: OutputKey,
+    setup: impl Fn(&mut Rig),
+) -> [Vec<f32>; 2] {
     [false, true].map(|assign| {
-        let mut rig = Rig::new(kind, base);
+        let mut rig = Rig::new(param.descriptor(), base);
         setup(&mut rig);
-        rig.listen("out", "out");
+        rig.listen(out, out);
         if assign {
             rig.assign(param, 0.0);
         }
@@ -771,13 +1031,22 @@ fn settled_with_depth_zero(kind: &str, base: &[(&str, f32)], param: &str, setup:
 fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
     // The fade that brings a new assignment in must not make the trip either.
     for rate in [0.15, 0.7, 2.0, 3.3, 7.0, 13.0] {
-        let [without, with] = settled_with_depth_zero("loom.mod.lfo", &[("rate", rate)], "rate", |_| {});
+        let [without, with] = settled_with_depth_zero(
+            &[(param!(lfo::LFO, "rate"), rate)],
+            param!(lfo::LFO, "rate"),
+            output!(lfo::LFO, "out"),
+            |_| {},
+        );
         assert_eq!(with, without, "{rate} Hz");
         assert!(without.iter().any(|&sample| sample != 0.0));
     }
 
-    let [without, with] =
-        settled_with_depth_zero("loom.filter.eq", &[("mid_q", 0.15)], "mid_q", noise_through_raised_mid);
+    let [without, with] = settled_with_depth_zero(
+        &[(param!(eq::EQ, "mid_q"), 0.15)],
+        param!(eq::EQ, "mid_q"),
+        output!(eq::EQ, "out"),
+        noise_through_raised_mid,
+    );
     assert_eq!(with, without);
     assert!(without.iter().any(|&sample| sample != 0.0));
 }
@@ -787,24 +1056,37 @@ fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
 /// through the frame where a turned knob comes to rest.
 #[test]
 fn depth_zero_on_a_settled_delay_time_is_bit_identical() {
-    for (kind, times) in [
-        ("loom.fx.delay-line", [0.2, 0.05, 0.3, 0.7]),
-        ("loom.filter.all-pass", [0.1, 0.05, 0.03, 0.007]),
+    use loom_modules::time::{ALLPASS, DELAY};
+    for (time_key, input, out, times) in [
+        (
+            param!(DELAY, "time"),
+            input!(DELAY, "in"),
+            output!(DELAY, "out"),
+            [0.2, 0.05, 0.3, 0.7],
+        ),
+        (
+            param!(ALLPASS, "time"),
+            input!(ALLPASS, "in"),
+            output!(ALLPASS, "out"),
+            [0.1, 0.05, 0.03, 0.007],
+        ),
     ] {
+        let kind = time_key.descriptor();
         for time in times {
-            let [without, with] = settled_with_depth_zero(kind, &[("time", time)], "time", noise_in);
+            let [without, with] =
+                settled_with_depth_zero(&[(time_key, time)], time_key, out, |rig: &mut Rig| noise_in(rig, input));
             assert_eq!(with, without, "{kind} at {time} s");
             assert!(without.iter().any(|&sample| sample != 0.0));
         }
         let turned = |block: usize| {
-            let mut rig = Rig::new(kind, &[("time", 0.1)]);
-            noise_in(&mut rig);
-            rig.listen("out", "out");
+            let mut rig = Rig::new(kind, &[(time_key, 0.1)]);
+            noise_in(&mut rig, input);
+            rig.listen(out, out);
             // The line is full of noise before the turn, so the whole glide and the
             // frame where it ends are heard.
             let mut out = render(&mut rig.parts, 12_000, block);
             assert!(out[11_000..].iter().any(|&sample| sample != 0.0));
-            rig.parts.controller.set_param_named(rig.sink, "time", 0.05).unwrap();
+            rig.parts.controller.set(rig.sink, time_key, 0.05).unwrap();
             out.extend(render(&mut rig.parts, 12_000, block));
             out
         };
@@ -830,28 +1112,27 @@ fn depth_zero_on_settled_knobs_is_bit_identical_in_every_module() {
     let mut checked = 0;
     let mut failed = Vec::new();
     for descriptor in loom_modules::ALL.iter().filter(|d| d.role.factory().is_some()) {
-        let params: Vec<_> = descriptor.params.iter().filter(|p| !p.options.integer).collect();
+        let params: Vec<_> = descriptor
+            .param_keys()
+            .filter(|key| !key.spec().options.integer)
+            .collect();
         if params.is_empty() || descriptor.outputs.is_empty() {
             continue;
         }
         for position in [0.13, 0.37, 0.62, 0.88] {
-            let base: Vec<_> = params.iter().map(|spec| (spec.name, typed(spec, position))).collect();
-            for output in descriptor.outputs {
+            let base: Vec<_> = params.iter().map(|key| (*key, typed(key.spec(), position))).collect();
+            for output in descriptor.output_keys() {
                 let [without, with] = [false, true].map(|assign| {
-                    let mut rig = Rig::new(descriptor.id, &base);
-                    for input in descriptor.inputs {
-                        if input.signal == loom_core::SignalType::Audio {
-                            let noise = rig.parts.controller.add_module("loom.osc.noise").unwrap();
-                            rig.parts
-                                .controller
-                                .connect_named(noise, "out", rig.sink, input.name)
-                                .unwrap();
+                    let mut rig = Rig::new(descriptor, &base);
+                    for input in descriptor.input_keys() {
+                        if input.spec().signal == loom_core::SignalType::Audio {
+                            noise_in(&mut rig, input);
                         }
                     }
-                    rig.listen(output.name, output.name);
+                    rig.listen(output, output);
                     if assign {
-                        for spec in &params {
-                            rig.assign(spec.name, 0.0);
+                        for key in &params {
+                            rig.assign(*key, 0.0);
                         }
                     }
                     rig.parts.controller.commit().unwrap();
@@ -859,7 +1140,8 @@ fn depth_zero_on_settled_knobs_is_bit_identical_in_every_module() {
                 });
                 checked += 1;
                 if with != without {
-                    failed.push(format!("{}:{} at {base:?}", descriptor.id, output.name));
+                    let values: Vec<_> = base.iter().map(|(key, value)| (key.name(), value)).collect();
+                    failed.push(format!("{}:{output} at {values:?}", descriptor.id));
                 }
             }
         }
@@ -874,11 +1156,11 @@ fn depth_zero_on_settled_knobs_is_bit_identical_in_every_module() {
 fn removing_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
     for rate in [0.15, 0.7, 2.0, 3.3, 7.0, 13.0] {
         let run = |remove: bool| {
-            let mut rig = Rig::new("loom.mod.lfo", &[("rate", rate)]);
-            rig.listen("out", "out");
+            let mut rig = Rig::new(&lfo::LFO, &[(param!(lfo::LFO, "rate"), rate)]);
+            rig.listen(output!(lfo::LFO, "out"), output!(lfo::LFO, "out"));
             // A second silent one keeps the fill while the first leaves.
-            rig.assign("rate", 0.0);
-            rig.assign("rate", 0.0);
+            rig.assign(param!(lfo::LFO, "rate"), 0.0);
+            rig.assign(param!(lfo::LFO, "rate"), 0.0);
             let zero = rig.assignments[0];
             rig.parts.controller.commit().unwrap();
             let mut out = rig.render(4_800).0;
@@ -897,18 +1179,33 @@ fn removing_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
 /// value again. At depth 0 that is the same value, bit for bit (rule 9).
 #[test]
 fn removing_the_only_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
-    for (kind, param, values) in [
-        ("loom.mod.lfo", "rate", [0.15, 0.7, 2.0, 13.0]),
-        ("loom.fx.delay-line", "time", [0.2, 0.05, 0.3, 0.7]),
-        ("loom.filter.all-pass", "time", [0.1, 0.05, 0.03, 0.007]),
+    use loom_modules::{
+        lfo::LFO,
+        time::{ALLPASS, DELAY},
+    };
+    for (param, input, out, values) in [
+        (param!(LFO, "rate"), None, output!(LFO, "out"), [0.15, 0.7, 2.0, 13.0]),
+        (
+            param!(DELAY, "time"),
+            Some(input!(DELAY, "in")),
+            output!(DELAY, "out"),
+            [0.2, 0.05, 0.3, 0.7],
+        ),
+        (
+            param!(ALLPASS, "time"),
+            Some(input!(ALLPASS, "in")),
+            output!(ALLPASS, "out"),
+            [0.1, 0.05, 0.03, 0.007],
+        ),
     ] {
+        let kind = param.descriptor();
         for value in values {
             let run = |assigned: bool| {
                 let mut rig = Rig::new(kind, &[(param, value)]);
-                if kind != "loom.mod.lfo" {
-                    noise_in(&mut rig);
+                if let Some(input) = input {
+                    noise_in(&mut rig, input);
                 }
-                rig.listen("out", "out");
+                rig.listen(out, out);
                 if assigned {
                     rig.assign(param, 0.0);
                 }
@@ -934,19 +1231,29 @@ fn removing_the_only_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical
 #[test]
 fn depth_zero_does_not_reverse_a_mute_fade() {
     let turn = Turn {
-        param: "mute1",
+        param: param!(mix::MIXER, "mute1"),
         from: 0.0,
         to: 1.0,
         at: 16,
     };
     let held_input = |rig: &mut Rig| {
-        let input = module(&mut rig.parts.controller, "test.linear", "level", 0.5);
+        let input = module(
+            &mut rig.parts.controller,
+            &test_modules::LINEAR,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        );
         rig.parts
             .controller
-            .connect_named(input, "out", rig.sink, "in1")
+            .connect_ports(
+                input,
+                output!(test_modules::LINEAR, "out"),
+                rig.sink,
+                input!(mix::MIXER, "in1"),
+            )
             .unwrap();
     };
-    let run = |assign| glide_with_depth_zero("loom.mix.mixer", &turn, "out", held_input, assign);
+    let run = |assign| glide_with_depth_zero(&turn, output!(mix::MIXER, "out"), held_input, assign);
     assert_close(&run(true), &run(false), 1e-6);
 }
 
@@ -958,10 +1265,10 @@ fn depth_zero_does_not_reverse_a_mute_fade() {
 #[test]
 fn assignment_to_non_dsp_module_is_rejected() {
     let mut parts = engine();
-    let source = parts.controller.add_module("loom.math.constant").unwrap();
-    let delay = parts.controller.add_module("loom.route.one-sample-delay").unwrap();
-    let audio = parts.controller.add_module("loom.io.audio-out").unwrap();
-    let source_out = parts.controller.output_ref(source, "out").unwrap();
+    let source = parts.controller.add_module(&math::CONSTANT).unwrap();
+    let delay = parts.controller.add_module(&io::UNIT_DELAY).unwrap();
+    let audio = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    let source_out = parts.controller.output(source, output!(math::CONSTANT, "out")).unwrap();
 
     assert!(matches!(
         parts.controller.add_assignment(source_out, delay, 0, 0.5),
@@ -981,13 +1288,19 @@ fn assignment_to_non_dsp_module_is_rejected() {
 fn a_unipolar_source_at_one_turns_an_off_toggle_on() {
     fn run(source_on: f32) -> f32 {
         let mut parts = engine();
-        let source = module(&mut parts.controller, "loom.control.button", "on", source_on);
-        let target = module(&mut parts.controller, "loom.control.button", "on", 0.0);
+        let source = module(&mut parts.controller, &ui::BUTTON, param!(ui::BUTTON, "on"), source_on);
+        let target = module(&mut parts.controller, &ui::BUTTON, param!(ui::BUTTON, "on"), 0.0);
         parts
             .controller
-            .add_assignment_named(source, "gate", target, "on", 1.0)
+            .assign(
+                source,
+                output!(ui::BUTTON, "gate"),
+                target,
+                param!(ui::BUTTON, "on"),
+                1.0,
+            )
             .unwrap();
-        listen(&mut parts.controller, target, "gate");
+        listen(&mut parts.controller, target, output!(ui::BUTTON, "gate"));
         parts.controller.commit().unwrap();
         render(&mut parts, 4, 4)[3]
     }
@@ -1018,17 +1331,23 @@ fn engine_with_live_cells(cells: usize) -> EngineParts {
 #[test]
 fn the_live_value_is_the_last_frame_of_the_block() {
     let mut parts = engine_with_live_cells(256);
-    let ramp = parts.controller.add_module("loom.phase.generator").unwrap();
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     let id = parts
         .controller
-        .add_assignment_named(ramp, "phase", sink, "level", 1.0)
+        .assign(
+            ramp,
+            output!(phase::PHASE, "phase"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            1.0,
+        )
         .unwrap();
     parts
         .controller
         .set_assignment_polarity(id, Some(Polarity::Unipolar))
         .unwrap();
-    listen(&mut parts.controller, sink, "out");
+    listen(&mut parts.controller, sink, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     // Not swapped in yet: nothing to read.
     assert_eq!(parts.controller.modulated(sink, 0), None);
@@ -1047,19 +1366,36 @@ fn the_live_value_is_the_last_frame_of_the_block() {
 fn a_full_live_table_drops_the_dot_but_not_the_sound() {
     fn run(cells: usize) -> (Vec<f32>, Option<f32>, Option<f32>, usize) {
         let mut parts = engine_with_live_cells(cells);
-        let source = module(&mut parts.controller, "test.linear", "level", 1.0);
-        let a = parts.controller.add_module("test.linear").unwrap();
-        let b = parts.controller.add_module("test.linear").unwrap();
+        let source = module(
+            &mut parts.controller,
+            &test_modules::LINEAR,
+            param!(test_modules::LINEAR, "level"),
+            1.0,
+        );
+        let a = parts.controller.add_module(&test_modules::LINEAR).unwrap();
+        let b = parts.controller.add_module(&test_modules::LINEAR).unwrap();
         for (target, depth) in [(a, 0.25), (b, 0.5)] {
             parts
                 .controller
-                .add_assignment_named(source, "out", target, "level", depth)
+                .assign(
+                    source,
+                    output!(test_modules::LINEAR, "out"),
+                    target,
+                    param!(test_modules::LINEAR, "level"),
+                    depth,
+                )
                 .unwrap();
         }
-        let mix = parts.controller.add_module("loom.math.add").unwrap();
-        parts.controller.connect_named(a, "out", mix, "a").unwrap();
-        parts.controller.connect_named(b, "out", mix, "b").unwrap();
-        listen(&mut parts.controller, mix, "out");
+        let mix = parts.controller.add_module(&math::ADD).unwrap();
+        parts
+            .controller
+            .connect_ports(a, output!(test_modules::LINEAR, "out"), mix, input!(math::ADD, "a"))
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(b, output!(test_modules::LINEAR, "out"), mix, input!(math::ADD, "b"))
+            .unwrap();
+        listen(&mut parts.controller, mix, output!(math::ADD, "out"));
         let missing = parts.controller.commit().unwrap().without_live_value;
         let out = render(&mut parts, 64, 64);
         (
@@ -1085,14 +1421,25 @@ fn a_full_live_table_drops_the_dot_but_not_the_sound() {
 #[test]
 fn a_moved_cell_never_shows_another_parameters_value() {
     let mut parts = engine_with_live_cells(1);
-    let source = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let a = parts.controller.add_module("test.linear").unwrap();
-    let b = parts.controller.add_module("test.linear").unwrap();
+    let source = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let a = parts.controller.add_module(&test_modules::LINEAR).unwrap();
+    let b = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     let first = parts
         .controller
-        .add_assignment_named(source, "out", a, "level", 0.25)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            a,
+            param!(test_modules::LINEAR, "level"),
+            0.25,
+        )
         .unwrap();
-    listen(&mut parts.controller, a, "out");
+    listen(&mut parts.controller, a, output!(test_modules::LINEAR, "out"));
     parts.controller.commit().unwrap();
     render(&mut parts, 8, 8);
     assert_eq!(parts.controller.modulated(a, 0), Some(0.25));
@@ -1100,7 +1447,13 @@ fn a_moved_cell_never_shows_another_parameters_value() {
     parts.controller.remove_assignment(first).unwrap();
     parts
         .controller
-        .add_assignment_named(source, "out", b, "level", 0.5)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            b,
+            param!(test_modules::LINEAR, "level"),
+            0.5,
+        )
         .unwrap();
     parts.controller.commit().unwrap();
     // The controller has moved the cell to b, the engine not yet.
@@ -1130,11 +1483,17 @@ fn a_full_queue_leaves_the_assignment_unchanged() {
         ..EngineConfig::with_sample_rate(48_000.0)
     };
     let mut parts = create_engine(Arc::new(registry), config);
-    let source = parts.controller.add_module("test.linear").unwrap();
-    let sink = parts.controller.add_module("test.linear").unwrap();
+    let source = parts.controller.add_module(&test_modules::LINEAR).unwrap();
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
     let id = parts
         .controller
-        .add_assignment_named(source, "out", sink, "level", 0.25)
+        .assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            0.25,
+        )
         .unwrap();
     parts.controller.commit().unwrap();
     let before = *parts.controller.graph().assignment(id).unwrap();
@@ -1154,15 +1513,39 @@ fn a_full_queue_leaves_the_assignment_unchanged() {
 #[test]
 fn phase_scale_follows_a_modulated_multiply() {
     let mut parts = engine();
-    let phase = module(&mut parts.controller, "test.linear", "level", 0.3);
-    let amount = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let scale = parts.controller.add_module("loom.phase.ratio").unwrap();
-    parts.controller.connect_named(phase, "out", scale, "phase").unwrap();
+    let phase = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        0.3,
+    );
+    let amount = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let scale = parts.controller.add_module(&phase::SCALE).unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", scale, "multiply", 1.0)
+        .connect_ports(
+            phase,
+            output!(test_modules::LINEAR, "out"),
+            scale,
+            input!(phase::SCALE, "phase"),
+        )
         .unwrap();
-    listen(&mut parts.controller, scale, "phase");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            scale,
+            param!(phase::SCALE, "multiply"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, scale, output!(phase::SCALE, "phase"));
     parts.controller.commit().unwrap();
     let left = render(&mut parts, 64, 64);
     // 0.3 times 16 is 4.8, so the phase is 0.8. Unmodulated it would be 0.3.
@@ -1173,15 +1556,39 @@ fn phase_scale_follows_a_modulated_multiply() {
 #[test]
 fn lfo_follows_a_modulated_cycles() {
     let mut parts = engine();
-    let phase = module(&mut parts.controller, "test.linear", "level", 0.1);
-    let amount = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let lfo = module(&mut parts.controller, "loom.mod.lfo", "sync", 1.0);
-    parts.controller.connect_named(phase, "out", lfo, "phase").unwrap();
+    let phase = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        0.1,
+    );
+    let amount = module(
+        &mut parts.controller,
+        &test_modules::LINEAR,
+        param!(test_modules::LINEAR, "level"),
+        1.0,
+    );
+    let lfo = module(&mut parts.controller, &lfo::LFO, param!(lfo::LFO, "sync"), 1.0);
     parts
         .controller
-        .add_assignment_named(amount, "out", lfo, "cycles", 1.0)
+        .connect_ports(
+            phase,
+            output!(test_modules::LINEAR, "out"),
+            lfo,
+            input!(lfo::LFO, "phase"),
+        )
         .unwrap();
-    listen(&mut parts.controller, lfo, "out");
+    parts
+        .controller
+        .assign(
+            amount,
+            output!(test_modules::LINEAR, "out"),
+            lfo,
+            param!(lfo::LFO, "cycles"),
+            1.0,
+        )
+        .unwrap();
+    listen(&mut parts.controller, lfo, output!(lfo::LFO, "out"));
     parts.controller.commit().unwrap();
     let left = render(&mut parts, 64, 64);
     // 16 cycles of a phase of 0.1 is 1.6: a sine at 0.6 of a wave.
@@ -1195,20 +1602,31 @@ fn lfo_follows_a_modulated_cycles() {
 fn noise_follows_a_modulated_colour() {
     let brown = {
         let mut parts = engine();
-        let noise = module(&mut parts.controller, "loom.osc.noise", "colour", 2.0);
-        listen(&mut parts.controller, noise, "out");
+        let noise = module(&mut parts.controller, &osc::NOISE, param!(osc::NOISE, "colour"), 2.0);
+        listen(&mut parts.controller, noise, output!(osc::NOISE, "out"));
         parts.controller.commit().unwrap();
         render(&mut parts, 128, 128)
     };
     let modulated = {
         let mut parts = engine();
-        let amount = module(&mut parts.controller, "test.linear", "level", 1.0);
-        let noise = parts.controller.add_module("loom.osc.noise").unwrap();
+        let amount = module(
+            &mut parts.controller,
+            &test_modules::LINEAR,
+            param!(test_modules::LINEAR, "level"),
+            1.0,
+        );
+        let noise = parts.controller.add_module(&osc::NOISE).unwrap();
         parts
             .controller
-            .add_assignment_named(amount, "out", noise, "colour", 1.0)
+            .assign(
+                amount,
+                output!(test_modules::LINEAR, "out"),
+                noise,
+                param!(osc::NOISE, "colour"),
+                1.0,
+            )
             .unwrap();
-        listen(&mut parts.controller, noise, "out");
+        listen(&mut parts.controller, noise, output!(osc::NOISE, "out"));
         parts.controller.commit().unwrap();
         render(&mut parts, 128, 128)
     };
@@ -1223,12 +1641,27 @@ fn a_modulated_switch_flips_at_its_midpoint() {
     let level = |depth: f32| {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let source = module(c, "test.linear", "level", 1.0);
-        let signal = module(c, "test.linear", "level", 0.25);
-        let mixer = c.add_module("loom.mix.mixer").unwrap();
-        c.connect_named(signal, "out", mixer, "in1").unwrap();
-        c.add_assignment_named(source, "out", mixer, "mute1", depth).unwrap();
-        *capture(&mut parts, mixer, 4_800, 64).last().unwrap()
+        let source = module(c, &test_modules::LINEAR, param!(test_modules::LINEAR, "level"), 1.0);
+        let signal = module(c, &test_modules::LINEAR, param!(test_modules::LINEAR, "level"), 0.25);
+        let mixer = c.add_module(&mix::MIXER).unwrap();
+        c.connect_ports(
+            signal,
+            output!(test_modules::LINEAR, "out"),
+            mixer,
+            input!(mix::MIXER, "in1"),
+        )
+        .unwrap();
+        c.assign(
+            source,
+            output!(test_modules::LINEAR, "out"),
+            mixer,
+            param!(mix::MIXER, "mute1"),
+            depth,
+        )
+        .unwrap();
+        *capture(&mut parts, mixer, output!(mix::MIXER, "out"), 4_800, 64)
+            .last()
+            .unwrap()
     };
     assert!(level(0.49) > 0.0, "0.49 leaves the input open");
     assert_eq!(level(0.5), 0.0, "0.5 mutes it");

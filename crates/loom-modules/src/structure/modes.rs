@@ -11,7 +11,7 @@
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType,
+    ProcessContext, SignalType, output_index, param_index,
 };
 use loom_dsp::blend::{self, Law, MemberFade};
 use loom_rt::Smoothed;
@@ -110,8 +110,8 @@ pub static SUM: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::PerChannel,
     }],
     params: &[ParamSpec {
-        name: "gain",
-        label: "Gain",
+        name: "factor",
+        label: "Factor",
         description: "1 for a layer, 1/√N for a stack of N copies.",
         min: 0.0,
         max: 1.0,
@@ -138,7 +138,7 @@ struct Sum {
 }
 
 impl Sum {
-    const GAIN: usize = SUM.param_index("gain").unwrap();
+    const GAIN: usize = param_index!(SUM, "factor");
 }
 
 impl Module for Sum {
@@ -211,8 +211,8 @@ struct SpreadSum {
 }
 
 impl SpreadSum {
-    const COPIES: usize = SPREAD_SUM.param_index("copies").unwrap();
-    const OUT: usize = SPREAD_SUM.output_index("out").unwrap();
+    const COPIES: usize = param_index!(SPREAD_SUM, "copies");
+    const OUT: usize = output_index!(SPREAD_SUM, "out");
 
     fn new(sample_rate: f32, copies: u32) -> Self {
         let smoothed = Smoothed::new(0.0, sample_rate, MODE_FADE_SECONDS);
@@ -311,7 +311,7 @@ struct MemberValue {
 }
 
 impl MemberValue {
-    const MEMBER: usize = MEMBER.param_index("member").unwrap();
+    const MEMBER: usize = param_index!(MEMBER, "member");
 }
 
 impl Module for MemberValue {
@@ -409,8 +409,8 @@ struct Select {
 }
 
 impl Select {
-    const MEMBERS: usize = SELECT.param_index("members").unwrap();
-    const FADE: usize = SELECT.param_index("fade").unwrap();
+    const MEMBERS: usize = param_index!(SELECT, "members");
+    const FADE: usize = param_index!(SELECT, "fade");
 
     /// The member index, from 0, that a Member value picks: the nearest
     /// whole member, held to the ones there are. NaN picks the first.

@@ -8,6 +8,7 @@ use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Message, style};
 use accesskit::{Action, Role};
 use loom_core::{ModuleId, ModuleNames};
+use loom_modules::test_modules;
 use loom_patch::{FRONT_PANEL, ItemIndex, ModulePath};
 use loom_ui_core::{Key, Modifiers, Point};
 
@@ -41,7 +42,7 @@ const PATCH: &str = r#"Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}, position: Some((300.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((300.0, 0.0))),
         PatchModule(id: 3, kind: "loom.control.button@1", params: {"mode": 1.0}, position: Some((0.0, 300.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("empty"), position: Some((600.0, 0.0))),
@@ -119,6 +120,8 @@ pub(crate) fn focused(ui: &mut Ui) -> String {
 }
 
 /// The value of `param` of module `id`.
+// edge: reads a parameter by name on whichever module a test gives it (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 pub(crate) fn value(ui: &Ui, id: u32, param: &str) -> f32 {
     let node = ui
         .app()
@@ -469,9 +472,9 @@ fn the_keys_tell_two_controls_with_one_caption_apart() {
 fn the_keys_never_move_to_a_meter() {
     let with_meter = patch(false)
         .replacen(
-            r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
+            r#"PatchModule(id: 2, kind: "loom.filter.multimode@2","#,
             r#"PatchModule(id: 6, kind: "loom.display.meter@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
+            PatchModule(id: 2, kind: "loom.filter.multimode@2","#,
             1,
         )
         .replace(
@@ -600,9 +603,9 @@ fn the_scroll_hint_never_covers_what_undo_did() {
 #[test]
 fn arrow_keys_scroll_the_bare_pane() {
     let meters = r#"PatchModule(id: 6, kind: "loom.display.meter@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1","#;
+        PatchModule(id: 2, kind: "loom.filter.multimode@2","#;
     let text = patch(false)
-        .replacen(r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#, meters, 1)
+        .replacen(r#"PatchModule(id: 2, kind: "loom.filter.multimode@2","#, meters, 1)
         .replace(
             r#"Exposed(name: "Gate", module: 3, param: "on"),"#,
             r#"Exposed(name: "Gate", module: 3, param: "on"),
@@ -1282,7 +1285,7 @@ fn the_pane_shares_a_grid_s_scroll() {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut app = crate::tests::app_with_text(text);
     app.pane_open = true;
-    let widget = loom_modules::test_modules::SEQUENCE
+    let widget = test_modules::SEQUENCE
         .panel
         .widgets
         .iter()

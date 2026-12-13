@@ -6,7 +6,7 @@
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 use loom_rt::Smoothed;
 use std::f32::consts::FRAC_PI_2;
@@ -251,9 +251,9 @@ struct Mixer {
 
 impl Mixer {
     /// Index of `level1`. `level2` to `level4` follow it (checked below).
-    const LEVEL1: usize = MIXER.param_index("level1").unwrap();
+    const LEVEL1: usize = param_index!(MIXER, "level1");
     /// Index of `mute1`. `mute2` to `mute4` follow it (checked below).
-    const MUTE1: usize = MIXER.param_index("mute1").unwrap();
+    const MUTE1: usize = param_index!(MIXER, "mute1");
 
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -264,13 +264,13 @@ impl Mixer {
 
 /// Fails the build unless each named run sits in order from its first index
 /// in `descriptor`, as [`Strips`] reads them.
-const fn assert_runs(descriptor: &ModuleDescriptor, names: &[[&str; MIXER_INPUTS]], firsts: &[usize]) {
+const fn assert_runs(indices: &[[usize; MIXER_INPUTS]], firsts: &[usize]) {
     let mut run = 0;
-    while run < names.len() {
+    while run < indices.len() {
         let mut n = 0;
         while n < MIXER_INPUTS {
             assert!(
-                matches!(descriptor.param_index(names[run][n]), Some(i) if i == firsts[run] + n),
+                indices[run][n] == firsts[run] + n,
                 "a mixer's level, mute, and pan parameters must each stay in order"
             );
             n += 1;
@@ -283,10 +283,19 @@ const fn assert_runs(descriptor: &ModuleDescriptor, names: &[[&str; MIXER_INPUTS
 // parameters, so each run must stay in order in the descriptor. A reorder
 // that breaks a run is a build error.
 const _: () = assert_runs(
-    &MIXER,
     &[
-        ["level1", "level2", "level3", "level4"],
-        ["mute1", "mute2", "mute3", "mute4"],
+        [
+            param_index!(MIXER, "level1"),
+            param_index!(MIXER, "level2"),
+            param_index!(MIXER, "level3"),
+            param_index!(MIXER, "level4"),
+        ],
+        [
+            param_index!(MIXER, "mute1"),
+            param_index!(MIXER, "mute2"),
+            param_index!(MIXER, "mute3"),
+            param_index!(MIXER, "mute4"),
+        ],
     ],
     &[Mixer::LEVEL1, Mixer::MUTE1],
 );
@@ -412,8 +421,8 @@ struct Crossfade {
 }
 
 impl Crossfade {
-    const MIX: usize = CROSSFADE.param_index("mix").unwrap();
-    const LAW: usize = CROSSFADE.param_index("law").unwrap();
+    const MIX: usize = param_index!(CROSSFADE, "mix");
+    const LAW: usize = param_index!(CROSSFADE, "law");
 }
 
 impl Module for Crossfade {
@@ -514,9 +523,9 @@ pub static JOIN: ModuleDescriptor = ModuleDescriptor {
 struct Join;
 
 impl Join {
-    const LEFT_IN: usize = JOIN.input_index("left").unwrap();
-    const RIGHT_IN: usize = JOIN.input_index("right").unwrap();
-    const OUT: usize = JOIN.output_index("out").unwrap();
+    const LEFT_IN: usize = input_index!(JOIN, "left");
+    const RIGHT_IN: usize = input_index!(JOIN, "right");
+    const OUT: usize = output_index!(JOIN, "out");
 }
 
 impl Module for Join {
@@ -559,9 +568,9 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
 struct Split;
 
 impl Split {
-    const IN: usize = SPLIT.input_index("in").unwrap();
-    const LEFT_OUT: usize = SPLIT.output_index("left").unwrap();
-    const RIGHT_OUT: usize = SPLIT.output_index("right").unwrap();
+    const IN: usize = input_index!(SPLIT, "in");
+    const LEFT_OUT: usize = output_index!(SPLIT, "left");
+    const RIGHT_OUT: usize = output_index!(SPLIT, "right");
 }
 
 impl Module for Split {
@@ -578,6 +587,19 @@ impl Module for Split {
 
 mod stereo;
 pub use stereo::STEREO_MIXER;
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &MIXER,
+    &STEREO_MIXER,
+    &CROSSFADE,
+    &JOIN,
+    &SPLIT,
+];
 
 #[cfg(test)]
 mod tests;

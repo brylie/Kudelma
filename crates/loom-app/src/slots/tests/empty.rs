@@ -4,6 +4,8 @@
 
 use super::*;
 use crate::ui_test::Ui;
+use loom_core::{input, output};
+use loom_modules::{dynamics, filter, io, osc, structure};
 use loom_ui_core::{Key, Modifiers};
 
 /// A sine into an empty Filter slot into the output, with a Voice
@@ -16,7 +18,7 @@ const EMPTY: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}, position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}, position: Some((200.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
             ],
@@ -182,7 +184,7 @@ fn remove_part_and_undo_back_to_empty_leave_no_stray_module() {
     let before = ui.app().session.controller.graph().nodes().count();
     let _ = ui.app_mut().send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".into()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     let ladder = ui
         .app()
@@ -217,7 +219,7 @@ fn remove_part_and_undo_back_to_empty_leave_no_stray_module() {
     ui.app_mut().process(600);
     assert_eq!(ui.app().session.controller.graph().nodes().count(), before);
     let held = &ui.app().session.hierarchy.slot(loom_core::ModuleId(slot)).unwrap().held;
-    assert!(held.contains_key(&loom_patch::PartKey::Module("loom.filter.ladder@1".into())));
+    assert!(held.contains_key(&loom_patch::PartKey::Module(filter::LADDER.kind())));
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("remove part from Filter"));
     // A second Remove part is refused with a reason.
     let _ = ui.app_mut().send(Message::SwapSlot {
@@ -293,7 +295,7 @@ fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
             "inner": SubPatch(
                 metadata: Metadata(name: "Inner"),
                 modules: [
-                    PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                    PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                     PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
                 ],
                 exposed: [Exposed(name: "cutoff", module: 9, param: "cutoff")],
@@ -357,7 +359,7 @@ const STACKED: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -411,7 +413,7 @@ fn a_mode_edit_during_a_fade_finishes_it_first() {
     let slot = inside(&app, 9);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".into()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(app.session.hierarchy.fading_slots().len(), 1);
     app.mode_message(crate::modes::Message::SetCopies { tile: 2, copies: 5 });
@@ -424,7 +426,7 @@ fn a_mode_edit_during_a_fade_finishes_it_first() {
         .controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == "loom.struct.fade")
+        .filter(|(_, n)| n.descriptor.id == structure::FADE.id)
         .count();
     assert_eq!(fades, 0);
 }
@@ -443,7 +445,7 @@ fn a_swap_past_the_module_limit_is_refused_whole() {
     let part = app.session.hierarchy.part_of_slot(loom_core::ModuleId(slot));
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".into()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(
         app.alerts.status(),
@@ -505,13 +507,13 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     let tiles = app.ui_snapshot().tiles.len();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.ladder@1".into()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(
         (
-            count(&app, "loom.filter.multimode"),
-            count(&app, "loom.filter.ladder"),
-            count(&app, "loom.struct.fade")
+            count(&app, filter::SVF.id),
+            count(&app, filter::LADDER.id),
+            count(&app, structure::FADE.id)
         ),
         (4, 4, 4)
     );
@@ -520,9 +522,9 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     assert_eq!(app.session.hierarchy.fading_slots().len(), 1, "undo fades back");
     assert_eq!(
         (
-            count(&app, "loom.filter.multimode"),
-            count(&app, "loom.filter.ladder"),
-            count(&app, "loom.struct.fade")
+            count(&app, filter::SVF.id),
+            count(&app, filter::LADDER.id),
+            count(&app, structure::FADE.id)
         ),
         (4, 4, 4),
         "nothing added twice"
@@ -532,9 +534,9 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     assert!(app.session.hierarchy.fading_slots().is_empty(), "the fade finished");
     assert_eq!(
         (
-            count(&app, "loom.filter.multimode"),
-            count(&app, "loom.filter.ladder"),
-            count(&app, "loom.struct.fade")
+            count(&app, filter::SVF.id),
+            count(&app, filter::LADDER.id),
+            count(&app, structure::FADE.id)
         ),
         (4, 0, 0)
     );
@@ -548,7 +550,7 @@ fn stacked(copies: u32, part: bool) -> String {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.filter.multimode@1\"),\n",
+            "                PatchModule(id: 3, kind: \"loom.filter.multimode@2\", params: {\"resonance\": 0.0479128}),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -569,7 +571,7 @@ fn app_with_room(text: &str, free: usize) -> App {
 fn fill(app: &mut App) {
     loop {
         while app.session.controller.free_module_slots() > 0 {
-            app.session.controller.add_module("loom.osc.noise").unwrap();
+            app.session.controller.add_module(&osc::NOISE).unwrap();
         }
         assert!(app.commit(), "{}", app.alerts.status());
         app.process(64);
@@ -617,23 +619,23 @@ fn fading_now(app: &App, slot: u32) -> (usize, usize) {
         .slot(loom_core::ModuleId(slot))
         .and_then(|s| s.fading.clone())
         .map_or(0, |f| f.copies.len());
-    (copies, count_of(app, "loom.struct.fade"))
+    (copies, count_of(app, structure::FADE.id))
 }
 
 /// What feeds the input `port` of `module` in the app's graph.
-fn fed_by(app: &App, module: loom_core::ModuleId, port: &str) -> Option<loom_core::OutputRef> {
+fn fed_by(app: &App, module: loom_core::ModuleId, port: loom_core::InputKey) -> Option<loom_core::OutputRef> {
     let controller = &app.session.controller;
-    controller.graph().source_of(controller.input_ref(module, port).ok()?)
+    controller.graph().source_of(controller.input(module, port).ok()?)
 }
 
 /// The one module of `kind` in the graph.
-fn one_of(app: &App, kind: &str) -> loom_core::ModuleId {
+fn one_of(app: &App, kind: &'static loom_core::ModuleDescriptor) -> loom_core::ModuleId {
     let ids: Vec<loom_core::ModuleId> = app
         .session
         .controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == kind)
+        .filter(|(_, n)| std::ptr::eq(n.descriptor, kind))
         .map(|(id, _)| id)
         .collect();
     assert_eq!(ids.len(), 1, "one {kind}");
@@ -659,20 +661,26 @@ fn check_removal_wiring(app: &App, slot: u32, what: &str) {
         .map(|(_, id)| *id)
         .collect();
     assert_eq!(fades.len(), 4, "{what}: a fade per copy");
-    let sine = controller.output_ref(one_of(app, "loom.osc.sine"), "out").unwrap();
-    let sum = one_of(app, "loom.struct.sum");
-    let inputs = controller.graph().node(sum).unwrap().descriptor.inputs;
+    let sine = controller
+        .output(one_of(app, &osc::SINE), output!(osc::SINE, "out"))
+        .unwrap();
+    let sum = one_of(app, &structure::modes::SUM);
+    let inputs: Vec<loom_core::InputKey> = structure::modes::SUM.input_keys().collect();
     for (k, &fade) in fades.iter().enumerate() {
-        assert_eq!(fed_by(app, fade, "b"), Some(sine), "{what}: copy {k}'s b is its thru");
         assert_eq!(
-            fed_by(app, sum, inputs[k].name),
-            Some(controller.output_ref(fade, "out").unwrap()),
+            fed_by(app, fade, input!(structure::FADE, "b")),
+            Some(sine),
+            "{what}: copy {k}'s b is its thru"
+        );
+        assert_eq!(
+            fed_by(app, sum, inputs[k]),
+            Some(controller.output(fade, output!(structure::FADE, "out")).unwrap()),
             "{what}: copy {k}'s fade into its own input on the Sum"
         );
     }
-    let out = one_of(app, "loom.io.audio-out");
+    let out = one_of(app, &io::AUDIO_OUT);
     assert_eq!(
-        fed_by(app, out, "in").map(|from| from.module),
+        fed_by(app, out, input!(io::AUDIO_OUT, "in")).map(|from| from.module),
         Some(sum),
         "{what}: the Sum still plays"
     );
@@ -692,7 +700,7 @@ fn every_direction_of_an_empty_slot_swap_inside_a_stack_fades_every_copy() {
         assert_eq!(fading_now(app, slot), (3, 4), "{what}: a fade in every copy");
         app.process(600);
         assert_eq!(fading_now(app, slot), (0, 0), "{what}: the fades finished");
-        assert_eq!(count_of(app, "loom.filter.multimode"), parts, "{what}");
+        assert_eq!(count_of(app, filter::SVF.id), parts, "{what}");
     };
     let _ = app.send(Message::SwapSlot {
         slot,
@@ -706,7 +714,7 @@ fn every_direction_of_an_empty_slot_swap_inside_a_stack_fades_every_copy() {
     check(&mut app, "redo of Remove part", 0);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@1".into()),
+        to: SwapTarget::Module(filter::SVF.kind()),
     });
     check(&mut app, "a swap in", 4);
     app.undo();
@@ -731,7 +739,7 @@ fn a_swap_into_an_empty_slot_at_the_limit_is_refused_whole() {
         let undo = ui.app().undo_hint();
         let _ = ui.app_mut().send(Message::SwapSlot {
             slot,
-            to: SwapTarget::Module("loom.filter.multimode@1".into()),
+            to: SwapTarget::Module(filter::SVF.kind()),
         });
         assert_eq!(
             ui.app().alerts.status(),
@@ -764,7 +772,7 @@ fn remove_part_at_the_limit_ramps_and_its_undo_is_refused() {
         });
         assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
         assert_eq!(fading_now(app, slot), (0, 0), "no fade module");
-        assert_eq!(count_of(app, "loom.filter.multimode"), 0, "every copy's part went");
+        assert_eq!(count_of(app, filter::SVF.id), 0, "every copy's part went");
         assert!(
             app.session.controller.last_report().cable_fades >= copies as usize,
             "a 5 ms ramp in every copy"
@@ -789,7 +797,7 @@ fn remove_part_at_the_limit_ramps_and_its_undo_is_refused() {
             .controller
             .graph()
             .nodes()
-            .filter(|(_, n)| n.descriptor.id == "loom.osc.noise")
+            .filter(|(_, n)| n.descriptor.id == osc::NOISE.id)
             .map(|(id, _)| id)
             .collect();
         for id in filler {
@@ -813,7 +821,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         let slot = inside(&app, 9);
         let _ = app.send(Message::SwapSlot {
             slot,
-            to: SwapTarget::Module("loom.filter.multimode@1".into()),
+            to: SwapTarget::Module(filter::SVF.kind()),
         });
         assert_eq!(app.alerts.status(), "Swapped Filter to SVF.");
         app.process(600);
@@ -821,7 +829,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         app.undo();
         assert_eq!(app.alerts.status(), "Undo: swap Filter");
         assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
-        assert_eq!(count_of(&app, "loom.filter.multimode"), 0);
+        assert_eq!(count_of(&app, filter::SVF.id), 0);
         assert!(
             app.session.controller.last_report().cable_fades >= copies as usize,
             "a 5 ms ramp in every copy"
@@ -830,7 +838,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         app.redo();
         assert_eq!(app.alerts.status(), no_room(&app, "Cannot redo swap Filter", in_stack));
         assert_eq!(app.redo_hint(), Ok("Redo: swap Filter".to_string()));
-        assert_eq!(count_of(&app, "loom.filter.multimode"), 0, "nothing is kept");
+        assert_eq!(count_of(&app, filter::SVF.id), 0, "nothing is kept");
     }
 }
 
@@ -865,7 +873,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
     });
     assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
     assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
-    assert_eq!(count_of(&app, "loom.filter.multimode"), 0);
+    assert_eq!(count_of(&app, filter::SVF.id), 0);
     assert!(app.session.controller.last_report().cable_fades > 0, "the 5 ms ramp");
 
     let mut app = app_with_room(&stereo_stacked(false), 4);
@@ -873,7 +881,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
     let before = graph_of(&app);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@1".into()),
+        to: SwapTarget::Module(filter::SVF.kind()),
     });
     assert_eq!(app.alerts.status(), no_room(&app, "Cannot swap Filter", true));
     assert_eq!(graph_of(&app), before, "nothing is kept");
@@ -886,12 +894,13 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
 fn stereo_effect(part: bool) -> String {
     let text = stacked(4, true)
         .replace("loom.role.filter@1", "loom.role.effect@1")
-        .replace("loom.filter.multimode@1", "loom.fx.dynamics@1");
+        .replace(r#", params: {"resonance": 0.0479128}"#, "")
+        .replace(&filter::SVF.kind(), &dynamics::DYNAMICS.kind());
     if part {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.fx.dynamics@1\"),\n",
+            "                PatchModule(id: 3, kind: \"loom.fx.dynamics@2\"),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -912,7 +921,7 @@ fn remove_part_with_a_stereo_effect_on_a_mono_signal_at_the_limit() {
     });
     assert_eq!(app.alerts.status(), "Removed Dynamics from Effect.");
     assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
-    assert_eq!(count_of(&app, "loom.fx.dynamics"), 0);
+    assert_eq!(count_of(&app, dynamics::DYNAMICS.id), 0);
     assert!(app.session.controller.last_report().cable_fades > 0, "the 5 ms ramp");
 }
 
@@ -927,7 +936,7 @@ fn a_swap_in_of_a_stereo_effect_at_the_limit_is_refused() {
     let before = graph_of(&app);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.fx.dynamics@1".into()),
+        to: SwapTarget::Module(dynamics::DYNAMICS.kind()),
     });
     assert_eq!(app.alerts.status(), no_room(&app, "Cannot swap Effect", true));
     assert_eq!(graph_of(&app), before, "nothing is kept");
@@ -944,8 +953,8 @@ const TWO_SLOTS: &str = r#"Patch(
     metadata: Metadata(name: "Two slots"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
         PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
@@ -966,7 +975,7 @@ fn remove_part_at_the_limit_during_a_fade() {
     let mut app = app_with_room(TWO_SLOTS, 2);
     let _ = app.send(Message::SwapSlot {
         slot: 9,
-        to: SwapTarget::Module("loom.filter.ladder@1".into()),
+        to: SwapTarget::Module(filter::LADDER.kind()),
     });
     assert_eq!(app.session.hierarchy.fading_slots().len(), 1);
     assert_eq!(app.session.controller.free_module_slots(), 0, "no room while it fades");
@@ -983,5 +992,5 @@ fn remove_part_at_the_limit_during_a_fade() {
         .map(|(slot, _)| slot.0)
         .collect();
     assert_eq!(fading, [10], "the first fade finished, the removal crossfades");
-    assert_eq!(count_of(&app, "loom.struct.fade"), 1);
+    assert_eq!(count_of(&app, structure::FADE.id), 1);
 }

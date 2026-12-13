@@ -16,8 +16,9 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, InputRef, ModuleId, OutputSafety, create_engine};
+use loom_core::{EngineConfig, InputRef, ModuleId, OutputSafety, create_engine, input, output, param};
 use loom_modules::filter::SVF;
+use loom_modules::{io, level, math, osc, phase};
 use loom_test::{Harness, Signal};
 
 /// An error below this peak is buried under the signal it rides on. About
@@ -63,13 +64,13 @@ fn music(n: usize) -> f32 {
 /// Before the join the right side plays copy 0 (a mono cable plays on both
 /// sides). The ideal right side after the join is copy 0 again, because the
 /// two sides carry the same signal. Returns the error of a cold copy 1.
-fn svf_cold_error(output: &str, cutoff: f32, resonance: f32, join: usize, frames: usize) -> Vec<f32> {
+fn svf_cold_error(output: loom_core::OutputKey, cutoff: f32, resonance: f32, join: usize, frames: usize) -> Vec<f32> {
     let harness = |offset: usize, length: usize| {
         Harness::new(&SVF)
             .frames(length)
-            .param("cutoff", cutoff)
-            .param("resonance", resonance)
-            .input("in", Signal::from_fn(move |n| music(n + offset)))
+            .param(param!(SVF, "cutoff"), cutoff)
+            .param(param!(SVF, "resonance"), resonance)
+            .input(input!(SVF, "in"), Signal::from_fn(move |n| music(n + offset)))
     };
     let copy0 = harness(0, frames).render();
     let copy1 = harness(join, frames - join).render();
@@ -100,13 +101,13 @@ fn a_cold_right_copy_clicks_and_a_crossfade_only_hides_it() {
     // other than 1000 Hz also glided from the built-in cutoff, as ADR-0022
     // measured.
     for (output, cutoff, resonance) in [
-        ("lowpass", 200.0, 0.2),
-        ("lowpass", 1_000.0, 0.2),
-        ("lowpass", 2_000.0, 0.2),
-        ("lowpass", 500.0, 0.9),
-        ("highpass", 200.0, 0.2),
-        ("highpass", 2_000.0, 0.2),
-        ("bandpass", 500.0, 0.9),
+        (output!(SVF, "low_pass"), 200.0, 0.2),
+        (output!(SVF, "low_pass"), 1_000.0, 0.2),
+        (output!(SVF, "low_pass"), 2_000.0, 0.2),
+        (output!(SVF, "low_pass"), 500.0, 0.9),
+        (output!(SVF, "high_pass"), 200.0, 0.2),
+        (output!(SVF, "high_pass"), 2_000.0, 0.2),
+        (output!(SVF, "band_pass"), 500.0, 0.9),
     ] {
         let cold = svf_cold_error(output, cutoff, resonance, join, frames);
         let faded = crossfaded(&cold, fade);
@@ -133,11 +134,11 @@ fn a_cold_right_copy_clicks_and_a_crossfade_only_hides_it() {
 
 #[test]
 fn a_cold_highpass_copy_steps_in_one_sample() {
-    // The highpass output passes the input straight through at first, so a
+    // The high-pass output passes the input straight through at first, so a
     // cold copy steps by the size of the input at the join. A crossfade
     // turns that step into a ramp.
     let join = 4_800;
-    let cold = svf_cold_error("highpass", 200.0, 0.2, join, join + 4_800);
+    let cold = svf_cold_error(output!(SVF, "high_pass"), 200.0, 0.2, join, join + 4_800);
     let faded = crossfaded(&cold, 240);
     assert!(cold[0].abs() > 0.1, "step {}", cold[0]);
     assert!(largest_step(&faded) < CLICK, "{}", largest_step(&faded));
@@ -151,9 +152,9 @@ fn a_right_copy_with_copied_state_matches_the_left_exactly() {
     // on (ADR-0022, stereo spec rules 25 and 26).
     let harness = Harness::new(&SVF)
         .frames(9_600)
-        .param("cutoff", 500.0)
-        .param("resonance", 0.9)
-        .input("in", Signal::from_fn(music));
+        .param(param!(SVF, "cutoff"), 500.0)
+        .param(param!(SVF, "resonance"), 0.9)
+        .input(input!(SVF, "in"), Signal::from_fn(music));
     assert!(harness.check_copy_state(4_800), "the SVF copies its state");
 }
 
@@ -167,8 +168,8 @@ fn engine() -> loom_core::EngineParts {
     create_engine(loom_modules::registry(), config)
 }
 
-fn input(parts: &loom_core::EngineParts, module: ModuleId, name: &str) -> InputRef {
-    parts.controller.input_ref(module, name).unwrap()
+fn input(parts: &loom_core::EngineParts, module: ModuleId, key: loom_core::InputKey) -> InputRef {
+    parts.controller.input(module, key).unwrap()
 }
 
 /// Host buffer sizes the delay tests run at. The edit lands on the same
@@ -206,9 +207,10 @@ fn render_changing(
 /// A sine at middle C, from a Phase module into a Sine module.
 fn sine(parts: &mut loom_core::EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
     sine
 }
 
@@ -233,23 +235,28 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         // The Amplifier gets the lowest module ID, so the compiler puts its
         // delay on the Amplifier's level input (the lowest ID with the
         // fewest inputs in the loop).
-        let vca = parts.controller.add_module("loom.level.amplifier").unwrap();
+        let vca = parts.controller.add_module(&level::AMP).unwrap();
         // Half scale, so the output stays below the final clip.
-        parts.controller.set_param_named(vca, "gain", 0.5).unwrap();
+        parts.controller.set(vca, param!(level::AMP, "gain"), 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.level.factor-offset").unwrap();
-        c.set_param_named(scale, "factor", 0.3).unwrap();
-        let bias = c.add_module("loom.level.factor-offset").unwrap();
-        c.set_param_named(bias, "offset", 1.0).unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", vca, "in").unwrap();
-        c.connect_named(vca, "out", scale, "in").unwrap();
-        c.connect_named(scale, "out", bias, "in").unwrap();
-        c.connect_named(vca, "out", out, "in").unwrap();
+        let scale = c.add_module(&level::SCALE).unwrap();
+        c.set(scale, param!(level::SCALE, "factor"), 0.3).unwrap();
+        let bias = c.add_module(&level::SCALE).unwrap();
+        c.set(bias, param!(level::SCALE, "offset"), 1.0).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+            .unwrap();
+        c.connect_ports(vca, output!(level::AMP, "out"), scale, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(scale, output!(level::SCALE, "out"), bias, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(vca, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         let delay = explicit.then(|| {
-            let delay = c.add_module("loom.route.one-sample-delay").unwrap();
-            c.connect_named(bias, "out", delay, "in").unwrap();
+            let delay = c.add_module(&io::UNIT_DELAY).unwrap();
+            c.connect_ports(bias, output!(level::SCALE, "out"), delay, input!(io::UNIT_DELAY, "in"))
+                .unwrap();
             delay
         });
         c.commit().unwrap();
@@ -258,9 +265,9 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
 
     for block in BLOCKS {
         let (mut parts, vca, bias, _) = build(false);
-        let b = input(&parts, vca, "level");
+        let b = input(&parts, vca, input!(level::AMP, "level"));
         let inserted = render_changing(&mut parts, frames, at, block, |parts| {
-            let from = parts.controller.output_ref(bias, "out").unwrap();
+            let from = parts.controller.output(bias, output!(level::SCALE, "out")).unwrap();
             parts.controller.connect(from, b).unwrap();
         });
         let report = parts.controller.last_report();
@@ -268,9 +275,12 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         assert_eq!(report.loops[0].inserted_delays[0].1, b, "the delay is on level");
 
         let (mut parts, vca, _, delay) = build(true);
-        let b = input(&parts, vca, "level");
+        let b = input(&parts, vca, input!(level::AMP, "level"));
         let ideal = render_changing(&mut parts, frames, at, block, |parts| {
-            let from = parts.controller.output_ref(delay.unwrap(), "out").unwrap();
+            let from = parts
+                .controller
+                .output(delay.unwrap(), output!(io::UNIT_DELAY, "out"))
+                .unwrap();
             parts.controller.connect(from, b).unwrap();
         });
 
@@ -289,18 +299,22 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
     let at = 4_800;
     let build = |explicit: bool| {
         let mut parts = engine();
-        let mix = parts.controller.add_module("loom.math.add").unwrap();
+        let mix = parts.controller.add_module(&math::ADD).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.level.factor-offset").unwrap();
-        c.set_param_named(scale, "factor", 0.5).unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", mix, "a").unwrap();
-        c.connect_named(mix, "out", scale, "in").unwrap();
-        c.connect_named(mix, "out", out, "in").unwrap();
+        let scale = c.add_module(&level::SCALE).unwrap();
+        c.set(scale, param!(level::SCALE, "factor"), 0.5).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), mix, input!(math::ADD, "a"))
+            .unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), scale, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         let delay = explicit.then(|| {
-            let delay = c.add_module("loom.route.one-sample-delay").unwrap();
-            c.connect_named(scale, "out", delay, "in").unwrap();
+            let delay = c.add_module(&io::UNIT_DELAY).unwrap();
+            c.connect_ports(scale, output!(level::SCALE, "out"), delay, input!(io::UNIT_DELAY, "in"))
+                .unwrap();
             delay
         });
         c.commit().unwrap();
@@ -309,17 +323,20 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
 
     for block in BLOCKS {
         let (mut parts, mix, scale, _) = build(false);
-        let b = input(&parts, mix, "b");
+        let b = input(&parts, mix, input!(math::ADD, "b"));
         let inserted = render_changing(&mut parts, frames, at, block, |parts| {
-            let from = parts.controller.output_ref(scale, "out").unwrap();
+            let from = parts.controller.output(scale, output!(level::SCALE, "out")).unwrap();
             parts.controller.connect(from, b).unwrap();
         });
         assert_eq!(parts.controller.last_report().loops[0].inserted_delays[0].1, b);
 
         let (mut parts, mix, _, delay) = build(true);
-        let b = input(&parts, mix, "b");
+        let b = input(&parts, mix, input!(math::ADD, "b"));
         let ideal = render_changing(&mut parts, frames, at, block, |parts| {
-            let from = parts.controller.output_ref(delay.unwrap(), "out").unwrap();
+            let from = parts
+                .controller
+                .output(delay.unwrap(), output!(io::UNIT_DELAY, "out"))
+                .unwrap();
             parts.controller.connect(from, b).unwrap();
         });
 
@@ -345,21 +362,27 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
     let build = || {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let mix = c.add_module("loom.math.add").unwrap();
-        let feedback = c.add_module("loom.level.factor-offset").unwrap();
-        let front = c.add_module("loom.math.add").unwrap();
-        let silent = c.add_module("loom.level.factor-offset").unwrap();
-        c.set_param_named(feedback, "factor", 0.5).unwrap();
-        c.set_param_named(silent, "factor", 0.0).unwrap();
+        let mix = c.add_module(&math::ADD).unwrap();
+        let feedback = c.add_module(&level::SCALE).unwrap();
+        let front = c.add_module(&math::ADD).unwrap();
+        let silent = c.add_module(&level::SCALE).unwrap();
+        c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
+        c.set(silent, param!(level::SCALE, "factor"), 0.0).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", front, "b").unwrap();
-        c.connect_named(silent, "out", front, "a").unwrap();
-        c.connect_named(front, "out", mix, "a").unwrap();
-        c.connect_named(mix, "out", feedback, "in").unwrap();
-        c.connect_named(feedback, "out", mix, "b").unwrap();
-        c.connect_named(mix, "out", out, "in").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), front, input!(math::ADD, "b"))
+            .unwrap();
+        c.connect_ports(silent, output!(level::SCALE, "out"), front, input!(math::ADD, "a"))
+            .unwrap();
+        c.connect_ports(front, output!(math::ADD, "out"), mix, input!(math::ADD, "a"))
+            .unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), feedback, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(feedback, output!(level::SCALE, "out"), mix, input!(math::ADD, "b"))
+            .unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         (parts, mix, feedback, silent)
     };
@@ -370,15 +393,23 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
 
         let (mut parts, mix, feedback, silent) = build();
         let before = parts.controller.last_report().loops[0].inserted_delays.clone();
-        assert_eq!(before[0].1, input(&parts, mix, "b"), "delayed at the Add first");
+        assert_eq!(
+            before[0].1,
+            input(&parts, mix, input!(math::ADD, "b")),
+            "delayed at the Add first"
+        );
         let changed = render_changing(&mut parts, frames, at, block, |parts| {
-            let from = parts.controller.output_ref(feedback, "out").unwrap();
-            let to = parts.controller.input_ref(silent, "in").unwrap();
+            let from = parts.controller.output(feedback, output!(level::SCALE, "out")).unwrap();
+            let to = parts.controller.input(silent, input!(level::SCALE, "in")).unwrap();
             parts.controller.connect(from, to).unwrap();
         });
         let after = parts.controller.last_report().loops[0].inserted_delays.clone();
         assert_eq!(after.len(), 1);
-        assert_eq!(after[0].1, input(&parts, feedback, "in"), "the delay moved");
+        assert_eq!(
+            after[0].1,
+            input(&parts, feedback, input!(level::SCALE, "in")),
+            "the delay moved"
+        );
 
         assert!(peak(&ideal[at..]) > 0.1, "the patch makes sound");
         assert_eq!(changed, ideal, "block size {block}");
@@ -395,22 +426,26 @@ fn an_unrelated_edit_keeps_a_running_loop_bit_identical() {
     let build = || {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let mix = c.add_module("loom.math.add").unwrap();
-        let feedback = c.add_module("loom.level.factor-offset").unwrap();
-        c.set_param_named(feedback, "factor", 0.5).unwrap();
+        let mix = c.add_module(&math::ADD).unwrap();
+        let feedback = c.add_module(&level::SCALE).unwrap();
+        c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", mix, "a").unwrap();
-        c.connect_named(mix, "out", feedback, "in").unwrap();
-        c.connect_named(feedback, "out", mix, "b").unwrap();
-        c.connect_named(mix, "out", out, "in").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(source, output!(osc::SINE, "out"), mix, input!(math::ADD, "a"))
+            .unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), feedback, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(feedback, output!(level::SCALE, "out"), mix, input!(math::ADD, "b"))
+            .unwrap();
+        c.connect_ports(mix, output!(math::ADD, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         parts
     };
     let ideal = render(&mut build(), frames, 64, &[]).0;
     let changed = render_changing(&mut build(), frames, at, 64, |parts| {
-        parts.controller.add_module("loom.osc.noise").unwrap();
+        parts.controller.add_module(&osc::NOISE).unwrap();
     });
     assert_eq!(changed, ideal);
 }

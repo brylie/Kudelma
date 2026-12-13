@@ -4,6 +4,8 @@ use super::panels::{DESIGNED, settled};
 use super::*;
 use crate::slot::tests::SLOT_FILE;
 use crate::{Mode, RenameRefusal, clean_name};
+use loom_core::param;
+use loom_modules::filter;
 
 /// The Voice's path.
 fn voice() -> ModulePath {
@@ -73,7 +75,7 @@ fn with_front() -> (Controller, Hierarchy) {
     assert!(text.contains("controller: 20"));
     let (mut controller, mut hierarchy) = load_text(&text);
     let svf = hierarchy.id_at(&voice(), 3).unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     controller.set_param(svf, cutoff, 640.0).unwrap();
     settled(&mut hierarchy, &mut controller);
     (controller, hierarchy)
@@ -345,13 +347,13 @@ fn comb(filled: bool) -> (Controller, Hierarchy) {
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
             r#"PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 5, kind: "loom.filter.multimode@2"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
         )
         .replace(r#"SubPatch("comb"): Held(params: {"cutoff": 800.0}),"#, "");
-    assert!(text.contains("id: 5, kind: \"loom.filter.multimode@1\""));
+    assert!(text.contains("id: 5, kind: \"loom.filter.multimode@2\""));
     let text = if filled {
         text.replace(
             r#"kind: "loom.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,

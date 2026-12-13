@@ -3,6 +3,7 @@
 use super::*;
 use crate::flatten::{ADDED_STEP, COPY_STEP};
 use loom_core::{EngineConfig, EngineParts, create_engine};
+use loom_modules::osc;
 
 /// A patch with one sub-patch `voice` (pitch in, out out; a sine through a
 /// filter whose cutoff is exposed) as instance 7, and an LFO 11.
@@ -17,13 +18,13 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
                 PatchCable(from: (2, "phase"), to: (3, "phase")),
                 PatchCable(from: (3, "out"), to: (5, "in")),
-                PatchCable(from: (5, "lowpass"), to: (4, "in")),
+                PatchCable(from: (5, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 5, param: "cutoff")],
         ),
@@ -131,12 +132,12 @@ fn copies_follow_the_mode_the_count_and_edits_inside() {
     // A module added inside copy 0 reaches every copy.
     let level = ModulePath(vec![7]);
     let (_, added) = hierarchy.new_module(&level).unwrap();
-    controller.add_module_with_id(added, "loom.osc.saw@1").unwrap();
+    controller.add_module_with_id(added, &osc::SAW).unwrap();
     commit(&mut hierarchy, &mut controller);
     let saws = controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == "loom.osc.saw")
+        .filter(|(_, n)| n.descriptor.id == osc::SAW.id)
         .count();
     assert_eq!(saws, 4);
     hierarchy.set_copies(instance, 2).unwrap();
@@ -395,8 +396,8 @@ fn restoring_a_snapshot_keeps_implied_ids() {
 fn a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything() {
     let text = VOICE
         .replace(
-            r#"PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),"#,
-            r#"PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
+            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
+            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
                 PatchModule(id: 6, kind: "loom.fx.delay-line@1"),"#,
         )
         .replace(

@@ -360,7 +360,19 @@ impl Controller {
         Ok(())
     }
 
-    /// Sets a parameter by name.
+    /// Sets parameter `key` of `module` to `value`, by typed key
+    /// (ADR-0080). Fails with [`LoomError::WrongModuleType`] when the key
+    /// belongs to another module type. Returns the value set, as
+    /// [`set_param`](Self::set_param) does.
+    pub fn set(&mut self, module: ModuleId, key: ParamKey, value: f32) -> Result<f32, LoomError> {
+        self.check_key(module, key.descriptor(), "parameter")?;
+        self.set_param(module, key.index(), value)
+    }
+
+    /// Sets a parameter by name. An edge (ADR-0080): for names that come
+    /// from outside the program. Code uses [`set`](Self::set).
+    // edge: the by-name API, for names read from a patch file (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn set_param_named(&mut self, module: ModuleId, name: &str, value: f32) -> Result<f32, LoomError> {
         let index = self
             .node(module)?

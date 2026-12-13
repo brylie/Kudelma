@@ -7,7 +7,7 @@ use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget,
+    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget, param_index,
 };
 
 /// The grid columns a number line face takes: the tile's own minimum, so
@@ -29,6 +29,10 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
     }
 }
 use loom_rt::Smoothed;
+
+mod function;
+
+pub use function::FUNCTION;
 
 /// The control ranges of a value that can reach 10: Constant's `value`,
 /// Clamp's `low` and `high`, Remap's four ends, and Random's two ends
@@ -501,7 +505,7 @@ struct Constant {
 }
 
 impl Constant {
-    const VALUE: usize = CONSTANT.param_index("value").unwrap();
+    const VALUE: usize = param_index!(CONSTANT, "value");
 }
 
 impl Module for Constant {
@@ -659,7 +663,7 @@ struct Convert {
 }
 
 impl Convert {
-    const MODE: usize = CONVERT.param_index("mode").unwrap();
+    const MODE: usize = param_index!(CONVERT, "mode");
 
     /// Converts one value in the current mode.
     fn convert(&self, x: f32) -> f32 {
@@ -749,7 +753,7 @@ struct PitchConstant {
 }
 
 impl PitchConstant {
-    const SEMITONES: usize = PITCH_CONSTANT.param_index("semitones").unwrap();
+    const SEMITONES: usize = param_index!(PITCH_CONSTANT, "semitones");
 }
 
 impl Module for PitchConstant {
@@ -787,6 +791,22 @@ impl Module for PitchConstant {
         self.semitones.reset(target);
     }
 }
+
+/// The modules of this set, in the order the registry lists them
+/// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
+/// nowhere else in the crate's lists. One per line, so two new modules
+/// merge (CONTRIBUTING.md, Lists Git can merge).
+#[rustfmt::skip]
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
+    &ADD,
+    &MUL,
+    &SUB,
+    &DIV,
+    &CONSTANT,
+    &PITCH_CONSTANT,
+    &CONVERT,
+    &FUNCTION,
+];
 
 #[cfg(test)]
 mod convert_tests;

@@ -4,7 +4,8 @@
 use crate::surface::app_tests::app_of;
 use crate::{App, Message};
 use loom_canvas::CanvasEvent;
-use loom_core::{ModuleId, WidgetKind};
+use loom_core::{ModuleId, WidgetKind, param};
+use loom_modules::{env, eq, rand};
 use loom_patch::ModulePath;
 use loom_ui_core::{Point, Rect, Size};
 
@@ -88,7 +89,7 @@ fn exposed(app: &App) -> Vec<String> {
 #[test]
 fn a_range_widget_exposes_both_values_in_one_step() {
     let mut app = app_of(VOICE);
-    let random = module_of(&app, "loom.mod.random");
+    let random = module_of(&app, rand::RANDOM.id);
     let range = widget_of(&app, random, |kind| matches!(kind, WidgetKind::Range { .. }));
     open_menu(&mut app, random, Some(range));
     let shown = items(&app);
@@ -118,10 +119,9 @@ fn a_range_widget_exposes_both_values_in_one_step() {
 #[test]
 fn a_range_widget_with_one_value_exposed_has_an_item_for_each_half() {
     let mut app = app_of(VOICE);
-    let random = module_of(&app, "loom.mod.random");
+    let random = module_of(&app, rand::RANDOM.id);
     let range = widget_of(&app, random, |kind| matches!(kind, WidgetKind::Range { .. }));
-    let low = app.session.controller.graph().node(ModuleId(random)).unwrap();
-    let low = low.descriptor.param_index("low").unwrap();
+    let low = param!(rand::RANDOM, "low").index();
     let _ = app.send(Message::Inspector(crate::inspector::Message::Expose {
         module: random,
         index: low,
@@ -146,7 +146,7 @@ fn a_range_widget_with_one_value_exposed_has_an_item_for_each_half() {
 #[test]
 fn a_light_can_be_exposed_from_its_menu() {
     let mut app = app_of(VOICE);
-    let envelope = module_of(&app, "loom.mod.envelope");
+    let envelope = module_of(&app, env::ENVELOPE.id);
     let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
     open_menu(&mut app, envelope, Some(light));
     assert_eq!(items(&app)[0].0, "Expose on Voice");
@@ -159,15 +159,14 @@ fn a_light_can_be_exposed_from_its_menu() {
 #[test]
 fn a_surface_control_has_expose_further_out_and_unexpose_on_its_own_surface() {
     let mut app = app_of(VOICE);
-    let random = module_of(&app, "loom.mod.random");
-    let step = app.session.controller.graph().node(ModuleId(random)).unwrap();
-    let step = step.descriptor.param_index("step").unwrap();
+    let random = module_of(&app, rand::RANDOM.id);
+    let step = param!(rand::RANDOM, "walk_size").index();
     let _ = app.send(Message::Inspector(crate::inspector::Message::Expose {
         module: random,
         index: step,
     }));
     let hierarchy = &app.session.hierarchy;
-    let widget = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Step").unwrap();
+    let widget = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Walk size").unwrap();
     open_menu(&mut app, VOICE_TILE, Some(widget.0));
     let shown = items(&app);
     let labels: Vec<&str> = shown.iter().take(2).map(|(label, ..)| label.as_str()).collect();
@@ -182,7 +181,7 @@ fn a_surface_control_has_expose_further_out_and_unexpose_on_its_own_surface() {
 fn a_display_in_a_slot_is_dimmed_with_its_reason() {
     let mut app = app_of(VOICE);
     app.show_level(&ModulePath::top(VOICE_TILE));
-    let envelope = module_of(&app, "loom.mod.envelope");
+    let envelope = module_of(&app, env::ENVELOPE.id);
     let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
     let _ = app.send(Message::MakeSlot {
         module: envelope,
@@ -205,7 +204,7 @@ fn a_display_in_a_slot_is_dimmed_with_its_reason() {
 #[test]
 fn a_face_or_the_tile_has_no_expose_item() {
     let mut app = app_of(VOICE);
-    let eq = module_of(&app, "loom.filter.eq");
+    let eq = module_of(&app, eq::EQ.id);
     open_menu(&mut app, eq, None);
     let alone = items(&app);
     assert!(alone.iter().all(|(label, ..)| !label.contains("xpose")), "{alone:?}");
@@ -241,7 +240,7 @@ fn a_top_level_control_goes_on_the_front_panel_and_a_reader_opens_its_menu() {
 fn a_dimmed_items_reason_stays_inside_the_menu() {
     let mut app = app_of(VOICE);
     app.show_level(&ModulePath::top(VOICE_TILE));
-    let envelope = module_of(&app, "loom.mod.envelope");
+    let envelope = module_of(&app, env::ENVELOPE.id);
     let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
     let _ = app.send(Message::MakeSlot {
         module: envelope,
@@ -326,16 +325,16 @@ fn unexposing_the_focused_control_from_its_tile_leaves_the_focus_on_the_tile() {
     use loom_ui_core::{Key, Modifiers};
     let patch = VOICE.replace(
         "            ],\n        ),\n    },",
-        "            ],\n            exposed: [Exposed(name: \"Step\", module: 1, param: \"step\")],\n        ),\n    },",
+        "            ],\n            exposed: [Exposed(name: \"Walk size\", module: 1, param: \"walk_size\")],\n        ),\n    },",
     );
     let mut ui = crate::ui_test::Ui::with_app(app_of(&patch));
-    let step = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Step");
-    let _ = focus_control(&mut ui, VOICE_TILE, step.expect("Voice shows Step").0);
+    let step = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Walk size");
+    let _ = focus_control(&mut ui, VOICE_TILE, step.expect("Voice shows Walk size").0);
     let _ = ui.tap(Key::ContextMenu, Modifiers::NONE);
     let _ = ui.tap(Key::Down, Modifiers::NONE);
     assert_eq!(ui.a11y_tree().focused().name(), Some("Unexpose on Voice"));
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
-    assert!(exposed(ui.app()).is_empty(), "Step is off the tile");
+    assert!(exposed(ui.app()).is_empty(), "Walk size is off the tile");
     let tile = crate::a11y::tree::tile_id(VOICE_TILE);
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile), "the tile has the focus");
     assert_eq!(ui.app().a11y.focus(), None, "no control keeps the focus");
@@ -349,18 +348,19 @@ fn unexposing_the_focused_control_from_its_tile_leaves_the_focus_on_the_tile() {
 fn unexposing_another_control_of_the_tile_keeps_the_focus() {
     let patch = VOICE.replace(
         "            ],\n        ),\n    },",
-        "            ],\n            exposed: [\n                Exposed(name: \"Step\", module: 1, param: \"step\"),\n                Exposed(name: \"Glide\", module: 1, param: \"glide\"),\n            ],\n        ),\n    },",
+        "            ],\n            exposed: [\n                Exposed(name: \"Walk size\", module: 1, param: \"walk_size\"),\n                Exposed(name: \"Glide\", module: 1, param: \"glide\"),\n            ],\n        ),\n    },",
     );
     let mut ui = crate::ui_test::Ui::with_app(app_of(&patch));
     let hierarchy = &ui.app().session.hierarchy;
-    let step = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Step").expect("Voice shows Step");
+    let step =
+        crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Walk size").expect("Voice shows Walk size");
     let glide = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Glide").expect("Voice shows Glide");
-    assert!(step.0 < glide.0, "Step comes before Glide");
+    assert!(step.0 < glide.0, "Walk size comes before Glide");
     let _ = focus_control(&mut ui, VOICE_TILE, glide.0);
     open_menu(ui.app_mut(), VOICE_TILE, Some(step.0));
     pick(ui.app_mut(), "Unexpose on Voice");
     let _ = ui.redraw();
-    assert_eq!(exposed(ui.app()), ["Glide"], "Step is off the tile");
+    assert_eq!(exposed(ui.app()), ["Glide"], "Walk size is off the tile");
     let glide = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Glide");
     let glide = glide.expect("Voice still shows Glide").0;
     assert_eq!(
@@ -382,7 +382,7 @@ const NESTED: &str = r#"Patch(
     subpatches: {
         "inner": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((0.0, 0.0)))],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
         "outer": SubPatch(
@@ -432,7 +432,7 @@ fn this_tile_and_outer_each_act_on_their_own_surface() {
 #[test]
 fn a_sub_patch_with_no_name_is_this_sub_patch() {
     let mut app = app_of(&VOICE.replace("Metadata(name: \"Voice\")", "Metadata(name: \"\")"));
-    let random = module_of(&app, "loom.mod.random");
+    let random = module_of(&app, rand::RANDOM.id);
     let range = widget_of(&app, random, |kind| matches!(kind, WidgetKind::Range { .. }));
     open_menu(&mut app, random, Some(range));
     assert_eq!(items(&app)[0].0, "Expose on this sub-patch");

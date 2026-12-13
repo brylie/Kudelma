@@ -4,6 +4,7 @@
 use crate::Message;
 use crate::ui_test::Ui;
 use loom_canvas::{CanvasEvent, CanvasInput, WidgetViewKind};
+use loom_modules::{env, test_modules};
 use loom_ui_core::Point;
 
 /// The canvas is one custom element that fills its own panel and takes
@@ -80,7 +81,7 @@ fn panel_module(ui: &mut Ui) -> (u32, impl Fn(&str) -> usize + use<>) {
         .app_mut()
         .session
         .controller
-        .add_module("test.panel")
+        .add_module(&test_modules::PANEL)
         .expect("the test modules are registered in tests")
         .0;
     ui.app_mut().commit();
@@ -284,7 +285,7 @@ fn a_light_change_draws_a_frame() {
     let mut ui = Ui::open("subtractive.ron");
     let (module, widget) = {
         let app = ui.app_mut();
-        let module = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
+        let module = app.session.controller.add_module(&env::ENVELOPE).unwrap().0;
         app.session.positions.insert(module, (600.0, 0.0));
         app.commit();
         let descriptor = app
@@ -632,7 +633,7 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
         .app_mut()
         .session
         .controller
-        .add_module("test.sequence")
+        .add_module(&test_modules::SEQUENCE)
         .expect("the test modules are registered in tests")
         .0;
     // Beside the patch, clear of its tiles, and in view.

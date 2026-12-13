@@ -4,7 +4,8 @@
 use super::*;
 use crate::inspector::Inspector;
 use crate::{Loaded, Message as AppMessage, Source};
-use loom_core::{EngineConfig, ModuleNames};
+use loom_core::{EngineConfig, param, param_index};
+use loom_modules::{filter, math, osc, test_modules};
 use loom_patch::flatten::COPY_STEP;
 use loom_patch::{ModulePath, modes};
 
@@ -21,14 +22,14 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
                 PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
-                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}, position: Some((600.0, 0.0))),
+                PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((600.0, 0.0))),
                 PatchModule(id: 6, kind: "loom.math.multiply@1", position: Some((600.0, 200.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
                 PatchCable(from: (2, "phase"), to: (3, "phase")),
                 PatchCable(from: (3, "out"), to: (5, "in")),
-                PatchCable(from: (5, "lowpass"), to: (4, "in")),
+                PatchCable(from: (5, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "Cutoff", module: 5, param: "cutoff")],
         ),
@@ -110,10 +111,10 @@ fn stack_from_the_inspector_with_copies_that_follow_a_turn() {
         },
     );
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("make stack"));
-    assert_eq!(count(&app, "loom.filter.multimode"), 1, "one copy changes nothing");
+    assert_eq!(count(&app, filter::SVF.id), 1, "one copy changes nothing");
     mode(&mut app, Message::SetCopies { tile: 2, copies: 4 });
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("set Copies"));
-    assert_eq!(count(&app, "loom.filter.multimode"), 4);
+    assert_eq!(count(&app, filter::SVF.id), 4);
     let rows = voice_rows(&mut app);
     assert_eq!((rows.mode, rows.copies), (Mode::Stack, 4));
     assert_eq!(rows.spread.len(), 1);
@@ -122,14 +123,7 @@ fn stack_from_the_inspector_with_copies_that_follow_a_turn() {
     assert_eq!(app.ui_snapshot().level.last().map(String::as_str), Some("Voice ×4"));
     let svf = at(&app, &[2, 5]).unwrap();
     let copy = at(&app, &[2, COPY_STEP + 3, 5]).unwrap();
-    let cutoff = app
-        .session
-        .controller
-        .graph()
-        .node(svf)
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     app.set_param(svf.0, cutoff, 3000.0);
     assert_eq!(
         app.session.controller.graph().node(copy).unwrap().params[cutoff],
@@ -140,7 +134,7 @@ fn stack_from_the_inspector_with_copies_that_follow_a_turn() {
     app.show_level(&ModulePath::root());
     app.undo();
     app.undo();
-    assert_eq!(count(&app, "loom.filter.multimode"), 1);
+    assert_eq!(count(&app, filter::SVF.id), 1);
     assert_eq!(at(&app, &[2, 5]), Some(svf), "copy 0 keeps its id");
 }
 
@@ -164,9 +158,7 @@ fn an_edit_inside_reaches_every_copy_as_one_step() {
             .controller
             .graph()
             .cables()
-            .filter(|(_, to)| {
-                app.session.controller.graph().node(to.module).unwrap().descriptor.id == "loom.math.multiply"
-            })
+            .filter(|(_, to)| app.session.controller.graph().node(to.module).unwrap().descriptor.id == math::MUL.id)
             .count()
     };
     let _ = app.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Connect {
@@ -210,7 +202,7 @@ fn select_members_and_the_member_control() {
     let rows = voice_rows(&mut app);
     let names: Vec<&str> = rows.members.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, vec!["Voice", "Voice 2"]);
-    assert_eq!(count(&app, "loom.filter.multimode"), 2);
+    assert_eq!(count(&app, filter::SVF.id), 2);
     // Member 2 from the surface control.
     let member = app.session.hierarchy.member_module(&ModulePath::top(2)).unwrap();
     let target = app
@@ -234,7 +226,7 @@ fn select_members_and_the_member_control() {
     mode(&mut app, Message::RemoveMember(rows.members[0].id));
     assert_eq!(app.alerts.status(), modes::last_member(Mode::Select));
     app.show_level(&ModulePath::top(2));
-    let refused = app.refuses_kind("loom.osc.saw");
+    let refused = app.refuses_kind(osc::SAW.id);
     assert_eq!(refused, Some(modes::only_members(Mode::Select)));
 }
 
@@ -330,7 +322,7 @@ fn a_tile_with_a_mode_copies_whole() {
     let copy = *top_instances(&app).iter().find(|id| **id != 2).expect("a pasted tile");
     let modes = app.session.hierarchy.modes_of(ModuleId(copy)).unwrap();
     assert_eq!((modes.mode, modes.copy_count()), (Mode::Stack, 3));
-    assert_eq!(count(&app, "loom.filter.multimode"), 6);
+    assert_eq!(count(&app, filter::SVF.id), 6);
 
     let mut app = app_with(VOICE);
     mode(
@@ -652,15 +644,7 @@ fn structural_stack_edits_are_atomic_and_compile_once() {
     app.process(512);
     let source = at(&app, &[2, 1]).unwrap();
     let copy = at(&app, &[2, COPY_STEP + 1, 1]).unwrap();
-    let index = app
-        .session
-        .controller
-        .graph()
-        .node(source)
-        .unwrap()
-        .descriptor
-        .param_index("voices")
-        .unwrap();
+    let index = param!(test_modules::VOICES, "voices").index();
     let revision = app.session.controller.revision();
     let swaps = app.session.controller.stats().schedule_swaps.load(Ordering::Relaxed);
     app.set_param(source.0, index, 16.0);
@@ -754,14 +738,14 @@ fn count_crossings_update_all_descriptor_dependent_choices() {
     let mut registry = loom_core::Registry::new();
     registry.register(&COUNT_FILTERS).unwrap();
     let mut parts = loom_core::create_engine(std::sync::Arc::new(registry), EngineConfig::default());
-    let module = parts.controller.add_module(COUNT_FILTERS.id).unwrap();
+    let module = parts.controller.add_module(&COUNT_FILTERS).unwrap();
     parts.controller.commit().unwrap();
     parts.engine.apply_pending();
     let mut app = app_with("Patch(version: 1, modules: [])");
     app.session.controller = parts.controller;
-    const COUNT: usize = COUNT_FILTERS.param_index("layers").unwrap();
-    const PRIORITY: usize = COUNT_FILTERS.param_index("priority").unwrap();
-    const ARTICULATION: usize = COUNT_FILTERS.param_index("articulation").unwrap();
+    const COUNT: usize = param_index!(COUNT_FILTERS, "layers");
+    const PRIORITY: usize = param_index!(COUNT_FILTERS, "priority");
+    const ARTICULATION: usize = param_index!(COUNT_FILTERS, "articulation");
     let values = |app: &App| app.session.controller.graph().node(module).unwrap().params.clone();
     app.fan_out_param(module.0, COUNT, 4.0).unwrap();
     assert_eq!(values(&app), [4.0, 5.0, 10.0]);
