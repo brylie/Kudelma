@@ -12,6 +12,9 @@ use loom_core::{
 };
 use loom_rt::Smoothed;
 
+mod keyboard;
+pub use keyboard::{KEYBOARD, KEYS, range_words};
+
 /// `loom.control.button`: a gate from a large button.
 ///
 /// Toggle keeps the gate where the last press left it. Momentary is high
@@ -396,6 +399,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &BUTTON,
     &MACRO,
     &XY_PAD,
+    &KEYBOARD,
 ];
 
 #[cfg(test)]
