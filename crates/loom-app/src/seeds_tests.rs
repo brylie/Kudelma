@@ -102,3 +102,26 @@ fn seeds_are_compared_within_one_kind() {
     let seed = app.session.controller.graph().node(chance).unwrap().params[param_index!(rand::CHANCE, "seed")];
     assert_eq!(seed, 1.0);
 }
+
+/// A duplicated slot whose current part is a seeded module gives the copy's
+/// part a seed of its own: the part hides behind the slot's tile, and the
+/// copy reaches it through the tile.
+#[test]
+fn a_duplicated_slot_gives_its_part_a_seed_of_its_own() {
+    use loom_modules::osc;
+    let mut app = app();
+    app.add_module(&osc::NOISE, Point::new(100.0, 100.0));
+    let noise = selected(&app);
+    app.make_slot(noise.0, "loom.role.source");
+    let slot = selected(&app);
+    let part = |app: &crate::App, tile: ModuleId| {
+        let part = ModuleId(crate::surface::part_tile(&app.session.hierarchy, tile.0));
+        app.session.controller.graph().node(part).unwrap().params[param_index!(osc::NOISE, "seed")]
+    };
+    assert_eq!(part(&app, slot), 1.0);
+    app.duplicate();
+    let copy = selected(&app);
+    assert_ne!(copy, slot);
+    assert_eq!(part(&app, copy), 2.0, "the copy's part takes the lowest free seed");
+    assert_eq!(part(&app, slot), 1.0, "the source's part keeps its seed");
+}

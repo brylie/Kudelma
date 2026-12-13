@@ -1158,7 +1158,14 @@ impl App {
                     app.session.hierarchy = candidate;
                     // A pasted or duplicated seeded module gets a seed no
                     // other module of its kind uses (p2-modules.md, rule 1).
-                    let ids: Vec<ModuleId> = added.ids.iter().map(|&id| ModuleId(id)).collect();
+                    // A slot's current part is hidden behind its tile, so it
+                    // is reached through the tile.
+                    let ids: Vec<ModuleId> = added
+                        .ids
+                        .iter()
+                        .map(|&id| crate::surface::part_tile(&app.session.hierarchy, id))
+                        .map(ModuleId)
+                        .collect();
                     crate::seeds::fresh_seeds(&mut app.session.controller, &ids);
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.iter().copied().collect();
