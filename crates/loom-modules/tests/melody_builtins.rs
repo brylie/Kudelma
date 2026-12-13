@@ -104,12 +104,13 @@ fn scale_melody_plays_semitones_in_its_range() {
     );
 }
 
-/// Scale melody keeps to a narrower range, and its walk moves at most a
-/// share of the range from one note to the next.
+/// Scale melody keeps to its Lowest and Span, in semitones from middle C,
+/// and its walk moves at most a share of the span from one note to the
+/// next.
 #[test]
-fn scale_melody_follows_its_range_and_walks() {
+fn scale_melody_follows_lowest_and_span_and_walks() {
     on_semitones(
-        &notes(&patch("scale-melody.ron", &[("low", 0.1), ("high", 0.15)]), 512),
+        &notes(&patch("scale-melody.ron", &[("lowest", 12.0), ("span", 6.0)]), 512),
         0.1,
         0.15,
     );
@@ -138,12 +139,12 @@ fn changing_melody_repeats_then_drifts() {
     );
 }
 
-/// Changing melody's range scales the loop's span.
+/// Changing melody keeps to its Lowest and Span.
 #[test]
-fn changing_melody_range_sets_the_span() {
+fn changing_melody_follows_lowest_and_span() {
     on_semitones(
-        &notes(&patch("changing-melody.ron", &[("range", 0.05)]), 512),
-        0.0,
-        0.05,
+        &notes(&patch("changing-melody.ron", &[("lowest", -12.0), ("span", 6.0)]), 512),
+        -0.1,
+        -0.05,
     );
 }
