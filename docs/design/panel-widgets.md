@@ -57,6 +57,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Radio buttons | A whole-number parameter | Yes | M1 |
 | | Select list | A whole-number parameter | Yes | M2 |
 | Action | Button | A whole-number parameter, 0 to 1, and a mode parameter | Yes | M1 |
+| | Keys | 24 transient holds, one per key, and an octave parameter | No | M3 |
 | Two numbers | XY pad | Two parameters | Yes | M2 |
 | | Range | Two parameters on one axis: a low and a high | Yes | M2 |
 | Module state | Light | A display value | Yes | M1 |
@@ -287,6 +288,29 @@ They bind to the same parameter, so the author or the panel editor can switch on
 ### Button
 
 Implemented ([panels.md](panels.md#interaction-68), [clock.md](clock.md#button-details)). No change.
+
+### Keys
+
+**Status:** Agreed with the M3 navigator on 2026-12-13, on the Keyboard ([note effects and players](note-effects.md#keyboard-mt-ui-04)).
+
+A piano keyboard of two octaves, C to B: 14 white keys and 10 black keys. Pressing a key holds it; letting go releases it.
+
+- **Binds to:** one transient parameter per key, 24 in all, in pitch order from the lowest C ([transient parameters](transient-params.md)). Each is a hold, 0 or 1, as a Button's `hold` is. The registry refuses a Keys widget whose parameters are not 24 transient whole numbers from 0 to 1. The widget's caption names the range the keys play, such as "C4 to B5", from the module's `octave` parameter, which the widget also names. *Why one hold per key:* the app's hold tracker already releases a hold when its gesture ends, when undo moves the widget, or when the view goes away, so a key can never stay stuck. *Why not saved:* a held key is a gesture, not a setting.
+- **Pointer:** pressing a key holds it until the pointer is let go. Dragging across keys moves the hold: the key left is released and the key entered is held, so a glide across the keys plays each in turn. A press never moves the tile; dragging outside the keys keeps the last key held until the pointer is let go. The pointer holds one key at a time.
+- **Shift-click** latches a key: it stays held after the pointer is let go, until it is clicked again. *Why:* a mouse holds one key, and a chord needs several.
+- **Keyboard (rule 4),** after the WAI-ARIA APG's [toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) roving focus ([developing a keyboard interface, managing focus within components](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_roving_tabindex)) and its [toggle button](https://www.w3.org/WAI/ARIA/apg/patterns/button/):
+  - The widget takes focus as one control. Enter goes inside, on the key last used, or on the lowest C. Escape comes out, and Tab leaves from any state.
+  - Inside, Left and Right move one key in pitch order, white and black alike, and Up and Down move an octave. They stop at the ends and do not wrap.
+  - **Space held plays the focused key:** down holds it, up releases it. Its key repeats are taken and do nothing. Enter inside latches the focused key, or releases a latched one, as Shift-click does.
+  - `[` and `]` lower and raise `octave` by one, inside the widget or with it focused. They are one undo step each, as any parameter change is.
+  - Moving the focus to another key does not release a held key. Leaving the widget, losing window focus, or hiding the widget releases every key the keyboard holds, but not the latched ones; a latched key is released when the view goes away, as every hold is.
+  - **The one departure from the APG:** a toggle button changes on a press and release. Here Space holds the key only while it is down, because a played note lasts as long as the key is held. Enter keeps the APG's toggle, so a key can still be latched with one press.
+- **Screen reader:** the widget is a group named with its caption, "Keyboard, C4 to B5", and the count held, "2 keys held". Each key is a toggle button with a pressed state, named by its note, "C sharp 4". A screen reader's click toggles the key, as Enter does, because a click cannot hold.
+- **Typing letters does not play notes.** *Why:* letters are the canvas's own shortcuts, and playing from the computer keyboard is a mode of its own, not a widget.
+- **Held keys** are drawn with the `key_held` fill, on white and black keys alike, so the keys played read at a glance. A latched key is drawn as a held key, with a dot at its foot. The focused key inside has the part focus ring.
+- **MIDI learn and hover text:** none per key. In learn mode a press does nothing, and the status line says the keys cannot be learned.
+- **Reduced step:** no change; the keys only change state.
+- **Size (starting size):** 14 × 5 units, one unit per white key. White keys are the full height and black keys three fifths of it.
 
 ## Two numbers
 
@@ -676,7 +700,6 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 **Not in the baseline.** These catalogue entries need a view of their own. Each gets its own spec when its module is designed, and joins the set then if a second module needs it.
 
 - A note editor (piano roll) with notes of any length and pitch: MT-ARR-01 note cycle.
-- A playable keyboard: MT-UI-04. It sends notes as per-voice signals, like Note input ([polyphony](polyphony.md), ADR-0038). The keys layout of the step grid is not this. It edits a set of pitch classes and sends no notes.
 - A note and controller monitor list: MT-VIEW-04 beyond its readouts.
 - A diagram of states: MT-LOGIC-07.
 - A list of sections: MT-ARR-07.

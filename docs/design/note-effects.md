@@ -290,6 +290,27 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 *Not a duplicate:* Number display shows a signal; this reads MIDI before any module.
 
+## Keyboard (MT-UI-04)
+
+`loom.control.keyboard`, named Keyboard: a piano keyboard on the tile. Pressing keys plays notes on its own voices. A source ([rules for sources](#rules-for-sources)).
+
+| | |
+|---|---|
+| Inputs | `level` (modulation, `Voices`, default 0), for Quietest, as on MIDI Note. |
+| Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, per voice, as on MIDI Note. `pressure` and `timbre` are always 0. |
+| Parameters | `octave`: whole −3 to 3, default 0, so the lowest key is C4 + `octave` octaves. `velocity`: 0.01 to 1, shown as a percent, default 0.8. `voices`: default 1. `mode`: default Legato. Transient: `key1` to `key24`, whole 0 to 1, default 0, each the hold of one key in pitch order from the lowest C ([transient parameters](transient-params.md)). |
+| Panel | The [Keys](panel-widgets.md#keys) widget, 14 × 5, captioned with the range it plays, "C4 to B5". Above it: `mode` as a select list, `voices` as a number, `octave` as a number, and `velocity` as a knob. |
+
+- **A key's rise is a note-on, its fall a note-off.** The note-on takes the key's pitch under `octave` and `velocity` on that frame, and keeps both until the note ends (rule 3), so turning `octave` while a key is held never bends it.
+- **The voices** are handed out as on MIDI Note: `voices`, `mode`, and `level` follow [polyphony](polyphony.md), rules 12 and 18 to 28. *Why the default of one voice in Legato:* as on MIDI Note, a monophonic synth is the most common thing to play first.
+- **A press and a release before the same buffer** play a note one sample long, because a transient parameter applies both in order before the buffer ([transient parameters](transient-params.md), rule 4). The module keeps a latch for each key, so a tap is never lost.
+- **Keys are applied in pitch order** when several change before one buffer, so the same presses give the same voices at any block size.
+- **`reset`** ends every note. The holds stay as the app set them; a key still held starts again at the next buffer.
+- **Spoken line:** "Keyboard, C4 to B5, 2 keys held".
+- **Words:** module "A piano keyboard on the tile. Pressing keys plays notes on its own voices." `octave` "Moves the keys up or down by octaves: 0 plays C4 to B5." `velocity` "How hard every key plays, from 1% to 100%."
+
+*Not a duplicate:* MIDI Note plays a device's keys; Chord makes a chord from a pitch. The Keyboard is the only source a player plays on the tile itself.
+
 ## Acceptance criteria
 
 - [x] Pitch math: 2 scale steps in C major move E4 to G4, and E4 bent 20 cents up to G4 plus 20 cents. 0 steps leaves any pitch unchanged to the last bit (`two_scale_steps_move_e_to_g_and_keep_a_bend`, `no_moves_leave_the_pitch_unchanged_to_the_bit`).
