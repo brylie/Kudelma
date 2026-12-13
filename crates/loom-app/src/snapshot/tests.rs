@@ -128,6 +128,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     };

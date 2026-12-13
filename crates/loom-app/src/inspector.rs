@@ -1034,34 +1034,7 @@ impl App {
                 assignments: self.assignment_rows(names, id, index),
             }
         };
-        // A cable that overrides the mode leaves the mode, and what it
-        // names, unused (ADR-0066).
-        let cabled = |input| {
-            graph
-                .source_of(loom_core::InputRef {
-                    module: ModuleId(id),
-                    port: input,
-                })
-                .is_some()
-        };
-        let by_cable = d.cable_unused_text(d.params[index].name, cabled);
-        let unused = by_cable.or_else(|| {
-            (!d.is_shown(index, &node.params)).then(|| {
-                let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
-                match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
-                    Some((mode, value)) => match mode.choice_name(value) {
-                        Some(choice) => format!("Not used in {choice}"),
-                        // An on and off switch, such as Scope's Auto.
-                        None => format!(
-                            "Not used while {} is {}",
-                            mode.label,
-                            if value >= 0.5 { "on" } else { "off" }
-                        ),
-                    },
-                    None => "Not used in this mode".to_string(),
-                }
-            })
-        });
+        let unused = unused_text(graph, ModuleId(id), index);
         // The field keeps the value's precision for typing.
         let shown = param::format_exact(spec, value);
         let field = (matches!(mode, ParamMode::Edit { .. }) && spec.options.choices.is_empty()).then(|| {
@@ -1964,3 +1937,41 @@ fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<
 
 #[cfg(test)]
 mod tests;
+
+/// Why parameter `index` of module `id` does nothing now, as the inspector
+/// and a sub-patch's surface say it: "Not used in AD" while the module's
+/// mode does not use it, or the reason a cable that overrides the mode
+/// gives (ADR-0066). `None` while it is in use.
+pub(crate) fn unused_text(graph: &loom_core::Graph, id: ModuleId, index: usize) -> Option<String> {
+    let node = graph.node(id)?;
+    let d = node.descriptor;
+    let spec = d.params.get(index)?;
+    // A cable that overrides the mode leaves the mode, and what it
+    // names, unused (ADR-0066).
+    let cabled = |input| {
+        graph
+            .source_of(loom_core::InputRef {
+                module: id,
+                port: input,
+            })
+            .is_some()
+    };
+    let by_cable = d.cable_unused_text(spec.name, cabled);
+    by_cable.or_else(|| {
+        (!d.is_shown(index, &node.params)).then(|| {
+            let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
+            match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
+                Some((mode, value)) => match mode.choice_name(value) {
+                    Some(choice) => format!("Not used in {choice}"),
+                    // An on and off switch, such as Scope's Auto.
+                    None => format!(
+                        "Not used while {} is {}",
+                        mode.label,
+                        if value >= 0.5 { "on" } else { "off" }
+                    ),
+                },
+                None => "Not used in this mode".to_string(),
+            }
+        })
+    })
+}

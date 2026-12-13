@@ -107,6 +107,17 @@ fn surface_widget(
         kind,
         WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. }
     );
+    // On a designed panel a control the inner mode does not use is
+    // dimmed, still editable, and says why (panels.md, Designed panels, A
+    // control the mode does not use).
+    let unused = target
+        .as_ref()
+        .filter(|_| hierarchy.panel_of(instance).is_some())
+        .and_then(|target| crate::inspector::unused_text(graph, target.module, target.index));
+    let description = match &unused {
+        Some(why) => format!("{why}. {description}"),
+        None => description,
+    };
     WidgetView {
         label: if captioned { exposed.name.clone() } else { String::new() },
         kind,
@@ -122,6 +133,7 @@ fn surface_widget(
         hidden: false,
         exposed: further.is_some(),
         inert: empty.is_some(),
+        unused,
         given_size: None,
         takes_modulation,
     }

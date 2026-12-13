@@ -37,6 +37,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     }
@@ -57,6 +58,7 @@ fn a_meter_does_not_grow_over_a_widget() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     };
     let mut m = module(1, 0.0, 0.0);
@@ -145,6 +147,7 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
             },
@@ -189,6 +192,7 @@ fn growable_tiles_use_saved_dimensions() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
             },
@@ -272,6 +276,7 @@ fn controls_take_the_press_and_lights_do_not() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
             },
@@ -543,6 +548,7 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
         }],
         ..PanelView::default()
@@ -615,6 +621,7 @@ fn a_widget_below_any_trace_display_moves_down() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: true,
         });
@@ -639,6 +646,7 @@ fn stacked_displays_never_cover_each_other() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: false,
     });
@@ -663,6 +671,7 @@ fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     }
 }
@@ -923,6 +932,7 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
     });
@@ -1125,6 +1135,7 @@ fn a_designed_panel_does_not_grow() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: Some((14, 7)),
             takes_modulation: false,
         }],
@@ -1229,6 +1240,7 @@ fn a_drop_follows_what_the_app_set() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     };
     let mut knob = widget(WidgetViewKind::Knob { steps: 0 });

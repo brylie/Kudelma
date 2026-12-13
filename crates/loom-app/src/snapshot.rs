@@ -549,6 +549,11 @@ pub struct Widget {
     /// other widget (sub-patches.md, Empty slots).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inert: Option<String>,
+    /// For a control on a designed sub-patch panel that the inner mode does
+    /// not use, why: `Not used in Jump`. It still takes edits. Left out
+    /// for every other widget (panels.md, Designed panels).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unused: Option<String>,
 }
 
 /// The second value of an XY pad or a range, for the snapshot.
@@ -995,6 +1000,7 @@ impl App {
                             .map(|face| face.handle_meanings.iter().map(|words| words.to_string()).collect())
                             .unwrap_or_default(),
                         inert: w.inert.then(|| w.hover.description.clone()),
+                        unused: w.unused.clone(),
                     }
                 })
                 .collect(),

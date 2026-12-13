@@ -49,6 +49,7 @@ fn tile(id: u32, x: f32) -> ModuleView {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
             }],
