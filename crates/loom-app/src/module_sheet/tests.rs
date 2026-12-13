@@ -547,9 +547,11 @@ fn the_number_of_cells_follows_the_modes() {
                 .filter_map(|widget| widget.face_spec())
                 .any(|face| face.kind == loom_core::FaceKind::Taps),
         );
+        // A Keys widget has a cell with keys held and latched.
+        let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
         assert_eq!(
             sheet.cells.len(),
-            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve - left_out,
+            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve + keys - left_out,
             "{}",
             module.id
         );
