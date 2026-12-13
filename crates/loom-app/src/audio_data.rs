@@ -80,10 +80,10 @@ impl Done {
         Self::Audio(Box::new(loaded))
     }
 
-    /// The audio of a job that makes audio.
-    fn audio(result: &Result<Self, LoadError>) -> Result<Loaded, LoadError> {
+    /// The audio of a job that makes audio, borrowed.
+    fn audio(result: &Result<Self, LoadError>) -> Result<&Loaded, LoadError> {
         match result {
-            Ok(Self::Audio(loaded)) => Ok(Loaded::clone(loaded)),
+            Ok(Self::Audio(loaded)) => Ok(loaded),
             Ok(Self::Levels(_)) => Err(LoadError::Failed),
             Err(error) => Err(*error),
         }
@@ -1041,7 +1041,7 @@ impl App {
         self.session.audio.queue_full_at = None;
         let before = self.command_drains();
         let audio = Done::audio(&arrived.result);
-        let done = match (&arrived.job, &audio) {
+        let done = match (&arrived.job, audio) {
             (_, Err(LoadError::Stopped)) => Ok(()),
             (Job::Levels(key), _) => self.levels_arrived(key, &arrived.result),
             (
@@ -1074,7 +1074,7 @@ impl App {
         limits: &BufferSpec,
         rate: f32,
         memory: u64,
-        result: &Result<Loaded, LoadError>,
+        result: Result<&Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         if rate != self.session.controller.config().sample_rate {
             // The engine's rate changed again meanwhile.
@@ -1118,7 +1118,7 @@ impl App {
                     Err(error) => error.into(),
                 }
             }
-            Err(error) => *error,
+            Err(error) => error,
         };
         let module = self.module_name(module);
         let failure = Failure { error, memory };
@@ -1145,7 +1145,7 @@ impl App {
         file: &Arc<AudioFile>,
         limits: &BufferSpec,
         memory: u64,
-        result: &Result<Loaded, LoadError>,
+        result: Result<&Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         self.count_audio();
         let graph = self.session.controller.graph();
@@ -1158,7 +1158,7 @@ impl App {
             return Ok(());
         };
         let was = self.current_patch();
-        let mut loaded = result.as_ref().map_err(|error| *error);
+        let mut loaded = result;
         if let Ok(audio) = loaded {
             let value = SlotData::Buffer(Arc::clone(&audio.buffer));
             let changes = targets.iter().map(|&(id, index)| (id, index, value.clone()));
@@ -1208,7 +1208,7 @@ impl App {
     }
 
     /// A file the player picked: an edit, as one undo step.
-    fn chosen_arrived(&mut self, chosen: &Chosen, result: &Result<Loaded, LoadError>) -> Result<(), LoomError> {
+    fn chosen_arrived(&mut self, chosen: &Chosen, result: Result<&Loaded, LoadError>) -> Result<(), LoomError> {
         let node = self.session.controller.graph().node(chosen.module);
         if !node.is_some_and(|node| std::ptr::eq(node.descriptor, chosen.descriptor)) {
             self.say_module_gone(&chosen.path);
@@ -1216,7 +1216,7 @@ impl App {
         }
         let file = chosen.name();
         let fits = |loaded| self.fits_now(loaded, chosen);
-        let loaded = match result.as_ref().map_err(|error| *error).and_then(fits) {
+        let loaded = match result.and_then(fits) {
             Ok(loaded) => loaded,
             Err(error) => {
                 self.say_chosen(&format!("Could not load {}: {error}", name::quoted(&file)), true);
