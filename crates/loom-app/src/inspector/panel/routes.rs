@@ -233,6 +233,23 @@ impl App {
                 return crate::patch_info::part_authors_message(sub.id, event);
             }
         }
+        if let Inspector::Module(m) = &model {
+            for row in &m.formulas {
+                if *id != ids::formula_field(&ids::panel(m.id), row.name) {
+                    continue;
+                }
+                let (module, index) = (m.id, row.index);
+                return match event {
+                    FieldEvent::Edited(value) => Some(Message::Inspector(Inspect::FormulaDraft {
+                        module,
+                        index,
+                        value: value.clone(),
+                    })),
+                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::FormulaApply { module, index })),
+                    _ => None,
+                };
+            }
+        }
         if let Inspector::Unknown(m) = &model
             && *id == ids::part(&ids::panel(m.id), "label")
         {

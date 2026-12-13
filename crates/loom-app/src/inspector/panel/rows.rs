@@ -8,9 +8,9 @@
 //! `<slot>/<part>/others/…`.
 
 use super::super::{
-    AssignmentRow, BufferRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode,
-    ParamRow, RangeRow, SlotRows, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
-    mode_name,
+    AssignmentRow, BufferRow, DisplayRow, DrivesGroup, ExposureRow, FormulaRow, MappingRow, ModuleRows, ParamControl,
+    ParamMode, ParamRow, RangeRow, SlotRows, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name,
+    encoding_of, mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
@@ -117,9 +117,10 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
-    if !m.buffers.is_empty() || !m.tunings.is_empty() {
+    if !m.buffers.is_empty() || !m.tunings.is_empty() || !m.formulas.is_empty() {
         let rows = m.buffers.iter().map(|row| buffer_row(row, looks));
         let rows = rows.chain(m.tunings.iter().map(|row| tuning_row(row, looks)));
+        let rows = rows.chain(m.formulas.iter().map(|row| formula_row(row, looks)));
         parts.push(rows_column(rows, "data"));
     }
     if let Some(words) = &m.patch_audio {
@@ -230,6 +231,51 @@ fn tuning_row(row: &TuningRow, looks: Looks) -> Element {
         .spacing(style::SPACE_SMALL)
         .width(Length::FILL)
         .key(row.name)
+}
+
+/// One formula slot (`<t>/data/<name>`): its label, the field (`…/field`)
+/// and **Apply** (`…/apply`). While the text has an error the field has the
+/// danger outline, the error is its description and hover text, and a
+/// warning line under it names the place (expression.md, rule 13).
+fn formula_row(row: &FormulaRow, looks: Looks) -> Element {
+    let (border, width) = match &row.error {
+        Some(_) => (looks.danger, style::INVALID_BORDER),
+        None => (looks.field.border, style::FIELD_BORDER),
+    };
+    let mut access = Access::new(Role::TextInput, row.label);
+    if let Some(error) = &row.error {
+        access = access.description(error.clone());
+    }
+    let mut field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+        .placeholder(row.label, looks.quiet)
+        .padding(style::FIELD_PADDING)
+        .background(looks.field.fill)
+        .border(width, border)
+        .radius(looks.field.radius)
+        .width(Length::FILL)
+        .key("field")
+        .takes_first(ESCAPE)
+        .access(access);
+    field = field.hover_text(row.error.clone().unwrap_or_else(|| row.description.to_string()));
+    let mut parts = vec![
+        Element::text(row.label, style::CONTROL_TEXT).colour(looks.text),
+        Element::row([
+            field,
+            button(
+                "apply",
+                "Apply",
+                &format!("Apply {}", row.label.to_lowercase()),
+                ButtonRole::Secondary,
+            ),
+        ])
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
+        .width(Length::FILL),
+    ];
+    if let Some(error) = &row.error {
+        parts.push(warning(error, false, looks.danger).key("error"));
+    }
+    col(parts).spacing(style::SPACE_SMALL).width(Length::FILL).key(row.name)
 }
 
 /// **Drives**: one group per output, each line a button that selects its

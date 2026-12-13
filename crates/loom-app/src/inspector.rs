@@ -51,6 +51,11 @@ pub(crate) enum Message {
     UnknownLabelDraft { module: u32, value: String },
     /// Apply the placeholder label as one undo step.
     UnknownLabelApply { module: u32 },
+    /// Edit the formula in slot `index` without changing the patch yet.
+    FormulaDraft { module: u32, index: usize, value: String },
+    /// Apply the typed formula as one undo step, if it reads
+    /// (expression.md, rule 13).
+    FormulaApply { module: u32, index: usize },
     /// The eligible parameter currently under an output drag.
     DropRow(Option<(u32, usize)>),
     /// Puts a parameter on the enclosing sub-patch's surface: parameter
@@ -371,6 +376,8 @@ pub struct ModuleRows {
     /// One row per data slot that holds an imported tuning, after the audio
     /// slots (scale-and-tuning.md, Import).
     pub tunings: Vec<TuningRow>,
+    /// One row per formula slot, after the tunings (expression.md, rule 13).
+    pub formulas: Vec<FormulaRow>,
     /// Under the audio slots, the patch's audio files against their limit:
     /// `Patch audio: 3 MB of 10 MB`, also at 0 MB. `None` with no audio slot
     /// (module-data.md, Limits).
@@ -432,6 +439,24 @@ pub struct TuningRow {
     pub whole: String,
     /// Whether it holds a tuning, which **Clear** empties.
     pub holds: bool,
+}
+
+/// One formula slot of a module: its field and **Apply**.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FormulaRow {
+    /// The slot's place in the descriptor.
+    pub index: usize,
+    /// Its name, which its UI ID is made from.
+    pub name: &'static str,
+    /// Its label.
+    pub label: &'static str,
+    /// What it is for, shown in hover text.
+    pub description: &'static str,
+    /// The text the field shows: the draft while one is typed, else the
+    /// slot's formula.
+    pub text: String,
+    /// The error of that text, with its place, if it has one.
+    pub error: Option<String>,
 }
 
 /// One port shown in the inspector.
@@ -838,6 +863,32 @@ impl App {
         })
     }
 
+    /// **Apply** or Enter in a formula field: a formula that reads replaces
+    /// the slot's, as one undo step, and the draft is dropped. One with an
+    /// error is not applied: the draft stays, and the row shows the error
+    /// under the field, so the module keeps the last formula that worked
+    /// (expression.md, rule 13).
+    fn apply_formula(&mut self, module: u32, index: usize) {
+        let Some(text) = self.session.gestures.formula_draft(module, index).map(str::to_string) else {
+            return;
+        };
+        if loom_core::formula::compile(&text).is_err() {
+            return;
+        }
+        self.session.gestures.clear_formula();
+        let node = self.session.controller.graph().node(ModuleId(module));
+        if node
+            .and_then(|node| node.data(index))
+            .and_then(loom_core::SlotData::text)
+            == Some(text.as_str())
+        {
+            return;
+        }
+        if let Err(error) = self.set_module_data(ModuleId(module), index, loom_core::SlotData::Text(text.into())) {
+            self.alerts.warn(error.to_string());
+        }
+    }
+
     /// Handles a message from the inspector. A submitted value also moves
     /// focus, as an effect.
     pub(crate) fn inspector_message(&mut self, message: Message) {
@@ -854,6 +905,10 @@ impl App {
                     });
                 }
             }
+            Message::FormulaDraft { module, index, value } => {
+                self.session.gestures.draft_formula(module, index, value);
+            }
+            Message::FormulaApply { module, index } => self.apply_formula(module, index),
             Message::DropRow(row) => {
                 let allowed = !self.session.learn.is_on();
                 self.session.gestures.hover_row(row, allowed);
@@ -1610,6 +1665,7 @@ impl App {
             .collect();
         let buffers = self.buffer_rows(node, ModuleId(id));
         let tunings = self.tuning_rows(node);
+        let formulas = self.formula_rows(id, node);
         let patch_audio = (!buffers.is_empty()).then(|| format!("Patch audio: {}", self.audio_amount().1));
         Inspector::Module(ModuleRows {
             id,
@@ -1681,6 +1737,7 @@ impl App {
             params,
             buffers,
             tunings,
+            formulas,
             patch_audio,
             drives: self.drives(&names, id),
             add: None,
@@ -1706,6 +1763,33 @@ impl App {
                     description: spec.description,
                     text,
                     loading,
+                })
+            })
+            .collect()
+    }
+
+    /// The formula slots of module `id`, with the draft being typed.
+    fn formula_rows(&self, id: u32, node: &loom_core::Node) -> Vec<FormulaRow> {
+        let slots = node.descriptor.data.iter().enumerate();
+        slots
+            .filter_map(|(index, spec)| {
+                let loom_core::DataKind::Text(limits) = spec.kind else {
+                    return None;
+                };
+                if !limits.formula {
+                    return None;
+                }
+                let saved = node.data(index).and_then(loom_core::SlotData::text);
+                let draft = self.session.gestures.formula_draft(id, index);
+                let text = draft.or(saved).unwrap_or(limits.default).to_string();
+                let error = loom_core::formula::compile(&text).err().map(|error| error.to_string());
+                Some(FormulaRow {
+                    index,
+                    name: spec.name,
+                    label: spec.label,
+                    description: spec.description,
+                    text,
+                    error,
                 })
             })
             .collect()
@@ -1937,6 +2021,9 @@ fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod formula_tests;
 
 /// Why parameter `index` of module `id` does nothing now, as the inspector
 /// and a sub-patch's surface say it: "Not used in AD" while the module's

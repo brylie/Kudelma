@@ -74,12 +74,13 @@ name    := a letter, then letters, digits, or "_"
 
 ## Acceptance criteria
 
-- [ ] Every grammar rule, the precedence, each function's count of values, `%`, `round`, `sign(0)`, and the truth threshold. Tests: `data::formula::tests`.
-- [ ] Safe arithmetic: division near 0, overflow from finite numbers, NaN from finite numbers, and a non-finite input. Tests: `arithmetic_is_safe`, `a_non_finite_input_passes`.
-- [ ] The limits hold, and hostile text (256 brackets, 256 signs, `1e999`, a bidi character) is refused with its place and no deep recursion. Tests: `limits_hold`, `the_stack_limit_is_checked_when_compiling`, `invisible_characters_are_named_by_code`.
-- [ ] A slot at its default plays `a`, and a formula with an error plays 0 and opens with a message. Tests: `math::expression` tests.
-- [ ] The module's output is the same at every block size. Reference `expression`.
-- [ ] The text field refuses a formula with an error and names its place; the tile reads the formula and the output. Tests: inspector and scene tests.
+- [x] Every grammar rule, the precedence, each function's count of values, `%`, `round`, `sign(0)`, and the truth threshold. Tests: `data::formula::tests` (`precedence`, `functions`, `remainder_takes_the_sign_of_the_divisor`, `truth_is_above_the_gate_threshold`, `mistakes_are_refused`).
+- [x] Safe arithmetic: division near 0, overflow from finite numbers, NaN from finite numbers, and a non-finite input. Tests: `arithmetic_is_safe`, `a_non_finite_input_passes`.
+- [x] The limits hold, and hostile text (256 brackets, 256 signs, `1e999`, a bidi character) is refused with its place and no deep recursion. Tests: `limits_hold`, `the_stack_limit_is_checked_when_compiling`, `invisible_characters_are_named_by_code`, `errors_name_their_place`.
+- [x] A slot at its default plays `a`, and a formula with an error plays 0 and opens with a message. Tests: `math::expression::tests` (`the_default_passes_a`, `a_broken_formula_plays_zero`), `data::tests::a_formula_reaches_the_engine_compiled`, and loom-patch `a_broken_formula_opens_with_a_message`.
+- [x] Text is written as `Text("…")` and cut to its slot as it is read. Tests: loom-patch `text_survives_its_written_form`, `long_text_is_cut_while_it_is_read`, and `data::tests::text_is_cut_to_its_slot`.
+- [x] The module's output is the same at every block size. Reference `expression`, and `the_same_at_every_block_size`.
+- [x] The text field refuses a formula with an error and names its place; the tile reads the formula and the output. Tests: `inspector::formula_tests`, and `math::expression::tests::the_readout_says_the_formula_and_the_output`.
 
 ## Out of scope
 

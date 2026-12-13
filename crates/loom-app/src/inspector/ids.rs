@@ -98,6 +98,16 @@ pub(crate) fn import_tuning(panel: &UiId, name: &str) -> UiId {
     part(panel, "data").with(name).with("import")
 }
 
+/// The UI ID of the text field of the formula slot `name`.
+pub(crate) fn formula_field(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("field")
+}
+
+/// The UI ID of the **Apply** button of the formula slot `name`.
+pub(crate) fn apply_formula(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("apply")
+}
+
 /// The UI ID of the **Clear** button of the tuning slot `name`.
 pub(crate) fn clear_tuning(panel: &UiId, name: &str) -> UiId {
     part(panel, "data").with(name).with("clear")

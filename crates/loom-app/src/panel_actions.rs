@@ -100,6 +100,13 @@ pub(crate) enum SetText {
     SubPatchName(u32),
     /// The label of a module this version does not have.
     UnknownLabel(u32),
+    /// The text of a formula slot (expression.md, rule 13).
+    Formula {
+        /// The module.
+        module: u32,
+        /// The slot's index on it.
+        index: usize,
+    },
     /// A new tag for the patch.
     Tag,
     /// The text of a row of the panel's item that is selected in Edit.
@@ -161,6 +168,17 @@ impl SetText {
                     value: text,
                 }),
                 Message::Inspector(Inspector::UnknownLabelApply { module: *module }),
+            ],
+            Self::Formula { module, index } => vec![
+                Message::Inspector(Inspector::FormulaDraft {
+                    module: *module,
+                    index: *index,
+                    value: text,
+                }),
+                Message::Inspector(Inspector::FormulaApply {
+                    module: *module,
+                    index: *index,
+                }),
             ],
             Self::PanelText(part, row) => {
                 use crate::pane::edit::{Message as Edit, inspect::Field};
