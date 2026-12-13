@@ -9,10 +9,10 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Noise](loom.osc.noise.md) | `loom.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
-| [Pulse](loom.osc.pulse.md) | `loom.osc.pulse` | A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read. |
-| [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read. |
-| [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read. |
-| [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read. |
+| [Pulse](loom.osc.pulse.md) | `loom.osc.pulse` | A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
+| [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
+| [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
+| [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
 
 ## Filters and effects
 
@@ -167,5 +167,5 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Filter](loom.role.filter.md) | `loom.role.filter` | Shapes the spectrum of a signal around a cutoff frequency. |
 | [Modulator](loom.role.modulator.md) | `loom.role.modulator` | Makes a moving level to modulate parameters with. |
 | [Shaper](loom.role.shaper.md) | `loom.role.shaper` | Distorts a signal. |
-| [Sound source](loom.role.source.md) | `loom.role.source` | Makes a sound. An oscillator plays at its pitch, or follows a phase cable, and phase mod moves where its wave is read. |
+| [Sound source](loom.role.source.md) | `loom.role.source` | Makes a sound. An oscillator plays at its pitch, or follows a phase cable; phase mod moves where its wave is read, and sync restarts it. |
 | [Voice](loom.role.voice.md) | `loom.role.voice` | Plays one note from a pitch, a gate, and a velocity. |

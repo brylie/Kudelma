@@ -43,7 +43,7 @@ fn render(descriptor: &ModuleDescriptor, pitch: &[f32], phase: Option<&[f32]>, p
     run(
         module.as_mut(),
         RATE,
-        &[pitch, phase.unwrap_or(&zeros), pm.unwrap_or(&zeros)],
+        &[pitch, phase.unwrap_or(&zeros), pm.unwrap_or(&zeros), &zeros],
         &[true, phase.is_some(), pm.is_some()],
         &mut [&mut out],
         &[],

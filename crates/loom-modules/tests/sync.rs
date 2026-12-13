@@ -1,0 +1,351 @@
+//! Hard sync on every module with a `sync` input (oscillators.md,
+//! [Hard sync](../../../docs/design/oscillators.md#hard-sync), #547).
+//!
+//! The list comes from the registry, so a new module with the shared input
+//! is checked without anyone adding it here. Each module must: play the same,
+//! bit for bit, with no cable as with a cable that never wraps (rule 19,
+//! ADR-0043); restart once per master cycle; give the same output at every
+//! block size (rule 25); ignore `sync` while a phase cable is in (rule 20);
+//! sync to a falling master as to a rising one (rule 24); and keep under 6%
+//! of a naive synced wave's alias power (rule 21). The live checks patch and
+//! pull the cable in a running engine and measure the step it makes.
+//!
+//! Sources for the alias limit: V. Välimäki, J. Pekonen, and J. Nam,
+//! "Perceptually informed synthesis of bandlimited classical waveforms using
+//! integrated polynomial interpolation", J. Acoust. Soc. Am. 131(1), 2012,
+//! pages 974 to 986; E. Brandt, "Hard Sync Without Aliasing", ICMC 2001,
+//! pages 365 to 368.
+
+use loom_core::signal::pitch;
+use loom_core::{
+    EngineConfig, EngineParts, InputKey, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, create_engine, input,
+    output, param,
+};
+use loom_dsp::hard_sync::{Shape, Wave};
+use loom_modules::{io, osc, phase};
+use loom_test::{Harness, Signal};
+use std::f64::consts::TAU;
+
+/// The test rate.
+const RATE: f64 = 48_000.0;
+
+/// The master's frequency: a whole number of hertz that does not divide the
+/// rate, so its wraps fall between samples and a second holds whole cycles.
+const MASTER: f64 = 1_100.0;
+
+/// The slave runs this many times faster than the master, so each restart
+/// cuts its wave part way through a cycle.
+const RATIO: f64 = 2.7;
+
+/// The width the Pulse plays at in these tests.
+const WIDTH: f32 = 0.3;
+
+/// Every registered module with a `sync` input, with the shape it plays.
+// edge: finds every module with the shared `sync` input by name (ADR-0080).
+#[allow(clippy::disallowed_methods)]
+fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
+    let modules: Vec<_> = loom_modules::registry()
+        .iter()
+        .filter(|d| d.role.factory().is_some() && d.input_index("sync").is_some())
+        .map(|d| {
+            let shapes = [
+                (&osc::SINE, Shape::Sine),
+                (&osc::SAW, Shape::Saw),
+                (&osc::TRIANGLE, Shape::Triangle),
+                (&osc::PULSE, Shape::Pulse { width: WIDTH }),
+            ];
+            let Some(&(_, shape)) = shapes.iter().find(|(known, _)| std::ptr::eq(*known, d)) else {
+                panic!("{} has `sync`: add the wave it plays to this test", d.id)
+            };
+            (d, shape)
+        })
+        .collect();
+    assert_eq!(modules.len(), 4, "Sine, Saw, Pulse, and Triangle take `sync`");
+    modules
+}
+
+/// The input `name` of `descriptor`.
+// edge: the modules come from the registry, so their keys are looked up by name.
+#[allow(clippy::disallowed_methods)]
+fn key(descriptor: &'static ModuleDescriptor, name: &str) -> InputKey {
+    descriptor.input_key(name)
+}
+
+/// The `out` output of `descriptor`.
+// edge: the modules come from the registry, so their keys are looked up by name.
+#[allow(clippy::disallowed_methods)]
+fn out(descriptor: &'static ModuleDescriptor) -> OutputKey {
+    descriptor.output_key("out")
+}
+
+/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`].
+// edge: the Pulse's width is looked up by name for a module from the registry.
+#[allow(clippy::disallowed_methods)]
+fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
+    let mut harness = Harness::new(descriptor)
+        .seconds(seconds)
+        .input(key(descriptor, "pitch"), Signal::constant(pitch::from_hz(hz as f32)));
+    if descriptor.param_index("width").is_some() {
+        harness = harness.param(descriptor.param_key("width"), WIDTH);
+    }
+    harness
+}
+
+/// The `out` of `harness`.
+fn render(descriptor: &'static ModuleDescriptor, harness: &Harness) -> Vec<f32> {
+    harness.render().output(out(descriptor)).to_vec()
+}
+
+/// With no cable, with a cable at 0, and with a cable at a phase that never
+/// wraps, every module plays the same, bit for bit: a `sync` that never wraps
+/// changes nothing (rule 19, ADR-0043).
+#[test]
+fn a_sync_that_never_wraps_changes_no_bit() {
+    for (descriptor, _) in sync_modules() {
+        let free = render(descriptor, &harness(descriptor, 440.0, 0.1));
+        for held in [0.0, 0.3, 0.999] {
+            let still = harness(descriptor, 440.0, 0.1).input(key(descriptor, "sync"), Signal::constant(held));
+            assert_eq!(
+                render(descriptor, &still),
+                free,
+                "{} with sync at {held}",
+                descriptor.id
+            );
+        }
+    }
+}
+
+/// Synced, the wave repeats at the master's period: 200 Hz is exactly 240
+/// samples, whatever the module's own pitch.
+#[test]
+fn the_wave_repeats_at_the_masters_period() {
+    for (descriptor, _) in sync_modules() {
+        let synced = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
+        let wave = render(descriptor, &synced);
+        let worst = (480..wave.len() - 240).fold(0.0f32, |worst, n| worst.max((wave[n] - wave[n + 240]).abs()));
+        assert!(worst < 1e-3, "{}: cycles differ by up to {worst}", descriptor.id);
+    }
+}
+
+/// Synced with phase modulation moving, the output is the same at every
+/// block size (rule 25, hard rule 2).
+#[test]
+fn sync_is_the_same_at_every_block_size() {
+    for (descriptor, _) in sync_modules() {
+        harness(descriptor, MASTER * RATIO, 0.05)
+            .input(key(descriptor, "sync"), Signal::phase(MASTER))
+            .input(
+                key(descriptor, "phase_mod"),
+                Signal::from_fn(|n| 0.1 * (TAU * 30.0 * n as f64 / RATE).sin() as f32),
+            )
+            .check_block_sizes();
+    }
+}
+
+/// While a phase cable is in, `sync` does nothing (rule 20).
+#[test]
+fn a_phase_cable_turns_sync_off() {
+    for (descriptor, _) in sync_modules() {
+        let cabled = harness(descriptor, 440.0, 0.1).input(key(descriptor, "phase"), Signal::phase(523.0));
+        let both = harness(descriptor, 440.0, 0.1)
+            .input(key(descriptor, "phase"), Signal::phase(523.0))
+            .input(key(descriptor, "sync"), Signal::phase(MASTER));
+        assert_eq!(
+            render(descriptor, &both),
+            render(descriptor, &cabled),
+            "{}",
+            descriptor.id
+        );
+    }
+}
+
+/// A master that falls wraps when it passes 0, at the same moments as one
+/// that rises, so the synced wave is the same (rule 24).
+#[test]
+fn a_falling_master_syncs_as_a_rising_one() {
+    for (descriptor, _) in sync_modules() {
+        let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
+        let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
+            key(descriptor, "sync"),
+            Signal::from_fn(|n| {
+                let p = (200.0 * n as f64 / RATE).fract();
+                if p == 0.0 { 0.0 } else { (1.0 - p) as f32 }
+            }),
+        );
+        let (up, down) = (render(descriptor, &rising), render(descriptor, &falling));
+        let worst = (480..up.len()).fold(0.0f32, |worst, n| worst.max((up[n] - down[n]).abs()));
+        assert!(
+            worst < 1e-3,
+            "{}: rising and falling differ by up to {worst}",
+            descriptor.id
+        );
+    }
+}
+
+/// The share of `wave`'s power that is not at a harmonic of [`MASTER`]: its
+/// alias power. One second, so every harmonic falls on a bin.
+fn alias_share(wave: &[f32]) -> f64 {
+    let n = wave.len() as f64;
+    let total: f64 = wave.iter().map(|&y| f64::from(y).powi(2)).sum::<f64>() / n;
+    let mean = wave.iter().map(|&y| f64::from(y)).sum::<f64>() / n;
+    let mut harmonics = mean * mean;
+    let mut k = 1.0;
+    while k * MASTER < RATE / 2.0 {
+        let w = TAU * k * MASTER / RATE;
+        let (mut a, mut b) = (0.0, 0.0);
+        for (i, &y) in wave.iter().enumerate() {
+            a += f64::from(y) * (w * i as f64).sin();
+            b += f64::from(y) * (w * i as f64).cos();
+        }
+        harmonics += 2.0 * (a * a + b * b) / (n * n);
+        k += 1.0;
+    }
+    (total - harmonics).max(0.0) / total
+}
+
+/// The same synced wave with no band limit: the phase jumps to where each
+/// wrap leaves it, and `shape` is read there.
+fn naive(shape: Shape, step: f64, frames: usize) -> Vec<f32> {
+    let master = MASTER / RATE;
+    let mut own = 0.0f64;
+    (0..frames)
+        .map(|n| {
+            if n > 0 {
+                let now = (master * n as f64).fract();
+                own = if now < master {
+                    // The master wrapped `now / master` of a sample ago.
+                    now / master * step
+                } else {
+                    (own + step).fract()
+                };
+            }
+            shape.value(own) as f32
+        })
+        .collect()
+}
+
+/// Every module, synced, keeps under 6% of the alias power of the same wave
+/// synced with no band limit (rule 21): both sides of each edge are
+/// corrected through the module, not only in the algorithm. Before the
+/// master's first wrap the module plays its free wave, which is not
+/// periodic with the master, so the measure starts 480 samples in, 11 whole
+/// master cycles, and runs one second.
+#[test]
+fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
+    const SKIP: usize = 480;
+    for (descriptor, shape) in sync_modules() {
+        let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
+        let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
+            .input(key(descriptor, "sync"), Signal::phase(MASTER));
+        let played = render(descriptor, &synced);
+        let second = RATE as usize;
+        let reference = naive(shape, hz / RATE, SKIP + second);
+        let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
+        assert!(
+            left < 0.06,
+            "{}: {:.1}% of the naive alias power left",
+            descriptor.id,
+            left * 100.0
+        );
+    }
+}
+
+/// An engine with output safety off, so the output is what the patch plays.
+fn engine() -> EngineParts {
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(RATE as f32)
+    };
+    create_engine(loom_modules::registry(), config)
+}
+
+/// The largest change from one sample to the next.
+fn largest_step(signal: &[f32]) -> f32 {
+    signal.windows(2).fold(0.0, |step, w| step.max((w[1] - w[0]).abs()))
+}
+
+/// A Sine 10 semitones above middle C to the audio output, and a master
+/// Phase at middle C; returns both.
+fn sine_and_master(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
+    let c = &mut parts.controller;
+    let master = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.set(sine, param!(osc::SINE, "tune"), 10.0).unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), audio, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    (master, sine)
+}
+
+/// Renders `frames` in blocks of `block`, making `change` just before `at`.
+fn render_changing(
+    parts: &mut EngineParts,
+    frames: usize,
+    at: usize,
+    block: usize,
+    change: impl FnOnce(&mut EngineParts),
+) -> Vec<f32> {
+    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+    let mut run = |parts: &mut EngineParts, from: usize, to: usize| {
+        let mut position = from;
+        while position < to {
+            let n = block.min(to - position);
+            parts
+                .engine
+                .process(&mut left[position..position + n], &mut right[position..position + n]);
+            position += n;
+        }
+    };
+    run(parts, 0, at);
+    change(parts);
+    parts.controller.commit().unwrap();
+    run(parts, at, frames);
+    left
+}
+
+/// Patching `sync` mid-note makes no step larger than the synced wave's own
+/// restarts, and pulling it makes none larger than one more sample's
+/// worth of the free wave. A phase input switches on the swap frame, with no
+/// cable fade (live patching, rule 9), so the module's own switch is what is
+/// heard: it repeats one sample when the first wrap comes, and skips one
+/// when the cable goes. The same at every block size.
+#[test]
+fn patching_and_pulling_sync_mid_note_does_not_click() {
+    let (frames, at) = (9_600, 4_000);
+    let mut renders = Vec::new();
+    for block in [1, 77, 512] {
+        let mut parts = engine();
+        let (master, sine) = sine_and_master(&mut parts);
+        let played = render_changing(&mut parts, frames, at, block, |parts| {
+            parts
+                .controller
+                .connect_ports(master, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "sync"))
+                .unwrap();
+        });
+        let free = largest_step(&played[..at]);
+        let synced = largest_step(&played[at + 1_000..]);
+        let across = largest_step(&played[at - 1..at + 1_000]);
+        assert!(
+            across <= synced.max(free) * 1.05,
+            "block {block}: {across} against {synced}"
+        );
+        renders.push(played);
+    }
+    assert!(renders.windows(2).all(|w| w[0] == w[1]), "the same at every block size");
+
+    let mut parts = engine();
+    let (master, sine) = sine_and_master(&mut parts);
+    parts
+        .controller
+        .connect_ports(master, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "sync"))
+        .unwrap();
+    parts.controller.commit().unwrap();
+    let cable = parts.controller.input(sine, input!(osc::SINE, "sync")).unwrap();
+    let played = render_changing(&mut parts, frames, at, 64, |parts| {
+        parts.controller.disconnect(cable).unwrap();
+    });
+    let free = largest_step(&played[at + 100..]);
+    let across = largest_step(&played[at - 2..at + 100]);
+    assert!(across <= 2.0 * free, "pull: {across} against a free step of {free}");
+}

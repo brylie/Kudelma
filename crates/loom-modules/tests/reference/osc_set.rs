@@ -160,3 +160,47 @@ fn noise_brown() {
         .param(param!(osc::NOISE, "colour"), 2.0)
         .check(reference!("noise_brown"));
 }
+
+/// Reference renders for the four oscillators synced to a 220 Hz master
+/// while their own pitch glides up an octave from a sixth above it: the
+/// sound of a sync sweep (`docs/design/oscillators.md`, hard sync).
+#[test]
+fn oscillators_synced() {
+    for (descriptor, pitch, sync, name) in [
+        (
+            &osc::SINE,
+            input!(osc::SINE, "pitch"),
+            input!(osc::SINE, "sync"),
+            reference!("sine_synced"),
+        ),
+        (
+            &osc::SAW,
+            input!(osc::SAW, "pitch"),
+            input!(osc::SAW, "sync"),
+            reference!("saw_synced"),
+        ),
+        (
+            &osc::PULSE,
+            input!(osc::PULSE, "pitch"),
+            input!(osc::PULSE, "sync"),
+            reference!("pulse_synced"),
+        ),
+        (
+            &osc::TRIANGLE,
+            input!(osc::TRIANGLE, "pitch"),
+            input!(osc::TRIANGLE, "sync"),
+            reference!("triangle_synced"),
+        ),
+    ] {
+        Harness::new(descriptor)
+            .seconds(0.05)
+            // 220 Hz is pitch -0.1, an octave below middle C; a sixth above
+            // it, gliding up one octave over the render.
+            .input(
+                pitch,
+                Signal::from_fn(|frame| -0.1 + 9.0 / 120.0 + 0.1 * frame as f32 / 2_400.0),
+            )
+            .input(sync, Signal::phase(220.0))
+            .check(name);
+    }
+}

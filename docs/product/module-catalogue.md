@@ -129,9 +129,9 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 164 | 111 |
+| M3 | 156 | 109 |
 | M3.5 | 24 | 14 |
-| M4 | 1 | 0 |
+| M4 | 9 | 2 |
 | **Total** | **248** | **126** |
 
 53 of the types are ideas.
