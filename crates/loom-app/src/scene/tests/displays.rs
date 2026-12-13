@@ -370,3 +370,39 @@ fn a_step_grid_has_no_panel_value() {
         }
     }
 }
+
+/// The Curve module's curve runs over a bar, so its points snap across to
+/// four steps a beat of the patch's time signature, and up to 16 even
+/// steps: 16 across in 4/4, 12 in 3/4 once the Transport's beats change
+/// (panel-widgets.md, Curve, Snap).
+#[test]
+fn a_curve_over_a_bar_snaps_to_its_beats() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let transport = parts
+        .controller
+        .add_module(&loom_modules::transport::TRANSPORT)
+        .unwrap();
+    parts.controller.add_module(&env::CURVE).unwrap();
+    let snap = |controller: &loom_core::Controller| {
+        let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
+        scene
+            .modules()
+            .iter()
+            .flat_map(|tile| &tile.panel.widgets)
+            .find_map(|widget| match &widget.kind {
+                WidgetViewKind::Curve(view) => Some(view.snap),
+                _ => None,
+            })
+            .expect("the curve")
+    };
+    assert_eq!(snap(&parts.controller), [16, 16]);
+    parts
+        .controller
+        .set_param(
+            transport,
+            param!(loom_modules::transport::TRANSPORT, "beats").index(),
+            3.0,
+        )
+        .unwrap();
+    assert_eq!(snap(&parts.controller), [12, 16]);
+}

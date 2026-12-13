@@ -34,9 +34,20 @@ pub(crate) fn curve_view(spec: &CurveWidget, outputs: &[loom_core::PortSpec]) ->
         size: spec.size(),
         x_word: spec.x_word.to_owned(),
         y_word: spec.y_word.to_owned(),
-        snap: match spec.snap {
-            loom_core::CurveSnap::Even(steps) => u16::from(steps),
-        },
+        snap: snap_steps(spec.snap, loom_core::TimeSignature::FOUR_FOUR),
+    }
+}
+
+/// How many steps a dragged point snaps to, across and up, for `snap` in a
+/// patch whose bar is `signature` (panel-widgets.md, Curve, Snap).
+pub(crate) fn snap_steps(snap: loom_core::CurveSnap, signature: loom_core::TimeSignature) -> [u16; 2] {
+    let even = u16::from(loom_core::CURVE_SNAP);
+    match snap {
+        loom_core::CurveSnap::Even(steps) => [u16::from(steps); 2],
+        loom_core::CurveSnap::Beats => {
+            let beats = u16::try_from(signature.numerator).unwrap_or(u16::MAX);
+            [beats.saturating_mul(4), even]
+        }
     }
 }
 

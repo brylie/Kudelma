@@ -440,9 +440,9 @@ impl CanvasModel<'_> {
 }
 
 /// `at` moved to the nearest place on a grid of `divisions` across and up.
-fn snapped(at: [f32; 2], divisions: u16) -> [f32; 2] {
-    let n = f32::from(divisions.max(1));
-    [(at[0] * n).round() / n, (at[1] * n).round() / n]
+fn snapped(at: [f32; 2], divisions: [u16; 2]) -> [f32; 2] {
+    let [across, up] = divisions.map(|n| f32::from(n.max(1)));
+    [(at[0] * across).round() / across, (at[1] * up).round() / up]
 }
 
 /// How far `point` is from the piece from `from` to `to`.

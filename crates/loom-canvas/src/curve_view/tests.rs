@@ -11,7 +11,7 @@ fn view() -> CurveView {
         size: (9, 6),
         x_word: "time".into(),
         y_word: "level".into(),
-        snap: 0,
+        snap: [0, 0],
         signal: None,
     }
 }

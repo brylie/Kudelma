@@ -21,8 +21,9 @@ pub struct CurveView {
     /// What `y` means, in the same form ("level").
     pub y_word: String,
     /// How many steps a snapped point takes across and up the curve
-    /// (panel-widgets.md, Curve, Snap).
-    pub snap: u16,
+    /// (panel-widgets.md, Curve, Snap): across follows the bar's beats on
+    /// a curve that runs over bars, up stays even.
+    pub snap: [u16; 2],
     /// The signal of the output that plays the curve, which colours its
     /// line as that output's cable is coloured, with its points drawn as
     /// handles. `None` draws both in the text colour (panel-widgets.md,

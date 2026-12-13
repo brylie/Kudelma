@@ -19,7 +19,7 @@ use std::sync::Arc;
 mod curves;
 mod pickers;
 mod playing;
-pub(crate) use curves::curve_view;
+pub(crate) use curves::{curve_view, snap_steps};
 pub(crate) use pickers::{picker_view, picker_words};
 pub(crate) use playing::{fill_playing, fill_positions};
 

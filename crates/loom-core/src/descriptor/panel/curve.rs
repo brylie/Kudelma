@@ -48,6 +48,10 @@ pub struct CurveWidget {
 pub enum CurveSnap {
     /// This many even steps across and up, from 2 to 64.
     Even(u8),
+    /// For a curve that runs over a bar: across, four steps a beat of the
+    /// patch's time signature, so 16 in 4/4 and 12 in 3/4; up, the default
+    /// even steps.
+    Beats,
 }
 
 impl CurveWidget {
@@ -140,8 +144,9 @@ impl ModuleDescriptor {
         if widgets[..index].iter().any(|w| w.data_slot() == Some(slot_name)) {
             return Err("a slot has one curve on a panel");
         }
-        let CurveSnap::Even(steps) = spec.snap;
-        if !(2..=64).contains(&steps) {
+        if let CurveSnap::Even(steps) = spec.snap
+            && !(2..=64).contains(&steps)
+        {
             return Err("a curve snaps to 2 to 64 steps");
         }
         if let Some(output) = spec.signal_of
