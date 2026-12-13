@@ -560,10 +560,9 @@ fn sources_under(dir: &std::path::Path, files: &mut Vec<String>) {
     }
 }
 
-/// What each file the rule reads writes, by path from the repository's
-/// root: `style.rs` by its stricter scan, a shader by the WGSL scan, the
-/// rest by the Rust scan.
-fn scanned() -> Vec<(String, Vec<Finding>)> {
+/// Every file the rule reads, by path from the repository's root, sorted,
+/// without scanning them: for the tests that need only the list.
+fn scanned_paths() -> Vec<String> {
     let mut files = Vec::new();
     for krate in READ {
         let before = files.len();
@@ -582,6 +581,13 @@ fn scanned() -> Vec<(String, Vec<Finding>)> {
     }
     files.sort();
     files
+}
+
+/// What each file the rule reads writes, by path from the repository's
+/// root: `style.rs` by its stricter scan, a shader by the WGSL scan, the
+/// rest by the Rust scan.
+fn scanned() -> Vec<(String, Vec<Finding>)> {
+    scanned_paths()
         .into_iter()
         .map(|path| {
             let source = std::fs::read_to_string(repository().join(&path)).expect("a readable source");
@@ -720,17 +726,17 @@ fn the_literal_checks_fail_where_they_should() {
 /// shaders, and leaves test files out.
 #[test]
 fn the_scan_reads_each_crates_sources_and_no_tests() {
-    let scanned = scanned();
+    let scanned = scanned_paths();
     for krate in READ {
         let prefix = format!("crates/{krate}/src/");
         assert!(
-            scanned.iter().filter(|(p, _)| p.starts_with(&prefix)).count() > 10,
+            scanned.iter().filter(|p| p.starts_with(&prefix)).count() > 10,
             "{krate}"
         );
     }
-    assert!(scanned.iter().any(|(p, _)| p == "crates/loom-canvas/src/canvas.wgsl"));
-    assert!(scanned.iter().any(|(p, _)| p == STYLE_RS));
-    assert!(!scanned.iter().any(|(p, _)| is_test(std::path::Path::new(p))));
+    assert!(scanned.iter().any(|p| p == "crates/loom-canvas/src/canvas.wgsl"));
+    assert!(scanned.iter().any(|p| p == STYLE_RS));
+    assert!(!scanned.iter().any(|p| is_test(std::path::Path::new(p))));
 }
 
 /// The colours the canvas mixed where it drew them are named functions of
@@ -741,10 +747,9 @@ fn the_scan_reads_each_crates_sources_and_no_tests() {
 /// values go).
 #[test]
 fn the_canvas_mixes_live_in_the_definition() {
-    let scanned = scanned();
+    let scanned = scanned_paths();
     let canvas: Vec<&String> = scanned
         .iter()
-        .map(|(path, _)| path)
         .filter(|p| p.starts_with("crates/loom-canvas/src/"))
         .collect();
     for path in canvas {
@@ -765,9 +770,9 @@ fn the_canvas_mixes_live_in_the_definition() {
 /// `Arc::new(` in `gpu.rs`, where the type lives, would let a size past it.
 #[test]
 fn the_arc_shape_is_built_only_as_arc_shape() {
-    for (path, _) in scanned()
+    for path in scanned_paths()
         .iter()
-        .filter(|(p, _)| p.starts_with("crates/loom-canvas/src/"))
+        .filter(|p| p.starts_with("crates/loom-canvas/src/"))
     {
         let source = std::fs::read_to_string(repository().join(path)).unwrap();
         for (n, line) in source.lines().enumerate() {

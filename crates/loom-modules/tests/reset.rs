@@ -6,6 +6,7 @@
 
 use crate::common;
 
+use common::transport_readers::follows_transport;
 use common::{
     assert_plays, busy_each, choice_failures, fed, in_part, in_parts, pulses, selector, walk_value, walked_modules,
 };
@@ -36,9 +37,12 @@ fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Ha
 /// One message per failing option of each DSP module in `ALL`, and of the
 /// Buffer Reader with its audio (buffer-reader.md, rule 22), in part `part`
 /// of them ([`in_part`]), naming its setting and module, on the harness
-/// `build` makes.
-fn failing(part: usize, build: impl Fn(&'static ModuleDescriptor) -> Harness) -> Vec<String> {
+/// `build` makes. With `playing`, only the modules that follow the
+/// transport: any other renders as it does stopped, which the stopped
+/// sweeps check (module-test-harness.md, "Playing runs").
+fn failing(part: usize, playing: bool, build: impl Fn(&'static ModuleDescriptor) -> Harness) -> Vec<String> {
     in_part(walked_modules(), part)
+        .filter(|descriptor| !playing || follows_transport(descriptor))
         .flat_map(|descriptor| {
             assert_plays(&build(descriptor), descriptor);
             choice_failures(
@@ -53,28 +57,28 @@ fn failing(part: usize, build: impl Fn(&'static ModuleDescriptor) -> Harness) ->
 
 /// Panics with the IDs of every module in part `part` whose reset leaves
 /// state, on the harness `build` makes.
-fn check(part: usize, build: impl Fn(&'static ModuleDescriptor) -> Harness) {
-    let failed = failing(part, build);
+fn check(part: usize, playing: bool, build: impl Fn(&'static ModuleDescriptor) -> Harness) {
+    let failed = failing(part, playing, build);
     assert!(failed.is_empty(), "reset() leaves state in:\n{}", failed.join("\n"));
 }
 
 in_parts!(
     /// With a busy signal on every input, on a stopped transport.
     reset_clears_every_module_on_busy_inputs_when_stopped,
-    |part| check(part, |d| on_busy_inputs(harness(d, false), d))
+    |part| check(part, false, |d| on_busy_inputs(harness(d, false), d))
 );
 
 in_parts!(
     /// With a busy signal on every input, on a running transport, so state
     /// that only moves during playback is covered too.
     reset_clears_every_module_on_busy_inputs_when_playing,
-    |part| check(part, |d| on_busy_inputs(harness(d, true), d))
+    |part| check(part, true, |d| on_busy_inputs(harness(d, true), d))
 );
 
 in_parts!(
     /// With every input on its port default, on a stopped transport.
     reset_clears_every_module_on_default_inputs_when_stopped,
-    |part| check(part, |d| harness(d, false))
+    |part| check(part, false, |d| harness(d, false))
 );
 
 in_parts!(
@@ -82,7 +86,7 @@ in_parts!(
     /// module also clears what it gathers from the bar phase and the play
     /// state.
     reset_clears_every_module_on_default_inputs_when_playing,
-    |part| check(part, |d| harness(d, true))
+    |part| check(part, true, |d| harness(d, true))
 );
 
 /// A Selector's reset goes back to the wait and the start of the picks, with a

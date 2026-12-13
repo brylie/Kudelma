@@ -3,9 +3,30 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-08, on `main` at `1f06ecef5` (after #1119).
 - **Follows:** [2026-11 test health review](2026-11-test-health-review.md).
-- **Used by:** the maintainer's choice of cuts. Nothing is cut yet.
+- **Used by:** the choice of cuts, decided by the navigator on Brylie's handover of 2026-12-13 (see Decisions).
 
 A review of the `review-tests` kind with one question: which tests prove a claim that another test already proves? For each candidate it gives the measured cost, the claim, the test that already covers it, and what would go uncaught if it went. The maintainer decides from this list.
+
+## Decisions
+
+Decided by the navigator on Brylie's handover of 2026-12-13.
+
+| # | Decision | What covers the claim now |
+|---|---|---|
+| 1 | Narrowed: the playing sweeps run only the modules that follow the transport | the stopped sweeps, and the guard test `transport_readers::every_transport_reader_is_listed` |
+| 2 | Narrowed the same way, the bar wrap run included | as row 1 |
+| 3 | Narrowed: the copy after the wrap runs only the modules that follow the transport | `..._on_the_wrap` for every module, and the guard |
+| 4 | Kept | |
+| 5 | Narrowed the same way | as row 1 |
+| 6 | Cut. `no_gallery_view_reads_a_font` reports a view that records differently each time on its own line, from a third draw when its two draws differ | `no_gallery_view_reads_a_font` |
+| 7 | Kept | |
+| 8 | Kept | |
+| 9 | Kept: #1159 touches the dynamics make-up path | |
+| S | Done: `scanned_paths()` lists the files without scanning them | the same three tests |
+
+The reader list in "The fact behind rows 1, 2, 3, and 5" was stale by the time of the change: 15 source files call `ctx.transport()`, not 7. The list in `crates/loom-modules/tests/common/transport_readers.rs` holds every one, and the guard keeps it complete. With one list for every file, Delay and Gate Shaper stay in every playing run, the `extreme` and `reset` ones included. Before the change, a temporary test checked that the 89 modules left out render bit-identically stopped and playing, at 120 BPM in 4/4 and at 260 BPM in 1/4, on port defaults.
+
+**Measured after the change** (local, no coverage, one run each): the 60 tests of rows 1, 2, 3, and 5 took 438.6 s summed and 47.4 s wall time with every module in the playing runs, and 256.4 s summed and 33.0 s wall time narrowed. The saving is smaller than the estimate, because every module that reads the transport stays, Delay and Gate Shaper included.
 
 ## Method
 

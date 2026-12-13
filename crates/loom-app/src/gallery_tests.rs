@@ -1587,13 +1587,20 @@ fn draw(view: &View) -> Recording {
 /// selection or caret, is placed by a font's measure, so a run on one
 /// machine catches what would move on another (visual-system.md, How CI
 /// compares the gallery; #949, the Windows and Linux runs of #968).
+///
+/// The two draws in one process also show that each view records the same
+/// twice: a view that hangs on the wall clock, a thread's timing, or a
+/// map's order differs between them. When they differ, a third draw with
+/// the interface font tells the two faults apart.
 fn no_view_reads_a_font(part: usize) {
     let mut failed = Vec::new();
     for view in views_in_part(part) {
         let interface = draw(&view).lines;
         let mut g = open_with(view.patch, view.test_modules, view.reduced, true);
         let monospace = (view.build)(&mut g).lines;
-        if interface != monospace {
+        if interface != monospace && draw(&view).lines != interface {
+            failed.push(format!("{}: records differently each time", view.name));
+        } else if interface != monospace {
             let at = interface.iter().zip(&monospace).position(|(a, b)| a != b);
             let line = at.map_or_else(
                 || format!("{} lines, {} in monospace", interface.len(), monospace.len()),
@@ -1764,45 +1771,6 @@ fn a_fields_selection_takes_the_fixed_measure() {
         measured,
         "it covers the text, by the fixed measure"
     );
-}
-
-/// Each view records the same twice, so no view hangs on the wall clock,
-/// a thread's timing, or a map's order.
-fn views_record_the_same_twice(part: usize) {
-    for view in views_in_part(part) {
-        assert_eq!(draw(&view).lines, draw(&view).lines, "{}", view.name);
-    }
-}
-
-/// [`views_record_the_same_twice`] in parts.
-mod every_gallery_view_records_the_same_twice {
-    use super::*;
-
-    const _: () = assert!(GALLERY_PARTS == 4, "one test per part");
-
-    /// The first part of the views.
-    #[test]
-    fn part_1() {
-        views_record_the_same_twice(0);
-    }
-
-    /// The second part of the views.
-    #[test]
-    fn part_2() {
-        views_record_the_same_twice(1);
-    }
-
-    /// The third part of the views.
-    #[test]
-    fn part_3() {
-        views_record_the_same_twice(2);
-    }
-
-    /// The fourth part of the views.
-    #[test]
-    fn part_4() {
-        views_record_the_same_twice(3);
-    }
 }
 
 /// The jacks view, with the filter's tile, and so its jacks, moved by `by`
