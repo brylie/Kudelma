@@ -144,7 +144,7 @@ Rules:
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
 | X, Y | In, -1 to 1 | 0 | The point, as an offset from Centre: `c = centre + (x, y) * 2 / zoom`. |
-| Count | Out, 0 to 1 | | The steps the last orbit took to escape, over Limit; 1 if it reached Limit without escaping. 0 until the first orbit ends, then held until the next one ends. |
+| Count | Out, 0 to 1 | | The steps the last orbit stayed before the step that escaped, over Limit, so an escape is always below 1; exactly 1 if it reached Limit without escaping. 0 until the first orbit ends, then held until the next one ends. |
 | Escape | Trigger out | | Fires when an orbit escapes. |
 | Orbit X, Orbit Y | Out, -1 to 1 | | The orbit's place, `z / 2`, clamped: 1 is the escape circle's edge. |
 
@@ -159,7 +159,7 @@ Rules:
 
 Rules:
 
-1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
+1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. A Limit lowered mid-orbit ends the orbit, as inside, before its next step, so Count stays within 0 to 1. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
 2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
 3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
 4. **The panel** (15 by 11): the Escape light and a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). Centre and Julia X and Y stay in the inspector. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.

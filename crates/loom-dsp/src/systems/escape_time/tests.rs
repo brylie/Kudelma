@@ -6,7 +6,7 @@ fn first_finish(set: Set, point: (f64, f64), limit: u32) -> Tick {
     let mut orbit = EscapeTime::new();
     for _ in 0..=limit {
         let tick = orbit.tick(1.0, set, point, limit);
-        if tick.count > 0.0 {
+        if tick.escaped || tick.count > 0.0 {
             return tick;
         }
     }
@@ -22,12 +22,12 @@ fn the_origin_is_inside() {
 }
 
 /// c = 1 runs 0, 1, 2, 5: |2|^2 is 4, not above it, so it escapes on the
-/// third step.
+/// third step, after two steps that stayed.
 #[test]
 fn one_escapes_on_the_third_step() {
     let tick = first_finish(Set::Mandelbrot, (1.0, 0.0), 64);
     assert!(tick.escaped);
-    assert_eq!(tick.count, 3.0 / 64.0);
+    assert_eq!(tick.count, 2.0 / 64.0);
 }
 
 /// c = -1 cycles 0, -1, 0, -1: a period-2 orbit inside the set.
@@ -56,12 +56,13 @@ fn the_cusp_is_at_a_quarter() {
     assert!(first_finish(Set::Mandelbrot, (0.26, 0.0), 256).escaped);
 }
 
-/// A point outside the disc of radius 2 escapes on the first step.
+/// A point outside the disc of radius 2 escapes on the first step, after
+/// no step that stayed, so it counts 0.
 #[test]
 fn far_points_escape_at_once() {
     let tick = first_finish(Set::Mandelbrot, (2.5, 0.0), 64);
     assert!(tick.escaped);
-    assert_eq!(tick.count, 1.0 / 64.0);
+    assert_eq!(tick.count, 0.0);
 }
 
 /// With c = 0 the Julia set is the unit circle: z squares each step, so a
@@ -74,7 +75,7 @@ fn the_julia_set_of_zero_is_the_unit_circle() {
     // the third step.
     let tick = first_finish(set, (1.1, 0.0), 64);
     assert!(tick.escaped);
-    assert_eq!(tick.count, 3.0 / 64.0);
+    assert_eq!(tick.count, 2.0 / 64.0);
 }
 
 /// A Julia constant outside the disc of radius 2 uses |c| as the escape
@@ -159,5 +160,32 @@ fn the_orbit_stays_bounded() {
         let y = (f64::from(i) * 0.000_53).cos() * 2.0;
         let tick = orbit.tick(1.0, Set::Mandelbrot, (x, y), 32);
         assert!(tick.z.0.abs() < 16.0 && tick.z.1.abs() < 16.0, "{:?}", tick.z);
+    }
+}
+
+/// An orbit that escapes on its last allowed step counts below 1, so a
+/// count of exactly 1 always means the orbit stayed inside. With c = 0 and
+/// 1.00390625 = 1 + 2^-8, |z|^2 first passes 4 on the eighth step.
+#[test]
+fn an_escape_on_the_last_step_counts_below_one() {
+    let tick = first_finish(Set::Julia(0.0, 0.0), (1.003_906_25, 0.0), 8);
+    assert!(tick.escaped);
+    assert_eq!(tick.count, 7.0 / 8.0);
+}
+
+/// A limit lowered mid-orbit finishes the orbit as inside before another
+/// step, so the count never goes above 1.
+#[test]
+fn a_lowered_limit_keeps_the_count_in_range() {
+    let set = Set::Julia(0.0, 0.0);
+    let point = (1.000_976_562_5, 0.0);
+    let mut orbit = EscapeTime::new();
+    for _ in 0..9 {
+        let tick = orbit.tick(1.0, set, point, 64);
+        assert!(!tick.escaped);
+    }
+    for _ in 0..64 {
+        let tick = orbit.tick(1.0, set, point, 8);
+        assert!((0.0..=1.0).contains(&tick.count), "{}", tick.count);
     }
 }

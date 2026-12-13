@@ -22,7 +22,7 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Count** (`count`) | modulation | unipolar | How many steps the last orbit took to escape, as a share of Limit: near 0 far outside the set, near 1 close to its edge, and 1 inside it. Held until the next orbit ends. |
+| **Count** (`count`) | modulation | unipolar | How many steps the last orbit stayed before it escaped, as a share of Limit: 0 far outside the set, near 1 close to its edge, and exactly 1 only inside it. Held until the next orbit ends. |
 | **Escape** (`escape`) | gate | unipolar | Fires when an orbit escapes. A point inside the set never fires it. |
 | **Orbit X** (`orbit_x`) | modulation | bipolar | Where the orbit is, left and right: 1 is 2 units right of 0, the escape circle's edge. |
 | **Orbit Y** (`orbit_y`) | modulation | bipolar | Where the orbit is, down and up: 1 is 2 units above 0, the escape circle's edge. |
@@ -45,7 +45,7 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 15 by 11 grid units.
 
 - Light: **Escape** (`escape`): Flashes each time an orbit escapes.
-- Readout: **Count** (`count`): The Count output: how many steps the last orbit took to escape, as a share of Limit, or 1 when it stayed inside.
+- Readout: **Count** (`count`): The Count output: how many steps the last orbit stayed before it escaped, as a share of Limit, or exactly 1 when it stayed inside.
 - XY scope: **Orbit X** (`orbit_x`) across, **Orbit Y** (`orbit_y`) up
 - Select: **Set** (`set`)
 - Knob: **Zoom** (`zoom`)
@@ -62,7 +62,7 @@ With X and Y unpatched the point sits at **Centre**, in the inspector. Patch slo
 
 The other choices in **Set** are Julia sets: each keeps the added number fixed and starts each orbit at the point instead. **Rabbit**, **Dendrite**, **San Marco**, and **Siegel disk** are classic shapes, each with its own number. **Own c** adds **Julia X** and **Julia Y**, in the inspector, so any pair of numbers gives a set of your own.
 
-The scope at the top shows the orbit hopping, and the readout under the Escape light shows the Count you hear: "1.00, inside" means the last orbit never escaped.
+The scope at the top shows the orbit hopping, and the readout under the Escape light shows the Count you hear: "1.00, inside" means the last orbit never escaped. An orbit that escapes, even on its last step, always counts below 1.
 
 ## Example patch
 

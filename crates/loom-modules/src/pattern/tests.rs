@@ -43,7 +43,8 @@ fn render(m: &mut dyn Module, x: f32, y: f32, frames: usize) -> [Vec<f32>; 4] {
 
 /// With Centre at 0 and Zoom 2, X at 1 reads c = 1, which escapes on the
 /// third step; at 1,000 steps per second the first escape is at frame 144
-/// (three steps of 48 frames), and the count is 3 over Limit.
+/// (three steps of 48 frames), and the count is the 2 steps that stayed,
+/// over Limit.
 #[test]
 fn one_escapes_on_the_third_step_at_the_rate() {
     let mut m = make(&[
@@ -56,7 +57,7 @@ fn one_escapes_on_the_third_step_at_the_rate() {
     let fires: Vec<usize> = (0..escape.len()).filter(|&i| output_high(escape[i])).collect();
     assert_eq!(fires[0], 143);
     assert_eq!(fires[1] - fires[0], 144);
-    assert_eq!(count[143], 3.0 / 16.0);
+    assert_eq!(count[143], 2.0 / 16.0);
     assert_eq!(count[142], 0.0);
 }
 

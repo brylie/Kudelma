@@ -45,8 +45,9 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             name: "count",
             label: "Count",
             signal: SignalType::Modulation,
-            description: "How many steps the last orbit took to escape, as a share of Limit: near 0 far outside the \
-                          set, near 1 close to its edge, and 1 inside it. Held until the next orbit ends.",
+            description: "How many steps the last orbit stayed before it escaped, as a share of Limit: 0 far outside \
+                          the set, near 1 close to its edge, and exactly 1 only inside it. Held until the next orbit \
+                          ends.",
             default: PortDefault::Value(0.0),
             range: PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
@@ -200,8 +201,8 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "count",
             label: "Count",
-            description: "The Count output: how many steps the last orbit took to escape, as a share of Limit, \
-                          or 1 when it stayed inside.",
+            description: "The Count output: how many steps the last orbit stayed before it escaped, as a share of \
+                          Limit, or exactly 1 when it stayed inside.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,

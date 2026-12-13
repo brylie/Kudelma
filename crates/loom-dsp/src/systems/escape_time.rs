@@ -50,9 +50,9 @@ pub enum Set {
 /// What one tick gave.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tick {
-    /// The steps the last finished orbit took to escape, over the limit, or
-    /// 1 when it reached the limit without escaping. 0 before any orbit has
-    /// finished.
+    /// For the last finished orbit: the steps it took before the step that
+    /// escaped, over the limit, which is always below 1; or exactly 1 when it
+    /// reached the limit without escaping. 0 before any orbit has finished.
     pub count: f64,
     /// True when an orbit escaped during this tick.
     pub escaped: bool,
@@ -132,12 +132,18 @@ impl EscapeTime {
         };
         let mut escaped = false;
         for _ in 0..take {
+            // A limit lowered mid-orbit finishes the orbit, inside, before
+            // another step, so the count stays within 0 to 1.
+            if self.steps >= limit {
+                self.count = 1.0;
+                self.start(set, point);
+            }
             let (x, y) = self.z;
             self.z = (x * x - y * y + self.c.0, 2.0 * x * y + self.c.1);
             self.steps += 1;
             let (x, y) = self.z;
             if x * x + y * y > self.escape {
-                self.count = f64::from(self.steps) / f64::from(limit);
+                self.count = f64::from(self.steps - 1) / f64::from(limit);
                 escaped = true;
                 self.start(set, point);
             } else if self.steps >= limit {
