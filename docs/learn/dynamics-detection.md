@@ -91,7 +91,24 @@ It measures with the K-weighting of ITU-R BS.1770: a +4 dB shelf above about 150
 Two things it is not:
 
 - **It is not a LUFS reading.** LUFS is the loudness unit of BS.1770. That standard averages the power over 400 ms blocks, and leaves out the quiet blocks of a whole programme. Match keeps only the K-weighting, and uses a one-pole filter instead of blocks. *Why:* it runs sample by sample in real time, and only compares two signals. A comparison does not need the absolute number.
-- **It is not automatic make-up gain.** Make-up gain adds a fixed amount that the settings decide. Match follows the sound, moves slowly, and is for comparing. [#557](https://github.com/brylie/LoomDSP/issues/557) covers make-up gain.
+- **It is not automatic make-up gain.** Make-up gain adds a fixed amount that the settings decide. Match follows the sound, moves slowly, and is for comparing. The next section says how the two differ.
+
+## Make-up gain and Match
+
+A compressor turns the loud parts down, so its result is quieter than its input. Make-up gain turns it back up. Dynamics' Make-up list has three choices for this:
+
+- **Manual** leaves it to Output. You turn the result up by ear.
+- **Auto make-up** turns the result up by what the curve takes off a steady 0 dBFS input. So a steady signal at full scale comes out at full scale, as long as the gain that needs is within the cap below. Past the cap it comes out quieter: at -60 dB and 20:1, 57 dB comes off and 24 dB goes back, so full scale comes out at -33 dB. That is all "auto" means here: the gain comes from the settings alone, and it does not listen to the sound. It is the usual meaning of the word, as MATLAB's Audio Toolbox documents it for its compressor. A quieter signal comes out louder than it went in, because it was not turned down as far.
+- **Match** listens. It measures the loudness of the input and of the result, and follows the result back to the input's loudness. It is for comparing, not for setting a level.
+
+The two cannot run together. With both on, Match would follow the made-up signal back down within about a second, and the make-up gain would do nothing. So they are two choices of one list.
+
+Auto make-up has two limits:
+
+- **It is at most +24 dB.** At -60 dB and 20:1, the curve takes 57 dB off a full-scale input, and anything quieter than the threshold would rise by all of it. 24 dB is also the most the detector reads, so one number bounds both. A Gain module after Dynamics gives more.
+- **It acts in Compress only.** Limit's threshold already sets its output level, and Expand, Gate, and Duck do not turn a loud signal down by a ratio. In those modes Auto make-up is 0 dB. The list offers it in every mode, so its choices do not move under your hand. A change of mode does not cut it at once: switching from Compress to Limit fades it to 0 dB over about 20 ms, so it does not click, and during that fade it can lift the limited signal above the ceiling.
+
+The reduction meter and the Factor output leave make-up gain out, as they leave out Match. They show what the detector does.
 
 ## What a limiter's ceiling promises
 
@@ -107,7 +124,7 @@ This looks like a bug in a safety feature. It is not, because Limit is not the s
 
 Only the [output stage](output-safety.md) can protect speakers and ears, because nothing but the final clip follows it. It holds every sample at -1 dBFS in the Low latency and Clean modes, whatever Dynamics does. In Off mode, the user has chosen to give that limiter up. Dynamics also sets the level of the signal, so its ceiling is a choice about sound.
 
-Limit's ceiling is still useful. A following effect can rely on it when Match is off, Output is at 0 dB, Mix is fully processed, and there is no sidechain. A sidechain breaks the promise too, because the limiter then listens to a different signal. Match also needs time to leave: it fades out so that switching it off does not click, and the ceiling holds exactly once the fade ends, in about 21 ms.
+Limit's ceiling is still useful. A following effect can rely on it when Match is off, Output is at 0 dB, Mix is fully processed, and there is no sidechain. A sidechain breaks the promise too, because the limiter then listens to a different signal. Match also needs time to leave: it fades out so that switching it off does not click, and the ceiling holds exactly once the fade ends, in about 21 ms. Auto make-up fades the same way after a switch from Compress to Limit, and the ceiling holds once that fade ends too.
 
 ### Two common limiter designs
 
@@ -123,7 +140,7 @@ Both of these are normal in professional and research tools. They limit in the s
 
 The two are the same limiter at different levels. A threshold of -12 dB with +12 dB of output limits like +12 dB of drive into a ceiling at 0 dB.
 
-Dynamics uses a threshold, because all of its modes share one curve and one threshold. So Match has to turn a limited signal up. Match is not quite make-up gain, though. The MATLAB limiter's automatic make-up gain is fixed by the threshold and the knee, so a steady 0 dB input gives a 0 dB output. Match measures the loudness of both signals and follows them.
+Dynamics uses a threshold, because all of its modes share one curve and one threshold. So Match, or Output, has to turn a limited signal up. Auto make-up does not act in Limit: the threshold is the level you chose.
 
 ### Five ways to make the ceiling hold, and what each costs
 

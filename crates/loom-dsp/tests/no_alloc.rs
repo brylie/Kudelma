@@ -650,9 +650,10 @@ fn eq_and_crossover_never_allocate() {
     assert_no_alloc(|| {
         for i in 0..FRAMES {
             let x = falling_peaks(i);
+            // A boost, then a cut built as its inverse (the matched bell).
             let shape = eq::Shape::Bell {
                 hz: 1_000.0,
-                gain_db: 6.0,
+                gain_db: if i % 2 == 0 { 6.0 } else { -6.0 },
                 q: 1.0,
             };
             section.tick(x, eq::Coefficients::new(shape, RATE));

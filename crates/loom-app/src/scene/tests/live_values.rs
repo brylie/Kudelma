@@ -292,15 +292,17 @@ fn envelope_preview_follows_parameter_edits() {
 }
 
 /// The EQ's curve is drawn for the engine's sample rate: the same knobs make a
-/// different sound at a different rate, so they draw a different curve.
+/// different sound at a different rate, so they draw a different curve. A
+/// high shelf at 16 kHz shows it, as the bilinear transform squeezes its
+/// slope toward half the sample rate (the bell keeps its shape at any rate).
 #[test]
 fn the_eq_curve_uses_the_engines_sample_rate() {
     let curve = |sample_rate: f32| {
         let config = loom_core::EngineConfig::with_sample_rate(sample_rate);
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
         let eq = parts.controller.add_module(&eq::EQ).unwrap();
-        parts.controller.set(eq, param!(eq::EQ, "mid_freq"), 16_000.0).unwrap();
-        parts.controller.set(eq, param!(eq::EQ, "mid_gain"), 12.0).unwrap();
+        parts.controller.set(eq, param!(eq::EQ, "high_freq"), 16_000.0).unwrap();
+        parts.controller.set(eq, param!(eq::EQ, "high_gain"), 12.0).unwrap();
         let mut values = PanelValues::new();
         update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
         values.get(eq.0, 0).unwrap().face.as_ref().unwrap().curves[0]
@@ -308,11 +310,20 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
             .clone()
     };
     let (low, high) = (curve(44_100.0), curve(96_000.0));
-    // At 20 kHz, the right edge of the curve, the bell measures 1.6 dB at
-    // 44.1 kHz and 8.7 dB at 96 kHz. The curve spans 48 dB.
+    // The right edge of the curve is 20 kHz, and the curve spans 48 dB.
+    let shelf = loom_dsp::filter::eq::Shape::HighShelf {
+        hz: 16_000.0,
+        gain_db: 12.0,
+        q: loom_dsp::filter::eq::BUTTERWORTH_Q,
+    };
+    let expected = shelf.gain_db(20_000.0, 96_000.0) - shelf.gain_db(20_000.0, 44_100.0);
+    assert!(expected.abs() > 1.0, "the rates differ by {expected} dB");
     let last = low.len() - 1;
     let difference = (high[last][1] - low[last][1]) * 48.0;
-    assert!((difference - 7.1).abs() < 0.5, "{difference} dB apart at 20 kHz");
+    assert!(
+        (difference - expected).abs() < 0.2,
+        "{difference} dB apart at 20 kHz, against {expected}"
+    );
 }
 
 /// A cable is drawn as the signal its output carries, whatever its input

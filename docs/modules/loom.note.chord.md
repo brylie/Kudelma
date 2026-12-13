@@ -121,5 +121,6 @@ Patch(
 
 - [Chord spec](../design/p2-modules.md#chord-mt-note-02)
 - [Chords and voicings](../learn/chords-and-voicings.md)
+- [Chord changes, three ways](../learn/chord-changes-three-ways.md)
 - [Voice Assigner](loom.voice.assign.md)
 - [Scale and Tuning](loom.pitch.scale.md)

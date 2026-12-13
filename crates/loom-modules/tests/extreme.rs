@@ -6,6 +6,7 @@
 
 use crate::common;
 
+use common::transport_readers::follows_transport;
 use common::{choice_options, dsp_modules, failure, in_part, in_parts};
 use loom_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
 use loom_modules::{ALL, distort, fx, level, math, mix, note, phase, time};
@@ -235,12 +236,20 @@ fn turned_up(descriptor: &'static ModuleDescriptor, harness: Harness) -> Harness
         .fold(harness, |h, key| h.param(key, key.spec().max))
 }
 
+/// The DSP modules of part `part` ([`in_part`]). On a playing transport,
+/// only those that follow it: any other renders as it does stopped, which
+/// the stopped sweep checks (module-test-harness.md, "Playing runs").
+fn playing_part(part: usize, running: bool) -> impl Iterator<Item = &'static ModuleDescriptor> {
+    in_part(dsp_modules(), part).filter(move |descriptor| !running || follows_transport(descriptor))
+}
+
 /// Every input of every DSP module in part `part` ([`in_part`]), on
-/// `running` and `busy`: one in [`FINITE_INPUTS`] stays finite, one with an
+/// `running` and `busy`, where a playing run takes only the modules that
+/// follow the transport ([`playing_part`]): one in [`FINITE_INPUTS`] stays finite, one with an
 /// exception stays bounded, and any other recovers. Panics with all that fail, not only the first.
 fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in in_part(dsp_modules(), part) {
+    for descriptor in playing_part(part, running) {
         let harness = harness(descriptor, running, busy);
         let finite = |port: InputKey| busy && FINITE_INPUTS.iter().any(|(input, _)| *input == port);
         if descriptor.input_keys().any(finite) {
@@ -284,13 +293,13 @@ in_parts!(
     |part| check_all(part, true, true)
 );
 
-/// Every input of every DSP module in part `part` ([`in_part`]) takes the
-/// huge value together, on `running` and `busy`, at the defaults and in each
+/// Every input of every DSP module in part `part` ([`playing_part`]) takes
+/// the huge value together, on `running` and `busy`, at the defaults and in each
 /// option of each choice parameter. An excused run stays bounded, and any
 /// other recovers. Panics with all that fail.
 fn check_all_at_once(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in in_part(dsp_modules(), part) {
+    for descriptor in playing_part(part, running) {
         for run in Run::each(descriptor, running, busy) {
             let message = failure(descriptor.id, || {
                 if run.holds() {

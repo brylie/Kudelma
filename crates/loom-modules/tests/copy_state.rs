@@ -7,6 +7,7 @@
 
 use crate::common;
 
+use common::transport_readers::follows_transport;
 use common::{
     SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, choice_failures, dsp_modules, fed,
     in_part, in_parts, playing_short_bar, pulses, selector, walk_value, walked_modules,
@@ -133,11 +134,11 @@ fn check_busy_copies(part: Option<usize>, reset_busy: bool, repeatable: bool) {
 }
 
 /// All default-input playing scenarios, at one copy frame, for the modules
-/// of part `part` ([`in_part`]). Separate tests let the runner spread the
-/// longer per-option renders across workers.
-fn check_playing_copies(part: usize, at: usize) {
+/// of part `part` ([`in_part`]) that `takes`. Separate tests let the runner
+/// spread the longer per-option renders across workers.
+fn check_playing_copies(part: usize, at: usize, takes: fn(&ModuleDescriptor) -> bool) {
     let mut failed = Vec::new();
-    for descriptor in in_part(walked_modules(), part) {
+    for descriptor in in_part(walked_modules(), part).filter(|descriptor| takes(descriptor)) {
         for turned in [false, true] {
             let baseline = |spec: &loom_core::ParamSpec| {
                 if turned {
@@ -180,19 +181,22 @@ in_parts!(
     /// Every choice on port defaults with the transport playing, copied
     /// mid-cycle.
     every_playing_module_hands_over_its_state_mid_cycle,
-    |part| check_playing_copies(part, AT)
+    |part| check_playing_copies(part, AT, |_| true)
 );
 
 in_parts!(
     /// A copy on the wrap must remember the preceding phase.
     every_playing_module_hands_over_its_state_on_the_wrap,
-    |part| check_playing_copies(part, WRAP_FRAME)
+    |part| check_playing_copies(part, WRAP_FRAME, |_| true)
 );
 
 in_parts!(
-    /// A copy after the wrap must keep the pending trigger and flash state.
+    /// A copy after the wrap must keep the pending trigger and flash state. A
+    /// wrap detector looks back one frame, so only the modules that follow
+    /// the transport differ here from the copy on the wrap
+    /// (module-test-harness.md, "Copies on the wrap").
     every_playing_module_hands_over_its_state_after_the_wrap,
-    |part| check_playing_copies(part, WRAP_FRAME + 1)
+    |part| check_playing_copies(part, WRAP_FRAME + 1, follows_transport)
 );
 
 /// At one step, the wrap alone enters the step again. With more steps a step
