@@ -1,6 +1,9 @@
 //! Gives an exposed item a narrower range (`docs/design/panels.md`, Edit,
 //! the Low and High rows).
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 use crate::data::name::shown;
 use loom_core::{Node, ParamRange, ParamSpec};

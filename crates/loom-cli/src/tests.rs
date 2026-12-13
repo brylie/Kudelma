@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{filter, io, midi};
 use loom_test::TempDir;
 
 /// Longest stats line, in columns, that `format_stats` may give for any
@@ -290,14 +292,7 @@ fn live_midi_input_updates_a_mapping_in_the_played_patch() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
     let mut parts = load_engine(&source(&path), EngineConfig::default()).unwrap().parts;
     let target = ModuleId(4);
-    let param = parts
-        .controller
-        .graph()
-        .node(target)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let param = param!(filter::SVF, "cutoff").index();
     let control = loom_core::MidiControl {
         channel: 0,
         controller: 74,
@@ -338,9 +333,15 @@ fn every_physical_midi_port_owns_its_notes() {
         },
     );
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let output = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(note, "gate", output, "in").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let output = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "gate"),
+        output,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let (mut keyboards, _) = connect_live_midi(
         c,

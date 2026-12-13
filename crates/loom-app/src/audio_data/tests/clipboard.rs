@@ -1,8 +1,10 @@
 //! Copy and paste of module data: audio goes along in the app's memory, and what
 //! does not is said (clipboard.md, Audio).
 
-use super::drawn::{app_with_sequence, chord, clip, level, slot, value};
+use super::drawn::{app_with_sequence, chord, clip, level, value};
 use super::*;
+use loom_core::{data, data_index};
+use loom_modules::{osc, test_modules};
 use loom_ui::{ClipboardText, ClipboardWritten};
 use loom_ui_core::Point;
 
@@ -106,7 +108,7 @@ fn a_paste_of_another_copy_has_no_audio_and_says_so() {
     let pasted = paste(&mut app, &first);
     assert_eq!(app.alerts.status(), "Pasted Test Data: the copy left some audio out");
     assert_eq!(buffer(&app, pasted, 0), None);
-    let edited = second.replace("test.data@1", "loom.osc.sine@1");
+    let edited = second.replace(&test_modules::DATA.kind(), &osc::SINE.kind());
     assert_ne!(edited, second);
     paste(&mut app, &edited);
     assert_eq!(app.alerts.status(), "Pasted Sine: the copy left some audio out");
@@ -405,9 +407,9 @@ fn the_parts_of_a_slot_are_copied_with_their_audio() {
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     assert!(plays(&app, part, &audio));
 
-    swap(&mut app, first, "loom.osc.sine@1");
+    swap(&mut app, first, &osc::SINE.kind());
     let slot = paste_slot(&mut app);
-    swap(&mut app, slot, "test.data@1");
+    swap(&mut app, slot, &test_modules::DATA.kind());
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     assert!(plays(&app, part, &audio));
 }
@@ -419,7 +421,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
     let dir = TempDir::new("audio-copy-saved");
     let (mut app, module) = app_with_module();
     load(&mut app, module, 0, &kick(&dir));
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, other, 0, &kick(&dir));
     let _ = app.send(AppMessage::MakeSlot {
@@ -446,7 +448,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
     assert_eq!(app.alerts.status(), "Pasted Test Data");
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     let audio = buffer(&app, part, 0).unwrap();
-    swap(&mut app, slot, "loom.osc.sine@1");
+    swap(&mut app, slot, &osc::SINE.kind());
     assert!(app.save_now(), "{}", app.alerts.status());
     app.session.selection = [slot.0].into();
     let text = taken(&mut app, App::copy);
@@ -454,7 +456,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
     let pasted = paste(&mut app, &text);
     let status = app.alerts.status();
     assert!(status.starts_with("Pasted") && !status.contains("without"), "{status}");
-    swap(&mut app, pasted, "test.data@1");
+    swap(&mut app, pasted, &test_modules::DATA.kind());
     let part = app.session.hierarchy.part_of_slot(pasted).unwrap();
     assert!(plays(&app, part, &audio));
 }
@@ -465,7 +467,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
 fn scratch_audio_of_a_held_part_stays_unsaved() {
     let dir = TempDir::new("audio-copy-scratch");
     let (mut app, module) = app_with_module();
-    let scratch = loom_modules::test_modules::DATA.data_index("scratch").unwrap();
+    let scratch = data_index!(test_modules::DATA, "scratch");
     load(&mut app, module, scratch, &kick(&dir));
     let audio = buffer(&app, module, scratch).unwrap();
     let _ = app.send(AppMessage::MakeSlot {
@@ -480,7 +482,7 @@ fn scratch_audio_of_a_held_part_stays_unsaved() {
         });
         app.finish_all_fades();
     };
-    swap(&mut app, slot, "loom.osc.sine@1");
+    swap(&mut app, slot, &osc::SINE.kind());
     app.session.selection = [slot.0].into();
     let text = taken(&mut app, App::copy);
     let pasted = paste(&mut app, &text);
@@ -488,7 +490,7 @@ fn scratch_audio_of_a_held_part_stays_unsaved() {
     assert!(app.write_to(song.clone()), "{}", app.alerts.status());
     assert!(!std::fs::read_to_string(&song).unwrap().contains("scratch"));
     assert!(!dir.join("Song.audio").exists());
-    swap(&mut app, pasted, "test.data@1");
+    swap(&mut app, pasted, &test_modules::DATA.kind());
     let part = app.session.hierarchy.part_of_slot(pasted).unwrap();
     let played = buffer(&app, part, scratch).unwrap();
     assert!(Arc::ptr_eq(played.source(), audio.source()));
@@ -499,13 +501,20 @@ fn scratch_audio_of_a_held_part_stays_unsaved() {
 #[test]
 fn drawn_data_is_copied() {
     let (mut app, module) = app_with_sequence();
-    app.set_module_data(module, slot("curve"), level(0.5)).unwrap();
-    app.set_module_data(module, slot("pattern"), chord(3)).unwrap();
-    app.set_module_data(module, slot("clip"), clip(1.5)).unwrap();
+    app.set_module_data(module, data!(test_modules::SEQUENCE, "curve").index(), level(0.5))
+        .unwrap();
+    app.set_module_data(module, data!(test_modules::SEQUENCE, "pattern").index(), chord(3))
+        .unwrap();
+    app.set_module_data(module, data!(test_modules::SEQUENCE, "clip").index(), clip(1.5))
+        .unwrap();
     app.session.selection = [module.0].into();
     app.duplicate();
     let copy = ModuleId(*app.session.selection.first().unwrap());
-    for name in ["curve", "pattern", "clip"] {
+    for name in [
+        data!(test_modules::SEQUENCE, "curve"),
+        data!(test_modules::SEQUENCE, "pattern"),
+        data!(test_modules::SEQUENCE, "clip"),
+    ] {
         let (first, second) = (value(&app, module, name), value(&app, copy, name));
         assert_eq!(first, second, "{name}");
         let shared = match (&first, &second) {
@@ -520,7 +529,11 @@ fn drawn_data_is_copied() {
     let (mut other, _) = app_with_sequence();
     let pasted = paste(&mut other, &text);
     assert_eq!(other.alerts.status(), "Pasted Test Sequence");
-    for name in ["curve", "pattern", "clip"] {
+    for name in [
+        data!(test_modules::SEQUENCE, "curve"),
+        data!(test_modules::SEQUENCE, "pattern"),
+        data!(test_modules::SEQUENCE, "clip"),
+    ] {
         assert_eq!(value(&other, pasted, name), value(&app, module, name), "{name}");
     }
 

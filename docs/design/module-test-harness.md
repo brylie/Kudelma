@@ -15,13 +15,15 @@ A test harness for module authors: render one module with given inputs and param
 A module author wants to know three things before opening a pull request: the module sounds the same as last time, it does not depend on block size, and a reviewer can hear what it does. Today `loom_core::testing::run` runs a module once, and every test builds its buffers by hand.
 
 ```rust
+use loom_core::input;
+use loom_modules::osc::SINE;
 use loom_test::{Harness, Signal, reference};
 
 #[test]
 fn sine() {
-    Harness::new(&loom_modules::osc::SINE)
+    Harness::new(&SINE)
         .seconds(0.05)
-        .input("phase", Signal::phase(440.0))
+        .input(input!(SINE, "phase"), Signal::phase(440.0))
         .check(reference!("sine"));
 }
 ```
@@ -41,15 +43,15 @@ The crate also has the one folder guard for tests, `TempDir`: a fresh folder, re
 | `Harness::new(&DESCRIPTOR)` | | The module to test. It must be a DSP module; unit delays and audio outputs are run by the engine, not by `process`. |
 | `.sample_rate(hz)` | 48 000 | Sample rate of the render and of the reference file. |
 | `.seconds(s)` or `.frames(n)` | 0.1 s | Length of the render. |
-| `.input(name, signal)` | not connected | Connects an input to a signal. `is_connected` is true for it. |
-| `.param(name, value)` | descriptor default | Sets a parameter before the render. A value outside the parameter's range panics, so a test that writes a number in an old unit, such as a percent where the range is 0 to 1, fails at once (ADR-0076). A value in range is then stored exactly as the controller stores it: a whole-number parameter rounds, and a time below its floor snaps to the minimum. |
-| `.param_clamped(name, value)` | descriptor default | Sets a parameter before the render, clamped as `Controller::set_param` clamps it: for a test of what a value out of range does. |
-| `.data(name, value)` | empty | Gives a [data slot](module-data.md) a value for the whole render. |
+| `.input(input!(D, "name"), signal)` | not connected | Connects an input to a signal. `is_connected` is true for it. |
+| `.param(param!(D, "name"), value)` | descriptor default | Sets a parameter before the render. A value outside the parameter's range panics, so a test that writes a number in an old unit, such as a percent where the range is 0 to 1, fails at once (ADR-0076). A value in range is then stored exactly as the controller stores it: a whole-number parameter rounds, and a time below its floor snaps to the minimum. |
+| `.param_clamped(key, value)` | descriptor default | Sets a parameter before the render, clamped as `Controller::set_param` clamps it: for a test of what a value out of range does. |
+| `.data(data!(D, "name"), value)` | empty | Gives a [data slot](module-data.md) a value for the whole render. |
 | `.midi(events)` | none | MIDI events. Each event's `frame` counts from the start of the render. |
 | `.transport(settings)` | stopped, 120 BPM, 4/4 | The transport the module sees, starting at position 0. |
 | `.scale_tables(tables)` | 12 equal, one chromatic scale | The patch's tuning and scales the module reads ([scale and tuning](scale-and-tuning.md)), with the first scale active. A Scale and Tuning module makes its own tables from its parameters and data, as the compiler does. The tables are built once, before the render, so a `.param_at` change to a parameter that shapes them does not reach them. |
-| `.param_at(seconds, name, value)` | none | Changes a parameter during the render. See [Changes during a render](#changes-during-a-render). |
-| `.param_at_clamped(seconds, name, value)` | none | Changes a parameter during the render, clamped as `.param_clamped` clamps it. |
+| `.param_at(seconds, key, value)` | none | Changes a parameter during the render. See [Changes during a render](#changes-during-a-render). |
+| `.param_at_clamped(seconds, key, value)` | none | Changes a parameter during the render, clamped as `.param_clamped` clamps it. |
 | `.transport_at(seconds, settings)` | none | Changes the transport during the render. See [Changes during a render](#changes-during-a-render). |
 | `.transport_reset_at(seconds)` | none | Resets the transport to bar 1 during the render, as the Reset button does. See [Changes during a render](#changes-during-a-render). |
 | `.voice(i, count)` | voice 1 of 1 | Runs the module as voice `i` of `count`, both counted from 1, as the engine runs one copy for each voice of a bundle. `count` is 1 to 16. A value outside that, or `i` above `count`, panics. |
@@ -57,7 +59,7 @@ The crate also has the one folder guard for tests, `TempDir`: a fresh folder, re
 | `.tolerance(t)` | 1e-5 | Largest allowed difference from the reference, per sample. |
 | `.allow_undocumented()` | off | Lets a module with no label or description on a port or parameter render, for a quick experiment. |
 
-An unknown input or parameter name fails the test at once, with the names the descriptor has.
+Ports, parameters, and data slots are named by typed keys ([ADR-0080](../adr/0080-code-names-modules-ports-and-parameters-through-their-descriptors.md)), so an unknown name fails the build. A key of another module type fails the test at once.
 
 Every render fails if a port or parameter has an empty label or description, and lists each one ([port and parameter text](port-and-parameter-text.md)). *Why:* module authors outside this repository get the same check that built-in modules get at compile time.
 
@@ -75,8 +77,8 @@ Every render fails if a port or parameter has an empty label or description, and
 
 ### Bundle inputs and outputs (#672)
 
-A `Channels::Voices` input accepts `.bundle_input(name, Vec<Signal>)`, one mono
-signal per voice, or `.stereo_bundle_input(name, Vec<[Signal; 2]>)`. The vector
+A `Channels::Voices` input accepts `.bundle_input(key, Vec<Signal>)`, one mono
+signal per voice, or `.stereo_bundle_input(key, Vec<[Signal; 2]>)`. The vector
 contains 1 to 16 voices. `.input` remains the one-voice shorthand. A later call
 for the same input replaces its earlier signal or bundle.
 
@@ -84,7 +86,7 @@ A source's `voices` parameter determines its output capacity. A scheduled change
 in that count ends the current block at the change's frame. The next call gets
 the new capacity, as a new schedule does in the engine. Render storage uses the
 largest count in the script; removed voices are silent after the change.
-`Render::voice_output(name, voice, side)` reads one zero-based voice and side.
+`Render::voice_output(output!(D, "name"), voice, side)` reads one zero-based voice and side.
 `Render::output` still reads voice 1's left side. The reset, state-copy, and
 block-size checks include the extra channels too.
 

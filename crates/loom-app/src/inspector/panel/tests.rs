@@ -3,6 +3,8 @@ use crate::Message;
 use crate::patch_info::{Message as Info, authors_part, tags_part};
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
+use loom_core::{input, output, param};
+use loom_modules::{clock, filter, gate, lfo};
 use loom_ui_core::{Key, Modifiers};
 
 /// The example patch with nothing selected, so the inspector shows patch
@@ -613,7 +615,7 @@ fn a_screen_readers_set_value_on_a_value_field_commits_one_step() {
         .graph()
         .node(loom_core::ModuleId(4))
         .unwrap();
-    let value = node.params[node.descriptor.param_index("cutoff").unwrap()];
+    let value = node.params[param!(filter::SVF, "cutoff").index()];
     assert!((value - 1234.0).abs() < 1.0, "committed: {value}");
     assert!(ui.app().session.value_draft.is_none(), "no draft left");
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
@@ -1454,7 +1456,7 @@ fn an_exposed_slider_stores_the_value_over_its_surface_range() {
         let graph = ui.app().session.controller.graph();
         let (svf, node) = graph
             .nodes()
-            .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+            .find(|(_, n)| n.descriptor.id == filter::SVF.id)
             .expect("the nested filter");
         (
             svf,
@@ -2003,8 +2005,8 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let (lfo, clock) = {
         let app = ui.app_mut();
-        let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
-        let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
+        let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
+        let clock = app.session.controller.add_module(&clock::CLOCK).unwrap();
         app.session.positions.insert(lfo.0, (900.0, 600.0));
         app.session.positions.insert(clock.0, (600.0, 600.0));
         app.commit();
@@ -2020,7 +2022,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(clock, "phase", lfo, "phase")
+        .connect_ports(clock, output!(clock::CLOCK, "phase"), lfo, input!(lfo::LFO, "phase"))
         .unwrap();
     ui.app_mut().commit();
     let (line, hover, spoken) = port_said(&mut ui, lfo.0, "phase");
@@ -2061,17 +2063,14 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let (euclid, clock) = {
         let app = ui.app_mut();
-        let euclid = app.session.controller.add_module("loom.gate.euclidean").unwrap();
-        let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
+        let euclid = app.session.controller.add_module(&gate::EUCLID).unwrap();
+        let clock = app.session.controller.add_module(&clock::CLOCK).unwrap();
         app.session.positions.insert(euclid.0, (900.0, 600.0));
         app.session.positions.insert(clock.0, (600.0, 600.0));
         app.commit();
         (euclid, clock)
     };
-    let source = {
-        let graph = ui.app().session.controller.graph();
-        graph.node(euclid).unwrap().descriptor.param_index("source").unwrap()
-    };
+    let source = param!(gate::EUCLID, "source").index();
     assert_eq!(
         port_said(&mut ui, euclid.0, "phase").1,
         "Phase input. Not connected, reads bar phase."
@@ -2087,7 +2086,12 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(clock, "phase", euclid, "phase")
+        .connect_ports(
+            clock,
+            output!(clock::CLOCK, "phase"),
+            euclid,
+            input!(gate::EUCLID, "phase"),
+        )
         .unwrap();
     ui.app_mut().commit();
     let unused = "Not used while a phase cable is connected";

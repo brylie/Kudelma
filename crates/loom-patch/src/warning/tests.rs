@@ -8,6 +8,8 @@ fn each_warning_keeps_its_text() {
         kinds: kinds.iter().map(|k| k.to_string()).collect(),
     };
     assert_eq!(
+        // Kept as text (ADR-0080): a module that does not exist, on purpose.
+        // ast-grep-ignore: module-id-literal
         unknown(&["loom.fx.shimmer@1"]).to_string(),
         "1 module is not in this version: `loom.fx.shimmer@1`. They make no sound. Their settings are kept when you save. A newer LoomDSP may have them, or they were renamed."
     );

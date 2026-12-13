@@ -1,4 +1,5 @@
 use super::shift;
+use crate::phase;
 use loom_dsp::phase::wrap;
 
 /// Phase Shift's sum as it was written before `shift` existed, copied
@@ -109,21 +110,28 @@ fn an_offset_reads_ahead() {
 /// descriptor whose `phase_mod` is not input 2 (ADR-0071). The modules call it at
 /// compile time; this runs the same checks at run time.
 #[test]
+// edge: checks each oscillator against the own-phase shared names (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn of_finds_pitch_phase_and_pm_in_order() {
     use super::OwnPhasePorts;
     use crate::osc::{PULSE, SAW, SINE, TRIANGLE};
     for descriptor in [&SINE, &SAW, &PULSE, &TRIANGLE] {
         let ports = OwnPhasePorts::of(descriptor);
         assert_eq!(ports.phase_in, 1, "{}", descriptor.id);
-        assert_eq!(Some(ports.tune), descriptor.param_index("tune"), "{}", descriptor.id);
+        assert_eq!(
+            Some(ports.tune),
+            descriptor.param_index(loom_core::shared_names::own_phase::TUNE),
+            "{}",
+            descriptor.id
+        );
         assert_eq!(
             Some(ports.octave),
-            descriptor.param_index("octave"),
+            descriptor.param_index(loom_core::shared_names::own_phase::OCTAVE),
             "{}",
             descriptor.id
         );
     }
     // Phase has a pitch at input 0 but no phase or phase_mod input, so it fails.
-    let refused = std::panic::catch_unwind(|| OwnPhasePorts::of(&crate::phase::PHASE));
+    let refused = std::panic::catch_unwind(|| OwnPhasePorts::of(&phase::PHASE));
     assert!(refused.is_err(), "Phase is no own-phase oscillator");
 }

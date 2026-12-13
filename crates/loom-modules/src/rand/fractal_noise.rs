@@ -6,7 +6,7 @@ use super::{Streams, seed_from, seed_param};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::gradient_noise::{Fbm, MOST_LAYERS};
 
@@ -91,9 +91,9 @@ struct FractalNoise {
 }
 
 impl FractalNoise {
-    const RATE: usize = FRACTAL_NOISE.param_index("rate").unwrap();
-    const LAYERS: usize = FRACTAL_NOISE.param_index("layers").unwrap();
-    const SEED: usize = FRACTAL_NOISE.param_index("seed").unwrap();
+    const RATE: usize = param_index!(FRACTAL_NOISE, "rate");
+    const LAYERS: usize = param_index!(FRACTAL_NOISE, "layers");
+    const SEED: usize = param_index!(FRACTAL_NOISE, "seed");
 
     /// The curve's start, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {

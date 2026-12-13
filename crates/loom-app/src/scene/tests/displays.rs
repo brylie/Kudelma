@@ -1,6 +1,8 @@
 //! Meters, lights, scopes, and other displays on a tile.
 
 use super::*;
+use loom_core::{input, param};
+use loom_modules::{display, dynamics, env, logic, midi, note, test_modules};
 
 /// Envelope's read-only shape preview describes its Out, a Modulation
 /// output, so its line takes the Modulation role (panel-widgets.md,
@@ -8,7 +10,7 @@ use super::*;
 #[test]
 fn envelopes_preview_takes_its_outputs_role() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
-    parts.controller.add_module("loom.mod.envelope").unwrap();
+    parts.controller.add_module(&env::ENVELOPE).unwrap();
     let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
     let tile = scene.modules().first().expect("the envelope's tile");
     let signal = tile
@@ -28,13 +30,13 @@ fn envelopes_preview_takes_its_outputs_role() {
 /// takes both from the output it shows.
 #[test]
 fn meters_and_lights_show_labels_and_descriptions() {
-    let meter_module = &loom_modules::display::METER;
+    let meter_module = &display::METER;
     let meter = &panel_view(meter_module).widgets[0];
     // The meter has no caption: "Out" read as a port (panels.md, Panel
     // layout). Its hover text still names the output.
     assert_eq!(meter.label, "");
     assert_eq!(meter.hover.description, meter_module.outputs[0].description);
-    let light = panel_view(&loom_modules::env::ENVELOPE)
+    let light = panel_view(&env::ENVELOPE)
         .widgets
         .into_iter()
         .find(|widget| widget.kind == WidgetViewKind::Light && widget.label == "Level")
@@ -43,17 +45,13 @@ fn meters_and_lights_show_labels_and_descriptions() {
     assert_eq!(light.label, "Level");
     assert_eq!(
         light.hover,
-        HoverText::new("Level", loom_modules::env::ENVELOPE.displays[0].description, "level")
+        HoverText::new("Level", env::ENVELOPE.displays[0].description, "level")
     );
     assert_eq!(light.hover.name, None, "`level` reads the same as \"Level\"");
-    let gate = &panel_view(&loom_modules::midi::NOTE_IN)
-        .widgets
-        .last()
-        .cloned()
-        .unwrap();
+    let gate = &panel_view(&midi::NOTE_IN).widgets.last().cloned().unwrap();
     assert_eq!(gate.label, "Gate");
     assert_eq!(gate.hover.description, "Lit while a key is held.");
-    let fired = &panel_view(&loom_modules::logic::DIVIDE).widgets[2];
+    let fired = &panel_view(&logic::DIVIDE).widgets[2];
     assert_eq!(fired.label, "Fired");
 }
 
@@ -61,7 +59,7 @@ fn meters_and_lights_show_labels_and_descriptions() {
 /// has names says the name; any other level light says its value.
 #[test]
 fn lights_and_meters_say_their_value() {
-    let envelope = &loom_modules::env::ENVELOPE;
+    let envelope = &env::ENVELOPE;
     let level = envelope
         .panel
         .widgets
@@ -69,10 +67,10 @@ fn lights_and_meters_say_their_value() {
         .find(|widget| widget.binds("level"))
         .unwrap();
     assert_eq!(display_text(envelope, level, 0.5, None), "Level: 0.50");
-    let divide = &loom_modules::logic::DIVIDE;
+    let divide = &logic::DIVIDE;
     assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.4, None), "Fired: lit");
     assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.0, None), "Fired: dark");
-    let meter = &loom_modules::display::METER;
+    let meter = &display::METER;
     assert_eq!(display_text(meter, &meter.panel.widgets[0], 0.8, None), "Out: -12.0 dB");
     assert_eq!(
         display_text(meter, &meter.panel.widgets[0], 0.0, None),
@@ -89,7 +87,7 @@ fn lights_and_meters_say_their_value() {
     // A control has no value line here: its text is the parameter value.
     assert_eq!(display_text(divide, &divide.panel.widgets[0], 0.5, None), "");
     // A light whose value has names says the name (panels.md, Lights).
-    let chord = &loom_modules::note::CHORD;
+    let chord = &note::CHORD;
     let gate = chord.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
     let words: Vec<String> = [-2.0, -1.0, 0.0, 1.0]
         .into_iter()
@@ -140,7 +138,7 @@ fn a_meter_shows_a_display_value_from_its_zero() {
 /// `view` 1 (panel-widgets.md, Level history).
 #[test]
 fn the_level_meter_closes_up_its_history() {
-    let d = &loom_modules::display::METER;
+    let d = &display::METER;
     let meter = panel_for(d, &[0.0, 1.0]);
     assert_eq!((meter.width, meter.height), (3, 6));
     assert!(!meter.widgets[0].hidden);
@@ -155,8 +153,8 @@ fn the_level_meter_closes_up_its_history() {
 /// A new meter gets the size of its default view, not of the whole panel.
 #[test]
 fn a_new_tile_uses_the_default_panel() {
-    assert_eq!(default_panel_size(&loom_modules::display::METER), (3, 6));
-    assert_eq!(default_panel_size(&loom_modules::display::SCOPE), (9, 8));
+    assert_eq!(default_panel_size(&display::METER), (3, 6));
+    assert_eq!(default_panel_size(&display::SCOPE), (9, 8));
 }
 
 /// Changing `view` changes the scene's layout key, and the tile's width and
@@ -165,13 +163,13 @@ fn a_new_tile_uses_the_default_panel() {
 fn changing_the_view_widens_the_tile_and_moves_its_output() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let meter = c.add_module("loom.display.meter").unwrap();
+    let meter = c.add_module(&display::METER).unwrap();
     c.commit().unwrap();
     let plain = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
     let key = mode_key(c);
     let narrow = plain.module(meter.0).unwrap().width();
     let port = plain.module(meter.0).unwrap().output_position(0);
-    let view = c.graph().node(meter).unwrap().descriptor.param_index("view").unwrap();
+    let view = param!(display::METER, "view").index();
     c.set_param(meter, view, 1.0).unwrap();
     assert_ne!(mode_key(c), key, "the scene must be rebuilt");
     let wide = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
@@ -188,7 +186,7 @@ fn changing_the_view_widens_the_tile_and_moves_its_output() {
 fn a_plain_meter_still_grows_wider() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let meter = c.add_module("loom.display.meter").unwrap();
+    let meter = c.add_module(&display::METER).unwrap();
     c.commit().unwrap();
     let sizes = BTreeMap::from([(meter.0, (30, 20))]);
     let scene = build_flat(c, &BTreeMap::new(), &sizes);
@@ -204,8 +202,8 @@ fn a_plain_meter_still_grows_wider() {
 fn a_resized_history_takes_the_room() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let meter = c.add_module("loom.display.meter").unwrap();
-    let view = c.graph().node(meter).unwrap().descriptor.param_index("view").unwrap();
+    let meter = c.add_module(&display::METER).unwrap();
+    let view = param!(display::METER, "view").index();
     c.set_param(meter, view, 1.0).unwrap();
     c.commit().unwrap();
     let sizes = BTreeMap::from([(meter.0, (40, 20))]);
@@ -222,11 +220,13 @@ fn a_resized_history_takes_the_room() {
 fn a_hidden_history_wants_no_probe() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let meter = c.add_module("loom.display.meter").unwrap();
+    let meter = c.add_module(&display::METER).unwrap();
     c.commit().unwrap();
     assert!(history_outputs(c, &[meter.0]).is_empty());
-    let d = c.graph().node(meter).unwrap().descriptor;
-    let (view, window) = (d.param_index("view").unwrap(), d.param_index("window").unwrap());
+    let (view, window) = (
+        c.param(meter, param!(display::METER, "view")).unwrap(),
+        c.param(meter, param!(display::METER, "window")).unwrap(),
+    );
     c.set_param(meter, view, 1.0).unwrap();
     let shown = history_outputs(c, &[meter.0]);
     assert_eq!(shown.len(), 1);
@@ -241,15 +241,15 @@ fn a_hidden_history_wants_no_probe() {
 fn an_xy_scope_reads_its_parameters_and_says_its_inputs() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let xy = c.add_module("loom.display.xy").unwrap();
+    let xy = c.add_module(&display::XY).unwrap();
     c.commit().unwrap();
     let shown = xy_outputs(c, &[xy.0]);
     assert_eq!(shown.len(), 1);
     assert_eq!((shown[0].range, shown[0].rotate), (1.0, false));
     assert!((shown[0].time - 0.02).abs() < 1e-6);
-    assert_eq!(shown[0].y_input, Some(c.input_ref(xy, "y").unwrap()));
-    c.set_param_named(xy, "range", 2.0).unwrap();
-    c.set_param_named(xy, "rotate", 1.0).unwrap();
+    assert_eq!(shown[0].y_input, Some(c.input(xy, input!(display::XY, "y")).unwrap()));
+    c.set(xy, param!(display::XY, "range"), 2.0).unwrap();
+    c.set(xy, param!(display::XY, "rotate"), 1.0).unwrap();
     let shown = xy_outputs(c, &[xy.0]);
     assert_eq!((shown[0].range, shown[0].rotate), (10.0, true));
     let mut values = PanelValues::new();
@@ -262,7 +262,7 @@ fn an_xy_scope_reads_its_parameters_and_says_its_inputs() {
 /// two, and a level under the floor is words (ui-layer.md, section 7).
 #[test]
 fn a_meters_number_is_the_one_its_text_says() {
-    let meter = &loom_modules::display::METER;
+    let meter = &display::METER;
     let out = &meter.panel.widgets[0];
     let reading = meter_reading(meter, out, 0.8, None).expect("one level is one number");
     assert!((reading.value - -12.0).abs() < 1e-4);
@@ -273,7 +273,7 @@ fn a_meters_number_is_the_one_its_text_says() {
 
     // A meter on a display value: the value as stored, in the range the
     // display declares, even past its end.
-    let dynamics = &loom_modules::dynamics::DYNAMICS;
+    let dynamics = &dynamics::DYNAMICS;
     let reduction = dynamics
         .panel
         .widgets
@@ -300,7 +300,7 @@ fn a_meters_number_is_the_one_its_text_says() {
     assert_eq!(display_text(dynamics, reduction, -40.0, None), "Reduction: -40.0 dB");
 
     // Nothing else has one.
-    let divide = &loom_modules::logic::DIVIDE;
+    let divide = &logic::DIVIDE;
     assert_eq!(meter_reading(divide, &divide.panel.widgets[2], 0.4, None), None);
 }
 
@@ -333,7 +333,7 @@ fn every_display_has_a_first_line_of_hover_text() {
 /// lane has its lane's name as its caption (panel-widgets.md, Step grid).
 #[test]
 fn a_step_grid_is_drawn_with_its_slots_hover_text() {
-    let d = &loom_modules::test_modules::SEQUENCE;
+    let d = &test_modules::SEQUENCE;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let tile = tile_of(d, &values);
     let grid = &tile.panel.widgets[1];
@@ -357,11 +357,11 @@ fn a_step_grid_is_drawn_with_its_slots_hover_text() {
 fn a_step_grid_has_no_panel_value() {
     let parts = loom_core::create_engine(crate::registry(true), loom_core::EngineConfig::default());
     let mut controller = parts.controller;
-    let module = controller.add_module("test.sequence").unwrap();
+    let module = controller.add_module(&test_modules::SEQUENCE).unwrap();
     controller.commit().unwrap();
     let mut values = PanelValues::new();
     update_panel_values(&mut values, &controller, &Hierarchy::flat(), &BTreeMap::new());
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let knob = widgets.iter().position(|w| w.binds("length")).unwrap();
     assert!(values.get(module.0, knob).is_some(), "the knob");
     for (index, widget) in widgets.iter().enumerate() {

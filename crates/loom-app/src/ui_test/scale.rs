@@ -10,7 +10,8 @@ use super::Ui;
 use crate::Message;
 use crate::browser::{self, LibraryItem};
 use crate::matrix::{self, Event as MatrixEvent, Tab};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, param};
+use loom_modules::filter;
 use std::path::PathBuf;
 
 /// The search text every generated library entry matches and no module,
@@ -112,9 +113,8 @@ impl Ui {
     pub fn first_cutoff(&self) -> Option<(u32, usize)> {
         let graph = self.app().session.controller.graph();
         graph.nodes().find_map(|(id, node)| {
-            (node.descriptor.id == "loom.filter.multimode")
-                .then(|| node.descriptor.param_index("cutoff").map(|index| (id.0, index)))
-                .flatten()
+            let cutoff = param!(filter::SVF, "cutoff");
+            cutoff.is_of(node.descriptor).then(|| (id.0, cutoff.index()))
         })
     }
 

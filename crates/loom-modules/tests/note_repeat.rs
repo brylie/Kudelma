@@ -1,11 +1,14 @@
 //! Note repeat acceptance checks (#997). Spec: `docs/design/note-effects.md`,
 //! Note repeat. Every harness test runs at block sizes 1, 77, and 512.
 
-use crate::common::played;
+use crate::common::{NoteOutputs, note_outputs, played};
 use loom_core::scale::{Scale, ScaleSet, Tuning};
-use loom_core::{ScaleTables, TransportSettings};
+use loom_core::{ScaleTables, TransportSettings, input, output, param};
 use loom_modules::note::REPEAT;
 use loom_test::{Harness, Render, Signal};
+
+/// The note outputs of the module under test.
+const NOTES: NoteOutputs = note_outputs!(REPEAT);
 
 /// A gate high from `on` up to, not including, `off`.
 fn gate(on: usize, off: usize) -> Signal {
@@ -17,16 +20,16 @@ fn gate(on: usize, off: usize) -> Signal {
 fn one_key(pattern: f32, off: usize) -> Harness {
     Harness::new(&REPEAT)
         .frames(6_000)
-        .param("pattern", pattern)
-        .param("time", 0.01)
-        .input("pitch", Signal::constant(4.0 / 120.0))
-        .input("velocity", Signal::constant(0.8))
-        .input("gate", gate(100, off))
+        .param(param!(REPEAT, "pattern"), pattern)
+        .param(param!(REPEAT, "time"), 0.01)
+        .input(input!(REPEAT, "pitch"), Signal::constant(4.0 / 120.0))
+        .input(input!(REPEAT, "velocity"), Signal::constant(0.8))
+        .input(input!(REPEAT, "gate"), gate(100, off))
 }
 
 /// The notes played, as (start, end, semitones, velocity).
 fn notes(render: &Render) -> Vec<(usize, usize, i32, f32)> {
-    played(render, 8)
+    played(render, 8, NOTES)
         .iter()
         .map(|n| (n.start, n.end, (n.pitch * 120.0).round() as i32, n.velocity))
         .collect()
@@ -36,7 +39,9 @@ fn notes(render: &Render) -> Vec<(usize, usize, i32, f32)> {
 /// length of a gap, each softer by Velocity.
 #[test]
 fn echo_repeats_a_note_with_fading_copies() {
-    let render = one_key(0.0, 300).param("repeats", 3.0).check_block_sizes();
+    let render = one_key(0.0, 300)
+        .param(param!(REPEAT, "repeats"), 3.0)
+        .check_block_sizes();
     let played = notes(&render);
     assert_eq!(played.len(), 4, "{played:?}");
     assert_eq!(played[0], (100, 300, 4, 0.8));
@@ -50,9 +55,9 @@ fn echo_repeats_a_note_with_fading_copies() {
 #[test]
 fn bounce_shrinks_each_gap_by_the_ratio() {
     let render = one_key(2.0, 150)
-        .param("repeats", 3.0)
-        .param("ratio", 0.5)
-        .param("gate_length", 0.05)
+        .param(param!(REPEAT, "repeats"), 3.0)
+        .param(param!(REPEAT, "ratio"), 0.5)
+        .param(param!(REPEAT, "gate_length"), 0.05)
         .check_block_sizes();
     let starts: Vec<usize> = notes(&render).iter().map(|n| n.0).collect();
     assert_eq!(starts, vec![100, 580, 820, 940]);
@@ -89,13 +94,16 @@ fn a_released_roll_note_frees_its_place_in_the_list() {
     let seconds = |frame: f64| frame / f64::from(loom_test::DEFAULT_SAMPLE_RATE);
     let render = Harness::new(&REPEAT)
         .frames(1_200)
-        .param("pattern", 1.0)
-        .param("time", 2.0)
-        .param("gate_length", 1.0)
-        .param_at(seconds(300.0), "pattern", 0.0)
-        .param_at(seconds(300.0), "time", 0.01)
-        .bundle_input("pitch", (0..16).map(|v| Signal::constant(v as f32 / 120.0)).collect())
-        .bundle_input("gate", (0..16).map(strikes).collect())
+        .param(param!(REPEAT, "pattern"), 1.0)
+        .param(param!(REPEAT, "time"), 2.0)
+        .param(param!(REPEAT, "gate_length"), 1.0)
+        .param_at(seconds(300.0), param!(REPEAT, "pattern"), 0.0)
+        .param_at(seconds(300.0), param!(REPEAT, "time"), 0.01)
+        .bundle_input(
+            input!(REPEAT, "pitch"),
+            (0..16).map(|v| Signal::constant(v as f32 / 120.0)).collect(),
+        )
+        .bundle_input(input!(REPEAT, "gate"), (0..16).map(strikes).collect())
         .check_block_sizes();
     let starts: Vec<usize> = notes(&render).iter().map(|n| n.0).collect();
     assert!(starts.contains(&880), "the first Echo copy plays: {starts:?}");
@@ -110,8 +118,8 @@ fn scale_steps_climb_the_scale_copy_by_copy() {
         scales: ScaleSet::new(&[Scale::from_classes(0, &[0, 2, 4, 5, 7, 9, 11])]).unwrap(),
     };
     let render = one_key(0.0, 300)
-        .param("repeats", 3.0)
-        .param("scale_steps", 1.0)
+        .param(param!(REPEAT, "repeats"), 3.0)
+        .param(param!(REPEAT, "scale_steps"), 1.0)
         .scale_tables(tables)
         .check_block_sizes();
     let pitches: Vec<i32> = notes(&render).iter().map(|n| n.2).collect();
@@ -125,9 +133,9 @@ fn notes_sets_the_gap_at_the_tempo() {
     let render = one_key(0.0, 300)
         .frames(8_000)
         .transport(TransportSettings::default())
-        .param("time_mode", 1.0)
-        .param("note", 21.0)
-        .param("repeats", 2.0)
+        .param(param!(REPEAT, "time_mode"), 1.0)
+        .param(param!(REPEAT, "note"), 21.0)
+        .param(param!(REPEAT, "repeats"), 2.0)
         .check_block_sizes();
     let starts: Vec<usize> = notes(&render).iter().map(|n| n.0).collect();
     assert_eq!(starts, vec![100, 3_100, 6_100]);
@@ -139,11 +147,11 @@ fn notes_sets_the_gap_at_the_tempo() {
 fn a_note_keeps_its_settings() {
     let render = Harness::new(&REPEAT)
         .frames(6_000)
-        .param("time", 0.01)
-        .param("repeats", 2.0)
-        .param_at(0.01, "repeats", 1.0)
+        .param(param!(REPEAT, "time"), 0.01)
+        .param(param!(REPEAT, "repeats"), 2.0)
+        .param_at(0.01, param!(REPEAT, "repeats"), 1.0)
         .input(
-            "gate",
+            input!(REPEAT, "gate"),
             Signal::from_fn(|f| {
                 if (100..200).contains(&f) || (3_000..3_100).contains(&f) {
                     1.0
@@ -161,8 +169,8 @@ fn a_note_keeps_its_settings() {
 #[test]
 fn bounce_copies_last_gate_length_of_the_first_gap() {
     let render = one_key(2.0, 150)
-        .param("repeats", 3.0)
-        .param("ratio", 0.5)
+        .param(param!(REPEAT, "repeats"), 3.0)
+        .param(param!(REPEAT, "ratio"), 0.5)
         .check_block_sizes();
     let lengths: Vec<usize> = notes(&render).iter().skip(1).map(|n| n.1 - n.0).collect();
     // Gate length 0.5 of 480 frames; the third copy's own gap is 120.
@@ -175,12 +183,12 @@ fn bounce_copies_last_gate_length_of_the_first_gap() {
 fn a_copy_keeps_the_pressure_and_timbre_of_the_rise() {
     let ramp = || Signal::from_fn(|f| f as f32 / 6_000.0);
     let render = one_key(0.0, 300)
-        .param("repeats", 1.0)
-        .input("pressure", ramp())
-        .input("timbre", ramp())
+        .param(param!(REPEAT, "repeats"), 1.0)
+        .input(input!(REPEAT, "pressure"), ramp())
+        .input(input!(REPEAT, "timbre"), ramp())
         .check_block_sizes();
-    let copy = played(&render, 8)[1];
-    for output in ["pressure", "timbre"] {
+    let copy = played(&render, 8, NOTES)[1];
+    for output in [output!(REPEAT, "pressure"), output!(REPEAT, "timbre")] {
         let values = render.voice_output(output, copy.voice, 0);
         assert!(
             values[copy.start..copy.end].iter().all(|&v| v == 100.0 / 6_000.0),
@@ -203,13 +211,13 @@ fn module_reset_returns_to_the_start() {
 #[test]
 fn a_copy_steals_with_a_one_sample_low() {
     let render = one_key(0.0, 2_000)
-        .param("voices", 1.0)
-        .param("mode", 3.0)
-        .param("repeats", 1.0)
+        .param(param!(REPEAT, "voices"), 1.0)
+        .param(param!(REPEAT, "mode"), 3.0)
+        .param(param!(REPEAT, "repeats"), 1.0)
         .check_block_sizes();
-    let played = played(&render, 1);
+    let played = played(&render, 1, NOTES);
     let spans: Vec<(usize, usize)> = played.iter().map(|n| (n.start, n.end)).collect();
     assert_eq!(spans, vec![(100, 580), (581, 2_000)], "{played:?}");
-    let velocity = render.voice_output("velocity", 0, 0);
+    let velocity = render.voice_output(output!(REPEAT, "velocity"), 0, 0);
     assert_eq!((velocity[600], velocity[900]), (0.56, 0.8));
 }

@@ -1,6 +1,8 @@
 //! Headers, icons, labels, signal types, drops, and empty slots.
 
 use super::*;
+use loom_core::{param, param_index};
+use loom_modules::{distort, dynamics, env, eq, io, lfo, logic, osc, structure, test_modules, time};
 
 /// A tile's header names its family's icon, not a colour, and its hover
 /// text names the family first and the type ID as the name (ADR-0029,
@@ -10,10 +12,10 @@ use super::*;
 fn headers_show_their_family() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let cases = [
-        ("loom.osc.sine", loom_core::Family::Sources),
-        ("loom.mod.lfo", loom_core::Family::Modulation),
-        ("loom.clock.divide", loom_core::Family::TimeAndRhythm),
-        ("loom.route.one-sample-delay", loom_core::Family::LevelAndRouting),
+        (&osc::SINE, loom_core::Family::Sources),
+        (&lfo::LFO, loom_core::Family::Modulation),
+        (&logic::DIVIDE, loom_core::Family::TimeAndRhythm),
+        (&io::UNIT_DELAY, loom_core::Family::LevelAndRouting),
     ];
     for (kind, _) in cases {
         parts.controller.add_module(kind).unwrap();
@@ -25,7 +27,7 @@ fn headers_show_their_family() {
             tile.hover.description.starts_with(&format!("{}. ", family.label())),
             "{kind}"
         );
-        assert_eq!(tile.hover.name.as_deref(), Some(kind));
+        assert_eq!(tile.hover.name.as_deref(), Some(kind.id));
     }
 }
 
@@ -96,10 +98,10 @@ fn patch_in_and_out_show_the_plug() {
     let mut seen = (0, 0, 0);
     for tile in scene.modules() {
         let kind = tile.hover.name.as_deref().unwrap_or_default();
-        if kind.starts_with("loom.struct.input") {
+        if kind.starts_with(structure::INPUT.id) {
             assert_eq!(tile.icon, plug, "{}", tile.title);
             seen.0 += 1;
-        } else if kind.starts_with("loom.struct.output") {
+        } else if kind.starts_with(structure::OUTPUT.id) {
             assert_eq!(tile.icon, plug, "{}", tile.title);
             seen.1 += 1;
         } else if kind == loom_patch::SUBPATCH_KIND {
@@ -124,9 +126,9 @@ fn a_filled_slot_shows_its_parts_icon() {
     let registry = app.session.controller.registry();
     let mut seen = 0;
     for (title, part) in [
-        ("Effect 1", "loom.filter.eq"),
-        ("Effect 2", "loom.fx.dynamics"),
-        ("Effect 3", "loom.fx.delay-line"),
+        ("Effect 1", eq::EQ.id),
+        ("Effect 2", dynamics::DYNAMICS.id),
+        ("Effect 3", time::DELAY.id),
     ] {
         let tile = app
             .session
@@ -147,7 +149,7 @@ fn tiles_show_labels_not_names() {
     // panels.md, Labels and hover text: Clock Divide's `division` knob
     // says "Division", and its hover text gives no name, which reads the
     // same (ADR-0076: a key comes from its label).
-    let divide = &loom_modules::logic::DIVIDE;
+    let divide = &logic::DIVIDE;
     let knob = &panel_view(divide).widgets[0];
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "How many clocks make one firing.");
@@ -162,12 +164,12 @@ fn tiles_show_labels_not_names() {
 /// Choice names), so it shows the same words as the inspector.
 #[test]
 fn choice_widgets_show_the_parameter_choice_names() {
-    let lfo = &loom_modules::lfo::LFO;
+    let lfo = &lfo::LFO;
     let view = panel_view(lfo);
     let WidgetViewKind::Select { options, .. } = &view.widgets[1].kind else {
         panic!("the sync mode is a select list");
     };
-    let shape = &lfo.params[lfo.param_index("sync").unwrap()];
+    let shape = &lfo.params[param_index!(lfo::LFO, "sync")];
     assert_eq!(
         options,
         &shape.options.choices.iter().map(|o| o.to_string()).collect::<Vec<_>>()
@@ -179,8 +181,11 @@ fn choice_widgets_show_the_parameter_choice_names() {
 #[test]
 fn the_inspector_marks_a_hidden_parameter() {
     let mut app = crate::tests::app();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    app.session.controller.set_param_named(env, "mode", 1.0).unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    app.session
+        .controller
+        .set(env, param!(env::ENVELOPE, "mode"), 1.0)
+        .unwrap();
     let _ = app.send(crate::Message::Inspector(crate::inspector::Message::SelectModule(
         env.0,
     )));
@@ -198,8 +203,11 @@ fn the_inspector_marks_a_hidden_parameter() {
 #[test]
 fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
     let mut app = crate::tests::app();
-    let shaper = app.session.controller.add_module("loom.distort.shaper").unwrap();
-    app.session.controller.set_param_named(shaper, "curve", 3.0).unwrap();
+    let shaper = app.session.controller.add_module(&distort::shaper::SHAPER).unwrap();
+    app.session
+        .controller
+        .set(shaper, param!(distort::shaper::SHAPER, "curve"), 3.0)
+        .unwrap();
     let _ = app.send(crate::Message::Inspector(crate::inspector::Message::SelectModule(
         shaper.0,
     )));
@@ -421,7 +429,7 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
     let registry = loom_modules::registry();
     let mut checked = 0;
     let mut seen = 0;
-    for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
+    for d in registry.iter().chain(test_modules::ALL.iter().copied()) {
         let before = app.session.selection.clone();
         app.add_module(d, Point::new(0.0, 0.0));
         if app.session.selection == before {
@@ -463,7 +471,7 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
             checked += 1;
         }
     }
-    let modules = registry.iter().count() + loom_modules::test_modules::ALL.len();
+    let modules = registry.iter().count() + test_modules::ALL.len();
     assert!(
         seen == modules && checked > 150,
         "every module's rows were checked: {checked} rows, {seen} of {modules} modules"

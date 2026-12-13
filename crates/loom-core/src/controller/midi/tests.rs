@@ -167,7 +167,7 @@ fn a_swap_does_not_take_a_relative_step_twice() {
     let mut registry = crate::Registry::new();
     registry.register(&GAUGE).unwrap();
     let mut parts = crate::create_engine(Arc::new(registry), crate::EngineConfig::with_sample_rate(48_000.0));
-    let id = parts.controller.add_module("test.gauge").unwrap();
+    let id = parts.controller.add_module(&GAUGE).unwrap();
     let options = MidiMappingOptions {
         mode: crate::MidiMode::Relative(crate::MidiEncoding::Offset64),
         ..MidiMappingOptions::DEFAULT

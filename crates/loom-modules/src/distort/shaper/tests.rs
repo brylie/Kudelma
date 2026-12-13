@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use core::f64::consts::TAU;
 use loom_core::testing::run;
 use loom_dsp::shaper::Order;
@@ -276,7 +277,7 @@ fn match_keeps_a_minus_6_db_sine_at_its_level() {
 /// curve: `|wet| ≤ 160`, so `|out| ≤ 160` times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
-    let gain = crate::fx::OUTPUT_TOP;
+    let gain = fx::OUTPUT_TOP;
     let mut rng = loom_dsp::random::Rng::new(5);
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 4_800];
@@ -285,7 +286,7 @@ fn huge_inputs_stay_bounded() {
             (Shaper::CURVE, curve),
             (Shaper::HARMONIC, harmonic),
             (Shaper::DRIVE, 1.0),
-            (Shaper::OUTPUT, crate::fx::OUTPUT_TOP),
+            (Shaper::OUTPUT, fx::OUTPUT_TOP),
         ]);
         let out = process(&mut module, &noise, 512);
         assert!(

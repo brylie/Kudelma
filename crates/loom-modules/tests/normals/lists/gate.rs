@@ -1,15 +1,15 @@
 //! The gate set's entries in the lists of `normals.rs`.
 
+use loom_core::{InputKey, input};
+use loom_modules::gate;
 /// The gate set's part of [`super::SWITCHED`].
-pub(super) const SWITCHED: &[(&str, &str, &str)] = &[
+pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (
-        "loom.gate.euclidean",
-        "phase",
+        input!(gate::EUCLID, "phase"),
         "Clock mode steps on each clock while unplugged",
     ),
     (
-        "loom.seq.automaton",
-        "phase",
+        input!(gate::AUTOMATON, "phase"),
         "Clock mode steps on each clock while unplugged",
     ),
 ];

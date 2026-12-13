@@ -24,6 +24,8 @@ fn text_from_the_owner_is_text() {
     drop(writer);
     assert_eq!(
         answer(offered(reader), LIMIT),
+        // Kept as text (ADR-0080): plain clipboard text; loom-ui knows no modules.
+        // ast-grep-ignore: module-id-literal
         ClipboardText::Text("loom.osc.sine".to_owned())
     );
 }

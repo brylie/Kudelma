@@ -1,6 +1,8 @@
 //! The front panel: what the top level exposes (ADR-0058).
 
 use super::*;
+use loom_core::param;
+use loom_modules::filter;
 
 /// A patch with one filter, SVF, at the top, and `extra` fields.
 fn flat(params: &str, extra: &str) -> Patch {
@@ -144,7 +146,7 @@ fn a_front_panel_range_steers_midi_and_moves_no_value() {
     );
     let (controller, hierarchy) = load(&file);
     let node = controller.graph().node(ModuleId(1)).unwrap();
-    let index = node.parameter_index("cutoff").unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     assert_eq!(node.params[index], 8000.0);
     let saved = written(&hierarchy, &controller, &file.metadata);
     assert_eq!(saved.modules[0].params.get("cutoff"), Some(&8000.0));
@@ -164,7 +166,7 @@ fn a_value_outside_its_parameter_is_moved_and_said() {
         let notes = file.load_into(&mut controller).unwrap();
         let notes: Vec<_> = notes.into_iter().filter(LoadWarning::is_repair).collect();
         let node = controller.graph().node(ModuleId(1)).unwrap();
-        (notes, node.params[node.parameter_index("cutoff").unwrap()])
+        (notes, node.params[param!(filter::SVF, "cutoff").index()])
     };
     let (said, value) = notes(&flat(r#""cutoff": 90000.0"#, exposed));
     assert_eq!(value, 20000.0);

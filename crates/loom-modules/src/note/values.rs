@@ -5,7 +5,7 @@
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
 };
 use loom_dsp::voice::MAX_VOICES;
 
@@ -186,12 +186,12 @@ struct NoteValues {
 }
 
 impl NoteValues {
-    const PITCH: usize = NOTE_VALUES.input_index("pitch").unwrap();
-    const GATE: usize = NOTE_VALUES.input_index("gate").unwrap();
-    const COUNT: usize = NOTE_VALUES.output_index("count").unwrap();
+    const PITCH: usize = input_index!(NOTE_VALUES, "pitch");
+    const GATE: usize = input_index!(NOTE_VALUES, "gate");
+    const COUNT: usize = output_index!(NOTE_VALUES, "count");
     /// The first note name's output; the other eleven follow it in class
     /// order.
-    const FIRST_NAME: usize = NOTE_VALUES.output_index("c").unwrap();
+    const FIRST_NAME: usize = output_index!(NOTE_VALUES, "c");
     const NAMES_DISPLAY: usize = 0;
     const COUNT_DISPLAY: usize = 1;
 

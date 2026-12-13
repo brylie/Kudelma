@@ -15,7 +15,8 @@
 use crate::common;
 
 use common::{Note, SAMPLE_RATE, patch_path, render};
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, OutputSafety, create_engine, param_index};
+use loom_modules::{display, level};
 use loom_test::check_channels;
 use std::path::{Path, PathBuf};
 
@@ -130,6 +131,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // the key change, in bar 2, is checked by the engine tests in
         // `tests/quantise.rs`, not by this render.
         Some("wandering-in-key") => (38_400, &[]),
+        // 2 s holds the drone and the start of the pad's 4 s swell. The
+        // hour-long run of this patch was checked once by hand, in the
+        // practitioner review of 2026-12-12, not by this render.
+        Some("drifting-bed") => (96_000, &[]),
         // 0.8 s holds the first chord as its envelopes rise. The chord
         // changes, one a bar, are checked by the library item's test in
         // `tests/chord.rs`, not by this render.
@@ -344,8 +349,8 @@ fn every_example_scale_loads_on_its_intended_range() {
     let library = root.join("crates/loom-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();
-    let factor = loom_modules::level::SCALE.param_index("factor").unwrap();
-    let offset = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let factor = param_index!(level::SCALE, "factor");
+    let offset = param_index!(level::SCALE, "offset");
     let mut found = Vec::new();
     for path in files {
         let patch = common::load_patch(&path);
@@ -366,7 +371,7 @@ fn every_example_scale_loads_on_its_intended_range() {
             .to_string_lossy()
             .replace('\\', "/");
         for (id, node) in parts.controller.graph().nodes() {
-            if node.descriptor.id != loom_modules::level::SCALE.id {
+            if node.descriptor.id != level::SCALE.id {
                 continue;
             }
             let module_path = ids.path_of(id).expect("every module has a path");
@@ -413,9 +418,7 @@ fn the_note_readout_example_names_the_played_note() {
         off: 9_600,
     };
     render(&mut parts, 4_800, 256, &[note]);
-    let text = loom_modules::display::NUMBER.displays[0]
-        .text
-        .expect("Number forms its own text");
+    let text = display::NUMBER.displays[0].text.expect("Number forms its own text");
     // The text as the app forms it: from the display table alone, with the
     // choice the module played, `shown_as`, as its third value. The knob's
     // choice is 0 (Value) here, so a Number that read it would write a

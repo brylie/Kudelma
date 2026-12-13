@@ -126,6 +126,17 @@ pass_filenames = false
 require_serial = true
 
 [[repos.hooks]]
+id = "names"
+name = "Names through descriptors"
+# No module ID string outside the edges, and no string literal passed to a
+# name lookup outside tests (ADR-0080, .config/ast-grep/rules).
+entry = "sh scripts/devtel/run.sh names mise run --quiet names"
+language = "system"
+verbose = true
+files = "(\\.rs|sgconfig\\.yml|\\.config/ast-grep/.*)$"
+pass_filenames = false
+
+[[repos.hooks]]
 id = "typos"
 name = "typos (spelling)"
 # --force-exclude applies _typos.toml excludes to the files prek passes in.

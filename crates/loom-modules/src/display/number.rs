@@ -5,7 +5,8 @@
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    param_index,
 };
 
 /// The choices of "Show as", in their order on the select list. Value is
@@ -208,9 +209,9 @@ struct Number {
 
 impl Number {
     /// Index of `in`.
-    const IN: usize = NUMBER.input_index("in").unwrap();
+    const IN: usize = input_index!(NUMBER, "in");
     /// Index of `show`.
-    const SHOW: usize = NUMBER.param_index("show").unwrap();
+    const SHOW: usize = param_index!(NUMBER, "show");
 
     /// A Number at `sample_rate`, reading silence.
     fn new(sample_rate: f32) -> Self {

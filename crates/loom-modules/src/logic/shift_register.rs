@@ -6,7 +6,7 @@ use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
 };
 use loom_dsp::random::Rng;
 
@@ -198,12 +198,12 @@ struct ShiftRegister {
 }
 
 impl ShiftRegister {
-    const MODE: usize = SHIFT_REGISTER.param_index("mode").unwrap();
-    const SOURCE: usize = SHIFT_REGISTER.param_index("source").unwrap();
-    const LENGTH: usize = SHIFT_REGISTER.param_index("length").unwrap();
-    const CHANGE: usize = SHIFT_REGISTER.param_index("change").unwrap();
-    const SEED: usize = SHIFT_REGISTER.param_index("seed").unwrap();
-    const STEPPED: usize = SHIFT_REGISTER.output_index("stepped").unwrap();
+    const MODE: usize = param_index!(SHIFT_REGISTER, "mode");
+    const SOURCE: usize = param_index!(SHIFT_REGISTER, "source");
+    const LENGTH: usize = param_index!(SHIFT_REGISTER, "length");
+    const CHANGE: usize = param_index!(SHIFT_REGISTER, "change");
+    const SEED: usize = param_index!(SHIFT_REGISTER, "seed");
+    const STEPPED: usize = output_index!(SHIFT_REGISTER, "stepped");
 
     /// At the default settings, with the stages filled from seed 1.
     fn new() -> Self {

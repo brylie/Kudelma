@@ -13,7 +13,7 @@ use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_para
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 use loom_dsp::random::Rng;
 use loom_dsp::voice::{MAX_VOICES, NoteId};
@@ -146,22 +146,22 @@ struct Strum {
 }
 
 impl Strum {
-    const PITCH_IN: usize = STRUM.input_index("pitch").unwrap();
-    const GATE_IN: usize = STRUM.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = STRUM.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = STRUM.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = STRUM.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = STRUM.input_index("level").unwrap();
-    const RESET_IN: usize = STRUM.input_index("reset").unwrap();
-    const PITCH_OUT: usize = STRUM.output_index("pitch").unwrap();
-    const GATE_OUT: usize = STRUM.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = STRUM.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = STRUM.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = STRUM.output_index("timbre").unwrap();
-    const TIME: usize = STRUM.param_index("time").unwrap();
-    const DIRECTION: usize = STRUM.param_index("direction").unwrap();
-    const SEED: usize = STRUM.param_index("seed").unwrap();
-    const MODE: usize = STRUM.param_index("mode").unwrap();
+    const PITCH_IN: usize = input_index!(STRUM, "pitch");
+    const GATE_IN: usize = input_index!(STRUM, "gate");
+    const VELOCITY_IN: usize = input_index!(STRUM, "velocity");
+    const PRESSURE_IN: usize = input_index!(STRUM, "pressure");
+    const TIMBRE_IN: usize = input_index!(STRUM, "timbre");
+    const LEVEL_IN: usize = input_index!(STRUM, "level");
+    const RESET_IN: usize = input_index!(STRUM, "reset");
+    const PITCH_OUT: usize = output_index!(STRUM, "pitch");
+    const GATE_OUT: usize = output_index!(STRUM, "gate");
+    const VELOCITY_OUT: usize = output_index!(STRUM, "velocity");
+    const PRESSURE_OUT: usize = output_index!(STRUM, "pressure");
+    const TIMBRE_OUT: usize = output_index!(STRUM, "timbre");
+    const TIME: usize = param_index!(STRUM, "time");
+    const DIRECTION: usize = param_index!(STRUM, "direction");
+    const SEED: usize = param_index!(STRUM, "seed");
+    const MODE: usize = param_index!(STRUM, "mode");
     /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,

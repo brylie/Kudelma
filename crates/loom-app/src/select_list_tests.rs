@@ -6,12 +6,14 @@ use crate::a11y::tree::{list_id, tile_id};
 use crate::ui_test::Ui;
 use crate::{Message, learn};
 use accesskit::{Action, Role};
-use loom_core::ModuleId;
+use loom_core::ParamKey;
+use loom_core::{ModuleId, param};
+use loom_modules::{clock, display, eq, filter, midi, osc, rand};
 use loom_patch::ModulePath;
 use loom_ui_core::{Key, Modifiers, UiId};
 
 /// A window on `sine.ron` with a new module of `kind`, selected.
-fn with_module(kind: &str) -> (Ui, u32) {
+fn with_module(kind: &'static loom_core::ModuleDescriptor) -> (Ui, u32) {
     let mut ui = Ui::open("sine.ron");
     let id = ui
         .app_mut()
@@ -32,9 +34,10 @@ fn control(module: u32, param: &str) -> UiId {
 }
 
 /// The stored value of `param`.
-fn value(ui: &Ui, module: u32, param: &str) -> f32 {
+fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
     let node = ui.app().session.controller.graph().node(ModuleId(module)).unwrap();
-    node.params[node.descriptor.param_index(param).unwrap()]
+    assert!(key.is_of(node.descriptor), "{key} is not on {}", node.descriptor.id);
+    node.params[key.index()]
 }
 
 /// True while the select `id` says its list is open.
@@ -53,7 +56,7 @@ fn focused(ui: &mut Ui) -> Option<UiId> {
 /// in one undo step, and the focus stays on the control throughout.
 #[test]
 fn a_tiles_list_opens_and_picks_for_a_screen_reader() {
-    let (mut ui, noise) = with_module("loom.osc.noise");
+    let (mut ui, noise) = with_module(&osc::NOISE);
     let id = control(noise, "colour");
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);
@@ -90,14 +93,14 @@ fn a_tiles_list_opens_and_picks_for_a_screen_reader() {
     }
 
     ui.a11y_action(&list_id(&id).with(2_u64), Action::Click);
-    assert_eq!(value(&ui, noise, "colour"), 2.0);
+    assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), 2.0);
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);
     assert_eq!((node.value(), node.expanded()), (Some("Brown"), Some(false)));
     assert!(node.is_focused(), "the control still has the focus");
     assert!(!tree.has_part_under(&list_id(&id)));
     ui.send(Message::Undo);
-    assert_eq!(value(&ui, noise, "colour"), 0.0, "one undo step");
+    assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), 0.0, "one undo step");
 }
 
 /// A patch whose Voice holds a Filter slot filled with a Ladder, which has
@@ -149,7 +152,7 @@ fn a_list_on_a_slots_tile_is_in_the_tile() {
         .expect("a UI ID")
         .clone();
     assert!(
-        id.to_string().contains("loom.filter.ladder"),
+        id.to_string().contains(filter::LADDER.id),
         "the control is the part's: {id}"
     );
 
@@ -170,7 +173,7 @@ fn a_list_on_a_slots_tile_is_in_the_tile() {
 /// reader hears follows the keys.
 #[test]
 fn collapse_closes_a_tiles_list_with_no_choice() {
-    let (mut ui, noise) = with_module("loom.osc.noise");
+    let (mut ui, noise) = with_module(&osc::NOISE);
     let id = control(noise, "colour");
     ui.a11y_action(&id, Action::Expand);
     ui.tap(Key::Down, Modifiers::NONE);
@@ -180,7 +183,7 @@ fn collapse_closes_a_tiles_list_with_no_choice() {
     );
     ui.a11y_action(&id, Action::Collapse);
     assert!(!is_open(&mut ui, &id));
-    assert_eq!(value(&ui, noise, "colour"), 0.0);
+    assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), 0.0);
     assert_eq!(focused(&mut ui), Some(id));
 }
 
@@ -188,7 +191,7 @@ fn collapse_closes_a_tiles_list_with_no_choice() {
 /// the list closed. Escape chooses nothing; the others choose the highlight.
 #[test]
 fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
-    let (mut ui, noise) = with_module("loom.osc.noise");
+    let (mut ui, noise) = with_module(&osc::NOISE);
     let id = control(noise, "colour");
     for (key, modifiers, chosen) in [
         (Key::Escape, Modifiers::NONE, 0.0),
@@ -201,7 +204,7 @@ fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
         ui.tap(Key::Down, Modifiers::NONE);
         ui.tap(key, modifiers);
         assert!(!is_open(&mut ui, &id), "{key:?}");
-        assert_eq!(value(&ui, noise, "colour"), chosen, "{key:?}");
+        assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), chosen, "{key:?}");
         assert_eq!(focused(&mut ui), Some(id.clone()), "{key:?}");
     }
 }
@@ -210,13 +213,13 @@ fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
 /// moves on to the tile's next control.
 #[test]
 fn tab_in_an_open_list_picks_and_moves_on() {
-    let (mut ui, random) = with_module("loom.mod.random");
+    let (mut ui, random) = with_module(&rand::RANDOM);
     let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
     ui.a11y_action(&mode, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::NONE);
-    assert_eq!(value(&ui, random, "mode"), 1.0, "Walk is picked");
+    assert_eq!(value(&ui, random, param!(rand::RANDOM, "mode")), 1.0, "Walk is picked");
     assert!(!is_open(&mut ui, &mode));
     assert_eq!(focused(&mut ui), Some(shape));
 }
@@ -224,13 +227,17 @@ fn tab_in_an_open_list_picks_and_moves_on() {
 /// Shift with Tab picks too, and moves back.
 #[test]
 fn shift_tab_in_an_open_list_picks_and_moves_back() {
-    let (mut ui, random) = with_module("loom.mod.random");
+    let (mut ui, random) = with_module(&rand::RANDOM);
     let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
     ui.a11y_action(&shape, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::SHIFT);
-    assert_eq!(value(&ui, random, "distribution"), 1.0, "Centred is picked");
+    assert_eq!(
+        value(&ui, random, param!(rand::RANDOM, "distribution")),
+        1.0,
+        "Centred is picked"
+    );
     assert!(!is_open(&mut ui, &shape));
     assert_eq!(focused(&mut ui), Some(mode));
 }
@@ -242,7 +249,7 @@ fn shift_tab_in_an_open_list_picks_and_moves_back() {
 /// knob keeps Up for more.
 #[test]
 fn a_closed_list_steps_in_the_order_the_open_list_shows() {
-    for (kind, param) in [("loom.osc.noise", "colour"), ("loom.filter.eq", "low_slope")] {
+    for (kind, param) in [(&osc::NOISE, "colour"), (&eq::EQ, "low_slope")] {
         let (mut ui, module) = with_module(kind);
         let id = control(module, param);
         ui.a11y_action(&id, Action::Expand);
@@ -275,11 +282,15 @@ fn a_closed_list_steps_in_the_order_the_open_list_shows() {
             says(&mut ui, at, &format!("{action:?}"));
         }
     }
-    let (mut ui, clock) = with_module("loom.clock.clock");
+    let (mut ui, clock) = with_module(&clock::CLOCK);
     ui.a11y_action(&control(clock, "note"), Action::Focus);
-    let before = value(&ui, clock, "note");
+    let before = value(&ui, clock, param!(clock::CLOCK, "note"));
     ui.tap(Key::Up, Modifiers::NONE);
-    assert_eq!(value(&ui, clock, "note"), before + 1.0, "a knob goes up with Up");
+    assert_eq!(
+        value(&ui, clock, param!(clock::CLOCK, "note")),
+        before + 1.0,
+        "a knob goes up with Up"
+    );
 }
 
 /// With no pointer, and no Home, End, or Page key (some keyboards have
@@ -287,7 +298,7 @@ fn a_closed_list_steps_in_the_order_the_open_list_shows() {
 /// Enter choose an option, and a closed list steps up and down.
 #[test]
 fn a_list_is_worked_by_plain_keys_alone() {
-    let (mut ui, noise) = with_module("loom.osc.noise");
+    let (mut ui, noise) = with_module(&osc::NOISE);
     let id = control(noise, "colour");
     let none = Modifiers::NONE;
     ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(Vec::new())));
@@ -307,11 +318,15 @@ fn a_list_is_worked_by_plain_keys_alone() {
         ui.tap(key, none);
     }
     ui.tap(Key::Enter, none);
-    assert_eq!(value(&ui, noise, "colour"), 1.0);
+    assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), 1.0);
     ui.tap(Key::Down, none);
-    assert_eq!(value(&ui, noise, "colour"), 2.0, "a closed list steps down");
+    assert_eq!(
+        value(&ui, noise, param!(osc::NOISE, "colour")),
+        2.0,
+        "a closed list steps down"
+    );
     ui.tap(Key::Up, none);
-    assert_eq!(value(&ui, noise, "colour"), 1.0, "and up");
+    assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), 1.0, "and up");
     assert!(!is_open(&mut ui, &id));
 }
 
@@ -320,7 +335,7 @@ fn a_list_is_worked_by_plain_keys_alone() {
 /// number, at one voice and at eight.
 #[test]
 fn a_list_with_choices_by_count_stores_the_choice_it_shows() {
-    let (mut ui, note) = with_module("loom.io.midi-note");
+    let (mut ui, note) = with_module(&midi::NOTE_IN);
     let id = control(note, "mode");
     for (voices, names, stored) in [
         (1.0, ["Legato", "Retrigger"], [2.0, 3.0]),
@@ -337,13 +352,25 @@ fn a_list_with_choices_by_count_stores_the_choice_it_shows() {
             .collect();
         assert_eq!(shown, names, "{voices} voices");
         ui.a11y_action(&list_id(&id).with(1_u64), Action::Click);
-        assert_eq!(value(&ui, note, "mode"), stored[1], "{voices} voices");
+        assert_eq!(
+            value(&ui, note, param!(midi::NOTE_IN, "mode")),
+            stored[1],
+            "{voices} voices"
+        );
         assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some(names[1]));
         ui.a11y_action(&id, Action::Focus);
         ui.tap(Key::Up, Modifiers::NONE);
-        assert_eq!(value(&ui, note, "mode"), stored[0], "{voices} voices");
+        assert_eq!(
+            value(&ui, note, param!(midi::NOTE_IN, "mode")),
+            stored[0],
+            "{voices} voices"
+        );
         ui.tap(Key::Down, Modifiers::NONE);
-        assert_eq!(value(&ui, note, "mode"), stored[1], "{voices} voices");
+        assert_eq!(
+            value(&ui, note, param!(midi::NOTE_IN, "mode")),
+            stored[1],
+            "{voices} voices"
+        );
     }
 }
 
@@ -351,7 +378,7 @@ fn a_list_with_choices_by_count_stores_the_choice_it_shows() {
 /// why. A request to open it anyway opens nothing.
 #[test]
 fn an_inert_list_does_not_open_and_says_why() {
-    let (mut ui, noise) = with_module("loom.osc.noise");
+    let (mut ui, noise) = with_module(&osc::NOISE);
     let id = control(noise, "colour");
     let mut scene = ui.app().session.scene.modules().to_vec();
     let tile = scene.iter_mut().find(|tile| tile.id == noise).unwrap();
@@ -373,7 +400,7 @@ fn an_inert_list_does_not_open_and_says_why() {
 /// same.
 #[test]
 fn midi_learn_by_keys_arms_a_list_and_does_not_open_it() {
-    let (mut ui, noise) = with_module("loom.osc.noise");
+    let (mut ui, noise) = with_module(&osc::NOISE);
     let id = control(noise, "colour");
     ui.a11y_action(&id, Action::Focus);
     ui.send(Message::Learn(learn::Message::Toggle));
@@ -388,21 +415,21 @@ fn midi_learn_by_keys_arms_a_list_and_does_not_open_it() {
     ui.a11y_action(&id, Action::Expand);
     assert!(!is_open(&mut ui, &id));
     assert_eq!(armed(&ui), by_space, "Expand arms it too");
-    assert_eq!(value(&ui, noise, "colour"), 0.0, "no value changes");
+    assert_eq!(value(&ui, noise, param!(osc::NOISE, "colour")), 0.0, "no value changes");
 }
 
 /// Alt with Down on a growable tile resizes the tile, as with no list
 /// focused, and opens no list (panel-widgets.md, Select list, Keyboard).
 #[test]
 fn alt_and_an_arrow_on_a_growable_tile_resize_it() {
-    let (mut ui, scope) = with_module("loom.display.xy");
+    let (mut ui, scope) = with_module(&display::XY);
     let id = control(scope, "range");
     ui.a11y_action(&id, Action::Focus);
     let height = |ui: &Ui| ui.app().session.scene.module(scope).unwrap().bounds().height;
-    let (before, chosen) = (height(&ui), value(&ui, scope, "range"));
+    let (before, chosen) = (height(&ui), value(&ui, scope, param!(display::XY, "range")));
     ui.tap(Key::Down, Modifiers::ALT);
     let _ = ui.redraw();
     assert!(height(&ui) > before, "the tile grew");
     assert!(!is_open(&mut ui, &id));
-    assert_eq!(value(&ui, scope, "range"), chosen);
+    assert_eq!(value(&ui, scope, param!(display::XY, "range")), chosen);
 }

@@ -8,6 +8,7 @@ use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Message, style};
 use accesskit::{Action, Role};
 use loom_core::{ModuleId, ModuleNames};
+use loom_modules::test_modules;
 use loom_patch::{FRONT_PANEL, ItemIndex, ModulePath};
 use loom_ui_core::{Key, Modifiers, Point};
 
@@ -119,6 +120,8 @@ pub(crate) fn focused(ui: &mut Ui) -> String {
 }
 
 /// The value of `param` of module `id`.
+// edge: reads a parameter by name on whichever module a test gives it (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 pub(crate) fn value(ui: &Ui, id: u32, param: &str) -> f32 {
     let node = ui
         .app()
@@ -1282,7 +1285,7 @@ fn the_pane_shares_a_grid_s_scroll() {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut app = crate::tests::app_with_text(text);
     app.pane_open = true;
-    let widget = loom_modules::test_modules::SEQUENCE
+    let widget = test_modules::SEQUENCE
         .panel
         .widgets
         .iter()

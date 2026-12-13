@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{EngineConfig, EngineParts, create_engine};
+use loom_core::{EngineConfig, EngineParts, create_engine, output, param};
+use loom_modules::{filter, io, midi, pitch, test_modules, transport};
 use loom_patch::Patch;
 
 /// The nested example loaded into a controller, with its hierarchy.
@@ -20,10 +21,7 @@ fn nested() -> (loom_core::Controller, Hierarchy) {
 fn a_module_control_resolves_to_its_own_parameter() {
     let (controller, hierarchy) = nested();
     let graph = controller.graph();
-    let (id, node) = graph
-        .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
-        .unwrap();
+    let (id, _) = graph.nodes().find(|(_, n)| n.descriptor.id == filter::SVF.id).unwrap();
     let widget = find_control(graph, &hierarchy, id.0, "cutoff").unwrap();
     let target = control_target(
         graph,
@@ -34,7 +32,7 @@ fn a_module_control_resolves_to_its_own_parameter() {
     )
     .unwrap();
     assert_eq!(target.module, id);
-    assert_eq!(target.index, node.parameter_index("cutoff").unwrap());
+    assert_eq!(target.index, param!(filter::SVF, "cutoff").index());
     assert_eq!(target.kind, WidgetKind::Knob);
     assert_eq!((target.spec.min, target.spec.max), (20.0, 20000.0));
     assert!(is_control(graph, &hierarchy, id.0, widget));
@@ -58,15 +56,12 @@ fn a_module_control_resolves_to_its_own_parameter() {
 fn a_surface_control_resolves_to_the_inner_parameter() {
     let (controller, hierarchy) = nested();
     let graph = controller.graph();
-    let (svf, node) = graph
-        .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
-        .unwrap();
+    let (svf, _) = graph.nodes().find(|(_, n)| n.descriptor.id == filter::SVF.id).unwrap();
     assert_eq!(find_control(graph, &hierarchy, 2, "cutoff"), Some(0));
     assert_eq!(find_control(graph, &hierarchy, 2, "resonance"), None);
     let target = control_target(graph, &hierarchy, 2, crate::surface::WidgetIndex(0), ControlPart::Main).unwrap();
     assert_eq!(target.module, svf);
-    assert_eq!(target.index, node.parameter_index("cutoff").unwrap());
+    assert_eq!(target.index, param!(filter::SVF, "cutoff").index());
     assert_eq!(target.kind, WidgetKind::Knob);
     assert_eq!((target.spec.min, target.spec.max), (20.0, 20000.0));
     assert!(control_target(graph, &hierarchy, 2, crate::surface::WidgetIndex(1), ControlPart::Main).is_none());
@@ -341,7 +336,7 @@ fn surface_values_follow_the_inner_parameter() {
     let (mut controller, hierarchy, _) = three();
     let inside = ModulePath::top(1);
     let svf = hierarchy.id_at(&inside, 2).unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let mut values = PanelValues::new();
     crate::scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
     let surface = values.get(1, 2).expect("the surface cutoff has a value");
@@ -452,7 +447,7 @@ fn a_surface_item_exposed_further_out_has_the_mark() {
 
 /// A structural voice count exposed on an otherwise ordinary sub-patch surface.
 fn voices_app() -> App {
-    voices_app_kind("test.voices")
+    voices_app_kind(test_modules::VOICES.id)
 }
 
 /// A structural count exposed from a selected source module kind.
@@ -463,7 +458,7 @@ fn voices_app_kind(kind: &str) -> App {
             modules: [(id: 1, kind: "test.voices@1")],
             exposed: [(name: "Voices", module: 1, param: "voices")])},
         modules: [(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"), position: Some((200.0, 0.0)))])"#
-            .replace("test.voices", kind),
+            .replace(test_modules::VOICES.id, kind),
     )
 }
 
@@ -504,7 +499,7 @@ fn an_exposed_voice_count_changes_the_inner_bundle_width() {
         }));
     });
     let c = &app.session.controller;
-    let out = c.output_ref(target.module, "out").unwrap();
+    let out = c.output(target.module, output!(test_modules::VOICES, "out")).unwrap();
     assert_eq!(c.last_report().width(out).voices, 8);
     let _ = app.send(crate::Message::Undo);
     assert_eq!(app.session.controller.last_report().width(out).voices, 1);
@@ -550,7 +545,11 @@ fn an_exposed_voice_count_cannot_take_modulation() {
     let target = app
         .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
         .unwrap();
-    let source = app.session.controller.output_ref(target.module, "out").unwrap();
+    let source = app
+        .session
+        .controller
+        .output(target.module, output!(test_modules::VOICES, "out"))
+        .unwrap();
     assert!(
         app.session
             .controller
@@ -574,11 +573,11 @@ fn an_exposed_voice_count_cannot_take_modulation() {
 /// parameter by the one rule, as the module's own tile does (#431).
 #[test]
 fn an_exposed_note_voice_count_takes_no_drop() {
-    let app = voices_app_kind("loom.io.midi-note");
+    let app = voices_app_kind(midi::NOTE_IN.id);
     let tile = app.session.scene.module(1).unwrap();
     let widget = &tile.panel.widgets[0];
     assert_eq!(widget.label, "Voices");
-    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
+    let note = &midi::NOTE_IN;
     let inside = note.panel.widgets.iter().find(|w| w.binds("voices")).unwrap();
     assert!(inside.kind.takes_modulation(), "the kind alone would take one");
     assert!(!widget.takes_modulation);
@@ -624,7 +623,7 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
 /// An exposed Note count applies the mode crossing as part of its single undo step.
 #[test]
 fn an_exposed_note_count_switches_mode_and_undo_together() {
-    let mut app = voices_app_kind("loom.io.midi-note");
+    let mut app = voices_app_kind(midi::NOTE_IN.id);
     let target = app
         .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
         .unwrap();
@@ -639,7 +638,7 @@ fn an_exposed_note_count_switches_mode_and_undo_together() {
         let node = app.session.controller.graph().node(target.module).unwrap();
         (
             node.params[target.index],
-            node.params[node.descriptor.param_index("mode").unwrap()],
+            node.params[param!(midi::NOTE_IN, "mode").index()],
         )
     };
     assert_eq!(values(&app), (8.0, 0.0));
@@ -1141,8 +1140,7 @@ fn a_written_out_panel_is_what_was_shown() {
     // The patch-wide modules and the structure's own modules cannot be
     // inside.
     let inside = |id: &str| {
-        !id.starts_with("loom.struct.")
-            && !matches!(id, "loom.clock.transport" | "loom.pitch.scale" | "loom.io.audio-out")
+        !id.starts_with("loom.struct.") && ![transport::TRANSPORT.id, pitch::SCALE.id, io::AUDIO_OUT.id].contains(&id)
     };
     for descriptor in registry.iter().filter(|d| inside(d.id)) {
         let member = u32::try_from(definition.modules.len()).unwrap() + 1;

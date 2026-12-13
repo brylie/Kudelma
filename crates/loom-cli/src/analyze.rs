@@ -31,6 +31,13 @@ pub struct Options {
     /// 1 s or less cannot be measured, and exits with status 2.
     #[arg(long, value_name = "X")]
     max_dc: Option<f64>,
+    /// Fail if the longest quiet stretch is longer than this: the longest
+    /// run in which no channel reaches the --silence-below level.
+    #[arg(long, value_name = "SECONDS")]
+    max_silence: Option<f64>,
+    /// The quiet level for the longest quiet stretch, in dBFS.
+    #[arg(long, value_name = "DBFS", default_value_t = analysis::QUIET_LEVEL_DBFS, allow_negative_numbers = true)]
+    silence_below: f64,
 }
 
 /// Exit status when the run could not measure: the file cannot be read, an
@@ -53,7 +60,7 @@ pub fn run(options: &Options) -> ExitCode {
             return ExitCode::from(UNREADABLE);
         }
     };
-    let result = analysis::analyze(&audio, options.from, options.to);
+    let result = analysis::analyze_with_quiet_level(&audio, options.from, options.to, options.silence_below);
     if options.json {
         match serde_json::to_string_pretty(&result) {
             Ok(text) => println!("{text}"),
@@ -90,6 +97,8 @@ fn validate(options: &Options) -> Result<(), String> {
         ("--max-peak", options.max_peak.map(f64::from)),
         ("--max-step", options.max_step.map(f64::from)),
         ("--max-dc", options.max_dc),
+        ("--max-silence", options.max_silence),
+        ("--silence-below", Some(options.silence_below)),
     ];
     for (flag, value) in finite {
         if let Some(value) = value
@@ -130,6 +139,7 @@ fn failures(result: &Analysis, options: &Options) -> Vec<String> {
         options.max_peak.map(|x| format!("--max-peak {x}")),
         options.max_step.map(|x| format!("--max-step {x}")),
         options.max_dc.map(|x| format!("--max-dc {x}")),
+        options.max_silence.map(|x| format!("--max-silence {x}")),
     ];
     for (i, c) in result.channels.iter().enumerate() {
         if c.non_finite > 0 {
@@ -168,6 +178,14 @@ fn failures(result: &Analysis, options: &Options) -> Vec<String> {
             out.push(format!("--max-dc {limit}: channel {} low-pass DC {dc}", i + 1));
         }
     }
+    if let Some(limit) = options.max_silence
+        && result.quiet.seconds > limit
+    {
+        out.push(format!(
+            "--max-silence {limit}: quiet for {:.3} s from {:.4} s, below {} dBFS",
+            result.quiet.seconds, result.quiet.at, result.quiet.level_dbfs
+        ));
+    }
     out
 }
 
@@ -198,4 +216,8 @@ fn print_text(result: &Analysis) {
         }
         println!("  RMS            {:.6} ({:.2} dBFS)", c.rms, c.rms_dbfs);
     }
+    println!(
+        "Longest quiet   {:.3} s from {:.4} s (every channel below {} dBFS)",
+        result.quiet.seconds, result.quiet.at, result.quiet.level_dbfs
+    );
 }

@@ -9,7 +9,7 @@ use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use loom_dsp::automaton::{grow, mask};
 
@@ -227,13 +227,13 @@ struct Automaton {
 }
 
 impl Automaton {
-    const SOURCE: usize = AUTOMATON.param_index("source").unwrap();
-    const STEPS: usize = AUTOMATON.param_index("steps").unwrap();
-    const RULE: usize = AUTOMATON.param_index("rule").unwrap();
-    const START: usize = AUTOMATON.param_index("start").unwrap();
-    const LENGTH: usize = AUTOMATON.param_index("length").unwrap();
-    const SEED: usize = AUTOMATON.param_index("seed").unwrap();
-    const PHASE_IN: usize = AUTOMATON.input_index("phase").unwrap();
+    const SOURCE: usize = param_index!(AUTOMATON, "source");
+    const STEPS: usize = param_index!(AUTOMATON, "steps");
+    const RULE: usize = param_index!(AUTOMATON, "rule");
+    const START: usize = param_index!(AUTOMATON, "start");
+    const LENGTH: usize = param_index!(AUTOMATON, "length");
+    const SEED: usize = param_index!(AUTOMATON, "seed");
+    const PHASE_IN: usize = input_index!(AUTOMATON, "phase");
 
     /// At the default settings, on the start row, before its first step.
     fn new() -> Self {

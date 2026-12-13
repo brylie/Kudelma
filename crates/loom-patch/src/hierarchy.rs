@@ -21,6 +21,9 @@
 //!
 //! Control thread only. Nothing here opens a file.
 
+// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::LoadWarning;
 use crate::flatten::Added;
 use crate::flatten::{FlatIds, ModulePath, port_name};

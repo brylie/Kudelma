@@ -1,23 +1,22 @@
 //! The rand set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
+use loom_core::{input, param};
+use loom_modules::rand;
 
 /// The rand set's part of [`super::EXCEPTIONS`].
-pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
+pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (
-        "loom.mod.random",
-        "trigger",
+        input!(rand::RANDOM, "trigger"),
         "A huge trigger is a real rising edge, so it takes a value from the stream early.",
     ),
-    ("loom.mod.fractal-noise", "reset", RESTARTS),
+    (input!(rand::FRACTAL_NOISE, "reset"), RESTARTS),
     (
-        "loom.mod.sample-hold",
-        "in",
+        input!(rand::SAMPLE_HOLD, "in"),
         "A trigger during the huge value captures it, and holds it until the next trigger.",
     ),
     (
-        "loom.mod.sample-hold",
-        "trigger",
+        input!(rand::SAMPLE_HOLD, "trigger"),
         "A huge trigger is a real rising edge, so it takes a value at another moment.",
     ),
 ];
@@ -25,20 +24,26 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
 /// The rand set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
-        module: "loom.mod.random",
+        module: rand::CHANCE.id,
+        inputs: Inputs::Default,
+        setting: Some((param!(rand::CHANCE, "mode"), 1.0)),
+        reason: "In Latch, a huge trigger is a real rising edge, so it makes a choice, and the lane holds that choice until its next edge.",
+    },
+    AllInputException {
+        module: rand::RANDOM.id,
         inputs: Inputs::Default,
         setting: None,
         reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
     },
     // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
     AllInputException {
-        module: "loom.mod.sample-hold",
+        module: rand::SAMPLE_HOLD.id,
         inputs: Inputs::Busy,
-        setting: Some(("mode", 0.0)),
+        setting: Some((param!(rand::SAMPLE_HOLD, "mode"), 0.0)),
         reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
     },
     AllInputException {
-        module: "loom.mod.fractal-noise",
+        module: rand::FRACTAL_NOISE.id,
         inputs: Inputs::Any,
         setting: None,
         reason: RESTARTS,
@@ -46,4 +51,5 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
 ];
 
 /// The rand set's part of [`super::HOLDS_UNTIL_NEXT_TRIGGER`].
-pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[("loom.mod.sample-hold", None)];
+pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(loom_core::ParamKey, f32)>)] =
+    &[(rand::SAMPLE_HOLD.id, None)];

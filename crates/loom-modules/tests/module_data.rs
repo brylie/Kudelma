@@ -3,9 +3,9 @@
 
 use loom_core::{
     Buffer, Chord, ChordRoot, ChordShape, Curve, CurvePoint, DataKind, EngineConfig, EngineParts, LoomError, ModuleId,
-    Note, Notes, OutputSafety, Pattern, Registry, SlotData, Step, create_engine,
+    Note, Notes, OutputSafety, Pattern, Registry, SlotData, Step, create_engine, data, input, output, param,
 };
-use loom_modules::{register_all, test_modules};
+use loom_modules::{io, mix, register_all, test_modules};
 use loom_test::{Harness, Signal};
 use std::sync::Arc;
 
@@ -44,11 +44,6 @@ fn engine(config: EngineConfig) -> EngineParts {
     )
 }
 
-/// An index of a data slot of `test.data`.
-fn slot(name: &str) -> usize {
-    test_modules::DATA.data_index(name).unwrap()
-}
-
 /// Audio whose samples are `values` in each channel.
 fn audio(values: &[&[f32]]) -> SlotData {
     SlotData::Buffer(Arc::new(Buffer::new(
@@ -60,9 +55,15 @@ fn audio(values: &[&[f32]]) -> SlotData {
 /// `test.data` into the audio output, committed.
 fn reader(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(reader, "out", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::DATA, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     reader
 }
@@ -85,13 +86,16 @@ fn a_module_reads_the_data_it_was_given() {
         let reader = reader(&mut parts);
         assert!(render(&mut parts, SETTLE, block).0.iter().all(|&x| x == 0.0));
         let c = &mut parts.controller;
-        c.set_data(reader, slot("audio"), audio(&[&[0.25]])).unwrap();
+        c.set_data(reader, data!(test_modules::DATA, "audio").index(), audio(&[&[0.25]]))
+            .unwrap();
         let (left, right) = render(&mut parts, 512, block);
         assert_eq!(left, [0.25; 512], "block {block}");
         assert_eq!(right, [0.25; 512], "mono audio plays on both sides, block {block}");
         let c = &mut parts.controller;
-        c.set_data(reader, slot("scratch"), audio(&[&[0.5]])).unwrap();
-        c.set_data(reader, slot("audio"), SlotData::Empty).unwrap();
+        c.set_data(reader, data!(test_modules::DATA, "scratch").index(), audio(&[&[0.5]]))
+            .unwrap();
+        c.set_data(reader, data!(test_modules::DATA, "audio").index(), SlotData::Empty)
+            .unwrap();
         assert_eq!(render(&mut parts, 512, block).0, [0.5; 512], "block {block}");
     }
 }
@@ -101,11 +105,14 @@ fn a_module_reads_the_data_it_was_given() {
 fn the_harness_lends_data() {
     let render = Harness::new(&test_modules::DATA)
         .frames(SETTLE)
-        .data("audio", audio(&[&[0.0, 0.25, 0.5]]))
-        .input("position", Signal::from_fn(|frame| (frame % 3) as f32 / 2.0))
+        .data(data!(test_modules::DATA, "audio"), audio(&[&[0.0, 0.25, 0.5]]))
+        .input(
+            input!(test_modules::DATA, "position"),
+            Signal::from_fn(|frame| (frame % 3) as f32 / 2.0),
+        )
         .render();
     let expected: Vec<f32> = (0..SETTLE).map(|frame| (frame % 3) as f32 * 0.25).collect();
-    assert_eq!(render.output("out"), expected);
+    assert_eq!(render.output(output!(test_modules::DATA, "out")), expected);
 }
 
 /// Voice copies share one allocation, and each reads its own place in it.
@@ -115,14 +122,24 @@ fn voice_copies_share_data_and_change_together() {
     let mut parts = engine(EngineConfig::default());
     let reader = reader(&mut parts);
     let c = &mut parts.controller;
-    let voices = c.add_module("test.voices").unwrap();
-    c.set_param_named(voices, "voices", 8.0).unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
     // Voice `v` reads frame `v + 1` of 101.
-    c.connect_named(voices, "out", reader, "position").unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
     let ramp: Vec<f32> = (0..101).map(|n| n as f32 / 128.0).collect();
     let buffer = Arc::new(Buffer::new(vec![ramp.clone()], 48_000.0));
-    c.set_data(reader, slot("audio"), SlotData::Buffer(Arc::clone(&buffer)))
-        .unwrap();
+    c.set_data(
+        reader,
+        data!(test_modules::DATA, "audio").index(),
+        SlotData::Buffer(Arc::clone(&buffer)),
+    )
+    .unwrap();
     // The copies are made here, after the data was set.
     c.commit().unwrap();
     assert_eq!(render(&mut parts, SETTLE, 512).0[SETTLE - 512..], [36.0 / 128.0; 512]);
@@ -130,7 +147,10 @@ fn voice_copies_share_data_and_change_together() {
     assert_eq!(Arc::strong_count(&buffer), 10, "this test, the graph, and 8 copies");
 
     let half = audio(&[&ramp.iter().map(|x| x / 2.0).collect::<Vec<_>>()]);
-    parts.controller.set_data(reader, slot("audio"), half).unwrap();
+    parts
+        .controller
+        .set_data(reader, data!(test_modules::DATA, "audio").index(), half)
+        .unwrap();
     assert_eq!(render(&mut parts, 512, 512).0, [18.0 / 128.0; 512]);
     parts.controller.collect_garbage();
     assert_eq!(Arc::strong_count(&buffer), 1, "every copy gave the old audio back");
@@ -142,12 +162,22 @@ fn stereo_copies_read_their_own_side() {
     let mut parts = engine(EngineConfig::default());
     let reader = reader(&mut parts);
     let c = &mut parts.controller;
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(join, "out", reader, "position").unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(
+        join,
+        output!(mix::JOIN, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let buffer = Arc::new(Buffer::new(vec![vec![0.25], vec![-0.5]], 48_000.0));
-    c.set_data(reader, slot("audio"), SlotData::Buffer(Arc::clone(&buffer)))
-        .unwrap();
+    c.set_data(
+        reader,
+        data!(test_modules::DATA, "audio").index(),
+        SlotData::Buffer(Arc::clone(&buffer)),
+    )
+    .unwrap();
     let (left, right) = render(&mut parts, SETTLE, 512);
     assert_eq!(left[SETTLE - 512..], [0.25; 512]);
     assert_eq!(right[SETTLE - 512..], [-0.5; 512]);
@@ -163,11 +193,18 @@ fn a_module_not_yet_committed_takes_its_data_along() {
         ..EngineConfig::default()
     });
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(reader, "out", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::DATA, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     for _ in 0..100 {
-        c.set_data(reader, slot("audio"), audio(&[&[0.25]])).unwrap();
+        c.set_data(reader, data!(test_modules::DATA, "audio").index(), audio(&[&[0.25]]))
+            .unwrap();
     }
     c.commit().unwrap();
     assert_eq!(render(&mut parts, SETTLE, 512).0[SETTLE - 512..], [0.25; 512]);
@@ -181,7 +218,7 @@ fn a_batch_changes_everything_or_nothing() {
     let second = reader(&mut parts);
     let c = &mut parts.controller;
     let set = |value: f32| audio(&[&[value]]);
-    let at = slot("audio");
+    let at = data!(test_modules::DATA, "audio").index();
     c.set_data_all(vec![(first, at, set(0.25)), (second, at, set(0.5))])
         .unwrap();
     assert_eq!(render(&mut parts, SETTLE, 512).0[SETTLE - 512..], [0.75; 512]);
@@ -190,8 +227,12 @@ fn a_batch_changes_everything_or_nothing() {
     let long = audio(&[&vec![0.0; 96_001]]);
     let bad: [(ModuleId, usize, SlotData); 5] = [
         (second, at, long),
-        (second, slot("table"), audio(&[&[0.0; 3]])),
-        (second, slot("scratch"), audio(&[&[0.0], &[0.0]])),
+        (second, data!(test_modules::DATA, "table").index(), audio(&[&[0.0; 3]])),
+        (
+            second,
+            data!(test_modules::DATA, "scratch").index(),
+            audio(&[&[0.0], &[0.0]]),
+        ),
         (second, 3, set(0.0)),
         (ModuleId(999), at, set(0.0)),
     ];
@@ -215,7 +256,7 @@ fn a_full_queue_changes_nothing() {
     let reader = reader(&mut parts);
     render(&mut parts, SETTLE, 512);
     let c = &mut parts.controller;
-    let at = slot("audio");
+    let at = data!(test_modules::DATA, "audio").index();
     let mut last = 0.0;
     let error = loop {
         let next = last + 1.0 / 64.0;
@@ -248,8 +289,12 @@ fn a_rebuilt_engine_keeps_data() {
     let reader = reader(&mut parts);
     let buffer = Arc::new(Buffer::new(vec![vec![0.25]], 48_000.0));
     let c = &mut parts.controller;
-    c.set_data(reader, slot("audio"), SlotData::Buffer(Arc::clone(&buffer)))
-        .unwrap();
+    c.set_data(
+        reader,
+        data!(test_modules::DATA, "audio").index(),
+        SlotData::Buffer(Arc::clone(&buffer)),
+    )
+    .unwrap();
     let config = EngineConfig {
         output_safety: OutputSafety::Off,
         max_block: 256,
@@ -268,8 +313,14 @@ fn audio_waits_for_its_conversion_after_a_rate_change() {
     let mut parts = engine(EngineConfig::default());
     let reader = reader(&mut parts);
     let c = &mut parts.controller;
-    c.set_data(reader, slot("audio"), audio(&[&[0.25; 480]])).unwrap();
-    c.set_data(reader, slot("table"), audio(&[&[0.5; 4]])).unwrap();
+    c.set_data(
+        reader,
+        data!(test_modules::DATA, "audio").index(),
+        audio(&[&[0.25; 480]]),
+    )
+    .unwrap();
+    c.set_data(reader, data!(test_modules::DATA, "table").index(), audio(&[&[0.5; 4]]))
+        .unwrap();
     let config = EngineConfig {
         output_safety: OutputSafety::Off,
         ..EngineConfig::with_sample_rate(44_100.0)
@@ -281,7 +332,7 @@ fn audio_waits_for_its_conversion_after_a_rate_change() {
     let [(module, index, limits)] = c.audio_to_convert()[..] else {
         panic!("one slot waits");
     };
-    assert_eq!((module, index), (reader, slot("audio")));
+    assert_eq!((module, index), (reader, data!(test_modules::DATA, "audio").index()));
     let old = c.graph().node(module).unwrap().data(index).unwrap().buffer().unwrap();
     let converted = Buffer::convert(Arc::clone(old.source()), &limits, 44_100.0, &|| false).unwrap();
     c.set_data(module, index, SlotData::Buffer(Arc::new(converted)))
@@ -289,11 +340,6 @@ fn audio_waits_for_its_conversion_after_a_rate_change() {
     assert!(c.audio_to_convert().is_empty());
     // Frame 0 of the converted audio, next to the silence before it.
     assert!(render(&mut parts, 512, 512).0[0] > 0.6);
-}
-
-/// An index of a data slot of `test.sequence`.
-fn sequence_slot(name: &str) -> usize {
-    test_modules::SEQUENCE.data_index(name).unwrap()
 }
 
 /// A curve through `points`, with its `hold` marker on point `hold`.
@@ -334,22 +380,23 @@ fn pattern() -> SlotData {
 }
 
 /// `test.sequence` into the audio output from `port`, committed.
-fn sequence(parts: &mut EngineParts, port: &str) -> ModuleId {
+fn sequence(parts: &mut EngineParts, port: loom_core::OutputKey) -> ModuleId {
     let c = &mut parts.controller;
-    let sequence = c.add_module("test.sequence").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(sequence, port, out, "in").unwrap();
+    let sequence = c.add_module(&test_modules::SEQUENCE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(sequence, port, out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     sequence
 }
 
 /// What the harness reads from `port` of `test.sequence` with `data`.
-fn read(port: &str, position: f32, data: &[(&str, SlotData)]) -> f32 {
+fn read(port: loom_core::OutputKey, position: f32, data: &[(loom_core::DataKey, SlotData)]) -> f32 {
     let mut harness = Harness::new(&test_modules::SEQUENCE)
         .frames(SETTLE)
-        .input("position", Signal::constant(position));
+        .input(input!(test_modules::SEQUENCE, "position"), Signal::constant(position));
     for (slot, value) in data {
-        harness = harness.data(slot, value.clone());
+        harness = harness.data(*slot, value.clone());
     }
     let render = harness.check_block_sizes();
     let first = render.output(port)[0];
@@ -363,20 +410,38 @@ fn read(port: &str, position: f32, data: &[(&str, SlotData)]) -> f32 {
 fn a_module_reads_curves_and_patterns() {
     // The straight curve, read between its points, and the triangle that the
     // other slot declares, at its peak.
-    assert_eq!(read("out", 0.5, &[]), 0.5 + 1.0);
-    assert_eq!(read("out", 0.25, &[]), 0.25 + 0.5);
-    assert_eq!(read("out", 0.0, &[]), 0.0);
+    assert_eq!(read(output!(test_modules::SEQUENCE, "out"), 0.5, &[]), 0.5 + 1.0);
+    assert_eq!(read(output!(test_modules::SEQUENCE, "out"), 0.25, &[]), 0.25 + 0.5);
+    assert_eq!(read(output!(test_modules::SEQUENCE, "out"), 0.0, &[]), 0.0);
     let drawn = curve(&[(0.0, 0.25), (0.5, 0.5), (1.0, 0.0)], Some(1));
-    assert_eq!(read("out", 0.0, &[("curve", drawn)]), 0.25 + 0.0 + 0.5);
+    assert_eq!(
+        read(
+            output!(test_modules::SEQUENCE, "out"),
+            0.0,
+            &[(data!(test_modules::SEQUENCE, "curve"), drawn)]
+        ),
+        0.25 + 0.0 + 0.5
+    );
     // Nothing set, and the first three steps of the scale on.
-    assert_eq!(read("steps", 0.0, &[]), 0.125);
-    assert_eq!(read("steps", 0.5, &[]), 0.0);
-    assert_eq!(read("chord", 0.0, &[]), 0.0);
+    assert_eq!(read(output!(test_modules::SEQUENCE, "steps"), 0.0, &[]), 0.125);
+    assert_eq!(read(output!(test_modules::SEQUENCE, "steps"), 0.5, &[]), 0.0);
+    assert_eq!(read(output!(test_modules::SEQUENCE, "chord"), 0.0, &[]), 0.0);
     let set = pattern();
     let first = 1.0 + 2.0 + 0.5 * 4.0 + 0.5 * 8.0 + 16.0;
-    let steps = read("steps", 0.0, &[("pattern", set.clone())]);
+    let steps = read(
+        output!(test_modules::SEQUENCE, "steps"),
+        0.0,
+        &[(data!(test_modules::SEQUENCE, "pattern"), set.clone())],
+    );
     assert_eq!(steps, first + 100.0 + 0.25 * 4.0 * 10_000.0 + 0.125);
-    assert_eq!(read("chord", 0.0, &[("pattern", set)]), 500.0 + 4_000.0 + 10_000.0);
+    assert_eq!(
+        read(
+            output!(test_modules::SEQUENCE, "chord"),
+            0.0,
+            &[(data!(test_modules::SEQUENCE, "pattern"), set)]
+        ),
+        500.0 + 4_000.0 + 10_000.0
+    );
 }
 
 /// A changed curve is heard from the first frame of the next block, at any
@@ -385,25 +450,38 @@ fn a_module_reads_curves_and_patterns() {
 fn a_drawn_curve_is_heard_at_the_next_block() {
     for block in BLOCKS {
         let mut parts = engine(EngineConfig::default());
-        let module = sequence(&mut parts, "out");
+        let module = sequence(&mut parts, output!(test_modules::SEQUENCE, "out"));
         assert!(render(&mut parts, SETTLE, block).0.iter().all(|&x| x == 0.0));
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot("curve"), curve(&[(0.0, 0.25), (1.0, 0.5)], None))
-            .unwrap();
+        c.set_data(
+            module,
+            data!(test_modules::SEQUENCE, "curve").index(),
+            curve(&[(0.0, 0.25), (1.0, 0.5)], None),
+        )
+        .unwrap();
         assert_eq!(render(&mut parts, 512, block).0, [0.25; 512], "block {block}");
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot("curve"), curve(&[(0.0, 0.0), (1.0, 1.0)], None))
-            .unwrap();
+        c.set_data(
+            module,
+            data!(test_modules::SEQUENCE, "curve").index(),
+            curve(&[(0.0, 0.0), (1.0, 1.0)], None),
+        )
+        .unwrap();
         let node = c.graph().node(module).unwrap();
-        assert_eq!(node.data(sequence_slot("curve")), Some(&SlotData::Empty));
+        assert_eq!(
+            node.data(data!(test_modules::SEQUENCE, "curve").index()),
+            Some(&SlotData::Empty)
+        );
         assert_eq!(render(&mut parts, 512, block).0, [0.0; 512], "block {block}");
         // The other slot's default is not the kind's own.
         let flat = curve(&[(0.0, 0.5), (1.0, 0.5)], None);
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot("shape"), flat).unwrap();
+        c.set_data(module, data!(test_modules::SEQUENCE, "shape").index(), flat)
+            .unwrap();
         assert_eq!(render(&mut parts, 512, block).0, [0.5; 512], "block {block}");
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot("shape"), SlotData::Empty).unwrap();
+        c.set_data(module, data!(test_modules::SEQUENCE, "shape").index(), SlotData::Empty)
+            .unwrap();
         assert_eq!(render(&mut parts, 512, block).0, [0.0; 512], "block {block}");
     }
 }
@@ -413,17 +491,26 @@ fn a_drawn_curve_is_heard_at_the_next_block() {
 #[test]
 fn voice_copies_share_curves_and_patterns() {
     let mut parts = engine(EngineConfig::default());
-    let module = sequence(&mut parts, "out");
+    let module = sequence(&mut parts, output!(test_modules::SEQUENCE, "out"));
     let c = &mut parts.controller;
-    let voices = c.add_module("test.voices").unwrap();
-    c.set_param_named(voices, "voices", 8.0).unwrap();
-    c.connect_named(voices, "out", module, "position").unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        module,
+        input!(test_modules::SEQUENCE, "position"),
+    )
+    .unwrap();
     let values = [
-        ("curve", curve(&[(0.0, 0.25), (1.0, 0.25)], None)),
-        ("pattern", pattern()),
+        (
+            data!(test_modules::SEQUENCE, "curve"),
+            curve(&[(0.0, 0.25), (1.0, 0.25)], None),
+        ),
+        (data!(test_modules::SEQUENCE, "pattern"), pattern()),
     ];
     for (slot, value) in &values {
-        c.set_data(module, sequence_slot(slot), value.clone()).unwrap();
+        c.set_data(module, slot.index(), value.clone()).unwrap();
     }
     c.commit().unwrap();
     render(&mut parts, SETTLE, 512);
@@ -438,7 +525,7 @@ fn voice_copies_share_curves_and_patterns() {
     }
     for (slot, _) in &values {
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot(slot), SlotData::Empty).unwrap();
+        c.set_data(module, slot.index(), SlotData::Empty).unwrap();
     }
     render(&mut parts, 512, 512);
     parts.controller.collect_garbage();
@@ -452,7 +539,7 @@ fn voice_copies_share_curves_and_patterns() {
 #[test]
 fn a_value_of_another_kind_is_refused() {
     let mut parts = engine(EngineConfig::default());
-    let module = sequence(&mut parts, "out");
+    let module = sequence(&mut parts, output!(test_modules::SEQUENCE, "out"));
     let long = Pattern::empty().with_step(
         0,
         16,
@@ -463,16 +550,19 @@ fn a_value_of_another_kind_is_refused() {
     );
     let long = SlotData::Pattern(Arc::new(long.unwrap()));
     for (slot, value) in [
-        ("curve", pattern()),
-        ("pattern", curve(&[(0.0, 0.5), (1.0, 0.5)], None)),
-        ("curve", audio(&[&[0.5]])),
-        ("scale", pattern()),
-        ("pattern", long),
+        (data!(test_modules::SEQUENCE, "curve"), pattern()),
+        (
+            data!(test_modules::SEQUENCE, "pattern"),
+            curve(&[(0.0, 0.5), (1.0, 0.5)], None),
+        ),
+        (data!(test_modules::SEQUENCE, "curve"), audio(&[&[0.5]])),
+        (data!(test_modules::SEQUENCE, "scale"), pattern()),
+        (data!(test_modules::SEQUENCE, "pattern"), long),
     ] {
-        let error = parts.controller.set_data(module, sequence_slot(slot), value);
+        let error = parts.controller.set_data(module, slot.index(), value);
         assert!(matches!(error, Err(LoomError::DataDoesNotFit { .. })), "{slot}");
         let node = parts.controller.graph().node(module).unwrap();
-        assert_eq!(node.data(sequence_slot(slot)), Some(&SlotData::Empty));
+        assert_eq!(node.data(slot.index()), Some(&SlotData::Empty));
     }
 }
 
@@ -503,10 +593,16 @@ fn events(notes: SlotData, beats: usize) -> Vec<(usize, String)> {
     }
     let render = Harness::new(&test_modules::SEQUENCE)
         .frames(beats * BEAT + 1)
-        .input("beat", Signal::from_fn(|frame| frame as f32 / BEAT as f32))
-        .data("clip", notes)
+        .input(
+            input!(test_modules::SEQUENCE, "beat"),
+            Signal::from_fn(|frame| frame as f32 / BEAT as f32),
+        )
+        .data(data!(test_modules::SEQUENCE, "clip"), notes)
         .check_block_sizes();
-    let frames = render.output("notes").iter().enumerate();
+    let frames = render
+        .output(output!(test_modules::SEQUENCE, "notes"))
+        .iter()
+        .enumerate();
     frames
         .filter(|(_, events)| **events > 0.0)
         .map(|(frame, &events)| (frame, format!("{:x}", events as u32)))
@@ -561,17 +657,19 @@ fn a_module_ignores_the_end_of_a_note_struck_again() {
 fn a_clip_is_shared_and_given_back() {
     for block in BLOCKS {
         let mut parts = engine(EngineConfig::default());
-        let module = sequence(&mut parts, "notes");
+        let module = sequence(&mut parts, output!(test_modules::SEQUENCE, "notes"));
         render(&mut parts, SETTLE, block);
         let clip = clip(&[(0.0, 0.0, 1.0)]);
         let SlotData::Notes(held) = &clip else { panic!() };
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot("clip"), clip.clone()).unwrap();
+        c.set_data(module, data!(test_modules::SEQUENCE, "clip").index(), clip.clone())
+            .unwrap();
         // The beat stays at 0, where the clip was already.
         assert_eq!(render(&mut parts, 512, block).0, [0.0; 512], "block {block}");
         assert_eq!(Arc::strong_count(held), 3, "this test, the graph, and 1 instance");
         let c = &mut parts.controller;
-        c.set_data(module, sequence_slot("clip"), SlotData::Empty).unwrap();
+        c.set_data(module, data!(test_modules::SEQUENCE, "clip").index(), SlotData::Empty)
+            .unwrap();
         render(&mut parts, 512, block);
         parts.controller.collect_garbage();
         assert_eq!(Arc::strong_count(held), 1, "block {block}");

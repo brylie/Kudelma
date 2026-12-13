@@ -1,11 +1,16 @@
 //! Reference renders of the midi set's modules.
 
 use super::*;
+use loom_core::{output, param};
 
 #[test]
 fn note_in() {
     Harness::new(&midi::NOTE_IN)
-        .reference_outputs(&["pitch", "gate", "velocity"])
+        .reference_outputs(&[
+            output!(midi::NOTE_IN, "pitch"),
+            output!(midi::NOTE_IN, "gate"),
+            output!(midi::NOTE_IN, "velocity"),
+        ])
         .seconds(0.1)
         .midi([
             MidiEvent::note_on(100, 0, 60, 100),
@@ -30,7 +35,7 @@ fn controller_in() {
             MidiEvent::control_change(2_000, 0, 1, 40),
             MidiEvent::control_change(3_500, 0, 1, 90),
         ])
-        .param("smoothing", 0.01)
+        .param(param!(midi::CONTROLLER_IN, "smoothing"), 0.01)
         .check(reference!("controller_in"));
 }
 
@@ -45,7 +50,7 @@ fn controller_in_bend() {
             MidiEvent::pitch_bend(1_200, 0, -2048),
             MidiEvent::pitch_bend(2_000, 0, 0),
         ])
-        .param("source", 1.0)
-        .param("smoothing", 0.0)
+        .param(param!(midi::CONTROLLER_IN, "source"), 1.0)
+        .param(param!(midi::CONTROLLER_IN, "smoothing"), 0.0)
         .check(reference!("controller_in_bend"));
 }

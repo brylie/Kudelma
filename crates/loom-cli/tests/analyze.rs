@@ -188,6 +188,8 @@ fn unusable_options_exit_with_2() {
         vec!["--max-step", "inf"],
         vec!["--max-dc", "NaN"],
         vec!["--to", "NaN"],
+        vec!["--max-silence", "NaN"],
+        vec!["--silence-below", "inf"],
         vec!["--from", "0.8", "--to", "0.2"],
     ] {
         let (status, _, stderr) = analyze(&[&[file][..], &args].concat());
@@ -211,9 +213,11 @@ fn non_finite_samples_fail_every_check() {
     assert_eq!(status, 0, "measuring alone does not fail");
     let json: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(json["channels"][0]["non_finite"], 1);
-    let (status, _, stderr) = analyze(&[file, "--max-peak", "0.9", "--max-dc", "0.5"]);
+    let (status, _, stderr) = analyze(&[file, "--max-peak", "0.9", "--max-dc", "0.5", "--max-silence", "100"]);
     assert_eq!(status, 1);
-    assert!(stderr.contains("--max-peak") && stderr.contains("--max-dc"), "{stderr}");
+    for check in ["--max-peak", "--max-dc", "--max-silence"] {
+        assert!(stderr.contains(check), "{check} not named in: {stderr}");
+    }
 }
 
 /// A file that cannot be read exits with status 2, not 1.
@@ -225,4 +229,39 @@ fn an_unreadable_file_exits_with_2() {
     std::fs::write(&path, b"not a wav file").unwrap();
     assert_eq!(analyze(&[path.to_str().unwrap()]).0, 2);
     assert_eq!(analyze(&[dir.join("missing.wav").to_str().unwrap()]).0, 2);
+}
+
+/// `--max-silence` fails with status 1 on a quiet stretch longer than its
+/// limit and names the check; `--silence-below` moves the quiet level;
+/// `--json` and text both give the stretch.
+#[test]
+fn max_silence_finds_a_long_quiet_stretch() {
+    let temp = folder("silence");
+    let dir = temp.path();
+    let path = dir.join("a.wav");
+    let mut samples = vec![0.3; 3000];
+    for s in &mut samples[1000..2500] {
+        *s = 0.0005;
+    }
+    write(&path, &samples, 32, hound::SampleFormat::Float);
+    let file = path.to_str().unwrap();
+
+    let (status, _, stderr) = analyze(&[file, "--max-silence", "1.0"]);
+    assert_eq!(status, 1, "{stderr}");
+    assert!(
+        stderr.contains("--max-silence") && stderr.contains("1.500 s"),
+        "{stderr}"
+    );
+    assert_eq!(analyze(&[file, "--max-silence", "2.0"]).0, 0);
+    assert_eq!(analyze(&[file, "--max-silence", "1.0", "--silence-below", "-80"]).0, 0);
+
+    let (status, stdout, _) = analyze(&[file, "--json"]);
+    assert_eq!(status, 0);
+    let json: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(json["quiet"]["seconds"], 1.5);
+    assert_eq!(json["quiet"]["at"], 1.0);
+    assert_eq!(json["quiet"]["level_dbfs"], -60.0);
+
+    let (_, stdout, _) = analyze(&[file]);
+    assert!(stdout.contains("Longest quiet"), "{stdout}");
 }

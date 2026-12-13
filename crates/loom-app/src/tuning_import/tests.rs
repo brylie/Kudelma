@@ -4,6 +4,8 @@ use crate::tests::app_args;
 use crate::ui_test::Ui;
 use crate::{FileAction, Message as AppMessage};
 use loom_core::scale::Tuning;
+use loom_core::{data_index, input, output, param, param_index};
+use loom_modules::{math, pitch};
 use loom_test::TempDir;
 use loom_ui_core::UiId;
 
@@ -26,7 +28,7 @@ fn scala(dir: &TempDir, file: &str, text: &str) -> PathBuf {
 /// undo.
 fn app_with_scale() -> (App, ModuleId) {
     let mut app = App::new(app_args());
-    let module = app.session.controller.add_module(loom_core::SCALE_MODULE).unwrap();
+    let module = app.session.controller.add_module(&pitch::SCALE).unwrap();
     app.commit();
     app.session.edits.history.clear();
     app.session.edits.history.mark_saved();
@@ -37,12 +39,12 @@ fn app_with_scale() -> (App, ModuleId) {
 
 /// The `tuning` slot's index.
 fn slot() -> usize {
-    loom_modules::pitch::SCALE.data_index("tuning").unwrap()
+    data_index!(pitch::SCALE, "tuning")
 }
 
 /// The `tuning` parameter's index.
 fn choice() -> usize {
-    loom_modules::pitch::SCALE.param_index("tuning").unwrap()
+    param_index!(pitch::SCALE, "tuning")
 }
 
 /// The tuning the patch plays now: the tables the controller builds for the
@@ -60,11 +62,18 @@ fn played(app: &App, module: ModuleId) -> Tuning {
 /// engine plays, not what the graph says. Gives the probe.
 fn quantiser_heard(app: &mut App) -> loom_core::ProbeId {
     let c = &mut app.session.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", (70.0 / 12_000.0) as f32).unwrap();
-    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
-    c.connect_named(constant, "out", quantiser, "in").unwrap();
-    let out = c.output_ref(quantiser, "out").unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), (70.0 / 12_000.0) as f32)
+        .unwrap();
+    let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        quantiser,
+        input!(pitch::QUANTISE, "in"),
+    )
+    .unwrap();
+    let out = c.output(quantiser, output!(pitch::QUANTISE, "out")).unwrap();
     let probe = c.add_probe(out, loom_core::ProbeKind::Meter).unwrap();
     app.commit();
     probe
@@ -110,7 +119,7 @@ fn an_import_is_one_undo_step() {
     assert_eq!(fake::asked().len(), 1, "one dialog");
     let imported = app.module_tuning(module).expect("imported").clone();
     assert_eq!(imported.name(), "19 equal");
-    assert_eq!(chosen(&app, module), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(chosen(&app, module), pitch::IMPORTED as f32);
     assert_eq!(played(&app, module), imported.tuning());
     assert_eq!(played(&app, module).count(), 19);
     assert_eq!(app.alerts.status(), "Imported \"19 equal\": 19 notes.");
@@ -236,7 +245,7 @@ fn clear_is_one_undo_step() {
         index: slot(),
     }));
     assert!(app.module_tuning(module).is_none());
-    assert_eq!(chosen(&app, module), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(chosen(&app, module), pitch::IMPORTED as f32);
     assert_eq!(played(&app, module), Tuning::EQUAL_12);
     assert_eq!(app.alerts.status(), "Cleared \"19 equal\". Imported plays 12 equal.");
     assert_eq!(heard(&mut app, probe), twelve);
@@ -268,7 +277,7 @@ fn a_cancel_changes_nothing() {
 #[test]
 fn imported_with_none_says_what_plays() {
     let (mut app, module) = app_with_scale();
-    app.set_param(module.0, choice(), loom_modules::pitch::IMPORTED as f32);
+    app.set_param(module.0, choice(), pitch::IMPORTED as f32);
     assert_eq!(app.alerts.status(), NONE_YET);
     assert_eq!(played(&app, module), Tuning::EQUAL_12);
     assert_eq!(
@@ -342,8 +351,7 @@ fn the_row_and_its_buttons_reach_a_screen_reader() {
     );
 
     assert_eq!(select_words(&mut ui, module), None, "12 equal says nothing more");
-    ui.app_mut()
-        .set_param(module.0, choice(), loom_modules::pitch::IMPORTED as f32);
+    ui.app_mut().set_param(module.0, choice(), pitch::IMPORTED as f32);
     ui.redraw();
     assert_eq!(select_words(&mut ui, module).as_deref(), Some("Imported, none yet"));
 

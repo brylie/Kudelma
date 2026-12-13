@@ -5,6 +5,7 @@ use super::*;
 use crate::pane::edit::expose::{CANCELLED, DropMarks, EXPOSE_TIP, NOT_ADDED, OPEN_THE_PANEL};
 use crate::ui_test::announced::Listener;
 use loom_core::{ModuleId, WidgetKind};
+use loom_modules::transport;
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
 use loom_ui::paint::testing::Painted;
@@ -41,7 +42,7 @@ fn free_knob(ui: &mut Ui) -> (Point, String) {
     let world = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
     // The tile shows a caption, as "Beats"; the panel exposes the full
     // label, as "Beats per bar" (panels.md, principle 10).
-    let transport = &loom_modules::transport::TRANSPORT;
+    let transport = &transport::TRANSPORT;
     let full = (transport.panel.widgets.iter())
         .find(|widget| widget.caption == Some(knob.label.as_str()))
         .and_then(|widget| transport.params.iter().find(|spec| widget.binds(spec.name)))
@@ -835,7 +836,7 @@ fn tile_control_id(ui: &Ui, label: &str) -> UiId {
     let tile = (snapshot.tiles.iter())
         .find(|tile| tile.id == TRANSPORT)
         .expect("the Transport tile");
-    let transport = &loom_modules::transport::TRANSPORT;
+    let transport = &transport::TRANSPORT;
     let full = |widget: &str| {
         (transport.panel.widgets.iter())
             .find(|w| w.caption == Some(widget))

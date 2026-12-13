@@ -5,6 +5,9 @@
 //! one of N" the same way: 0 picks the first, and each 1 / N further picks
 //! the next.
 
+use crate::common;
+use loom_core::{input, output, param};
+use loom_modules::{pitch, route};
 use loom_test::{Harness, Signal};
 
 /// Frames rendered.
@@ -21,22 +24,22 @@ fn next() -> Signal {
 #[test]
 fn the_active_scale_picks_the_same_selector_input() {
     for count in 2..=8_usize {
-        let scales = Harness::new(&loom_modules::pitch::SCALE)
+        let scales = Harness::new(&pitch::SCALE)
             .frames(FRAMES)
-            .param("scales", count as f32)
-            .input("clock", next())
+            .param(param!(pitch::SCALE, "scales"), count as f32)
+            .input(input!(pitch::SCALE, "clock"), next())
             .render();
-        let phase = scales.output("scale").to_vec();
-        let selector = (1..=8).fold(
-            Harness::new(&loom_modules::route::SELECTOR)
+        let phase = scales.output(output!(pitch::SCALE, "scale")).to_vec();
+        let selector = common::selector_members().into_iter().zip(1..=8).fold(
+            Harness::new(&route::SELECTOR)
                 .frames(FRAMES)
-                .param("mode", 1.0)
-                .param("count", count as f32)
-                .param("fade", 0.0)
-                .input("select", Signal::samples(phase)),
-            |h, n| h.input(&format!("in{n}"), Signal::constant(n as f32 / 8.0)),
+                .param(param!(route::SELECTOR, "mode"), 1.0)
+                .param(param!(route::SELECTOR, "count"), count as f32)
+                .param(param!(route::SELECTOR, "fade"), 0.0)
+                .input(input!(route::SELECTOR, "select"), Signal::samples(phase)),
+            |h, (member, n)| h.input(member, Signal::constant(n as f32 / 8.0)),
         );
-        let out = selector.render().output("out").to_vec();
+        let out = selector.render().output(output!(route::SELECTOR, "out")).to_vec();
         for k in 0..count {
             let frame = 100 * (k + 1) + 50;
             assert_eq!(out[frame], (k + 1) as f32 / 8.0, "{count} scales, scale {}", k + 1);

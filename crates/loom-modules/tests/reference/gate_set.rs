@@ -1,6 +1,7 @@
 //! Reference renders of the gate set's modules.
 
 use super::*;
+use loom_core::{input, param};
 
 /// Reference render for `loom.gate.shaper`: a gate of 5 ms, 3 ms after each
 /// rising edge of a square wave, with a reset part way.
@@ -8,10 +9,16 @@ use super::*;
 fn gate_shaper() {
     Harness::new(&gate::SHAPER)
         .seconds(0.1)
-        .param("length", 0.005)
-        .param("delay", 0.003)
-        .input("gate", Signal::from_fn(|frame| trigger(frame % 600 < 300)))
-        .input("reset", Signal::from_fn(|frame| trigger(frame == 2_700)))
+        .param(param!(gate::SHAPER, "length"), 0.005)
+        .param(param!(gate::SHAPER, "delay"), 0.003)
+        .input(
+            input!(gate::SHAPER, "gate"),
+            Signal::from_fn(|frame| trigger(frame % 600 < 300)),
+        )
+        .input(
+            input!(gate::SHAPER, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 2_700)),
+        )
         .check(reference!("gate_shaper"));
 }
 
@@ -21,9 +28,9 @@ fn gate_shaper() {
 fn euclid_phase() {
     Harness::new(&gate::EUCLID)
         .seconds(0.1)
-        .param("steps", 8.0)
-        .param("hits", 3.0)
-        .input("phase", Signal::phase(20.0))
+        .param(param!(gate::EUCLID, "steps"), 8.0)
+        .param(param!(gate::EUCLID, "hits"), 3.0)
+        .input(input!(gate::EUCLID, "phase"), Signal::phase(20.0))
         .check(reference!("euclid_phase"));
 }
 
@@ -34,10 +41,16 @@ fn euclid_phase() {
 fn repeater_while_high() {
     let harness = Harness::new(&gate::REPEATER)
         .seconds(0.2)
-        .param("time", 0.0073)
-        .param("width", 0.3)
-        .input("gate", Signal::from_fn(|frame| trigger(frame % 2_880 < 1_440)))
-        .input("reset", Signal::from_fn(|frame| trigger(frame == 6_500)));
+        .param(param!(gate::REPEATER, "time"), 0.0073)
+        .param(param!(gate::REPEATER, "width"), 0.3)
+        .input(
+            input!(gate::REPEATER, "gate"),
+            Signal::from_fn(|frame| trigger(frame % 2_880 < 1_440)),
+        )
+        .input(
+            input!(gate::REPEATER, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 6_500)),
+        );
     harness.check_reset();
     assert!(harness.check_copy_state(1_000));
     harness.check(reference!("repeater_while_high"));
@@ -55,10 +68,13 @@ fn repeater_burst() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("mode", 1.0)
-        .param("time_mode", 1.0)
-        .param("count", 5.0)
-        .input("gate", Signal::from_fn(|frame| trigger(frame % 4_000 < 10)));
+        .param(param!(gate::REPEATER, "mode"), 1.0)
+        .param(param!(gate::REPEATER, "time_mode"), 1.0)
+        .param(param!(gate::REPEATER, "count"), 5.0)
+        .input(
+            input!(gate::REPEATER, "gate"),
+            Signal::from_fn(|frame| trigger(frame % 4_000 < 10)),
+        );
     harness.check_reset();
     assert!(harness.check_copy_state(3_000));
     harness.check(reference!("repeater_burst"));
@@ -71,10 +87,10 @@ fn repeater_burst() {
 fn automaton_phase() {
     let harness = Harness::new(&gate::AUTOMATON)
         .seconds(0.3)
-        .param("steps", 8.0)
-        .param("rule", 30.0)
-        .param("length", 0.5)
-        .input("phase", Signal::phase(20.0));
+        .param(param!(gate::AUTOMATON, "steps"), 8.0)
+        .param(param!(gate::AUTOMATON, "rule"), 30.0)
+        .param(param!(gate::AUTOMATON, "length"), 0.5)
+        .input(input!(gate::AUTOMATON, "phase"), Signal::phase(20.0));
     harness.check_reset();
     assert!(harness.check_copy_state(5_000));
     harness.check(reference!("automaton_phase"));
@@ -87,13 +103,19 @@ fn automaton_phase() {
 fn automaton_clock_random() {
     let harness = Harness::new(&gate::AUTOMATON)
         .seconds(0.3)
-        .param("source", 1.0)
-        .param("steps", 12.0)
-        .param("rule", 110.0)
-        .param("start", 1.0)
-        .param("seed", 7.0)
-        .input("clock", Signal::from_fn(|frame| trigger(frame % 240 < 120)))
-        .input("reset", Signal::from_fn(|frame| trigger(frame == 9_000)));
+        .param(param!(gate::AUTOMATON, "source"), 1.0)
+        .param(param!(gate::AUTOMATON, "steps"), 12.0)
+        .param(param!(gate::AUTOMATON, "rule"), 110.0)
+        .param(param!(gate::AUTOMATON, "start"), 1.0)
+        .param(param!(gate::AUTOMATON, "seed"), 7.0)
+        .input(
+            input!(gate::AUTOMATON, "clock"),
+            Signal::from_fn(|frame| trigger(frame % 240 < 120)),
+        )
+        .input(
+            input!(gate::AUTOMATON, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 9_000)),
+        );
     harness.check_reset();
     assert!(harness.check_copy_state(3_000));
     harness.check(reference!("automaton_clock_random"));

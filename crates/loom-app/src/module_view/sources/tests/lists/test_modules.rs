@@ -1,29 +1,51 @@
 //! The test_modules set's entries in the lists of `sources/tests.rs`.
 
+use loom_core::{OutputKey, output};
+use loom_modules::test_modules;
+
 /// The test_modules set's part of [`super::QUIET`].
-pub(super) const QUIET: &[(&str, &str, &str)] = &[
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
     (
-        "test.data",
-        "table",
+        output!(test_modules::DATA, "table"),
         "the app builds no wavetable levels yet, so its slot plays nothing",
     ),
-    ("test.linear", "out", "a mirror of its parameter, 0 as it comes"),
-    ("test.panel", "bi", "it has an output for its polarity alone"),
-    ("test.panel", "uni", "it has an output for its polarity alone"),
-    ("test.sequence", "chord", "its pattern holds no chord"),
-    ("test.sequence", "notes", "its clip holds no notes"),
-    ("test.shape", "out", "it has an output for its colour alone"),
-    ("test.smooth", "out", "a mirror of its parameter, 0 as it comes"),
-    ("test.steps", "out", "a mirror of its parameter, 0 as it comes"),
+    (
+        output!(test_modules::LINEAR, "out"),
+        "a mirror of its parameter, 0 as it comes",
+    ),
+    (
+        output!(test_modules::PANEL, "bi"),
+        "it has an output for its polarity alone",
+    ),
+    (
+        output!(test_modules::PANEL, "uni"),
+        "it has an output for its polarity alone",
+    ),
+    (output!(test_modules::SEQUENCE, "chord"), "its pattern holds no chord"),
+    (output!(test_modules::SEQUENCE, "notes"), "its clip holds no notes"),
+    (
+        output!(test_modules::SHAPE, "out"),
+        "it has an output for its colour alone",
+    ),
+    (
+        output!(test_modules::SMOOTH, "out"),
+        "a mirror of its parameter, 0 as it comes",
+    ),
+    (
+        output!(test_modules::STEPS, "out"),
+        "a mirror of its parameter, 0 as it comes",
+    ),
 ];
 
 /// The test_modules set's part of [`super::STEADY`].
-pub(super) const STEADY: &[(&str, &str, &str)] = &[
+pub(super) const STEADY: &[(OutputKey, &str)] = &[
     (
-        "test.follow",
-        "notes",
+        output!(test_modules::FOLLOW, "notes"),
         "no Scale and Tuning module: 12 notes throughout",
     ),
-    ("test.log", "out", "a mirror of its parameter"),
-    ("test.modulator", "out", "its level, at rate 0 by default"),
+    (output!(test_modules::LOG, "out"), "a mirror of its parameter"),
+    (
+        output!(test_modules::MODULATOR, "out"),
+        "its level, at rate 0 by default",
+    ),
 ];

@@ -1,6 +1,7 @@
 //! Tests for the playing step's readings: counted from 1, 0 for none.
 
 use super::*;
+use loom_modules::test_modules;
 
 /// 0 says nothing plays, 1 is the first step, and a reading that is no
 /// whole step rounds.
@@ -18,10 +19,10 @@ fn a_playing_display_counts_from_one() {
 /// widget index of its pattern grid.
 fn sequence() -> (crate::App, u32, usize) {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("test.sequence").unwrap().0;
+    let id = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap().0;
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![id]);
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap();
     (app, id, grid)
 }
@@ -65,7 +66,7 @@ fn the_grid_marks_the_step_its_display_plays() {
         Some(&first),
         "1: the first step"
     );
-    let scale = loom_modules::test_modules::SEQUENCE
+    let scale = test_modules::SEQUENCE
         .panel
         .widgets
         .iter()
@@ -120,7 +121,7 @@ fn a_slot_s_grid_marks_its_part_s_playing_step() {
     ])"#,
     );
     app.set_visible_displays(crate::canvas::View::Canvas, vec![9]);
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap();
     let on = app.watched_lights().expect("lights on screen");
     assert!(
@@ -145,7 +146,7 @@ fn a_slot_s_grid_marks_its_part_s_playing_step() {
 #[test]
 fn a_picker_watches_no_light() {
     let (app, id, _) = sequence();
-    let picker = loom_modules::test_modules::SEQUENCE
+    let picker = test_modules::SEQUENCE
         .panel
         .widgets
         .iter()

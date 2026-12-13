@@ -1,11 +1,18 @@
 //! Checks over every built-in module's ports and panel.
 
 use super::*;
+use crate::{
+    clock, display, distort, dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, phase,
+    phys, pitch, rand, route, transport, ui, voice,
+};
+use loom_core::WidgetKind::{self, Fader, Number, Range};
+use loom_core::{ModuleDescriptor, ParamKey, param};
+use loom_core::{input_index, output_index};
 
 /// Unipolar modulation outputs declare their range explicitly.
 #[test]
 fn envelope_and_velocity_are_unipolar() {
-    for port in [&crate::env::ENVELOPE.outputs[0], &crate::midi::NOTE_IN.outputs[2]] {
+    for port in [&env::ENVELOPE.outputs[0], &midi::NOTE_IN.outputs[2]] {
         assert_eq!(port.range, loom_core::PortRange::Span(0.0, 1.0));
         assert_eq!(port.polarity(), loom_core::Polarity::Unipolar);
     }
@@ -15,6 +22,149 @@ fn envelope_and_velocity_are_unipolar() {
 fn all_modules_register() {
     assert_eq!(crate::registry().len(), crate::ALL.len());
 }
+
+/// The controls panel-widgets.md, Which modules use which widget, moves off
+/// a knob, and the widget each gets.
+const MOVED: &[(&[ParamKey], WidgetKind)] = &[
+    (
+        &[
+            param!(midi::NOTE_IN, "voices"),
+            param!(note::CHORD, "voices"),
+            param!(note::CHORD, "division"),
+            param!(note::CHORD, "steps"),
+            param!(note::CHORD, "inversion"),
+            param!(note::CHORD, "spread"),
+            param!(distort::shaper::SHAPER, "harmonic"),
+            param!(voice::ASSIGN, "voices"),
+            param!(voice::ASSIGN, "unison"),
+            param!(transport::TRANSPORT, "tempo"),
+            param!(gate::EUCLID, "steps"),
+            param!(gate::EUCLID, "hits"),
+            param!(gate::EUCLID, "rotation"),
+            param!(gate::AUTOMATON, "steps"),
+            param!(gate::AUTOMATON, "rule"),
+            param!(midi::CONTROLLER_IN, "controller"),
+            param!(midi::CONTROLLER_IN, "channel"),
+            param!(lfo::LFO, "cycles"),
+            param!(rand::FRACTAL_NOISE, "layers"),
+            param!(route::SELECTOR, "count"),
+            param!(pitch::SCALE, "scales"),
+            param!(logic::DIVIDE, "division"),
+            param!(logic::DIVIDE, "offset"),
+            param!(logic::COUNTER, "steps"),
+            param!(logic::STEP_SELECT, "steps"),
+            param!(logic::SHIFT_REGISTER, "length"),
+            param!(logic::STATE_MACHINE, "states"),
+            param!(gate::REPEATER, "count"),
+            param!(phase::SCALE, "multiply"),
+            param!(phase::SCALE, "divide"),
+            param!(phase::SPLIT, "parts"),
+            param!(clock::QUANTISE, "steps"),
+            param!(phase::SPAN, "bars"),
+            param!(voice::SPLIT, "first"),
+            param!(fx::delay::DELAY, "taps"),
+            param!(filter::bank::BANK, "bands"),
+            param!(fx::subharmonic::SUBHARMONIC, "division"),
+            param!(pitch::MATH, "scale_steps"),
+            param!(pitch::MATH, "octave"),
+            param!(pitch::MATH, "semitones"),
+            param!(pitch::MATH, "ratio_top"),
+            param!(pitch::MATH, "ratio_bottom"),
+            param!(note::VARIATION, "scale_steps"),
+            param!(note::VARIATION, "seed"),
+            param!(note::STRUM, "voices"),
+            param!(note::STRUM, "seed"),
+            param!(note::HOLD, "voices"),
+            param!(note::ARPEGGIATOR, "division"),
+            param!(note::ARPEGGIATOR, "octaves"),
+            param!(note::ARPEGGIATOR, "voices"),
+            param!(note::ARPEGGIATOR, "seed"),
+            param!(note::REPEAT, "repeats"),
+            param!(note::REPEAT, "scale_steps"),
+            param!(note::REPEAT, "voices"),
+        ],
+        Number,
+    ),
+    (
+        &[
+            param!(mix::MIXER, "level1"),
+            param!(mix::MIXER, "level2"),
+            param!(mix::MIXER, "level3"),
+            param!(mix::MIXER, "level4"),
+            param!(mix::STEREO_MIXER, "level1"),
+            param!(mix::STEREO_MIXER, "level2"),
+            param!(mix::STEREO_MIXER, "level3"),
+            param!(mix::STEREO_MIXER, "level4"),
+        ],
+        Fader { vertical: true },
+    ),
+    (&[param!(mix::CROSSFADE, "mix")], Fader { vertical: false }),
+    (
+        &[
+            param!(rand::RANDOM, "low"),
+            param!(rand::RANDOM, "high"),
+            param!(level::CLAMP, "low"),
+            param!(level::CLAMP, "high"),
+        ],
+        Range {
+            high: "high",
+            vertical: false,
+        },
+    ),
+    (
+        &[
+            param!(note::FILTER, "lowest_note"),
+            param!(note::FILTER, "highest_note"),
+        ],
+        Range {
+            high: "highest_note",
+            vertical: false,
+        },
+    ),
+    (
+        &[
+            param!(note::FILTER, "lowest_velocity"),
+            param!(note::FILTER, "highest_velocity"),
+        ],
+        Range {
+            high: "highest_velocity",
+            vertical: false,
+        },
+    ),
+];
+
+/// The modules with lights, and the display each light binds (panels.md).
+const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
+    (
+        &[&midi::NOTE_IN, &voice::ASSIGN, &note::CHORD, &note::ARPEGGIATOR],
+        &["gate"],
+    ),
+    (&[&io::AUDIO_IN], &["active"]),
+    (&[&env::ENVELOPE], &["level"]),
+    (&[&logic::MEMORY], &["state"]),
+    // Trigger lights (panels.md, Lights for one-sample triggers).
+    // Phase Trigger's face has the lamp instead (module-faces.md,
+    // Which phase ring is which; #947 plan, question 12).
+    (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
+    (&[&clock::QUANTISE], &["waiting", "fired"]),
+    (&[&clock::START_RESET], &["started", "stopped", "reset"]),
+    (&[&clock::CLOCK], &["fired", "fired2", "fired3", "fired4"]),
+    (&[&transport::TRANSPORT], &["beat"]),
+    (&[&phase::FROM_CLOCK], &["running"]),
+    (&[&logic::COUNTER], &["wrapped"]),
+    (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
+    (&[&gate::REPEATER], &["fired"]),
+    (&[&logic::STATE_MACHINE], &["changed"]),
+    (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
+    (&[&phys::BOUNCE], &["landed"]),
+];
+
+/// The modules with meters, and what each meter binds (panels.md).
+const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
+    (&[&display::METER], &["out"]),
+    (&[&dynamics::DYNAMICS], &["reduction"]),
+    (&[&env::ENVELOPE_FOLLOWER], &["out"]),
+];
 
 #[test]
 fn panels_follow_the_spec() {
@@ -31,9 +181,9 @@ fn panels_follow_the_spec() {
             continue;
         }
         let panel = &descriptor.panel;
-        for param in descriptor.params {
+        for (key, param) in descriptor.param_keys().zip(descriptor.params) {
             let widget = panel.widgets.iter().find(|w| w.binds(param.name));
-            if descriptor.id == "loom.control.button" && param.name == "on" {
+            if descriptor.id == ui::BUTTON.id && param.name == "on" {
                 assert!(
                     matches!(
                         widget.map(|w| w.kind),
@@ -52,7 +202,7 @@ fn panels_follow_the_spec() {
                 continue;
             }
             // The scope's `auto` is a toggle (panels.md, Scope module).
-            if descriptor.id == "loom.display.scope" && param.name == "auto" {
+            if descriptor.id == display::SCOPE.id && param.name == "auto" {
                 assert_eq!(
                     widget.map(|w| w.kind),
                     Some(loom_core::WidgetKind::Toggle),
@@ -61,7 +211,7 @@ fn panels_follow_the_spec() {
                 continue;
             }
             // The amplifier's response is a list, not a knob.
-            if descriptor.id == "loom.level.amplifier" && param.name == "response" {
+            if descriptor.id == level::AMP.id && param.name == "response" {
                 assert!(
                     matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
                     "amp.response"
@@ -69,7 +219,7 @@ fn panels_follow_the_spec() {
                 continue;
             }
             // Convert's mode is a list, not a knob.
-            if descriptor.id == "loom.math.convert" && param.name == "mode" {
+            if descriptor.id == math::CONVERT.id && param.name == "mode" {
                 assert!(
                     matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
                     "convert.mode"
@@ -78,13 +228,13 @@ fn panels_follow_the_spec() {
             }
             // The State Machine's moves are a table in the inspector
             // (logic-and-gate-tools.md, State Machine, Panel).
-            if descriptor.id == "loom.logic.state-machine" && param.name != "states" {
+            if descriptor.id == logic::STATE_MACHINE.id && param.name != "states" {
                 assert!(widget.is_none(), "{}.{}", descriptor.id, param.name);
                 continue;
             }
             // Choice controls that stand in for a knob on these modules.
             let non_knob = NON_KNOB;
-            if non_knob.contains(&(descriptor.id, param.name)) {
+            if non_knob.contains(&key) {
                 assert!(
                     matches!(
                         widget.map(|w| w.kind),
@@ -98,64 +248,16 @@ fn panels_follow_the_spec() {
             }
             // The controls that panel-widgets.md, Which modules use which
             // widget, moves off a knob.
-            use loom_core::WidgetKind::{Fader, Number, Range};
-            let moved = match (descriptor.id, param.name) {
-                ("loom.io.midi-note", "voices")
-                | ("loom.note.chord", "voices" | "division" | "steps" | "inversion" | "spread")
-                | ("loom.distort.shaper", "harmonic")
-                | ("loom.voice.assign", "voices" | "unison")
-                | ("loom.clock.transport", "tempo")
-                | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
-                | ("loom.seq.automaton", "steps" | "rule")
-                | ("loom.io.midi-controller", "controller" | "channel")
-                | ("loom.mod.lfo", "cycles")
-                | ("loom.mod.fractal-noise", "layers")
-                | ("loom.route.selector", "count")
-                | ("loom.pitch.scale", "scales")
-                | ("loom.clock.divide", "division" | "offset")
-                | ("loom.clock.counter", "steps")
-                | ("loom.gate.step-select", "steps")
-                | ("loom.logic.shift-register", "length")
-                | ("loom.logic.state-machine", "states")
-                | ("loom.gate.repeater", "count")
-                | ("loom.phase.ratio", "multiply" | "divide")
-                | ("loom.phase.split", "parts")
-                | ("loom.clock.quantise", "steps")
-                | ("loom.phase.span", "bars")
-                | ("loom.voice.split", "first")
-                | ("loom.fx.delay", "taps")
-                | ("loom.filter.bank", "bands")
-                | ("loom.fx.subharmonic", "division")
-                | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
-                | ("loom.note.variation", "scale_steps" | "seed")
-                | ("loom.note.strum", "voices" | "seed")
-                | ("loom.note.hold", "voices")
-                | ("loom.note.arpeggiator", "division" | "octaves" | "voices" | "seed")
-                | ("loom.note.repeat", "repeats" | "scale_steps" | "voices") => Some(Number),
-                ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
-                    Some(Fader { vertical: true })
-                }
-                ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
-                ("loom.mod.random" | "loom.level.clamp", "low" | "high") => Some(Range {
-                    high: "high",
-                    vertical: false,
-                }),
-                ("loom.note.filter", "lowest_note" | "highest_note") => Some(Range {
-                    high: "highest_note",
-                    vertical: false,
-                }),
-                ("loom.note.filter", "lowest_velocity" | "highest_velocity") => Some(Range {
-                    high: "highest_velocity",
-                    vertical: false,
-                }),
-                _ => None,
-            };
+            let moved = MOVED
+                .iter()
+                .find(|(keys, _)| keys.contains(&key))
+                .map(|(_, kind)| *kind);
             if let Some(kind) = moved {
                 assert_eq!(widget.map(|w| w.kind), Some(kind), "{}.{}", descriptor.id, param.name);
                 continue;
             }
             let knob = widget.is_some_and(|w| w.kind == loom_core::WidgetKind::Knob);
-            let expected = !inspector_only.contains(&(descriptor.id, param.name));
+            let expected = !inspector_only.contains(&key);
             assert_eq!(knob, expected, "{}.{}", descriptor.id, param.name);
         }
         let lights: Vec<&str> = panel
@@ -164,28 +266,10 @@ fn panels_follow_the_spec() {
             .filter(|w| w.kind == loom_core::WidgetKind::Light)
             .map(|w| w.bind())
             .collect();
-        let expected: &[&str] = match descriptor.id {
-            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" | "loom.note.arpeggiator" => &["gate"],
-            "loom.io.audio-in" => &["active"],
-            "loom.mod.envelope" => &["level"],
-            "loom.logic.memory" => &["state"],
-            // Trigger lights (panels.md, Lights for one-sample triggers).
-            // Phase Trigger's face has the lamp instead (module-faces.md,
-            // Which phase ring is which; #947 plan, question 12).
-            "loom.clock.divide" | "loom.phase.span" => &["fired"],
-            "loom.clock.quantise" => &["waiting", "fired"],
-            "loom.clock.start-reset" => &["started", "stopped", "reset"],
-            "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
-            "loom.clock.transport" => &["beat"],
-            "loom.phase.from-clock" => &["running"],
-            "loom.clock.counter" => &["wrapped"],
-            "loom.gate.shaper" | "loom.mod.envelope-follower" => &["gate"],
-            "loom.gate.repeater" => &["fired"],
-            "loom.logic.state-machine" => &["changed"],
-            "loom.phase.coupled" => &["fired1", "fired2", "fired3", "fired4"],
-            "loom.phys.bounce" => &["landed"],
-            _ => &[],
-        };
+        let expected = LIGHTS
+            .iter()
+            .find(|(modules, _)| modules.iter().any(|d| std::ptr::eq(*d, *descriptor)))
+            .map_or(&[][..], |(_, binds)| *binds);
         assert_eq!(lights, expected, "{}", descriptor.id);
         let meters: Vec<&str> = panel
             .widgets
@@ -193,12 +277,10 @@ fn panels_follow_the_spec() {
             .filter(|w| w.kind == loom_core::WidgetKind::Meter)
             .map(|w| w.bind())
             .collect();
-        let expected: &[&str] = match descriptor.id {
-            "loom.display.meter" => &["out"],
-            "loom.fx.dynamics" => &["reduction"],
-            "loom.mod.envelope-follower" => &["out"],
-            _ => &[],
-        };
+        let expected = METERS
+            .iter()
+            .find(|(modules, _)| modules.iter().any(|d| std::ptr::eq(*d, *descriptor)))
+            .map_or(&[][..], |(_, binds)| *binds);
         assert_eq!(meters, expected, "{}", descriptor.id);
         let scopes: Vec<&str> = panel
             .widgets
@@ -206,7 +288,7 @@ fn panels_follow_the_spec() {
             .filter(|w| w.kind == loom_core::WidgetKind::Scope)
             .map(|w| w.bind())
             .collect();
-        let expected: &[&str] = if descriptor.id == "loom.display.scope" {
+        let expected: &[&str] = if descriptor.id == display::SCOPE.id {
             &["out"]
         } else {
             &[]
@@ -253,6 +335,8 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
 /// Every toggle and button holds a parameter named Off and On, so the
 /// inspector shows it as a switch (module audit A-21).
 #[test]
+// edge: reads names from each descriptor's own panel and face data (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn every_named_choice_is_a_list_or_a_toggle() {
     use loom_core::WidgetKind as K;
     let mut knobs = Vec::new();
@@ -284,7 +368,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
                     d.id,
                     param.name
                 );
-                switches.retain(|&(id, name)| (id, name) != (d.id, param.name));
+                switches.retain(|key| !(key.is_of(d) && key.name() == param.name));
                 continue;
             }
             if param.options.choices.is_empty() {
@@ -298,21 +382,21 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         }
     }
     knobs.sort_unstable();
-    assert_eq!(
-        knobs,
-        [
-            ("loom.clock.clock", "note"),
-            ("loom.clock.clock", "ratio2"),
-            ("loom.clock.clock", "ratio3"),
-            ("loom.clock.clock", "ratio4"),
-            ("loom.clock.transport", "beat_unit"),
-            ("loom.gate.repeater", "note"),
-            ("loom.gate.shaper", "delay_note"),
-            ("loom.gate.shaper", "note"),
-            ("loom.note.hold", "note"),
-            ("loom.note.repeat", "note"),
-        ]
-    );
+    let mut expected = [
+        param!(clock::CLOCK, "note"),
+        param!(clock::CLOCK, "ratio2"),
+        param!(clock::CLOCK, "ratio3"),
+        param!(clock::CLOCK, "ratio4"),
+        param!(transport::TRANSPORT, "beat_unit"),
+        param!(gate::REPEATER, "note"),
+        param!(gate::SHAPER, "delay_note"),
+        param!(gate::SHAPER, "note"),
+        param!(note::HOLD, "note"),
+        param!(note::REPEAT, "note"),
+    ]
+    .map(|key| (key.descriptor().id, key.name()));
+    expected.sort_unstable();
+    assert_eq!(knobs, expected);
     assert!(lists >= 24, "{lists} lists");
     assert!(
         switches.is_empty(),
@@ -347,11 +431,11 @@ fn panels_are_no_wider_than_their_rows() {
 #[test]
 fn which_one_of_n_is_a_phase() {
     let span = loom_core::PortRange::Span(0.0, 1.0);
-    let selector = &crate::route::SELECTOR;
-    let scale = &crate::pitch::SCALE;
-    assert_eq!(selector.inputs[selector.input_index("select").unwrap()].range, span);
-    assert_eq!(scale.inputs[scale.input_index("select").unwrap()].range, span);
-    assert_eq!(scale.outputs[scale.output_index("scale").unwrap()].range, span);
+    let selector = &route::SELECTOR;
+    let scale = &pitch::SCALE;
+    assert_eq!(selector.inputs[input_index!(route::SELECTOR, "select")].range, span);
+    assert_eq!(scale.inputs[input_index!(pitch::SCALE, "select")].range, span);
+    assert_eq!(scale.outputs[output_index!(pitch::SCALE, "scale")].range, span);
 }
 
 /// Every parameter of a role is filled by at least one module that fills
@@ -359,6 +443,8 @@ fn which_one_of_n_is_a_phase() {
 /// audit A-10). A role that no built module fills yet is skipped: its
 /// parameters wait for the module its spec names.
 #[test]
+// edge: reads names from each descriptor's own panel and face data (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn every_role_parameter_has_a_module_behind_it() {
     let mut missing = Vec::new();
     for role in loom_core::roles::ALL {
@@ -410,8 +496,10 @@ fn on_and_off_parameters_are_named() {
 /// with a unit, such as Octave, is an amount and may be a knob. The
 /// exception is the one panels.md, principle 11, names.
 #[test]
+// edge: reads names from each descriptor's own panel and face data (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn counts_are_numbers_on_the_tile() {
-    let exceptions = [("loom.clock.transport", "beats")];
+    let exceptions = [param!(transport::TRANSPORT, "beats")];
     let mut knobs = Vec::new();
     for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
         for widget in descriptor.panel.widgets {
@@ -426,7 +514,7 @@ fn counts_are_numbers_on_the_tile() {
                 if param.options.integer
                     && param.unit.is_empty()
                     && param.options.choices.is_empty()
-                    && !exceptions.contains(&(descriptor.id, param.name))
+                    && !listed(&exceptions, descriptor, param.name)
                 {
                     knobs.push(format!("{} {}", descriptor.id, param.name));
                 }

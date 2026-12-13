@@ -6,6 +6,9 @@
 //! there, or remove the tile it was on. So a hold is found once, at the
 //! press (panels.md, What a press on a button holds).
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::App;
 use crate::canvas::View;
 use crate::surface::WidgetIndex;

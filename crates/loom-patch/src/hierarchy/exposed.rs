@@ -1,5 +1,8 @@
 //! Edits surface parameters and follows them down to their targets.
 
+// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 use loom_core::{ModuleDescriptor, Widget, WidgetKind};
 
