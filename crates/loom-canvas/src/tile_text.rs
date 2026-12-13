@@ -465,7 +465,9 @@ fn panel_text(module: &ModuleView) -> impl Iterator<Item = TextItem<'_>> {
     };
     let labels = module.panel.labels.iter().enumerate().filter_map(move |(i, label)| {
         let room = module.label_bounds(i)?;
-        Some(line(TextKind::Label(i), label.text.as_str(), room, 0.0))
+        // Inset as a frame title is, so a label at the panel's edge never
+        // touches the tile's border.
+        Some(line(TextKind::Label(i), label.text.as_str(), room, GAP))
     });
     let titles = module.panel.frames.iter().enumerate().filter_map(move |(i, frame)| {
         let room = module.frame_bounds(i).filter(|_| !frame.title.is_empty())?;

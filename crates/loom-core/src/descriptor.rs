@@ -31,8 +31,8 @@ pub use format::{decibel_text, number_text, percent_points, percent_text};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveWidget, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS,
-    MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveWidget, GridLane, GridSpec, LABEL_UNITS, LabelSpec,
+    MAX_ACROSS, MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,

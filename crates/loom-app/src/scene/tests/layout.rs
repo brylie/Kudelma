@@ -353,7 +353,8 @@ fn the_caption_of_a_box_stands_over_it() {
 /// Every row of controls is centred in its panel, as near as the grid
 /// allows: the room at its two ends differs by one unit at most. A number
 /// one grid row below knobs is part of their row ([`row_of`]).
-/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). It reads
+/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). A label
+/// beside a row, such as a row heading, is part of it. It reads
 /// the panel as declared, with every control shown: a row with a hidden
 /// control is centred again as the tile is laid out, which principle 5's
 /// tests check.
@@ -364,8 +365,19 @@ fn every_row_is_centred() {
         for widget in d.panel.widgets {
             let y = row_of(&d.panel, widget);
             let row: Vec<_> = d.panel.widgets.iter().filter(|w| row_of(&d.panel, w) == y).collect();
-            let left = row.iter().map(|w| w.x).min().unwrap();
-            let right = row.iter().map(|w| w.x + d.widget_size(w).0).max().unwrap();
+            let bottom = row.iter().map(|w| w.y + d.widget_size(w).1).max().unwrap();
+            let lowest = row.iter().map(|w| w.y).min().unwrap();
+            let headings = d.panel.labels.iter().filter(|l| (lowest..bottom).contains(&l.y));
+            let left = row
+                .iter()
+                .map(|w| w.x)
+                .chain(headings.clone().map(|l| l.x))
+                .min()
+                .unwrap();
+            let right = (row.iter().map(|w| w.x + d.widget_size(w).0))
+                .chain(headings.map(|l| l.x + l.width))
+                .max()
+                .unwrap();
             let room = d.panel.width - right;
             if left.abs_diff(room) > 1 {
                 off.push((d.id, y));

@@ -33,6 +33,32 @@ pub struct Panel {
     /// its neighbours (canvas-accessibility.md, rule 19). Set with
     /// [`Panel::spoken`].
     pub spoken: Option<PanelText>,
+    /// Static text on the panel, such as the row and column headings of a
+    /// grid of controls (panel-widgets.md, Label). Set with
+    /// [`Panel::labels`].
+    pub labels: &'static [LabelSpec],
+}
+
+/// Static text on a module's panel: one line, in the caption's size, that
+/// names what is beside it. It binds nothing, takes no focus, and is read
+/// as plain text (panel-widgets.md, Label).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LabelSpec {
+    /// Column of its left end.
+    pub x: u8,
+    /// Its row.
+    pub y: u8,
+    /// Its room, in grid units. Text that does not fit is cut with "…".
+    pub width: u8,
+    /// What it says.
+    pub text: &'static str,
+}
+
+impl LabelSpec {
+    /// A label of `text` at column `x`, row `y`, `width` units wide.
+    pub const fn new(x: u8, y: u8, width: u8, text: &'static str) -> Self {
+        Self { x, y, width, text }
+    }
 }
 
 impl Panel {
@@ -46,7 +72,14 @@ impl Panel {
             height,
             widgets,
             spoken: None,
+            labels: &[],
         }
+    }
+
+    /// The same panel, with static text on it.
+    pub const fn labels(mut self, labels: &'static [LabelSpec]) -> Self {
+        self.labels = labels;
+        self
     }
 
     /// The same panel, with a spoken line for the tile's description.
@@ -63,6 +96,7 @@ impl PartialEq for Panel {
         self.width == other.width
             && self.height == other.height
             && self.widgets == other.widgets
+            && self.labels == other.labels
             && self.spoken.is_some() == other.spoken.is_some()
     }
 }
@@ -1524,6 +1558,24 @@ impl ModuleDescriptor {
                         other.bind
                     };
                     return Err(name(&format!("overlaps `{other}`")));
+                }
+            }
+        }
+        for label in panel.labels {
+            let name = |problem: &str| format!("panel label \"{}\": {problem}", label.text);
+            if label.text.trim().is_empty() || label.width == 0 {
+                return Err(name("a label needs text and room"));
+            }
+            let (x, y, w) = (u16::from(label.x), u16::from(label.y), u16::from(label.width));
+            if x + w > u16::from(panel.width) || y >= u16::from(panel.height) {
+                return Err(name("outside the panel"));
+            }
+            for widget in panel.widgets {
+                let (ww, wh) = self.widget_size(widget);
+                let (wx, wy) = (u16::from(widget.x), u16::from(widget.y));
+                let apart = x >= wx + u16::from(ww) || wx >= x + w || y >= wy + u16::from(wh) || wy > y;
+                if !apart {
+                    return Err(name(&format!("overlaps `{}`", widget.bind)));
                 }
             }
         }

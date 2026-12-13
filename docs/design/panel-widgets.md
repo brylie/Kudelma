@@ -70,7 +70,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Step grid | Pattern data. Drawn as rows, a ring, or keys | Rows drawn, on the test modules | M3 |
 | | Waveform | Buffer data, with markers bound to parameters. Whole, or as the frames of a wavetable | No | M3 |
 | Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | Yes | M2.5 |
-| Static | Label | Text written in the panel | On a sub-patch's panel | M3 |
+| Static | Label | Text written in the panel | On a sub-patch's panel and a module's panel | M3 |
 
 [FR-PANEL-02](../product/requirements.md) lists this set, with these names, since ADR-0024 was accepted. Earlier names: "slider" is now the **fader**, "selector" the **select list**, and "graph" the **curve**. Each widget is still built only once its section here is Agreed.
 
@@ -632,6 +632,14 @@ A face is a picture of what the module does with its settings and signals: one o
 ### Label
 
 Text placed in a panel by the user or the author, for section titles and notes on front panels. It has no binding and is not focusable. Its text is part of the panel data, saved with the patch, and translatable later (NFR-UX-04).
+
+A module's descriptor places labels too (`Panel::labels`, a `LabelSpec` each), for the headings of a grid of controls, such as the Matrix's rows and columns. *Why:* a grid whose rows and columns are not named can only be read by hovering each control, and headings are how a table is read.
+
+- **Drawn** as a sub-patch's label is: one line in the caption's size, left-aligned, inset from its room's left end as a frame's title is, and cut with "…" when it does not fit its room.
+- **One grid row high,** `width` units wide. The registry refuses a label with no text or no room, one outside the panel, and one that overlaps a widget.
+- **Read in place.** The accessibility tree holds it as static text before the first widget, in the descriptor's order, that stands beside it on its right or starts below it. So a row's heading is read before the row, and the column headings before the first row.
+- **Not saved.** A module's labels belong to its descriptor, like its widgets. Only a designed panel's labels are written in the patch.
+- **Centring:** a label beside a row of controls is part of that row when the row is centred ([panels](panels.md), principle 7).
 
 ## Which modules use which widget
 
