@@ -24,7 +24,7 @@ Each generator is one primitive with one job. Where a familiar device is a few e
 
 ## Automaton (MT-SEQ-09)
 
-**Status:** Implemented. Agreed with the navigator on the plan for [#998](https://github.com/brylie/LoomDSP/issues/998) (2026-12-12). Brylie reads it before it is pushed: the default rule and the rule for a row that dies out are open to change.
+**Status:** Implemented. Agreed with the navigator on the plan for [#998](https://github.com/brylie/LoomDSP/issues/998) (2026-12-12). Brylie agreed the default rule (30) and the rule for a row that dies out (2026-12-13).
 
 `loom.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
 
@@ -36,7 +36,7 @@ Theory: an elementary cellular automaton (S. Wolfram, "Statistical Mechanics of 
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `trigger`, `gate`, `grown` (trigger) |
-| Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 16. `rule` ("Rule"): whole number 0 to 255, default 30. `start` ("Start"): One cell (default) or Random. `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 1. `seed` ("Seed"): in the inspector only. |
+| Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 16. `rule` ("Rule"): whole number 0 to 255, default 30 (agreed with Brylie, 2026-12-13: rule 30 never settles from one cell). `start` ("Start"): One cell (default) or Random. `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 1. `seed` ("Seed"): in the inspector only. |
 | Displays | `row`: steps 1 to 16 of the newest row as a readout, up to `steps`, in groups of four, 1 for a live cell and 0 for a dead one, step 1 first: "1000 0000 0000 0000" is one live cell on step 1. Steps 17 to 32 are not shown. `step`: the step it is on, counted from 1, and 0 before the first, for the face to come. |
 | Panel | Select lists for `source` and `start`, numbers for `steps` and `rule`, a knob for `length`, and the `row` readout. No face yet: it takes the step grid or the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)), which shows each step. |
 
@@ -48,7 +48,7 @@ Theory: an elementary cellular automaton (S. Wolfram, "Statistical Mechanics of 
 - **The start row.**
   - One cell: step 1 is live and the others are dead. *Why step 1:* a single cell then plays on the downbeat, and rules that spread from one cell spread from there.
   - Random: each cell is live with even odds, from the module's stream.
-- **A row that dies out.** When a row grows with no live cell, it is replaced by the start row, and `grown` still fires. *Why:* under every even rule, case 0 gives a dead cell, so a row with no live cell stays that way, and many of those rules (rule 0, rule 8, rule 32) reach it within a few rows. That would leave the module silent until a reset, as an all-low loop would on Shift Register. A rule that empties every row, such as rule 0, plays the start row, then grows an empty row that is replaced by the start row again: the start row plays every time round. A rule that empties every second row, such as one that turns the start row's single cell into an empty row, gives the start row and that row in turn. This departs from the theory, and the help page says so: a rule that empties the row starts again from the start row.
+- **A row that dies out.** When a row grows with no live cell, it is replaced by the start row, and `grown` still fires. *Why:* under every even rule, case 0 gives a dead cell, so a row with no live cell stays that way, and many of those rules (rule 0, rule 8, rule 32) reach it within a few rows. That would leave the module silent until a reset, as an all-low loop would on Shift Register. A rule that empties every row, such as rule 0, plays the start row, then grows an empty row that is replaced by the start row again: the start row plays every time round. A rule that empties every second row, such as one that turns the start row's single cell into an empty row, gives the start row and that row in turn. This departs from the theory, and the help page says so: a rule that empties the row starts again from the start row. *Agreed with Brylie (2026-12-13).*
 - **`reset`** returns the module to the start row in every mode, also while a phase cable drives it, and draws the random start row again from the seed (rule 1). In Clock mode it also returns to the wait before step 1, so the next clock plays step 1 of the start row and grows nothing. A `reset` and a `clock` on one frame act in that order. A reset on the frame of a wrap grows nothing, so the start row plays the whole way round. *Why:* a phrase clock made from the bar lands on the bar's wrap, and the start row must not be grown away on the frame it comes back.
 - **A changed `seed`,** while `start` is Random, gives a new start row and restarts the stream on the frame it changes, as a reset does, but keeps the playhead. With One cell, a new seed changes nothing.
 - **A changed `start`** takes effect at the next reset, or when a row dies out. *Why:* a turned list should not throw away a row that is playing.
