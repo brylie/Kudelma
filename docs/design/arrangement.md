@@ -169,6 +169,38 @@ Working with only primitives is powerful but slow, as Pure Data shows. LoomDSP k
 
 Rule options for Looper Group: round robin, random, or chosen by an input. Users' own saved abstractions use the same format, which is how the shared library grows (FR-SHARE-*).
 
+### Fade (MT-ARR-06)
+
+**Status:** Implemented. Agreed with Brylie on 2026-12-13, as a built-in sub-patch with its own panel. Code: `crates/loom-app/library/Fade.ron`; behaviour tests in `crates/loom-modules/tests/fade_builtin.rs`.
+
+A built-in abstraction that fades a signal, usually the whole patch before Audio Out, in and out.
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Cue toggle | `loom.logic.memory` | Toggle | Patch input `cue` into `a`; out into Cue or switch `in1` |
+| Fade switch | `loom.control.button` | Toggle, on | gate into Cue or switch `in2` |
+| Cue or switch | `loom.logic.logic` | Xor | into Fade level `gate` |
+| Fade level | `loom.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
+| Fader | `loom.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |
+| Silence | `loom.math.constant` | 0.0001 | into Sounding `b` |
+| Sounding | `loom.logic.compare` | Above | into Patch output `recording` |
+
+- **Ports:** inputs `in` (mono or stereo) and `cue`; outputs `out` and `recording`.
+- **Surface, in order:** `fade in` (In, 0.01 to 10 s, default 4 s), `fade out` (Out, 0.01 to 10 s, default 8 s), `fade` (the Fade button), the `level` light, and a meter on the sound. *Why two times:* a set often opens with a short fade in and closes with a long fade out.
+- **It fades in when the patch opens.** The Fade button starts on, so a patch shared with a Fade in it plays by itself. *Why:* a generative patch that opens silent looks broken.
+- **Each press of Fade, or each trigger in `cue`, flips it** between fading out and fading in. A flip during a fade turns it round from where it is, with no jump, as an AR envelope does.
+- **The fade is even in decibels:** the level moves in a straight line, and the Amplifier's exponential response maps it over 60 dB. It reaches silence at the end of a fade out.
+- **`recording` is high while any sound comes through,** from the start of a fade in until a fade out has ended. A recorder that follows it records from silence to silence, with the whole tail. No recorder exists yet ([#311](https://github.com/brylie/LoomDSP/issues/311)); until then the output is ready for one.
+- **The longest fade is 10 s,** the Envelope's longest time.
+
+#### Acceptance criteria
+
+- [x] It reads, flattens, and equals its example patch; nothing overlaps and no caption is cut (`builtin/tests.rs`).
+- [x] A cue fades both sides of a stereo signal in to full level, and the next out to silence, with no step larger than 1% of full scale from one sample to the next (`fade_builtin.rs`: `the_fade_goes_in_on_one_cue_and_out_on_the_next`).
+- [x] A cue during a fade turns it round from where it is, with no jump (`a_cue_during_a_fade_turns_it_round`).
+- [x] As it comes, it fades in when the patch opens; with Fade off and no cue it stays silent (`the_fade_fades_in_when_the_patch_opens`, `the_fade_waits_with_its_button_off`).
+- [x] `recording` is high from the start of a fade in until a fade out has ended (`recording_covers_the_whole_fade`).
+
 ## Dependencies
 
 | Needs | Why | Where |

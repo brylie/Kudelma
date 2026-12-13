@@ -1,21 +1,22 @@
-// The built-in Fade (MT-ARR-06) on a sine: press its Fade button to fade
-// the sound in over four seconds, and again to fade it out over eight. A
-// trigger in its cue input does the same, from a clock or a pad. Its
-// recording output stays high while any sound comes through.
+// The built-in Fade (MT-ARR-06) on a sine: the sound fades in over four
+// seconds when the patch opens. Press the Fade button to fade it out over
+// eight, and again to bring it back. A trigger in its cue input does the
+// same, from a clock or a pad. Its recording output stays high while any
+// sound comes through.
 // Its definition is the same as crates/loom-app/library/Fade.ron, which a
 // test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Fade",
-        description: "A sine through the built-in Fade. Press its Fade button to fade it in, and again to fade it out.",
+        description: "A sine through the built-in Fade. It fades in as the patch opens; press its Fade button to fade it out, and again to bring it back.",
         license: "CC0-1.0",
     ),
     subpatches: {
         "fade": SubPatch(
             metadata: Metadata(
                 name: "Fade",
-                description: "Fades a signal in on one cue and out on the next, with a gate that is high while any sound comes through, for a recorder.",
+                description: "Fades a signal in when the patch opens, then out and in again on each press or cue, with a gate that is high while any sound comes through, for a recorder.",
                 authors: ["LoomDSP contributors"],
                 license: "CC0-1.0",
             ),
@@ -29,8 +30,8 @@ Patch(
                 PatchModule(id: 7, kind: "loom.logic.compare@1", label: Some("Sounding"), position: Some((930.0, 330.0))),
                 PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("out"), position: Some((1260.0, 0.0))),
                 PatchModule(id: 9, kind: "loom.struct.output@1", label: Some("recording"), position: Some((1260.0, 330.0))),
-                PatchModule(id: 10, kind: "loom.control.button@1", label: Some("Fade switch"), position: Some((0.0, 660.0))),
-                PatchModule(id: 11, kind: "loom.logic.logic@1", label: Some("Cue or switch"), params: {"mode": 2.0}, position: Some((540.0, 0.0))),
+                PatchModule(id: 10, kind: "loom.control.button@1", label: Some("Fade switch"), params: {"on": 1.0}, position: Some((0.0, 510.0))),
+                PatchModule(id: 11, kind: "loom.logic.logic@1", label: Some("Cue or switch"), params: {"mode": 2.0}, position: Some((240.0, 510.0))),
             ],
             cables: [
                 PatchCable(from: (2, "out"), to: (3, "a")),

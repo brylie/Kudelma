@@ -46,14 +46,16 @@ fn constant(id: u32, value: f32) -> PatchModule {
 
 /// The example's Fade, fed a stereo pair of constants (0.5 left, -0.25
 /// right), cued at 0 s and 2 s by a Clock of one bar at 120 BPM, with fade
-/// in 0.5 s and fade out 0.5 s. With `recording`, the left side of the
-/// output is the Recording gate instead of the sound.
+/// in 0.5 s and fade out 0.5 s, and its button off, so the cues alone
+/// decide. With `recording`, the left side of the output is the Recording
+/// gate instead of the sound.
 fn patch(recording: bool) -> Patch {
     let mut patch = common::load_patch(&patch_path("fade.ron"));
     patch.modules.retain(|m| m.id == TILE || m.id == TRANSPORT);
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
     tile.params.insert("fade in".into(), 0.5);
     tile.params.insert("fade out".into(), 0.5);
+    tile.params.insert("fade".into(), 0.0);
     let mut cue = PatchModule::new(CUE, clock::CLOCK.kind());
     cue.params.insert("note".into(), 6.0);
     patch.modules.extend([
@@ -114,13 +116,36 @@ fn the_fade_goes_in_on_one_cue_and_out_on_the_next() {
     }
 }
 
-/// Before the first cue, nothing comes through.
+/// With its button off and no cue, nothing comes through.
 #[test]
-fn the_fade_starts_silent() {
+fn the_fade_waits_with_its_button_off() {
     let mut patch = patch(false);
     patch.cables.retain(|c| c.to != (TILE, "cue".to_string()));
     let (left, right) = play(&patch);
     assert!(left.iter().chain(&right).all(|x| x.abs() < 1e-6), "silent with no cue");
+}
+
+/// As it comes, with its button on and no cue, it fades in when the patch
+/// opens, so a shared patch plays by itself; a press of the button then
+/// fades it out.
+#[test]
+fn the_fade_fades_in_when_the_patch_opens() {
+    let mut patch = patch(false);
+    patch.cables.retain(|c| c.to != (TILE, "cue".to_string()));
+    patch
+        .modules
+        .iter_mut()
+        .find(|m| m.id == TILE)
+        .unwrap()
+        .params
+        .remove("fade");
+    let (left, _) = play(&patch);
+    assert!(
+        left[SECOND / 100] < 0.05,
+        "it starts from silence: {}",
+        left[SECOND / 100]
+    );
+    assert!((left[SECOND] - 0.5).abs() < 1e-4, "in at full level: {}", left[SECOND]);
 }
 
 /// Recording rises with the first cue and stays high until the fade out
@@ -134,4 +159,28 @@ fn recording_covers_the_whole_fade() {
         gate[SECOND * 2 + SECOND * 3 / 4] < 0.5,
         "low once the fade out has ended"
     );
+}
+
+/// A cue during a fade in turns it round from where it is: with 3 s fades
+/// and a cue every 2 s, the level stops short of full (two thirds of the
+/// way, which is 20 dB below full on the even-in-decibels fade), falls
+/// from there,
+/// and never jumps.
+#[test]
+fn a_cue_during_a_fade_turns_it_round() {
+    let mut patch = patch(false);
+    let tile = patch.modules.iter_mut().find(|m| m.id == TILE).unwrap();
+    tile.params.insert("fade in".into(), 3.0);
+    tile.params.insert("fade out".into(), 3.0);
+    let (left, _) = play(&patch);
+    let turn = SECOND * 2;
+    assert!(
+        left[turn] > 0.01 && left[turn] < 0.45,
+        "part way in at the second cue: {}",
+        left[turn]
+    );
+    assert!(left[turn + SECOND / 2] < left[turn], "it falls after the cue");
+    for pair in left.windows(2) {
+        assert!((pair[1] - pair[0]).abs() < 0.01, "no jump: {pair:?}");
+    }
 }

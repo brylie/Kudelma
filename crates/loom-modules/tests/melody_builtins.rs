@@ -9,7 +9,7 @@ use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
-use loom_modules::{io, mix};
+use loom_modules::{clock, io, mix};
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 /// Four bars at 120 BPM in 4/4: 32 eighth notes.
@@ -27,6 +27,9 @@ const TILE: u32 = 1;
 const TRANSPORT: u32 = 6;
 const JOIN: u32 = 98;
 const OUT: u32 = 99;
+
+/// The id given to a one-bar Clock that resets the tile.
+const BAR_RESET: u32 = 97;
 
 /// The example `name` with the tile's `pitch` on the left and its `gate` on
 /// the right, its exposed items set to `params`, and nothing else sounding.
@@ -147,4 +150,33 @@ fn changing_melody_follows_lowest_and_span() {
         -0.1,
         -0.05,
     );
+}
+
+/// `patch` with a Clock that triggers the tile's `reset` at the start of
+/// every bar, eight eighth notes.
+fn reset_every_bar(mut patch: Patch) -> Patch {
+    let mut bar = PatchModule::new(BAR_RESET, clock::CLOCK.kind());
+    bar.params.insert("note".into(), 6.0);
+    patch.modules.push(bar);
+    patch.cables.push(PatchCable {
+        from: (BAR_RESET, "trigger".into()),
+        to: (TILE, "reset".into()),
+    });
+    patch
+}
+
+/// A trigger in `reset` each bar makes both melodies play the same eight
+/// notes every bar, even where Changing melody would drift.
+#[test]
+fn reset_repeats_the_line() {
+    for (name, params) in [
+        ("scale-melody.ron", &[][..]),
+        ("changing-melody.ron", &[("change", 0.5)][..]),
+    ] {
+        let line = notes(&reset_every_bar(patch(name, params)), 512);
+        assert!(distinct(&line[..8]) >= 3, "{name} has a tune: {line:?}");
+        for i in 8..line.len() {
+            assert_eq!(line[i], line[i - 8], "{name}: note {i} repeats bar one");
+        }
+    }
 }
