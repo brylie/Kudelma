@@ -189,7 +189,7 @@ fn a_level_reports_its_glide() {
 }
 
 /// A new right side copies the left side's rotation, so both sides turn
-/// together (spec, Stereo and voices).
+/// together (spec, Stereo).
 #[test]
 fn a_copy_keeps_the_rotation() {
     let mut left = matrix(&[(Matrix::FADE, 0.0)]);

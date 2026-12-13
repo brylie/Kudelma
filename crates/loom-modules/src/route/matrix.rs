@@ -88,8 +88,7 @@ pub static MATRIX: ModuleDescriptor = ModuleDescriptor {
         input("in2", "In 2"),
         input("in3", "In 3"),
         input("in4", "In 4"),
-        // These two downmix, so both sides of a stereo cable and every voice
-        // turn together.
+        // These two downmix, so both sides of a stereo cable turn together.
         PortSpec {
             name: "rotate",
             label: "Rotate",
@@ -359,7 +358,7 @@ const _: () = {
 
 impl Module for Matrix {
     /// Takes the running state of another instance (ADR-0022), so a new right
-    /// side or voice carries on in the left side's rotation.
+    /// side carries on in the left side's rotation.
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         loom_core::copy_state(self, other)
     }
