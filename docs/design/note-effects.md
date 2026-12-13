@@ -280,7 +280,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 | Inputs, outputs | none. It reads the MIDI input. |
 | Parameters | `channel`: whole 0 to 16, default 0. |
 | Displays | `note` (the last note-on's pitch, 0.1 per octave from middle C, shown as a note name such as "C4"), `velocity` (its velocity, 0 to 127), `controller` (the last controller: 0 to 127 a controller number, 128 pitch bend, 129 channel pressure), `value` (its value: 0 to 127, or −8,192 to 8,191 for pitch bend). All Level. |
-| Panel | A row with a readout of the note and one of its velocity, and a row with a readout of the controller and one of its value. 12 × 4. `channel` in the inspector. |
+| Panel | A row with a readout of the note and one of its velocity, and a row with a readout of the controller and one of its value, one grid row lower so its captions clear the boxes above. 12 × 5. `channel` in the inspector. |
 
 - **Before the first message** each line reads "--" (the display value is NaN), so a player sees nothing has arrived yet.
 - **The controller line** reads "CC 74" for a controller, "Pitch bend" or "Pressure" for the others. Each message replaces the last; a note-off changes nothing. *Why bend and pressure here:* a player checking a keyboard moves its wheels and presses its keys, and wants to see that they arrive.

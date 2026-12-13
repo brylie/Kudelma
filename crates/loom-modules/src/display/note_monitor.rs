@@ -35,14 +35,16 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(NoteMonitor::default())),
+    // The second row stands one grid row lower, so its captions clear the
+    // first row's boxes.
     panel: Panel::new(
         12,
-        4,
+        5,
         &[
             Widget::readout(0, 0, 6, "note"),
             Widget::readout(6, 0, 6, "velocity"),
-            Widget::readout_text(0, 2, 6, "controller", controller_text),
-            Widget::readout_text(6, 2, 6, "value", value_text),
+            Widget::readout_text(0, 3, 6, "controller", controller_text),
+            Widget::readout_text(6, 3, 6, "value", value_text),
         ],
     )
     .spoken(spoken_line),
