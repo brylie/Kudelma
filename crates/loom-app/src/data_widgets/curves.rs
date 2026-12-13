@@ -96,7 +96,7 @@ pub(crate) fn flags_of(curve: &Curve, spec: &CurveSpec) -> Vec<CurveFlag> {
         .filter_map(|(index, marker)| {
             Some(CurveFlag {
                 marker: index,
-                label: marker.label.to_lowercase(),
+                label: marker.label.to_owned(),
                 point: curve.marker(marker.id)?,
                 shape: match marker.flag {
                     MarkerFlag::Point => FlagShape::Point,

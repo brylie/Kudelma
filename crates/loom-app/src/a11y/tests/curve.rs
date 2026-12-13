@@ -194,7 +194,7 @@ fn a_marked_point_is_kept_and_the_line_says_why() {
     ui.a11y_action(&middle, Action::Focus);
     let _ = ui.redraw();
     tap(&mut ui, Key::Delete);
-    assert_eq!(ui.app().alerts.status(), "This point holds the hold marker.");
+    assert_eq!(ui.app().alerts.status(), "This point holds the Hold marker.");
     let _ = ui.redraw();
     assert_eq!(ui.a11y_tree().node_by_id(&middle).number(), Some(0.5), "still there");
 }
@@ -217,9 +217,9 @@ fn a_point_s_menu_moves_a_marker_to_it() {
     assert_eq!(
         labels,
         [
-            "Move hold marker here",
-            "Move start marker here",
-            "Move end marker here"
+            "Move Hold marker here",
+            "Move Start marker here",
+            "Move End marker here"
         ]
     );
     let message = menu.items[0].message.clone().expect("an action");
@@ -234,5 +234,5 @@ fn a_point_s_menu_moves_a_marker_to_it() {
     // The reader opens the same menu, now without the marker the point holds.
     ui.a11y_action(&middle, Action::ShowContextMenu);
     let menu = ui.app().menu_model().expect("the point's menu");
-    assert_eq!(menu.items[0].label, "Move start marker here");
+    assert_eq!(menu.items[0].label, "Move Start marker here");
 }

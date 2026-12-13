@@ -171,7 +171,7 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
 
 /// The words that say why a remove of `point` did nothing, when the point
 /// holds a marker of `curve` in a slot with `spec`, odd symmetry's twin
-/// counted: "This point holds the hold marker." `None` for any other
+/// counted: "This point holds the Hold marker." `None` for any other
 /// point (panel-widgets.md, Curve, Pointer).
 pub(crate) fn kept_for_marker(curve: &Curve, spec: &CurveSpec, point: usize) -> Option<String> {
     let point = if spec.odd {
@@ -184,7 +184,7 @@ pub(crate) fn kept_for_marker(curve: &Curve, spec: &CurveSpec, point: usize) -> 
     };
     let (id, _) = curve.markers().iter().find(|&&(_, index)| index == point)?;
     let label = spec.marker(id).map_or(id.as_str(), |marker| marker.label);
-    Some(format!("This point holds the {} marker.", label.to_lowercase()))
+    Some(format!("This point holds the {} marker.", label))
 }
 
 impl App {
@@ -239,7 +239,7 @@ impl App {
     }
 
     /// The context menu's items for point `point` of the curve at `widget`
-    /// on `tile`: "Move hold marker here" for each marker the slot declares
+    /// on `tile`: "Move Hold marker here" for each marker the slot declares
     /// that is not on the point already, in the order the slot declares
     /// them, each with its marker's index and the edit it sends
     /// (panel-widgets.md, Curve, Context menu).
@@ -262,11 +262,7 @@ impl App {
                     edit: CurveEdit::Mark { marker: index, point },
                     moving: false,
                 });
-                (
-                    index,
-                    format!("Move {} marker here", marker.label.to_lowercase()),
-                    message,
-                )
+                (index, format!("Move {} marker here", marker.label), message)
             })
             .collect()
     }

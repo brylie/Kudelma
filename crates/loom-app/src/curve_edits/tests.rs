@@ -204,7 +204,7 @@ fn a_point_is_removed_but_not_an_end_or_a_marker() {
     // The status line says why, in the marker's own label.
     assert_eq!(
         kept_for_marker(&start, &HOLD, 2).as_deref(),
-        Some("This point holds the hold marker.")
+        Some("This point holds the Hold marker.")
     );
     assert_eq!(kept_for_marker(&start, &HOLD, 1), None, "no marker there");
 }

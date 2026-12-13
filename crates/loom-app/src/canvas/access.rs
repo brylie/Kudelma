@@ -808,11 +808,9 @@ pub(crate) fn marker_words(data: &loom_canvas::CurveData, point: usize) -> Strin
 }
 
 /// "Hold marker here.": what a screen reader and the status line say of a
-/// marker on a point, from its label in any case.
+/// marker on a point, in its label as the module declares it.
 pub(crate) fn marker_here(label: &str) -> String {
-    let mut chars = label.chars();
-    let first: String = chars.next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-    format!("{first}{} marker here.", chars.as_str().to_lowercase())
+    format!("{label} marker here.")
 }
 
 /// What the status line announces as a curve's selected part moves from
