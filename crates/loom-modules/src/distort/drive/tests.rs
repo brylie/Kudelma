@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use core::f64::consts::TAU;
 use loom_core::testing::run;
 
@@ -195,7 +196,7 @@ fn every_match_gain_is_at_most_1_1() {
 /// that times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
-    let gain = crate::fx::OUTPUT_TOP;
+    let gain = fx::OUTPUT_TOP;
     let mut rng = loom_dsp::random::Rng::new(5);
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 480];
@@ -206,7 +207,7 @@ fn huge_inputs_stay_bounded() {
                 &[
                     (Drive::MODE, mode),
                     (Drive::DRIVE, 1.0),
-                    (Drive::OUTPUT, crate::fx::OUTPUT_TOP),
+                    (Drive::OUTPUT, fx::OUTPUT_TOP),
                 ],
             );
             let out = process_at(rate, &mut module, &noise, 512);

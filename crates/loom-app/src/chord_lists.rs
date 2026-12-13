@@ -7,15 +7,38 @@
 //! The words come from one table, [`crate::chord_words`], so a list, a
 //! cell's hover text, and a screen reader never name a chord two ways.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::App;
 use crate::chord_words::{self, Form, ROOT_NAMES};
 use crate::edits::{ArrowEvent, ArrowGroup, ClickEvent, ClickGroup, GridCell};
 use crate::grid_edits::Unsent;
 use loom_canvas::{AppList, WidgetValue};
 use loom_core::{
-    Chord, ChordEntry, ChordField, ChordRoot, ChordShape, Controller, DataKind, ModuleId, NoteName, Pattern,
-    ScaleTables, SlotData,
+    Chord, ChordEntry, ChordField, ChordRoot, ChordShape, Controller, DataKey, DataKind, ModuleId, Node, NoteName,
+    ParamKey, Pattern, ScaleTables, SlotData, data, display, param,
 };
+use loom_modules::{note, pitch};
+
+/// The Chord module's Patch or Own scale setting.
+const CHORD_SCALE: ParamKey = param!(note::CHORD, "scale");
+/// The Chord module's own root note.
+const CHORD_ROOT: ParamKey = param!(note::CHORD, "root");
+/// The Chord module's own scale.
+const CHORD_OWN_SCALE: DataKey = data!(note::CHORD, "scale");
+
+/// The value of `key` on `node`, when `node` is of the key's module.
+fn param_on(node: &Node, key: ParamKey) -> Option<f32> {
+    key.is_of(node.descriptor)
+        .then(|| node.params.get(key.index()).copied())
+        .flatten()
+}
+
+/// The data in slot `key` of `node`, when `node` is of the key's module.
+fn data_on(node: &Node, key: DataKey) -> Option<&SlotData> {
+    key.is_of(node.descriptor).then(|| node.data(key.index())).flatten()
+}
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -344,18 +367,17 @@ pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId, active: f32)
         return count;
     };
     let d = node.descriptor;
-    let param = |name: &str| d.param_index(name).and_then(|index| node.params.get(index)).copied();
-    let own = param("scale").is_some_and(|value| value >= 0.5);
-    let own_bits = d
-        .data_index("scale")
-        .filter(|_| own)
-        .map(|index| match node.data(index) {
-            Some(SlotData::Pattern(pattern)) => own_bits(pattern),
-            // A slot at its default has every class in.
-            _ => u64::MAX,
-        });
+    let own = param_on(node, CHORD_SCALE).is_some_and(|value| value >= 0.5);
+    let own_bits = (own && CHORD_OWN_SCALE.is_of(d)).then(|| match data_on(node, CHORD_OWN_SCALE) {
+        Some(SlotData::Pattern(pattern)) => own_bits(pattern),
+        // A slot at its default has every class in.
+        _ => u64::MAX,
+    });
     let scale = match own_bits {
-        Some(bits) => loom_core::scale::Scale::new(param("root").unwrap_or(0.0).round().clamp(0.0, 63.0) as u8, bits),
+        Some(bits) => loom_core::scale::Scale::new(
+            param_on(node, CHORD_ROOT).unwrap_or(0.0).round().clamp(0.0, 63.0) as u8,
+            bits,
+        ),
         None => {
             // The display counts from 1; 0 before the engine runs.
             *tables.view((active.round().max(1.0) as usize) - 1).scale
@@ -370,9 +392,10 @@ fn active_scale(controller: &Controller, id: ModuleId) -> f32 {
     let Some(node) = controller.graph().node(id) else {
         return 0.0;
     };
-    (node.descriptor.displays.iter())
-        .position(|display| display.name == "active")
-        .and_then(|index| controller.display(id, index))
+    let active = display!(pitch::SCALE, "active");
+    (active.is_of(node.descriptor))
+        .then(|| controller.display(id, active.index()))
+        .flatten()
         .unwrap_or(0.0)
 }
 
@@ -423,22 +446,11 @@ impl ScaleInputs {
             })
         });
         let node = graph.node(chord);
-        let param = |name: &str| {
-            let node = node?;
-            node.descriptor
-                .param_index(name)
-                .and_then(|index| node.params.get(index))
-                .copied()
-        };
-        let own = node.and_then(|node| {
-            node.descriptor
-                .data_index("scale")
-                .and_then(|index| node.data(index))
-                .cloned()
-        });
+        let param = |key: ParamKey| node.and_then(|node| param_on(node, key));
+        let own = node.and_then(|node| data_on(node, CHORD_OWN_SCALE)).cloned();
         Self {
             patch,
-            chord: [param("scale"), param("root")],
+            chord: [param(CHORD_SCALE), param(CHORD_ROOT)],
             own,
         }
     }
@@ -461,15 +473,9 @@ impl ScaleInputs {
             _ => false,
         };
         let node = graph.node(chord);
-        let param = |name: &str| {
-            let node = node?;
-            node.descriptor
-                .param_index(name)
-                .and_then(|index| node.params.get(index))
-                .copied()
-        };
-        let own = node.and_then(|node| node.descriptor.data_index("scale").and_then(|index| node.data(index)));
-        patch_same && self.chord == [param("scale"), param("root")] && self.own.as_ref() == own
+        let param = |key: ParamKey| node.and_then(|node| param_on(node, key));
+        let own = node.and_then(|node| data_on(node, CHORD_OWN_SCALE));
+        patch_same && self.chord == [param(CHORD_SCALE), param(CHORD_ROOT)] && self.own.as_ref() == own
     }
 }
 

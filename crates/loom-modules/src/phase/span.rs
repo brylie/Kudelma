@@ -6,6 +6,7 @@ use loom_core::signal::{WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -115,7 +116,7 @@ struct SpanPhase {
 }
 
 impl SpanPhase {
-    const BARS: usize = SPAN.param_index("bars").unwrap();
+    const BARS: usize = param_index!(SPAN, "bars");
 
     fn new() -> Self {
         Self {

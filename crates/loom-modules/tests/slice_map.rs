@@ -7,8 +7,12 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use loom_core::{Buffer, EngineConfig, EngineParts, ModuleId, OutputSafety, SlotData, create_engine};
+use loom_core::{
+    Buffer, EngineConfig, EngineParts, ModuleId, OutputSafety, SlotData, create_engine, data_index, input, output,
+    param,
+};
 use loom_modules::sample::{READER, SLICES};
+use loom_modules::{io, math, transport};
 use loom_test::{Harness, Signal, reference};
 
 use crate::common::SAMPLE_RATE;
@@ -30,8 +34,8 @@ const TOLERANCE: f32 = 5e-7;
 fn reference_slice_map() {
     Harness::new(&SLICES)
         .seconds(0.05)
-        .input("slice", Signal::phase(20.0))
-        .param("count", 8.0)
+        .input(input!(SLICES, "slice"), Signal::phase(20.0))
+        .param(param!(SLICES, "count"), 8.0)
         .check(reference!("slice_map"));
 }
 
@@ -72,24 +76,34 @@ fn patch(share: f32) -> Patch {
     };
     let mut parts = create_engine(registry(), config);
     let c = &mut parts.controller;
-    c.add_module("loom.clock.transport").unwrap();
-    let reader = c.add_module(READER.id).unwrap();
+    c.add_module(&transport::TRANSPORT).unwrap();
+    let reader = c.add_module(&READER).unwrap();
     let data = SlotData::Buffer(Arc::new(Buffer::new(vec![ramp()], SAMPLE_RATE)));
-    c.set_data(reader, READER.data_index("audio").unwrap(), data).unwrap();
-    c.set_param_named(reader, "start", 0.0).unwrap();
-    c.set_param_named(reader, "end", 0.0).unwrap();
-    c.set_param_named(reader, "crossfade", 0.0).unwrap();
-    let map = c.add_module(SLICES.id).unwrap();
-    c.set_param_named(map, "count", 4.0).unwrap();
-    c.add_assignment_named(map, "start", reader, "start", 1.0).unwrap();
-    c.add_assignment_named(map, "end", reader, "end", 1.0).unwrap();
-    let slice = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(slice, "value", share).unwrap();
-    c.connect_named(slice, "out", map, "slice").unwrap();
-    let trigger = c.add_module("loom.math.constant").unwrap();
-    c.connect_named(trigger, "out", reader, "trigger").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(reader, "out", out, "in").unwrap();
+    c.set_data(reader, data_index!(READER, "audio"), data).unwrap();
+    c.set(reader, param!(READER, "start"), 0.0).unwrap();
+    c.set(reader, param!(READER, "end"), 0.0).unwrap();
+    c.set(reader, param!(READER, "crossfade"), 0.0).unwrap();
+    let map = c.add_module(&SLICES).unwrap();
+    c.set(map, param!(SLICES, "count"), 4.0).unwrap();
+    c.assign(map, output!(SLICES, "start"), reader, param!(READER, "start"), 1.0)
+        .unwrap();
+    c.assign(map, output!(SLICES, "end"), reader, param!(READER, "end"), 1.0)
+        .unwrap();
+    let slice = c.add_module(&math::CONSTANT).unwrap();
+    c.set(slice, param!(math::CONSTANT, "value"), share).unwrap();
+    c.connect_ports(slice, output!(math::CONSTANT, "out"), map, input!(SLICES, "slice"))
+        .unwrap();
+    let trigger = c.add_module(&math::CONSTANT).unwrap();
+    c.connect_ports(
+        trigger,
+        output!(math::CONSTANT, "out"),
+        reader,
+        input!(READER, "trigger"),
+    )
+    .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(reader, output!(READER, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     Patch { parts, slice, trigger }
 }
@@ -111,7 +125,7 @@ fn render(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
 fn trigger_and_play(patch: &mut Patch, frames: usize, block: usize) -> Vec<f32> {
     render(&mut patch.parts, 2 * SETTLED, block);
     let c = &mut patch.parts.controller;
-    c.set_param_named(patch.trigger, "value", 1.0).unwrap();
+    c.set(patch.trigger, param!(math::CONSTANT, "value"), 1.0).unwrap();
     render(&mut patch.parts, frames, block)
 }
 
@@ -163,7 +177,7 @@ fn a_slice_change_while_playing_fades() {
     patch
         .parts
         .controller
-        .set_param_named(patch.slice, "value", 0.1)
+        .set(patch.slice, param!(math::CONSTANT, "value"), 0.1)
         .unwrap();
     let after = render(&mut patch.parts, 4 * N5, 128);
     let mut out = before[N5..].to_vec();

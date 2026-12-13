@@ -34,7 +34,7 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Sync** (`sync`) | Free or Synced | Free | Free: run at the rate while the phase input has no cable. Synced: follow the phase input. |
-| **Rate** (`rate`) | 0.01 to 50 Hz, logarithmic | 1 Hz | How many waves per second in free mode, while the phase input has no cable. |
+| **Rate** (`rate`) | 0.01 to 50 Hz, logarithmic | 1 Hz | How many waves per second in free mode, while the phase input has no cable. An assignment on it speeds the wave up and slows it down. |
 | **Cycles** (`cycles`) | 1 to 16, whole numbers | 1 | How many waves fit in one cycle of the phase input, in synced mode or with a cable in it. |
 | **Shape** (`shape`) | Sine, Triangle, Ramp up, Ramp down, or Square | Sine | The wave: sine, triangle, ramp up, ramp down, or square. |
 | **Amount** (`amount`) | -1 to 1 | 1 | How much of the wave the four wave outputs give. Below 0 turns it upside down; 0 leaves a flat line at Offset. |

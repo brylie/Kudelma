@@ -93,6 +93,8 @@ impl Case {
 
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
+use loom_core::ModuleDescriptor;
+use loom_modules::{display, fx, lfo, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -200,14 +202,18 @@ const NUMBER: &[Case] = &[
         .zoomed(READABLE_ZOOM),
 ];
 
-/// The cases of the module with this ID, in sheet order.
-pub(super) fn of(id: &str) -> &'static [Case] {
-    match id {
-        "loom.fx.delay" => DELAY,
-        "loom.fx.delay-line" => DELAY_LINE,
-        "loom.filter.all-pass" => ALL_PASS,
-        "loom.display.number" => NUMBER,
-        "loom.mod.lfo" => LFO,
-        _ => &[],
-    }
+/// The modules with cases of their own, and their cases.
+const OWN: [(&ModuleDescriptor, &[Case]); 5] = [
+    (&fx::delay::DELAY, DELAY),
+    (&time::DELAY, DELAY_LINE),
+    (&time::ALLPASS, ALL_PASS),
+    (&display::NUMBER, NUMBER),
+    (&lfo::LFO, LFO),
+];
+
+/// The cases of this module, in sheet order.
+pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {
+    OWN.iter()
+        .find(|(own, _)| own.id == module.id)
+        .map_or(&[], |(_, cases)| cases)
 }

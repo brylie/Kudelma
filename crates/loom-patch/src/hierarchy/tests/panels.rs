@@ -4,6 +4,7 @@
 use super::*;
 use crate::slot::tests::SLOT_FILE;
 use crate::{Mode, PanelKind};
+use loom_modules::filter;
 
 /// A Voice with a knob, a light, and a scope of its own, and the knob and
 /// the light of a nested Env. Both have a designed panel.
@@ -496,7 +497,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         subpatch: Some("voice".into()),
         ..PatchModule::new(1, SUBPATCH_KIND)
     });
-    outer.modules.push(PatchModule::new(2, "loom.filter.multimode@2"));
+    outer.modules.push(PatchModule::new(2, filter::SVF.kind()));
     for (name, module, param) in [("A", 1, "cutoff"), ("B", 2, "cutoff")] {
         outer.exposed.push(Exposed {
             name: name.into(),
@@ -529,7 +530,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         .map(|(_, id)| id)
         .unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.one-pole@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, &filter::ONEPOLE.kind())
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     for level in [ModulePath::top(2), ModulePath::top(2).child(1)] {

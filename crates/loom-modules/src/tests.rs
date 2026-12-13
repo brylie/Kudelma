@@ -1,10 +1,13 @@
 mod lists;
+use crate::{env, lfo};
 use lists::{
     INSPECTOR_ONLY, KEYS_NOT_FROM_LABELS, MULTIPLES, NON_KNOB, NUMBERS_OF_DB, SWITCHES, TIMES_FROM_0, TRIMS_IN_DB,
 };
+use loom_core::{DisplayKey, ModuleDescriptor, OutputKey, ParamKey};
 
 mod mappings;
 mod panels;
+mod shared_names;
 mod streams;
 
 /// Every built-in module follows the text rules (port-and-parameter-text.md,
@@ -69,11 +72,11 @@ fn module_text_follows_the_rules() {
 /// A choice parameter's range and default read as its choice names.
 #[test]
 fn choice_ranges_read_as_names() {
-    let env = crate::registry().resolve("loom.mod.envelope").unwrap();
+    let env = &env::ENVELOPE;
     let mode = env.params.iter().find(|p| p.name == "mode").unwrap();
     assert_eq!(mode.range_text(), "ADSR, AD, or AR");
     assert_eq!(mode.default_text(), "ADSR");
-    let lfo = crate::registry().resolve("loom.mod.lfo").unwrap();
+    let lfo = &lfo::LFO;
     let shape = lfo.params.iter().find(|p| p.name == "shape").unwrap();
     assert!(shape.range_text().contains(", or "), "{}", shape.range_text());
 }
@@ -190,34 +193,31 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 /// Factors whose convention is read in percent past 100, such as a stereo
 /// width shown 0 to 200% (ADR-0076, rule 1). None is built yet: the module
 /// that adds one adds its entry.
-const PERCENT_PAST_ONE: &[(&str, &str)] = &[];
+const PERCENT_PAST_ONE: &[ParamKey] = &[];
 
-/// Every entry of an allowlist names a module and a key that exist, so a
-/// rename or a removal never leaves a stale entry that excuses nothing, or
-/// excuses the next module that takes the name.
-#[test]
-fn every_allowlist_entry_names_a_real_key() {
-    let registry = crate::registry();
-    let lists: [(&str, &[(&str, &str)]); 3] = [
-        ("KEYS_NOT_FROM_LABELS", KEYS_NOT_FROM_LABELS),
-        ("NUMBERS_OF_DB", NUMBERS_OF_DB),
-        ("PERCENT_PAST_ONE", PERCENT_PAST_ONE),
-    ];
-    for (list, entries) in lists {
-        for &(id, key) in entries {
-            let d = registry
-                .resolve(id)
-                .unwrap_or_else(|_| panic!("{list}: no module {id}"));
-            assert!(
-                keys_and_labels(d).iter().any(|&(k, _)| k == key),
-                "{list}: {id} has no key `{key}`"
-            );
+/// A key of the kinds the key-word allowlist names: outputs, parameters,
+/// and displays.
+#[derive(Clone, Copy, Debug)]
+enum AnyKey {
+    Output(OutputKey),
+    Param(ParamKey),
+    Display(DisplayKey),
+}
+
+impl AnyKey {
+    /// True when the key is of module type `d` and named `name`.
+    fn is(self, d: &ModuleDescriptor, name: &str) -> bool {
+        match self {
+            AnyKey::Output(key) => key.is_of(d) && key.name() == name,
+            AnyKey::Param(key) => key.is_of(d) && key.name() == name,
+            AnyKey::Display(key) => key.is_of(d) && key.name() == name,
         }
     }
-    for &(id, key) in NUMBERS_OF_DB.iter().chain(PERCENT_PAST_ONE) {
-        let d = registry.resolve(id).expect("checked above");
-        assert!(d.param_index(key).is_some(), "{id}.{key} is not a parameter");
-    }
+}
+
+/// True when `list` holds the parameter `name` of module type `d`.
+fn listed(list: &[ParamKey], d: &ModuleDescriptor, name: &str) -> bool {
+    list.iter().any(|key| key.is_of(d) && key.name() == name)
 }
 
 /// The short words a key may use for a longer one: the acronyms of
@@ -351,7 +351,10 @@ fn keys_follow_the_name_rule() {
                     ));
                 }
             }
-            if label.is_empty() || matches!(key, "in" | "out") || KEYS_NOT_FROM_LABELS.contains(&(d.id, key)) {
+            if label.is_empty()
+                || matches!(key, "in" | "out")
+                || KEYS_NOT_FROM_LABELS.iter().any(|entry| entry.is(d, key))
+            {
                 continue;
             }
             let label_words: Vec<String> = label

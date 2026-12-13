@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::filter;
 
 /// With several modules selected, or none, nothing in the inspector acts.
 #[test]
@@ -54,7 +55,7 @@ fn a_port_tile() {
 /// model the view draws.
 fn filter_inspector() -> (crate::ui_test::Ui, super::super::ModuleRows) {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let id = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![id.0])));
@@ -179,7 +180,7 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     let first_part = rows.choices[1].to.clone();
     assert_eq!(
         first_part,
-        crate::slots::SwapTarget::Module("loom.filter.ladder@1".into()),
+        crate::slots::SwapTarget::Module(filter::LADDER.kind()),
         "the Ladder is the first part"
     );
     assert_eq!(

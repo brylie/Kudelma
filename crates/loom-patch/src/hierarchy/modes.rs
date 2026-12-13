@@ -12,6 +12,9 @@
 //! The mode edits here change only the overlay, as collapse and dissolve
 //! do: the caller syncs and commits.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 use crate::flatten::{ADDED_STEP, Added, Flat, MEMBER_STEP};
 

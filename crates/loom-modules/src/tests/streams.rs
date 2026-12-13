@@ -2,6 +2,8 @@
 //! (rand.rs, [`crate::rand::Streams`]).
 
 use super::lists::STREAMS;
+use crate::osc;
+use loom_core::shared_names::SEED;
 
 /// The words every stream of every module starts from at the module's
 /// default seed, on every channel (16 voices of two sides) and lane, are
@@ -11,19 +13,21 @@ use super::lists::STREAMS;
 /// in the check too. If this ever fails, change the key of one of the two
 /// modules it names.
 #[test]
+// edge: reads each module's `seed`, a name many share (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn no_two_streams_start_alike_at_default_seeds() {
     let mut words: Vec<(u32, String)> = Vec::new();
     for streams in STREAMS {
         let d = streams.descriptor;
         let seed = d
-            .param_index("seed")
+            .param_index(SEED)
             .map(|i| crate::rand::seed_from(d.params[i].default))
             .unwrap_or_else(|| panic!("{} has streams but no seed parameter", d.id));
         for channel in 0..32 {
             for lane in 0..streams.lanes {
                 let word = streams.word(seed, channel, lane);
                 words.push((word, format!("{} channel {channel} lane {lane}", d.id)));
-                if std::ptr::eq(d, &crate::osc::NOISE) {
+                if std::ptr::eq(d, &osc::NOISE) {
                     words.push((
                         word ^ loom_dsp::noise::AUX_SALT,
                         format!("{} channel {channel} pink rows", d.id),
@@ -42,10 +46,12 @@ fn no_two_streams_start_alike_at_default_seeds() {
 /// through declared streams, and is in [`STREAMS`], so the check above
 /// covers it.
 #[test]
+// edge: finds every module with a `seed`, a name many share (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn every_seeded_module_declares_its_streams() {
     let missing: Vec<&str> = crate::ALL
         .iter()
-        .filter(|d| d.param_index("seed").is_some())
+        .filter(|d| d.param_index(SEED).is_some())
         .filter(|d| !STREAMS.iter().any(|s| std::ptr::eq(s.descriptor, **d)))
         .map(|d| d.id)
         .collect();

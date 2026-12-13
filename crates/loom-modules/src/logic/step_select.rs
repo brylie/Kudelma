@@ -4,7 +4,7 @@
 use loom_core::signal::{GateReader, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::phase::wrap;
 
@@ -129,7 +129,7 @@ struct StepSelect {
 }
 
 impl StepSelect {
-    const STEPS: usize = STEP_SELECT.param_index("steps").unwrap();
+    const STEPS: usize = param_index!(STEP_SELECT, "steps");
 
     fn new() -> Self {
         Self {

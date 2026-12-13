@@ -6,7 +6,7 @@ use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::envelope::{fall, power};
 use loom_dsp::slew::Slew;
@@ -168,7 +168,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "loop",
             label: "Loop",
-            description: "Starts a new rise whenever nothing runs, so the level cycles between the input and 1.",
+            description: "Starts a new rise whenever nothing runs, so the level cycles between the input and 1. An assignment on Rise and Fall makes each cycle a different length.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -322,14 +322,14 @@ struct FunctionGenerator {
 }
 
 impl FunctionGenerator {
-    const RISE: usize = FUNCTION_GENERATOR.param_index("rise").unwrap();
-    const FALL: usize = FUNCTION_GENERATOR.param_index("fall").unwrap();
-    const RISE_NOTE: usize = FUNCTION_GENERATOR.param_index("rise_note").unwrap();
-    const FALL_NOTE: usize = FUNCTION_GENERATOR.param_index("fall_note").unwrap();
-    const TIME_MODE: usize = FUNCTION_GENERATOR.param_index("time_mode").unwrap();
-    const CURVE: usize = FUNCTION_GENERATOR.param_index("curve").unwrap();
-    const AFTER: usize = FUNCTION_GENERATOR.param_index("after").unwrap();
-    const LOOP: usize = FUNCTION_GENERATOR.param_index("loop").unwrap();
+    const RISE: usize = param_index!(FUNCTION_GENERATOR, "rise");
+    const FALL: usize = param_index!(FUNCTION_GENERATOR, "fall");
+    const RISE_NOTE: usize = param_index!(FUNCTION_GENERATOR, "rise_note");
+    const FALL_NOTE: usize = param_index!(FUNCTION_GENERATOR, "fall_note");
+    const TIME_MODE: usize = param_index!(FUNCTION_GENERATOR, "time_mode");
+    const CURVE: usize = param_index!(FUNCTION_GENERATOR, "curve");
+    const AFTER: usize = param_index!(FUNCTION_GENERATOR, "after");
+    const LOOP: usize = param_index!(FUNCTION_GENERATOR, "loop");
 
     /// An idle generator at 0 with the default parameters.
     fn new(config: &ModuleConfig) -> Self {

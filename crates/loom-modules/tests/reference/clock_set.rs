@@ -1,6 +1,7 @@
 //! Reference renders of the clock set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
 
 /// Reference render for `loom.clock.quantise`: triggers at odd times held
 /// to the beat of the bar phase (4 steps), across a tempo change from 300 to
@@ -16,9 +17,9 @@ fn quantise() {
         .sample_rate(16_000.0)
         .seconds(2.0)
         .transport(running)
-        .param("steps", 4.0)
+        .param(param!(clock::QUANTISE, "steps"), 4.0)
         .input(
-            "trigger",
+            input!(clock::QUANTISE, "trigger"),
             // No pulses from 0.3 to 0.6 s, so the gate falls on the grid.
             Signal::from_fn(|frame| {
                 let gap = (4_800..9_600).contains(&frame);
@@ -67,13 +68,13 @@ fn start_reset() {
         .sample_rate(16_000.0)
         .seconds(1.0)
         .transport(running)
-        .param("delay", 0.1)
+        .param(param!(clock::START_RESET, "delay"), 0.1)
         .input(
-            "run",
+            input!(clock::START_RESET, "run"),
             Signal::from_fn(|frame| if (4_000..6_000).contains(&frame) { 0.0 } else { 1.0 }),
         )
         .input(
-            "reset",
+            input!(clock::START_RESET, "reset"),
             Signal::from_fn(|frame| if (9_000..9_100).contains(&frame) { 1.0 } else { 0.0 }),
         );
     // A reset or a copy cannot replay a schedule of changes, so they are
@@ -91,7 +92,7 @@ fn start_reset() {
         .sample_rate(16_000.0)
         .seconds(1.0)
         .transport(running)
-        .param("delay", 0.1)
+        .param(param!(clock::START_RESET, "delay"), 0.1)
         .transport_at(0.25, stopped)
         .transport_at(0.375, running)
         .transport_reset_at(0.5)
@@ -115,11 +116,15 @@ fn clock() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("note", 19.0)
-        .param("width", 0.25)
+        .param(param!(clock::CLOCK, "note"), 19.0)
+        .param(param!(clock::CLOCK, "width"), 0.25)
         // The render was made before gates 2 to 4 existed, and swing 50
         // leaves these three as they were, bit for bit.
-        .reference_outputs(&["phase", "trigger", "gate"])
+        .reference_outputs(&[
+            output!(clock::CLOCK, "phase"),
+            output!(clock::CLOCK, "trigger"),
+            output!(clock::CLOCK, "gate"),
+        ])
         .check(reference!("clock"));
 }
 
@@ -135,14 +140,14 @@ fn clock_swing() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("note", 15.0)
-        .param("swing", 0.667)
-        .param("ratio2", 16.0)
-        .param("swing2", 0.75)
-        .param("ratio3", 15.0)
-        .param("swing3", 0.8)
-        .param_at(0.25, "swing", 0.55)
-        .param_at(0.25, "swing2", 0.5)
+        .param(param!(clock::CLOCK, "note"), 15.0)
+        .param(param!(clock::CLOCK, "swing"), 0.667)
+        .param(param!(clock::CLOCK, "ratio2"), 16.0)
+        .param(param!(clock::CLOCK, "swing2"), 0.75)
+        .param(param!(clock::CLOCK, "ratio3"), 15.0)
+        .param(param!(clock::CLOCK, "swing3"), 0.8)
+        .param_at(0.25, param!(clock::CLOCK, "swing"), 0.55)
+        .param_at(0.25, param!(clock::CLOCK, "swing2"), 0.5)
         .check(reference!("clock_swing"));
 }
 
@@ -161,9 +166,9 @@ fn clock_ratios() {
         .sample_rate(16_000.0)
         .seconds(1.6)
         .transport(running)
-        .param("ratio2", 17.0)
-        .param("ratio3", 13.0)
-        .param("ratio4", 14.0)
+        .param(param!(clock::CLOCK, "ratio2"), 17.0)
+        .param(param!(clock::CLOCK, "ratio3"), 13.0)
+        .param(param!(clock::CLOCK, "ratio4"), 14.0)
         .transport_at(
             0.55,
             TransportSettings {

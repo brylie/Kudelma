@@ -1,4 +1,4 @@
-//! `loom.sample.slices`, the Slice Map (MT-SAMPLE-04): turns a choice of
+//! `loom.math.slices`, the Slice Map (MT-SAMPLE-04): turns a choice of
 //! slice into the start and end of that slice, for a Buffer Reader's
 //! markers (`docs/design/sampling.md`, Slice Map).
 //!
@@ -8,6 +8,7 @@
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    display_index, param_index,
 };
 
 /// The most slices. It matches `Buffer::MAX_SLICES`, so slice points stored
@@ -27,13 +28,15 @@ const fn edge_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `loom.sample.slices` (MT-SAMPLE-04).
+/// `loom.math.slices` (MT-SAMPLE-04). It turns a value into two values and
+/// makes no sound, so it is in Math, beside Convert and the arithmetic, not
+/// in Sample, whose family is the sound makers.
 pub static SLICES: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.sample.slices",
+    id: "loom.math.slices",
     version: 1,
     name: "Slice Map",
-    category: "Sample",
-    family: loom_core::Family::Sources,
+    category: "Math",
+    family: loom_core::Family::LogicAndMath,
     description: "Cuts a recording into equal slices: turns a choice of slice into where that slice starts and ends. Assign Start and End to a Buffer Reader's Start and End, at full depth with both knobs at 0, and a trigger plays one slice.",
     inputs: &[PortSpec {
         name: "slice",
@@ -68,19 +71,34 @@ pub static SLICES: ModuleDescriptor = ModuleDescriptor {
             Widget::readout_text(5, 0, 6, "slice", slice_text),
         ],
     ),
-    displays: &[DisplaySpec {
-        name: "slice",
-        label: "Slice",
-        description: "The slice chosen now, counted from 1, of the slices there are.",
-        kind: DisplayKind::Level,
-        range: DisplayRange {
-            min: 0.0,
-            max: SLICES_MAX as f32,
-            unit: "",
-            format: DisplayFormat::Number { decimals: 0 },
+    displays: &[
+        DisplaySpec {
+            name: "slice",
+            label: "Slice",
+            description: "The slice chosen now, counted from 1, of the slices there are.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: SLICES_MAX as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: Some(slice_text),
         },
-        text: Some(slice_text),
-    }],
+        DisplaySpec {
+            name: "slices",
+            label: "Slices in use",
+            description: "How many slices the outputs are cut into now, with any modulation of Slices.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 1.0,
+                max: SLICES_MAX as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
 };
@@ -88,7 +106,15 @@ pub static SLICES: ModuleDescriptor = ModuleDescriptor {
 /// The readout's words: "3 of 8".
 fn slice_text(read: &PanelRead<'_>) -> String {
     let slice = read.displays[SliceMap::SLICE_DISPLAY];
-    let count = SliceMap::count(read.params[SliceMap::COUNT]);
+    // The count in use, not the knob's: a modulated count moves it. Before
+    // the engine has run a block, the display reads 0, and the knob's count
+    // stands in.
+    let in_use = read.displays[SliceMap::SLICES_DISPLAY];
+    let count = if in_use >= 1.0 {
+        SliceMap::count(in_use)
+    } else {
+        SliceMap::count(read.params[SliceMap::COUNT])
+    };
     let slice = if slice.is_finite() {
         (slice.round().max(1.0) as usize).min(count)
     } else {
@@ -97,24 +123,34 @@ fn slice_text(read: &PanelRead<'_>) -> String {
     format!("{slice} of {count}")
 }
 
-/// State for `loom.sample.slices`: the slice count, and the slice the last
-/// good input chose (rule 3).
+/// State for `loom.math.slices`: the slice count, the slice the last good
+/// input chose (rule 3), and the count the last frame used.
 #[derive(Clone)]
 pub(crate) struct SliceMap {
     count: usize,
     /// The slice the last good input chose, counted from 0.
     slice: usize,
+    /// The count the last frame used, which a modulated count can move away
+    /// from `count`. The readout shows the slice of this count, so it
+    /// agrees with the outputs.
+    used: usize,
 }
 
 impl SliceMap {
     /// The index of `count`.
-    pub(crate) const COUNT: usize = SLICES.param_index("count").unwrap();
+    pub(crate) const COUNT: usize = param_index!(SLICES, "count");
     /// The index of the `slice` display value.
-    const SLICE_DISPLAY: usize = 0;
+    const SLICE_DISPLAY: usize = display_index!(SLICES, "slice");
+    /// The index of the `slices` display value: the count in use.
+    const SLICES_DISPLAY: usize = display_index!(SLICES, "slices");
 
     /// A Slice Map at its defaults, on the first slice.
     pub(crate) fn new() -> Self {
-        Self { count: 8, slice: 0 }
+        Self {
+            count: 8,
+            slice: 0,
+            used: 8,
+        }
     }
 
     /// A whole-number parameter's value as a number of slices.
@@ -148,18 +184,21 @@ impl Module for SliceMap {
             }
             // A held slice can be past the end when the count has dropped.
             let k = self.slice.min(count - 1);
+            self.used = count;
             start[i] = (k as f64 / count as f64) as f32;
             end[i] = ((k + 1) as f64 / count as f64) as f32;
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[Self::SLICE_DISPLAY] = (self.slice.min(self.count - 1) + 1) as f32;
+        values[Self::SLICE_DISPLAY] = (self.slice.min(self.used - 1) + 1) as f32;
+        values[Self::SLICES_DISPLAY] = self.used as f32;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         if index == Self::COUNT {
             self.count = Self::count(value);
+            self.used = self.count;
         }
     }
 

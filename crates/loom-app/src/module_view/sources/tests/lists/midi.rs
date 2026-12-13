@@ -1,15 +1,23 @@
 //! The midi set's entries in the lists of `sources/tests.rs`.
 
+use loom_core::{OutputKey, output};
+use loom_modules::midi;
 /// The midi set's part of [`super::QUIET`].
-pub(super) const QUIET: &[(&str, &str, &str)] = &[
-    ("loom.io.midi-note", "pressure", "no key pressure in the test message"),
-    ("loom.io.midi-note", "timbre", "no timbre message in the test message"),
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
+    (
+        output!(midi::NOTE_IN, "pressure"),
+        "no key pressure in the test message",
+    ),
+    (
+        output!(midi::NOTE_IN, "timbre"),
+        "no timbre message in the test message",
+    ),
 ];
 
 /// The midi set's part of [`super::STEADY`].
-pub(super) const STEADY: &[(&str, &str, &str)] = &[
-    ("loom.io.midi-controller", "out", "one control change, held"),
-    ("loom.io.midi-note", "gate", "one note, held"),
-    ("loom.io.midi-note", "pitch", "one note, held"),
-    ("loom.io.midi-note", "velocity", "one note, held"),
+pub(super) const STEADY: &[(OutputKey, &str)] = &[
+    (output!(midi::CONTROLLER_IN, "out"), "one control change, held"),
+    (output!(midi::NOTE_IN, "gate"), "one note, held"),
+    (output!(midi::NOTE_IN, "pitch"), "one note, held"),
+    (output!(midi::NOTE_IN, "velocity"), "one note, held"),
 ];

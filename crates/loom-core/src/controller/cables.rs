@@ -16,7 +16,46 @@ impl Controller {
         Ok(self.graph.cables.insert(to, from))
     }
 
-    /// Connects ports by name.
+    /// Connects output `output` of module `from` to input `input` of module
+    /// `to`, by typed keys (ADR-0080). Fails with
+    /// [`LoomError::WrongModuleType`] when a key belongs to another module
+    /// type. Any cable already on that input is replaced and returned.
+    pub fn connect_ports(
+        &mut self,
+        from: ModuleId,
+        output: OutputKey,
+        to: ModuleId,
+        input: InputKey,
+    ) -> Result<Option<OutputRef>, LoomError> {
+        let from = self.output(from, output)?;
+        let to = self.input(to, input)?;
+        self.connect(from, to)
+    }
+
+    /// The output `key` of `module`, checked to be of the module's type
+    /// (ADR-0080).
+    pub fn output(&self, module: ModuleId, key: OutputKey) -> Result<OutputRef, LoomError> {
+        self.check_key(module, key.descriptor(), "output")?;
+        Ok(OutputRef {
+            module,
+            port: key.index(),
+        })
+    }
+
+    /// The input `key` of `module`, checked to be of the module's type
+    /// (ADR-0080).
+    pub fn input(&self, module: ModuleId, key: InputKey) -> Result<InputRef, LoomError> {
+        self.check_key(module, key.descriptor(), "input")?;
+        Ok(InputRef {
+            module,
+            port: key.index(),
+        })
+    }
+
+    /// Connects ports by name. An edge (ADR-0080): for names that come from
+    /// outside the program. Code uses [`connect_ports`](Self::connect_ports).
+    // edge: the by-name API, for names read from a patch file (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn connect_named(
         &mut self,
         from: ModuleId,
@@ -40,6 +79,8 @@ impl Controller {
     }
 
     /// Resolves an output port by name.
+    // edge: looks up a name the caller read from data (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn output_ref(&self, module: ModuleId, name: &str) -> Result<OutputRef, LoomError> {
         let node = self.node(module)?;
         let port = node.output_index(name).ok_or_else(|| LoomError::NoSuchPort {
@@ -51,6 +92,8 @@ impl Controller {
     }
 
     /// Resolves an input port by name.
+    // edge: looks up a name the caller read from data (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn input_ref(&self, module: ModuleId, name: &str) -> Result<InputRef, LoomError> {
         let node = self.node(module)?;
         let port = node.input_index(name).ok_or_else(|| LoomError::NoSuchPort {

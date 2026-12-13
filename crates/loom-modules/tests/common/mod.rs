@@ -3,10 +3,10 @@
 #![allow(dead_code)]
 
 use loom_core::{
-    EngineConfig, EngineParts, MeterReading, MidiEvent, ModuleDescriptor, ModuleId, OutputSafety, ParamSpec, ProbeId,
-    TimeSignature, TransportSettings, create_engine, offline,
+    EngineConfig, EngineParts, MeterReading, MidiEvent, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, ParamSpec,
+    ProbeId, TimeSignature, TransportSettings, create_engine, input, offline, param,
 };
-use loom_modules::ALL;
+use loom_modules::{ALL, route, sample, voice};
 use loom_patch::Patch;
 use loom_test::{Harness, Signal};
 use std::f32::consts::TAU;
@@ -31,7 +31,7 @@ pub fn changed(spec: &ParamSpec) -> f32 {
 /// the loop is one sample and the output a constant that tests nothing
 /// (buffer-reader.md, rules 6 and 22). `None` for any other parameter.
 pub fn marker_walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> Option<f32> {
-    if descriptor.id != loom_modules::sample::READER.id {
+    if descriptor.id != sample::READER.id {
         return None;
     }
     match spec.name {
@@ -50,7 +50,7 @@ pub fn walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> f32 {
 /// Panics unless a module with an audio slot moves its first output in
 /// `harness`'s render: a walk that ran a reader on no audio, or on a loop of
 /// one sample, would pass every check while testing nothing (rule 22).
-pub fn assert_plays(harness: &Harness, descriptor: &ModuleDescriptor) {
+pub fn assert_plays(harness: &Harness, descriptor: &'static ModuleDescriptor) {
     if audio_slots(descriptor).next().is_none() {
         return;
     }
@@ -160,7 +160,7 @@ pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
 /// state its rights: the Buffer Reader (buffer-reader.md, rule 18) and the
 /// Slice Map beside it (sampling.md, rule 8). The shared walks add them by
 /// their IDs, so the walks still reach them (buffer-reader.md, rule 22).
-pub const WAITING: [&ModuleDescriptor; 2] = [&loom_modules::sample::READER, &loom_modules::sample::SLICES];
+pub const WAITING: [&ModuleDescriptor; 2] = [&sample::READER, &sample::SLICES];
 
 /// The modules the shared walks reach: the DSP modules in [`ALL`], and the
 /// [`WAITING`] ones. Feed each with [`fed`].
@@ -181,28 +181,24 @@ pub fn registry_with_reader() -> std::sync::Arc<loom_core::Registry> {
 
 /// The audio slots of `descriptor`: its buffer slots that are not
 /// wavetables and are empty by default.
-pub fn audio_slots(descriptor: &ModuleDescriptor) -> impl Iterator<Item = &'static str> + '_ {
-    descriptor
-        .data
-        .iter()
-        .filter(|slot| {
-            slot.buffer().is_some_and(|spec| !spec.wavetable) && slot.default == loom_core::DataDefault::Empty
-        })
-        .map(|slot| slot.name)
+pub fn audio_slots(descriptor: &'static ModuleDescriptor) -> impl Iterator<Item = loom_core::DataKey> {
+    descriptor.data_keys().filter(|key| {
+        let slot = key.spec();
+        slot.buffer().is_some_and(|spec| !spec.wavetable) && slot.default == loom_core::DataDefault::Empty
+    })
 }
 
 /// The data `descriptor`'s module is given in a walk: the shared test audio
 /// in each audio slot (buffer-reader.md, rule 22), and none for a module
 /// with no audio slot.
-pub fn slot_data(descriptor: &ModuleDescriptor) -> Vec<loom_core::SlotData> {
+pub fn slot_data(descriptor: &'static ModuleDescriptor) -> Vec<loom_core::SlotData> {
     if audio_slots(descriptor).next().is_none() {
         return Vec::new();
     }
     descriptor
-        .data
-        .iter()
+        .data_keys()
         .map(|slot| {
-            if audio_slots(descriptor).any(|name| name == slot.name) {
+            if audio_slots(descriptor).any(|audio| audio == slot) {
                 test_audio(1)
             } else {
                 loom_core::SlotData::Empty
@@ -225,7 +221,7 @@ pub fn test_audio(channels: usize) -> loom_core::SlotData {
 
 /// `harness` with the shared test audio in every audio slot of
 /// `descriptor`, so no walk runs a reader on silence by mistake.
-pub fn fed(harness: Harness, descriptor: &ModuleDescriptor, channels: usize) -> Harness {
+pub fn fed(harness: Harness, descriptor: &'static ModuleDescriptor, channels: usize) -> Harness {
     audio_slots(descriptor).fold(harness, |h, slot| h.data(slot, test_audio(channels)))
 }
 
@@ -257,17 +253,17 @@ const BUSY_HZ: [f32; 17] = [
 /// A busy signal on every input of `descriptor`, each at its own frequency. With
 /// one signal on every input, a routing module gives the same output whichever
 /// input it picks, so a wrong pick does not show.
-pub fn busy_each(harness: Harness, descriptor: &ModuleDescriptor) -> Harness {
+pub fn busy_each(harness: Harness, descriptor: &'static ModuleDescriptor) -> Harness {
     assert!(
         descriptor.inputs.len() <= BUSY_HZ.len(),
         "{} has more inputs than BUSY_HZ has frequencies",
         descriptor.id
     );
-    descriptor.inputs.iter().zip(BUSY_HZ).fold(harness, |h, (port, hz)| {
-        if port.channels == loom_core::Channels::Voices {
-            h.bundle_input(port.name, (0..8).map(|voice| busy(hz + voice as f32 * 2.3)).collect())
+    descriptor.input_keys().zip(BUSY_HZ).fold(harness, |h, (port, hz)| {
+        if port.spec().channels == loom_core::Channels::Voices {
+            h.bundle_input(port, (0..8).map(|voice| busy(hz + voice as f32 * 2.3)).collect())
         } else {
-            h.input(port.name, busy(hz))
+            h.input(port, busy(hz))
         }
     })
 }
@@ -295,7 +291,7 @@ pub fn playing_short_bar() -> TransportSettings {
 /// belong to a voice (ADR-0045). These take the strict copy check. A new
 /// seeded module of either kind belongs here, or it gets the check for the
 /// other seeded modules.
-pub const SEEDED_SIDES_TOGETHER: &[&str] = &["loom.route.selector", "loom.voice.spread"];
+pub const SEEDED_SIDES_TOGETHER: &[&str] = &[route::SELECTOR.id, voice::SPREAD.id];
 
 /// A trigger every 100 frames from frame `first`.
 pub fn pulses(first: usize) -> Signal {
@@ -312,15 +308,33 @@ pub fn pulses(first: usize) -> Signal {
 /// 500. The shared checks have one signal on every input, so a wrong pick looks
 /// the same there. Here it shows.
 pub fn selector(mode: f32) -> Harness {
-    let harness = Harness::new(&loom_modules::route::SELECTOR)
+    let harness = Harness::new(&route::SELECTOR)
         .frames(2_000)
-        .param("mode", mode)
-        .param("count", 8.0)
-        .param("fade", 0.0)
-        .input("clock", pulses(500));
-    (1..=8).fold(harness, |h, n| {
-        h.input(&format!("in{n}"), Signal::constant(n as f32 / 8.0))
-    })
+        .param(param!(route::SELECTOR, "mode"), mode)
+        .param(param!(route::SELECTOR, "count"), 8.0)
+        .param(param!(route::SELECTOR, "fade"), 0.0)
+        .input(input!(route::SELECTOR, "clock"), pulses(500));
+    selector_members()
+        .into_iter()
+        .zip(1..=8)
+        .fold(harness, |h, (member, n)| {
+            h.input(member, Signal::constant(n as f32 / 8.0))
+        })
+}
+
+/// The Selector's eight member inputs, `in1` to `in8`, in order.
+pub fn selector_members() -> [loom_core::InputKey; 8] {
+    use loom_modules::route::SELECTOR;
+    [
+        input!(SELECTOR, "in1"),
+        input!(SELECTOR, "in2"),
+        input!(SELECTOR, "in3"),
+        input!(SELECTOR, "in4"),
+        input!(SELECTOR, "in5"),
+        input!(SELECTOR, "in6"),
+        input!(SELECTOR, "in7"),
+        input!(SELECTOR, "in8"),
+    ]
 }
 
 pub fn patch_path(name: &str) -> PathBuf {
@@ -354,10 +368,9 @@ pub fn load_with(name: &str, config: EngineConfig) -> EngineParts {
 /// `value`, as a loaded patch does (control-ranges.md, rule 7). Without
 /// it, a value outside the default range of Add, Multiply, or Constant is
 /// clamped into that range.
-pub fn set_wide(controller: &mut loom_core::Controller, module: ModuleId, name: &str, value: f32) {
-    let node = controller.graph().node(module).expect("module exists");
-    let index = node.descriptor.param_index(name).expect("parameter exists");
-    if let Some(range) = node.descriptor.params[index].smallest_range_holding(value) {
+pub fn set_wide(controller: &mut loom_core::Controller, module: ModuleId, key: loom_core::ParamKey, value: f32) {
+    let index = controller.param(module, key).expect("a parameter of the module");
+    if let Some(range) = key.spec().smallest_range_holding(value) {
         controller.set_range(module, index, range).expect("a listed range");
     }
     controller.set_param(module, index, value).expect("parameter exists");
@@ -407,16 +420,21 @@ pub fn render(parts: &mut EngineParts, frames: usize, block: usize, notes: &[Not
 /// order, one for each buffer.
 pub type Trace = Vec<(usize, f32)>;
 
-/// The index of a module's display value, by name.
-pub fn display_index(parts: &EngineParts, module: ModuleId, name: &str) -> usize {
+/// The index of display value `key` of `module`. Panics unless the key
+/// belongs to the module's type.
+pub fn display_index(parts: &EngineParts, module: ModuleId, key: loom_core::DisplayKey) -> usize {
     let node = parts.controller.graph().node(module).expect("module exists");
-    node.descriptor
-        .display_index(name)
-        .unwrap_or_else(|| panic!("{} has no display value {name}", node.descriptor.id))
+    assert!(
+        key.is_of(node.descriptor),
+        "the display key `{key}` belongs to {}, not to {}",
+        key.descriptor().id,
+        node.descriptor.id
+    );
+    key.index()
 }
 
 /// Renders `frames` frames in host buffers of `block` frames, as
-/// [`render`], and reads display value `name` of `module` before each
+/// [`render`], and reads display value `key` of `module` before each
 /// buffer, as the app's light watcher would.
 pub fn watch(
     parts: &mut EngineParts,
@@ -424,9 +442,9 @@ pub fn watch(
     block: usize,
     notes: &[Note],
     module: ModuleId,
-    name: &str,
+    key: loom_core::DisplayKey,
 ) -> Trace {
-    let index = display_index(parts, module, name);
+    let index = display_index(parts, module, key);
     let mut trace = Trace::new();
     render_with(parts, frames, block, notes, |position, parts| {
         let value = parts.controller.display(module, index).expect("display value exists");
@@ -505,15 +523,19 @@ pub fn load_patch(path: &std::path::Path) -> Patch {
 
 /// The values to try for parameters with named choices, one parameter at a time:
 /// `(parameter, value)` for each option not already set by `baseline`.
-pub fn choice_options(descriptor: &ModuleDescriptor, baseline: impl Fn(&ParamSpec) -> f32) -> Vec<(&'static str, f32)> {
+pub fn choice_options(
+    descriptor: &'static ModuleDescriptor,
+    baseline: impl Fn(&ParamSpec) -> f32,
+) -> Vec<(loom_core::ParamKey, f32)> {
     descriptor
-        .params
-        .iter()
-        .flat_map(|spec| {
+        .param_keys()
+        .flat_map(|key| {
+            let spec = key.spec();
             let values = (0..spec.options.choices.len()).map(|option| spec.min + option as f32);
             values
                 .filter(|value| *value != baseline(spec))
-                .map(|value| (spec.name, value))
+                .map(move |value| (key, value))
+                .collect::<Vec<_>>()
         })
         .collect()
 }
@@ -551,8 +573,10 @@ pub fn choice_failures(
                 harness = harness.param(name, value);
             }
             failure(descriptor.id, || check(&harness)).map(|message| {
-                let setting =
-                    option.map_or_else(|| "baseline".to_string(), |(name, value)| format!("{name} = {value}"));
+                let setting = option.map_or_else(
+                    || "baseline".to_string(),
+                    |(key, value)| format!("{} = {value}", key.name()),
+                );
                 format!("{setting}: {message}")
             })
         })
@@ -562,18 +586,17 @@ pub fn choice_failures(
 /// Busy inputs at their usual frequencies, with reset inputs left on defaults.
 /// A frequent reset can restart a random stream before every draw and hide a
 /// lost stream on copy. Keep the original frequencies when skipping an input.
-pub fn busy_without_reset(harness: Harness, descriptor: &ModuleDescriptor) -> Harness {
+pub fn busy_without_reset(harness: Harness, descriptor: &'static ModuleDescriptor) -> Harness {
     assert!(descriptor.inputs.len() <= BUSY_HZ.len());
     descriptor
-        .inputs
-        .iter()
+        .input_keys()
         .zip(BUSY_HZ)
-        .filter(|(port, _)| port.name != "reset")
+        .filter(|(port, _)| port.name() != "reset")
         .fold(harness, |h, (port, hz)| {
-            if port.channels == loom_core::Channels::Voices {
-                h.bundle_input(port.name, (0..8).map(|voice| busy(hz + voice as f32 * 2.3)).collect())
+            if port.spec().channels == loom_core::Channels::Voices {
+                h.bundle_input(port, (0..8).map(|voice| busy(hz + voice as f32 * 2.3)).collect())
             } else {
-                h.input(port.name, busy(hz))
+                h.input(port, busy(hz))
             }
         })
 }
@@ -594,13 +617,39 @@ pub struct Played {
     pub velocity: f32,
 }
 
+/// The note outputs a note source shares with the others: its gate, pitch,
+/// and velocity.
+#[derive(Clone, Copy)]
+pub struct NoteOutputs {
+    /// The gate of each voice.
+    pub gate: OutputKey,
+    /// The pitch of each voice.
+    pub pitch: OutputKey,
+    /// The velocity of each voice.
+    pub velocity: OutputKey,
+}
+
+/// The [`NoteOutputs`] of note source `$d`.
+#[allow(unused_macros)]
+macro_rules! note_outputs {
+    ($d:path) => {
+        $crate::common::NoteOutputs {
+            gate: loom_core::output!($d, "gate"),
+            pitch: loom_core::output!($d, "pitch"),
+            velocity: loom_core::output!($d, "velocity"),
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use note_outputs;
+
 /// Every note the first `voices` output voices of a note source played,
 /// sorted by start frame, then pitch. A gate high on frame 0 counts as a
 /// rise there.
-pub fn played(render: &loom_test::Render, voices: usize) -> Vec<Played> {
+pub fn played(render: &loom_test::Render, voices: usize, outputs: NoteOutputs) -> Vec<Played> {
     let mut notes = Vec::new();
     for voice in 0..voices {
-        let gate = render.voice_output("gate", voice, 0);
+        let gate = render.voice_output(outputs.gate, voice, 0);
         let mut start = None;
         for frame in 0..=gate.len() {
             let high = frame < gate.len() && gate[frame] > 0.5;
@@ -611,8 +660,8 @@ pub fn played(render: &loom_test::Render, voices: usize) -> Vec<Played> {
                         start: s,
                         end: frame,
                         voice,
-                        pitch: render.voice_output("pitch", voice, 0)[s],
-                        velocity: render.voice_output("velocity", voice, 0)[s],
+                        pitch: render.voice_output(outputs.pitch, voice, 0)[s],
+                        velocity: render.voice_output(outputs.velocity, voice, 0)[s],
                     });
                     start = None;
                 }

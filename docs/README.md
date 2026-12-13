@@ -67,6 +67,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Automation lane conventions, 2026-12-08](research/2026-12-08-automation-lane-conventions.md) | What DAW players expect from automation lanes, and which conventions the Automation dock keeps or leaves, behind ADR-0077 |
 | [Built-in copies in the module library, 2026-12-12](research/2026-12-12-built-in-copies-audit.md) | Which modules hold their job more than once, by the test in ADR-0081, and which of them Brylie decides on |
 | [Tape processing, 2026-12-12](research/2026-12-12-tape-processing.md) | Published theory of tape saturation, loss, head bump, wow and flutter, and noise, and what tape effects commonly offer, behind the Tape module and the shared tape DSP |
+| [Spike recovery, the bell near Nyquist, and make-up gain, 2026-12-12](research/2026-12-12-spike-recovery-and-bell.md) | How long Dynamics and the All-Pass stay affected after a huge spike and the fixes, a matched bell on the EQ's own filter, and a draft for automatic make-up gain |
 | [Wavetable aliasing, 2026-12-04](research/2026-12-wavetable-aliasing.md) | Aliasing and the loss in the top band, measured for each level spacing and length, behind ADR-0065 |
 
 ## Benchmarks

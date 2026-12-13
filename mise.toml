@@ -39,7 +39,8 @@ python = "3.13.11"
 # never linked into the crates (Apache-2.0).
 "aqua:mozilla/sccache" = "latest"
 # Structural code search and file outlines for agents and people
-# (AGENTS.md, "Reading code"). A command-line tool only (MIT).
+# (AGENTS.md, "Reading code"), and the `names` check (ADR-0080). A
+# command-line tool only (MIT).
 "aqua:ast-grep/ast-grep" = "latest"
 # Keeps marked lists sorted (CONTRIBUTING.md, Lists Git can merge): the
 # hook sorts them, CI fails on an unsorted one. Not in the aqua registry,
@@ -193,6 +194,12 @@ run = "cargo deny check advisories"
 description = "Check spelling"
 run = "typos"
 
+[tasks.names]
+description = "Check that code names modules, ports, and parameters through their descriptors (ADR-0080)"
+# The ast-grep rules in .config/ast-grep/rules: no module ID string outside
+# the edges, and no string literal passed to a name lookup outside tests.
+run = "ast-grep scan"
+
 [tasks.keep-sorted]
 description = "Check that every keep-sorted block is sorted (scripts/keep-sorted.sh fix sorts them)"
 run = "sh scripts/keep-sorted.sh lint"
@@ -324,7 +331,7 @@ run = "python3 scripts/devtel/devtel.py reuse-clear"
 description = "Run everything CI runs (all but msrv), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
-depends = ["fmt", "clippy", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
+depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
 
 [tasks.devtel-report]
 description = "Print the development efficiency report: time by kind of work, re-runs, loops, models, commits"

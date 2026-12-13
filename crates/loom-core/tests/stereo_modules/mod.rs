@@ -4,8 +4,8 @@
 #![allow(dead_code)]
 
 use loom_core::{
-    Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleId, ModuleRole, OutputSafety, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind, ProcessContext, Registry, SignalType,
+    Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleId, ModuleRole, OutputKey, OutputSafety,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind, ProcessContext, Registry, SignalType,
     create_engine,
 };
 use std::collections::BTreeMap;
@@ -368,11 +368,11 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn new(parts: &mut EngineParts, outputs: &[(ModuleId, &str)]) -> Self {
+    pub fn new(parts: &mut EngineParts, outputs: &[(ModuleId, OutputKey)]) -> Self {
         let probes: Vec<_> = outputs
             .iter()
-            .map(|&(module, name)| {
-                let output = parts.controller.output_ref(module, name).unwrap();
+            .map(|&(module, key)| {
+                let output = parts.controller.output(module, key).unwrap();
                 parts.controller.add_probe(output, ProbeKind::Scope).unwrap()
             })
             .collect();

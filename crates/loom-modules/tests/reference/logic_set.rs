@@ -1,6 +1,7 @@
 //! Reference renders of the logic set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
 
 #[test]
 fn divide() {
@@ -8,15 +9,15 @@ fn divide() {
     let render = Harness::new(&logic::DIVIDE)
         .seconds(0.1)
         .input(
-            "clock",
+            input!(logic::DIVIDE, "clock"),
             Signal::from_fn(|frame| if frame % 480 == 0 { 1.0 } else { 0.0 }),
         )
-        .input("reset", Signal::gate(0.055, 0.056))
-        .param("division", 3.0)
-        .param("offset", 0.0)
+        .input(input!(logic::DIVIDE, "reset"), Signal::gate(0.055, 0.056))
+        .param(param!(logic::DIVIDE, "division"), 3.0)
+        .param(param!(logic::DIVIDE, "offset"), 0.0)
         .check(reference!("divide"));
     let fired: Vec<usize> = render
-        .output("trigger")
+        .output(output!(logic::DIVIDE, "trigger"))
         .iter()
         .enumerate()
         .filter(|&(_, &value)| value == 1.0)
@@ -33,13 +34,13 @@ fn divide() {
 fn counter() {
     Harness::new(&logic::COUNTER)
         .frames(2_400)
-        .param("steps", 3.0)
+        .param(param!(logic::COUNTER, "steps"), 3.0)
         .input(
-            "clock",
+            input!(logic::COUNTER, "clock"),
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),
         )
         .input(
-            "reset",
+            input!(logic::COUNTER, "reset"),
             Signal::from_fn(|frame| trigger([1_100, 1_650].contains(&frame))),
         )
         .check(reference!("counter"));
@@ -51,10 +52,10 @@ fn counter() {
 fn step_select() {
     Harness::new(&logic::STEP_SELECT)
         .seconds(0.05)
-        .param("steps", 5.0)
-        .input("phase", Signal::phase(60.0))
+        .param(param!(logic::STEP_SELECT, "steps"), 5.0)
+        .input(input!(logic::STEP_SELECT, "phase"), Signal::phase(60.0))
         .input(
-            "enable",
+            input!(logic::STEP_SELECT, "enable"),
             Signal::from_fn(|frame| trigger(!(900..1_300).contains(&frame))),
         )
         .check(reference!("step_select"));
@@ -65,9 +66,9 @@ fn step_select() {
 fn compare() {
     Harness::new(&logic::COMPARE)
         .seconds(0.02)
-        .input("a", ramp())
-        .input("b", Signal::constant(0.5))
-        .param("hysteresis", 0.1)
+        .input(input!(logic::COMPARE, "a"), ramp())
+        .input(input!(logic::COMPARE, "b"), Signal::constant(0.5))
+        .param(param!(logic::COMPARE, "hysteresis"), 0.1)
         .check(reference!("compare"));
 }
 
@@ -77,11 +78,11 @@ fn compare() {
 fn compare_window() {
     Harness::new(&logic::COMPARE)
         .seconds(0.02)
-        .input("a", ramp())
-        .input("b", Signal::constant(0.5))
-        .param("mode", 3.0)
-        .param("width", 0.2)
-        .param("hysteresis", 0.05)
+        .input(input!(logic::COMPARE, "a"), ramp())
+        .input(input!(logic::COMPARE, "b"), Signal::constant(0.5))
+        .param(param!(logic::COMPARE, "mode"), 3.0)
+        .param(param!(logic::COMPARE, "width"), 0.2)
+        .param(param!(logic::COMPARE, "hysteresis"), 0.05)
         .check(reference!("compare_window"));
 }
 
@@ -93,10 +94,10 @@ fn compare_edges() {
     for (mode, name) in [(4.0, reference!("compare_rises")), (5.0, reference!("compare_falls"))] {
         Harness::new(&logic::COMPARE)
             .seconds(0.06)
-            .input("a", noisy_triangle())
-            .input("b", Signal::constant(0.5))
-            .param("mode", mode)
-            .param("hysteresis", 0.1)
+            .input(input!(logic::COMPARE, "a"), noisy_triangle())
+            .input(input!(logic::COMPARE, "b"), Signal::constant(0.5))
+            .param(param!(logic::COMPARE, "mode"), mode)
+            .param(param!(logic::COMPARE, "hysteresis"), 0.1)
             .check(name);
     }
 }
@@ -106,10 +107,10 @@ fn compare_edges() {
 fn logic_gates() {
     Harness::new(&logic::LOGIC)
         .seconds(0.02)
-        .input("in1", Signal::gate(0.0, 0.01))
-        .input("in2", Signal::gate(0.005, 0.015))
-        .param("mode", 2.0)
-        .param("invert", 1.0)
+        .input(input!(logic::LOGIC, "in1"), Signal::gate(0.0, 0.01))
+        .input(input!(logic::LOGIC, "in2"), Signal::gate(0.005, 0.015))
+        .param(param!(logic::LOGIC, "mode"), 2.0)
+        .param(param!(logic::LOGIC, "invert"), 1.0)
         .check(reference!("logic"));
 }
 
@@ -118,9 +119,9 @@ fn logic_gates() {
 fn memory() {
     Harness::new(&logic::MEMORY)
         .seconds(0.04)
-        .input("a", Signal::gate(0.005, 0.007))
-        .input("b", Signal::gate(0.03, 0.032))
-        .param("mode", 1.0)
+        .input(input!(logic::MEMORY, "a"), Signal::gate(0.005, 0.007))
+        .input(input!(logic::MEMORY, "b"), Signal::gate(0.03, 0.032))
+        .param(param!(logic::MEMORY, "mode"), 1.0)
         .check(reference!("memory"));
 }
 
@@ -130,10 +131,13 @@ fn memory() {
 fn shift_register_loop() {
     let harness = Harness::new(&logic::SHIFT_REGISTER)
         .seconds(0.1)
-        .param("length", 5.0)
-        .param("change", 0.3)
-        .param("seed", 9.0)
-        .input("clock", Signal::from_fn(|frame| trigger(frame % 96 < 48)));
+        .param(param!(logic::SHIFT_REGISTER, "length"), 5.0)
+        .param(param!(logic::SHIFT_REGISTER, "change"), 0.3)
+        .param(param!(logic::SHIFT_REGISTER, "seed"), 9.0)
+        .input(
+            input!(logic::SHIFT_REGISTER, "clock"),
+            Signal::from_fn(|frame| trigger(frame % 96 < 48)),
+        );
     harness.check_reset();
     // A seeded module starts its stream again on a copy (stereo.md, rule 27).
     harness.check_copy_state_repeatable(1_000);
@@ -147,10 +151,16 @@ fn shift_register_loop() {
 fn shift_register_values() {
     let harness = Harness::new(&logic::SHIFT_REGISTER)
         .seconds(0.1)
-        .param("mode", 1.0)
-        .param("source", 1.0)
-        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.002).sin()))
-        .input("clock", Signal::from_fn(|frame| trigger(frame % 240 < 120)));
+        .param(param!(logic::SHIFT_REGISTER, "mode"), 1.0)
+        .param(param!(logic::SHIFT_REGISTER, "source"), 1.0)
+        .input(
+            input!(logic::SHIFT_REGISTER, "in"),
+            Signal::from_fn(|frame| (frame as f32 * 0.002).sin()),
+        )
+        .input(
+            input!(logic::SHIFT_REGISTER, "clock"),
+            Signal::from_fn(|frame| trigger(frame % 240 < 120)),
+        );
     harness.check_reset();
     // A seeded module starts its stream again on a copy (stereo.md, rule 27).
     harness.check_copy_state_repeatable(1_000);
@@ -163,11 +173,20 @@ fn shift_register_values() {
 fn state_machine() {
     let harness = Harness::new(&logic::STATE_MACHINE)
         .seconds(0.1)
-        .param("states", 3.0)
-        .param("state1_event2", 3.0)
-        .input("event1", Signal::from_fn(|frame| trigger(frame % 480 == 10)))
-        .input("event2", Signal::from_fn(|frame| trigger(frame % 1_440 == 250)))
-        .input("reset", Signal::from_fn(|frame| trigger(frame == 4_000)));
+        .param(param!(logic::STATE_MACHINE, "states"), 3.0)
+        .param(param!(logic::STATE_MACHINE, "state1_event2"), 3.0)
+        .input(
+            input!(logic::STATE_MACHINE, "event1"),
+            Signal::from_fn(|frame| trigger(frame % 480 == 10)),
+        )
+        .input(
+            input!(logic::STATE_MACHINE, "event2"),
+            Signal::from_fn(|frame| trigger(frame % 1_440 == 250)),
+        )
+        .input(
+            input!(logic::STATE_MACHINE, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 4_000)),
+        );
     harness.check_reset();
     assert!(harness.check_copy_state(1_000));
     harness.check(reference!("state_machine"));

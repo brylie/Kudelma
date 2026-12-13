@@ -5,6 +5,7 @@
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_dsp::filter::biquad::{Biquad as Filter, Coefficients};
 use loom_rt::Smoothed;
@@ -207,11 +208,11 @@ struct Biquad {
 }
 
 impl Biquad {
-    const FORWARD0: usize = BIQUAD.param_index("forward0").unwrap();
-    const FORWARD1: usize = BIQUAD.param_index("forward1").unwrap();
-    const FORWARD2: usize = BIQUAD.param_index("forward2").unwrap();
-    const BACK1: usize = BIQUAD.param_index("back1").unwrap();
-    const BACK2: usize = BIQUAD.param_index("back2").unwrap();
+    const FORWARD0: usize = param_index!(BIQUAD, "forward0");
+    const FORWARD1: usize = param_index!(BIQUAD, "forward1");
+    const FORWARD2: usize = param_index!(BIQUAD, "forward2");
+    const BACK1: usize = param_index!(BIQUAD, "back1");
+    const BACK2: usize = param_index!(BIQUAD, "back2");
 
     /// The parameters in the order of `knobs`.
     const ORDER: [usize; 5] = [Self::FORWARD0, Self::FORWARD1, Self::FORWARD2, Self::BACK1, Self::BACK2];

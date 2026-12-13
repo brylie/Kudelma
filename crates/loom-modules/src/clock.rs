@@ -12,7 +12,7 @@
 use loom_core::signal::{WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 /// The note lengths, in order from 0, shared by every module that offers one (ADR-0075). Each length comes straight, dotted, and
@@ -153,7 +153,7 @@ const COLUMNS: u8 = 12;
 /// Grid rows of one row of knobs.
 const KNOB_ROWS: u8 = 3;
 /// The grid row of the main knobs, under the phase ring.
-const MAIN_ROW: u8 = crate::phase::RING_ONE_ROWS;
+const MAIN_ROW: u8 = phase::RING_ONE_ROWS;
 /// The grid row of gate `n`'s knobs, for `n` from 2 to 4.
 const fn gate_row(n: u8) -> u8 {
     MAIN_ROW + (n - 1) * KNOB_ROWS
@@ -162,6 +162,7 @@ const fn gate_row(n: u8) -> u8 {
 mod quantise;
 mod start_reset;
 
+use crate::phase;
 pub use quantise::QUANTISE;
 pub use start_reset::START_RESET;
 
@@ -288,7 +289,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         COLUMNS,
         gate_row(4) + KNOB_ROWS,
         &[
-            Widget::face(0, 0, COLUMNS, crate::phase::RING_ONE_ROWS, &CLOCK_FACE),
+            Widget::face(0, 0, COLUMNS, phase::RING_ONE_ROWS, &CLOCK_FACE),
             Widget::knob(0, MAIN_ROW, "note").captioned("Note"),
             Widget::knob(3, MAIN_ROW, "width"),
             Widget::knob(6, MAIN_ROW, "swing"),
@@ -338,21 +339,21 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
 };
 
 /// Index of `note`.
-const RATE: usize = CLOCK.param_index("note").unwrap();
+const RATE: usize = param_index!(CLOCK, "note");
 /// Index of `width`.
-const WIDTH: usize = CLOCK.param_index("width").unwrap();
+const WIDTH: usize = param_index!(CLOCK, "width");
 /// Index of each output's swing: the main output's, then gates 2 to 4.
 const SWINGS: [usize; GATES] = [
-    CLOCK.param_index("swing").unwrap(),
-    CLOCK.param_index("swing2").unwrap(),
-    CLOCK.param_index("swing3").unwrap(),
-    CLOCK.param_index("swing4").unwrap(),
+    param_index!(CLOCK, "swing"),
+    param_index!(CLOCK, "swing2"),
+    param_index!(CLOCK, "swing3"),
+    param_index!(CLOCK, "swing4"),
 ];
 /// Index of the ratio of gates 2 to 4.
 const RATIOS: [usize; GATES - 1] = [
-    CLOCK.param_index("ratio2").unwrap(),
-    CLOCK.param_index("ratio3").unwrap(),
-    CLOCK.param_index("ratio4").unwrap(),
+    param_index!(CLOCK, "ratio2"),
+    param_index!(CLOCK, "ratio3"),
+    param_index!(CLOCK, "ratio4"),
 ];
 /// Every gate output: the main one, then gates 2 to 4.
 const GATES: usize = 4;

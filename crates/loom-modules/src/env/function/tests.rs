@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::ParamKey;
+use loom_core::param;
 use loom_core::testing::{run, run_with_transport};
 use loom_core::{TransportInfo, TransportSettings};
 
@@ -6,7 +8,7 @@ use loom_core::{TransportInfo, TransportSettings};
 const RATE: f32 = 1_000.0;
 
 /// A generator at 1 kHz with its defaults and then `changes` set by name.
-fn make(changes: &[(&str, f32)]) -> FunctionGenerator {
+fn make(changes: &[(ParamKey, f32)]) -> FunctionGenerator {
     let mut generator = FunctionGenerator::new(&ModuleConfig {
         sample_rate: RATE,
         max_block: 4_096,
@@ -14,8 +16,8 @@ fn make(changes: &[(&str, f32)]) -> FunctionGenerator {
     for (index, param) in FUNCTION_GENERATOR.params.iter().enumerate() {
         generator.set_param(index, param.default);
     }
-    for &(name, value) in changes {
-        generator.set_param(FUNCTION_GENERATOR.param_index(name).unwrap(), value);
+    for &(key, value) in changes {
+        generator.set_param(key.index(), value);
     }
     generator.reset();
     generator
@@ -51,7 +53,10 @@ fn pulse(frames: usize) -> Vec<f32> {
 /// 0, then falls over 20 ms to the input and fires `end` (rules 1, 3, 6).
 #[test]
 fn a_trigger_rises_then_falls_to_the_input() {
-    let mut generator = make(&[("rise", 0.01), ("fall", 0.02)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.01),
+        (param!(FUNCTION_GENERATOR, "fall"), 0.02),
+    ]);
     let [level, rising, end] = play(&mut generator, &pulse(60), &[0.0; 60]);
     assert!((level[4] - 0.5).abs() < 1e-6, "{}", level[4]);
     assert_eq!(level[9], 1.0, "the rise ends on frame 9");
@@ -67,7 +72,10 @@ fn a_trigger_rises_then_falls_to_the_input() {
 /// it goes low (rule 2).
 #[test]
 fn a_held_trigger_holds_the_top() {
-    let mut generator = make(&[("rise", 0.01), ("fall", 0.01)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.01),
+        (param!(FUNCTION_GENERATOR, "fall"), 0.01),
+    ]);
     let mut trigger = vec![1.0; 30];
     trigger.extend(vec![0.0; 30]);
     let [level, ..] = play(&mut generator, &trigger, &[0.0; 60]);
@@ -80,7 +88,10 @@ fn a_held_trigger_holds_the_top() {
 /// at the top starts nothing new (rules 3, 4).
 #[test]
 fn hold_stays_at_the_top() {
-    let mut generator = make(&[("rise", 0.01), ("after", 1.0)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.01),
+        (param!(FUNCTION_GENERATOR, "after"), 1.0),
+    ]);
     let mut trigger = pulse(100);
     trigger[50] = 1.0;
     let [level, rising, _] = play(&mut generator, &trigger, &[0.0; 100]);
@@ -92,7 +103,10 @@ fn hold_stays_at_the_top() {
 /// (rule 4).
 #[test]
 fn a_retrigger_rises_from_the_present_level() {
-    let mut generator = make(&[("rise", 0.01), ("fall", 0.02)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.01),
+        (param!(FUNCTION_GENERATOR, "fall"), 0.02),
+    ]);
     let mut trigger = pulse(60);
     trigger[20] = 1.0;
     let [level, ..] = play(&mut generator, &trigger, &[0.0; 60]);
@@ -105,7 +119,11 @@ fn a_retrigger_rises_from_the_present_level() {
 /// one cycle lasts the rise plus the fall within two frames (rule 6).
 #[test]
 fn loop_cycles_with_a_period_of_rise_plus_fall() {
-    let mut generator = make(&[("rise", 0.01), ("fall", 0.03), ("loop", 1.0)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.01),
+        (param!(FUNCTION_GENERATOR, "fall"), 0.03),
+        (param!(FUNCTION_GENERATOR, "loop"), 1.0),
+    ]);
     let [_, _, end] = play(&mut generator, &[0.0; 400], &[0.0; 400]);
     let ends: Vec<usize> = end
         .iter()
@@ -123,7 +141,11 @@ fn loop_cycles_with_a_period_of_rise_plus_fall() {
 /// and down by 1 per fall time, in a straight line (rule 7).
 #[test]
 fn the_input_is_slewed_while_nothing_runs() {
-    let mut generator = make(&[("rise", 0.1), ("fall", 0.05), ("curve", 1.0)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.1),
+        (param!(FUNCTION_GENERATOR, "fall"), 0.05),
+        (param!(FUNCTION_GENERATOR, "curve"), 1.0),
+    ]);
     let mut input = vec![1.0; 200];
     input.extend(vec![0.0; 100]);
     let [level, ..] = play(&mut generator, &[0.0; 300], &input);
@@ -141,7 +163,11 @@ fn the_input_is_slewed_while_nothing_runs() {
 #[test]
 fn notes_follow_the_tempo() {
     for (bpm, frames) in [(120.0, 500), (60.0, 1_000)] {
-        let mut generator = make(&[("time_mode", 1.0), ("rise_note", QUARTER), ("after", 1.0)]);
+        let mut generator = make(&[
+            (param!(FUNCTION_GENERATOR, "time_mode"), 1.0),
+            (param!(FUNCTION_GENERATOR, "rise_note"), QUARTER),
+            (param!(FUNCTION_GENERATOR, "after"), 1.0),
+        ]);
         let trigger = pulse(1_200);
         let mut out = [vec![0.0; 1_200], vec![0.0; 1_200], vec![0.0; 1_200]];
         let [level, rising, end] = &mut out;
@@ -172,7 +198,11 @@ fn notes_follow_the_tempo() {
 /// 60, so the top is at 750 ms (rule 9).
 #[test]
 fn a_tempo_change_mid_rise_changes_the_rest() {
-    let mut generator = make(&[("time_mode", 1.0), ("rise_note", QUARTER), ("after", 1.0)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "time_mode"), 1.0),
+        (param!(FUNCTION_GENERATOR, "rise_note"), QUARTER),
+        (param!(FUNCTION_GENERATOR, "after"), 1.0),
+    ]);
     let trigger = pulse(1_200);
     let mut level = vec![0.0; 1_200];
     let mut rising = vec![0.0; 1_200];
@@ -205,7 +235,10 @@ fn a_tempo_change_mid_rise_changes_the_rest() {
 /// (rule 1): with the input at 2, no step is larger than 1 per rise frame.
 #[test]
 fn a_rise_from_above_one_does_not_jump() {
-    let mut generator = make(&[("rise", 0.01), ("fall", 0.01)]);
+    let mut generator = make(&[
+        (param!(FUNCTION_GENERATOR, "rise"), 0.01),
+        (param!(FUNCTION_GENERATOR, "fall"), 0.01),
+    ]);
     let mut trigger = vec![0.0; 100];
     trigger[50] = 1.0;
     let [level, _, _] = play(&mut generator, &trigger, &[2.0; 100]);

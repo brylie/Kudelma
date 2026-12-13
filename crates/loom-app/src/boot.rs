@@ -548,7 +548,7 @@ impl Loaded {
         {
             let (_, id) = hierarchy.new_module(&ModulePath::root()).map_err(|e| e.to_string())?;
             controller
-                .add_module_with_id(id, descriptor.id)
+                .add_module_with_id(id, descriptor)
                 .map_err(|e| e.to_string())?;
             controller.commit().map_err(|e| e.to_string())?;
         }

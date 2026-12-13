@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::CurvePoint;
+use loom_core::{CurvePoint, data_index};
+use loom_modules::test_modules;
 
 /// A curve of `points`, each `(x, y, bend)`.
 fn curve(points: &[(f32, f32, f32)]) -> Curve {
@@ -67,10 +68,10 @@ fn a_jump_is_an_upright_piece() {
 #[test]
 fn a_slot_at_its_default_draws_its_default() {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("test.sequence").unwrap();
+    let id = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     app.commit();
     app.refresh_values();
-    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let descriptor = &test_modules::SEQUENCE;
     let on = |slot| {
         descriptor
             .panel
@@ -117,11 +118,11 @@ fn a_curve_says_its_summary_then_its_few_points() {
 #[test]
 fn a_new_curve_is_worked_out_once_and_its_default_returns() {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("test.sequence").unwrap();
+    let id = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     app.commit();
     app.refresh_values();
-    let descriptor = &loom_modules::test_modules::SEQUENCE;
-    let slot = descriptor.data_index("curve").unwrap();
+    let descriptor = &test_modules::SEQUENCE;
+    let slot = data_index!(test_modules::SEQUENCE, "curve");
     let index = (descriptor.panel.widgets.iter())
         .position(|w| w.data_slot() == Some("curve"))
         .unwrap();

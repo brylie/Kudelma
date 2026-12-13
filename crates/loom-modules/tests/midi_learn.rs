@@ -3,9 +3,10 @@
 use loom_core::{
     Channels, ControlChangeSeen, EngineConfig, EngineParts, MidiControl, MidiEncoding, MidiEvent, MidiMappingOptions,
     MidiMessage, MidiMode, Module, ModuleConfig, ModuleDescriptor, ModuleId, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind, ProcessContext, SignalType, create_engine,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind, ProcessContext, SignalType, create_engine, input,
+    output, param, param_index,
 };
-use loom_modules::register_all;
+use loom_modules::{filter, math, mix, osc, register_all, time};
 use std::sync::Arc;
 
 /// Writes its first parameter on `out` (the modulated value when it has an
@@ -111,9 +112,9 @@ fn engine() -> EngineParts {
 
 /// Adds a probe module with scope probes on both outputs.
 fn add_probe(parts: &mut EngineParts) -> ModuleId {
-    let id = parts.controller.add_module("test.probe").unwrap();
-    for port in ["out", "ccs"] {
-        let output = parts.controller.output_ref(id, port).unwrap();
+    let id = parts.controller.add_module(&PROBE).unwrap();
+    for port in PROBE.output_keys() {
+        let output = parts.controller.output(id, port).unwrap();
         parts.controller.add_probe(output, ProbeKind::Scope).unwrap();
     }
     parts.controller.commit().unwrap();
@@ -182,9 +183,8 @@ fn other_channels_and_controllers_do_not_move_it() {
 
 #[test]
 fn values_follow_the_parameter_mapping() {
-    let registry = loom_modules::registry();
-    let svf = registry.resolve("loom.filter.multimode").unwrap();
-    let cutoff = &svf.params[svf.param_index("cutoff").unwrap()];
+    let svf = &filter::SVF;
+    let cutoff = &svf.params[param!(filter::SVF, "cutoff").index()];
     let control_value = |value: u8| cutoff.denormalize(f32::from(value) / 127.0);
     assert_eq!(control_value(0), cutoff.min);
     assert_eq!(control_value(127), cutoff.max);
@@ -345,7 +345,7 @@ fn a_commit_keeps_the_value_a_control_change_set() {
     // compiled base value.
     parts
         .controller
-        .add_assignment_named(id, "ccs", id, "level", 0.0)
+        .assign(id, output!(PROBE, "ccs"), id, param!(PROBE, "level"), 0.0)
         .unwrap();
     parts.controller.map_midi(CC74, id, 0).unwrap();
     parts.controller.commit().unwrap();
@@ -353,7 +353,7 @@ fn a_commit_keeps_the_value_a_control_change_set() {
     assert_eq!(step(&mut parts).0, 1.0);
 
     // An edit elsewhere recompiles before the UI has read the change.
-    parts.controller.add_module("test.probe").unwrap();
+    parts.controller.add_module(&PROBE).unwrap();
     parts.controller.commit().unwrap();
     assert_eq!(step(&mut parts).0, 1.0);
     assert_eq!(parts.controller.graph().node(id).unwrap().params[0], 1.0);
@@ -375,8 +375,8 @@ fn mappings_work_after_save_and_reopen() {
         .unwrap()
         .load_into(&mut reopened.controller)
         .unwrap();
-    for port in ["out", "ccs"] {
-        let output = reopened.controller.output_ref(id, port).unwrap();
+    for port in PROBE.output_keys() {
+        let output = reopened.controller.output(id, port).unwrap();
         reopened.controller.add_probe(output, ProbeKind::Scope).unwrap();
     }
     reopened.controller.commit().unwrap();
@@ -531,7 +531,7 @@ fn an_unrelated_commit_keeps_a_relative_position() {
     let (mut parts, _) = mapped_probe(in_mode(MidiMode::Relative(MidiEncoding::Offset64)), 0.25);
     send_cc(&mut parts, CC74, 65);
     assert_eq!(step(&mut parts).0, 0.25 + 1.0 / 128.0);
-    parts.controller.add_module("test.probe").unwrap();
+    parts.controller.add_module(&PROBE).unwrap();
     parts.controller.commit().unwrap();
     step(&mut parts);
     send_cc(&mut parts, CC74, 65);
@@ -548,7 +548,7 @@ fn a_waiting_pickup_never_overwrites_a_newer_edit() {
     let id = add_probe(&mut parts);
     parts
         .controller
-        .add_assignment_named(id, "ccs", id, "level", 0.0)
+        .assign(id, output!(PROBE, "ccs"), id, param!(PROBE, "level"), 0.0)
         .unwrap();
     parts.controller.set_param(id, 0, 0.5).unwrap();
     parts
@@ -576,7 +576,7 @@ fn a_waiting_pickup_never_overwrites_a_newer_edit() {
     assert_eq!(parts.controller.graph().node(id).unwrap().params[0], 0.9);
 
     // A commit recompiles and swaps. The waiting entry is not set again.
-    parts.controller.add_module("test.probe").unwrap();
+    parts.controller.add_module(&PROBE).unwrap();
     parts.controller.commit().unwrap();
     assert_eq!(step(&mut parts).0, 0.9);
     assert_eq!(parts.controller.graph().node(id).unwrap().params[0], 0.9);
@@ -623,7 +623,7 @@ fn changing_options_makes_a_pickup_wait() {
 #[test]
 fn a_range_change_makes_a_pickup_wait() {
     let mut parts = engine();
-    let id = parts.controller.add_module("loom.math.constant").unwrap();
+    let id = parts.controller.add_module(&math::CONSTANT).unwrap();
     let index = 0;
     let spec = parts.controller.graph().node(id).unwrap().descriptor.params[index];
     let ranges: &[ParamRange] = spec.options.ranges;
@@ -672,7 +672,7 @@ fn a_range_change_makes_a_pickup_wait() {
 #[test]
 fn a_relative_step_after_a_range_change_uses_the_new_range() {
     let mut parts = engine();
-    let id = parts.controller.add_module("loom.math.constant").unwrap();
+    let id = parts.controller.add_module(&math::CONSTANT).unwrap();
     let index = 0;
     let ranges = parts.controller.graph().node(id).unwrap().descriptor.params[index]
         .options
@@ -755,7 +755,7 @@ fn learning_sets_the_value_as_the_mode_would() {
     let id = add_probe(&mut parts);
     moved(&mut parts, id, in_mode(MidiMode::Pickup), 100);
     assert!((step(&mut parts).0 - 100.0 / 127.0).abs() < 1e-6);
-    parts.controller.add_module("test.probe").unwrap();
+    parts.controller.add_module(&PROBE).unwrap();
     parts.controller.commit().unwrap();
     step(&mut parts);
     send_cc(&mut parts, CC74, 10);
@@ -784,15 +784,8 @@ fn learning_sets_the_value_as_the_mode_would() {
 #[test]
 fn a_decibel_level_takes_mappings() {
     let mut parts = engine();
-    let id = parts.controller.add_module("loom.mix.mixer").unwrap();
-    let level = parts
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("level1")
-        .unwrap();
+    let id = parts.controller.add_module(&mix::MIXER).unwrap();
+    let level = param!(mix::MIXER, "level1").index();
     parts.controller.map_midi(CC74, id, level).unwrap();
     parts.controller.commit().unwrap();
     step_silently(&mut parts);
@@ -895,13 +888,14 @@ const QUALITY_BLOCK: usize = 10;
 fn quality_render(change: QualityChange) -> Vec<f32> {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    let line = c.add_module("loom.fx.delay-line").unwrap();
-    c.connect_named(noise, "out", line, "in").unwrap();
-    c.set_param_named(line, "time", 0.000_237).unwrap();
-    let out = c.output_ref(line, "out").unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    let line = c.add_module(&time::DELAY).unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), line, input!(time::DELAY, "in"))
+        .unwrap();
+    c.set(line, param!(time::DELAY, "time"), 0.000_237).unwrap();
+    let out = c.output(line, output!(time::DELAY, "out")).unwrap();
     c.add_probe(out, ProbeKind::Scope).unwrap();
-    let quality = loom_modules::time::DELAY.param_index("quality").unwrap();
+    let quality = param_index!(time::DELAY, "quality");
     c.map_midi(CC71, line, quality).unwrap();
     c.commit().unwrap();
     let mut rendered = Vec::new();

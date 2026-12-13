@@ -7,7 +7,7 @@ use loom_core::role::roles;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
     Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
-    Widget,
+    Widget, param_index,
 };
 use loom_dsp::subharmonic::{DIVISIONS, Subharmonic as Tracker};
 use loom_rt::Smoothed;
@@ -132,8 +132,8 @@ struct Subharmonic {
 }
 
 impl Subharmonic {
-    const DIVISION: usize = SUBHARMONIC.param_index("division").unwrap();
-    const MIX: usize = SUBHARMONIC.param_index("mix").unwrap();
+    const DIVISION: usize = param_index!(SUBHARMONIC, "division");
+    const MIX: usize = param_index!(SUBHARMONIC, "mix");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = SUBHARMONIC.params;

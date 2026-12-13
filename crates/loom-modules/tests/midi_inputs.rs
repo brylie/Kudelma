@@ -4,7 +4,8 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, EngineParts, MidiEvent, MidiInputId, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, MidiEvent, MidiInputId, OutputSafety, create_engine, input, output};
+use loom_modules::{io, midi};
 
 const KEYS: MidiInputId = MidiInputId(1);
 const PAD: MidiInputId = MidiInputId(2);
@@ -24,9 +25,10 @@ fn gate_with_midi_capacity(midi_capacity: usize) -> EngineParts {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(note, "gate", out, "in").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     // Past the fade-in.
     run(&mut parts);

@@ -10,7 +10,7 @@ use crate::alerts::{Alerts, Cause};
 use crate::devices::{Host, InputPort};
 use crate::input_watch::Tracker;
 use crate::preferences::InputChoice;
-use loom_core::Controller;
+use loom_core::{Controller, display_index, param_index};
 use loom_host_desktop::{AudioOptions, InputError};
 use serde::Serialize;
 use std::sync::Arc;
@@ -21,11 +21,9 @@ use loom_modules::io::AUDIO_IN;
 
 /// Audio In's `mute` parameter, named from its descriptor so a reordered
 /// descriptor cannot make the feedback warning read the wrong value.
-const MUTE: usize = AUDIO_IN.param_index("mute").expect("Audio In has a mute parameter");
+const MUTE: usize = param_index!(AUDIO_IN, "mute");
 /// Audio In's `active` display value: whether live input reaches the module.
-pub(crate) const ACTIVE: usize = AUDIO_IN
-    .display_index("active")
-    .expect("Audio In has an active display");
+pub(crate) const ACTIVE: usize = display_index!(AUDIO_IN, "active");
 
 /// The shortest time between two attempts to open a device.
 const RETRY_EVERY: Duration = Duration::from_secs(1);

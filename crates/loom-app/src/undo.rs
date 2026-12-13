@@ -11,6 +11,9 @@
 //! of them in one step, with no per-edit inverse to keep in step with the
 //! controller.
 
+// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use loom_canvas::CanvasEvent;
 use loom_core::{
     Assignment, AssignmentId, Buffer, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
@@ -1022,7 +1025,7 @@ pub(crate) fn apply_rest(
             if let Some(unknown) = &state.unknown {
                 controller.add_unknown_with_id(ModuleId(id), unknown.clone())?;
             } else {
-                controller.add_module_with_id(ModuleId(id), &state.descriptor.kind())?;
+                controller.add_module_with_id(ModuleId(id), state.descriptor)?;
             }
         }
         controller.set_label(ModuleId(id), state.label.clone());

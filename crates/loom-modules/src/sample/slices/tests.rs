@@ -79,17 +79,43 @@ fn a_bad_count_is_in_range() {
 fn the_readout_says_which_slice_of_how_many() {
     let mut module = SliceMap::new();
     read(&mut module, &[0.3]);
-    let mut shown = [0.0];
+    let mut shown = [0.0; 2];
     module.displays(&mut shown);
-    assert_eq!(shown, [3.0]);
-    let params = [8.0];
-    let text = slice_text(&PanelRead {
-        displays: &shown,
-        params: &params,
+    assert_eq!(shown, [3.0, 8.0]);
+    assert_eq!(text(&shown, 8.0), "3 of 8");
+}
+
+/// The readout's words for `displays`, with the knob at `count`.
+fn text(displays: &[f32], count: f32) -> String {
+    slice_text(&PanelRead {
+        displays,
+        params: &[count],
         tempo: 120.0,
         quarters_per_bar: 4.0,
-    });
-    assert_eq!(text, "3 of 8");
+    })
+}
+
+/// A modulated count moves the readout with the outputs, not with the knob;
+/// before the first block the knob's count stands in.
+#[test]
+fn the_readout_follows_the_count_in_use() {
+    let mut module = SliceMap::new();
+    let slice = [0.9f32];
+    let count = [2.0f32];
+    let (mut start, mut end) = ([0.0], [0.0]);
+    loom_core::testing::run_assigned(
+        &mut module,
+        48_000.0,
+        &[&slice],
+        &[true],
+        &mut [&mut start, &mut end],
+        &[(SliceMap::COUNT, &count)],
+    );
+    assert_eq!((start[0], end[0]), (0.5, 1.0));
+    let mut shown = [0.0; 2];
+    module.displays(&mut shown);
+    assert_eq!(text(&shown, 8.0), "2 of 2");
+    assert_eq!(text(&[0.0, 0.0], 8.0), "1 of 8");
 }
 
 /// Reset goes back to the first slice.
@@ -98,7 +124,7 @@ fn reset_goes_back_to_the_first_slice() {
     let mut module = SliceMap::new();
     read(&mut module, &[0.9]);
     module.reset();
-    let mut shown = [0.0];
+    let mut shown = [0.0; 2];
     module.displays(&mut shown);
-    assert_eq!(shown, [1.0]);
+    assert_eq!(shown[0], 1.0);
 }

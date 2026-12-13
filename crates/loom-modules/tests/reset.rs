@@ -9,7 +9,8 @@ use crate::common;
 use common::{
     assert_plays, busy_each, choice_failures, fed, in_part, in_parts, pulses, selector, walk_value, walked_modules,
 };
-use loom_core::{MidiEvent, ModuleDescriptor, TransportSettings};
+use loom_core::{MidiEvent, ModuleDescriptor, TransportSettings, input, param};
+use loom_modules::gate;
 use loom_test::Harness;
 
 /// A one-second harness for `descriptor` with every parameter away from its
@@ -18,9 +19,8 @@ use loom_test::Harness;
 fn harness(descriptor: &'static ModuleDescriptor, running: bool) -> Harness {
     let start = fed(Harness::new(descriptor).seconds(1.0), descriptor, 1);
     descriptor
-        .params
-        .iter()
-        .fold(start, |h, spec| h.param(spec.name, walk_value(descriptor, spec)))
+        .param_keys()
+        .fold(start, |h, key| h.param(key, walk_value(descriptor, key.spec())))
         .midi([MidiEvent::note_on(100, 0, 60, 100)])
         .transport(TransportSettings {
             running,
@@ -98,11 +98,11 @@ fn reset_clears_selector_picks_and_wait() {
 /// plays step 0 again.
 #[test]
 fn reset_clears_a_clocked_euclidean_rhythm() {
-    Harness::new(&loom_modules::gate::EUCLID)
+    Harness::new(&gate::EUCLID)
         .frames(2_000)
-        .param("source", 1.0)
-        .param("steps", 8.0)
-        .param("hits", 3.0)
-        .input("clock", pulses(500))
+        .param(param!(gate::EUCLID, "source"), 1.0)
+        .param(param!(gate::EUCLID, "steps"), 8.0)
+        .param(param!(gate::EUCLID, "hits"), 3.0)
+        .input(input!(gate::EUCLID, "clock"), pulses(500))
         .check_reset();
 }

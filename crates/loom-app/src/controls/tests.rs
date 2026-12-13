@@ -5,7 +5,8 @@
 use crate::inspector::{Inspector, Message as Inspect};
 use crate::ui_test::Ui;
 use crate::{App, Message};
-use loom_core::{ModuleId, ModuleNames};
+use loom_core::{ModuleId, param};
+use loom_modules::level;
 use loom_ui_core::{Key, Modifiers};
 
 /// A sub-patch, Amp, whose Scale factor of 0.00041 is exposed at -0.01 to
@@ -28,14 +29,14 @@ const AMP: u32 = 2;
 /// [`FINE_AMP`] open, with the inner Scale's id and its factor's index.
 fn fine_amp() -> (App, ModuleId, usize) {
     let app = crate::tests::app_with_text(FINE_AMP);
-    let (inner, node) = app
+    let (inner, _) = app
         .session
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.level.factor-offset")
+        .find(|(_, n)| n.descriptor.id == level::SCALE.id)
         .expect("the Scale inside Amp");
-    let gain = node.parameter_index("factor").unwrap();
+    let gain = param!(level::SCALE, "factor").index();
     (app, inner, gain)
 }
 

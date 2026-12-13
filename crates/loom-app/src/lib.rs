@@ -152,7 +152,10 @@ mod xy;
 
 use clap::Parser;
 use loom_canvas::CanvasEvent;
-use loom_core::{Controller, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, ProbeId};
+use loom_core::{
+    Controller, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, ProbeId, display, param,
+};
+use loom_modules::transport;
 use loom_patch::Patch;
 use loom_ui_core::Point;
 use loom_ui_core::Size;
@@ -748,11 +751,20 @@ enum Message {
     QuitLimit,
 }
 
+/// The Transport's tempo parameter.
+pub(crate) const TRANSPORT_TEMPO: loom_core::ParamKey = param!(transport::TRANSPORT, "tempo");
+/// The Transport's run parameter.
+pub(crate) const TRANSPORT_RUN: loom_core::ParamKey = param!(transport::TRANSPORT, "run");
+/// The Transport parameters that MIDI clock owns while the patch follows
+/// it: the tempo, run, and reset (clock.md).
+pub(crate) const MIDI_CLOCK_OWNS: [loom_core::ParamKey; 3] =
+    [TRANSPORT_TEMPO, TRANSPORT_RUN, param!(transport::TRANSPORT, "reset")];
+
 /// The Transport module and the index of its `run` parameter, if the patch
 /// has one.
 fn transport_run(controller: &Controller) -> Option<(ModuleId, usize)> {
     let id = controller.transport_module()?;
-    let index = controller.graph().node(id)?.descriptor.param_index("run")?;
+    let index = controller.param(id, TRANSPORT_RUN).ok()?;
     Some((id, index))
 }
 
@@ -770,7 +782,9 @@ fn run_is_driven(controller: &Controller) -> bool {
 /// (its `running` display value). `None` without a Transport.
 fn transport_running(controller: &Controller) -> Option<bool> {
     let id = controller.transport_module()?;
-    let index = controller.graph().node(id)?.descriptor.display_index("running")?;
+    let index = controller
+        .display_slot(id, display!(transport::TRANSPORT, "running"))
+        .ok()?;
     Some(controller.display(id, index)? >= 0.5)
 }
 
@@ -2697,7 +2711,7 @@ impl App {
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
         }
-        self.edit(|app| match app.session.new_module(descriptor.id) {
+        self.edit(|app| match app.session.new_module(descriptor) {
             Ok(id) => {
                 app.commit_added_tile(id, placement);
             }
@@ -2734,7 +2748,7 @@ impl App {
         self.close_slider_gesture();
         self.session.step_name = Some(probe.verb().to_string());
         self.edit(|app| {
-            let id = match app.session.new_module(descriptor.id) {
+            let id = match app.session.new_module(descriptor) {
                 Ok(id) => id,
                 Err(e) => {
                     app.alerts.warn(format!("Cannot {}: {e}", probe.verb()));

@@ -14,7 +14,7 @@ use crate::own_phase::{
 };
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::noise::Colour;
@@ -208,7 +208,7 @@ struct Pulse {
 
 impl Pulse {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&PULSE);
-    const WIDTH: usize = PULSE.param_index("width").unwrap();
+    const WIDTH: usize = param_index!(PULSE, "width");
 }
 
 impl Module for Pulse {
@@ -379,8 +379,8 @@ struct Noise {
 }
 
 impl Noise {
-    const SEED: usize = NOISE.param_index("seed").unwrap();
-    const COLOUR: usize = NOISE.param_index("colour").unwrap();
+    const SEED: usize = param_index!(NOISE, "seed");
+    const COLOUR: usize = param_index!(NOISE, "colour");
 
     fn new(sample_rate: f32) -> Self {
         Self {

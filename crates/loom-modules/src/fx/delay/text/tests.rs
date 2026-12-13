@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use loom_core::PanelRead;
 
 /// The index of a note name in the Notes list.
@@ -226,12 +227,12 @@ fn shimmer_says_its_interval() {
 #[test]
 fn the_spoken_feedback_reads_as_the_knob_does() {
     for value in [0.055_f32, 0.125, 0.335, 0.005, 0.995] {
-        let knob = crate::fx::delay::DELAY.params[Delay::FEEDBACK].value_text(value);
+        let knob = fx::delay::DELAY.params[Delay::FEEDBACK].value_text(value);
         let line = spoken_line(&read(&[0.3, 0.0], &params(&[(Delay::FEEDBACK, value)])));
         assert!(
             line.contains(&format!("Feedback {knob}")),
             "{value}: {knob:?} in {line:?}"
         );
     }
-    assert_eq!(crate::fx::delay::DELAY.params[Delay::FEEDBACK].value_text(0.055), "5%");
+    assert_eq!(fx::delay::DELAY.params[Delay::FEEDBACK].value_text(0.055), "5%");
 }

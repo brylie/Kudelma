@@ -10,7 +10,7 @@ use crate::time::MappedKnob;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::blend::{Law, MemberFade};
@@ -227,13 +227,13 @@ struct Reducer {
 }
 
 impl Reducer {
-    const BITS: usize = REDUCER.param_index("bits").unwrap();
-    const RATE: usize = REDUCER.param_index("rate").unwrap();
-    const JITTER: usize = REDUCER.param_index("jitter").unwrap();
-    const DITHER: usize = REDUCER.param_index("dither").unwrap();
-    const SMOOTH: usize = REDUCER.param_index("smooth").unwrap();
-    const MIX: usize = REDUCER.param_index("mix").unwrap();
-    const OUTPUT: usize = REDUCER.param_index("output").unwrap();
+    const BITS: usize = param_index!(REDUCER, "bits");
+    const RATE: usize = param_index!(REDUCER, "rate");
+    const JITTER: usize = param_index!(REDUCER, "jitter");
+    const DITHER: usize = param_index!(REDUCER, "dither");
+    const SMOOTH: usize = param_index!(REDUCER, "smooth");
+    const MIX: usize = param_index!(REDUCER, "mix");
+    const OUTPUT: usize = param_index!(REDUCER, "output");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = REDUCER.params;

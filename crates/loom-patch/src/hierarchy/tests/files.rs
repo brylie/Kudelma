@@ -1,6 +1,8 @@
 //! Assignment order, MIDI ranges, and linked definitions.
 
 use super::*;
+use loom_core::param;
+use loom_modules::{filter, osc, phase, transport};
 
 /// Renaming a sub-patch changes what the tile and the file show, and keeps
 /// the definition's key, which the player never sees.
@@ -38,7 +40,7 @@ fn sync_puts_assignments_in_file_order_and_renumbers_only_the_movers() {
     hierarchy
         .expose(controller.graph(), &inside, 4, &ItemRef::param("cutoff"))
         .unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let out = |module: ModuleId| OutputRef { module, port: 0 };
     // Outside first: the LFO, then the note. Then inside: the saw.
     let lfo = controller.add_assignment(out(ModuleId(5)), svf, cutoff, 0.1).unwrap();
@@ -112,7 +114,7 @@ fn duplicate_assignments_settle_in_one_sync() {
     hierarchy
         .expose(controller.graph(), &inside, 4, &ItemRef::param("cutoff"))
         .unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let out = |module: ModuleId| OutputRef { module, port: 0 };
     let first = controller.add_assignment(out(ModuleId(5)), svf, cutoff, 0.1).unwrap();
     let second = controller.add_assignment(out(ModuleId(5)), svf, cutoff, 0.2).unwrap();
@@ -157,7 +159,7 @@ fn the_order_sync_survives_a_full_command_queue() {
     hierarchy
         .expose(controller.graph(), &inside, 4, &ItemRef::param("cutoff"))
         .unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let out = |module: ModuleId| OutputRef { module, port: 0 };
     let outer = controller.add_assignment(out(ModuleId(5)), svf, cutoff, 0.4).unwrap();
     controller
@@ -185,12 +187,12 @@ fn the_order_sync_survives_a_full_command_queue() {
 
 /// The flat cutoff of the nested example, and its parameter index.
 fn nested_cutoff(controller: &Controller) -> (ModuleId, usize) {
-    let (svf, node) = controller
+    let (svf, _) = controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+        .find(|(_, n)| n.descriptor.id == filter::SVF.id)
         .unwrap();
-    (svf, node.parameter_index("cutoff").unwrap())
+    (svf, param!(filter::SVF, "cutoff").index())
 }
 
 /// The range MIDI sweeps on the flat parameter is the range the outermost
@@ -414,7 +416,7 @@ fn a_sub_patch_written_as_a_file_opens_on_its_own_and_inserts_back_the_same() {
     // Saved from that session, the surface comes back unchanged.
     let mut saved = alone_hierarchy.unflatten(alone.graph(), |_| Layout::default());
     saved.metadata = file.metadata.clone();
-    saved.modules.retain(|m| m.kind != "loom.clock.transport@1");
+    saved.modules.retain(|m| m.kind != transport::TRANSPORT.kind());
     assert_eq!(text(&saved), written_text);
     // Inserted again, it is the definition it came from.
     let (fresh, _) = SubPatch::from_patch(&file, controller.registry(), None);
@@ -433,6 +435,8 @@ fn a_sub_patch_written_as_a_file_opens_on_its_own_and_inserts_back_the_same() {
 /// value, a module, a move) and not with an exposed value, which belongs
 /// to the instance (sub-patches.md, Copies and editing).
 #[test]
+// edge: sets a parameter by the name the sub-patch file exposes (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn linked_fingerprints_change_with_an_edit_inside_but_not_with_an_exposed_value() {
     let (mut controller, mut hierarchy, inserted) = insert_voice(true);
     let layout = |_| Layout::default();
@@ -446,7 +450,7 @@ fn linked_fingerprints_change_with_an_edit_inside_but_not_with_an_exposed_value(
     // An inner value that is not exposed is an edit inside.
     let inside = hierarchy.path_of(inserted.instance);
     let generator = hierarchy.id_at(&inside, 2).unwrap();
-    controller.set_param_named(generator, "tune", 0.1).unwrap();
+    controller.set(generator, param!(phase::PHASE, "tune"), 0.1).unwrap();
     let after_value = hierarchy.linked_fingerprints(controller.graph(), layout);
     assert_ne!(after_value, before);
     // So is a move: the file keeps positions.
@@ -457,7 +461,7 @@ fn linked_fingerprints_change_with_an_edit_inside_but_not_with_an_exposed_value(
     assert_ne!(hierarchy.linked_fingerprints(controller.graph(), moved), after_value);
     // And a module added inside.
     let (_, added) = hierarchy.new_module(&inside).unwrap();
-    controller.add_module_with_id(added, "loom.osc.saw").unwrap();
+    controller.add_module_with_id(added, &osc::SAW).unwrap();
     assert_ne!(hierarchy.linked_fingerprints(controller.graph(), layout), after_value);
     // Unlinked, there is nothing to compare.
     assert_eq!(hierarchy.unlink_key("voice").as_deref(), Some("Voice"));
@@ -522,7 +526,7 @@ fn inserting_a_file_with_a_transport_leaves_it_out() {
     let mut file = Patch::from_ron(VOICE_FILE).unwrap();
     file.modules.push(PatchModule {
         id: 9,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,

@@ -7,7 +7,7 @@ use super::tuned_hz;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::filter::comb::{Comb as CombLine, Form, Settings};
@@ -188,11 +188,11 @@ struct Comb {
 }
 
 impl Comb {
-    const FORM: usize = COMB.param_index("form").unwrap();
-    const FREQUENCY: usize = COMB.param_index("frequency").unwrap();
-    const FEEDBACK: usize = COMB.param_index("feedback").unwrap();
-    const DEPTH: usize = COMB.param_index("depth").unwrap();
-    const DAMPING: usize = COMB.param_index("damping").unwrap();
+    const FORM: usize = param_index!(COMB, "form");
+    const FREQUENCY: usize = param_index!(COMB, "frequency");
+    const FEEDBACK: usize = param_index!(COMB, "feedback");
+    const DEPTH: usize = param_index!(COMB, "depth");
+    const DAMPING: usize = param_index!(COMB, "damping");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = COMB.params;

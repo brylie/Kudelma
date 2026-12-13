@@ -5,7 +5,8 @@ use crate::common;
 
 use common::*;
 use loom_core::safety::{CEILING, FADE_SECONDS, LOOKAHEAD_SECONDS, samples};
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, ProbeKind, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, ProbeKind, create_engine, input, output, param};
+use loom_modules::{io, level, math, osc, phase};
 use std::sync::atomic::Ordering;
 
 const MODES: [OutputSafety; 3] = [OutputSafety::LowLatency, OutputSafety::Clean, OutputSafety::Off];
@@ -19,20 +20,20 @@ fn engine(mode: OutputSafety, sample_rate: f32) -> EngineParts {
     create_engine(loom_modules::registry(), config)
 }
 
-/// Patches `source`'s `out` into both sides of an Audio Out.
-fn play(parts: &mut EngineParts, source: ModuleId) {
+/// Patches output `port` of `source` into both sides of an Audio Out.
+fn play(parts: &mut EngineParts, source: ModuleId, port: loom_core::OutputKey) {
     let c = &mut parts.controller;
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(source, "out", out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(source, port, out, input!(io::AUDIO_OUT, "in")).unwrap();
 }
 
 /// A Constant of `value` into Audio Out.
 fn constant(mode: OutputSafety, value: f32) -> EngineParts {
     let mut parts = engine(mode, SAMPLE_RATE);
     let c = &mut parts.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    set_wide(c, constant, "value", value);
-    play(&mut parts, constant);
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    set_wide(c, constant, param!(math::CONSTANT, "value"), value);
+    play(&mut parts, constant, output!(math::CONSTANT, "out"));
     parts.controller.commit().unwrap();
     parts
 }
@@ -41,11 +42,12 @@ fn constant(mode: OutputSafety, value: f32) -> EngineParts {
 fn noise(mode: OutputSafety, gain: f32) -> (EngineParts, ModuleId) {
     let mut parts = engine(mode, SAMPLE_RATE);
     let c = &mut parts.controller;
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    c.connect_named(noise, "out", scale, "in").unwrap();
-    set_wide(c, scale, "factor", gain);
-    play(&mut parts, scale);
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), scale, input!(level::SCALE, "in"))
+        .unwrap();
+    set_wide(c, scale, param!(level::SCALE, "factor"), gain);
+    play(&mut parts, scale, output!(level::SCALE, "out"));
     parts.controller.commit().unwrap();
     (parts, scale)
 }
@@ -98,16 +100,28 @@ fn each_mode_adds_its_latency() {
             // scaled to 0.5: impulses under the ceiling.
             let mut parts = engine(mode, sample_rate);
             let c = &mut parts.controller;
-            let phase = c.add_module("loom.phase.generator").unwrap();
-            let trigger = c.add_module("loom.phase.trigger").unwrap();
-            let scale = c.add_module("loom.level.factor-offset").unwrap();
-            c.set_param_named(phase, "octave", -5.0).unwrap();
-            c.set_param_named(scale, "factor", 0.5).unwrap();
-            c.connect_named(phase, "phase", trigger, "phase").unwrap();
-            c.connect_named(trigger, "trigger", scale, "in").unwrap();
-            let port = c.output_ref(scale, "out").unwrap();
+            let phase = c.add_module(&phase::PHASE).unwrap();
+            let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+            let scale = c.add_module(&level::SCALE).unwrap();
+            c.set(phase, param!(phase::PHASE, "octave"), -5.0).unwrap();
+            c.set(scale, param!(level::SCALE, "factor"), 0.5).unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                trigger,
+                input!(phase::PHASE_TRIGGER, "phase"),
+            )
+            .unwrap();
+            c.connect_ports(
+                trigger,
+                output!(phase::PHASE_TRIGGER, "trigger"),
+                scale,
+                input!(level::SCALE, "in"),
+            )
+            .unwrap();
+            let port = c.output(scale, output!(level::SCALE, "out")).unwrap();
             c.add_probe(port, ProbeKind::Scope).unwrap();
-            play(&mut parts, scale);
+            play(&mut parts, scale, output!(level::SCALE, "out"));
             parts.controller.commit().unwrap();
 
             let (left, _) = render(&mut parts, 24_000, 128, &[]);
@@ -137,7 +151,7 @@ fn audio_fades_in_when_a_patch_loads() {
     // With the stage off the output is the signal times the fade, so the
     // fade shows exactly: a straight line from 0 to 1 over 10 ms.
     let (mut parts, mul) = noise(OutputSafety::Off, 0.9);
-    let port = parts.controller.output_ref(mul, "out").unwrap();
+    let port = parts.controller.output(mul, output!(level::SCALE, "out")).unwrap();
     parts.controller.add_probe(port, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();
     let (left, _) = render(&mut parts, 2 * length, 128, &[]);
@@ -151,7 +165,7 @@ fn audio_fades_in_when_a_patch_loads() {
 #[test]
 fn off_is_the_raw_output_clipped() {
     let (mut parts, mul) = noise(OutputSafety::Off, 4.0);
-    let port = parts.controller.output_ref(mul, "out").unwrap();
+    let port = parts.controller.output(mul, output!(level::SCALE, "out")).unwrap();
     parts.controller.add_probe(port, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();
     let (left, _) = render(&mut parts, 4_800, 128, &[]);
@@ -376,15 +390,18 @@ fn a_runaway_loop_raises_the_clipped_warning() {
     for mode in MODES {
         let mut parts = engine(mode, SAMPLE_RATE);
         let c = &mut parts.controller;
-        let shift = c.add_module("loom.level.factor-offset").unwrap();
-        let scale = c.add_module("loom.level.factor-offset").unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(shift, "offset", 1.0).unwrap();
+        let shift = c.add_module(&level::SCALE).unwrap();
+        let scale = c.add_module(&level::SCALE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
         c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
-        c.set_param_named(scale, "factor", 10.0).unwrap();
-        c.connect_named(shift, "out", scale, "in").unwrap();
-        c.connect_named(scale, "out", shift, "in").unwrap();
-        c.connect_named(scale, "out", out, "in").unwrap();
+        c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+        c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))
+            .unwrap();
+        c.connect_ports(scale, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         render(&mut parts, FRAMES, 128, &[]);
         let stats = parts.controller.stats();

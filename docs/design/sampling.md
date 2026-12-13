@@ -18,7 +18,7 @@ How a player cuts a recording into slices and plays one slice at a time.
 
 ## Slice Map
 
-`loom.sample.slices` ("Slice Map", MT-SAMPLE-04). Turns a choice of slice into the start and the end of that slice, as shares of a recording. Assigned to a Buffer Reader's Start and End, it makes the reader play only that slice.
+`loom.math.slices` ("Slice Map", MT-SAMPLE-04). Turns a choice of slice into the start and the end of that slice, as shares of a recording. Assigned to a Buffer Reader's Start and End, it makes the reader play only that slice.
 
 | | Name | Label | Signal | With no cable | What it does |
 |---|---|---|---|---|---|
@@ -30,7 +30,7 @@ How a player cuts a recording into slices and plays one slice at a time.
 |---|---|---|---|---|
 | `count` | Slices | whole number, 1 to 64 | 8 | How many equal slices the recording has. |
 
-**Panel.** 11 by 2 grid units: a number for `count`, and a readout of the slice chosen now, "3 of 8". **Display value:** `slice`, the slice number counted from 1. **Channels:** `slice` is per channel, so each voice of a polyphonic cable chooses its own slice.
+**Panel.** 11 by 2 grid units: a number for `count`, and a readout of the slice chosen now, "3 of 8". **Display values:** `slice`, the slice number counted from 1, and `slices` ("Slices in use"), the count the last frame used, so a modulated count moves the readout with the outputs. **Category:** Math, as it turns a value into two values and makes no sound. **Channels:** `slice` is per channel, so each voice of a polyphonic cable chooses its own slice.
 
 ### Rules
 

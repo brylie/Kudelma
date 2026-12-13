@@ -5,7 +5,7 @@ use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget,
+    ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget, param_index,
 };
 
 /// The index of the default note length, 1/16, in [`NOTE_LENGTHS`].
@@ -227,12 +227,12 @@ struct Settings {
 }
 
 impl Repeater {
-    const MODE: usize = REPEATER.param_index("mode").unwrap();
-    const TIME_MODE: usize = REPEATER.param_index("time_mode").unwrap();
-    const TIME: usize = REPEATER.param_index("time").unwrap();
-    const NOTE: usize = REPEATER.param_index("note").unwrap();
-    const COUNT: usize = REPEATER.param_index("count").unwrap();
-    const WIDTH: usize = REPEATER.param_index("width").unwrap();
+    const MODE: usize = param_index!(REPEATER, "mode");
+    const TIME_MODE: usize = param_index!(REPEATER, "time_mode");
+    const TIME: usize = param_index!(REPEATER, "time");
+    const NOTE: usize = param_index!(REPEATER, "note");
+    const COUNT: usize = param_index!(REPEATER, "count");
+    const WIDTH: usize = param_index!(REPEATER, "width");
 
     /// At the default settings, with no repeats.
     fn new(config: &ModuleConfig) -> Self {
