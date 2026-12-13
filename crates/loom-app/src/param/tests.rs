@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::{distort, level, mix};
 
 /// A parameter for test descriptors.
 const fn param(name: &'static str, min: f32, max: f32, default: f32, unit: &'static str) -> loom_core::ParamSpec {
@@ -63,10 +64,7 @@ fn formats_with_units() {
 /// mapping).
 #[test]
 fn the_mixer_levels_read_in_decibels() {
-    let mixer = loom_modules::ALL
-        .iter()
-        .find(|descriptor| descriptor.id == "loom.mix.mixer")
-        .expect("the Mixer is built in");
+    let mixer = &mix::MIXER;
     let level = mixer.params.iter().find(|spec| spec.name == "level1").expect("level1");
     assert_eq!(format(level, 1.0), "+0.0 dB");
     assert_eq!(format(level, 0.5), "−6.0 dB");
@@ -164,7 +162,7 @@ fn scales_fine_range_shows_a_small_depth() {
 fn scale_factor() -> &'static loom_core::ParamSpec {
     loom_modules::ALL
         .iter()
-        .find(|descriptor| descriptor.id == "loom.level.factor-offset")
+        .find(|descriptor| descriptor.id == level::SCALE.id)
         .and_then(|scale| scale.params.iter().find(|spec| spec.name == "factor"))
         .expect("Scale's factor")
 }
@@ -392,7 +390,7 @@ fn every_time_steps_and_types_back() {
 /// within one dB step (shapers.md, Parameters).
 #[test]
 fn a_drive_in_db_types_and_reads_back_in_db() {
-    let spec = &loom_modules::distort::shaper::SHAPER.params[1];
+    let spec = &distort::shaper::SHAPER.params[1];
     assert_eq!(spec.name, "drive");
     assert_eq!(format(spec, 0.25), "+9 dB");
     assert_eq!(format_exact(spec, 0.25), "+9 dB");
@@ -409,7 +407,7 @@ fn a_drive_in_db_types_and_reads_back_in_db() {
 /// Bit Reducer).
 #[test]
 fn bits_read_whole_and_type_in_tenths() {
-    let spec = &loom_modules::distort::reducer::REDUCER.params[0];
+    let spec = &distort::reducer::REDUCER.params[0];
     assert_eq!(spec.name, "bits");
     assert_eq!(format(spec, 8.0), "8 bits");
     assert_eq!(format(spec, 7.6), "8 bits");

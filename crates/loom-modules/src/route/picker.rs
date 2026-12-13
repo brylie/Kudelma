@@ -4,7 +4,7 @@
 //! `docs/design/routing.md`, Distributor.
 
 use super::ramp;
-use crate::rand::{seed_from, stream};
+use crate::rand::{Streams, seed_from};
 use loom_core::Param;
 use loom_core::signal::EdgeDetector;
 use loom_dsp::random::Rng;
@@ -57,6 +57,9 @@ pub(crate) struct PickerBlock<'a> {
 #[derive(Clone)]
 pub(crate) struct Picker {
     params: PickerParams,
+    /// The owning module's streams: Selector and the Distributor each draw
+    /// from their own key (p2-modules.md, rule 1).
+    streams: &'static Streams,
     mode: Mode,
     count: usize,
     fade: f32,
@@ -85,17 +88,19 @@ pub(crate) struct Picker {
 }
 
 impl Picker {
-    /// A picker with every parameter at its default, on place 1.
-    pub(crate) fn new(params: PickerParams, sample_rate: f32) -> Self {
+    /// A picker with every parameter at its default, on place 1, drawing from
+    /// `streams`.
+    pub(crate) fn new(params: PickerParams, streams: &'static Streams, sample_rate: f32) -> Self {
         Self {
             params,
+            streams,
             mode: Mode::Step,
             count: 4,
             fade: 0.005,
             allow_repeats: false,
             seed: 1,
             active: 1,
-            rng: Self::stream_from(1, 0),
+            rng: streams.rng(1, 0, 0),
             voice: 0,
             current: 0,
             waiting: true,
@@ -116,8 +121,8 @@ impl Picker {
 
     /// The random stream for `seed`. The stereo channel stays out of it, so both
     /// sides of a stereo signal make the same picks (ADR-0036).
-    fn stream_from(seed: u32, voice: usize) -> Rng {
-        stream(seed, voice * 2, 0)
+    fn stream_from(&self, seed: u32, voice: usize) -> Rng {
+        self.streams.rng(seed, voice * 2, 0)
     }
 
     /// A count from a value of the `count` parameter.
@@ -142,7 +147,7 @@ impl Picker {
     pub(crate) fn set_voice(&mut self, voice: usize) {
         if self.voice != voice {
             self.voice = voice;
-            self.rng = Self::stream_from(self.active, self.voice);
+            self.rng = self.stream_from(self.active, self.voice);
         }
     }
 
@@ -152,14 +157,14 @@ impl Picker {
         let next = block.seed.map_or(i, self.seed, seed_from);
         if next != self.active {
             self.active = next;
-            self.rng = Self::stream_from(next, self.voice);
+            self.rng = self.stream_from(next, self.voice);
         }
         let mode = block.mode.map_or(i, self.mode, Mode::from_value);
         let count = block.count.map_or(i, self.count, Self::count_from);
         // A reset comes before a step on the same frame, so the step is the
         // one that finds the wait, or takes the first random pick.
         if self.reset.rising(reset) {
-            self.rng = Self::stream_from(self.active, self.voice);
+            self.rng = self.stream_from(self.active, self.voice);
             self.current = 0;
             self.waiting = true;
         }
@@ -209,7 +214,7 @@ impl Picker {
         } else if index == p.seed {
             self.seed = seed_from(value);
             self.active = self.seed;
-            self.rng = Self::stream_from(self.seed, self.voice);
+            self.rng = self.stream_from(self.seed, self.voice);
         } else {
             return false;
         }
@@ -224,6 +229,6 @@ impl Picker {
         self.waiting = true;
         self.gains = Self::on_place_one();
         self.total = 1.0;
-        self.rng = Self::stream_from(self.active, self.voice);
+        self.rng = self.stream_from(self.active, self.voice);
     }
 }

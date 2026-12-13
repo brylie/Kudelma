@@ -31,6 +31,11 @@ use std::f32::consts::TAU;
 /// 16 rows reach down to well under 1 Hz at audio rates.
 const PINK_ROWS: usize = 16;
 
+/// What the second stream's seed word, for the pink rows, is XORed with,
+/// so it starts apart from the white stream. Public so a caller that keeps
+/// seed words apart can check both words a seed starts.
+pub const AUX_SALT: u32 = 0x9E37_79B9;
+
 /// The corner of the brown noise leak, in Hz. Far below the audible slope, so
 /// the -6 dB per octave fall holds above about 100 Hz.
 const BROWN_LEAK_HZ: f32 = 10.0;
@@ -104,7 +109,7 @@ impl Noise {
     #[inline]
     pub fn restart_keeping_brown(&mut self, seed: u32) {
         self.state = seed.max(1);
-        self.aux = (seed ^ 0x9E37_79B9).max(1);
+        self.aux = (seed ^ AUX_SALT).max(1);
         for row in 0..PINK_ROWS {
             self.rows[row] = next_white(&mut self.aux);
         }

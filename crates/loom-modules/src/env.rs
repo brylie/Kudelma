@@ -6,6 +6,7 @@ use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::envelope::{self, Mode, Settings, fall, power};
@@ -291,15 +292,15 @@ struct Envelope {
 }
 
 impl Envelope {
-    const ATTACK: usize = ENVELOPE.param_index("attack").unwrap();
-    const DECAY: usize = ENVELOPE.param_index("decay").unwrap();
-    const SUSTAIN: usize = ENVELOPE.param_index("sustain").unwrap();
-    const RELEASE: usize = ENVELOPE.param_index("release").unwrap();
-    const MODE: usize = ENVELOPE.param_index("mode").unwrap();
-    const CURVE: usize = ENVELOPE.param_index("curve").unwrap();
-    const DELAY: usize = ENVELOPE.param_index("delay").unwrap();
-    const HOLD: usize = ENVELOPE.param_index("hold").unwrap();
-    const LOOP: usize = ENVELOPE.param_index("loop").unwrap();
+    const ATTACK: usize = param_index!(ENVELOPE, "attack");
+    const DECAY: usize = param_index!(ENVELOPE, "decay");
+    const SUSTAIN: usize = param_index!(ENVELOPE, "sustain");
+    const RELEASE: usize = param_index!(ENVELOPE, "release");
+    const MODE: usize = param_index!(ENVELOPE, "mode");
+    const CURVE: usize = param_index!(ENVELOPE, "curve");
+    const DELAY: usize = param_index!(ENVELOPE, "delay");
+    const HOLD: usize = param_index!(ENVELOPE, "hold");
+    const LOOP: usize = param_index!(ENVELOPE, "loop");
 
     /// An idle envelope with the default parameters.
     fn new(config: &ModuleConfig) -> Self {

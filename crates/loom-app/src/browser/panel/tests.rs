@@ -3,6 +3,7 @@
 
 use super::super::{HEIGHT, LibraryItem, Message, WIDTH, browser_id, insert_linked_id, list_id, menu_id, search_id};
 use crate::ui_test::Ui;
+use loom_modules::transport;
 use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 
 /// The app with the browser open, laid out.
@@ -568,7 +569,7 @@ fn rows_named(ui: &Ui, name: &str) -> Vec<usize> {
 /// without one gets one as it loads, so it is left out there too.
 #[test]
 fn the_transport_is_left_out_while_the_patch_has_one() {
-    let transport = loom_modules::transport::TRANSPORT.name;
+    let transport = transport::TRANSPORT.name;
     let mut ui = open();
     assert!(ui.app().session.controller.transport_module().is_some());
     ui.typewrite("transport");

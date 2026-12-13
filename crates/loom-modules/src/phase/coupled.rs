@@ -3,11 +3,12 @@
 //! (docs/design/living-systems.md). The algorithm is
 //! `loom_dsp::systems::pulse_coupled`, after Mirollo and Strogatz (1990).
 
-use crate::rand::{COUPLED_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::systems::pulse_coupled::PulseCoupled;
 
@@ -161,12 +162,9 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The stream number each phase's offset and start come from
-/// (`rand::stream`): phase `i` uses `COUPLED_STREAM + i`, apart from every
-/// other user of `stream`.
-const fn phase_stream(i: usize) -> u32 {
-    COUPLED_STREAM + i as u32
-}
+/// Coupled Phases' streams: phase `i`'s rate offset and start come from
+/// lane `i`.
+pub(crate) const COUPLED_STREAMS: Streams = Streams::of(&COUPLED, PHASES as u32);
 
 /// State for `loom.phase.coupled`.
 #[derive(Clone)]
@@ -192,10 +190,10 @@ struct Coupled {
 }
 
 impl Coupled {
-    const RATE: usize = COUPLED.param_index("rate").unwrap();
-    const SPREAD: usize = COUPLED.param_index("spread").unwrap();
-    const PULL: usize = COUPLED.param_index("pull").unwrap();
-    const SEED: usize = COUPLED.param_index("seed").unwrap();
+    const RATE: usize = param_index!(COUPLED, "rate");
+    const SPREAD: usize = param_index!(COUPLED, "spread");
+    const PULL: usize = param_index!(COUPLED, "pull");
+    const SEED: usize = param_index!(COUPLED, "seed");
 
     /// Four phases at their seeded starts, with every parameter at its
     /// default.
@@ -224,7 +222,7 @@ impl Coupled {
     fn draw(&mut self, seed: u32) {
         self.active = seed;
         for i in 0..PHASES {
-            let mut rng = stream(seed, self.channel, phase_stream(i));
+            let mut rng = COUPLED_STREAMS.rng(seed, self.channel, i as u32);
             self.offsets[i] = f64::from(rng.draw()) - 0.5;
             self.starts[i] = f64::from(rng.draw());
         }

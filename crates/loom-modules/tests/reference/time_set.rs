@@ -1,6 +1,7 @@
 //! Reference renders of the time set's modules.
 
 use super::*;
+use loom_core::{input, param};
 
 /// Reference render for `loom.fx.delay-line`.
 #[test]
@@ -9,14 +10,14 @@ fn delay() {
     Harness::new(&time::DELAY)
         .seconds(0.1)
         .input(
-            "in",
+            input!(time::DELAY, "in"),
             Signal::from_fn(|frame| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
         .input(
-            "time",
+            input!(time::DELAY, "time"),
             Signal::from_fn(|frame| 0.002 * (frame as f32 * 5.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
-        .param("time", 0.015)
+        .param(param!(time::DELAY, "time"), 0.015)
         .check(reference!("delay"));
 }
 
@@ -28,18 +29,18 @@ fn delay_high() {
     Harness::new(&time::DELAY)
         .seconds(0.1)
         .input(
-            "in",
+            input!(time::DELAY, "in"),
             Signal::from_fn(|frame| {
                 let t = frame as f32 / 48_000.0 * std::f32::consts::TAU;
                 0.4 * (220.0 * t).sin() + 0.3 * (7_000.0 * t).sin()
             }),
         )
         .input(
-            "time",
+            input!(time::DELAY, "time"),
             Signal::from_fn(|frame| 0.002 * (frame as f32 * 5.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
-        .param("time", 0.015)
-        .param("quality", 1.0)
+        .param(param!(time::DELAY, "time"), 0.015)
+        .param(param!(time::DELAY, "quality"), 1.0)
         .check(reference!("delay_high"));
 }
 
@@ -51,7 +52,7 @@ fn allpass() {
     Harness::new(&time::ALLPASS)
         .seconds(0.1)
         .input(
-            "in",
+            input!(time::ALLPASS, "in"),
             Signal::from_fn(|frame| {
                 if frame < 480 {
                     0.5 * (frame as f32 * 330.0 / 48_000.0 * std::f32::consts::TAU).sin()
@@ -61,10 +62,10 @@ fn allpass() {
             }),
         )
         .input(
-            "time",
+            input!(time::ALLPASS, "time"),
             Signal::from_fn(|frame| 0.001 * (frame as f32 * 7.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
-        .param("time", 0.007)
-        .param("feedback", 0.6)
+        .param(param!(time::ALLPASS, "time"), 0.007)
+        .param(param!(time::ALLPASS, "feedback"), 0.6)
         .check(reference!("allpass"));
 }

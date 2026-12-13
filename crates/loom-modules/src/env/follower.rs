@@ -7,7 +7,8 @@ use crate::mix::stereo_port;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 use loom_dsp::dynamics::Detection;
 use loom_dsp::dynamics::follower::{Coefficients, Follower};
@@ -254,16 +255,16 @@ struct EnvelopeFollower {
 }
 
 impl EnvelopeFollower {
-    const DETECT: usize = ENVELOPE_FOLLOWER.param_index("detect").unwrap();
-    const ATTACK: usize = ENVELOPE_FOLLOWER.param_index("attack").unwrap();
-    const RELEASE: usize = ENVELOPE_FOLLOWER.param_index("release").unwrap();
-    const GAIN: usize = ENVELOPE_FOLLOWER.param_index("gain").unwrap();
-    const FILTER: usize = ENVELOPE_FOLLOWER.param_index("filter").unwrap();
-    const CUTOFF: usize = ENVELOPE_FOLLOWER.param_index("cutoff").unwrap();
-    const THRESHOLD: usize = ENVELOPE_FOLLOWER.param_index("threshold").unwrap();
-    const IN: usize = ENVELOPE_FOLLOWER.input_index("in").unwrap();
-    const OUT: usize = ENVELOPE_FOLLOWER.output_index("out").unwrap();
-    const GATE_OUT: usize = ENVELOPE_FOLLOWER.output_index("gate").unwrap();
+    const DETECT: usize = param_index!(ENVELOPE_FOLLOWER, "detect");
+    const ATTACK: usize = param_index!(ENVELOPE_FOLLOWER, "attack");
+    const RELEASE: usize = param_index!(ENVELOPE_FOLLOWER, "release");
+    const GAIN: usize = param_index!(ENVELOPE_FOLLOWER, "gain");
+    const FILTER: usize = param_index!(ENVELOPE_FOLLOWER, "filter");
+    const CUTOFF: usize = param_index!(ENVELOPE_FOLLOWER, "cutoff");
+    const THRESHOLD: usize = param_index!(ENVELOPE_FOLLOWER, "threshold");
+    const IN: usize = input_index!(ENVELOPE_FOLLOWER, "in");
+    const OUT: usize = output_index!(ENVELOPE_FOLLOWER, "out");
+    const GATE_OUT: usize = output_index!(ENVELOPE_FOLLOWER, "gate");
 
     /// A follower at silence with the default parameters.
     fn new(config: &ModuleConfig) -> Self {

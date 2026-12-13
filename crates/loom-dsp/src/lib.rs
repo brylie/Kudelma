@@ -14,6 +14,7 @@
 )]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+pub mod automaton;
 pub mod blend;
 pub mod decibels;
 pub mod delay;
@@ -24,6 +25,7 @@ pub mod euclid;
 pub mod fft;
 pub mod filter;
 pub mod gradient_noise;
+pub mod hard_sync;
 pub mod interpolate;
 pub mod limiter;
 pub mod loudness;

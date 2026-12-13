@@ -12,11 +12,12 @@
 //! modulation, and what its depth means:
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md).
 
-use loom_core::signal::pitch;
+use loom_core::signal::{WrapDetector, pitch};
 use loom_core::{
     Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, SignalType, Widget,
 };
-use loom_dsp::phase::{Phasor, wrap};
+use loom_dsp::hard_sync::{OneLate, Restart, Synced, Wave, edge_fraction};
+use loom_dsp::phase::{MAX_STEP, Phasor, wrap};
 
 /// A phase moved along its cycle by a knob and an offset, all in cycles:
 /// `wrap(wrap(phase) + knob + wrap(offset))`, added left to right. A phase
@@ -95,6 +96,19 @@ pub(crate) const PM_PORT: PortSpec = PortSpec {
     channels: Channels::Downmix,
 };
 
+/// The `sync` input of a module with an own phase. It must be input 3. Each
+/// wrap of the phase patched here restarts the own phase, band-limited
+/// (oscillators.md, [Hard sync](../../../docs/design/oscillators.md#hard-sync)).
+pub(crate) const SYNC_PORT: PortSpec = PortSpec {
+    name: "sync",
+    label: "Sync",
+    signal: SignalType::Phase,
+    description: "Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays one sample late. Ignored while Phase has a cable: put Phase Reset in that phase's path instead.",
+    default: PortDefault::Value(0.0),
+    range: loom_core::PortRange::Signal,
+    channels: Channels::Downmix,
+};
+
 /// The `tune` knob of a module with an own phase: Phase's, with what a
 /// phase cable does to it.
 pub(crate) const OWN_TUNE: ParamSpec = ParamSpec {
@@ -142,6 +156,16 @@ impl PitchedPhase {
     /// rounds to a whole octave as the knob does.
     #[inline]
     pub(crate) fn tick(&mut self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f32 {
+        let step = self.step(i, pitch_in, tune, octave);
+        self.phasor.tick(step)
+    }
+
+    /// The step for frame `i`, from `pitch` plus the knobs, as [`tick`]
+    /// moves by.
+    ///
+    /// [`tick`]: Self::tick
+    #[inline]
+    pub(crate) fn step(&self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f64 {
         let octave = octave.map_or(i, self.octave, f32::round);
         let offset = tune.at_or(i, self.tune) * pitch::PER_SEMITONE + octave * pitch::PER_OCTAVE;
         // A high pitch overflows `to_hz` to infinity, and `step_for` limits
@@ -151,7 +175,20 @@ impl PitchedPhase {
         // (oscillators.md, rule 5).
         let hz = pitch::to_hz(pitch_in + offset);
         let hz = if hz.is_nan() { f32::INFINITY } else { hz };
-        self.phasor.tick(Phasor::step_for(hz, self.sample_rate))
+        Phasor::step_for(hz, self.sample_rate)
+    }
+
+    /// The phase for this frame, then one step on by `step`. With `restart`,
+    /// the phase starts again at 0 that share of `step` ago, as hard sync
+    /// restarts it.
+    #[inline]
+    fn next(&mut self, step: f64, restart: Option<f32>) -> f64 {
+        if let Some(late) = restart {
+            self.phasor.set(f64::from(late) * step);
+        }
+        let phase = self.phasor.phase();
+        self.phasor.advance(step);
+        phase
     }
 
     /// Sets the tune knob, in semitones.
@@ -175,31 +212,40 @@ impl PitchedPhase {
 #[derive(Clone, Copy)]
 pub(crate) struct OwnPhasePorts {
     phase_in: usize,
+    sync_in: usize,
     tune: usize,
     octave: usize,
 }
 
 impl OwnPhasePorts {
     /// The indices in `descriptor`. Fails the build unless `pitch` is input
-    /// 0, `phase` input 1, and `phase_mod` input 2, which [`split`] needs, and the
-    /// module has `tune` and `octave`.
+    /// 0, `phase` input 1, `phase_mod` input 2, and `sync` input 3, which
+    /// [`split`] needs, and the module has `tune` and `octave`.
+    // An edge (ADR-0080): the own-phase names any oscillator shares.
+    #[allow(clippy::disallowed_methods)]
     pub(crate) const fn of(descriptor: &ModuleDescriptor) -> Self {
+        use loom_core::shared_names::own_phase::{OCTAVE, PHASE, PHASE_MOD, PITCH, TUNE};
         assert!(
-            matches!(descriptor.input_index("pitch"), Some(0)),
+            matches!(descriptor.input_index(PITCH), Some(0)),
             "pitch must be input 0"
         );
         assert!(
-            matches!(descriptor.input_index("phase"), Some(1)),
+            matches!(descriptor.input_index(PHASE), Some(1)),
             "phase must be input 1"
         );
         assert!(
-            matches!(descriptor.input_index("phase_mod"), Some(2)),
+            matches!(descriptor.input_index(PHASE_MOD), Some(2)),
             "phase_mod must be input 2"
+        );
+        assert!(
+            matches!(descriptor.input_index("sync"), Some(3)),
+            "sync must be input 3"
         );
         Self {
             phase_in: 1,
-            tune: descriptor.param_index("tune").unwrap(),
-            octave: descriptor.param_index("octave").unwrap(),
+            sync_in: 3,
+            tune: descriptor.param_index(TUNE).unwrap(),
+            octave: descriptor.param_index(OCTAVE).unwrap(),
         }
     }
 
@@ -227,6 +273,11 @@ pub(crate) struct PhaseIn<'a> {
     cable: &'a [f32],
     /// The `phase_mod` input, in cycles. Unplugged, it reads 0 and adds nothing.
     pm: &'a [f32],
+    /// The `sync` input: a phase whose wraps restart the own phase.
+    sync: &'a [f32],
+    /// True while this voice syncs: `sync` has a cable and the own phase
+    /// plays (rule 20).
+    syncing: bool,
     /// True when every `phase_mod` value of this call is 0, so the sum can be
     /// skipped. It keys on the values only, never on the cable: for 5 ms
     /// after a pull the input still ramps to 0 (rule 16).
@@ -236,6 +287,13 @@ pub(crate) struct PhaseIn<'a> {
 }
 
 impl PhaseIn<'_> {
+    /// True while `sync` restarts the own phase: it has a cable, and no
+    /// cable on `phase` replaces the own phase (oscillators.md, rule 20).
+    #[inline]
+    pub(crate) fn syncing(&self) -> bool {
+        self.syncing
+    }
+
     /// The phase the wave reads at frame `i`: the own phase or the
     /// cable's, moved by `phase_mod` as Phase Shift with its knob at 0 would move
     /// it. The own phase only moves while it is used, so it holds while a
@@ -266,8 +324,9 @@ impl PhaseIn<'_> {
 #[inline]
 pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseIn<'a>, &'a mut [f32]) {
     let own = io.uses_default(ports.phase_in);
+    let syncing = own && !io.uses_default(ports.sync_in);
     let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
-    let ([pitch, cable, pm], [out]) = io.split::<3, 1>();
+    let ([pitch, cable, pm, sync], [out]) = io.split::<4, 1>();
     let still = pm.iter().all(|&v| v == 0.0);
     (
         PhaseIn {
@@ -275,12 +334,137 @@ pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseI
             pitch,
             cable,
             pm,
+            sync,
+            syncing,
             still,
             tune,
             octave,
         },
         out,
     )
+}
+
+/// The state of hard sync for one voice of a module with an own phase
+/// (oscillators.md, [Hard sync](../../../docs/design/oscillators.md#hard-sync)).
+///
+/// While `sync` has no cable, the module runs its usual code and calls
+/// [`HardSync::rest`], which only keeps the last sample, so the wave is the
+/// same, bit for bit, as with no `sync` at all (rule 19). While it has one,
+/// the module calls [`HardSync::run`]. That plays the usual wave until the
+/// master first wraps, so a cable that never wraps, such as one at 0, sounds
+/// as no cable does (ADR-0043). From the first wrap on, each wrap restarts
+/// the own phase, and the wave plays one sample late so both sides of each
+/// edge are band-limited (rule 21).
+#[derive(Clone, Default)]
+pub(crate) struct HardSync {
+    /// Finds the master's wraps.
+    master: WrapDetector,
+    /// The master's last finite phase, for the share of a sample since a
+    /// wrap; `None` before the first.
+    previous: Option<f32>,
+    /// The last `phase_mod`, wrapped, in `f64`.
+    pm: f64,
+    /// The phase the wave was read at last, in `f64`.
+    read: f64,
+    /// The band-limited wave.
+    synced: Synced,
+    /// The one sample the wave plays late.
+    late: OneLate,
+    /// True from the first wrap after `sync` was plugged in: the wave
+    /// restarts at each wrap and plays one sample late.
+    engaged: bool,
+    /// The last sample played, by either path, so the switch to sync starts
+    /// from it.
+    last: f32,
+}
+
+impl HardSync {
+    /// Keeps the last sample of a call with no `sync` cable, and stops
+    /// syncing.
+    #[inline]
+    pub(crate) fn rest(&mut self, out: &[f32]) {
+        if let Some(&last) = out.last() {
+            self.last = last;
+        }
+        self.engaged = false;
+        self.previous = None;
+        self.master.reset();
+    }
+
+    /// Fills `out` while `sync` has a cable. `wave(i)` is the wave for frame
+    /// `i`, called once per frame; `plain(wave, phase)` is the module's
+    /// usual band-limited sample at a read phase, which plays until the
+    /// first wrap and runs on after it, so a pulled cable goes back to it
+    /// without a jump. `phase_mod` moves the read as it does unsynced, and a
+    /// restart lands where it puts the read (rule 27).
+    #[inline]
+    pub(crate) fn run<W: Wave>(
+        &mut self,
+        input: &PhaseIn<'_>,
+        own: &mut PitchedPhase,
+        out: &mut [f32],
+        mut wave: impl FnMut(usize) -> W,
+        mut plain: impl FnMut(&W, f32) -> f32,
+    ) {
+        for (i, out) in out.iter_mut().enumerate() {
+            let step = own.step(i, input.pitch[i], input.tune, input.octave);
+            let edge = self.edge(input.sync[i]);
+            let pm = Self::wrapped(input.pm[i]);
+            // The shorter way round from the last `phase_mod` to this one.
+            let moved = pm - self.pm;
+            let moved = moved - moved.round();
+            self.pm = pm;
+            let wave = wave(i);
+            if !self.engaged && edge.is_some() {
+                // The first wrap: the band-limited wave takes over from the
+                // last read, and plays the last sample again first.
+                self.engaged = true;
+                self.synced.resume(self.read);
+                self.late = OneLate::holding(self.last);
+            }
+            if !self.engaged {
+                // As unsynced, bit for bit: the own phase moved by
+                // `phase_mod` as `PhaseIn::at` moves it.
+                let phase = input.at(i, own);
+                self.read = f64::from(phase);
+                *out = plain(&wave, phase);
+                self.last = *out;
+                continue;
+            }
+            let phase = own.next(step, edge) + pm;
+            let read_step = (step + moved).clamp(-MAX_STEP, MAX_STEP);
+            let restart = edge.map(|late| Restart {
+                late,
+                at: pm - moved * f64::from(late),
+            });
+            let tick = self.synced.tick_at(&wave, phase, read_step, restart);
+            self.read = self.synced.phase();
+            // The usual shape keeps up, for a pull of the cable.
+            plain(&wave, self.read as f32);
+            *out = self.late.push(&wave, tick);
+            self.last = *out;
+        }
+    }
+
+    /// The share of a sample since the master wrapped, on a frame where it
+    /// did. A phase that is not finite is no wrap, and the first frame after
+    /// the cable came in has nothing to wrap from.
+    #[inline]
+    fn edge(&mut self, master: f32) -> Option<f32> {
+        if !master.is_finite() {
+            return None;
+        }
+        let wrapped = self.master.wrapped(master);
+        let previous = self.previous.replace(master)?;
+        wrapped.then(|| edge_fraction(previous, master))
+    }
+
+    /// `phase_mod` as a place in the cycle; 0 when it is not finite, as
+    /// [`shift`] adds nothing for it.
+    #[inline]
+    fn wrapped(pm: f32) -> f64 {
+        if pm.is_finite() { f64::from(wrap(pm)) } else { 0.0 }
+    }
 }
 
 #[cfg(test)]

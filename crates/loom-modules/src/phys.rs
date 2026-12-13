@@ -2,11 +2,12 @@
 //! (docs/design/living-systems.md). The algorithms are in
 //! `loom_dsp::systems`; these modules add ports, parameters, and guards.
 
-use crate::rand::{BROWNIAN_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::systems::bounce::Bounce as Ball;
 use loom_dsp::systems::brownian::{Brownian as Particle, Settings};
@@ -123,8 +124,8 @@ struct Bounce {
 }
 
 impl Bounce {
-    const FALL: usize = BOUNCE.param_index("fall").unwrap();
-    const KEEP: usize = BOUNCE.param_index("keep").unwrap();
+    const FALL: usize = param_index!(BOUNCE, "fall");
+    const KEEP: usize = param_index!(BOUNCE, "keep");
 
     /// A ball at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -258,6 +259,9 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Brownian's streams: one lane, its pushes.
+pub(crate) const BROWNIAN_STREAMS: Streams = Streams::of(&BROWNIAN, 1);
+
 /// State for `loom.phys.brownian`.
 #[derive(Clone)]
 struct Brownian {
@@ -278,9 +282,9 @@ struct Brownian {
 }
 
 impl Brownian {
-    const SPEED: usize = BROWNIAN.param_index("speed").unwrap();
-    const GLIDE: usize = BROWNIAN.param_index("glide").unwrap();
-    const SEED: usize = BROWNIAN.param_index("seed").unwrap();
+    const SPEED: usize = param_index!(BROWNIAN, "speed");
+    const GLIDE: usize = param_index!(BROWNIAN, "glide");
+    const SEED: usize = param_index!(BROWNIAN, "seed");
 
     /// A particle at rest in the middle, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -289,7 +293,7 @@ impl Brownian {
             BROWNIAN.params[Self::GLIDE].default,
         );
         Self {
-            particle: Particle::new(stream(1, 0, BROWNIAN_STREAM)),
+            particle: Particle::new(BROWNIAN_STREAMS.rng(1, 0, 0)),
             settings: Settings::new(f64::from(speed), f64::from(glide), config.sample_rate),
             reset: EdgeDetector::new(),
             speed,
@@ -313,7 +317,7 @@ impl Module for Brownian {
         let channel = (ctx.voice() - 1) * 2 + ctx.channel();
         if self.channel != channel {
             self.channel = channel;
-            self.particle.reseed(stream(self.active, channel, BROWNIAN_STREAM));
+            self.particle.reseed(BROWNIAN_STREAMS.rng(self.active, channel, 0));
         }
         let (speed, glide, seed) = (io.param(Self::SPEED), io.param(Self::GLIDE), io.param(Self::SEED));
         let ([reset], [position, velocity]) = io.split::<1, 2>();
@@ -321,11 +325,11 @@ impl Module for Brownian {
             let next = seed.map_or(i, self.seed, seed_from);
             if next != self.active {
                 self.active = next;
-                self.particle.reseed(stream(next, self.channel, BROWNIAN_STREAM));
+                self.particle.reseed(BROWNIAN_STREAMS.rng(next, self.channel, 0));
             }
             if self.reset.rising(reset[i]) {
                 self.particle
-                    .restart(stream(self.active, self.channel, BROWNIAN_STREAM));
+                    .restart(BROWNIAN_STREAMS.rng(self.active, self.channel, 0));
             }
             let now = (
                 speed.at_or(i, self.speed).clamp(0.01, 10.0),
@@ -348,7 +352,7 @@ impl Module for Brownian {
             Self::SEED => {
                 self.seed = seed_from(value);
                 self.active = self.seed;
-                self.particle.reseed(stream(self.seed, self.channel, BROWNIAN_STREAM));
+                self.particle.reseed(BROWNIAN_STREAMS.rng(self.seed, self.channel, 0));
             }
             _ => {}
         }
@@ -359,7 +363,7 @@ impl Module for Brownian {
     fn reset(&mut self) {
         self.reset.reset();
         self.particle
-            .restart(stream(self.active, self.channel, BROWNIAN_STREAM));
+            .restart(BROWNIAN_STREAMS.rng(self.active, self.channel, 0));
     }
 }
 

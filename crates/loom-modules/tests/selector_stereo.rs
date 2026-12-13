@@ -2,7 +2,8 @@
 //! Distributor (ADR-0036). This needs the engine, because each side is its own instance,
 //! which the harness does not run.
 
-use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine};
+use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, input, output, param};
+use loom_modules::{io, math, mix, phase, route};
 
 /// Frames rendered in each stretch of a test.
 const FRAMES: usize = 9_600;
@@ -20,10 +21,13 @@ fn engine() -> EngineParts {
     parts
 }
 
+/// A Constant's output.
+const CONSTANT_OUT: loom_core::OutputKey = output!(math::CONSTANT, "out");
+
 /// A constant source.
 fn constant(controller: &mut Controller, value: f32) -> ModuleId {
-    let id = controller.add_module("loom.math.constant").unwrap();
-    controller.set_param_named(id, "value", value).unwrap();
+    let id = controller.add_module(&math::CONSTANT).unwrap();
+    controller.set(id, param!(math::CONSTANT, "value"), value).unwrap();
     id
 }
 
@@ -31,34 +35,65 @@ fn constant(controller: &mut Controller, value: f32) -> ModuleId {
 /// stepped many times a second and sent to the output. Returns the selector and
 /// its first input's source, which a test can replace with a stereo cable.
 fn patch(controller: &mut Controller) -> (ModuleId, ModuleId) {
-    let selector = controller.add_module("loom.route.selector").unwrap();
-    controller.set_param_named(selector, "mode", 2.0).unwrap();
-    controller.set_param_named(selector, "count", 8.0).unwrap();
-    controller.set_param_named(selector, "fade", 0.0).unwrap();
+    let selector = controller.add_module(&route::SELECTOR).unwrap();
+    controller.set(selector, param!(route::SELECTOR, "mode"), 2.0).unwrap();
+    controller.set(selector, param!(route::SELECTOR, "count"), 8.0).unwrap();
+    controller.set(selector, param!(route::SELECTOR, "fade"), 0.0).unwrap();
     let mut first = None;
-    for n in 1..=8 {
+    // The eight signal inputs come first.
+    for (n, input) in (1..=8).zip(route::SELECTOR.input_keys()) {
         let source = constant(controller, n as f32 * 0.1);
-        controller
-            .connect_named(source, "out", selector, &format!("in{n}"))
-            .unwrap();
+        controller.connect_ports(source, CONSTANT_OUT, selector, input).unwrap();
         first.get_or_insert(source);
     }
-    let phase = controller.add_module("loom.phase.generator").unwrap();
-    let fired = controller.add_module("loom.phase.trigger").unwrap();
-    controller.connect_named(phase, "phase", fired, "phase").unwrap();
-    controller.connect_named(fired, "trigger", selector, "clock").unwrap();
-    let audio = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(selector, "out", audio, "in").unwrap();
+    let phase = controller.add_module(&phase::PHASE).unwrap();
+    let fired = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
+    controller
+        .connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            fired,
+            input!(phase::PHASE_TRIGGER, "phase"),
+        )
+        .unwrap();
+    controller
+        .connect_ports(
+            fired,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            selector,
+            input!(route::SELECTOR, "clock"),
+        )
+        .unwrap();
+    let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(
+            selector,
+            output!(route::SELECTOR, "out"),
+            audio,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
     (selector, first.unwrap())
 }
 
 /// Makes the signal on input 1 stereo, so the selector runs as two copies. Both
 /// sides carry the same value, so any difference at the output is a pick.
 fn make_stereo(controller: &mut Controller, selector: ModuleId, source: ModuleId) {
-    let join = controller.add_module("loom.mix.join").unwrap();
-    controller.connect_named(source, "out", join, "left").unwrap();
-    controller.connect_named(source, "out", join, "right").unwrap();
-    controller.connect_named(join, "out", selector, "in1").unwrap();
+    let join = controller.add_module(&mix::JOIN).unwrap();
+    controller
+        .connect_ports(source, CONSTANT_OUT, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    controller
+        .connect_ports(source, CONSTANT_OUT, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    controller
+        .connect_ports(
+            join,
+            output!(mix::JOIN, "out"),
+            selector,
+            input!(route::SELECTOR, "in1"),
+        )
+        .unwrap();
 }
 
 /// `FRAMES` frames of output, both sides, in blocks of 128.
@@ -113,17 +148,32 @@ fn a_stereo_modulation_source_can_part_the_sides() {
     let mut parts = engine();
     let (selector, source) = patch(&mut parts.controller);
     make_stereo(&mut parts.controller, selector, source);
-    parts.controller.set_param_named(selector, "count", 2.0).unwrap();
+    parts
+        .controller
+        .set(selector, param!(route::SELECTOR, "count"), 2.0)
+        .unwrap();
     let (low, high) = (
         constant(&mut parts.controller, 0.0),
         constant(&mut parts.controller, 1.0),
     );
-    let join = parts.controller.add_module("loom.mix.join").unwrap();
-    parts.controller.connect_named(low, "out", join, "left").unwrap();
-    parts.controller.connect_named(high, "out", join, "right").unwrap();
+    let join = parts.controller.add_module(&mix::JOIN).unwrap();
     parts
         .controller
-        .add_assignment_named(join, "out", selector, "count", 1.0)
+        .connect_ports(low, CONSTANT_OUT, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    parts
+        .controller
+        .connect_ports(high, CONSTANT_OUT, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    parts
+        .controller
+        .assign(
+            join,
+            output!(mix::JOIN, "out"),
+            selector,
+            param!(route::SELECTOR, "count"),
+            1.0,
+        )
         .unwrap();
     parts.controller.commit().unwrap();
     let (left, right) = render(&mut parts);
@@ -137,36 +187,77 @@ fn a_stereo_modulation_source_can_part_the_sides() {
 fn a_stereo_distributor_sends_both_sides_to_the_same_output() {
     let mut parts = engine();
     let controller = &mut parts.controller;
-    let distributor = controller.add_module("loom.route.distributor").unwrap();
-    controller.set_param_named(distributor, "mode", 2.0).unwrap();
-    controller.set_param_named(distributor, "count", 8.0).unwrap();
-    controller.set_param_named(distributor, "fade", 0.0).unwrap();
-    let source = constant(controller, 0.5);
-    let join = controller.add_module("loom.mix.join").unwrap();
-    controller.connect_named(source, "out", join, "left").unwrap();
-    controller.connect_named(source, "out", join, "right").unwrap();
-    controller.connect_named(join, "out", distributor, "in").unwrap();
-    let phase = controller.add_module("loom.phase.generator").unwrap();
-    let fired = controller.add_module("loom.phase.trigger").unwrap();
-    controller.connect_named(phase, "phase", fired, "phase").unwrap();
+    let distributor = controller.add_module(&route::DISTRIBUTOR).unwrap();
     controller
-        .connect_named(fired, "trigger", distributor, "clock")
+        .set(distributor, param!(route::DISTRIBUTOR, "mode"), 2.0)
         .unwrap();
-    let audio = controller.add_module("loom.io.audio-out").unwrap();
-    let sum = controller.add_module("loom.mix.mixer").unwrap();
-    controller.connect_named(sum, "out", audio, "in").unwrap();
-    for (strip, pair) in [(1, 2), (3, 4), (5, 6), (7, 8)].into_iter().enumerate() {
-        let mixer = controller.add_module("loom.mix.mixer").unwrap();
-        for (slot, n) in [(1, pair.0), (2, pair.1)] {
-            controller
-                .connect_named(distributor, &format!("out{n}"), mixer, &format!("in{slot}"))
-                .unwrap();
-            controller
-                .set_param_named(mixer, &format!("level{slot}"), n as f32 * 0.2)
-                .unwrap();
+    controller
+        .set(distributor, param!(route::DISTRIBUTOR, "count"), 8.0)
+        .unwrap();
+    controller
+        .set(distributor, param!(route::DISTRIBUTOR, "fade"), 0.0)
+        .unwrap();
+    let source = constant(controller, 0.5);
+    let join = controller.add_module(&mix::JOIN).unwrap();
+    controller
+        .connect_ports(source, CONSTANT_OUT, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    controller
+        .connect_ports(source, CONSTANT_OUT, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    controller
+        .connect_ports(
+            join,
+            output!(mix::JOIN, "out"),
+            distributor,
+            input!(route::DISTRIBUTOR, "in"),
+        )
+        .unwrap();
+    let phase = controller.add_module(&phase::PHASE).unwrap();
+    let fired = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
+    controller
+        .connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            fired,
+            input!(phase::PHASE_TRIGGER, "phase"),
+        )
+        .unwrap();
+    controller
+        .connect_ports(
+            fired,
+            output!(phase::PHASE_TRIGGER, "trigger"),
+            distributor,
+            input!(route::DISTRIBUTOR, "clock"),
+        )
+        .unwrap();
+    let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
+    let sum = controller.add_module(&mix::MIXER).unwrap();
+    controller
+        .connect_ports(sum, output!(mix::MIXER, "out"), audio, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    // Output n goes to a mixer slot at level n × 0.2: two outputs on each of
+    // four mixers, and the four mixers into `sum`.
+    let slots = [
+        (input!(mix::MIXER, "in1"), param!(mix::MIXER, "level1")),
+        (input!(mix::MIXER, "in2"), param!(mix::MIXER, "level2")),
+    ];
+    let sums = [
+        input!(mix::MIXER, "in1"),
+        input!(mix::MIXER, "in2"),
+        input!(mix::MIXER, "in3"),
+        input!(mix::MIXER, "in4"),
+    ];
+    let outs: Vec<_> = route::DISTRIBUTOR.output_keys().collect();
+    for (strip, sum_in) in sums.into_iter().enumerate() {
+        let mixer = controller.add_module(&mix::MIXER).unwrap();
+        for (slot, (input, level)) in slots.into_iter().enumerate() {
+            let n = strip * 2 + slot;
+            controller.connect_ports(distributor, outs[n], mixer, input).unwrap();
+            controller.set(mixer, level, (n + 1) as f32 * 0.2).unwrap();
         }
         controller
-            .connect_named(mixer, "out", sum, &format!("in{}", strip + 1))
+            .connect_ports(mixer, output!(mix::MIXER, "out"), sum, sum_in)
             .unwrap();
     }
     parts.controller.commit().unwrap();

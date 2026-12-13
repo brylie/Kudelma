@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param_index;
 use loom_core::testing::run;
 
 /// Sample rate for these tests: 1 kHz, so one frame is 1 ms.
@@ -220,7 +221,7 @@ fn display_follows_the_level() {
 /// frame `switch`, which always falls on a block boundary.
 fn play_switching(params: &[(&str, f32)], gate: &[f32], switch: usize, to: f32, block: usize) -> Vec<f32> {
     let mut env = make(params);
-    let mode = ENVELOPE.param_index("mode").unwrap();
+    let mode = param_index!(ENVELOPE, "mode");
     let mut out = Vec::with_capacity(gate.len());
     for (from, until) in [(0, switch), (switch, gate.len())] {
         if from == switch {

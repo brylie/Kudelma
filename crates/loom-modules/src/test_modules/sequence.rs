@@ -4,7 +4,7 @@ use loom_core::{
     Channels, ChordRoot, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
     DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor,
     ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, roles,
+    ProcessContext, SignalType, Widget, data_index, input_index, output_index, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`] but the Rows slot, and the
@@ -278,17 +278,17 @@ struct Sequence {
 }
 
 impl Sequence {
-    const POSITION_IN: usize = SEQUENCE.input_index("position").unwrap();
-    const BEAT_IN: usize = SEQUENCE.input_index("beat").unwrap();
-    const OUT: usize = SEQUENCE.output_index("out").unwrap();
-    const STEPS_OUT: usize = SEQUENCE.output_index("steps").unwrap();
-    const CHORD_OUT: usize = SEQUENCE.output_index("chord").unwrap();
-    const NOTES_OUT: usize = SEQUENCE.output_index("notes").unwrap();
-    const CURVE: usize = SEQUENCE.data_index("curve").unwrap();
-    const SHAPE: usize = SEQUENCE.data_index("shape").unwrap();
-    const PATTERN: usize = SEQUENCE.data_index("pattern").unwrap();
-    const SCALE: usize = SEQUENCE.data_index("scale").unwrap();
-    const CLIP: usize = SEQUENCE.data_index("clip").unwrap();
+    const POSITION_IN: usize = input_index!(SEQUENCE, "position");
+    const BEAT_IN: usize = input_index!(SEQUENCE, "beat");
+    const OUT: usize = output_index!(SEQUENCE, "out");
+    const STEPS_OUT: usize = output_index!(SEQUENCE, "steps");
+    const CHORD_OUT: usize = output_index!(SEQUENCE, "chord");
+    const NOTES_OUT: usize = output_index!(SEQUENCE, "notes");
+    const CURVE: usize = data_index!(SEQUENCE, "curve");
+    const SHAPE: usize = data_index!(SEQUENCE, "shape");
+    const PATTERN: usize = data_index!(SEQUENCE, "pattern");
+    const SCALE: usize = data_index!(SEQUENCE, "scale");
+    const CLIP: usize = data_index!(SEQUENCE, "clip");
 }
 
 impl Module for Sequence {

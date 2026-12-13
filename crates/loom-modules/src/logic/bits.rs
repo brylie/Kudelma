@@ -5,7 +5,7 @@
 use loom_core::signal::{GateReader, trigger};
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The most bits either module uses.
@@ -98,7 +98,7 @@ pub(crate) struct ToBits {
 }
 
 impl ToBits {
-    pub(crate) const BITS: usize = TO_BITS.param_index("bits").unwrap();
+    pub(crate) const BITS: usize = param_index!(TO_BITS, "bits");
 
     /// Eight bits, all low.
     fn new() -> Self {
@@ -182,7 +182,7 @@ pub(crate) struct FromBits {
 }
 
 impl FromBits {
-    pub(crate) const BITS: usize = FROM_BITS.param_index("bits").unwrap();
+    pub(crate) const BITS: usize = param_index!(FROM_BITS, "bits");
 
     /// Eight bits, all low.
     fn new() -> Self {

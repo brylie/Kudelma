@@ -1,6 +1,7 @@
 use super::*;
 use crate::{FlatIds, Hierarchy, ModulePath};
 use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, create_engine};
+use loom_modules::{display, env, filter, voice};
 use std::path::PathBuf;
 
 /// The facts of parameter, display, or output `item` of the module `kind`.
@@ -164,7 +165,7 @@ fn a_loop_of_definitions_ends() {
 /// group.
 #[test]
 fn a_number_shows_as_a_number() {
-    let cutoff = module("loom.filter.multimode", &ItemRef::param("cutoff"));
+    let cutoff = module(filter::SVF.id, &ItemRef::param("cutoff"));
     for kind in [
         PanelKind::Knob,
         PanelKind::Fader,
@@ -189,12 +190,12 @@ fn a_number_shows_as_a_number() {
 /// signal, and a trigger its light only.
 #[test]
 fn a_display_shows_as_a_display() {
-    let level = module("loom.mod.envelope", &ItemRef::display("level"));
+    let level = module(env::ENVELOPE.id, &ItemRef::display("level"));
     for kind in [PanelKind::Light, PanelKind::Readout, PanelKind::Meter] {
         assert!(level.shown_as(kind).is_some(), "{kind:?}");
     }
     assert_eq!(level.shown_as(PanelKind::Scope), None);
-    let scope = module("loom.display.scope", &ItemRef::output("out"));
+    let scope = module(display::SCOPE.id, &ItemRef::output("out"));
     assert_eq!(scope.own, WidgetKind::Scope);
     assert_eq!(scope.shown_as(PanelKind::Meter), Some(WidgetKind::Meter));
     assert_eq!(scope.shown_as(PanelKind::Light), None);
@@ -243,7 +244,7 @@ fn choices_show_as_the_widgets_their_number_allows() {
     let offered = |facts: &ItemFacts| {
         [PanelKind::Segmented, PanelKind::Radio, PanelKind::Select].map(|kind| facts.shown_as(kind).is_some())
     };
-    let mut facts = module("loom.voice.merge", &ItemRef::param("mode"));
+    let mut facts = module(voice::MERGE.id, &ItemRef::param("mode"));
     assert_eq!(facts.choices, 5);
     assert_eq!(facts.own, WidgetKind::Select);
     for (choices, expected) in [
@@ -295,8 +296,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     const COUNT: u32 = 5_000;
     let mut many = crate::SubPatch::new("Many");
     for id in 1..=COUNT {
-        many.modules
-            .push(crate::PatchModule::new(id, "loom.filter.multimode@2"));
+        many.modules.push(crate::PatchModule::new(id, filter::SVF.kind()));
         many.exposed.push(Exposed {
             name: format!("Cutoff {id}"),
             module: id,
@@ -309,10 +309,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     LOOKED.with(|looked| looked.set(0));
     let items = patch.item_facts(&loom_modules::registry(), "many");
     assert_eq!(items.len(), COUNT as usize);
-    assert_eq!(
-        items[4_999].1,
-        module("loom.filter.multimode", &ItemRef::param("cutoff"))
-    );
+    assert_eq!(items[4_999].1, module(filter::SVF.id, &ItemRef::param("cutoff")));
     let looked = LOOKED.with(std::cell::Cell::get);
     assert!(looked > 0 && looked < 4 * COUNT as usize, "{looked}");
 }

@@ -5,7 +5,7 @@ use super::stereo_port;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortIo,
-    ProcessContext, Widget,
+    ProcessContext, Widget, input_index, output_index, param_index,
 };
 use loom_rt::Smoothed;
 
@@ -51,9 +51,9 @@ pub(super) struct Width {
 }
 
 impl Width {
-    pub(super) const WIDTH: usize = WIDTH.param_index("width").unwrap();
-    const IN: usize = WIDTH.input_index("in").unwrap();
-    const OUT: usize = WIDTH.output_index("out").unwrap();
+    pub(super) const WIDTH: usize = param_index!(WIDTH, "width");
+    const IN: usize = input_index!(WIDTH, "in");
+    const OUT: usize = output_index!(WIDTH, "out");
 
     /// A width of 100%.
     fn new(config: &ModuleConfig) -> Self {

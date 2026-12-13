@@ -7,7 +7,7 @@ use super::strip::PanStrip;
 use super::{MIXER_INPUTS, Strips, Sum, assert_runs, mixer_level, mixer_mute, stereo_port};
 use loom_core::{
     Centred, Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec,
-    PortIo, ProcessContext, Widget,
+    PortIo, ProcessContext, Widget, input_index, output_index, param_index,
 };
 
 /// The words a pan reads in: "L 40%", "Centre", "R 40%". *Why letters:*
@@ -121,14 +121,14 @@ struct StereoMixer {
 
 impl StereoMixer {
     /// Index of `in1`. `in2` to `in4` follow it (checked below).
-    const IN1: usize = STEREO_MIXER.input_index("in1").unwrap();
-    const OUT: usize = STEREO_MIXER.output_index("out").unwrap();
+    const IN1: usize = input_index!(STEREO_MIXER, "in1");
+    const OUT: usize = output_index!(STEREO_MIXER, "out");
     /// Index of `level1`. `level2` to `level4` follow it (checked below).
-    const LEVEL1: usize = STEREO_MIXER.param_index("level1").unwrap();
+    const LEVEL1: usize = param_index!(STEREO_MIXER, "level1");
     /// Index of `mute1`. `mute2` to `mute4` follow it (checked below).
-    const MUTE1: usize = STEREO_MIXER.param_index("mute1").unwrap();
+    const MUTE1: usize = param_index!(STEREO_MIXER, "mute1");
     /// Index of `pan1`. `pan2` to `pan4` follow it (checked below).
-    const PAN1: usize = STEREO_MIXER.param_index("pan1").unwrap();
+    const PAN1: usize = param_index!(STEREO_MIXER, "pan1");
 
     fn new(config: &ModuleConfig) -> Self {
         let pan = |n: usize| {
@@ -154,19 +154,38 @@ impl StereoMixer {
 // in order. A reorder that breaks one is a build error.
 const _: () = {
     assert_runs(
-        &STEREO_MIXER,
         &[
-            ["level1", "level2", "level3", "level4"],
-            ["mute1", "mute2", "mute3", "mute4"],
-            ["pan1", "pan2", "pan3", "pan4"],
+            [
+                param_index!(STEREO_MIXER, "level1"),
+                param_index!(STEREO_MIXER, "level2"),
+                param_index!(STEREO_MIXER, "level3"),
+                param_index!(STEREO_MIXER, "level4"),
+            ],
+            [
+                param_index!(STEREO_MIXER, "mute1"),
+                param_index!(STEREO_MIXER, "mute2"),
+                param_index!(STEREO_MIXER, "mute3"),
+                param_index!(STEREO_MIXER, "mute4"),
+            ],
+            [
+                param_index!(STEREO_MIXER, "pan1"),
+                param_index!(STEREO_MIXER, "pan2"),
+                param_index!(STEREO_MIXER, "pan3"),
+                param_index!(STEREO_MIXER, "pan4"),
+            ],
         ],
         &[StereoMixer::LEVEL1, StereoMixer::MUTE1, StereoMixer::PAN1],
     );
-    let names = ["in1", "in2", "in3", "in4"];
+    let inputs = [
+        input_index!(STEREO_MIXER, "in1"),
+        input_index!(STEREO_MIXER, "in2"),
+        input_index!(STEREO_MIXER, "in3"),
+        input_index!(STEREO_MIXER, "in4"),
+    ];
     let mut n = 0;
     while n < MIXER_INPUTS {
         assert!(
-            matches!(STEREO_MIXER.input_index(names[n]), Some(i) if i == StereoMixer::IN1 + n),
+            inputs[n] == StereoMixer::IN1 + n,
             "the Stereo Mixer's inputs must stay in order"
         );
         n += 1;

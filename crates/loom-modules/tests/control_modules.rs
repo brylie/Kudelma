@@ -1,20 +1,20 @@
 //! End-to-end checks for the control modules (control-modules.md).
 
 use loom_core::testing::run;
-use loom_core::{Module, ModuleConfig};
+use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamKey, param};
+use loom_modules::logic;
 
 const RATE: f32 = 48_000.0;
 
-/// A module of the built-in registry, by ID, with these parameters.
-fn module(id: &str, params: &[(&str, f32)]) -> Box<dyn Module> {
-    let descriptor = loom_modules::ALL.iter().find(|d| d.id == id).expect(id);
+/// A module of type `descriptor`, with these parameters.
+fn module(descriptor: &'static ModuleDescriptor, params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let create = descriptor.role.factory().expect("a DSP module");
     let mut m = create(&ModuleConfig {
         sample_rate: RATE,
         max_block: 4_096,
     });
-    for &(name, value) in params {
-        m.set_param(descriptor.param_index(name).expect(name), value);
+    for &(key, value) in params {
+        m.set_param(key.index(), value);
     }
     m.reset();
     m
@@ -24,8 +24,8 @@ fn module(id: &str, params: &[(&str, f32)]) -> Box<dyn Module> {
 /// binary, and back to 0 after the wrap (control-modules.md, Goal).
 #[test]
 fn a_counter_of_eight_counts_in_binary() {
-    let mut counter = module("loom.clock.counter", &[("steps", 8.0)]);
-    let mut bits = module("loom.logic.to-bits", &[("bits", 3.0)]);
+    let mut counter = module(&logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 8.0)]);
+    let mut bits = module(&logic::TO_BITS, &[(param!(logic::TO_BITS, "bits"), 3.0)]);
     let frames = 10 * 20;
     // A trigger every 20 frames, ten in all.
     let clock: Vec<f32> = (0..frames).map(|i| if i % 20 < 5 { 1.0 } else { 0.0 }).collect();

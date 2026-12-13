@@ -7,6 +7,9 @@
 //! its slot's pattern or a length parameter's base value. The canvas then
 //! keeps each grid's picture until those cells change.
 
+// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use loom_canvas::{DataViews, GridCell, GridData, GridLaneView, GridView, LaneForm};
 use loom_core::{Controller, DataKind, GridSpec, LaneKind, ModuleDescriptor, Node, Pattern, SlotData, Widget};
 use loom_patch::Hierarchy;

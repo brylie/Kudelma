@@ -6,7 +6,7 @@ use super::stereo_port;
 use super::strip::PanStrip;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// `loom.mix.pan` (MT-MIX-03): places a sound between left and right.
@@ -69,10 +69,10 @@ pub(super) struct Pan {
 }
 
 impl Pan {
-    pub(super) const PAN: usize = PAN.param_index("pan").unwrap();
-    const IN: usize = PAN.input_index("in").unwrap();
-    const PAN_IN: usize = PAN.input_index("pan").unwrap();
-    const OUT: usize = PAN.output_index("out").unwrap();
+    pub(super) const PAN: usize = param_index!(PAN, "pan");
+    const IN: usize = input_index!(PAN, "in");
+    const PAN_IN: usize = input_index!(PAN, "pan");
+    const OUT: usize = output_index!(PAN, "out");
 
     /// A centred Pan.
     fn new(config: &ModuleConfig) -> Self {

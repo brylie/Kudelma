@@ -2,12 +2,13 @@
 //! eight outputs, picked as Selector picks. Spec: `docs/design/routing.md`,
 //! Distributor.
 
+use super::DISTRIBUTOR_STREAMS;
 use super::picker::{PLACES, Picker, PickerBlock, PickerParams};
 use crate::rand::seed_param;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// One output of the Distributor.
@@ -156,11 +157,11 @@ pub(super) struct Distributor {
 }
 
 impl Distributor {
-    pub(super) const MODE: usize = DISTRIBUTOR.param_index("mode").unwrap();
-    pub(super) const COUNT: usize = DISTRIBUTOR.param_index("count").unwrap();
-    pub(super) const FADE: usize = DISTRIBUTOR.param_index("fade").unwrap();
-    pub(super) const REPEATS: usize = DISTRIBUTOR.param_index("repeats").unwrap();
-    pub(super) const SEED: usize = DISTRIBUTOR.param_index("seed").unwrap();
+    pub(super) const MODE: usize = param_index!(DISTRIBUTOR, "mode");
+    pub(super) const COUNT: usize = param_index!(DISTRIBUTOR, "count");
+    pub(super) const FADE: usize = param_index!(DISTRIBUTOR, "fade");
+    pub(super) const REPEATS: usize = param_index!(DISTRIBUTOR, "repeats");
+    pub(super) const SEED: usize = param_index!(DISTRIBUTOR, "seed");
     const PARAMS: PickerParams = PickerParams {
         mode: Self::MODE,
         count: Self::COUNT,
@@ -172,26 +173,25 @@ impl Distributor {
     /// A module with every parameter at its default, on output 1.
     pub(super) fn new(config: &ModuleConfig) -> Self {
         Self {
-            picker: Picker::new(Self::PARAMS, config.sample_rate),
+            picker: Picker::new(Self::PARAMS, &DISTRIBUTOR_STREAMS, config.sample_rate),
         }
     }
 }
 
 // The outputs are read by position below, so they must stay in order.
 const _: () = {
-    let names = ["out1", "out2", "out3", "out4", "out5", "out6", "out7", "out8"];
-    let mut n = 0;
-    while n < PLACES {
-        assert!(
-            matches!(DISTRIBUTOR.output_index(names[n]), Some(i) if i == n),
-            "the Distributor's outputs must stay in order"
-        );
-        n += 1;
-    }
-    assert!(matches!(DISTRIBUTOR.input_index("in"), Some(0)));
-    assert!(matches!(DISTRIBUTOR.input_index("clock"), Some(1)));
-    assert!(matches!(DISTRIBUTOR.input_index("select"), Some(2)));
-    assert!(matches!(DISTRIBUTOR.input_index("reset"), Some(3)));
+    assert!(output_index!(DISTRIBUTOR, "out1") == 0);
+    assert!(output_index!(DISTRIBUTOR, "out2") == 1);
+    assert!(output_index!(DISTRIBUTOR, "out3") == 2);
+    assert!(output_index!(DISTRIBUTOR, "out4") == 3);
+    assert!(output_index!(DISTRIBUTOR, "out5") == 4);
+    assert!(output_index!(DISTRIBUTOR, "out6") == 5);
+    assert!(output_index!(DISTRIBUTOR, "out7") == 6);
+    assert!(output_index!(DISTRIBUTOR, "out8") == 7);
+    assert!(input_index!(DISTRIBUTOR, "in") == 0);
+    assert!(input_index!(DISTRIBUTOR, "clock") == 1);
+    assert!(input_index!(DISTRIBUTOR, "select") == 2);
+    assert!(input_index!(DISTRIBUTOR, "reset") == 3);
 };
 
 impl Module for Distributor {

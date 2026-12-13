@@ -12,6 +12,9 @@
 //! Nothing here reaches the engine. The flattener routes the slot's ports
 //! and parameters to the part's (`flatten.rs`) and adds nothing.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::{Exposed, INPUT_KIND, OUTPUT_KIND, PatchData, PatchModule, SubPatch};
 use loom_core::{ParamKind, Registry, RoleDescriptor, RoleMismatch, SignalType};
 use serde::{Deserialize, Serialize};

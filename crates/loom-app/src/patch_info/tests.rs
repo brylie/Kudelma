@@ -3,6 +3,7 @@ use crate::files::fake::{self as dialogs, Asked};
 use crate::inspector::Inspector;
 use crate::preferences::FILE_NAME;
 use crate::{Args, FileAction, Message as AppMessage};
+use loom_modules::osc;
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::path::Path;
@@ -322,13 +323,7 @@ fn undo_keys_leave_a_focused_text_field_alone() {
     use crate::ui_test::Ui;
     use loom_ui_core::{Key, Modifiers};
     let mut ui = Ui::with_app(App::new(crate::tests::app_args()));
-    let sine = ui
-        .app()
-        .modules
-        .iter()
-        .copied()
-        .find(|d| d.id == "loom.osc.sine")
-        .unwrap();
+    let sine = ui.app().modules.iter().copied().find(|d| d.id == osc::SINE.id).unwrap();
     ui.app_mut().add_module(sine, loom_ui_core::Point::ORIGIN);
     ui.app_mut().session.selection.clear();
     ui.redraw();

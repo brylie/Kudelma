@@ -1,5 +1,8 @@
 //! Replaces a slot part and preserves the role values between swaps.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 impl Hierarchy {
@@ -286,7 +289,7 @@ impl Hierarchy {
             }
             None => self.new_module(&level)?,
         };
-        controller.add_module_with_id(new_id, kind)?;
+        controller.add_module_with_id(new_id, descriptor)?;
         let mut added = vec![new_id];
         if let Some(held) = &restore {
             // Ranges before values, so a range never clamps a value the

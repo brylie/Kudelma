@@ -5,7 +5,7 @@ use super::ramp;
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// `loom.route.mute` (MT-ROUTE-03): silences a signal while its button is on,
@@ -137,12 +137,12 @@ pub(super) struct Mute {
 }
 
 impl Mute {
-    pub(super) const MUTE: usize = MUTE.param_index("mute").unwrap();
-    pub(super) const FADE_OUT: usize = MUTE.param_index("fade_out").unwrap();
-    pub(super) const FADE_IN: usize = MUTE.param_index("fade_in").unwrap();
-    const IN: usize = MUTE.input_index("in").unwrap();
-    const GATE: usize = MUTE.input_index("gate").unwrap();
-    const OUT: usize = MUTE.output_index("out").unwrap();
+    pub(super) const MUTE: usize = param_index!(MUTE, "mute");
+    pub(super) const FADE_OUT: usize = param_index!(MUTE, "fade_out");
+    pub(super) const FADE_IN: usize = param_index!(MUTE, "fade_in");
+    const IN: usize = input_index!(MUTE, "in");
+    const GATE: usize = input_index!(MUTE, "gate");
+    const OUT: usize = output_index!(MUTE, "out");
 
     /// A module with every parameter at its default, playing.
     pub(super) fn new(config: &ModuleConfig) -> Self {

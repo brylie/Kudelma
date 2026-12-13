@@ -64,7 +64,8 @@ fn the_bar_is_silent_when_stopped_and_mid_bar() {
         StepFrame::Running {
             enter: Some(1),
             silent: true,
-            cleared: false
+            cleared: false,
+            wrapped: false
         }
     );
     let mut fresh = StepFollower::new();
@@ -73,7 +74,55 @@ fn the_bar_is_silent_when_stopped_and_mid_bar() {
         StepFrame::Running {
             enter: Some(0),
             silent: false,
-            cleared: false
+            cleared: false,
+            wrapped: false
         }
     );
+}
+
+/// Whether the playhead went round on a running frame.
+fn went_round(frame: StepFrame) -> bool {
+    match frame {
+        StepFrame::Running { wrapped, .. } => wrapped,
+        StepFrame::Stopped => panic!("stopped"),
+    }
+}
+
+/// A phase that wraps, either way, goes round; the first entry does not.
+#[test]
+fn a_phase_wrap_goes_round_but_the_first_entry_does_not() {
+    let mut follower = StepFollower::new();
+    let t = transport(true);
+    let source = StepSource::Phase { follows_bar: false };
+    assert!(!went_round(follower.frame(0.0, 4, source, &t, 0)));
+    assert!(!went_round(follower.frame(0.3, 4, source, &t, 1)));
+    assert!(!went_round(follower.frame(0.6, 4, source, &t, 2)));
+    assert!(!went_round(follower.frame(0.9, 4, source, &t, 3)));
+    assert!(went_round(follower.frame(0.05, 4, source, &t, 4)));
+    // Backward over the wrap.
+    assert!(went_round(follower.frame(0.95, 4, source, &t, 5)));
+}
+
+/// A clock goes round from the last step to the first, and not on the first
+/// clock, after a reset, or with one step only on its first clock.
+#[test]
+fn a_clock_goes_round_from_the_last_step() {
+    let mut follower = StepFollower::new();
+    let t = transport(true);
+    let clock = StepSource::Clock {
+        clock: true,
+        reset: false,
+    };
+    let rounds: Vec<bool> = (0..5)
+        .map(|i| went_round(follower.frame(0.0, 2, clock, &t, i)))
+        .collect();
+    assert_eq!(rounds, [false, false, true, false, true]);
+    let reset_and_clock = StepSource::Clock {
+        clock: true,
+        reset: true,
+    };
+    assert!(!went_round(follower.frame(0.0, 2, reset_and_clock, &t, 5)));
+    let mut one = StepFollower::new();
+    assert!(!went_round(one.frame(0.0, 1, clock, &t, 0)));
+    assert!(went_round(one.frame(0.0, 1, clock, &t, 1)));
 }

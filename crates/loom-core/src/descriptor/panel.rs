@@ -1,5 +1,8 @@
 //! Panels: the widgets on a module tile and the checks that keep them valid.
 
+// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use super::{
     DbSpan, DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor,
     ParamMapping, ParamSpec, ShownWhen,
@@ -1643,7 +1646,7 @@ impl ModuleDescriptor {
                 if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
                     return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
                 }
-                if !face.reads.contains(&"time_now") {
+                if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
                     return Err("a taps face reads `time_now`, the time its band runs to".to_string());
                 }
                 for handle in face.handles {

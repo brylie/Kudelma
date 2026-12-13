@@ -4,7 +4,7 @@
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
 };
 
 /// One gate output of the Slope Detector.
@@ -115,12 +115,12 @@ pub(crate) struct Slope {
 }
 
 impl Slope {
-    pub(crate) const THRESHOLD: usize = SLOPE.param_index("threshold").unwrap();
-    pub(crate) const SMOOTHING: usize = SLOPE.param_index("smoothing").unwrap();
-    const RISING: usize = SLOPE.output_index("rising").unwrap();
-    const FALLING: usize = SLOPE.output_index("falling").unwrap();
-    const STILL: usize = SLOPE.output_index("still").unwrap();
-    const SLOPE_OUT: usize = SLOPE.output_index("slope").unwrap();
+    pub(crate) const THRESHOLD: usize = param_index!(SLOPE, "threshold");
+    pub(crate) const SMOOTHING: usize = param_index!(SLOPE, "smoothing");
+    const RISING: usize = output_index!(SLOPE, "rising");
+    const FALLING: usize = output_index!(SLOPE, "falling");
+    const STILL: usize = output_index!(SLOPE, "still");
+    const SLOPE_OUT: usize = output_index!(SLOPE, "slope");
 
     /// A module with every parameter at its default, still.
     fn new(config: &ModuleConfig) -> Self {

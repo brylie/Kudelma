@@ -1,5 +1,7 @@
 use super::*;
 use crate::ui_test::Ui;
+use loom_core::{input, output, param, param_index};
+use loom_modules::{display, filter, io, level, lfo, math, osc, test_modules};
 use loom_ui_core::{Key, Modifiers};
 
 const NONE: Modifiers = Modifiers::NONE;
@@ -220,9 +222,9 @@ fn a_newly_ready_tile_can_precede_an_independent_source() {
     use loom_core::{InputRef, OutputRef};
     let mut app = crate::tests::app();
     let controller = &mut app.session.controller;
-    let a = controller.add_module("loom.osc.sine").unwrap();
-    let b = controller.add_module("loom.filter.multimode").unwrap();
-    let c = controller.add_module("loom.osc.sine").unwrap();
+    let a = controller.add_module(&osc::SINE).unwrap();
+    let b = controller.add_module(&filter::SVF).unwrap();
+    let c = controller.add_module(&osc::SINE).unwrap();
     controller
         .connect(OutputRef { module: a, port: 0 }, InputRef { module: b, port: 0 })
         .unwrap();
@@ -497,7 +499,7 @@ fn ctrl_tab_leaves_a_range_part_for_the_next_region() {
         .app_mut()
         .session
         .controller
-        .add_module("test.panel")
+        .add_module(&test_modules::PANEL)
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
@@ -508,7 +510,7 @@ fn ctrl_tab_leaves_a_range_part_for_the_next_region() {
     ui.redraw();
     let low = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(id).expect("the module");
-        node.params[node.descriptor.param_index("span_low").expect("a low handle")]
+        node.params[param!(test_modules::PANEL, "span_low").index()]
     };
     let at = ui.control(id.0, "span_high");
     ui.move_to(at);
@@ -573,7 +575,7 @@ fn module_names_are_shared_across_navigation_views_and_the_matrix() {
         module: ModuleId(5),
         port: 0,
     };
-    let cutoff = loom_modules::filter::SVF.param_index("cutoff").unwrap();
+    let cutoff = param_index!(filter::SVF, "cutoff");
     app.session
         .controller
         .add_assignment(source, ModuleId(4), cutoff, 0.5)
@@ -792,7 +794,12 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(loom_core::ModuleId(saw), "out", loom_core::ModuleId(scale), "in")
+        .connect_ports(
+            loom_core::ModuleId(saw),
+            output!(osc::SAW, "out"),
+            loom_core::ModuleId(scale),
+            input!(level::SCALE, "in"),
+        )
         .unwrap();
     ui.app_mut().commit();
     assert_ne!(ui.app().session.patch_map.generation, initial);
@@ -802,22 +809,25 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
 fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::ModuleId) {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let a = c.add_module("loom.level.factor-offset").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let a = c.add_module(&level::SCALE).unwrap();
     let b = c
-        .add_module(if with_delay {
-            "loom.route.one-sample-delay"
-        } else {
-            "loom.math.multiply"
-        })
+        .add_module(if with_delay { &io::UNIT_DELAY } else { &math::MUL })
         .unwrap();
-    c.connect_named(a, "out", out, "in").unwrap();
-    c.connect_named(a, "out", b, if with_delay { "in" } else { "a" })
+    c.connect_ports(a, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
-    if with_delay {
-        c.connect_named(b, "out", a, "in").unwrap();
+    let b_in = if with_delay {
+        input!(io::UNIT_DELAY, "in")
     } else {
-        c.add_assignment_named(b, "out", a, "factor", 0.25).unwrap();
+        input!(math::MUL, "a")
+    };
+    c.connect_ports(a, output!(level::SCALE, "out"), b, b_in).unwrap();
+    if with_delay {
+        c.connect_ports(b, output!(io::UNIT_DELAY, "out"), a, input!(level::SCALE, "in"))
+            .unwrap();
+    } else {
+        c.assign(b, output!(math::MUL, "out"), a, param!(level::SCALE, "factor"), 0.25)
+            .unwrap();
     }
     app.commit();
     (app, a, b)
@@ -855,14 +865,18 @@ fn loop_rows_describe_user_delays_and_assignment_delays() {
 fn loop_rows_keep_run_order_when_it_differs_from_id_order() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let a = c.add_module("loom.math.multiply").unwrap();
-    let b = c.add_module("loom.math.multiply").unwrap();
-    let d = c.add_module("loom.math.multiply").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(a, "out", d, "a").unwrap();
-    c.connect_named(d, "out", b, "a").unwrap();
-    c.connect_named(b, "out", a, "a").unwrap();
-    c.connect_named(a, "out", out, "in").unwrap();
+    let a = c.add_module(&math::MUL).unwrap();
+    let b = c.add_module(&math::MUL).unwrap();
+    let d = c.add_module(&math::MUL).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(a, output!(math::MUL, "out"), d, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(d, output!(math::MUL, "out"), b, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(b, output!(math::MUL, "out"), a, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(a, output!(math::MUL, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     app.commit();
 
     let report = &app.session.controller.last_report().loops[0];
@@ -893,7 +907,13 @@ fn assignments_from_an_output_keep_distinct_rows() {
     let second = app
         .session
         .controller
-        .add_assignment_named(ModuleId(lfo), "out", ModuleId(filter), "resonance", 0.5)
+        .assign(
+            ModuleId(lfo),
+            output!(lfo::LFO, "out"),
+            ModuleId(filter),
+            param!(filter::SVF, "resonance"),
+            0.5,
+        )
         .unwrap();
     app.commit();
     app.session.outline.set_expanded(row(lfo), true);
@@ -951,9 +971,14 @@ fn down_visits_every_tile_and_monitor_only_sections_survive_a_pan() {
     let mut app = crate::ui_test::open_app("subtractive.ron");
     let scope = tile_named(&app, "Scope");
     let c = &mut app.session.controller;
-    let monitor = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(monitor, "out", loom_core::ModuleId(scope), "in")
-        .unwrap();
+    let monitor = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(
+        monitor,
+        output!(osc::SINE, "out"),
+        loom_core::ModuleId(scope),
+        input!(display::SCOPE, "in"),
+    )
+    .unwrap();
     app.commit();
     let mut ui = Ui::with_app(app);
     let heard = &ui.app().session.patch_map.structure.heard;
@@ -1008,8 +1033,8 @@ fn tile_moves_reorder_independent_modules_only_at_the_end() {
     use loom_canvas::CanvasEvent;
     use loom_ui_core::Vector;
     let mut app = crate::tests::app();
-    let first = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let second = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let first = app.session.controller.add_module(&osc::SINE).unwrap();
+    let second = app.session.controller.add_module(&osc::SINE).unwrap();
     app.session.positions.insert(first.0, (0.0, 0.0));
     app.session.positions.insert(second.0, (0.0, 500.0));
     app.commit();

@@ -8,6 +8,7 @@ use crate::common;
 
 use common::{Note, SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_modules::math;
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 const FRAMES: usize = 24_000;
@@ -23,7 +24,7 @@ fn voice(velocity: Option<f32>) -> Patch {
     let mut patch = common::load_patch(&patch_path("synth-voice.ron"));
     patch.cables.retain(|c| c.to.1 != "velocity");
     if let Some(value) = velocity {
-        let mut constant = PatchModule::new(9, "loom.math.constant@1");
+        let mut constant = PatchModule::new(9, math::CONSTANT.kind());
         constant.params.insert("value".to_string(), value);
         patch.modules.push(constant);
         patch.cables.push(PatchCable {

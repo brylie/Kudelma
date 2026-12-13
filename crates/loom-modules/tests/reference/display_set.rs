@@ -1,6 +1,7 @@
 //! Reference renders of the display set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
 
 #[test]
 fn meter() {
@@ -8,14 +9,14 @@ fn meter() {
     let render = Harness::new(&display::METER)
         .seconds(0.02)
         .input(
-            "in",
+            input!(display::METER, "in"),
             Signal::from_fn(|frame| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
         .check(reference!("meter"));
     let expected: Vec<f32> = (0..render.frames())
         .map(|frame| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin())
         .collect();
-    assert_eq!(render.output("out"), expected.as_slice());
+    assert_eq!(render.output(output!(display::METER, "out")), expected.as_slice());
 }
 
 /// The Number passes its input through, whatever Show as says: the choice
@@ -26,11 +27,11 @@ fn number() {
     let sine = |frame: usize| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin();
     let render = Harness::new(&display::NUMBER)
         .seconds(0.02)
-        .input("in", Signal::from_fn(sine))
-        .param("show", 3.0)
+        .input(input!(display::NUMBER, "in"), Signal::from_fn(sine))
+        .param(param!(display::NUMBER, "show"), 3.0)
         .check(reference!("number"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
-    assert_eq!(render.output("out"), expected.as_slice());
+    assert_eq!(render.output(output!(display::NUMBER, "out")), expected.as_slice());
 }
 
 #[test]
@@ -41,15 +42,15 @@ fn xy() {
     let y = |frame: usize| 0.25 * (frame as f32 * 330.0 / 48_000.0 * std::f32::consts::TAU).cos();
     let render = Harness::new(&display::XY)
         .seconds(0.02)
-        .param("range", 2.0)
-        .param("rotate", 1.0)
-        .input("x", Signal::from_fn(x))
-        .input("y", Signal::from_fn(y))
+        .param(param!(display::XY, "range"), 2.0)
+        .param(param!(display::XY, "rotate"), 1.0)
+        .input(input!(display::XY, "x"), Signal::from_fn(x))
+        .input(input!(display::XY, "y"), Signal::from_fn(y))
         .check(reference!("xy"));
     let expected: Vec<f32> = (0..render.frames()).map(x).collect();
-    assert_eq!(render.output("x"), expected.as_slice());
+    assert_eq!(render.output(output!(display::XY, "x")), expected.as_slice());
     let expected: Vec<f32> = (0..render.frames()).map(y).collect();
-    assert_eq!(render.output("y"), expected.as_slice());
+    assert_eq!(render.output(output!(display::XY, "y")), expected.as_slice());
 }
 
 #[test]
@@ -59,12 +60,12 @@ fn spectrum() {
     let sine = |frame: usize| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin();
     let render = Harness::new(&display::SPECTRUM)
         .seconds(0.02)
-        .param("tilt", 1.0)
-        .param("peak_hold", 1.0)
-        .input("in", Signal::from_fn(sine))
+        .param(param!(display::SPECTRUM, "tilt"), 1.0)
+        .param(param!(display::SPECTRUM, "peak_hold"), 1.0)
+        .input(input!(display::SPECTRUM, "in"), Signal::from_fn(sine))
         .check(reference!("spectrum"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
-    assert_eq!(render.output("out"), expected.as_slice());
+    assert_eq!(render.output(output!(display::SPECTRUM, "out")), expected.as_slice());
 }
 
 #[test]
@@ -74,11 +75,11 @@ fn scope() {
     let sine = |frame: usize| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin();
     let render = Harness::new(&display::SCOPE)
         .seconds(0.02)
-        .param("window", 0.5)
-        .param("auto", 0.0)
-        .param("threshold", 0.3)
-        .input("in", Signal::from_fn(sine))
+        .param(param!(display::SCOPE, "window"), 0.5)
+        .param(param!(display::SCOPE, "auto"), 0.0)
+        .param(param!(display::SCOPE, "threshold"), 0.3)
+        .input(input!(display::SCOPE, "in"), Signal::from_fn(sine))
         .check(reference!("scope"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
-    assert_eq!(render.output("out"), expected.as_slice());
+    assert_eq!(render.output(output!(display::SCOPE, "out")), expected.as_slice());
 }

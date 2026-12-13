@@ -5,7 +5,7 @@
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The most values a Value Stack holds: the top of `size`.
@@ -120,8 +120,8 @@ pub(crate) struct ValueStack {
 }
 
 impl ValueStack {
-    pub(crate) const ORDER: usize = VALUE_STACK.param_index("order").unwrap();
-    pub(crate) const SIZE: usize = VALUE_STACK.param_index("size").unwrap();
+    pub(crate) const ORDER: usize = param_index!(VALUE_STACK, "order");
+    pub(crate) const SIZE: usize = param_index!(VALUE_STACK, "size");
 
     /// An empty Queue of 8, with 0 at the output.
     fn new() -> Self {

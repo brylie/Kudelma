@@ -3,6 +3,7 @@
 //! entries to its own set's file, and its set to a list's parts here if the set
 //! has none yet (CONTRIBUTING.md, Lists Git can merge).
 
+use loom_core::OutputKey;
 use loom_test::lists::{count, join};
 
 mod clock;
@@ -23,10 +24,10 @@ mod ui;
 mod voice;
 
 /// The outputs that stay at 0 for the whole run, each with its reason.
-pub(super) const QUIET: &[(&str, &str, &str)] = &join::<_, { count(QUIET_PARTS) }>(QUIET_PARTS);
+pub(super) const QUIET: &[(OutputKey, &str)] = &join::<_, { count(QUIET_PARTS) }>(QUIET_PARTS);
 
 /// The sets' parts of [`QUIET`], one line each.
-const QUIET_PARTS: &[&[(&str, &str, &str)]] = &[
+const QUIET_PARTS: &[&[(OutputKey, &str)]] = &[
     // keep-sorted start
     env::QUIET,
     io::QUIET,
@@ -44,10 +45,10 @@ const QUIET_PARTS: &[&[(&str, &str, &str)]] = &[
 ];
 
 /// The outputs that hold one value for the whole run, each with its reason.
-pub(super) const STEADY: &[(&str, &str, &str)] = &join::<_, { count(STEADY_PARTS) }>(STEADY_PARTS);
+pub(super) const STEADY: &[(OutputKey, &str)] = &join::<_, { count(STEADY_PARTS) }>(STEADY_PARTS);
 
 /// The sets' parts of [`STEADY`], one line each.
-const STEADY_PARTS: &[&[(&str, &str, &str)]] = &[
+const STEADY_PARTS: &[&[(OutputKey, &str)]] = &[
     // keep-sorted start
     clock::STEADY,
     env::STEADY,

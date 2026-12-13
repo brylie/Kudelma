@@ -8,12 +8,12 @@
 //! while the module runs.
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
-use crate::rand::{STRUM_STREAM, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 use loom_dsp::random::Rng;
 use loom_dsp::voice::{MAX_VOICES, NoteId};
@@ -92,6 +92,9 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Strum's streams: one lane, its Random direction.
+pub(crate) const STRUM_STREAMS: Streams = Streams::of(&STRUM, 1);
+
 /// The order of one chord, from the `direction` choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Direction {
@@ -143,22 +146,22 @@ struct Strum {
 }
 
 impl Strum {
-    const PITCH_IN: usize = STRUM.input_index("pitch").unwrap();
-    const GATE_IN: usize = STRUM.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = STRUM.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = STRUM.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = STRUM.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = STRUM.input_index("level").unwrap();
-    const RESET_IN: usize = STRUM.input_index("reset").unwrap();
-    const PITCH_OUT: usize = STRUM.output_index("pitch").unwrap();
-    const GATE_OUT: usize = STRUM.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = STRUM.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = STRUM.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = STRUM.output_index("timbre").unwrap();
-    const TIME: usize = STRUM.param_index("time").unwrap();
-    const DIRECTION: usize = STRUM.param_index("direction").unwrap();
-    const SEED: usize = STRUM.param_index("seed").unwrap();
-    const MODE: usize = STRUM.param_index("mode").unwrap();
+    const PITCH_IN: usize = input_index!(STRUM, "pitch");
+    const GATE_IN: usize = input_index!(STRUM, "gate");
+    const VELOCITY_IN: usize = input_index!(STRUM, "velocity");
+    const PRESSURE_IN: usize = input_index!(STRUM, "pressure");
+    const TIMBRE_IN: usize = input_index!(STRUM, "timbre");
+    const LEVEL_IN: usize = input_index!(STRUM, "level");
+    const RESET_IN: usize = input_index!(STRUM, "reset");
+    const PITCH_OUT: usize = output_index!(STRUM, "pitch");
+    const GATE_OUT: usize = output_index!(STRUM, "gate");
+    const VELOCITY_OUT: usize = output_index!(STRUM, "velocity");
+    const PRESSURE_OUT: usize = output_index!(STRUM, "pressure");
+    const TIMBRE_OUT: usize = output_index!(STRUM, "timbre");
+    const TIME: usize = param_index!(STRUM, "time");
+    const DIRECTION: usize = param_index!(STRUM, "direction");
+    const SEED: usize = param_index!(STRUM, "seed");
+    const MODE: usize = param_index!(STRUM, "mode");
     /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,
@@ -199,7 +202,7 @@ impl Strum {
             reader: NoteReader::new(Self::DEFAULTS),
             writer: NoteWriter::default(),
             reset_in: EdgeDetector::new(),
-            rng: stream(seed, 0, STRUM_STREAM),
+            rng: STRUM_STREAMS.rng(seed, 0, 0),
             seed,
             active: seed,
             time: STRUM.params[Self::TIME].default,
@@ -224,7 +227,7 @@ impl Strum {
     /// Starts the Random stream from `seed`, and Alternate from Up.
     fn restart(&mut self, seed: u32) {
         self.active = seed;
-        self.rng = stream(seed, 0, STRUM_STREAM);
+        self.rng = STRUM_STREAMS.rng(seed, 0, 0);
         self.down_next = false;
     }
 

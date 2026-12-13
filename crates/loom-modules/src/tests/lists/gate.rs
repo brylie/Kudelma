@@ -1,14 +1,28 @@
 //! The gate set's entries in the lists of `tests.rs`.
 
+use crate::gate;
+use loom_core::{ParamKey, param};
+
+/// The gate set's part of [`super::INSPECTOR_ONLY`].
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(gate::AUTOMATON, "seed")];
+
 /// The gate set's part of [`super::NON_KNOB`].
-pub(super) const NON_KNOB: &[(&str, &str)] = &[
-    ("loom.gate.euclidean", "source"),
-    ("loom.gate.shaper", "length_mode"),
-    ("loom.gate.shaper", "delay_mode"),
-    ("loom.gate.shaper", "retrigger"),
-    ("loom.gate.repeater", "mode"),
-    ("loom.gate.repeater", "time_mode"),
+pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(gate::EUCLID, "source"),
+    param!(gate::SHAPER, "length_mode"),
+    param!(gate::SHAPER, "delay_mode"),
+    param!(gate::SHAPER, "retrigger"),
+    param!(gate::REPEATER, "mode"),
+    param!(gate::REPEATER, "time_mode"),
+    param!(gate::AUTOMATON, "source"),
+    param!(gate::AUTOMATON, "start"),
 ];
 
 /// The gate set's part of [`super::TIMES_FROM_0`].
-pub(super) const TIMES_FROM_0: &[(&str, &str)] = &[("loom.gate.shaper", "delay")];
+pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(gate::SHAPER, "delay")];
+
+/// The gate set's part of [`super::STREAMS`].
+#[rustfmt::skip]
+pub(super) const STREAMS: &[&crate::rand::Streams] = &[
+    &crate::gate::automaton::AUTOMATON_STREAMS,
+];

@@ -1,11 +1,11 @@
 //! Picking between signals (FR-LIB-30). Specs: `docs/design/p2-modules.md`
 //! (Selector) and `docs/design/routing.md` (Distributor, Mute).
 
-use crate::rand::seed_param;
+use crate::rand::{Streams, seed_param};
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use picker::{Picker, PickerBlock, PickerParams};
 
@@ -152,6 +152,13 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Selector's streams: one lane, its picks.
+pub(crate) const SELECTOR_STREAMS: Streams = Streams::of(&SELECTOR, 1);
+
+/// The Distributor's streams: one lane, its picks. Its own key keeps its
+/// picks apart from Selector's at the same seed (p2-modules.md, rule 1).
+pub(crate) const DISTRIBUTOR_STREAMS: Streams = Streams::of(&DISTRIBUTOR, 1);
+
 /// State for `loom.route.selector`: the shared picker, whose places are the
 /// inputs.
 #[derive(Clone)]
@@ -160,11 +167,11 @@ struct Selector {
 }
 
 impl Selector {
-    const MODE: usize = SELECTOR.param_index("mode").unwrap();
-    const COUNT: usize = SELECTOR.param_index("count").unwrap();
-    const FADE: usize = SELECTOR.param_index("fade").unwrap();
-    const REPEATS: usize = SELECTOR.param_index("repeats").unwrap();
-    const SEED: usize = SELECTOR.param_index("seed").unwrap();
+    const MODE: usize = param_index!(SELECTOR, "mode");
+    const COUNT: usize = param_index!(SELECTOR, "count");
+    const FADE: usize = param_index!(SELECTOR, "fade");
+    const REPEATS: usize = param_index!(SELECTOR, "repeats");
+    const SEED: usize = param_index!(SELECTOR, "seed");
     const PARAMS: PickerParams = PickerParams {
         mode: Self::MODE,
         count: Self::COUNT,
@@ -176,7 +183,7 @@ impl Selector {
     /// A module with every parameter at its default, on input 1.
     fn new(config: &ModuleConfig) -> Self {
         Self {
-            picker: Picker::new(Self::PARAMS, config.sample_rate),
+            picker: Picker::new(Self::PARAMS, &SELECTOR_STREAMS, config.sample_rate),
         }
     }
 }

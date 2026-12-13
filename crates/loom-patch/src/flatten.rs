@@ -13,10 +13,14 @@
 //! Control thread only. Nothing here runs on the audio thread, and nothing
 //! here opens a file.
 
+// edge: loom-patch works on the names a patch file saves (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use crate::hierarchy::{fold_ranges, is_span};
 use crate::level::LevelRef;
 use crate::modes::{
-    MEMBER_KIND, MEMBER_PARAM, MOST_MEMBERS, Mode, SELECT_KIND, SPREAD_SOURCE_KIND, SPREAD_SUM_KIND, SUM_KIND,
+    MEMBER_KIND, MEMBER_PARAM, MOST_MEMBERS, Mode, SELECT_KIND, SPREAD_SOURCE_KIND, SPREAD_SOURCE_VALUE_PARAM,
+    SPREAD_SUM_KIND, SUM_KIND,
 };
 use crate::{
     Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchError, PatchMidiMapping,
@@ -627,7 +631,7 @@ impl Flat {
             // its id without a graph module, and the controller would not
             // know to skip it.
             let id = ids.next_top()?;
-            controller.add_module_with_id(id, descriptor.id)?;
+            controller.add_module_with_id(id, descriptor)?;
             notes.push(LoadWarning::TransportAdded { module: id.0 });
         }
         self.add_links(controller, &same)?;
@@ -1007,7 +1011,7 @@ fn flatten_level(
         let source = lookup.source_of(&cable.from, true)?;
         match members.get(&cable.to.0) {
             Some(Member::Output(name)) => {
-                if cable.to.1 != "in" {
+                if cable.to.1 != crate::subpatch::OUTPUT_IN {
                     return Err(no_such_port(cable.to.0, "input", &cable.to.1));
                 }
                 inner.outputs.insert(name.clone(), source);
@@ -1474,7 +1478,15 @@ fn mix_members(
             Some(_) => {
                 let signals: Vec<Option<SignalType>> = sources.iter().map(|s| signal_of(&inner, *s)).collect();
                 let fade = select_fade(&signals);
-                added_module(ctx, &step, SELECT_KIND, &[("members", count as f32), ("fade", fade)])?
+                added_module(
+                    ctx,
+                    &step,
+                    SELECT_KIND,
+                    &[
+                        (loom_core::cable_fade::SELECT_MEMBERS_PARAM, count as f32),
+                        (loom_core::cable_fade::SELECT_FADE_PARAM, fade),
+                    ],
+                )?
             }
         };
         let id = mix.id;
@@ -1484,13 +1496,14 @@ fn mix_members(
         }
         if let Some(member_id) = member_id {
             inner.cables.push(PatchCable {
-                from: (member_id.0, "out".to_string()),
+                from: (member_id.0, loom_core::cable_fade::ADDED_OUT.to_string()),
                 to: (id.0, MEMBER_PARAM.to_string()),
             });
         }
-        inner
-            .outputs
-            .insert(name.clone(), Some(Source::Module(id, "out".to_string())));
+        inner.outputs.insert(
+            name.clone(),
+            Some(Source::Module(id, loom_core::cable_fade::ADDED_OUT.to_string())),
+        );
         inner.added.insert(
             id,
             Added::Output {
@@ -1583,7 +1596,12 @@ fn flatten_stack(
                 Some(SignalType::Pitch | SignalType::Modulation | SignalType::Gate | SignalType::Phase)
             );
             let mix = if definition.stereo_spread && audio {
-                added_module(ctx, &step, SPREAD_SUM_KIND, &[("copies", n as f32)])?
+                added_module(
+                    ctx,
+                    &step,
+                    SPREAD_SUM_KIND,
+                    &[(loom_core::cable_fade::SPREAD_SUM_COPIES_PARAM, n as f32)],
+                )?
             } else {
                 added_module(
                     ctx,
@@ -1597,9 +1615,10 @@ fn flatten_stack(
             for (k, copy) in outputs.iter().enumerate() {
                 feed(&mut inner, copy.get(name).and_then(Option::as_ref), id, member_input(k));
             }
-            inner
-                .outputs
-                .insert(name.clone(), Some(Source::Module(id, "out".to_string())));
+            inner.outputs.insert(
+                name.clone(),
+                Some(Source::Module(id, loom_core::cable_fade::ADDED_OUT.to_string())),
+            );
             inner.added.insert(
                 id,
                 Added::Output {
@@ -1616,7 +1635,12 @@ fn flatten_stack(
         .map(|(name, amount)| (name, *amount))
         .collect();
     if n > 1 && !spreads.is_empty() {
-        let source = added_module(ctx, &path.added(SPREAD_STEP), SPREAD_SOURCE_KIND, &[("value", 1.0)])?;
+        let source = added_module(
+            ctx,
+            &path.added(SPREAD_STEP),
+            SPREAD_SOURCE_KIND,
+            &[(SPREAD_SOURCE_VALUE_PARAM, 1.0)],
+        )?;
         let source_id = source.id;
         inner.modules.push(source);
         inner.added.insert(source_id, Added::Spread { instance: path.clone() });
@@ -1628,7 +1652,7 @@ fn flatten_stack(
                     continue;
                 }
                 inner.modulation.push(PatchModulation {
-                    source: (source_id.0, "out".to_string()),
+                    source: (source_id.0, crate::modes::SPREAD_SOURCE_OUT.to_string()),
                     target: (target.0.0, target.1.clone()),
                     depth,
                     polarity: None,
@@ -1805,7 +1829,7 @@ impl Lookup<'_> {
                 Ok(Step::Found(Some(Source::Module(*flat, port.clone()))))
             }
             Some(Member::Input(name)) => {
-                if port != "out" {
+                if port != crate::subpatch::INPUT_OUT {
                     return Err(no_such_port(*id, "output", port));
                 }
                 Ok(Step::Found(Some(Source::Input(name.clone()))))

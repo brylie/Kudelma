@@ -8,7 +8,8 @@ use crate::ui_test::Ui;
 use crate::{Message, edits::ClickGroup};
 use accesskit::Action;
 use loom_canvas::CanvasEvent;
-use loom_core::{EngineConfig, create_engine};
+use loom_core::{EngineConfig, create_engine, data, input, output, param, param_index};
+use loom_modules::{math, note, pitch};
 use loom_ui_core::{Key, Modifiers, UiId};
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,7 @@ const WINDOW: Duration = Duration::from_millis(400);
 
 /// The widget index of Chord's step grid.
 fn grid() -> usize {
-    loom_modules::note::CHORD
+    note::CHORD
         .panel
         .widgets
         .iter()
@@ -29,7 +30,7 @@ fn grid() -> usize {
 
 /// The widget index of Chord's `field` list.
 fn list(field: ChordField) -> usize {
-    loom_modules::note::CHORD
+    note::CHORD
         .panel
         .widgets
         .iter()
@@ -211,7 +212,7 @@ fn chord_app(capacity: usize) -> (App, u32, loom_host_desktop::Tape) {
     let mut app = crate::tests::app_with_engine(config);
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let mut parts = create_engine(crate::registry(true), config);
-    let module = parts.controller.add_module("loom.note.chord").unwrap().0;
+    let module = parts.controller.add_module(&note::CHORD).unwrap().0;
     parts.controller.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let tape = crate::tests::start_stepped_engine(&mut app, parts);
@@ -350,15 +351,7 @@ fn an_edit_elsewhere_gives_up_a_waiting_delete() {
 #[test]
 fn a_pick_during_a_slider_drag_is_a_step_of_its_own() {
     let (mut app, module, _tape) = chord_app(64);
-    let octave = app
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(module))
-        .unwrap()
-        .descriptor
-        .param_index("octave")
-        .unwrap();
+    let octave = param!(note::CHORD, "octave").index();
     app.start_slider_edit();
     app.set_param(module, octave, 1.0);
     pick(&mut app, module, ChordField::Root, root_choice("C"));
@@ -651,7 +644,7 @@ fn a_double_click_on_a_chord_list_changes_nothing() {
     write(&mut ui, 0, Some(chord("A", ChordShape::Minor, Some(1))), 0);
     let before = ui.app().session.edits.history.len();
     for field in ChordField::ALL {
-        let index = (loom_modules::note::CHORD.panel.widgets.iter())
+        let index = (note::CHORD.panel.widgets.iter())
             .position(|w| w.picks_chord() == Some((SLOT, field)))
             .unwrap();
         let rect = ui.app().session.scene.module(1).unwrap().widget_bounds(index).unwrap();
@@ -812,9 +805,7 @@ fn an_open_list_closes_when_its_rows_change() {
             }));
         } else {
             let scale = ModuleId(2);
-            let slot = (ui.app().session.controller.graph().node(scale).unwrap().descriptor)
-                .data_index("scales")
-                .unwrap();
+            let slot = data!(pitch::SCALE, "scales").index();
             (ui.app_mut().session.controller)
                 .set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(major_scale())))])
                 .unwrap();
@@ -934,7 +925,7 @@ fn the_kept_scale_count_follows_its_inputs() {
     let mut app = crate::tests::app_with_text(text);
     let root_count = |app: &mut App| {
         app.refresh_values();
-        let root = (loom_modules::note::CHORD.panel.widgets.iter())
+        let root = (note::CHORD.panel.widgets.iter())
             .position(|w| w.picks_chord() == Some((SLOT, ChordField::Root)))
             .unwrap();
         app.session.chord_lists.published[&(1, root)].state.choices.len() - 2 - 12
@@ -942,15 +933,13 @@ fn the_kept_scale_count_follows_its_inputs() {
     assert_eq!(root_count(&mut app), 5, "the patch's pentatonic scale");
     // The Scale module's scales change: seven notes.
     let scale = ModuleId(2);
-    let slot = (app.session.controller.graph().node(scale).unwrap().descriptor)
-        .data_index("scales")
-        .unwrap();
+    let slot = data!(pitch::SCALE, "scales").index();
     (app.session.controller)
         .set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(major_scale())))])
         .unwrap();
     assert_eq!(root_count(&mut app), 7, "the new scale");
     // The Chord's own scale, every class in by default: twelve.
-    let own = loom_modules::note::CHORD.param_index("scale").unwrap();
+    let own = param_index!(note::CHORD, "scale");
     app.session.controller.set_param(ModuleId(1), own, 1.0).unwrap();
     assert_eq!(root_count(&mut app), 12, "its own scale");
 }
@@ -963,11 +952,11 @@ fn the_kept_scale_count_follows_its_inputs() {
 fn a_scale_switched_off_screen_reaches_the_root_list() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let chord = c.add_module("loom.note.chord").unwrap();
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let select = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(scale, "scales", 2.0).unwrap();
-    c.set_param_named(scale, "mode", 1.0).unwrap();
+    let chord = c.add_module(&note::CHORD).unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let select = c.add_module(&math::CONSTANT).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
+    c.set(scale, param!(pitch::SCALE, "mode"), 1.0).unwrap();
     let on = loom_core::Step {
         on: true,
         ..loom_core::Step::DEFAULT
@@ -975,15 +964,19 @@ fn a_scale_switched_off_screen_reaches_the_root_list() {
     let scales = (Pattern::empty().with_steps(0, &[0, 3, 5, 7, 10].map(|class| (class, on))))
         .and_then(|pattern| pattern.with_steps(1, &[0, 2, 4, 5, 7, 9, 11].map(|class| (class, on))))
         .unwrap();
-    let slot = (c.graph().node(scale).unwrap().descriptor)
-        .data_index("scales")
-        .unwrap();
+    let slot = data!(pitch::SCALE, "scales").index();
     c.set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(scales)))])
         .unwrap();
-    c.connect_named(select, "out", scale, "select").unwrap();
+    c.connect_ports(
+        select,
+        output!(math::CONSTANT, "out"),
+        scale,
+        input!(pitch::SCALE, "select"),
+    )
+    .unwrap();
     app.commit();
     assert!(app.visible_owners().is_empty(), "no tile on screen");
-    let root = (loom_modules::note::CHORD.panel.widgets.iter())
+    let root = (note::CHORD.panel.widgets.iter())
         .position(|w| w.picks_chord() == Some((SLOT, ChordField::Root)))
         .unwrap();
     let root_count = |app: &App| app.session.chord_lists.published[&(chord.0, root)].state.choices.len() - 2 - 12;
@@ -1010,7 +1003,9 @@ fn a_scale_switched_off_screen_reaches_the_root_list() {
     let cell = |app: &App| app.session.chord_lists.published[&(chord.0, root)].cell;
     let before = cell(&app);
 
-    (app.session.controller).set_param_named(select, "value", 0.75).unwrap();
+    (app.session.controller)
+        .set(select, param!(math::CONSTANT, "value"), 0.75)
+        .unwrap();
     assert!(
         deliver(&mut app, now + Duration::from_secs(2)),
         "the active scale moved"

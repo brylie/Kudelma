@@ -80,7 +80,27 @@ impl Controller {
         Ok(fresh)
     }
 
-    /// Assigns an output to a parameter, both named.
+    /// Assigns output `output` of `source` to parameter `param` of `target`,
+    /// by typed keys (ADR-0080). Fails with [`LoomError::WrongModuleType`]
+    /// when a key belongs to another module type.
+    pub fn assign(
+        &mut self,
+        source: ModuleId,
+        output: OutputKey,
+        target: ModuleId,
+        param: ParamKey,
+        depth: f32,
+    ) -> Result<AssignmentId, LoomError> {
+        let source = self.output(source, output)?;
+        let param = self.param(target, param)?;
+        self.add_assignment(source, target, param, depth)
+    }
+
+    /// Assigns an output to a parameter, both named. An edge (ADR-0080): for
+    /// names that come from outside the program. Code uses
+    /// [`assign`](Self::assign).
+    // edge: the by-name API, for names read from a patch file (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
     pub fn add_assignment_named(
         &mut self,
         source: ModuleId,

@@ -3,14 +3,18 @@
 
 use super::*;
 use crate::tests::app;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, input, output};
+use loom_modules::{math, osc};
 use std::collections::BTreeSet;
 
 /// A sine into a multiply, both selected, with no undo steps yet.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
-    let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let vca = app.session.controller.add_module("loom.math.multiply").unwrap();
-    app.session.controller.connect_named(sine, "out", vca, "a").unwrap();
+    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let vca = app.session.controller.add_module(&math::MUL).unwrap();
+    app.session
+        .controller
+        .connect_ports(sine, output!(osc::SINE, "out"), vca, input!(math::MUL, "a"))
+        .unwrap();
     app.session.positions.insert(sine.0, (0.0, 0.0));
     app.session.positions.insert(vca.0, (240.0, 0.0));
     app.commit();
@@ -79,7 +83,7 @@ fn copy_reports_success_only_after_acceptance() {
 fn a_late_answer_never_deletes_a_different_selection() {
     let mut app = app();
     let (sine, vca) = two_selected(&mut app);
-    let other = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let other = app.session.controller.add_module(&osc::SINE).unwrap();
     app.commit();
     app.session.edits.history.clear();
     app.session.selection = BTreeSet::from([sine.0, vca.0]);
@@ -91,7 +95,7 @@ fn a_late_answer_never_deletes_a_different_selection() {
 
     app.session.selection = BTreeSet::from([other.0]);
     app.cut().expect("a cut");
-    app.session.controller.add_module("loom.math.multiply").unwrap();
+    app.session.controller.add_module(&math::MUL).unwrap();
     app.answer_write(ClipboardWritten::Accepted);
     assert!(has(&app, other), "the patch changed meanwhile");
     assert_eq!(app.alerts.status(), CUT_OVERTAKEN);

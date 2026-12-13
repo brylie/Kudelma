@@ -1,23 +1,51 @@
 //! End-to-end checks for the stereo channel tools (stereo spec, rule 21).
 
-use loom_core::{EngineConfig, ProbeKind, create_engine};
+use loom_core::OutputKey;
+use loom_core::{EngineConfig, ProbeKind, create_engine, input, output, param};
+use loom_modules::{filter, io, math, mix, osc};
+
+/// A Constant's output.
+const CONSTANT_OUT: OutputKey = output!(math::CONSTANT, "out");
+/// A Join's stereo output.
+const JOIN_OUT: OutputKey = output!(mix::JOIN, "out");
+/// Mid/Side Split's mid output.
+const SPLIT_MID: OutputKey = output!(mix::MID_SIDE_SPLIT, "mid");
+/// Mid/Side Split's side output.
+const SPLIT_SIDE: OutputKey = output!(mix::MID_SIDE_SPLIT, "side");
+/// Audio Out's input.
+const AUDIO_IN: loom_core::InputKey = input!(io::AUDIO_OUT, "in");
 
 /// Join and Split preserve each mono input at every supported block size.
 #[test]
 fn join_then_split_preserves_both_inputs() {
     for block in [1, 77, 512] {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
-        let left = parts.controller.add_module("loom.math.constant").unwrap();
-        let right = parts.controller.add_module("loom.math.constant").unwrap();
-        let join = parts.controller.add_module("loom.mix.join").unwrap();
-        let split = parts.controller.add_module("loom.mix.split").unwrap();
-        parts.controller.set_param_named(left, "value", 0.25).unwrap();
-        parts.controller.set_param_named(right, "value", -0.5).unwrap();
-        parts.controller.connect_named(left, "out", join, "left").unwrap();
-        parts.controller.connect_named(right, "out", join, "right").unwrap();
-        parts.controller.connect_named(join, "out", split, "in").unwrap();
-        let left_output = parts.controller.output_ref(split, "left").unwrap();
-        let right_output = parts.controller.output_ref(split, "right").unwrap();
+        let left = parts.controller.add_module(&math::CONSTANT).unwrap();
+        let right = parts.controller.add_module(&math::CONSTANT).unwrap();
+        let join = parts.controller.add_module(&mix::JOIN).unwrap();
+        let split = parts.controller.add_module(&mix::SPLIT).unwrap();
+        parts
+            .controller
+            .set(left, param!(math::CONSTANT, "value"), 0.25)
+            .unwrap();
+        parts
+            .controller
+            .set(right, param!(math::CONSTANT, "value"), -0.5)
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(left, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(right, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(join, output!(mix::JOIN, "out"), split, input!(mix::SPLIT, "in"))
+            .unwrap();
+        let left_output = parts.controller.output(split, output!(mix::SPLIT, "left")).unwrap();
+        let right_output = parts.controller.output(split, output!(mix::SPLIT, "right")).unwrap();
         let left_probe = parts.controller.add_probe(left_output, ProbeKind::Scope).unwrap();
         let right_probe = parts.controller.add_probe(right_output, ProbeKind::Scope).unwrap();
         parts.controller.commit().unwrap();
@@ -49,16 +77,28 @@ fn running_filter_keeps_its_state_when_stereo_arrives() {
         };
         let mut parts = create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let source = c.add_module("loom.math.constant").unwrap();
-        let filter = c.add_module("loom.filter.multimode").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        let split = c.add_module("loom.mix.split").unwrap();
-        c.set_param_named(source, "value", 0.5).unwrap();
-        c.set_param_named(filter, "cutoff", 150.0).unwrap();
-        c.connect_named(source, "out", filter, "in").unwrap();
-        c.connect_named(filter, "low_pass", split, "in").unwrap();
-        let l = c.output_ref(split, "left").unwrap();
-        let r = c.output_ref(split, "right").unwrap();
+        let source = c.add_module(&math::CONSTANT).unwrap();
+        let filter = c.add_module(&filter::SVF).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let split = c.add_module(&mix::SPLIT).unwrap();
+        c.set(source, param!(math::CONSTANT, "value"), 0.5).unwrap();
+        c.set(filter, param!(filter::SVF, "cutoff"), 150.0).unwrap();
+        c.connect_ports(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            input!(filter::SVF, "in"),
+        )
+        .unwrap();
+        c.connect_ports(
+            filter,
+            output!(filter::SVF, "low_pass"),
+            split,
+            input!(mix::SPLIT, "in"),
+        )
+        .unwrap();
+        let l = c.output(split, output!(mix::SPLIT, "left")).unwrap();
+        let r = c.output(split, output!(mix::SPLIT, "right")).unwrap();
         let left_probe = c.add_probe(l, ProbeKind::Scope).unwrap();
         let right_probe = c.add_probe(r, ProbeKind::Scope).unwrap();
         c.commit().unwrap();
@@ -69,9 +109,12 @@ fn running_filter_keeps_its_state_when_stereo_arrives() {
             parts.telemetry.scope().for_each(drop);
         }
         let c = &mut parts.controller;
-        c.connect_named(source, "out", join, "left").unwrap();
-        c.connect_named(source, "out", join, "right").unwrap();
-        c.connect_named(join, "out", filter, "in").unwrap();
+        c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), filter, input!(filter::SVF, "in"))
+            .unwrap();
         assert!(c.commit().unwrap().runs_per_channel(filter));
         parts.engine.process(&mut left, &mut right);
         let mut l = Vec::new();
@@ -96,35 +139,56 @@ fn stereo_svf_matches_two_mono_filters() {
     for block in [1, 77, 512] {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
         let c = &mut parts.controller;
-        let left = c.add_module("loom.math.constant").unwrap();
-        let right = c.add_module("loom.math.constant").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        let stereo = c.add_module("loom.filter.multimode").unwrap();
-        let mono_left = c.add_module("loom.filter.multimode").unwrap();
-        let mono_right = c.add_module("loom.filter.multimode").unwrap();
-        let split = c.add_module("loom.mix.split").unwrap();
-        c.set_param_named(left, "value", 0.25).unwrap();
-        c.set_param_named(right, "value", -0.4).unwrap();
+        let left = c.add_module(&math::CONSTANT).unwrap();
+        let right = c.add_module(&math::CONSTANT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let stereo = c.add_module(&filter::SVF).unwrap();
+        let mono_left = c.add_module(&filter::SVF).unwrap();
+        let mono_right = c.add_module(&filter::SVF).unwrap();
+        let split = c.add_module(&mix::SPLIT).unwrap();
+        c.set(left, param!(math::CONSTANT, "value"), 0.25).unwrap();
+        c.set(right, param!(math::CONSTANT, "value"), -0.4).unwrap();
         for filter in [stereo, mono_left, mono_right] {
-            c.set_param_named(filter, "cutoff", 180.0).unwrap();
-            c.set_param_named(filter, "resonance", 0.6).unwrap();
+            c.set(filter, param!(filter::SVF, "cutoff"), 180.0).unwrap();
+            c.set(filter, param!(filter::SVF, "resonance"), 0.6).unwrap();
         }
-        c.connect_named(left, "out", join, "left").unwrap();
-        c.connect_named(right, "out", join, "right").unwrap();
-        c.connect_named(join, "out", stereo, "in").unwrap();
-        c.connect_named(stereo, "low_pass", split, "in").unwrap();
-        c.connect_named(left, "out", mono_left, "in").unwrap();
-        c.connect_named(right, "out", mono_right, "in").unwrap();
+        c.connect_ports(left, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(right, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), stereo, input!(filter::SVF, "in"))
+            .unwrap();
+        c.connect_ports(
+            stereo,
+            output!(filter::SVF, "low_pass"),
+            split,
+            input!(mix::SPLIT, "in"),
+        )
+        .unwrap();
+        c.connect_ports(
+            left,
+            output!(math::CONSTANT, "out"),
+            mono_left,
+            input!(filter::SVF, "in"),
+        )
+        .unwrap();
+        c.connect_ports(
+            right,
+            output!(math::CONSTANT, "out"),
+            mono_right,
+            input!(filter::SVF, "in"),
+        )
+        .unwrap();
         let outputs = [
-            (split, "left"),
-            (split, "right"),
-            (mono_left, "low_pass"),
-            (mono_right, "low_pass"),
+            (split, output!(mix::SPLIT, "left")),
+            (split, output!(mix::SPLIT, "right")),
+            (mono_left, output!(filter::SVF, "low_pass")),
+            (mono_right, output!(filter::SVF, "low_pass")),
         ];
         let probes: Vec<_> = outputs
             .iter()
-            .map(|&(module, name)| {
-                let output = c.output_ref(module, name).unwrap();
+            .map(|&(module, key)| {
+                let output = c.output(module, key).unwrap();
                 c.add_probe(output, ProbeKind::Scope).unwrap()
             })
             .collect();
@@ -198,7 +262,7 @@ static SEEDED_NOISE: loom_core::ModuleDescriptor = loom_core::ModuleDescriptor {
     }],
     params: &[],
     role: loom_core::ModuleRole::Dsp(|config| {
-        let loom_core::ModuleRole::Dsp(factory) = loom_modules::osc::NOISE.role else {
+        let loom_core::ModuleRole::Dsp(factory) = osc::NOISE.role else {
             panic!("Noise is a DSP module");
         };
         Box::new(SeededNoise(factory(config)))
@@ -218,14 +282,21 @@ fn seeded_noise_turns_stereo_deterministically() {
         registry.register(&SEEDED_NOISE).unwrap();
         let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::with_sample_rate(48_000.0));
         let c = &mut parts.controller;
-        let source = c.add_module("loom.math.constant").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        let noise = c.add_module("test.seeded-noise").unwrap();
-        let split = c.add_module("loom.mix.split").unwrap();
-        c.connect_named(source, "out", noise, "in").unwrap();
-        c.connect_named(noise, "out", split, "in").unwrap();
-        let probes = ["left", "right"].map(|name| {
-            let out = c.output_ref(split, name).unwrap();
+        let source = c.add_module(&math::CONSTANT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        let noise = c.add_module(&SEEDED_NOISE).unwrap();
+        let split = c.add_module(&mix::SPLIT).unwrap();
+        c.connect_ports(
+            source,
+            output!(math::CONSTANT, "out"),
+            noise,
+            input!(SEEDED_NOISE, "in"),
+        )
+        .unwrap();
+        c.connect_ports(noise, output!(SEEDED_NOISE, "out"), split, input!(mix::SPLIT, "in"))
+            .unwrap();
+        let probes = [output!(mix::SPLIT, "left"), output!(mix::SPLIT, "right")].map(|side| {
+            let out = c.output(split, side).unwrap();
             c.add_probe(out, ProbeKind::Scope).unwrap()
         });
         assert!(!c.commit().unwrap().runs_per_channel(noise));
@@ -237,9 +308,12 @@ fn seeded_noise_turns_stereo_deterministically() {
             remaining -= count;
         }
         let c = &mut parts.controller;
-        c.connect_named(source, "out", join, "left").unwrap();
-        c.connect_named(source, "out", join, "right").unwrap();
-        c.connect_named(join, "out", noise, "in").unwrap();
+        c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), noise, input!(SEEDED_NOISE, "in"))
+            .unwrap();
         assert!(c.commit().unwrap().runs_per_channel(noise));
         let mut result = [Vec::new(), Vec::new()];
         let mut remaining = 512;
@@ -277,17 +351,21 @@ fn quiet_engine() -> loom_core::EngineParts {
 
 /// A constant source at `value`.
 fn constant(controller: &mut loom_core::Controller, value: f32) -> loom_core::ModuleId {
-    let id = controller.add_module("loom.math.constant").unwrap();
-    controller.set_param_named(id, "value", value).unwrap();
+    let id = controller.add_module(&math::CONSTANT).unwrap();
+    controller.set(id, param!(math::CONSTANT, "value"), value).unwrap();
     id
 }
 
 /// A stereo cable of two constants.
 fn pair(controller: &mut loom_core::Controller, left: f32, right: f32) -> loom_core::ModuleId {
     let (l, r) = (constant(controller, left), constant(controller, right));
-    let join = controller.add_module("loom.mix.join").unwrap();
-    controller.connect_named(l, "out", join, "left").unwrap();
-    controller.connect_named(r, "out", join, "right").unwrap();
+    let join = controller.add_module(&mix::JOIN).unwrap();
+    controller
+        .connect_ports(l, CONSTANT_OUT, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    controller
+        .connect_ports(r, CONSTANT_OUT, join, input!(mix::JOIN, "right"))
+        .unwrap();
     join
 }
 
@@ -300,14 +378,18 @@ fn settle(parts: &mut loom_core::EngineParts) -> (f32, f32) {
     (l[4_799], r[4_799])
 }
 
-/// A Pan at `knob`, fed by `source`'s `out`, into Audio Out.
-fn pan_into_out(parts: &mut loom_core::EngineParts, source: loom_core::ModuleId, knob: f32) -> loom_core::ModuleId {
+/// A Pan at `knob`, fed by output `from` of `source`, into Audio Out.
+fn pan_into_out(
+    parts: &mut loom_core::EngineParts,
+    (source, from): (loom_core::ModuleId, OutputKey),
+    knob: f32,
+) -> loom_core::ModuleId {
     let c = &mut parts.controller;
-    let pan = c.add_module("loom.mix.pan").unwrap();
-    c.set_param_named(pan, "pan", knob).unwrap();
-    c.connect_named(source, "out", pan, "in").unwrap();
-    let audio = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(pan, "out", audio, "in").unwrap();
+    let pan = c.add_module(&mix::PAN).unwrap();
+    c.set(pan, param!(mix::PAN, "pan"), knob).unwrap();
+    c.connect_ports(source, from, pan, input!(mix::PAN, "in")).unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(pan, output!(mix::PAN, "out"), audio, AUDIO_IN).unwrap();
     pan
 }
 
@@ -318,7 +400,7 @@ fn pan_places_a_mono_cable_with_constant_power() {
     for knob in [-1.0f32, -0.5, 0.0, 0.5, 1.0] {
         let mut parts = quiet_engine();
         let source = constant(&mut parts.controller, 1.0);
-        pan_into_out(&mut parts, source, knob);
+        pan_into_out(&mut parts, (source, CONSTANT_OUT), knob);
         let (l, r) = settle(&mut parts);
         let theta = (knob + 1.0) * std::f32::consts::FRAC_PI_4;
         assert!(
@@ -340,7 +422,7 @@ fn pan_balances_a_stereo_cable() {
     ] {
         let mut parts = quiet_engine();
         let source = pair(&mut parts.controller, 0.3, -0.6);
-        pan_into_out(&mut parts, source, knob);
+        pan_into_out(&mut parts, (source, JOIN_OUT), knob);
         let (l, r) = settle(&mut parts);
         assert!(
             (l - want.0).abs() < 1e-5 && (r - want.1).abs() < 1e-5,
@@ -361,9 +443,12 @@ fn the_pan_jack_adds_and_is_clamped() {
     ] {
         let mut parts = quiet_engine();
         let source = constant(&mut parts.controller, 1.0);
-        let pan = pan_into_out(&mut parts, source, knob);
+        let pan = pan_into_out(&mut parts, (source, CONSTANT_OUT), knob);
         let offset = constant(&mut parts.controller, jack);
-        parts.controller.connect_named(offset, "out", pan, "pan").unwrap();
+        parts
+            .controller
+            .connect_ports(offset, CONSTANT_OUT, pan, input!(mix::PAN, "pan"))
+            .unwrap();
         let (l, r) = settle(&mut parts);
         let theta = (place + 1.0) * std::f32::consts::FRAC_PI_4;
         assert!(
@@ -381,13 +466,17 @@ fn mid_side_split_then_join_round_trips() {
         let mut parts = quiet_engine();
         let c = &mut parts.controller;
         let source = pair(c, left, right);
-        let split = c.add_module("loom.mix.mid-side-split").unwrap();
-        let join = c.add_module("loom.mix.mid-side-join").unwrap();
-        c.connect_named(source, "out", split, "in").unwrap();
-        c.connect_named(split, "mid", join, "mid").unwrap();
-        c.connect_named(split, "side", join, "side").unwrap();
-        let audio = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(join, "out", audio, "in").unwrap();
+        let split = c.add_module(&mix::MID_SIDE_SPLIT).unwrap();
+        let join = c.add_module(&mix::MID_SIDE_JOIN).unwrap();
+        c.connect_ports(source, JOIN_OUT, split, input!(mix::MID_SIDE_SPLIT, "in"))
+            .unwrap();
+        c.connect_ports(split, SPLIT_MID, join, input!(mix::MID_SIDE_JOIN, "mid"))
+            .unwrap();
+        c.connect_ports(split, SPLIT_SIDE, join, input!(mix::MID_SIDE_JOIN, "side"))
+            .unwrap();
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(join, output!(mix::MID_SIDE_JOIN, "out"), audio, AUDIO_IN)
+            .unwrap();
         let (l, r) = settle(&mut parts);
         assert!((l - left).abs() <= f32::EPSILON * left.abs().max(1.0), "{left}: {l}");
         assert!((r - right).abs() <= f32::EPSILON * right.abs().max(1.0), "{right}: {r}");
@@ -402,24 +491,28 @@ fn the_mid_of_a_mono_source_is_the_source() {
     let mut parts = quiet_engine();
     let c = &mut parts.controller;
     let source = constant(c, 0.37);
-    let split = c.add_module("loom.mix.mid-side-split").unwrap();
-    c.connect_named(source, "out", split, "in").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.connect_named(split, "mid", join, "left").unwrap();
-    c.connect_named(split, "side", join, "right").unwrap();
-    let audio = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(join, "out", audio, "in").unwrap();
+    let split = c.add_module(&mix::MID_SIDE_SPLIT).unwrap();
+    c.connect_ports(source, CONSTANT_OUT, split, input!(mix::MID_SIDE_SPLIT, "in"))
+        .unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.connect_ports(split, SPLIT_MID, join, input!(mix::JOIN, "left"))
+        .unwrap();
+    c.connect_ports(split, SPLIT_SIDE, join, input!(mix::JOIN, "right"))
+        .unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(join, JOIN_OUT, audio, AUDIO_IN).unwrap();
     assert_eq!(settle(&mut parts), (0.37, 0.0));
 }
 
-/// A Width at `width`, fed by `source`'s `out`, into Audio Out.
-fn width_into_out(parts: &mut loom_core::EngineParts, source: loom_core::ModuleId, width: f32) {
+/// A Width at `width`, fed by output `from` of `source`, into Audio Out.
+fn width_into_out(parts: &mut loom_core::EngineParts, (source, from): (loom_core::ModuleId, OutputKey), width: f32) {
     let c = &mut parts.controller;
-    let module = c.add_module("loom.mix.width").unwrap();
-    c.set_param_named(module, "width", width).unwrap();
-    c.connect_named(source, "out", module, "in").unwrap();
-    let audio = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(module, "out", audio, "in").unwrap();
+    let module = c.add_module(&mix::WIDTH).unwrap();
+    c.set(module, param!(mix::WIDTH, "width"), width).unwrap();
+    c.connect_ports(source, from, module, input!(mix::WIDTH, "in")).unwrap();
+    let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(module, output!(mix::WIDTH, "out"), audio, AUDIO_IN)
+        .unwrap();
 }
 
 /// A width of 1 gives the stereo input back exactly (stereo.md, the stereo
@@ -429,7 +522,7 @@ fn width_one_is_bit_identical() {
     for (left, right) in [(0.3f32, -0.7f32), (0.1234, 0.9876), (1e-7, -0.35)] {
         let mut parts = quiet_engine();
         let source = pair(&mut parts.controller, left, right);
-        width_into_out(&mut parts, source, 1.0);
+        width_into_out(&mut parts, (source, JOIN_OUT), 1.0);
         assert_eq!(settle(&mut parts), (left, right));
     }
 }
@@ -440,7 +533,7 @@ fn width_one_is_bit_identical() {
 fn width_zero_is_the_mono_mean() {
     let mut parts = quiet_engine();
     let source = pair(&mut parts.controller, 0.3, -0.7);
-    width_into_out(&mut parts, source, 0.0);
+    width_into_out(&mut parts, (source, JOIN_OUT), 0.0);
     let (l, r) = settle(&mut parts);
     let mean = 0.3f32 * 0.5 + -0.7 * 0.5;
     assert!((l - mean).abs() < 1e-6 && (r - mean).abs() < 1e-6, "{l}, {r}");
@@ -453,7 +546,7 @@ fn a_mono_cable_is_unchanged_at_any_width() {
     for width in [0.0f32, 0.37, 1.0, 2.0] {
         let mut parts = quiet_engine();
         let source = constant(&mut parts.controller, 0.1234);
-        width_into_out(&mut parts, source, width);
+        width_into_out(&mut parts, (source, CONSTANT_OUT), width);
         assert_eq!(settle(&mut parts), (0.1234, 0.1234), "{width}");
     }
 }
@@ -467,7 +560,7 @@ fn width_keeps_the_mid_and_scales_the_side() {
     for width in [0.0f32, 0.5, 1.5, 2.0] {
         let mut parts = quiet_engine();
         let source = pair(&mut parts.controller, left, right);
-        width_into_out(&mut parts, source, width);
+        width_into_out(&mut parts, (source, JOIN_OUT), width);
         let (l, r) = settle(&mut parts);
         let (mid, side) = ((left + right) * 0.5, (left - right) * 0.5);
         assert!(((l + r) * 0.5 - mid).abs() < 1e-6, "mid at {width}");
@@ -488,15 +581,18 @@ fn the_pan_jack_adds_after_the_assignments() {
     let assigned = |jack: Option<f32>| {
         let mut parts = quiet_engine();
         let source = constant(&mut parts.controller, 1.0);
-        let pan = pan_into_out(&mut parts, source, 0.0);
+        let pan = pan_into_out(&mut parts, (source, CONSTANT_OUT), 0.0);
         let modulator = constant(&mut parts.controller, 1.0);
         parts
             .controller
-            .add_assignment_named(modulator, "out", pan, "pan", 0.25)
+            .assign(modulator, CONSTANT_OUT, pan, param!(mix::PAN, "pan"), 0.25)
             .unwrap();
         if let Some(jack) = jack {
             let offset = constant(&mut parts.controller, jack);
-            parts.controller.connect_named(offset, "out", pan, "pan").unwrap();
+            parts
+                .controller
+                .connect_ports(offset, CONSTANT_OUT, pan, input!(mix::PAN, "pan"))
+                .unwrap();
         }
         place_of(settle(&mut parts))
     };

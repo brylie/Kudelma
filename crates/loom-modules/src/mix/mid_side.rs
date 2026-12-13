@@ -4,7 +4,9 @@
 
 use super::stereo_port;
 use loom_core::signal::hold_finite;
-use loom_core::{Channels, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext};
+use loom_core::{
+    Channels, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext, input_index, output_index,
+};
 
 /// `loom.mix.mid-side-split`: the mid and side parts of a stereo cable.
 pub static MID_SIDE_SPLIT: ModuleDescriptor = ModuleDescriptor {
@@ -42,9 +44,9 @@ pub static MID_SIDE_SPLIT: ModuleDescriptor = ModuleDescriptor {
 struct MidSideSplit;
 
 impl MidSideSplit {
-    const IN: usize = MID_SIDE_SPLIT.input_index("in").unwrap();
-    const MID: usize = MID_SIDE_SPLIT.output_index("mid").unwrap();
-    const SIDE: usize = MID_SIDE_SPLIT.output_index("side").unwrap();
+    const IN: usize = input_index!(MID_SIDE_SPLIT, "in");
+    const MID: usize = output_index!(MID_SIDE_SPLIT, "mid");
+    const SIDE: usize = output_index!(MID_SIDE_SPLIT, "side");
 }
 
 const _: () = assert!(MidSideSplit::MID == 0 && MidSideSplit::SIDE == 1);
@@ -106,9 +108,9 @@ pub static MID_SIDE_JOIN: ModuleDescriptor = ModuleDescriptor {
 struct MidSideJoin;
 
 impl MidSideJoin {
-    const MID: usize = MID_SIDE_JOIN.input_index("mid").unwrap();
-    const SIDE: usize = MID_SIDE_JOIN.input_index("side").unwrap();
-    const OUT: usize = MID_SIDE_JOIN.output_index("out").unwrap();
+    const MID: usize = input_index!(MID_SIDE_JOIN, "mid");
+    const SIDE: usize = input_index!(MID_SIDE_JOIN, "side");
+    const OUT: usize = output_index!(MID_SIDE_JOIN, "out");
 }
 
 impl Module for MidSideJoin {

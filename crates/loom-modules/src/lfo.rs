@@ -5,7 +5,7 @@
 use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::oscillator::SlowWave;
@@ -108,7 +108,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "rate",
             label: "Rate",
-            description: "How many waves per second in free mode, while the phase input has no cable.",
+            description: "How many waves per second in free mode, while the phase input has no cable. An assignment on it speeds the wave up and slows it down.",
             min: 0.01,
             max: 50.0,
             default: 1.0,
@@ -223,13 +223,13 @@ struct Lfo {
 }
 
 impl Lfo {
-    const SYNC: usize = LFO.param_index("sync").unwrap();
-    const RATE: usize = LFO.param_index("rate").unwrap();
-    const CYCLES: usize = LFO.param_index("cycles").unwrap();
-    const SHAPE: usize = LFO.param_index("shape").unwrap();
-    const AMOUNT: usize = LFO.param_index("amount").unwrap();
-    const OFFSET: usize = LFO.param_index("offset").unwrap();
-    const PHASE_IN: usize = LFO.input_index("phase").unwrap();
+    const SYNC: usize = param_index!(LFO, "sync");
+    const RATE: usize = param_index!(LFO, "rate");
+    const CYCLES: usize = param_index!(LFO, "cycles");
+    const SHAPE: usize = param_index!(LFO, "shape");
+    const AMOUNT: usize = param_index!(LFO, "amount");
+    const OFFSET: usize = param_index!(LFO, "offset");
+    const PHASE_IN: usize = input_index!(LFO, "phase");
     /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
     /// `out180`, and `out270`.
     const OFFSETS: [f64; 4] = [0.0, 0.25, 0.5, 0.75];

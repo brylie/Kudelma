@@ -10,12 +10,12 @@
 //! array, so nothing is allocated while the module runs.
 
 use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
-use crate::rand::{VARIATION_STREAMS, seed_from, seed_param, stream};
+use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::scale::Scale;
 use loom_core::signal::{EdgeDetector, GateReader, hold_finite};
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, param_index,
 };
 use loom_dsp::random::Rng;
 
@@ -187,6 +187,10 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Note variation's streams: lanes 0 to 3 are chance, delay, velocity, and
+/// pitch (`docs/design/note-effects.md`, Note variation).
+pub(crate) const VARIATION_STREAMS: Streams = Streams::of(&VARIATION, 4);
+
 /// One note that plays, in output time.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Waiting {
@@ -237,20 +241,20 @@ struct Variation {
 }
 
 impl Variation {
-    const PITCH_IN: usize = VARIATION.input_index("pitch").unwrap();
-    const GATE_IN: usize = VARIATION.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = VARIATION.input_index("velocity").unwrap();
-    const RESET_IN: usize = VARIATION.input_index("reset").unwrap();
-    const PITCH_OUT: usize = VARIATION.output_index("pitch").unwrap();
-    const GATE_OUT: usize = VARIATION.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = VARIATION.output_index("velocity").unwrap();
-    const CHANCE: usize = VARIATION.param_index("chance").unwrap();
-    const DELAY: usize = VARIATION.param_index("delay").unwrap();
-    const VELOCITY: usize = VARIATION.param_index("velocity").unwrap();
-    const SCALE_STEPS: usize = VARIATION.param_index("scale_steps").unwrap();
-    const SEED: usize = VARIATION.param_index("seed").unwrap();
-    const SCALE: usize = VARIATION.param_index("scale").unwrap();
-    const SCALE_DATA: usize = VARIATION.data_index("scale").unwrap();
+    const PITCH_IN: usize = input_index!(VARIATION, "pitch");
+    const GATE_IN: usize = input_index!(VARIATION, "gate");
+    const VELOCITY_IN: usize = input_index!(VARIATION, "velocity");
+    const RESET_IN: usize = input_index!(VARIATION, "reset");
+    const PITCH_OUT: usize = output_index!(VARIATION, "pitch");
+    const GATE_OUT: usize = output_index!(VARIATION, "gate");
+    const VELOCITY_OUT: usize = output_index!(VARIATION, "velocity");
+    const CHANCE: usize = param_index!(VARIATION, "chance");
+    const DELAY: usize = param_index!(VARIATION, "delay");
+    const VELOCITY: usize = param_index!(VARIATION, "velocity");
+    const SCALE_STEPS: usize = param_index!(VARIATION, "scale_steps");
+    const SEED: usize = param_index!(VARIATION, "seed");
+    const SCALE: usize = param_index!(VARIATION, "scale");
+    const SCALE_DATA: usize = data_index!(VARIATION, "scale");
     /// The four amounts, in the order of `amounts`.
     const AMOUNTS: [usize; 4] = [Self::CHANCE, Self::DELAY, Self::VELOCITY, Self::SCALE_STEPS];
 
@@ -269,7 +273,7 @@ impl Variation {
             sample_rate,
             gate: GateReader::new(),
             reset_in: EdgeDetector::new(),
-            streams: std::array::from_fn(|_| stream(1, 0, 0)),
+            streams: std::array::from_fn(|_| VARIATION_STREAMS.rng(1, 0, 0)),
             seed: 1,
             active: 1,
             channel: 0,
@@ -304,7 +308,7 @@ impl Variation {
     /// Starts the four streams again from `seed`.
     fn restart(&mut self, seed: u32) {
         for (number, rng) in self.streams.iter_mut().enumerate() {
-            *rng = stream(seed, self.channel, VARIATION_STREAMS + number as u32);
+            *rng = VARIATION_STREAMS.rng(seed, self.channel, number as u32);
         }
     }
 

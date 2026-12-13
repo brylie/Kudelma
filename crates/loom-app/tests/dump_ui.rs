@@ -1,6 +1,7 @@
 //! `loom-app --dump-ui`: prints what the UI shows as JSON and exits, with
 //! no window, audio, or MIDI.
 
+use loom_modules::filter;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -119,7 +120,7 @@ fn frames_needs_dump_ui_or_screenshot_window() {
 fn prints_open_module_help() {
     let json = json_of(&dump(&["--select", "4", "--show-help"]));
     let help = &json["help"];
-    assert_eq!(help["id"], "loom.filter.multimode");
+    assert_eq!(help["id"], filter::SVF.id);
     assert!(help["inputs"].as_array().is_some_and(|inputs| !inputs.is_empty()));
     assert!(
         help["notes"]

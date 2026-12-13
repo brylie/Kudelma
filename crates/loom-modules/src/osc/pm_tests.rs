@@ -4,6 +4,9 @@
 
 use super::*;
 use crate::phase::PHASE;
+use crate::{level, phase};
+use loom_core::input;
+use loom_core::param;
 use loom_core::testing::run;
 use loom_dsp::oscillator as shape;
 
@@ -14,7 +17,7 @@ const FRAMES: usize = 4_800;
 const OSCILLATORS: [&ModuleDescriptor; 4] = [&SINE, &SAW, &PULSE, &TRIANGLE];
 
 /// A new instance of `descriptor` at `RATE`, reset as the controller does.
-fn create(descriptor: &ModuleDescriptor, params: &[(&str, f32)], max_block: usize) -> Box<dyn Module> {
+fn create(descriptor: &ModuleDescriptor, params: &[(loom_core::ParamKey, f32)], max_block: usize) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = descriptor.role else {
         unreachable!("DSP modules")
     };
@@ -22,8 +25,9 @@ fn create(descriptor: &ModuleDescriptor, params: &[(&str, f32)], max_block: usiz
         sample_rate: RATE,
         max_block,
     });
-    for &(name, value) in params {
-        module.set_param(descriptor.param_index(name).expect("known parameter"), value);
+    for &(key, value) in params {
+        assert!(key.is_of(descriptor), "{key} is not a parameter of {}", descriptor.id);
+        module.set_param(key.index(), value);
     }
     module.reset();
     module
@@ -39,7 +43,7 @@ fn render(descriptor: &ModuleDescriptor, pitch: &[f32], phase: Option<&[f32]>, p
     run(
         module.as_mut(),
         RATE,
-        &[pitch, phase.unwrap_or(&zeros), pm.unwrap_or(&zeros)],
+        &[pitch, phase.unwrap_or(&zeros), pm.unwrap_or(&zeros), &zeros],
         &[true, phase.is_some(), pm.is_some()],
         &mut [&mut out],
         &[],
@@ -67,22 +71,21 @@ fn phase_of(pitch: &[f32]) -> Vec<f32> {
 /// The raw `loom_dsp` shape of `descriptor` read at `phases`, as the
 /// module reads it with nothing added: no `shift`, no `phase_mod`.
 fn raw_shape(descriptor: &ModuleDescriptor, phases: &[f32]) -> Vec<f32> {
-    match descriptor.id {
-        "loom.osc.sine" => phases.iter().map(|&p| shape::sine(p)).collect(),
-        "loom.osc.saw" => {
-            let mut saw = shape::Saw::new();
-            phases.iter().map(|&p| saw.tick(p)).collect()
-        }
-        "loom.osc.pulse" => {
-            let mut pulse = shape::Pulse::new();
-            pulse.reset(0.5);
-            phases.iter().map(|&p| pulse.tick(p, 0.5)).collect()
-        }
-        "loom.osc.triangle" => {
-            let mut triangle = shape::Triangle::new();
-            phases.iter().map(|&p| triangle.tick(p)).collect()
-        }
-        other => unreachable!("not an oscillator: {other}"),
+    let is = |oscillator: &ModuleDescriptor| core::ptr::eq(descriptor, oscillator);
+    if is(&SINE) {
+        phases.iter().map(|&p| shape::sine(p)).collect()
+    } else if is(&SAW) {
+        let mut saw = shape::Saw::new();
+        phases.iter().map(|&p| saw.tick(p)).collect()
+    } else if is(&PULSE) {
+        let mut pulse = shape::Pulse::new();
+        pulse.reset(0.5);
+        phases.iter().map(|&p| pulse.tick(p, 0.5)).collect()
+    } else if is(&TRIANGLE) {
+        let mut triangle = shape::Triangle::new();
+        phases.iter().map(|&p| triangle.tick(p)).collect()
+    } else {
+        unreachable!("not an oscillator: {}", descriptor.id)
     }
 }
 
@@ -129,8 +132,8 @@ fn unplugged_pm_changes_no_bit() {
 /// fills it: a `Value` reads its value, and anything else reads zeros.
 fn process(
     descriptor: &ModuleDescriptor,
-    params: &[(&str, f32)],
-    cables: &[(&str, &[f32])],
+    params: &[(loom_core::ParamKey, f32)],
+    cables: &[(loom_core::InputKey, &[f32])],
     frames: usize,
 ) -> Vec<f32> {
     let mut module = create(descriptor, params, frames);
@@ -144,9 +147,10 @@ fn process(
         .collect();
     let mut inputs: Vec<&[f32]> = defaults.iter().map(Vec::as_slice).collect();
     let mut connected = vec![false; descriptor.inputs.len()];
-    for &(name, signal) in cables {
-        let index = descriptor.input_index(name).expect("known input");
-        assert_eq!(signal.len(), frames, "{name}: length");
+    for &(key, signal) in cables {
+        assert!(key.is_of(descriptor), "{key} is not an input of {}", descriptor.id);
+        let index = key.index();
+        assert_eq!(signal.len(), frames, "{key}: length");
         inputs[index] = signal;
         connected[index] = true;
     }
@@ -163,24 +167,29 @@ fn pitch_of(hz: f32) -> f32 {
 /// Phase Scale at `multiply` on `phase`.
 fn scaled(phase: &[f32], multiply: f32) -> Vec<f32> {
     process(
-        &crate::phase::SCALE,
-        &[("multiply", multiply)],
-        &[("phase", phase)],
+        &phase::SCALE,
+        &[(param!(phase::SCALE, "multiply"), multiply)],
+        &[(input!(phase::SCALE, "phase"), phase)],
         phase.len(),
     )
 }
 
 /// Phase Reverse on `phase`.
 fn reversed(phase: &[f32]) -> Vec<f32> {
-    process(&crate::phase::REVERSE, &[], &[("phase", phase)], phase.len())
+    process(
+        &phase::REVERSE,
+        &[],
+        &[(input!(phase::REVERSE, "phase"), phase)],
+        phase.len(),
+    )
 }
 
 /// Scale's input at its `factor` knob, with its offset at 0.
 fn level_scaled(signal: &[f32], factor: f32) -> Vec<f32> {
     process(
-        &crate::level::SCALE,
-        &[("factor", factor)],
-        &[("in", signal)],
+        &level::SCALE,
+        &[(param!(level::SCALE, "factor"), factor)],
+        &[(input!(level::SCALE, "in"), signal)],
         signal.len(),
     )
 }
@@ -211,9 +220,12 @@ fn pm_is_a_phase_shift_in_front_bit_for_bit() {
         })
         .collect();
     let shifted = process(
-        &crate::phase::SHIFT,
+        &phase::SHIFT,
         &[],
-        &[("phase", &phase_of(&pitch)), ("offset", &pm)],
+        &[
+            (input!(phase::SHIFT, "phase"), &phase_of(&pitch)),
+            (input!(phase::SHIFT, "offset"), &pm),
+        ],
         FRAMES,
     );
     for descriptor in OSCILLATORS {
@@ -456,16 +468,27 @@ fn the_skip_is_the_same_at_every_block_size() {
             _ => -0.0,
         })
     };
-    for descriptor in OSCILLATORS {
+    /// The pitch, phase, and phase modulation inputs of oscillator `$d`.
+    macro_rules! osc {
+        ($d:path) => {
+            (
+                &$d,
+                loom_core::input!($d, "pitch"),
+                loom_core::input!($d, "phase"),
+                loom_core::input!($d, "phase_mod"),
+            )
+        };
+    }
+    for (descriptor, pitch, phase, phase_mod) in [osc!(SINE), osc!(SAW), osc!(PULSE), osc!(TRIANGLE)] {
         Harness::new(descriptor)
             .frames(2_000)
-            .input("pitch", Signal::constant(0.05))
-            .input("phase_mod", pm())
+            .input(pitch, Signal::constant(0.05))
+            .input(phase_mod, pm())
             .check_block_sizes();
         Harness::new(descriptor)
             .frames(2_000)
-            .input("phase", Signal::from_fn(|frame| 2.5 - frame as f32 * 0.0137))
-            .input("phase_mod", pm())
+            .input(phase, Signal::from_fn(|frame| 2.5 - frame as f32 * 0.0137))
+            .input(phase_mod, pm())
             .check_block_sizes();
     }
 }

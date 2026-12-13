@@ -1,5 +1,8 @@
 use super::*;
-use loom_core::{EngineConfig, LoomError, TRANSPORT_MODULE, create_engine};
+use loom_core::{EngineConfig, LoomError, create_engine, input, output, param};
+use loom_modules::{
+    display, dynamics, env, filter, io, level, lfo, logic, math, osc, phase, sample, test_modules, transport, ui,
+};
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::sync::atomic::Ordering;
@@ -13,7 +16,7 @@ fn a_full_queue_retries_staged_modules() {
         ..EngineConfig::default()
     });
     for _ in 0..9 {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
     }
     assert!(!app.commit());
     assert!(app.session.retry_commit.is_some());
@@ -118,11 +121,12 @@ fn the_playing_engine_wakes_a_staged_commit_and_keeps_undo() {
     app.edit(|app| {
         let c = &mut app.session.controller;
         for _ in 0..10 {
-            ids.push(c.add_module("loom.math.constant").unwrap());
+            ids.push(c.add_module(&math::CONSTANT).unwrap());
         }
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(ids[0], "value", 0.25).unwrap();
-        c.connect_named(ids[0], "out", out, "in").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(ids[0], param!(math::CONSTANT, "value"), 0.25).unwrap();
+        c.connect_ports(ids[0], output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         assert!(!app.commit());
     });
     assert!(app.session.retry_commit.is_some());
@@ -191,12 +195,12 @@ fn a_probe_commit_retries_outstanding_removals() {
     let mut parts = create_engine(registry(true), config);
     let mut ids = Vec::new();
     for _ in 0..6 {
-        ids.push(parts.controller.add_module("loom.math.constant").unwrap());
+        ids.push(parts.controller.add_module(&math::CONSTANT).unwrap());
         parts.controller.commit().unwrap();
         parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     }
     let tape = start_stepped_engine(&mut app, parts);
-    let sine = registry(true).resolve("loom.osc.sine").unwrap();
+    let sine = &osc::SINE;
     app.add_module(sine, Point::ORIGIN);
     tape.step(64);
     let history = app.session.edits.history.undo_step().unwrap().name().to_owned();
@@ -234,8 +238,8 @@ fn deferred_midi_feedback_wakes_the_app_when_it_plays() {
     let mut app = app_with_engine(config);
     let mut parts = create_engine(registry(true), config);
     let c = &mut parts.controller;
-    let id = c.add_module("loom.math.constant").unwrap();
-    let index = c.graph().node(id).unwrap().descriptor.param_index("value").unwrap();
+    let id = c.add_module(&math::CONSTANT).unwrap();
+    let index = param!(math::CONSTANT, "value").index();
     c.map_midi(
         MidiControl {
             channel: 0,
@@ -328,19 +332,11 @@ fn live_value_overflow_warning_is_latched_per_patch() {
     app.session.controller = parts.controller;
     app.session.engine.stream.keep_idle(parts.engine);
     app.session.engine.stream.set_running(None);
-    let source = app.session.controller.add_module("loom.math.constant").unwrap();
+    let source = app.session.controller.add_module(&math::CONSTANT).unwrap();
     let mut last = None;
     for _ in 0..257 {
-        let target = app.session.controller.add_module("loom.level.factor-offset").unwrap();
-        let offset = app
-            .session
-            .controller
-            .graph()
-            .node(target)
-            .unwrap()
-            .descriptor
-            .param_index("offset")
-            .unwrap();
+        let target = app.session.controller.add_module(&level::SCALE).unwrap();
+        let offset = param!(level::SCALE, "offset").index();
         let assignment = app
             .session
             .controller
@@ -516,7 +512,7 @@ fn fake_audio_keeps_taking_edits() {
         ..app_args()
     });
     assert!(app.session.engine.stream.is_playing(), "the clock plays the engine");
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     for burst in 0..10 {
         for i in 0..500 {
@@ -543,7 +539,7 @@ fn fake_audio_keeps_taking_edits() {
 fn no_audio_keeps_taking_edits() {
     let mut app = app();
     assert!(!app.session.engine.stream.is_playing() && app.session.engine.stream.is_idle());
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let capacity = loom_core::EngineConfig::default().command_capacity;
     for i in 0..5_000 {
@@ -636,11 +632,11 @@ fn keys_go_to_the_browser_not_the_shortcuts() {
 
 /// An envelope and a filter, with the filter's cutoff knob widget.
 fn env_and_filter(app: &mut App) -> (ModuleId, ModuleId, usize, usize) {
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let d = app.session.controller.graph().node(filter).unwrap().descriptor;
-    let cutoff = d.param_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let widget = d.panel.widgets.iter().position(|w| w.binds("cutoff")).unwrap();
     app.session.edits.history.clear();
     (env, filter, cutoff, widget)
@@ -717,14 +713,14 @@ fn test_modules_are_listed_only_with_the_flag() {
         app.alerts.status()
     );
     assert_eq!(app.session.controller.graph().assignments().count(), 14);
-    assert!(app.modules.iter().any(|d| d.id == "test.panel"));
+    assert!(app.modules.iter().any(|d| d.id == test_modules::PANEL.id));
 
     let app = self::app();
-    assert!(app.modules.iter().any(|d| d.id == "loom.osc.sine"));
+    assert!(app.modules.iter().any(|d| d.id == osc::SINE.id));
     assert!(!app.modules.iter().any(|d| d.id.starts_with("test.")));
     // The Buffer Reader is a test module with a shipped ID (buffer-reader.md,
     // rule 18).
-    assert!(!app.modules.iter().any(|d| d.id == loom_modules::sample::READER.id));
+    assert!(!app.modules.iter().any(|d| d.id == sample::READER.id));
 }
 
 /// A drop on a toggle gives depth 1, and on radio buttons with three
@@ -733,15 +729,18 @@ fn test_modules_are_listed_only_with_the_flag() {
 #[test]
 fn a_drop_on_a_toggle_or_radio_moves_one_step() {
     let mut app = app();
-    let source = app.session.controller.add_module("test.panel").unwrap();
-    let target = app.session.controller.add_module("test.panel").unwrap();
+    let source = app.session.controller.add_module(&test_modules::PANEL).unwrap();
+    let target = app.session.controller.add_module(&test_modules::PANEL).unwrap();
     app.commit();
     let d = app.session.controller.graph().node(target).unwrap().descriptor;
-    let cases = [("on", 1.0), ("choice", 0.5)];
+    let cases = [
+        (param!(test_modules::PANEL, "on"), 1.0),
+        (param!(test_modules::PANEL, "choice"), 0.5),
+    ];
     let outputs = [(0, loom_core::Polarity::Unipolar), (1, loom_core::Polarity::Bipolar)];
     for (port, _) in outputs {
         for (bind, _) in cases {
-            let widget = d.panel.widgets.iter().position(|w| w.binds(bind)).unwrap();
+            let widget = d.panel.widgets.iter().position(|w| w.binds(bind.name())).unwrap();
             let _ = app.send(Message::Canvas(CanvasEvent::Assign {
                 from: loom_canvas::PortRef {
                     module: source.0,
@@ -759,7 +758,7 @@ fn a_drop_on_a_toggle_or_radio_moves_one_step() {
     assert_eq!(graph.assignments().count(), 4);
     for (port, polarity) in outputs {
         for (bind, depth) in cases {
-            let param = d.param_index(bind).unwrap();
+            let param = bind.index();
             let made = assignments(&app)
                 .into_iter()
                 .find(|a| a.source == OutputRef { module: source, port } && a.param == param)
@@ -878,15 +877,7 @@ fn badges_count_every_assignment_on_an_output() {
     let badge = |app: &App| app.session.scene.module(env.0).unwrap().outputs[0].badge;
     assert_eq!(badge(&app), 0);
     drop_env(&mut app, env, filter, widget);
-    let resonance = app
-        .session
-        .controller
-        .graph()
-        .node(filter)
-        .unwrap()
-        .descriptor
-        .param_index("resonance")
-        .unwrap();
+    let resonance = param!(filter::SVF, "resonance").index();
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source: OutputRef { module: env, port: 0 },
         module: filter.0,
@@ -926,7 +917,7 @@ fn drives_lists_targets_and_selects_them() {
 fn assignments_keep_their_order_through_a_save() {
     let mut app = app();
     let (env, filter, cutoff, widget) = env_and_filter(&mut app);
-    let other = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let other = app.session.controller.add_module(&osc::SINE).unwrap();
     app.commit();
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source: OutputRef { module: other, port: 0 },
@@ -957,7 +948,7 @@ fn assignments_keep_their_order_through_a_save() {
 /// An envelope and a sine both on the filter cutoff.
 fn two_sources(app: &mut App) -> (ModuleId, ModuleId, ModuleId, usize, usize) {
     let (env, filter, cutoff, widget) = env_and_filter(app);
-    let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
     app.commit();
     drop_env(app, env, filter, widget);
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
@@ -1158,10 +1149,16 @@ pub(crate) fn command_key(c: char) -> Message {
 
 /// A sine into an Amplifier, both selected, at known places.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
-    let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let vca = app.session.controller.add_module("loom.level.amplifier").unwrap();
-    app.session.controller.connect_named(sine, "out", vca, "in").unwrap();
-    app.session.controller.set_param_named(vca, "gain", 0.4).unwrap();
+    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let vca = app.session.controller.add_module(&level::AMP).unwrap();
+    app.session
+        .controller
+        .connect_ports(sine, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+        .unwrap();
+    app.session
+        .controller
+        .set(vca, param!(level::AMP, "gain"), 0.4)
+        .unwrap();
     app.session.positions.insert(sine.0, (0.0, 0.0));
     app.session.positions.insert(vca.0, (240.0, 0.0));
     app.commit();
@@ -1178,7 +1175,7 @@ fn step_name(app: &App) -> Option<String> {
 #[test]
 fn tile_dimensions_undo_and_redo() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.display.scope").unwrap();
+    let id = app.session.controller.add_module(&display::SCOPE).unwrap();
     app.commit();
     app.session.edits.history.clear();
     app.edit(|app| {
@@ -1196,8 +1193,8 @@ fn tile_dimensions_undo_and_redo() {
 #[test]
 fn resize_respects_limits_and_ignores_fixed_panels() {
     let mut app = app();
-    let scope = app.session.controller.add_module("loom.display.scope").unwrap();
-    let fixed = app.session.controller.add_module("loom.math.constant").unwrap();
+    let scope = app.session.controller.add_module(&display::SCOPE).unwrap();
+    let fixed = app.session.controller.add_module(&math::CONSTANT).unwrap();
     app.commit();
     let min = app.session.scene.module(scope.0).unwrap().minimum_size();
     app.canvas_event(CanvasEvent::Resize {
@@ -1227,7 +1224,7 @@ fn resize_respects_limits_and_ignores_fixed_panels() {
 #[test]
 fn copy_and_paste_keep_tile_size() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.display.scope").unwrap();
+    let id = app.session.controller.add_module(&display::SCOPE).unwrap();
     app.session.positions.insert(id.0, (0.0, 0.0));
     app.session.sizes.insert(id.0, (24, 16));
     app.session.selection = BTreeSet::from([id.0]);
@@ -1307,7 +1304,7 @@ fn cut_copies_and_deletes_as_one_step() {
     let (sine, vca) = two_selected(&mut app);
     let before = app.session.controller.graph().nodes().count();
     let text = app.cut().unwrap();
-    assert!(text.contains("loom.osc.sine"));
+    assert!(text.contains(osc::SINE.id));
     assert_eq!(
         app.session.controller.graph().nodes().count(),
         before,
@@ -1334,6 +1331,8 @@ fn an_empty_or_unusable_paste_adds_nothing_and_no_step() {
         Point::ORIGIN,
         loom_ui::ClipboardText::Text("Patch(version: 1, modules: [(id: 1, kind: \"loom.none.such\")])".to_string()),
     );
+    // Kept as text (ADR-0080): a module that does not exist, on purpose.
+    // ast-grep-ignore: module-id-literal
     assert!(app.alerts.status().contains("invalid") && app.alerts.status().contains("loom.none.such"));
     assert_eq!(app.session.controller.graph().nodes().count(), before);
     assert!(app.session.edits.history.undo_step().is_none());
@@ -1406,7 +1405,10 @@ fn a_step_name_does_not_outlive_its_edit() {
     assert!(app.session.step_name.is_none());
     app.session.edits.set_history_off(false);
     app.edit(|app| {
-        app.session.controller.set_param_named(vca, "gain", 0.9).unwrap();
+        app.session
+            .controller
+            .set(vca, param!(level::AMP, "gain"), 0.9)
+            .unwrap();
         app.commit();
     });
     assert_eq!(step_name(&app).as_deref(), Some("change Amplifier Gain"));
@@ -1440,7 +1442,10 @@ fn panic_is_not_an_edit() {
     let mut app = app();
     let (_, vca) = two_selected(&mut app);
     app.edit(|app| {
-        app.session.controller.set_param_named(vca, "gain", 0.9).unwrap();
+        app.session
+            .controller
+            .set(vca, param!(level::AMP, "gain"), 0.9)
+            .unwrap();
         app.commit();
     });
     assert!(app.unsaved());
@@ -1452,15 +1457,7 @@ fn panic_is_not_an_edit() {
     let _ = app.send(Message::MidiPoll);
     assert!(app.alerts.status().starts_with("Panic"), "{}", app.alerts.status());
     assert!(!app.session.engine.holding, "Hold note lets go");
-    let gain = app
-        .session
-        .controller
-        .graph()
-        .node(vca)
-        .unwrap()
-        .descriptor
-        .param_index("gain")
-        .unwrap();
+    let gain = param!(level::AMP, "gain").index();
     assert_eq!(app.session.controller.graph().node(vca).unwrap().params[gain], 0.9);
     assert_eq!(app.session.controller.graph().cables().count(), cables);
     assert!(app.unsaved(), "the unsaved mark stays");
@@ -1500,21 +1497,13 @@ fn the_panic_key_button_and_command_run_panic() {
 #[test]
 fn a_momentary_hold_is_not_part_of_the_patch() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.control.button").unwrap();
-    app.session.controller.set_param_named(id, "mode", 1.0).unwrap();
+    let id = app.session.controller.add_module(&ui::BUTTON).unwrap();
+    app.session.controller.set(id, param!(ui::BUTTON, "mode"), 1.0).unwrap();
     app.session.positions.insert(id.0, (0.0, 0.0));
     app.commit();
     app.session.edits.history.clear();
     app.session.edits.history.mark_saved();
-    let hold = app
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("hold")
-        .unwrap();
+    let hold = param!(ui::BUTTON, "hold").index();
     let held = |app: &App| app.session.controller.graph().node(id).unwrap().params[hold];
 
     let _ = app.send(Message::Canvas(CanvasEvent::ButtonPressed {
@@ -1574,8 +1563,11 @@ fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
 #[test]
 fn a_running_engine_moves_the_live_dot() {
     let mut app = app();
-    let source = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(source, "value", 0.5).unwrap();
+    let source = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .set(source, param!(math::CONSTANT, "value"), 0.5)
+        .unwrap();
     let (_, filter, cutoff, widget) = env_and_filter(&mut app);
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source: out(source),
@@ -1601,9 +1593,12 @@ fn a_running_engine_moves_the_live_dot() {
 #[test]
 fn a_running_engine_lights_the_envelope() {
     let mut app = app();
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
     app.commit();
     let d = app.session.controller.graph().node(env).unwrap().descriptor;
     let light = d.panel.widgets.iter().position(|w| w.binds("level")).unwrap();
@@ -1614,7 +1609,10 @@ fn a_running_engine_lights_the_envelope() {
     let _ = app.send(Message::Lights(watch.read()));
     assert_eq!(tile_widget(&app, env, light).position, 0.0, "no gate, no level");
 
-    app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
+    app.session
+        .controller
+        .connect_ports(gate, output!(math::CONSTANT, "out"), env, input!(env::ENVELOPE, "gate"))
+        .unwrap();
     app.commit();
     app.process(4_800);
     // A level light draws its value as it is, with no fade.
@@ -1634,9 +1632,12 @@ fn a_running_engine_lights_the_envelope() {
 #[test]
 fn the_watcher_sends_a_moving_reduction_meter() {
     let mut app = app();
-    let source = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(source, "value", 1.0).unwrap();
-    let dynamics = app.session.controller.add_module("loom.fx.dynamics").unwrap();
+    let source = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .set(source, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let dynamics = app.session.controller.add_module(&dynamics::DYNAMICS).unwrap();
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
@@ -1657,7 +1658,12 @@ fn the_watcher_sends_a_moving_reduction_meter() {
 
     app.session
         .controller
-        .connect_named(source, "out", dynamics, "in")
+        .connect_ports(
+            source,
+            output!(math::CONSTANT, "out"),
+            dynamics,
+            input!(dynamics::DYNAMICS, "in"),
+        )
         .unwrap();
     app.commit();
     app.process(4_800);
@@ -1670,7 +1676,7 @@ fn the_watcher_sends_a_moving_reduction_meter() {
 #[test]
 fn a_meter_says_its_value_past_its_range() {
     let mut app = app();
-    let dynamics = app.session.controller.add_module("loom.fx.dynamics").unwrap();
+    let dynamics = app.session.controller.add_module(&dynamics::DYNAMICS).unwrap();
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
@@ -1747,7 +1753,7 @@ fn session_keeps_saved_tile_dimensions() {
     let mut patch = Patch::new("Sized");
     patch.modules.push(loom_patch::PatchModule {
         id: 7,
-        kind: "loom.display.scope@1".into(),
+        kind: display::SCOPE.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -1778,7 +1784,7 @@ fn session_keeps_saved_tile_dimensions() {
         (24.0 * loom_canvas::GRID, 16.0 * loom_canvas::GRID)
     );
     let mut app = app();
-    let id = app.session.controller.add_module("loom.display.scope").unwrap();
+    let id = app.session.controller.add_module(&display::SCOPE).unwrap();
     app.session.sizes.insert(id.0, (24, 16));
     let saved = app.current_patch();
     assert_eq!(
@@ -1789,9 +1795,11 @@ fn session_keeps_saved_tile_dimensions() {
 
 /// Unknown tiles remain read-only and survive delete followed by undo.
 #[test]
+// edge: cables to a module the registry does not know (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn unknown_module_rejects_new_connections_and_undo_restores_it() {
     let mut app = app();
-    let phase = app.session.controller.add_module("loom.phase.generator").unwrap();
+    let phase = app.session.controller.add_module(&phase::PHASE).unwrap();
     let missing = ModuleId(100);
     app.session
         .controller
@@ -1928,7 +1936,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
 #[test]
 fn inspector_shows_nominal_port_ranges() {
     let mut app = app();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(env.0)));
     let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
@@ -1954,8 +1962,8 @@ fn inspector_shows_nominal_port_ranges() {
 #[test]
 fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let mut app = app();
-    let button = app.session.controller.add_module("loom.control.button").unwrap();
-    let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
+    let button = app.session.controller.add_module(&ui::BUTTON).unwrap();
+    let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
     app.commit();
     let rows = |app: &App, module: ModuleId| {
         let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
@@ -2084,7 +2092,7 @@ fn opening_a_patch_names_only_its_load_notes() {
 #[test]
 fn the_inspector_selects_a_control_range() {
     let mut app = app();
-    let scale = app.session.controller.add_module("loom.level.factor-offset").unwrap();
+    let scale = app.session.controller.add_module(&level::SCALE).unwrap();
     app.session.controller.set_param(scale, 0, 0.5).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(scale.0)));
@@ -2154,7 +2162,7 @@ fn the_inspector_selects_a_control_range() {
         (0.5, Some(loom_core::ParamRange::new(-1.0, 1.0)))
     );
     // A parameter without ranges has no selector.
-    let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
+    let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(lfo.0)));
     let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
@@ -2170,13 +2178,24 @@ fn the_inspector_selects_a_control_range() {
 #[test]
 fn a_one_sample_trigger_lights_the_divide_light() {
     let mut app = app();
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
-    app.session.controller.set_param_named(divide, "division", 1.0).unwrap();
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
     app.session
         .controller
-        .connect_named(gate, "out", divide, "clock")
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap();
+    app.session
+        .controller
+        .set(divide, param!(logic::DIVIDE, "division"), 1.0)
+        .unwrap();
+    app.session
+        .controller
+        .connect_ports(
+            gate,
+            output!(math::CONSTANT, "out"),
+            divide,
+            input!(logic::DIVIDE, "clock"),
+        )
         .unwrap();
     app.commit();
     let d = app.session.controller.graph().node(divide).unwrap().descriptor;
@@ -2217,14 +2236,17 @@ fn a_one_sample_trigger_lights_the_divide_light() {
 #[test]
 fn a_running_engine_fills_the_meter() {
     let mut app = app();
-    let phase = app.session.controller.add_module("loom.phase.generator").unwrap();
-    let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap();
+    let phase = app.session.controller.add_module(&phase::PHASE).unwrap();
+    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let meter = app.session.controller.add_module(&display::METER).unwrap();
     app.session
         .controller
-        .connect_named(phase, "phase", sine, "phase")
+        .connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
         .unwrap();
-    app.session.controller.connect_named(sine, "out", meter, "in").unwrap();
+    app.session
+        .controller
+        .connect_ports(sine, output!(osc::SINE, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
     app.commit();
     let d = app.session.controller.graph().node(meter).unwrap().descriptor;
     let widget = d.panel.widgets.iter().position(|w| w.binds("out")).unwrap();
@@ -2285,10 +2307,15 @@ fn the_run_toggle_follows_a_cable_on_run() {
     let (transport, run) = transport_run(&app.session.controller).expect("a new patch has a Transport");
     let run_param = |app: &App| app.session.controller.graph().node(transport).unwrap().params[run];
     // A Button's gate is low until pressed: it stops the transport.
-    let button = app.session.controller.add_module("loom.control.button").unwrap();
+    let button = app.session.controller.add_module(&ui::BUTTON).unwrap();
     app.session
         .controller
-        .connect_named(button, "gate", transport, "run")
+        .connect_ports(
+            button,
+            output!(ui::BUTTON, "gate"),
+            transport,
+            input!(transport::TRANSPORT, "run"),
+        )
         .unwrap();
     app.commit();
     app.process(2048);
@@ -2323,7 +2350,7 @@ fn the_run_toggle_follows_a_cable_on_run() {
     let _ = app.send(Message::Canvas(CanvasEvent::Delete(vec![transport.0, button.0])));
     assert_eq!(app.session.controller.transport_module(), Some(transport));
     assert!(app.session.controller.graph().node(button).is_none());
-    assert!(app.session.controller.add_module(TRANSPORT_MODULE).is_err());
+    assert!(app.session.controller.add_module(&transport::TRANSPORT).is_err());
 }
 
 /// A patch that loads with a cable on `run`: removing the cable as the
@@ -2364,7 +2391,7 @@ fn a_loaded_run_cable_hands_its_state_to_the_toggle() {
 #[test]
 fn the_transport_position_moves_only_while_running() {
     let mut app = app();
-    let scale = app.session.controller.add_module("loom.phase.ratio").unwrap();
+    let scale = app.session.controller.add_module(&phase::SCALE).unwrap();
     let (_, filter, cutoff, widget) = env_and_filter(&mut app);
     app.session
         .controller
@@ -2425,9 +2452,12 @@ fn the_transport_position_moves_only_while_running() {
 #[test]
 fn removed_probes_lose_their_levels() {
     let mut app = app();
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    app.session
+        .controller
+        .connect_ports(gate, output!(math::CONSTANT, "out"), env, input!(env::ENVELOPE, "gate"))
+        .unwrap();
     app.commit();
     for _ in 0..20 {
         app.session.engine.live.set_activity(true);
@@ -2521,7 +2551,10 @@ fn the_snapshot_places_what_the_canvas_draws() {
     use loom_canvas::{Hit, PortRef};
     let mut app = app();
     let (env, sine, filter, _, widget) = two_sources(&mut app);
-    app.session.controller.connect_named(sine, "out", filter, "in").unwrap();
+    app.session
+        .controller
+        .connect_ports(sine, output!(osc::SINE, "out"), filter, input!(filter::SVF, "in"))
+        .unwrap();
     app.commit();
     let snapshot = app.ui_snapshot();
     let tile = |id: ModuleId| snapshot.tiles.iter().find(|t| t.id == id.0).expect("a tile");
@@ -2562,17 +2595,9 @@ fn the_snapshot_places_what_the_canvas_draws() {
 /// An app with one filter, its ID, and the index of its Cutoff.
 fn app_with_filter() -> (App, u32, usize) {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let id = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
-    let cutoff = app
-        .session
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     (app, id.0, cutoff)
 }
 
@@ -2753,11 +2778,10 @@ fn an_inspector_slider_gesture_closes_at_release_at_the_next_edit_and_at_undo() 
 #[test]
 fn a_release_clears_the_hold_after_a_mode_change() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.control.button").unwrap();
+    let id = app.session.controller.add_module(&ui::BUTTON).unwrap();
     app.commit();
-    let node = app.session.controller.graph().node(id).unwrap();
-    let mode = node.descriptor.param_index("mode").unwrap();
-    let hold = node.descriptor.param_index("hold").unwrap();
+    let mode = param!(ui::BUTTON, "mode").index();
+    let hold = param!(ui::BUTTON, "hold").index();
     let (module, widget) = (id.0, 0);
     let held = |app: &App| app.session.controller.graph().node(id).unwrap().params[hold];
 
@@ -2775,18 +2799,20 @@ fn a_release_clears_the_hold_after_a_mode_change() {
 /// (undo.md, What is not undoable). A button sends a press and a
 /// release, with no gesture around them.
 #[test]
+// edge: reads the parameter the panel's own widget binds (ADR-0080).
+#[allow(clippy::disallowed_methods)]
 fn a_momentary_hold_makes_no_step_and_a_toggle_press_does() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.control.button").unwrap();
+    let id = app.session.controller.add_module(&ui::BUTTON).unwrap();
     app.commit();
     let node = app.session.controller.graph().node(id).unwrap();
-    let mode = node.descriptor.param_index("mode").unwrap();
+    let mode = param!(ui::BUTTON, "mode").index();
     let on = node
         .descriptor
         .param_index(node.descriptor.panel.widgets[0].bind())
         .unwrap();
     // Momentary mode writes the transient hold, not the latch (#161).
-    let hold = node.descriptor.param_index("hold").unwrap();
+    let hold = param!(ui::BUTTON, "hold").index();
     let (module, widget) = (id.0, 0);
     let press = |app: &mut App, param: usize, release: bool| {
         let _ = app.send(Message::Canvas(CanvasEvent::ButtonPressed { module, widget }));
@@ -2829,7 +2855,7 @@ fn new_says_it_started_an_empty_patch() {
         .controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == "loom.filter.multimode");
+        .filter(|(_, n)| n.descriptor.id == filter::SVF.id);
     assert_eq!(filters.count(), 0, "module {id} went with the old patch");
 }
 
@@ -2887,7 +2913,7 @@ fn a_full_patch_refuses_duplicate_and_undo() {
     app.session.controller = parts.controller;
     app.session.engine.stream.keep_idle(parts.engine);
     app.session.engine.stream.set_running(None);
-    let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
     assert!(app.commit());
     app.session.selection = BTreeSet::from([sine.0]);
     app.duplicate();
@@ -2903,7 +2929,7 @@ fn a_full_patch_refuses_duplicate_and_undo() {
         app.commit();
     });
     // Something else takes the freed slot.
-    app.session.controller.add_module("loom.osc.saw").unwrap();
+    app.session.controller.add_module(&osc::SAW).unwrap();
     assert!(app.commit());
     let _ = app.send(Message::Undo);
     assert!(
@@ -2949,7 +2975,7 @@ fn a_full_module_table_says_the_module_was_not_added() {
         max_modules: 1,
         ..EngineConfig::default()
     });
-    let sine = registry(true).resolve("loom.osc.sine").unwrap();
+    let sine = &osc::SINE;
     app.add_module(sine, Point::ORIGIN);
     let count = app.session.controller.graph().nodes().count();
 

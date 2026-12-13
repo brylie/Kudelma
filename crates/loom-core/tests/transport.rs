@@ -6,7 +6,8 @@ use crate::common;
 use common::out::*;
 use common::*;
 use loom_core::{
-    InputRef, LoomError, ModuleConfig, ModuleRole, TimeSignature, TransportInfo, TransportSettings, testing,
+    InputRef, LoomError, ModuleConfig, ModuleRole, TimeSignature, TransportInfo, TransportSettings, input, output,
+    testing,
 };
 
 /// Beats per sample at 120 BPM and 48 kHz.
@@ -40,8 +41,8 @@ fn a_new_engine_runs_at_120_in_four_four() {
 #[test]
 fn unconnected_inputs_follow_their_defaults_and_cables_override_them() {
     let mut parts = engine(128);
-    let follower = parts.controller.add_module("test.follower").unwrap();
-    let source = parts.controller.add_module("test.follower").unwrap();
+    let follower = parts.controller.add_module(&FOLLOWER).unwrap();
+    let source = parts.controller.add_module(&FOLLOWER).unwrap();
     let mut capture = Capture::new(
         &mut parts,
         &[
@@ -69,7 +70,7 @@ fn unconnected_inputs_follow_their_defaults_and_cables_override_them() {
     // A cable replaces the default for this module.
     parts
         .controller
-        .connect_named(source, "value", follower, "bar")
+        .connect_ports(source, output!(FOLLOWER, "value"), follower, input!(FOLLOWER, "bar"))
         .unwrap();
     parts.controller.commit().unwrap();
     render(&mut parts, &mut capture, 1024, 128, |_, _| {});
@@ -99,12 +100,17 @@ fn unconnected_inputs_follow_their_defaults_and_cables_override_them() {
 /// signature, at the given block size. Returns every captured output.
 fn eventful_run(block: usize) -> Vec<Vec<f32>> {
     let mut parts = engine(block);
-    let plain = parts.controller.add_module("test.follower").unwrap();
+    let plain = parts.controller.add_module(&FOLLOWER).unwrap();
     // A self-loop makes the engine call this one a frame at a time.
-    let looped = parts.controller.add_module("test.follower").unwrap();
+    let looped = parts.controller.add_module(&FOLLOWER).unwrap();
     parts
         .controller
-        .connect_named(looped, "feedback", looped, "feedback")
+        .connect_ports(
+            looped,
+            output!(FOLLOWER, "feedback"),
+            looped,
+            input!(FOLLOWER, "feedback"),
+        )
         .unwrap();
     let mut capture = Capture::new(
         &mut parts,
@@ -211,7 +217,7 @@ fn transport_stays_in_step_for_an_hour() {
     // last sample matches the exact value within one sample.
     let hour = 3_600 * 48_000;
     let mut parts = engine(1024);
-    let bar = parts.controller.add_module("test.bar").unwrap();
+    let bar = parts.controller.add_module(&BAR_COPY).unwrap();
     parts.controller.commit().unwrap();
     let mut nothing = Capture::new(&mut parts, &[]);
     render(&mut parts, &mut nothing, hour - 1024, 1024, |_, _| {});
@@ -252,7 +258,7 @@ fn tempo_is_clamped_and_bad_time_signatures_are_refused() {
     assert_eq!(parts.controller.transport(), before);
 
     // The engine still plays in 4/4.
-    let follower = parts.controller.add_module("test.follower").unwrap();
+    let follower = parts.controller.add_module(&FOLLOWER).unwrap();
     let mut capture = Capture::new(&mut parts, &[(follower, BAR)]);
     parts.controller.commit().unwrap();
     render(&mut parts, &mut capture, 256, 128, |_, _| {});

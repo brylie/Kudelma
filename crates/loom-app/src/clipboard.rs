@@ -14,6 +14,9 @@
 //! are named, not numbered, because a sub-patch tile's ports are its
 //! definition's and a module's are its descriptor's.
 
+// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
+#![allow(clippy::disallowed_methods)]
+
 use loom_canvas::GRID;
 use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor};
 use loom_host_desktop::audio_file::Place;
@@ -1219,7 +1222,7 @@ impl Group {
                             .map_err(|e| e.to_string())?;
                     } else {
                         controller
-                            .add_module_with_id(id, &module.descriptor.kind())
+                            .add_module_with_id(id, module.descriptor)
                             .map_err(|e| e.to_string())?;
                     }
                     modules.push(id);

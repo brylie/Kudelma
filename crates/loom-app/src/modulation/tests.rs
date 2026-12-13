@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{ParamOptions, Polarity::*};
+use loom_core::{ParamOptions, Polarity::*, param};
+use loom_modules::{env, filter};
 
 const fn param(min: f32, max: f32) -> ParamSpec {
     ParamSpec {
@@ -185,15 +186,9 @@ fn polarity_follows_the_source_unless_overridden() {
     use loom_core::{EngineConfig, OutputRef, create_engine};
 
     let mut controller = create_engine(loom_modules::registry(), EngineConfig::default()).controller;
-    let env = controller.add_module("loom.mod.envelope").unwrap();
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
-    let cutoff = controller
-        .graph()
-        .node(filter)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let env = controller.add_module(&env::ENVELOPE).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     // An envelope declares 0 to 1, so it is unipolar.
     let source = OutputRef { module: env, port: 0 };
     let id = controller.add_assignment(source, filter, cutoff, 0.25).unwrap();

@@ -13,7 +13,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LaneKind,
     Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, ScaleTables, SignalType, SlotData, Widget,
+    ProcessContext, ScaleTables, SignalType, SlotData, Widget, data_index, output_index, param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -250,7 +250,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Scale {
         create: SCALE_LAYOUT.role.factory().unwrap(),
-        output: SCALE_LAYOUT.output_index("scale").unwrap(),
+        output: output_index!(SCALE_LAYOUT, "scale"),
         tables,
     },
     ..SCALE_LAYOUT
@@ -261,25 +261,25 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
 pub const IMPORTED: usize = BuiltIn::ALL.len();
 
 /// Parameter indices.
-const TUNING: usize = SCALE.param_index("tuning").unwrap();
-const MODE: usize = SCALE.param_index("mode").unwrap();
-const SCALES: usize = SCALE.param_index("scales").unwrap();
+const TUNING: usize = param_index!(SCALE, "tuning");
+const MODE: usize = param_index!(SCALE, "mode");
+const SCALES: usize = param_index!(SCALE, "scales");
 /// The root of each scale, `root1` to `root8`, each looked up by name.
 const ROOTS: [usize; MAX_SCALES] = [
-    SCALE.param_index("root1").unwrap(),
-    SCALE.param_index("root2").unwrap(),
-    SCALE.param_index("root3").unwrap(),
-    SCALE.param_index("root4").unwrap(),
-    SCALE.param_index("root5").unwrap(),
-    SCALE.param_index("root6").unwrap(),
-    SCALE.param_index("root7").unwrap(),
-    SCALE.param_index("root8").unwrap(),
+    param_index!(SCALE, "root1"),
+    param_index!(SCALE, "root2"),
+    param_index!(SCALE, "root3"),
+    param_index!(SCALE, "root4"),
+    param_index!(SCALE, "root5"),
+    param_index!(SCALE, "root6"),
+    param_index!(SCALE, "root7"),
+    param_index!(SCALE, "root8"),
 ];
 
 /// The `scales` data slot.
-const SCALES_DATA: usize = SCALE.data_index("scales").unwrap();
+const SCALES_DATA: usize = data_index!(SCALE, "scales");
 /// The `tuning` data slot.
-const TUNING_DATA: usize = SCALE.data_index("tuning").unwrap();
+const TUNING_DATA: usize = data_index!(SCALE, "tuning");
 
 /// A whole-number parameter as an index from 0 to `last`. NaN gives 0.
 fn whole(value: f32, last: usize) -> usize {

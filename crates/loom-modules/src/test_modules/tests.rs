@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{ParamMapping, WidgetKind};
+use crate::sample;
+use loom_core::{ParamMapping, WidgetKind, param};
 
 #[test]
 fn every_test_module_registers() {
@@ -8,22 +9,23 @@ fn every_test_module_registers() {
     assert_eq!(registry.len(), ALL.len());
     for descriptor in ALL {
         // The Buffer Reader waits here under its own ID until each audio
-        // file can state its rights (buffer-reader.md, rule 18).
-        let reader = descriptor.id == crate::sample::READER.id;
-        assert!(descriptor.id.starts_with("test.") || reader, "{}", descriptor.id);
+        // file can state its rights (buffer-reader.md, rule 18), and the
+        // Slice Map waits beside it (sampling.md, rule 8).
+        let waiting = [sample::READER.id, sample::SLICES.id].contains(&descriptor.id);
+        assert!(descriptor.id.starts_with("test.") || waiting, "{}", descriptor.id);
     }
 }
 
 #[test]
 fn the_panel_has_every_widget_kind() {
     let kinds: Vec<WidgetKind> = PANEL.panel.widgets.iter().map(|w| w.kind).collect();
-    let knob = |name: &str| {
-        let w = PANEL.panel.widgets.iter().find(|w| w.binds(name)).unwrap();
-        assert_eq!(w.kind, WidgetKind::Knob, "{name}");
-        PANEL.params[PANEL.param_index(name).unwrap()]
+    let knob = |key: loom_core::ParamKey| {
+        let w = PANEL.panel.widgets.iter().find(|w| w.binds(key.name())).unwrap();
+        assert_eq!(w.kind, WidgetKind::Knob, "{key}");
+        *key.spec()
     };
-    assert!(!knob("level").options.integer);
-    assert!(knob("steps").options.integer);
+    assert!(!knob(param!(PANEL, "level")).options.integer);
+    assert!(knob(param!(PANEL, "steps")).options.integer);
     assert!(kinds.contains(&WidgetKind::Toggle));
     assert!(kinds.contains(&WidgetKind::Radio));
     assert!(kinds.contains(&WidgetKind::Button {

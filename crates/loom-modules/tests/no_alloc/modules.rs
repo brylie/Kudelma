@@ -1,6 +1,8 @@
 //! Modules that never allocate on the audio thread, each in its busiest use.
 
 use super::*;
+use loom_core::{data, data_index, input, output, output_index, param};
+use loom_modules::{fx, gate, io, level, lfo, math, midi, mix, note, osc, phase, pitch, test_modules, time, voice};
 
 /// `process` never allocates for any built-in DSP module, including modules
 /// that no example patch uses (CONTRIBUTING.md, Rules for audio code).
@@ -17,13 +19,13 @@ use super::*;
 #[test]
 fn every_module_never_allocates() {
     let trace = std::env::var_os("LOOM_TRACE_NO_ALLOC").is_some();
-    // The Buffer Reader is added by its ID while it is a test module, with
-    // the shared test audio in its slot (buffer-reader.md, rule 22).
-    let reader = &loom_modules::sample::READER;
+    // The modules that wait in the test modules are added by their IDs, the
+    // reader with the shared test audio in its slot (buffer-reader.md,
+    // rule 22).
     let modules = loom_modules::ALL
         .iter()
         .copied()
-        .chain(std::iter::once(reader))
+        .chain(WAITING)
         .filter(|descriptor| descriptor.role.factory().is_some());
     for descriptor in modules {
         // Not `eprintln!`: the test harness captures that, and an abort
@@ -36,8 +38,8 @@ fn every_module_never_allocates() {
         let controller = &mut parts.controller;
         // A patch has exactly one Transport, and the engine starts with it.
         let module = match controller.transport_module() {
-            Some(transport) if descriptor.id == "loom.clock.transport" => transport,
-            _ => controller.add_module(descriptor.id).unwrap(),
+            Some(transport) if core::ptr::eq(descriptor, &transport::TRANSPORT) => transport,
+            _ => controller.add_module(descriptor).unwrap(),
         };
         // The shared test audio in each audio slot; other slots keep their
         // defaults.
@@ -46,9 +48,9 @@ fn every_module_never_allocates() {
                 controller.set_data(module, index, data).unwrap();
             }
         }
-        let lfo = controller.add_module("loom.mod.lfo").unwrap();
-        controller.set_param_named(lfo, "rate", 30.0).unwrap();
-        let wave = controller.output_ref(lfo, "out").unwrap();
+        let lfo = controller.add_module(&lfo::LFO).unwrap();
+        controller.set(lfo, param!(lfo::LFO, "rate"), 30.0).unwrap();
+        let wave = controller.output(lfo, output!(lfo::LFO, "out")).unwrap();
         for port in 0..descriptor.inputs.len() {
             controller.connect(wave, InputRef { module, port }).unwrap();
         }
@@ -92,18 +94,27 @@ fn every_module_never_allocates() {
 fn a_gate_shaper_burst_never_allocates() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
-    let pitch = c.add_module("loom.phase.generator").unwrap();
-    c.set_param_named(pitch, "octave", 5.5).unwrap();
-    let edges = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(pitch, "phase", edges, "phase").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "shape", 3.0).unwrap();
-    let shaper = c.add_module("loom.gate.shaper").unwrap();
-    c.connect_named(edges, "out", shaper, "gate").unwrap();
-    c.set_param_named(shaper, "length_mode", 2.0).unwrap();
-    c.set_param_named(shaper, "delay", 2.0).unwrap();
-    c.add_assignment_named(lfo, "out", shaper, "delay", 0.5).unwrap();
-    let gate = c.output_ref(shaper, "gate").unwrap();
+    let pitch = c.add_module(&phase::PHASE).unwrap();
+    c.set(pitch, param!(phase::PHASE, "octave"), 5.5).unwrap();
+    let edges = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(pitch, output!(phase::PHASE, "phase"), edges, input!(osc::SINE, "phase"))
+        .unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "shape"), 3.0).unwrap();
+    let shaper = c.add_module(&gate::SHAPER).unwrap();
+    c.connect_ports(edges, output!(osc::SINE, "out"), shaper, input!(gate::SHAPER, "gate"))
+        .unwrap();
+    c.set(shaper, param!(gate::SHAPER, "length_mode"), 2.0).unwrap();
+    c.set(shaper, param!(gate::SHAPER, "delay"), 2.0).unwrap();
+    c.assign(
+        lfo,
+        output!(lfo::LFO, "out"),
+        shaper,
+        param!(gate::SHAPER, "delay"),
+        0.5,
+    )
+    .unwrap();
+    let gate = c.output(shaper, output!(gate::SHAPER, "gate")).unwrap();
     c.add_probe(gate, ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
@@ -141,30 +152,52 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.level.amplifier")
+        .find(|(_, node)| node.descriptor.id == level::AMP.id)
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.io.audio-out")
+        .find(|(_, node)| node.descriptor.id == io::AUDIO_OUT.id)
         .map(|(id, _)| id)
         .expect("sine.ron has an audio-out");
-    let lfo_phase = c.add_module("loom.phase.generator").unwrap();
-    let lfo = c.add_module("loom.osc.sine").unwrap();
-    let lfo_scale = c.add_module("loom.level.factor-offset").unwrap();
-    let delay = c.add_module("loom.fx.delay-line").unwrap();
-    let allpass = c.add_module("loom.filter.all-pass").unwrap();
-    c.set_param_named(lfo_scale, "factor", 0.005).unwrap();
-    c.connect_named(lfo_phase, "phase", lfo, "phase").unwrap();
-    c.connect_named(lfo, "out", lfo_scale, "in").unwrap();
+    let lfo_phase = c.add_module(&phase::PHASE).unwrap();
+    let lfo = c.add_module(&osc::SINE).unwrap();
+    let lfo_scale = c.add_module(&level::SCALE).unwrap();
+    let delay = c.add_module(&time::DELAY).unwrap();
+    let allpass = c.add_module(&time::ALLPASS).unwrap();
+    c.set(lfo_scale, param!(level::SCALE, "factor"), 0.005).unwrap();
+    c.connect_ports(
+        lfo_phase,
+        output!(phase::PHASE, "phase"),
+        lfo,
+        input!(osc::SINE, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(lfo, output!(osc::SINE, "out"), lfo_scale, input!(level::SCALE, "in"))
+        .unwrap();
     // Feed the sine voice through the delay line and all-pass in series, with
     // audio-rate time modulation on both.
-    c.connect_named(voice, "out", delay, "in").unwrap();
-    c.connect_named(lfo_scale, "out", delay, "time").unwrap();
-    c.connect_named(delay, "out", allpass, "in").unwrap();
-    c.connect_named(lfo_scale, "out", allpass, "time").unwrap();
-    c.connect_named(allpass, "out", out, "in").unwrap();
+    c.connect_ports(voice, output!(level::AMP, "out"), delay, input!(time::DELAY, "in"))
+        .unwrap();
+    c.connect_ports(
+        lfo_scale,
+        output!(level::SCALE, "out"),
+        delay,
+        input!(time::DELAY, "time"),
+    )
+    .unwrap();
+    c.connect_ports(delay, output!(time::DELAY, "out"), allpass, input!(time::ALLPASS, "in"))
+        .unwrap();
+    c.connect_ports(
+        lfo_scale,
+        output!(level::SCALE, "out"),
+        allpass,
+        input!(time::ALLPASS, "time"),
+    )
+    .unwrap();
+    c.connect_ports(allpass, output!(time::ALLPASS, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
 
     let mut left = vec![0.0; 1024];
@@ -176,11 +209,17 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
         let delay_time = 0.0001 + (i as f32 / 199.0) * 1.9999;
         let ap_time = 0.0001 + ((199 - i) as f32 / 199.0) * 0.1999;
         let ap_feedback = -0.95 + (i as f32 / 199.0) * 1.9;
-        parts.controller.set_param_named(delay, "time", delay_time).unwrap();
-        parts.controller.set_param_named(allpass, "time", ap_time).unwrap();
         parts
             .controller
-            .set_param_named(allpass, "feedback", ap_feedback)
+            .set(delay, param!(time::DELAY, "time"), delay_time)
+            .unwrap();
+        parts
+            .controller
+            .set(allpass, param!(time::ALLPASS, "time"), ap_time)
+            .unwrap();
+        parts
+            .controller
+            .set(allpass, param!(time::ALLPASS, "feedback"), ap_feedback)
             .unwrap();
         parts.controller.commit().unwrap();
 
@@ -202,19 +241,26 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.level.amplifier")
+        .find(|(_, node)| node.descriptor.id == level::AMP.id)
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.io.audio-out")
+        .find(|(_, node)| node.descriptor.id == io::AUDIO_OUT.id)
         .map(|(id, _)| id)
         .expect("sine.ron has an audio-out");
-    let delay = c.add_module("loom.fx.delay").unwrap();
-    c.connect_named(voice, "out", delay, "in").unwrap();
-    c.connect_named(delay, "out", out, "in").unwrap();
-    c.set_param_named(delay, "feedback", 0.9).unwrap();
+    let delay = c.add_module(&fx::delay::DELAY).unwrap();
+    c.connect_ports(voice, output!(level::AMP, "out"), delay, input!(fx::delay::DELAY, "in"))
+        .unwrap();
+    c.connect_ports(
+        delay,
+        output!(fx::delay::DELAY, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
+    c.set(delay, param!(fx::delay::DELAY, "feedback"), 0.9).unwrap();
     c.commit().unwrap();
 
     let mut left = vec![0.0; 1024];
@@ -224,18 +270,28 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
         // Control thread: allocation allowed here.
         let c = &mut parts.controller;
         // Every mode, by its number, so a new mode is cycled too.
-        c.set_param_named(delay, "mode", (i / 30) as f32).unwrap();
-        c.set_param_named(delay, "time_mode", (i / 30 % 2) as f32).unwrap();
-        c.set_param_named(delay, "note", (i % 17) as f32).unwrap();
-        c.set_param_named(delay, "change", (i / 15 % 2) as f32).unwrap();
-        c.set_param_named(delay, "interval", (i / 7 % 3) as f32).unwrap();
-        c.set_param_named(delay, "taps", 1.0 + (i % 4) as f32).unwrap();
-        c.set_param_named(delay, "time", 0.001 + (i % 9) as f32 * 0.9).unwrap();
-        c.set_param_named(delay, "tone", (i % 5) as f32 * 0.5 - 1.0).unwrap();
-        c.set_param_named(delay, "wobble", (i % 3) as f32 * 0.5).unwrap();
-        c.set_param_named(delay, "diffusion", (i % 4) as f32 * 0.33).unwrap();
-        c.set_param_named(delay, "spread", (i % 6) as f32 * 0.2).unwrap();
-        c.set_param_named(delay, "mix", (i % 7) as f32 / 6.0).unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "mode"), (i / 30) as f32).unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "time_mode"), (i / 30 % 2) as f32)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "note"), (i % 17) as f32).unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "change"), (i / 15 % 2) as f32)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "interval"), (i / 7 % 3) as f32)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "taps"), 1.0 + (i % 4) as f32)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "time"), 0.001 + (i % 9) as f32 * 0.9)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "tone"), (i % 5) as f32 * 0.5 - 1.0)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "wobble"), (i % 3) as f32 * 0.5)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "diffusion"), (i % 4) as f32 * 0.33)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "spread"), (i % 6) as f32 * 0.2)
+            .unwrap();
+        c.set(delay, param!(fx::delay::DELAY, "mix"), (i % 7) as f32 / 6.0)
+            .unwrap();
         c.set_tempo(20.0 + (i % 11) as f64 * 25.0).unwrap();
         c.commit().unwrap();
 
@@ -258,22 +314,41 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.level.amplifier")
+        .find(|(_, node)| node.descriptor.id == level::AMP.id)
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.io.audio-out")
+        .find(|(_, node)| node.descriptor.id == io::AUDIO_OUT.id)
         .map(|(id, _)| id)
         .expect("sine.ron has an audio-out");
-    let reverb = c.add_module("loom.fx.reverb").unwrap();
-    c.connect_named(voice, "out", reverb, "in").unwrap();
-    c.connect_named(reverb, "out", out, "in").unwrap();
+    let reverb = c.add_module(&fx::reverb::REVERB).unwrap();
+    c.connect_ports(
+        voice,
+        output!(level::AMP, "out"),
+        reverb,
+        input!(fx::reverb::REVERB, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reverb,
+        output!(fx::reverb::REVERB, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     // An LFO on the mode as well, so the mode also moves inside a block.
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "rate", 7.0).unwrap();
-    c.add_assignment_named(lfo, "out", reverb, "mode", 1.0).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 7.0).unwrap();
+    c.assign(
+        lfo,
+        output!(lfo::LFO, "out"),
+        reverb,
+        param!(fx::reverb::REVERB, "mode"),
+        1.0,
+    )
+    .unwrap();
     c.commit().unwrap();
 
     let mut left = vec![0.0; 1024];
@@ -283,19 +358,29 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Control thread: allocation allowed here.
         let c = &mut parts.controller;
         // Every mode, by its number, changing every few blocks.
-        c.set_param_named(reverb, "mode", (i / 5 % 6) as f32).unwrap();
-        c.set_param_named(reverb, "interval", (i / 3 % 3) as f32).unwrap();
-        c.set_param_named(reverb, "shimmer", (i % 4) as f32 * 0.33).unwrap();
-        c.set_param_named(reverb, "size", (i % 11) as f32 * 0.1).unwrap();
-        c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
-        c.set_param_named(reverb, "pre_delay", (i % 6) as f32 * 0.05).unwrap();
-        c.set_param_named(reverb, "diffusion", (i % 4) as f32 * 0.33).unwrap();
-        c.set_param_named(reverb, "damping", (i % 5) as f32 * 0.25).unwrap();
-        c.set_param_named(reverb, "modulation", (i % 3) as f32 * 0.5).unwrap();
-        c.set_param_named(reverb, "mix", (i % 7) as f32 / 6.0).unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "mode"), (i / 5 % 6) as f32)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "interval"), (i / 3 % 3) as f32)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "shimmer"), (i % 4) as f32 * 0.33)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "size"), (i % 11) as f32 * 0.1)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "decay"), 0.1 + (i % 7) as f32 * 9.0)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "pre_delay"), (i % 6) as f32 * 0.05)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "diffusion"), (i % 4) as f32 * 0.33)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "damping"), (i % 5) as f32 * 0.25)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "modulation"), (i % 3) as f32 * 0.5)
+            .unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "mix"), (i % 7) as f32 / 6.0)
+            .unwrap();
         // Output is a factor: -12 dB to +12 dB in 6 dB steps.
         let output = 10f32.powf(((i % 5) as f32 * 6.0 - 12.0) / 20.0);
-        c.set_param_named(reverb, "output", output).unwrap();
+        c.set(reverb, param!(fx::reverb::REVERB, "output"), output).unwrap();
         c.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
@@ -313,29 +398,47 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
 fn voice_assigner_never_allocates_at_eight_voices() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    c.set_param_named(note, "voices", 8.0).unwrap();
-    c.set_param_named(note, "mode", 0.0).unwrap();
-    let assign = c.add_module("loom.voice.assign").unwrap();
-    c.set_param_named(assign, "voices", 8.0).unwrap();
-    c.set_param_named(assign, "mode", 0.0).unwrap();
-    c.set_param_named(assign, "unison", 2.0).unwrap();
-    let saw = c.add_module("loom.osc.saw").unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    for port in ["pitch", "gate", "velocity", "pressure", "timbre"] {
-        c.connect_named(note, port, assign, port).unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "mode"), 0.0).unwrap();
+    let assign = c.add_module(&voice::ASSIGN).unwrap();
+    c.set(assign, param!(voice::ASSIGN, "voices"), 8.0).unwrap();
+    c.set(assign, param!(voice::ASSIGN, "mode"), 0.0).unwrap();
+    c.set(assign, param!(voice::ASSIGN, "unison"), 2.0).unwrap();
+    let saw = c.add_module(&osc::SAW).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    for (from, to) in [
+        (output!(midi::NOTE_IN, "pitch"), input!(voice::ASSIGN, "pitch")),
+        (output!(midi::NOTE_IN, "gate"), input!(voice::ASSIGN, "gate")),
+        (output!(midi::NOTE_IN, "velocity"), input!(voice::ASSIGN, "velocity")),
+        (output!(midi::NOTE_IN, "pressure"), input!(voice::ASSIGN, "pressure")),
+        (output!(midi::NOTE_IN, "timbre"), input!(voice::ASSIGN, "timbre")),
+    ] {
+        c.connect_ports(note, from, assign, to).unwrap();
     }
-    c.connect_named(assign, "pitch", saw, "pitch").unwrap();
-    c.connect_named(saw, "out", merge, "in").unwrap();
-    c.connect_named(assign, "gate", merge, "gate").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
+    c.connect_ports(assign, output!(voice::ASSIGN, "pitch"), saw, input!(osc::SAW, "pitch"))
+        .unwrap();
+    c.connect_ports(saw, output!(osc::SAW, "out"), merge, input!(voice::MERGE, "in"))
+        .unwrap();
+    c.connect_ports(
+        assign,
+        output!(voice::ASSIGN, "gate"),
+        merge,
+        input!(voice::MERGE, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut left = vec![0.0; 512];
     let mut right = vec![0.0; 512];
     for i in 0..40usize {
         if i == 20 {
-            parts.controller.set_param_named(assign, "voices", 4.0).unwrap();
+            parts
+                .controller
+                .set(assign, param!(voice::ASSIGN, "voices"), 4.0)
+                .unwrap();
             parts.controller.commit().unwrap();
         }
         let key = 48 + (i % 12) as u8;
@@ -357,22 +460,28 @@ fn divide_counting_never_allocates() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     // x = 10 * (x + 1) each sample: held at the largest f32 within a block.
-    let shift = c.add_module("loom.level.factor-offset").unwrap();
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    c.set_param_named(shift, "offset", 1.0).unwrap();
+    let shift = c.add_module(&level::SCALE).unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
     c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
-    c.set_param_named(scale, "factor", 10.0).unwrap();
-    c.connect_named(shift, "out", scale, "in").unwrap();
-    c.connect_named(scale, "out", shift, "in").unwrap();
-    let half = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(half, "value", 0.5).unwrap();
-    let zero = c.add_module("loom.math.constant").unwrap();
-    let clipping = c.add_module("loom.math.divide").unwrap();
-    c.connect_named(scale, "out", clipping, "a").unwrap();
-    c.connect_named(half, "out", clipping, "b").unwrap();
-    let guarding = c.add_module("loom.math.divide").unwrap();
-    c.connect_named(half, "out", guarding, "a").unwrap();
-    c.connect_named(zero, "out", guarding, "b").unwrap();
+    c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+    c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
+        .unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))
+        .unwrap();
+    let half = c.add_module(&math::CONSTANT).unwrap();
+    c.set(half, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    let zero = c.add_module(&math::CONSTANT).unwrap();
+    let clipping = c.add_module(&math::DIV).unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), clipping, input!(math::DIV, "a"))
+        .unwrap();
+    c.connect_ports(half, output!(math::CONSTANT, "out"), clipping, input!(math::DIV, "b"))
+        .unwrap();
+    let guarding = c.add_module(&math::DIV).unwrap();
+    c.connect_ports(half, output!(math::CONSTANT, "out"), guarding, input!(math::DIV, "a"))
+        .unwrap();
+    c.connect_ports(zero, output!(math::CONSTANT, "out"), guarding, input!(math::DIV, "b"))
+        .unwrap();
     for module in [clipping, guarding] {
         c.add_probe(OutputRef { module, port: 0 }, ProbeKind::Meter).unwrap();
     }
@@ -404,12 +513,24 @@ fn module_data_never_allocates() {
     loom_modules::test_modules::register(&mut registry).unwrap();
     let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let voices = c.add_module("test.voices").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(voices, "voices", 8.0).unwrap();
-    c.connect_named(voices, "out", reader, "position").unwrap();
-    c.connect_named(reader, "out", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::DATA, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
@@ -447,15 +568,27 @@ fn wavetable_levels_never_allocate() {
     loom_modules::test_modules::register(&mut registry).unwrap();
     let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let voices = c.add_module("test.voices").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(voices, "voices", 8.0).unwrap();
-    c.connect_named(voices, "out", reader, "position").unwrap();
-    c.connect_named(reader, "table", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        reader,
+        input!(test_modules::DATA, "position"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::DATA, "table"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     c.build_levels_now().unwrap();
-    let slot = loom_modules::test_modules::DATA.data_index("wavetable").unwrap();
+    let slot = data_index!(test_modules::DATA, "wavetable");
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     let mut run = |parts: &mut loom_core::EngineParts| {
@@ -488,16 +621,28 @@ fn curves_and_patterns_never_allocate() {
     loom_modules::test_modules::register(&mut registry).unwrap();
     let mut parts = create_engine(Arc::new(registry), EngineConfig::default());
     let c = &mut parts.controller;
-    let sequence = c.add_module("test.sequence").unwrap();
-    let voices = c.add_module("test.voices").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(voices, "voices", 8.0).unwrap();
-    c.connect_named(voices, "out", sequence, "position").unwrap();
-    let mix = c.add_module("loom.mix.mixer").unwrap();
-    for (port, input) in [("out", "in1"), ("steps", "in2"), ("chord", "in3"), ("notes", "in4")] {
-        c.connect_named(sequence, port, mix, input).unwrap();
+    let sequence = c.add_module(&test_modules::SEQUENCE).unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        sequence,
+        input!(test_modules::SEQUENCE, "position"),
+    )
+    .unwrap();
+    let mix = c.add_module(&mix::MIXER).unwrap();
+    for (port, input) in [
+        (output!(test_modules::SEQUENCE, "out"), input!(mix::MIXER, "in1")),
+        (output!(test_modules::SEQUENCE, "steps"), input!(mix::MIXER, "in2")),
+        (output!(test_modules::SEQUENCE, "chord"), input!(mix::MIXER, "in3")),
+        (output!(test_modules::SEQUENCE, "notes"), input!(mix::MIXER, "in4")),
+    ] {
+        c.connect_ports(sequence, port, mix, input).unwrap();
     }
-    c.connect_named(mix, "out", out, "in").unwrap();
+    c.connect_ports(mix, output!(mix::MIXER, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
@@ -505,8 +650,8 @@ fn curves_and_patterns_never_allocate() {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
     };
     run(&mut parts);
-    let set = |parts: &mut loom_core::EngineParts, slot: &str, value: SlotData| {
-        let index = loom_modules::test_modules::SEQUENCE.data_index(slot).unwrap();
+    let set = |parts: &mut loom_core::EngineParts, slot: loom_core::DataKey, value: SlotData| {
+        let index = slot.index();
         parts.controller.set_data(sequence, index, value).unwrap();
     };
     for round in 1..5 {
@@ -515,7 +660,11 @@ fn curves_and_patterns_never_allocate() {
         let value = round as f32 / 8.0;
         let points = vec![CurvePoint::new(0.0, value), CurvePoint::new(1.0, value)];
         let (curve, _) = Curve::new(points, [("hold".to_string(), 1)]);
-        set(&mut parts, "curve", SlotData::Curve(Arc::new(curve)));
+        set(
+            &mut parts,
+            data!(test_modules::SEQUENCE, "curve"),
+            SlotData::Curve(Arc::new(curve)),
+        );
         let steps = vec![
             Step {
                 on: true,
@@ -537,11 +686,25 @@ fn curves_and_patterns_never_allocate() {
             Lane::Chords(vec![Some(chord.into()); 16]),
         ];
         let (pattern, _) = Pattern::new(lanes, vec!["H".into(), "power".into()]);
-        set(&mut parts, "pattern", SlotData::Pattern(Arc::new(pattern)));
-        set(&mut parts, "clip", SlotData::Notes(Arc::new(full_clip(0.0, value))));
+        set(
+            &mut parts,
+            data!(test_modules::SEQUENCE, "pattern"),
+            SlotData::Pattern(Arc::new(pattern)),
+        );
+        set(
+            &mut parts,
+            data!(test_modules::SEQUENCE, "clip"),
+            SlotData::Notes(Arc::new(full_clip(0.0, value))),
+        );
         run(&mut parts);
     }
-    for slot in ["curve", "shape", "pattern", "scale", "clip"] {
+    for slot in [
+        data!(test_modules::SEQUENCE, "curve"),
+        data!(test_modules::SEQUENCE, "shape"),
+        data!(test_modules::SEQUENCE, "pattern"),
+        data!(test_modules::SEQUENCE, "scale"),
+        data!(test_modules::SEQUENCE, "clip"),
+    ] {
         set(&mut parts, slot, SlotData::Empty);
     }
     run(&mut parts);
@@ -569,27 +732,57 @@ fn switching_scales_never_allocates() {
     c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
     c.set_tempo(300.0).unwrap();
     c.set_running(true).unwrap();
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    let follower = c.add_module("test.follow").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(scale, "scales", 8.0).unwrap();
-    c.set_param_named(scale, "root2", 7.0).unwrap();
-    c.connect_named(bar, "trigger", scale, "clock").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let follower = c.add_module(&test_modules::FOLLOW).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 8.0).unwrap();
+    c.set(scale, param!(pitch::SCALE, "root2"), 7.0).unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
     // A quantiser following the patch scale, and one on its own scale in On
     // trigger mode, both snapping the follower's root.
-    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
-    let own = c.add_module("loom.pitch.quantise").unwrap();
-    c.set_param_named(own, "scale", 1.0).unwrap();
-    c.set_param_named(own, "mode", 1.0).unwrap();
-    c.connect_named(follower, "root", quantiser, "in").unwrap();
-    c.connect_named(follower, "root", own, "in").unwrap();
-    c.connect_named(bar, "trigger", own, "trigger").unwrap();
-    c.connect_named(quantiser, "out", out, "in").unwrap();
+    let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
+    let own = c.add_module(&pitch::QUANTISE).unwrap();
+    c.set(own, param!(pitch::QUANTISE, "scale"), 1.0).unwrap();
+    c.set(own, param!(pitch::QUANTISE, "mode"), 1.0).unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        quantiser,
+        input!(pitch::QUANTISE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        follower,
+        output!(test_modules::FOLLOW, "root"),
+        own,
+        input!(pitch::QUANTISE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        own,
+        input!(pitch::QUANTISE, "trigger"),
+    )
+    .unwrap();
+    c.connect_ports(
+        quantiser,
+        output!(pitch::QUANTISE, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.add_probe(
         OutputRef {
             module: own,
-            port: loom_modules::pitch::QUANTISE.output_index("out").unwrap(),
+            port: output_index!(pitch::QUANTISE, "out"),
         },
         ProbeKind::Meter,
     )
@@ -597,7 +790,7 @@ fn switching_scales_never_allocates() {
     c.add_probe(
         OutputRef {
             module: scale,
-            port: loom_modules::pitch::SCALE.output_index("scale").unwrap(),
+            port: output_index!(pitch::SCALE, "scale"),
         },
         ProbeKind::Scope,
     )
@@ -609,7 +802,7 @@ fn switching_scales_never_allocates() {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
         parts.controller.collect_garbage();
     }
-    let index = loom_modules::pitch::SCALE.data_index("scales").unwrap();
+    let index = data_index!(pitch::SCALE, "scales");
     let steps = (0..12)
         .map(|class| loom_core::Step {
             on: [0, 2, 4, 5, 7, 9, 11].contains(&class),
@@ -661,21 +854,35 @@ fn chord_changes_never_allocate() {
     c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
     c.set_tempo(300.0).unwrap();
     c.set_running(true).unwrap();
-    let scale = c.add_module("loom.pitch.scale").unwrap();
-    c.set_param_named(scale, "scales", 3.0).unwrap();
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    c.connect_named(bar, "trigger", scale, "clock").unwrap();
-    let player = c.add_module("loom.note.chord").unwrap();
-    c.set_param_named(player, "division", 64.0).unwrap();
-    c.set_param_named(player, "steps", 6.0).unwrap();
-    c.set_param_named(player, "voices", 3.0).unwrap();
-    let index = loom_modules::note::CHORD.data_index("chords").unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    let player = c.add_module(&note::CHORD).unwrap();
+    c.set(player, param!(note::CHORD, "division"), 64.0).unwrap();
+    c.set(player, param!(note::CHORD, "steps"), 6.0).unwrap();
+    c.set(player, param!(note::CHORD, "voices"), 3.0).unwrap();
+    let index = data_index!(note::CHORD, "chords");
     c.set_data(player, index, lane(0)).unwrap();
-    let merge = c.add_module("loom.voice.merge").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(player, "pitch", merge, "in").unwrap();
-    c.connect_named(player, "gate", merge, "gate").unwrap();
-    c.connect_named(merge, "out", out, "in").unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(player, output!(note::CHORD, "pitch"), merge, input!(voice::MERGE, "in"))
+        .unwrap();
+    c.connect_ports(
+        player,
+        output!(note::CHORD, "gate"),
+        merge,
+        input!(voice::MERGE, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut left = vec![0.0; 512];
     let mut right = vec![0.0; 512];
@@ -700,32 +907,57 @@ fn chord_changes_never_allocate() {
 fn note_sources_never_allocate_with_full_lists() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    c.set_param_named(note, "voices", 16.0).unwrap();
-    let arp = c.add_module("loom.note.arpeggiator").unwrap();
-    c.set_param_named(arp, "octaves", 4.0).unwrap();
-    c.set_param_named(arp, "pattern", 2.0).unwrap();
-    let strum = c.add_module("loom.note.strum").unwrap();
-    c.set_param_named(strum, "voices", 16.0).unwrap();
-    c.set_param_named(strum, "direction", 3.0).unwrap();
-    let repeat = c.add_module("loom.note.repeat").unwrap();
-    c.set_param_named(repeat, "voices", 16.0).unwrap();
-    c.set_param_named(repeat, "repeats", 16.0).unwrap();
-    c.set_param_named(repeat, "time", 0.001).unwrap();
-    let hold = c.add_module("loom.note.hold").unwrap();
-    c.set_param_named(hold, "voices", 16.0).unwrap();
-    c.set_param_named(hold, "length_mode", 1.0).unwrap();
-    c.set_param_named(hold, "length", 10.0).unwrap();
-    for source in [arp, strum, repeat, hold] {
-        for port in ["pitch", "gate", "velocity", "pressure", "timbre"] {
-            // The Arpeggiator has no pressure or timbre input.
-            if source == arp && matches!(port, "pressure" | "timbre") {
-                continue;
-            }
-            c.connect_named(note, port, source, port).expect("a note input");
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    c.set(note, param!(midi::NOTE_IN, "voices"), 16.0).unwrap();
+    let arp = c.add_module(&note::ARPEGGIATOR).unwrap();
+    c.set(arp, param!(note::ARPEGGIATOR, "octaves"), 4.0).unwrap();
+    c.set(arp, param!(note::ARPEGGIATOR, "pattern"), 2.0).unwrap();
+    let strum = c.add_module(&note::STRUM).unwrap();
+    c.set(strum, param!(note::STRUM, "voices"), 16.0).unwrap();
+    c.set(strum, param!(note::STRUM, "direction"), 3.0).unwrap();
+    let repeat = c.add_module(&note::REPEAT).unwrap();
+    c.set(repeat, param!(note::REPEAT, "voices"), 16.0).unwrap();
+    c.set(repeat, param!(note::REPEAT, "repeats"), 16.0).unwrap();
+    c.set(repeat, param!(note::REPEAT, "time"), 0.001).unwrap();
+    let hold = c.add_module(&note::HOLD).unwrap();
+    c.set(hold, param!(note::HOLD, "voices"), 16.0).unwrap();
+    c.set(hold, param!(note::HOLD, "length_mode"), 1.0).unwrap();
+    c.set(hold, param!(note::HOLD, "length"), 10.0).unwrap();
+    let notes = [
+        output!(midi::NOTE_IN, "pitch"),
+        output!(midi::NOTE_IN, "gate"),
+        output!(midi::NOTE_IN, "velocity"),
+        output!(midi::NOTE_IN, "pressure"),
+        output!(midi::NOTE_IN, "timbre"),
+    ];
+    /// A note effect's note inputs, in the order of `notes`, and its pitch
+    /// and gate outputs.
+    macro_rules! note_ports {
+        ($d:path, [$($input:literal),*]) => {
+            (&[$(input!($d, $input)),*][..], [output!($d, "pitch"), output!($d, "gate")])
+        };
+    }
+    for (source, (inputs, outputs)) in [
+        // The Arpeggiator has no pressure or timbre input.
+        (arp, note_ports!(note::ARPEGGIATOR, ["pitch", "gate", "velocity"])),
+        (
+            strum,
+            note_ports!(note::STRUM, ["pitch", "gate", "velocity", "pressure", "timbre"]),
+        ),
+        (
+            repeat,
+            note_ports!(note::REPEAT, ["pitch", "gate", "velocity", "pressure", "timbre"]),
+        ),
+        (
+            hold,
+            note_ports!(note::HOLD, ["pitch", "gate", "velocity", "pressure", "timbre"]),
+        ),
+    ] {
+        for (&from, &to) in notes.iter().zip(inputs) {
+            c.connect_ports(note, from, source, to).expect("a note input");
         }
-        for port in ["pitch", "gate"] {
-            let output = c.output_ref(source, port).unwrap();
+        for port in outputs {
+            let output = c.output(source, port).unwrap();
             c.add_probe(output, ProbeKind::MeterAndScope).unwrap();
         }
     }

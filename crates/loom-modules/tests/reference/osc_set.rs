@@ -1,12 +1,13 @@
 //! Reference renders of the osc set's modules.
 
 use super::*;
+use loom_core::{input, param};
 
 #[test]
 fn sine() {
     Harness::new(&osc::SINE)
         .seconds(0.05)
-        .input("phase", Signal::phase(440.0))
+        .input(input!(osc::SINE, "phase"), Signal::phase(440.0))
         .check(reference!("sine"));
 }
 
@@ -14,7 +15,7 @@ fn sine() {
 fn saw() {
     Harness::new(&osc::SAW)
         .seconds(0.05)
-        .input("phase", Signal::phase(220.0))
+        .input(input!(osc::SAW, "phase"), Signal::phase(220.0))
         .check(reference!("saw"));
 }
 
@@ -23,8 +24,8 @@ fn saw() {
 fn pulse() {
     Harness::new(&osc::PULSE)
         .seconds(0.05)
-        .input("phase", Signal::phase(220.0))
-        .param("width", 0.25)
+        .input(input!(osc::PULSE, "phase"), Signal::phase(220.0))
+        .param(param!(osc::PULSE, "width"), 0.25)
         .check(reference!("pulse"));
 }
 
@@ -33,7 +34,7 @@ fn pulse() {
 fn triangle() {
     Harness::new(&osc::TRIANGLE)
         .seconds(0.05)
-        .input("phase", Signal::phase(220.0))
+        .input(input!(osc::TRIANGLE, "phase"), Signal::phase(220.0))
         .check(reference!("triangle"));
 }
 
@@ -42,21 +43,46 @@ fn triangle() {
 /// (`docs/design/oscillators.md`, rule 1).
 #[test]
 fn oscillators_at_pitch() {
-    for (descriptor, name) in [
-        (&osc::SINE, reference!("sine_at_pitch")),
-        (&osc::SAW, reference!("saw_at_pitch")),
-        (&osc::PULSE, reference!("pulse_at_pitch")),
-        (&osc::TRIANGLE, reference!("triangle_at_pitch")),
+    use loom_core::{input, param};
+    for (descriptor, pitch, tune, octave, name) in [
+        (
+            &osc::SINE,
+            input!(osc::SINE, "pitch"),
+            param!(osc::SINE, "tune"),
+            param!(osc::SINE, "octave"),
+            reference!("sine_at_pitch"),
+        ),
+        (
+            &osc::SAW,
+            input!(osc::SAW, "pitch"),
+            param!(osc::SAW, "tune"),
+            param!(osc::SAW, "octave"),
+            reference!("saw_at_pitch"),
+        ),
+        (
+            &osc::PULSE,
+            input!(osc::PULSE, "pitch"),
+            param!(osc::PULSE, "tune"),
+            param!(osc::PULSE, "octave"),
+            reference!("pulse_at_pitch"),
+        ),
+        (
+            &osc::TRIANGLE,
+            input!(osc::TRIANGLE, "pitch"),
+            param!(osc::TRIANGLE, "tune"),
+            param!(osc::TRIANGLE, "octave"),
+            reference!("triangle_at_pitch"),
+        ),
     ] {
         Harness::new(descriptor)
             .seconds(0.05)
             // A fifth below middle C, gliding up two octaves.
             .input(
-                "pitch",
+                pitch,
                 Signal::from_fn(|frame| -7.0 / 120.0 + frame as f32 / 2_400.0 * 0.2),
             )
-            .param("tune", 5.0)
-            .param("octave", -1.0)
+            .param(tune, 5.0)
+            .param(octave, -1.0)
             .check(name);
     }
 }
@@ -69,17 +95,38 @@ fn oscillators_at_pitch() {
 #[test]
 fn oscillators_with_pm() {
     let hz = 261.625_57 / 2.0;
-    for (descriptor, name) in [
-        (&osc::SINE, reference!("sine_with_pm")),
-        (&osc::SAW, reference!("saw_with_pm")),
-        (&osc::PULSE, reference!("pulse_with_pm")),
-        (&osc::TRIANGLE, reference!("triangle_with_pm")),
+    use loom_core::input;
+    for (descriptor, pitch, phase_mod, name) in [
+        (
+            &osc::SINE,
+            input!(osc::SINE, "pitch"),
+            input!(osc::SINE, "phase_mod"),
+            reference!("sine_with_pm"),
+        ),
+        (
+            &osc::SAW,
+            input!(osc::SAW, "pitch"),
+            input!(osc::SAW, "phase_mod"),
+            reference!("saw_with_pm"),
+        ),
+        (
+            &osc::PULSE,
+            input!(osc::PULSE, "pitch"),
+            input!(osc::PULSE, "phase_mod"),
+            reference!("pulse_with_pm"),
+        ),
+        (
+            &osc::TRIANGLE,
+            input!(osc::TRIANGLE, "pitch"),
+            input!(osc::TRIANGLE, "phase_mod"),
+            reference!("triangle_with_pm"),
+        ),
     ] {
         Harness::new(descriptor)
             .seconds(0.05)
-            .input("pitch", Signal::constant(-0.1))
+            .input(pitch, Signal::constant(-0.1))
             .input(
-                "phase_mod",
+                phase_mod,
                 Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
             )
             .check(name);
@@ -90,7 +137,7 @@ fn oscillators_with_pm() {
 fn noise() {
     Harness::new(&osc::NOISE)
         .seconds(0.05)
-        .param("seed", 7.0)
+        .param(param!(osc::NOISE, "seed"), 7.0)
         .check(reference!("noise"));
 }
 
@@ -99,8 +146,8 @@ fn noise() {
 fn noise_pink() {
     Harness::new(&osc::NOISE)
         .seconds(0.05)
-        .param("seed", 7.0)
-        .param("colour", 1.0)
+        .param(param!(osc::NOISE, "seed"), 7.0)
+        .param(param!(osc::NOISE, "colour"), 1.0)
         .check(reference!("noise_pink"));
 }
 
@@ -109,7 +156,51 @@ fn noise_pink() {
 fn noise_brown() {
     Harness::new(&osc::NOISE)
         .seconds(0.05)
-        .param("seed", 7.0)
-        .param("colour", 2.0)
+        .param(param!(osc::NOISE, "seed"), 7.0)
+        .param(param!(osc::NOISE, "colour"), 2.0)
         .check(reference!("noise_brown"));
+}
+
+/// Reference renders for the four oscillators synced to a 220 Hz master
+/// while their own pitch glides up an octave from a sixth above it: the
+/// sound of a sync sweep (`docs/design/oscillators.md`, hard sync).
+#[test]
+fn oscillators_synced() {
+    for (descriptor, pitch, sync, name) in [
+        (
+            &osc::SINE,
+            input!(osc::SINE, "pitch"),
+            input!(osc::SINE, "sync"),
+            reference!("sine_synced"),
+        ),
+        (
+            &osc::SAW,
+            input!(osc::SAW, "pitch"),
+            input!(osc::SAW, "sync"),
+            reference!("saw_synced"),
+        ),
+        (
+            &osc::PULSE,
+            input!(osc::PULSE, "pitch"),
+            input!(osc::PULSE, "sync"),
+            reference!("pulse_synced"),
+        ),
+        (
+            &osc::TRIANGLE,
+            input!(osc::TRIANGLE, "pitch"),
+            input!(osc::TRIANGLE, "sync"),
+            reference!("triangle_synced"),
+        ),
+    ] {
+        Harness::new(descriptor)
+            .seconds(0.05)
+            // 220 Hz is pitch -0.1, an octave below middle C; a sixth above
+            // it, gliding up one octave over the render.
+            .input(
+                pitch,
+                Signal::from_fn(|frame| -0.1 + 9.0 / 120.0 + 0.1 * frame as f32 / 2_400.0),
+            )
+            .input(sync, Signal::phase(220.0))
+            .check(name);
+    }
 }

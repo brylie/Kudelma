@@ -34,6 +34,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Poles, zeros, and the biquad](poles-and-zeros.md) | What the five numbers of a biquad do, where poles and zeros come from, why some settings blow up and how the stability triangle stops that, and why the same numbers give another filter at another sample rate. |
 | [Licences for shared patches](patch-licences.md) | What a licence on a patch says, why two questions pick a Creative Commons licence, how SPDX expressions combine, and why the licence filters treat unknown terms as no. |
 | [Euclidean rhythms](euclidean-rhythms.md) | How to spread hits evenly with one line of arithmetic, why so many traditional rhythms come out of it, and why a clocked pattern waits for its first clock. |
+| [Cellular automata](cellular-automata.md) | How a row of steps grows the next row from its neighbours, why one number from 0 to 255 names every rule, and why some rules give order and others look random. |
 | [Why a triggered scope holds still](triggered-scope.md) | How the trigger anchors a wave, why sample points slide along it, and why the line reaches past both edges. |
 | [Reading an XY scope](reading-an-xy-scope.md) | What one signal against another shows, why a circle means a quarter cycle, what stereo width looks like, and why samples must be paired. |
 | [Reading a spectrum](reading-a-spectrum.md) | What an FFT gives, why a window is needed, why low columns hold no bin, and why the line falls slowly. |
@@ -55,6 +56,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Chords and voicings](chords-and-voicings.md) | What inversion and spread do, why a chord change keeps the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. |
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 | [Distortion and aliasing](distortion-and-aliasing.md) | Why a curve adds harmonics, why symmetry decides odd or even, why harmonics above half the sample rate fold back, how the antiderivative method cuts it, why oversampling waits, and how a Chebyshev curve picks one harmonic. |
+| [Hard sync](hard-sync.md) | Why restarting one oscillator from another keeps the master's pitch, why the restart must fall between samples, and why its jump needs a correction on both sides. |
 
 ## Reading for module authors
 

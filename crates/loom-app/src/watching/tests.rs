@@ -3,6 +3,8 @@
 use crate::Message;
 use crate::tests::app;
 use crate::watcher::Watcher;
+use loom_core::{input, output, param};
+use loom_modules::{display, env, io, logic, math};
 use loom_ui::Waker;
 use std::sync::{Arc, mpsc};
 
@@ -155,7 +157,7 @@ fn every_watcher_starts_from_what_it_reads() {
     };
     let mut app = crate::App::boot_with(args, std::rc::Rc::new(Shared(fake.clone())));
     // An audio input in the patch opens the input; learn mode reads MIDI.
-    let audio_in = loom_modules::registry().resolve("loom.io.audio-in").unwrap();
+    let audio_in = &io::AUDIO_IN;
     app.add_module(audio_in, loom_ui_core::Point::new(100.0, 100.0));
     app.sync_audio_input();
     app.session.learn.start();
@@ -218,10 +220,16 @@ fn queue_waker() -> (Waker<Message>, mpsc::Receiver<Message>) {
 /// Adds a Constant at 1 feeding an envelope's gate, so the envelope's level
 /// light reads well above 0.5 once the engine runs. Gives the light.
 fn held_envelope(app: &mut crate::App) -> crate::lights::Light {
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    app.session
+        .controller
+        .connect_ports(gate, output!(math::CONSTANT, "out"), env, input!(env::ENVELOPE, "gate"))
+        .unwrap();
     app.commit();
     level_light(app, env.0)
 }
@@ -275,8 +283,8 @@ fn eventually(what: &str, mut done: impl FnMut() -> bool) {
 /// An app with a Clock Divide and an envelope, each with lights, watching.
 fn two_light_modules() -> (crate::App, u32, u32) {
     let mut app = app();
-    let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
+    let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap().0;
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap().0;
     app.commit();
     app.watching = true;
     (app, divide, env)
@@ -456,7 +464,7 @@ fn a_scope_drawn_size_follows_the_zoom_the_scale_and_a_resize() {
     use loom_canvas::{Camera, CanvasEvent};
     let (waker, _queue) = queue_waker();
     let mut app = app();
-    let scope = app.session.controller.add_module("loom.display.scope").unwrap().0;
+    let scope = app.session.controller.add_module(&display::SCOPE).unwrap().0;
     app.commit();
     app.watching = true;
     app.sync_watchers(&waker);
