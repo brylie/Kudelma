@@ -25,7 +25,7 @@ Each kind of document has one job, so readers know what to trust and writers kno
 |---|---|---|---|
 | **Decision (ADR)** | [`adr/`](adr/README.md) | One decision: context, options, the choice, consequences. | Frozen once accepted. A changed decision gets a new ADR that [refines or supersedes](adr/README.md#when-a-new-adr-changes-an-old-one) the old one. |
 | **Specification** | [`design/`](design/README.md) | How a feature works: behaviour, rules, acceptance criteria, out of scope, open points. | Written before the code ([spec first](design/README.md#spec-first)). Living: updated with the code it describes. |
-| **Product** | [`product/`](product/vision.md) | Vision, personas and use cases, requirements, roadmap, open questions. | Living. |
+| **Product** | [`product/`](product/vision.md) | Vision, design philosophy, personas and use cases, requirements, roadmap, open questions. | Living. |
 | **Guide** | `guide/`, `dev/` | How to use LoomDSP, or how to work on it. | Living. |
 | **Explainer** | [`learn/`](learn/README.md) | The theory behind a feature: what the signal is, why the obvious approach fails, how other modular systems do it. | Living: updated with the behaviour it explains. |
 | **Benchmark** | [`benchmarks/`](benchmarks/) | Measurements on a stated machine and date. | Add new results; keep old ones for comparison. |
@@ -38,6 +38,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | Document | Purpose |
 |---|---|
 | [Vision](product/vision.md) | Why LoomDSP exists, goals, non-goals, and success measures |
+| [Design philosophy](product/philosophy.md) | The leanings behind the design, such as living systems and creativity by constraint, and how they trade off |
 | [Personas and use cases](product/personas-and-use-cases.md) | Who we build for and what they need to do |
 | [Functional requirements](product/requirements.md) | What the system must do, with IDs and priorities |
 | [Non-functional requirements](product/non-functional-requirements.md) | Performance, real-time safety, portability, quality |
