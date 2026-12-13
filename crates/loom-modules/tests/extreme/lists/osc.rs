@@ -16,15 +16,25 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(osc::TRIANGLE, "sync"), SYNC_RESTARTS),
     (input!(osc::SWEEP, "trigger"), SWEEP_RESTARTS),
     (input!(osc::SWEEP, "phase"), SWEEP_MOVES),
+    (input!(osc::MODAL, "in"), MODAL_RINGS),
+    (input!(osc::MODAL, "strike"), MODAL_RINGS),
 ];
 
 /// The osc set's part of [`super::ALL_INPUT_EXCEPTIONS`].
-pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
-    module: osc::SWEEP.id,
-    inputs: Inputs::Busy,
-    setting: None,
-    reason: SWEEP_MOVES,
-}];
+pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+    AllInputException {
+        module: osc::SWEEP.id,
+        inputs: Inputs::Busy,
+        setting: None,
+        reason: SWEEP_MOVES,
+    },
+    AllInputException {
+        module: osc::MODAL.id,
+        inputs: Inputs::Default,
+        setting: None,
+        reason: MODAL_RINGS,
+    },
+];
 
 /// Why a huge trigger leaves the Swept Sine different from a clean render.
 const SWEEP_RESTARTS: &str = "A huge trigger is a real rising edge, so the sweep really starts again from Start, \
@@ -34,6 +44,11 @@ const SWEEP_RESTARTS: &str = "A huge trigger is a real rising edge, so the sweep
 const SWEEP_MOVES: &str = "A huge phase sets the position, so the sine plays another frequency for those frames, \
                            and its wave, which never jumps (sound-sources.md, Swept sine, rule 3), comes back at \
                            another point in its cycle, as an oscillator does after a huge pitch.";
+
+/// Why a huge `in` or `strike` leaves the Modal Resonator ringing.
+const MODAL_RINGS: &str = "A huge strike is a real rising edge, and a huge input, held at the filters' ringing \
+                           limit, really excites the modes, so the body rings for its decay time, 1.5 s by default \
+                           (sound-sources.md, Modal resonator, rules 1 and 8).";
 
 /// Why a huge value on `sync` leaves the wave different from a clean render.
 const SYNC_RESTARTS: &str =

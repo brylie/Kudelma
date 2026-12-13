@@ -1,0 +1,205 @@
+use super::*;
+
+const RATE: f64 = 48_000.0;
+
+/// A bank with these settings, struck once, then left to ring for `frames`.
+fn struck(settings: Settings, frames: usize) -> Vec<f64> {
+    let mut bank = Bank::new();
+    bank.set(settings, RATE);
+    (0..frames).map(|i| bank.tick(0.0, i == 0)).collect()
+}
+
+/// One string mode at 440 Hz with a 1 s decay.
+fn one_mode() -> Settings {
+    Settings {
+        body: Body::String,
+        modes: 1,
+        hz: 440.0,
+        decay: 1.0,
+        damping: 0.0,
+        position: 0.5,
+    }
+}
+
+/// The largest absolute value in `samples`.
+fn peak(samples: &[f64]) -> f64 {
+    samples.iter().fold(0.0, |m, v| m.max(v.abs()))
+}
+
+/// Each bar root meets `cos β cosh β = 1`, to the rounding of `cosh β`.
+#[test]
+fn the_bar_table_meets_its_equation() {
+    for beta in BAR_BETA {
+        let error = (beta.cos() * beta.cosh() - 1.0).abs() / beta.cosh();
+        assert!(error < 1e-14, "β {beta}: error {error}");
+    }
+    assert!(
+        (Body::Bar.ratio(1) - 2.756).abs() < 1e-3,
+        "Fletcher and Rossing's 2.756"
+    );
+}
+
+/// Each membrane zero is a zero of its Bessel function, and the zeros rise.
+#[test]
+fn the_membrane_table_meets_its_equation() {
+    for (zero, m) in MEMBRANE {
+        assert!(bessel(m, zero).abs() < 1e-9, "J_{m}({zero}) = {}", bessel(m, zero));
+    }
+    assert!(MEMBRANE.windows(2).all(|w| w[0].0 < w[1].0));
+    assert!((Body::Membrane.ratio(1) - 1.593).abs() < 1e-3, "the membrane's 1.593");
+}
+
+/// The plate's sums are every value of `m² + n²` up to the last, once each.
+#[test]
+fn the_plate_table_is_every_sum_of_two_squares() {
+    let last = PLATE_SUM[MOST_MODES - 1];
+    let mut sums: Vec<u32> = (1..10)
+        .flat_map(|m| (1..10).map(move |n| m * m + n * n))
+        .filter(|&s| s <= last)
+        .collect();
+    sums.sort_unstable();
+    sums.dedup();
+    assert_eq!(sums, PLATE_SUM.to_vec());
+}
+
+/// Every body's ratios start at 1 and rise.
+#[test]
+fn ratios_rise_from_1() {
+    for body in Body::ALL {
+        assert_eq!(body.ratio(0), 1.0);
+        for k in 1..MOST_MODES {
+            assert!(body.ratio(k) > body.ratio(k - 1), "{body:?} mode {k}");
+        }
+    }
+}
+
+/// The free-free beam is 2 at its ends, and the stable form agrees with the
+/// plain one where the plain one is still exact.
+#[test]
+fn the_beam_shape_is_right() {
+    for beta in BAR_BETA {
+        assert!((beam(beta, 0.0) - 2.0).abs() < 1e-9);
+    }
+    let beta = BAR_BETA[1];
+    let sigma = (beta.cosh() - beta.cos()) / (beta.sinh() - beta.sin());
+    for x in [0.1, 0.3, 0.5] {
+        let plain = (beta * x).cos() + (beta * x).cosh() - sigma * ((beta * x).sin() + (beta * x).sinh());
+        assert!((beam(beta, x) - plain).abs() < 1e-9);
+    }
+}
+
+/// A struck mode rings at its frequency, starts near height 1, and falls
+/// 60 dB in its decay time.
+#[test]
+fn a_struck_mode_rings_and_decays() {
+    let out = struck(one_mode(), 49_000);
+    let crossings = out[..4_800].windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+    assert!((43..=45).contains(&crossings), "{crossings} cycles in 0.1 s");
+    assert!((peak(&out[..200]) - 1.0).abs() < 0.02);
+    let late = peak(&out[47_900..48_100]);
+    let db = 20.0 * late.log10();
+    assert!((db + 60.0).abs() < 1.0, "{db} dB after the decay time");
+}
+
+/// With damping, higher modes die faster.
+#[test]
+fn damping_kills_the_high_modes_first() {
+    assert_eq!(decay_rate(1.0, 0.0, 3.0), decay_rate(1.0, 0.0, 1.0));
+    assert!((decay_rate(1.0, 1.0, 3.0) / decay_rate(1.0, 1.0, 1.0) - 9.0).abs() < 1e-12);
+    let late = |damping| {
+        let out = struck(
+            Settings {
+                modes: 8,
+                position: 0.3,
+                damping,
+                ..one_mode()
+            },
+            24_000,
+        );
+        peak(&out[20_000..])
+    };
+    assert!(late(1.0) < late(0.0) * 0.5);
+}
+
+/// With one mode, a sine at its frequency comes out within 1 dB of its own
+/// level, at a short and a long decay.
+#[test]
+fn a_sine_at_the_mode_comes_out_at_its_level() {
+    for decay in [0.05, 5.0] {
+        let mut bank = Bank::new();
+        bank.set(Settings { decay, ..one_mode() }, RATE);
+        let frames = 48_000 * 10;
+        let mut tail = 0.0f64;
+        for i in 0..frames {
+            let x = (2.0 * PI * 440.0 * i as f64 / RATE).sin();
+            let y = bank.tick(x, false);
+            if i > frames - 4_800 {
+                tail = tail.max(y.abs());
+            }
+        }
+        let db = 20.0 * tail.log10();
+        assert!(db.abs() < 1.0, "decay {decay}: {db} dB");
+    }
+}
+
+/// A mode at or above 0.45 of the rate is silent.
+#[test]
+fn modes_above_the_limit_are_silent() {
+    let mut bank = Bank::new();
+    bank.set(
+        Settings {
+            modes: 32,
+            hz: 5_000.0,
+            ..one_mode()
+        },
+        RATE,
+    );
+    assert_eq!(bank.live(), 4, "5, 10, 15, and 20 kHz ring; 25 kHz does not");
+}
+
+/// A change of body stops the ring, and a smaller Modes stops what it drops.
+#[test]
+fn a_new_body_stops_the_ring() {
+    let mut bank = Bank::new();
+    bank.set(one_mode(), RATE);
+    bank.tick(0.0, true);
+    bank.set(
+        Settings {
+            body: Body::Bar,
+            ..one_mode()
+        },
+        RATE,
+    );
+    assert_eq!(bank.tick(0.0, false), 0.0);
+}
+
+/// A state that leaves the finite numbers stops the bank, and settings that
+/// are not finite are refused.
+#[test]
+fn wild_values_are_contained() {
+    let mut bank = Bank::new();
+    bank.set(one_mode(), RATE);
+    assert_eq!(bank.tick(f64::INFINITY, false), 0.0);
+    assert!(bank.tick(0.0, true).is_finite());
+    bank.set(
+        Settings {
+            hz: f64::NAN,
+            ..one_mode()
+        },
+        RATE,
+    );
+    assert_eq!(bank.live(), 1);
+}
+
+/// A ring ends in exact silence.
+#[test]
+fn a_ring_ends_in_silence() {
+    let out = struck(
+        Settings {
+            decay: 0.01,
+            ..one_mode()
+        },
+        48_000,
+    );
+    assert_eq!(out[47_999], 0.0);
+}

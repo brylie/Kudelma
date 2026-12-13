@@ -10,6 +10,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(osc::NOISE, "colour"),
     param!(osc::SWEEP, "curve"),
     param!(osc::SWEEP, "repeat"),
+    param!(osc::MODAL, "body"),
 ];
 
 /// The osc set's part of [`super::STREAMS`].

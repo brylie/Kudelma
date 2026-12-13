@@ -560,10 +560,12 @@ impl Module for Noise {
 /// nowhere else in the crate's lists. One per line, so two new modules
 /// merge (CONTRIBUTING.md, Lists Git can merge).
 #[rustfmt::skip]
+pub(crate) mod modal;
 pub(crate) mod sweep;
+pub use modal::MODAL;
 pub use sweep::SWEEP;
 
-pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[&SINE, &SAW, &PULSE, &TRIANGLE, &NOISE, &SWEEP];
+pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[&SINE, &SAW, &PULSE, &TRIANGLE, &NOISE, &SWEEP, &MODAL];
 
 #[cfg(test)]
 mod tests;

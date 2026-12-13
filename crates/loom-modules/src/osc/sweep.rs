@@ -208,7 +208,11 @@ impl Sweep {
 /// `value` held in `low` to `high`, or `last` when it is not a finite number
 /// (sound-sources.md, Swept sine, rule 7).
 fn bounded(value: f32, low: f32, high: f32, last: f32) -> f32 {
-    if value.is_finite() { value.clamp(low, high) } else { last }
+    if value.is_finite() {
+        value.clamp(low, high)
+    } else {
+        last
+    }
 }
 
 impl Module for Sweep {
@@ -226,13 +230,21 @@ impl Module for Sweep {
         for i in 0..out.len() {
             let start = f64::from(bounded(start.at_or(i, self.start), LOWEST_HZ, HIGHEST_HZ, self.start));
             let end = f64::from(bounded(end.at_or(i, self.end), LOWEST_HZ, HIGHEST_HZ, self.end));
-            let curve = if curve.at_or(i, self.curve).round() >= 1.0 { Curve::Linear } else { Curve::Exponential };
+            let curve = if curve.at_or(i, self.curve).round() >= 1.0 {
+                Curve::Linear
+            } else {
+                Curve::Exponential
+            };
             let tick = if own {
                 if self.trigger.rising(gate[i]) {
                     self.sweep.restart();
                 }
                 let time = f64::from(bounded(time.at_or(i, self.time), SHORTEST, LONGEST, self.time));
-                let repeat = if repeat.at_or(i, self.repeat).round() >= 1.0 { Repeat::Once } else { Repeat::Loop };
+                let repeat = if repeat.at_or(i, self.repeat).round() >= 1.0 {
+                    Repeat::Once
+                } else {
+                    Repeat::Loop
+                };
                 self.sweep.tick(start, end, curve, repeat, 1.0 / (time * rate), rate)
             } else {
                 if phase[i].is_finite() {

@@ -244,6 +244,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "bias",
     "bit",
     "bits",
+    "body",
     "c",
     "cut",
     "d",

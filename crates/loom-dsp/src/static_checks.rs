@@ -4,8 +4,8 @@
 //! the build here.
 
 use crate::{
-    blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter, loudness, noise,
-    oscillator, phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, sweep, systems, voice,
+    blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter, loudness, modal,
+    noise, oscillator, phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, sweep, systems, voice,
     wavetable,
 };
 
@@ -57,6 +57,7 @@ const _: () = {
     is_send::<shaper::Waveshaper>();
     is_send::<slew::Slew>();
     is_send::<sweep::Sweep>();
+    is_send::<modal::Bank>();
     is_send::<systems::bounce::Bounce>();
     is_send::<systems::brownian::Brownian>();
     is_send::<systems::pulse_coupled::PulseCoupled<4>>();
@@ -90,6 +91,7 @@ const _: () = {
     is_copy::<random::Rng>();
     is_copy::<shaper::Curve>();
     is_copy::<sweep::Sweep>();
+    is_copy::<modal::Bank>();
     is_copy::<systems::bounce::Bounce>();
     is_copy::<systems::brownian::Brownian>();
     is_copy::<systems::brownian::Settings>();

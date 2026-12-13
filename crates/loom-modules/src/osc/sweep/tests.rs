@@ -72,9 +72,16 @@ fn once_sweeps_once_then_waits_for_a_trigger() {
     let mut trigger = vec![0.0; 9_600];
     trigger[7_000] = 1.0;
     let [out, done, _] = render(m.as_mut(), 9_600, Some(&trigger), None);
-    assert_eq!(fires(&done), vec![2_400, 9_400], "once from load, once after the trigger");
+    assert_eq!(
+        fires(&done),
+        vec![2_400, 9_400],
+        "once from load, once after the trigger"
+    );
     assert!(out[3_000..7_000].iter().all(|&v| v == 0.0), "silent after the end");
-    assert!(out[7_000..7_200].iter().any(|v| v.abs() > 0.01), "a trigger plays it again");
+    assert!(
+        out[7_000..7_200].iter().any(|v| v.abs() > 0.01),
+        "a trigger plays it again"
+    );
 }
 
 /// A phase cable sets the position: Done fires at each of its wraps, and
@@ -86,7 +93,10 @@ fn a_phase_cable_sets_the_position() {
     let trigger = vec![1.0; 9_600];
     let [out, done, pitch_out] = render(m.as_mut(), 9_600, Some(&trigger), Some(&phase));
     assert_eq!(fires(&done), vec![2_400, 4_800, 7_200]);
-    assert!(out[5_000..9_600].iter().any(|v| v.abs() > 0.5), "Once does not silence a cable");
+    assert!(
+        out[5_000..9_600].iter().any(|v| v.abs() > 0.5),
+        "Once does not silence a cable"
+    );
     assert!((pitch_out[2_400] - pitch::from_hz(20.0)).abs() < 1e-4);
 }
 

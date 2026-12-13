@@ -216,3 +216,14 @@ fn sweep() {
         .param(param!(osc::SWEEP, "time"), 0.05)
         .check(reference!("sweep"));
 }
+
+/// Reference render for `loom.osc.modal`: a membrane struck at 10 ms, with
+/// the default 16 modes, so the render covers the strike and its ring.
+#[test]
+fn modal() {
+    Harness::new(&osc::MODAL)
+        .seconds(0.1)
+        .input(input!(osc::MODAL, "strike"), Signal::gate(0.01, 0.02))
+        .param(param!(osc::MODAL, "body"), 3.0)
+        .check(reference!("modal"));
+}
