@@ -78,6 +78,7 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
                 at: Point::new(100.0, 100.0),
                 area,
                 cell: None,
+                point: None,
                 by_key: false,
             }));
         }
