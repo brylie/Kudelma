@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A tone built from up to 64 sine partials. Slope sets how fast they fall, Balance turns the odd or even ones down, Stretch spreads them like a stiff string or a bell, and Drift lets each wander.
+A tone made of up to 64 sine partials. Slope sets how fast they fall, Balance turns the odd or even ones down, Stretch spreads them like a stiff string or a bell, and Drift lets each wander.
 
 | | |
 |---|---|
