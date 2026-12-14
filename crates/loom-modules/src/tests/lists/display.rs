@@ -10,6 +10,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(display::METER, "window"),
     param!(display::SPECTRUM, "tilt"),
     param!(display::SPECTRUM, "peak_hold"),
+    param!(display::NOTE_MONITOR, "channel"),
 ];
 
 /// The display set's part of [`super::NON_KNOB`].

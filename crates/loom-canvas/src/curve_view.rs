@@ -20,6 +20,9 @@ pub struct CurveView {
     pub x_word: String,
     /// What `y` means, in the same form ("level").
     pub y_word: String,
+    /// How many steps a snapped point takes across and up the curve
+    /// (panel-widgets.md, Curve, Snap).
+    pub snap: u16,
 }
 
 /// What a curve shows now. Both axes run from 0 to 1, with `y` up. The app
@@ -29,12 +32,34 @@ pub struct CurveView {
 pub struct CurveData {
     /// The points, left to right, as `[x, y]`.
     pub points: Vec<[f32; 2]>,
+    /// The bend of the segment that starts at each point, from -1 to 1, so
+    /// a drag on a segment starts from the bend it has. The last point's is
+    /// 0.
+    pub bends: Vec<f32>,
     /// The line through them, each segment sampled along its bend, as
     /// `[x, y]`. Two points at one `x` give an upright piece: a jump.
     pub line: Vec<[f32; 2]>,
     /// What a screen reader and the hover text say of it, in its axis
     /// words: a summary, then its points when there are few.
     pub words: String,
+}
+
+impl CurveData {
+    /// The height of the drawn line at `x`, from 0 to 1 across: where a
+    /// live position line meets it. At a jump it gives the height after
+    /// the jump, as the module reads it. `None` for a curve with no line.
+    pub fn height_at(&self, x: f32) -> Option<f32> {
+        let x = x.clamp(0.0, 1.0);
+        let pieces = self.line.windows(2);
+        let found = pieces
+            .rev()
+            .find(|piece| piece[0][0] <= x && x <= piece[1][0] && piece[1][0] > piece[0][0])
+            .map(|piece| {
+                let t = (x - piece[0][0]) / (piece[1][0] - piece[0][0]);
+                piece[0][1] + (piece[1][1] - piece[0][1]) * t
+            });
+        found.or_else(|| self.line.last().map(|end| end[1]))
+    }
 }
 
 /// Where a curve lies in its widget's rectangle: the plot, a box above the
@@ -78,6 +103,11 @@ impl CurveLayout {
     /// The box the curve draws in.
     pub fn plot(&self) -> Rect {
         self.plot
+    }
+
+    /// The area inside the box where `x` and `y` run from 0 to 1.
+    pub fn area(&self) -> Rect {
+        self.area
     }
 
     /// The world point of curve place `at`, `[x, y]` from 0 to 1.

@@ -28,7 +28,7 @@ pub use face::{
     ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
     Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
-pub use format::{decibel_text, number_text, percent_points, percent_text};
+pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
