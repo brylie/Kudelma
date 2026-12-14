@@ -23,6 +23,7 @@ pub mod dynamics;
 pub mod echo;
 pub mod envelope;
 pub mod euclid;
+pub mod exact;
 pub mod fft;
 pub mod filter;
 pub mod gradient_noise;
