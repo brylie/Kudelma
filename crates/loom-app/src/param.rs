@@ -52,6 +52,11 @@ const MAX_DIGITS: usize = 6;
 /// on a span under 0.1 shows 4 decimals; otherwise the value's size picks
 /// them, as it always has (control-ranges.md, Showing the value).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
+    // A note reads as its name, "E4", and 0 may read as a word, "All"
+    // (`ParamSpec::reads_as_note`, `ParamSpec::reads_zero_as`).
+    if spec.options.note_name || (spec.options.zero_word.is_some() && value == 0.0) {
+        return spec.value_text(value);
+    }
     // A value with a centre reads in its words, "Dark 40%" (delay-effect.md,
     // rule 18). The value field still holds the number, so typing edits it.
     if spec.options.centred.is_some() {
@@ -189,7 +194,11 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     {
         return name.to_string();
     }
-    if spec.reads_as_percent() || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.reads_as_percent()
+        || matches!(spec.options.mapping, ParamMapping::Decibels { .. })
+        || spec.options.note_name
+        || (spec.options.zero_word.is_some() && value == 0.0)
+    {
         return spec.value_text(value);
     }
     // A time keeps every digit it has, so the field holds the value and not
