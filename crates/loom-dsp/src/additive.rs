@@ -52,6 +52,10 @@ pub const HIGHEST_SHARE: f64 = 0.45;
 /// this, so its steps are below hearing, and it costs a 32nd as much.
 pub const DRIFT_EVERY: u32 = 32;
 
+/// The lowest rate the drift works at, in hertz. Below it one drift step
+/// would cross so many lattice points that the count overflows.
+pub const LOWEST_DRIFT_RATE: f64 = 1.0;
+
 /// How fast drift wanders: lattice points of its noise per second.
 pub const DRIFT_HZ: f64 = 0.3;
 
@@ -241,12 +245,17 @@ pub struct Bank {
 
 impl Bank {
     /// A bank at `rate` hertz with the default settings, its drift from
-    /// `seed`. Any finite rate above 0 works, a very low one too: the drift
-    /// noise then moves past several lattice points at a time.
+    /// `seed`. The rate is meant to be an audio rate. The drift counts a
+    /// rate below [`LOWEST_DRIFT_RATE`], or one that is not a number, as
+    /// that rate, so its step stays a few lattice points at most.
     #[inline]
     #[must_use]
     pub fn new(rate: f64, seed: u32) -> Self {
-        debug_assert!(rate.is_finite() && rate > 0.0, "a bank needs a rate above 0");
+        let drift_rate = if rate >= LOWEST_DRIFT_RATE {
+            rate
+        } else {
+            LOWEST_DRIFT_RATE
+        };
         let mut bank = Self {
             level: [0.0; MOST_PARTIALS],
             ratio: [0.0; MOST_PARTIALS],
@@ -261,7 +270,7 @@ impl Bank {
             countdown: 0,
             point: 0,
             along: 0.0,
-            drift_step: DRIFT_HZ * f64::from(DRIFT_EVERY) / rate,
+            drift_step: DRIFT_HZ * f64::from(DRIFT_EVERY) / drift_rate,
             rate,
         };
         bank.levels();

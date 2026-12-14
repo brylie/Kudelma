@@ -388,3 +388,24 @@ fn a_very_low_rate_moves_the_drift_by_every_point_crossed() {
     }
     assert!((95..=96).contains(&bank.point), "point = {}", bank.point);
 }
+
+/// A rate below the lowest the drift works at, so low its step would
+/// overflow, or not a number at all, drifts as at that lowest rate.
+#[test]
+fn a_rate_below_the_lowest_drifts_as_the_lowest() {
+    let run = |rate: f64| {
+        let mut bank = Bank::new(rate, 8);
+        bank.set(Settings {
+            drift: 1.0,
+            ..Settings::DEFAULT
+        });
+        for _ in 0..10 * DRIFT_EVERY {
+            bank.advance(0.01);
+        }
+        (bank.point, bank.along, bank.drift)
+    };
+    let lowest = run(LOWEST_DRIFT_RATE);
+    for rate in [1e-9, 1e-309, 0.0, -5.0, f64::NAN] {
+        assert_eq!(run(rate), lowest, "rate = {rate}");
+    }
+}

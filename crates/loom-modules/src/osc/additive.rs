@@ -304,14 +304,10 @@ impl Module for Additive {
             return;
         }
         if index == Self::SEED {
-            // A write of the seed it already has keeps the drift and the
-            // offsets: only a new seed starts them again (rule 3).
-            let next = seed_from(value, self.seed);
-            if next != self.seed {
-                self.seed = next;
-                self.active = next;
-                self.restart(next);
-            }
+            // `process` starts the drift again only when the seed it runs
+            // with changes, so a write that leaves that seed as it was,
+            // modulated or not, keeps the drift and the offsets (rule 3).
+            self.seed = seed_from(value, self.seed);
             return;
         }
         let slot = match index {

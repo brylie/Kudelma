@@ -177,3 +177,53 @@ fn writing_the_same_seed_keeps_the_tone_going() {
     };
     assert_eq!(run(true), run(false));
 }
+
+/// While modulation holds the running seed, a knob write of that same seed
+/// leaves the drift and the offsets alone: only `process` restarts, and
+/// only when the seed it runs with changes.
+#[test]
+fn a_knob_write_of_the_modulated_seed_keeps_the_tone() {
+    let mut a = Additive::new(&ModuleConfig {
+        sample_rate: RATE,
+        max_block: 512,
+    });
+    a.set_param(Additive::DRIFT, 1.0);
+    a.set_param(Additive::STRETCH, 0.5);
+    // As if modulation had moved the running seed to 65,535.
+    a.active = 65_535;
+    a.restart(65_535);
+    a.bank.set(Settings {
+        drift: 1.0,
+        stretch: 0.5,
+        ..Settings::DEFAULT
+    });
+    for _ in 0..4_800 {
+        a.bank.advance(220.0 / f64::from(RATE));
+    }
+    let before = *a.bank.partials();
+    a.set_param(Additive::SEED, 65_535.0);
+    assert_eq!(a.active, 65_535);
+    assert_eq!(*a.bank.partials(), before);
+}
+
+/// A seed written between two blocks restarts the drift on the first frame
+/// after it, whatever the block size (hard rule 2): the write is kept, and
+/// `process` restarts on that frame.
+#[test]
+fn a_seed_write_restarts_on_the_same_frame_at_any_block_size() {
+    let tone = |block: usize| {
+        let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0), (param!(ADDITIVE, "stretch"), 0.5)]);
+        let mut out = render(m.as_mut(), 2_400, block, None, None);
+        m.set_param(param!(ADDITIVE, "seed").index(), 7.0);
+        out.extend(render(m.as_mut(), 2_400, block, None, None));
+        out
+    };
+    let one = tone(1);
+    for block in [7, 64, 512] {
+        assert_eq!(tone(block), one, "block = {block}");
+    }
+    // The write is heard: the tone after it is not the one without it.
+    let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0), (param!(ADDITIVE, "stretch"), 0.5)]);
+    let unwritten = render(m.as_mut(), 4_800, 64, None, None);
+    assert_ne!(unwritten[2_400..], one[2_400..]);
+}
