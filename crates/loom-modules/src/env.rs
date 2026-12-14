@@ -14,10 +14,12 @@ use loom_dsp::envelope::{self, Mode, Settings, fall, power};
 mod curve;
 mod follower;
 mod function;
+mod segment;
 mod slope;
 pub use curve::CURVE;
 pub use follower::ENVELOPE_FOLLOWER;
 pub use function::FUNCTION_GENERATOR;
+pub use segment::SEGMENT_ENVELOPE;
 pub use slope::SLOPE;
 
 /// `loom.mod.envelope`: an envelope with an ADSR mode that follows a gate,
@@ -403,6 +405,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &ENVELOPE,
     &ENVELOPE_FOLLOWER,
     &FUNCTION_GENERATOR,
+    &SEGMENT_ENVELOPE,
     &SLOPE,
     &CURVE,
 ];

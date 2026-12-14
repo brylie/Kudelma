@@ -1,7 +1,8 @@
 //! Reference renders of the env set's modules.
 
 use super::*;
-use loom_core::{input, param};
+use loom_core::{Curve, CurvePoint, SlotData, data, input, param};
+use std::sync::Arc;
 
 /// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
 /// curve.
@@ -247,7 +248,6 @@ fn slope_detector() {
 /// times a second, so the render holds a cycle every 4,800 frames.
 #[test]
 fn curve() {
-    use loom_core::{Curve, CurvePoint, SlotData, data};
     let points = vec![
         CurvePoint {
             bend: 0.6,
@@ -267,4 +267,67 @@ fn curve() {
             Signal::from_fn(|frame| (frame % 4_800) as f32 / 4_800.0),
         )
         .check(reference!("curve"));
+}
+
+/// Reference render for `loom.mod.segment-envelope` with its default shape:
+/// a gate held past the hold point, released, then a retrigger in the
+/// middle of the release.
+#[test]
+fn segment_envelope() {
+    Harness::new(&env::SEGMENT_ENVELOPE)
+        .seconds(0.25)
+        .input(
+            input!(env::SEGMENT_ENVELOPE, "gate"),
+            Signal::from_fn(|frame| {
+                if (480..4_800).contains(&frame) || (7_200..7_680).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .param(param!(env::SEGMENT_ENVELOPE, "length"), 0.1)
+        .check(reference!("segment_envelope"));
+}
+
+/// Reference render for `loom.mod.segment-envelope` with a drawn loop and
+/// bent segments: it cycles while the gate is high and releases from the
+/// loop's end.
+#[test]
+fn segment_envelope_loop() {
+    let points = vec![
+        CurvePoint {
+            x: 0.0,
+            y: 0.0,
+            bend: 0.5,
+        },
+        CurvePoint {
+            x: 0.2,
+            y: 0.8,
+            bend: -0.4,
+        },
+        CurvePoint {
+            x: 0.5,
+            y: 0.3,
+            bend: 0.4,
+        },
+        CurvePoint {
+            x: 0.7,
+            y: 0.8,
+            bend: 0.0,
+        },
+        CurvePoint {
+            x: 1.0,
+            y: 0.0,
+            bend: 0.0,
+        },
+    ];
+    let markers = [("loop_start".to_string(), 1), ("loop_end".to_string(), 3)];
+    let shape = SlotData::Curve(Arc::new(Curve::new(points, markers).0));
+    Harness::new(&env::SEGMENT_ENVELOPE)
+        .seconds(0.25)
+        .input(input!(env::SEGMENT_ENVELOPE, "gate"), Signal::gate(0.01, 0.15))
+        .param(param!(env::SEGMENT_ENVELOPE, "length"), 0.05)
+        .data(data!(env::SEGMENT_ENVELOPE, "shape"), shape)
+        .check(reference!("segment_envelope_loop"));
 }

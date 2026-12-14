@@ -17,10 +17,11 @@ mod reference;
 mod seconds;
 
 pub use category::{CATEGORIES, Category, category_by_slug};
-pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
     BufferSpec, CurveMarker, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS,
-    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, MarkerFlag, PatternSpec,
+    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, MarkerFlag, PatternSpec, WAVETABLE_FRAME,
+    builtin_level_samples, wavetable_default_length, wavetable_frames, wavetable_length_problem,
+    wavetable_level_samples,
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
