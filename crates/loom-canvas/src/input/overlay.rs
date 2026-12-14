@@ -304,6 +304,7 @@ impl CanvasModel<'_> {
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
         // Each curve's live position.
+        self.snap_marks(state, &mut overlay);
         self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
@@ -487,13 +488,13 @@ impl CanvasModel<'_> {
             // to a slot whose part was just removed, gets no ring. A face
             // draws its own (`face_marks`). A step grid is no control but
             // takes the ring round it, as a control does.
-            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Keys))
+            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Curve(_)))
         {
             let (ring, radius) = match view.kind {
                 // A step grid's lane names and cells reach its edges, so its
                 // ring stands wholly outside it, with the focus gap between,
                 // in screen pixels as a tile's ring does.
-                WidgetViewKind::Grid(_) => {
+                WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {
                     let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
                     (rect.expand(reach), p.canvas.controls.focus_plain.radius + reach)
                 }
@@ -573,6 +574,13 @@ impl CanvasModel<'_> {
                     .shapes
                     .extend(self.cell_focus(module, widget, cell, px).into_iter().flatten());
             }
+        }
+        // The selected part of a curve shows after a click too: it is what
+        // Delete and the plus key act on (panel-widgets.md, Curve).
+        if let (Some((module, widget)), Some(part)) = (state.focus.control(), state.focus.curve_part())
+            && self.selection.contains(&module)
+        {
+            overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {

@@ -396,6 +396,26 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     // #287: a step grid's keys.
     behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "CURVE_POINT_STEP",
+        "what an arrow moves a grabbed curve point: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "POINT_PAGE",
+        "what Page Up and Page Down move a grabbed curve point: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "CURVE_BEND_STEP",
+        "what an arrow bends a grabbed curve segment: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "FINE",
+        "how much finer Shift makes a curve key's step: a gesture",
+    ),
+    behaviour(
         "crates/loom-canvas/src/input/grid_keys.rs",
         "VALUE_STEP",
         "what an arrow adds to a grabbed cell's value: a gesture",

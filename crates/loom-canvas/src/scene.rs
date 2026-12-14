@@ -533,16 +533,16 @@ impl WidgetView {
         }
     }
 
-    /// True for a widget the keyboard can land on: a control, or a face or
-    /// a step grid, which are focus stops though they are no controls
-    /// (module-faces.md, A face as a focus stop; panel-widgets.md, rule 4).
-    /// A curve is no stop: it has nothing to do with the keys yet. The Keys
-    /// widget is one stop, with a roving key inside (panel-widgets.md, Keys).
+    /// True for a widget the keyboard can land on: a control, or a face, a
+    /// step grid, or a curve, which are focus stops though they are no
+    /// controls (module-faces.md, A face as a focus stop; panel-widgets.md,
+    /// rule 4). The Keys widget is one stop, with a roving key inside
+    /// (panel-widgets.md, Keys).
     pub fn is_focus_stop(&self) -> bool {
         !self.hidden
             && (self.is_control()
                 || self.face().is_some()
-                || matches!(self.kind, WidgetViewKind::Grid(_))
+                || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
                 || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
     }
 

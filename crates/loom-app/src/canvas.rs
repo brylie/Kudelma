@@ -160,6 +160,8 @@ struct FocusKey {
     cell: Option<loom_canvas::FocusedCell>,
     /// The key the keys are on inside a focused Keys widget.
     piano: Option<u8>,
+    /// The part selected inside a focused curve.
+    curve: Option<loom_canvas::FocusedCurve>,
     port: Option<loom_canvas::PortRef>,
     /// The part of a panel in Edit.
     edited: Option<UiId>,
@@ -206,6 +208,7 @@ impl CanvasElement {
             handle: app.a11y.handle,
             cell: app.a11y.cell,
             piano: app.a11y.piano,
+            curve: app.a11y.curve,
             port: app.session.outline.focus_port,
             edited: self.edited_part(app),
             typed,
@@ -617,6 +620,9 @@ impl Custom<App> for CanvasElement {
                 .cell
                 .map(|cell| (cell.lane, cell.step, cell.grab))
                 .hash(&mut hash);
+            // The part selected inside a curve, with its grab and the
+            // slider a screen reader focused.
+            (app.a11y.curve, app.a11y.curve_level).hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
@@ -910,6 +916,7 @@ impl App {
             .focus_handle(self.a11y.focus_handle)
             .focus_cell(self.a11y.focus_cell)
             .focus_piano(self.a11y.focus_piano)
+            .focus_curve(self.a11y.focus_curve)
             .focus_typing(self.a11y.focus_typing)
             .edit_group(self.edit_group_in(view))
             .typed_check(|module, widget, text| self.typed_check(module, widget, text))

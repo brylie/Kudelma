@@ -2527,6 +2527,73 @@
           }
         }
       },
+      "curve_flag": {
+        "$description": "A curve marker's square flag, in world units: its width and its height, which a pennant shares (panel-widgets.md, Curve, Markers).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 12, "unit": "px" },
+          "$description": "A curve marker's square flag, in world units: its width and its height, which a pennant shares (panel-widgets.md, Curve, Markers).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "A curve marker's square flag, in world units: its width and its height, which a pennant shares (panel-widgets.md, Curve, Markers).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "curve_pennant": {
+        "$description": "A curve marker's pennant, in world units: its length from the stem, and how deep the notch in its far end is.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 16, "unit": "px" },
+          "$description": "A curve marker's pennant, in world units: its length from the stem, and how deep the notch in its far end is.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "A curve marker's pennant, in world units: its length from the stem, and how deep the notch in its far end is.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "curve_flag_stem": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How far above its point a marker flag's foot stands, in world units, on a stem in `surfaces.text_dim`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_flag_stem_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a marker flag's stem, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "cell_strip": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },

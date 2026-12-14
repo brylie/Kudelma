@@ -98,6 +98,8 @@ pub(crate) struct Access {
     /// The key of a Keys widget the last focus request puts the keyboard
     /// on, from C.
     pub(crate) focus_piano: Option<u8>,
+    /// The point or segment of a curve the last focus request selects.
+    pub(crate) focus_curve: Option<loom_canvas::CurvePart>,
     /// True when the last focus request opens the typed field on its cell:
     /// the cell menu's "Set value…".
     pub(crate) focus_typing: bool,
@@ -109,6 +111,12 @@ pub(crate) struct Access {
     /// The key the keyboard is on inside the focused Keys widget, from C,
     /// as the canvas last said.
     pub(crate) piano: Option<u8>,
+    /// The part selected inside the focused curve, as the canvas last said.
+    pub(crate) curve: Option<loom_canvas::FocusedCurve>,
+    /// The point whose height slider a screen reader focused: the tree
+    /// reports that slider, not its place across, while that point is the
+    /// one selected.
+    pub(crate) curve_level: Option<loom_canvas::CurvePart>,
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
@@ -150,9 +158,12 @@ impl Access {
         self.focus_handle = None;
         self.focus_cell = None;
         self.focus_piano = None;
+        self.focus_curve = None;
+        self.curve_level = None;
         self.focus_typing = false;
         self.handle = None;
         self.piano = None;
+        self.curve = None;
         self.typed = None;
         self.typed_request.1 = None;
         self.list = None;
@@ -455,6 +466,9 @@ impl crate::App {
             ids.focus_handle = self.a11y.handle;
             ids.focus_cell = self.a11y.cell;
             ids.focus_piano = self.a11y.piano;
+            ids.focus_curve = self.a11y.curve;
+            ids.focus_curve_level =
+                self.a11y.curve_level.is_some() && self.a11y.curve_level == self.a11y.curve.map(|curve| curve.part);
         }
         // What each widget is: its kind from the scene its view draws, and
         // its range from the parameter the control moves.
@@ -533,6 +547,10 @@ impl crate::App {
                         crate::surface::WidgetIndex(index),
                     ),
                     resets_clip: self.meter_takes_click(tile.id, view),
+                    // A curve's points, as the canvas draws them.
+                    curve: matches!(view.kind, loom_canvas::WidgetViewKind::Curve(_))
+                        .then(|| self.session.data_widgets.views().curve(tile.id, index).cloned())
+                        .flatten(),
                     // A step grid's cells, as the canvas draws them.
                     grid: matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)).then(|| {
                         let widgets = &self.session.data_widgets;
@@ -906,7 +924,11 @@ impl crate::App {
             // It changes nothing in the patch, and Focus on a tile does
             // nothing (ui-layer.md, section 7, rules 9 and 20).
             if let Some(control) = actions::focus_target(&snapshot, &ids, target) {
-                let inside = (actions::focus_handle(&ids, target), actions::focus_cell(&ids, target));
+                let inside = Inside {
+                    handle: actions::focus_handle(&ids, target),
+                    cell: actions::focus_cell(&ids, target),
+                    curve: actions::focus_curve(&ids, target),
+                };
                 self.focus_canvas_control(control, inside);
                 self.a11y.focus_piano = actions::focus_piano(&ids, target);
             }
@@ -926,12 +948,17 @@ impl crate::App {
     /// Moves the keyboard focus to `control` in the view that shows it, and
     /// inside it to a face's handle or a step grid's cell, as lane and
     /// step, for a screen reader.
-    fn focus_canvas_control(&mut self, control: (u32, usize), (handle, cell): (Option<usize>, Option<(usize, usize)>)) {
+    fn focus_canvas_control(&mut self, control: (u32, usize), inside: Inside) {
+        let Inside { handle, cell, curve } = inside;
         let view = self.view_of_tile(control.0);
         self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
         self.a11y.focus_cell = cell;
         self.a11y.focus_piano = None;
+        self.a11y.focus_curve = curve.map(|(part, _)| part);
+        // A Focus on a point's height reports that slider, not its place
+        // across, until the keys move the selection.
+        self.a11y.curve_level = curve.filter(|&(_, level)| level).map(|(part, _)| part);
         self.a11y.focus_typing = false;
         self.effect(loom_ui::Effects::redraw());
         // The keys go with the focus, by the path a press on the canvas
@@ -956,7 +983,13 @@ impl crate::App {
     /// menu). The focus goes to the canvas as a screen reader's Focus on
     /// the cell takes it.
     pub(crate) fn type_on_cell(&mut self, control: (u32, usize), cell: (usize, usize)) {
-        self.focus_canvas_control(control, (None, Some(cell)));
+        self.focus_canvas_control(
+            control,
+            Inside {
+                cell: Some(cell),
+                ..Inside::default()
+            },
+        );
         self.a11y.focus_typing = true;
     }
 
@@ -976,7 +1009,7 @@ impl crate::App {
         };
         self.reader_event(crate::edits::ReaderEvent::Close);
         if open {
-            self.focus_canvas_control(control, (None, None));
+            self.focus_canvas_control(control, Inside::default());
         }
         self.a11y.request_list(control, open);
         self.effect(loom_ui::Effects::redraw());
@@ -1036,12 +1069,16 @@ impl crate::App {
             // On a step grid's cell, the menu has the cell's items first, as
             // a right-click on it gives (panel-widgets.md, Step grid, Context
             // menu). A chord cell offers no menu.
-            let (module, widget, cell) = match tree::tile_of(id) {
-                Some(module) => (module, None, None),
+            // On a curve point's slider, it has the point's items first.
+            let (module, widget, cell, point) = match tree::tile_of(id) {
+                Some(module) => (module, None, None, None),
                 None => match ids.find_piece(id) {
-                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None),
+                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None, None),
                     Some((module, widget, tree::Piece::Cell { lane, step })) => {
-                        (module, Some(widget), Some((lane, step)))
+                        (module, Some(widget), Some((lane, step)), None)
+                    }
+                    Some((module, widget, tree::Piece::CurvePoint { point, .. })) => {
+                        (module, Some(widget), None, Some(point))
                     }
                     _ => return Vec::new(),
                 },
@@ -1058,6 +1095,7 @@ impl crate::App {
                 at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
                 area: view.bounds,
                 cell,
+                point,
                 by_key: true,
             };
             self.reader_event(ReaderEvent::Close);
@@ -1266,4 +1304,17 @@ fn reader_node(id: &loom_ui_core::UiId) -> u64 {
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     id.hash(&mut hash);
     hash.finish()
+}
+
+/// Where a screen reader's Focus puts the keys inside a canvas control: a
+/// face's handle, a step grid's cell as lane and step, or a curve's point
+/// or segment, with true for a point's height slider.
+#[derive(Debug, Clone, Copy, Default)]
+struct Inside {
+    /// The handle picked inside a face.
+    handle: Option<usize>,
+    /// The cell of a step grid, as lane and step.
+    cell: Option<(usize, usize)>,
+    /// The part of a curve, and true for a point's height.
+    curve: Option<(loom_canvas::CurvePart, bool)>,
 }

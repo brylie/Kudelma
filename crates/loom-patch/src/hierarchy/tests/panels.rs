@@ -254,6 +254,7 @@ fn crowded() -> Patch {
             ..ron::from_str(r#"Widget(kind: Scope, bind: "Scope")"#).unwrap()
         });
         voice.exposed.push(Exposed {
+            hover: None,
             name,
             module: 2,
             item: ItemRef::output("out"),
@@ -320,6 +321,7 @@ fn an_inserted_panel_with_thousands_too_many_says_a_few() {
     let mut file = crowded();
     let voice = file.subpatches.get_mut("voice").unwrap();
     voice.exposed.extend((0..5_000).map(|index| Exposed {
+        hover: None,
         name: format!("Light {index}"),
         module: 1,
         item: ItemRef::display("level"),
@@ -353,6 +355,7 @@ fn thousands_with_no_room_are_counted() {
     let exposed = &mut hierarchy.definitions.get_mut(&key).unwrap().exposed;
     for index in 0..5_000 {
         exposed.push(Exposed {
+            hover: None,
             name: format!("Light {index}"),
             module: 1,
             item: ItemRef::display("level"),
@@ -500,6 +503,7 @@ fn a_swap_inside_moves_no_widget_outside() {
     outer.modules.push(PatchModule::new(2, filter::SVF.kind()));
     for (name, module, param) in [("A", 1, "cutoff"), ("B", 2, "cutoff")] {
         outer.exposed.push(Exposed {
+            hover: None,
             name: name.into(),
             module,
             item: ItemRef::param(param),

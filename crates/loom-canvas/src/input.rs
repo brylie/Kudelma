@@ -39,6 +39,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 mod curve_input;
+mod curve_keys;
 mod event;
 mod expose_hint;
 mod face_input;
@@ -62,7 +63,10 @@ mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
 pub use curve_input::CurvePart;
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, GridEdit};
+pub use curve_keys::{
+    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+};
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
@@ -174,6 +178,10 @@ pub struct CanvasModel<'a> {
     /// The key a focus request puts the keyboard on inside a Keys widget,
     /// from C: a screen reader's Focus on a key (panel-widgets.md, Keys).
     focus_piano: Option<u8>,
+    /// The part of a curve a focus request selects: a screen reader's
+    /// Focus on a point's or a segment's slider (panel-widgets.md, Curve,
+    /// Screen reader).
+    focus_curve: Option<CurvePart>,
     /// True when the focus request opens the typed field on its cell:
     /// the cell menu's "Set value…" (panel-widgets.md, Step grid, Context
     /// menu).
@@ -325,6 +333,10 @@ pub struct Still {
     /// With the focus on a step grid, the cell the keyboard is on, as
     /// (lane, step), as after Enter. It must be in view.
     pub cell: Option<(usize, usize)>,
+    /// With the focus on a curve, the point or segment selected inside
+    /// it, as after Enter and the arrows. Its mark shows on a selected
+    /// tile.
+    pub curve: Option<CurvePart>,
     /// Where the pointer is, in world coordinates. What is under it draws
     /// as hovered: the port ring, the cables and modulation lines in focus,
     /// and, during a wiring drag, the loose cable end and the drop
@@ -571,6 +583,7 @@ impl<'a> CanvasModel<'a> {
             focus_handle: None,
             focus_cell: None,
             focus_piano: None,
+            focus_curve: None,
             focus_typing: false,
             level_key: 0,
             level_camera: None,
@@ -627,6 +640,7 @@ impl<'a> CanvasModel<'a> {
             focus_handle: _,
             focus_cell: _,
             focus_piano: _,
+            focus_curve: _,
             focus_typing: _,
             level_key,
             level_camera,
@@ -1049,6 +1063,12 @@ impl<'a> CanvasModel<'a> {
     /// control is a Keys widget.
     pub fn focus_piano(mut self, key: Option<u8>) -> Self {
         self.focus_piano = key;
+        self
+    }
+
+    /// The part of a curve the focus request selects inside it.
+    pub fn focus_curve(mut self, part: Option<CurvePart>) -> Self {
+        self.focus_curve = part;
         self
     }
 
@@ -1714,9 +1734,6 @@ pub struct CanvasInput {
     last_grid_click: Option<grid_input::GridClick>,
     /// The last click on a curve, so a second press can be a double-click.
     last_curve_click: Option<curve_input::CurveClick>,
-    /// The curve part the last press selected: the tile, the curve's
-    /// widget index, and the part. View state for the keys.
-    curve_selected: Option<(u32, usize, curve_input::CurvePart)>,
     /// The scrolls of step grids this reaction made, by tile and widget,
     /// which the app has not given back yet: later steps of the same
     /// reaction see them. Cleared at the start of each.
@@ -1908,6 +1925,7 @@ impl CanvasInput {
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
         let key_before = self.focus.piano_key();
+        let curve_before = self.focus.curve_part();
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
@@ -1926,6 +1944,7 @@ impl CanvasInput {
         let handle_after = self.focus.face_handle().map(|face| face.handle);
         let cell_after = self.focus.grid_cell();
         let key_after = self.focus.piano_key();
+        let curve_after = self.focus.curve_part();
         // The keys on a cell make it the grid's current cell, however they
         // got there: a key, or a screen reader's Focus.
         if let (Some((module, widget)), Some(cell)) = (after, cell_after)
@@ -1966,8 +1985,13 @@ impl CanvasInput {
             if key_after.is_some() {
                 out.emit(CanvasEvent::KeyFocused(key_after));
             }
+            if curve_after.is_some() {
+                out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
+            }
         } else if key_after != key_before {
             out.emit(CanvasEvent::KeyFocused(key_after));
+        } else if curve_after != curve_before {
+            out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
         } else if handle_after != handle_before {
             out.emit(CanvasEvent::HandleFocused(handle_after));
         } else if cell_after != cell_before {

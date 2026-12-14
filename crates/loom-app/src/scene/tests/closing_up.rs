@@ -208,12 +208,12 @@ fn a_shared_place_keeps_the_rows_spacing() {
     assert_eq!((x(2) - x(0), x(3) - x(2)), (4, 4), "1 unit kept between the knobs");
 }
 
-/// `examples/dev/all-modules.ron` holds every built-in module once, and
+/// The all-modules patch holds every built-in module once, and
 /// lays out with no tile over another, so panel changes can be checked
 /// side by side (panels.md, Panel layout).
 #[test]
 fn the_all_modules_patch_has_every_module_without_overlap() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/dev/all-modules.ron");
+    let (_dir, path) = crate::all_modules_tests::all_modules_file();
     let app = crate::App::new(crate::Args {
         patch: Some(path),
         ..crate::tests::app_args()
