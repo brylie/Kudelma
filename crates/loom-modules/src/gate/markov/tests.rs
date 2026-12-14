@@ -1,18 +1,38 @@
-//! Unit tests for Markov: learning moves, picking by their counts, takes,
-//! the full table, Clear, reset, and silence before learning
-//! (generators.md, Markov).
+//! Unit tests for Markov: the register, the style's moves, a key change,
+//! learning on top of the style, the set-aside rule, Clear, Panic, and the
+//! seed (generators.md, Markov).
 
 use super::*;
-use loom_core::ModuleConfig;
-use loom_core::testing::run;
+use loom_core::scale::{ScaleSet, Tuning};
+use loom_core::{ModuleConfig, ScaleTables};
 
-/// Semitone `n` above middle C as a pitch: 0.1 per octave.
-fn semi(n: i32) -> f32 {
-    n as f32 * 0.1 / 12.0
+/// C major's classes in a 12-note tuning.
+const MAJOR: [usize; 7] = [0, 2, 4, 5, 7, 9, 11];
+
+/// Cents above middle C as a pitch: 0.1 per octave.
+fn cents(c: f64) -> f32 {
+    (c / CENTS_PER_UNIT) as f32
 }
 
-/// A module in Clock mode with Learn on and these extra parameters, as the
-/// `Controller` starts one.
+/// A pitch as cents above middle C, rounded.
+fn of(pitch: f32) -> i64 {
+    (f64::from(pitch) * CENTS_PER_UNIT).round() as i64
+}
+
+/// The patch tables: 12 equal, with these scales, each `(root, classes)`.
+fn tables(scales: &[(u8, &[usize])]) -> ScaleTables {
+    let scales: Vec<Scale> = scales
+        .iter()
+        .map(|&(root, classes)| Scale::from_classes(root, classes))
+        .collect();
+    ScaleTables {
+        tuning: Tuning::EQUAL_12,
+        scales: ScaleSet::new(&scales).unwrap(),
+    }
+}
+
+/// A module in Clock mode with these parameters, as the `Controller`
+/// starts one.
 fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = MARKOV.role else {
         unreachable!()
@@ -22,7 +42,6 @@ fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
         max_block: 4_096,
     });
     m.set_param(Markov::SOURCE, 1.0);
-    m.set_param(Markov::LEARN, 1.0);
     for &(index, value) in params {
         m.set_param(index, value);
     }
@@ -30,7 +49,7 @@ fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// The module's own state, to read what it learned.
+/// The module's own state.
 fn state(m: &dyn Module) -> &Markov {
     m.as_any().downcast_ref::<Markov>().unwrap()
 }
@@ -38,275 +57,281 @@ fn state(m: &dyn Module) -> &Markov {
 /// What the module sent over a render.
 struct Outputs {
     pitch: Vec<f32>,
-    gate: Vec<f32>,
     trigger: Vec<f32>,
 }
 
-/// `m` over the inputs in one block; `phase` has no cable, and the others
-/// have cables.
-fn process(m: &mut dyn Module, clock: &[f32], reset: &[f32], pitch: &[f32], played: &[f32]) -> Outputs {
+/// `m` over the inputs in one block, following scale `active[i]` of
+/// `tables`; `phase` has no cable, and the others have cables.
+fn process(
+    m: &mut dyn Module,
+    tables: &ScaleTables,
+    active: &[f32],
+    [clock, reset, pitch, played]: [&[f32]; 4],
+) -> Outputs {
     let frames = clock.len();
     let phase = vec![0.0; frames];
     let (mut pitch_out, mut gate, mut trigger) = (vec![0.0; frames], vec![0.0; frames], vec![0.0; frames]);
-    run(
+    let ctx = ProcessContext::new(48_000.0, frames, &[]).with_scale(tables, active);
+    loom_core::testing::run_with_context(
         m,
-        48_000.0,
+        &ctx,
         &[&phase, clock, reset, pitch, played],
         &[false, true, true, true, true],
         &mut [&mut pitch_out, &mut gate, &mut trigger],
-        &[],
     );
     Outputs {
         pitch: pitch_out,
-        gate,
         trigger,
     }
 }
 
-/// Plays `notes` into `m`, one every 10 frames, with no clock.
-fn teach(m: &mut dyn Module, notes: &[f32]) {
-    let frames = notes.len() * 10;
-    let pitch: Vec<f32> = (0..frames).map(|i| notes[i / 10]).collect();
-    let played: Vec<f32> = (0..frames).map(|i| if i % 10 < 5 { 1.0 } else { 0.0 }).collect();
-    let silent = vec![0.0; frames];
-    process(m, &silent, &silent, &pitch, &played);
+/// A gate high for the first half of every 10 frames.
+fn pulses(frames: usize) -> Vec<f32> {
+    (0..frames).map(|i| if i % 10 < 5 { 1.0 } else { 0.0 }).collect()
 }
 
-/// `count` clocks into `m`, one every 10 frames, with nothing played; the
-/// pitch at each trigger, or `None` for a clock that fired nothing.
-fn steps(m: &mut dyn Module, count: usize) -> Vec<Option<f32>> {
-    let frames = count * 10;
-    let clock: Vec<f32> = (0..frames).map(|i| if i % 10 < 5 { 1.0 } else { 0.0 }).collect();
+/// Plays `notes` (in cents) into `m`, one every 10 frames, with no clock.
+fn teach(m: &mut dyn Module, tables: &ScaleTables, notes: &[f64]) {
+    let frames = notes.len() * 10;
+    let pitch: Vec<f32> = (0..frames).map(|i| cents(notes[i / 10])).collect();
     let silent = vec![0.0; frames];
-    let out = process(m, &clock, &silent, &silent, &silent);
+    process(m, tables, &silent, [&silent, &silent, &pitch, &pulses(frames)]);
+}
+
+/// `count` clocks into `m` on scale `active`, one every 10 frames; the pitch
+/// in cents at each step, or `None` for a clock that fired nothing.
+fn steps(m: &mut dyn Module, tables: &ScaleTables, active: f32, count: usize) -> Vec<Option<i64>> {
+    let frames = count * 10;
+    let silent = vec![0.0; frames];
+    let out = process(
+        m,
+        tables,
+        &vec![active; frames],
+        [&pulses(frames), &silent, &silent, &silent],
+    );
     (0..count)
-        .map(|step| (out.trigger[step * 10] > 0.5).then_some(out.pitch[step * 10]))
+        .map(|step| (out.trigger[step * 10] > 0.5).then(|| of(out.pitch[step * 10])))
         .collect()
 }
 
-/// The pitches of `count` steps, each of which must fire.
-fn line(m: &mut dyn Module, count: usize) -> Vec<f32> {
-    steps(m, count)
+/// The pitches of `count` steps in cents, each of which must fire.
+fn line(m: &mut dyn Module, tables: &ScaleTables, active: f32, count: usize) -> Vec<i64> {
+    steps(m, tables, active, count)
         .into_iter()
         .map(|p| p.expect("every step fires"))
         .collect()
 }
 
-/// Before it learns anything, clocks fire no trigger and no gate, and the
-/// pitch is 0: no default note is made up (ADR-0043).
-#[test]
-fn it_is_silent_until_it_learns() {
-    let mut m = module(&[]);
-    let clock: Vec<f32> = (0..80).map(|i| if i % 10 < 5 { 1.0 } else { 0.0 }).collect();
-    let silent = vec![0.0; 80];
-    let out = process(&mut *m, &clock, &silent, &silent, &silent);
-    assert!(out.trigger.iter().chain(&out.gate).chain(&out.pitch).all(|&v| v == 0.0));
+/// Whether `cents` is a note of C major.
+fn in_c_major(cents: i64) -> bool {
+    MAJOR.contains(&(cents.rem_euclid(1200) as usize / 100)) && cents % 100 == 0
 }
 
-/// A line where each note has one move out plays back exactly, from the
-/// first note learned.
+/// With nothing patched it plays at once: the first step is the root
+/// nearest the middle of the register (C5 in C4 to C6), and every note is in
+/// the scale and the register.
 #[test]
-fn single_moves_play_back_exactly() {
+fn it_plays_the_style_at_once_in_the_scale_and_register() {
+    let major = tables(&[(0, &MAJOR)]);
     let mut m = module(&[]);
-    let taught = [semi(0), semi(2), semi(4), semi(0), semi(2), semi(4), semi(0)];
-    teach(&mut *m, &taught);
-    assert_eq!(state(&*m).learned, 3);
-    assert_eq!(state(&*m).chain.moves(), 6);
-    assert_eq!(line(&mut *m, 7), taught);
+    let played = line(&mut *m, &major, 0.0, 400);
+    assert_eq!(played[0], 1200, "starts on the root nearest the middle");
+    assert!(
+        played.iter().all(|&c| in_c_major(c) && (0..=2400).contains(&c)),
+        "{played:?}"
+    );
+    assert_eq!(
+        state(&*m).degree,
+        MAJOR
+            .iter()
+            .position(|&c| c == (played[399].rem_euclid(1200) / 100) as usize)
+            .unwrap() as u8
+            + 1
+    );
 }
 
-/// From a note with moves counted 3 to 1, the picks come out near 3 to 1,
-/// and the gate follows each step.
+/// Folk moves mostly by step, as folk melodies do (more than half the
+/// moves 2 semitones or less); Even, every note alike, does not.
 #[test]
-fn picks_follow_the_counts() {
-    let mut m = module(&[]);
-    // C to D three times, C to E once; D and E go back to C.
-    let c = semi(0);
-    let (d, e) = (semi(2), semi(4));
-    teach(&mut *m, &[c, d, c, d, c, d, c, e, c]);
-    let played = line(&mut *m, 8_001);
-    let after_c: Vec<f32> = played.windows(2).filter(|w| w[0] == c).map(|w| w[1]).collect();
-    let to_d = after_c.iter().filter(|&&p| p == d).count() as f32;
-    let to_e = after_c.iter().filter(|&&p| p == e).count() as f32;
-    assert_eq!(to_d + to_e, after_c.len() as f32, "C only moves to D or E");
-    let ratio = to_d / to_e;
-    assert!((2.6..3.4).contains(&ratio), "D to E is {ratio}, not near 3");
-}
-
-/// A note with no move out, the last of a take, repeats.
-#[test]
-fn a_note_with_no_move_out_repeats() {
-    let mut m = module(&[]);
-    teach(&mut *m, &[semi(0), semi(7)]);
-    assert_eq!(line(&mut *m, 4), [semi(0), semi(7), semi(7), semi(7)]);
-}
-
-/// Turning Learn off and on starts a new take: no move joins the last note
-/// of one take to the first of the next.
-#[test]
-fn a_new_take_does_not_join_the_last() {
-    let mut m = module(&[]);
-    teach(&mut *m, &[semi(0), semi(2)]);
-    m.set_param(Markov::LEARN, 0.0);
-    steps(&mut *m, 1);
-    m.set_param(Markov::LEARN, 1.0);
-    teach(&mut *m, &[semi(4), semi(0)]);
-    let markov = state(&*m);
-    assert_eq!(markov.learned, 3);
-    assert_eq!(markov.chain.count(1, 2), 0, "D to E would join the takes");
-    assert_eq!(markov.chain.moves(), 2);
-}
-
-/// While Learn is off, played notes teach nothing.
-#[test]
-fn learn_off_learns_nothing() {
-    let mut m = module(&[(Markov::LEARN, 0.0)]);
-    teach(&mut *m, &[semi(0), semi(2)]);
-    assert_eq!(state(&*m).learned, 0);
-}
-
-/// A 17th new note is not learned and breaks the chain; the readout starts
-/// with "Full:".
-#[test]
-fn a_full_table_refuses_a_new_note_and_breaks_the_chain() {
-    let mut m = module(&[]);
-    let mut taught: Vec<f32> = (0..17).map(semi).collect();
-    taught.push(semi(0));
-    teach(&mut *m, &taught);
-    let markov = state(&*m);
-    assert_eq!(markov.learned, MAX_STATES);
-    assert_eq!(markov.chain.count(15, 0), 0, "no move over the refused note");
-    assert_eq!(markov.chain.moves(), 15);
-    let mut values = [0.0; 4];
-    m.displays(&mut values);
-    let read = loom_core::PanelRead {
-        params: &[],
-        displays: &values,
-        tempo: 120.0,
-        quarters_per_bar: 4.0,
-        inputs_cabled: 0,
+fn folk_moves_mostly_by_step() {
+    let major = tables(&[(0, &MAJOR)]);
+    let small = |style: f32| {
+        let mut m = module(&[(Markov::STYLE, style)]);
+        let played = line(&mut *m, &major, 0.0, 4_000);
+        let moves = played.windows(2).filter(|w| (w[1] - w[0]).abs() <= 200).count();
+        moves as f64 / 3_999.0
     };
-    assert_eq!(learned_text(&read), "Full: 16 notes, 15 moves");
-    assert_eq!(saved_text(&read), "Learned, not saved yet");
+    let folk = small(0.0);
+    let even = small(4.0);
+    assert!(folk > 0.5, "Folk: {folk}");
+    assert!(even < folk - 0.2, "Even: {even}, Folk: {folk}");
 }
 
-/// Clear forgets everything once per press, and goes silent; notes learned
-/// while it is still held are kept.
+/// A key change moves the line at the next step, into the new scale: from C
+/// major to D major (root D, classes D E F# G A B C#).
 #[test]
-fn clear_forgets_once_per_press() {
+fn a_key_change_moves_the_line() {
+    let d_major: [usize; 7] = [2, 4, 6, 7, 9, 11, 1];
+    let both = tables(&[(0, &MAJOR), (2, &d_major)]);
     let mut m = module(&[]);
-    teach(&mut *m, &[semi(0), semi(2)]);
-    m.set_param(Markov::CLEAR, 1.0);
-    assert_eq!(steps(&mut *m, 2), [None, None]);
-    assert_eq!(state(&*m).learned, 0);
-    teach(&mut *m, &[semi(5), semi(7)]);
-    assert_eq!(state(&*m).learned, 2, "a held Clear forgets once");
-    m.set_param(Markov::CLEAR, 0.0);
-    assert_eq!(line(&mut *m, 2), [semi(5), semi(7)]);
+    let before = line(&mut *m, &both, 0.0, 50);
+    assert!(before.iter().all(|&c| in_c_major(c)));
+    let after = line(&mut *m, &both, 0.5, 200);
+    assert!(
+        after
+            .iter()
+            .all(|&c| d_major.contains(&(c.rem_euclid(1200) as usize / 100))),
+        "{after:?}"
+    );
+    assert!(after.iter().any(|&c| c.rem_euclid(1200) == 600), "F# appears");
 }
 
-/// The readouts with nothing learned, and with one note and no moves.
+/// With weight 0, a taught line with one move out of each note plays back
+/// exactly; at weight 16 the style still plays notes it was not taught.
 #[test]
-fn the_readouts_say_what_it_learned() {
-    let read = |notes: f32, moves: f32| {
-        let displays = [notes, moves, 0.0, 0.0];
-        let read = loom_core::PanelRead {
-            params: &[],
-            displays: &displays,
+fn weight_zero_plays_what_it_learned() {
+    let major = tables(&[(0, &MAJOR)]);
+    // The register C4 to B4: the start note is C4.
+    let taught = [0.0, 200.0, 400.0, 0.0, 200.0, 400.0, 0.0];
+    let mut m = module(&[(Markov::SPAN, 11.0), (Markov::WEIGHT, 0.0), (Markov::LEARN, 1.0)]);
+    teach(&mut *m, &major, &taught);
+    assert_eq!(state(&*m).chain.moves(), 6);
+    assert_eq!(line(&mut *m, &major, 0.0, 7), [0, 200, 400, 0, 200, 400, 0]);
+    let mut m = module(&[(Markov::SPAN, 11.0), (Markov::LEARN, 1.0)]);
+    teach(&mut *m, &major, &taught);
+    let played = line(&mut *m, &major, 0.0, 400);
+    assert!(
+        played.iter().any(|c| ![0, 200, 400].contains(c)),
+        "the style plays between"
+    );
+}
+
+/// A played note outside the register is moved into it by octaves, and one
+/// between notes is snapped to the nearest: C6 learns as C4, G2 as G4, and
+/// F#4 as F4 (the lower on a tie).
+#[test]
+fn a_note_outside_the_register_is_folded_in() {
+    let major = tables(&[(0, &MAJOR)]);
+    let mut m = module(&[(Markov::SPAN, 11.0), (Markov::LEARN, 1.0)]);
+    teach(&mut *m, &major, &[2400.0, -1700.0, 600.0]);
+    let chain = &state(&*m).chain;
+    assert_eq!(chain.count(0, 4), 1, "C to G");
+    assert_eq!(chain.count(4, 3), 1, "G to F");
+    assert_eq!(chain.moves(), 2);
+}
+
+/// When the register's size changes, learned moves are set aside, shown,
+/// and not used; they come back when the size matches again.
+#[test]
+fn learned_moves_wait_for_their_register() {
+    let major = tables(&[(0, &MAJOR)]);
+    let mut m = module(&[(Markov::SPAN, 11.0), (Markov::LEARN, 1.0)]);
+    teach(&mut *m, &major, &[0.0, 200.0, 400.0]);
+    m.set_param(Markov::LEARN, 0.0);
+    let mut values = [0.0; 4];
+    m.set_param(Markov::SPAN, 24.0);
+    line(&mut *m, &major, 0.0, 2);
+    m.displays(&mut values);
+    assert_eq!((values[2], values[3]), (2.0, 3.0), "two moves, set aside, major");
+    m.set_param(Markov::SPAN, 11.0);
+    line(&mut *m, &major, 0.0, 2);
+    m.displays(&mut values);
+    assert_eq!((values[2], values[3]), (2.0, 1.0), "back in use");
+}
+
+/// Clear forgets once per press and the style plays on; `reset()`, as Panic
+/// calls it, forgets the moves and the style plays on.
+#[test]
+fn clear_and_panic_return_to_the_style() {
+    let major = tables(&[(0, &MAJOR)]);
+    let mut m = module(&[(Markov::LEARN, 1.0)]);
+    teach(&mut *m, &major, &[0.0, 200.0, 400.0]);
+    assert_eq!(state(&*m).chain.moves(), 2);
+    m.set_param(Markov::CLEAR, 1.0);
+    line(&mut *m, &major, 0.0, 3);
+    assert_eq!(state(&*m).chain.moves(), 0);
+    // A held press forgets once: a note learned while it is held stays.
+    teach(&mut *m, &major, &[0.0, 200.0]);
+    assert_eq!(state(&*m).chain.moves(), 1);
+    m.set_param(Markov::CLEAR, 0.0);
+    m.reset();
+    assert_eq!(state(&*m).chain.moves(), 0);
+    assert_eq!(line(&mut *m, &major, 0.0, 3)[0], 1200, "the style plays from the start");
+}
+
+/// The same seed gives the same line, and another seed another.
+#[test]
+fn the_seed_picks_the_line() {
+    let major = tables(&[(0, &MAJOR)]);
+    let first = line(&mut *module(&[]), &major, 0.0, 64);
+    let again = line(&mut *module(&[]), &major, 0.0, 64);
+    let other = line(&mut *module(&[(Markov::SEED, 2.0)]), &major, 0.0, 64);
+    assert_eq!(first, again);
+    assert_ne!(first, other);
+}
+
+/// A register with no note of the scale plays nothing, and the gate stays
+/// low.
+#[test]
+fn an_empty_register_plays_nothing() {
+    let only_c = tables(&[(0, &[0])]);
+    let mut m = module(&[(Markov::LOWEST, 1.0), (Markov::SPAN, 5.0)]);
+    assert!(steps(&mut *m, &only_c, 0.0, 8).iter().all(Option::is_none));
+}
+
+/// A new take does not join the last, and with Learn off nothing is learned.
+#[test]
+fn takes_and_learn_off() {
+    let major = tables(&[(0, &MAJOR)]);
+    let mut m = module(&[(Markov::SPAN, 11.0), (Markov::LEARN, 1.0)]);
+    teach(&mut *m, &major, &[0.0, 200.0]);
+    m.set_param(Markov::LEARN, 0.0);
+    teach(&mut *m, &major, &[700.0, 900.0]);
+    assert_eq!(state(&*m).chain.moves(), 1, "Learn off learns nothing");
+    m.set_param(Markov::LEARN, 1.0);
+    teach(&mut *m, &major, &[400.0, 500.0]);
+    let chain = &state(&*m).chain;
+    assert_eq!(chain.count(1, 2), 0, "no move joins the takes");
+    assert_eq!(chain.moves(), 2);
+}
+
+/// The readout names the style, the scale's colour, the degree and note,
+/// and what was learned.
+#[test]
+fn the_readout_says_what_it_plays() {
+    let read = |displays: &[f32], style: f32| {
+        let mut params: Vec<f32> = MARKOV.params.iter().map(|p| p.default).collect();
+        params[Markov::STYLE] = style;
+        degree_text(&loom_core::PanelRead {
+            displays,
+            params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
-        };
-        (learned_text(&read), saved_text(&read))
+        })
     };
+    assert_eq!(read(&[5.0, cents(700.0), 0.0, 1.0], 0.0), "Folk, major · degree 5, G4");
     assert_eq!(
-        read(0.0, 0.0),
-        ("Nothing learned".into(), "Turn on Learn and play".into())
+        read(&[1.0, cents(-300.0), 12.0, 0.0], 1.0),
+        "Hymn, minor · degree 1, A3 · learned 12 moves, not saved"
     );
-    assert_eq!(
-        read(1.0, 0.0),
-        ("1 note, 0 moves".into(), "Learned, not saved yet".into())
-    );
-    assert_eq!(
-        read(5.0, 1.0),
-        ("5 notes, 1 move".into(), "Learned, not saved yet".into())
-    );
+    assert_eq!(read(&[0.0, 0.0, 1.0, 3.0], 4.0), "Even · 1 learned move set aside");
+    assert_eq!(note_name(cents(712.0)), "G4 +12¢");
 }
 
-/// The reset input goes back to the first note learned and forgets
-/// nothing; `reset()`, as Panic calls it, forgets everything.
-#[test]
-fn the_reset_input_keeps_what_it_learned_and_panic_forgets() {
-    let mut m = module(&[]);
-    let taught = [semi(0), semi(2), semi(4), semi(0)];
-    teach(&mut *m, &taught);
-    line(&mut *m, 2);
-    let reset: Vec<f32> = (0..10).map(|i| if i < 5 { 1.0 } else { 0.0 }).collect();
-    let silent = vec![0.0; 10];
-    process(&mut *m, &silent, &reset, &silent, &silent);
-    assert_eq!(line(&mut *m, 3), [semi(0), semi(2), semi(4)]);
-    m.reset();
-    assert_eq!(state(&*m).learned, 0);
-    assert_eq!(steps(&mut *m, 1), [None]);
-}
-
-/// A pitch that is not finite is not learned, and does not break the take.
-#[test]
-fn a_non_finite_pitch_is_not_learned() {
-    let mut m = module(&[]);
-    teach(&mut *m, &[semi(0), f32::NAN, f32::INFINITY, semi(2)]);
-    let markov = state(&*m);
-    assert_eq!(markov.learned, 2);
-    assert_eq!(markov.chain.count(0, 1), 1);
-}
-
-/// Notes within half a cent are one note; a cent apart, two.
-#[test]
-fn notes_are_learned_to_the_cent() {
-    let mut m = module(&[]);
-    let cent = 0.1 / 1200.0;
-    teach(&mut *m, &[semi(0), semi(0) + 0.4 * cent, semi(0) + cent]);
-    assert_eq!(state(&*m).learned, 2);
-}
-
-/// The same seed and moves give the same line; another seed, another.
-#[test]
-fn the_seed_picks_the_line() {
-    let taught = [semi(0), semi(2), semi(0), semi(4), semi(0), semi(5), semi(0)];
-    let play = |seed: f32| {
-        let mut m = module(&[(Markov::SEED, seed)]);
-        teach(&mut *m, &taught);
-        line(&mut *m, 64)
-    };
-    assert_eq!(play(3.0), play(3.0));
-    assert_ne!(play(3.0), play(4.0));
-}
-
-/// The output is the same whether the clocks come in one block or one
-/// frame at a time (hard rule 2).
+/// One frame at a time plays the same as one block.
 #[test]
 fn one_frame_at_a_time_plays_the_same() {
-    let taught = [semi(0), semi(2), semi(0), semi(4), semi(0)];
-    let frames = 400;
-    let clock: Vec<f32> = (0..frames).map(|i| if i % 10 < 5 { 1.0 } else { 0.0 }).collect();
+    let major = tables(&[(0, &MAJOR)]);
+    let frames = 600;
+    let clock = pulses(frames);
     let silent = vec![0.0; frames];
-    let mut whole = module(&[]);
-    teach(&mut *whole, &taught);
-    let whole = process(&mut *whole, &clock, &silent, &silent, &silent);
-    let mut framed = module(&[]);
-    teach(&mut *framed, &taught);
-    let (mut pitch, mut gate) = (Vec::new(), Vec::new());
+    let block = process(&mut *module(&[]), &major, &silent, [&clock, &silent, &silent, &silent]);
+    let mut m = module(&[]);
+    let mut pitch = Vec::new();
     for i in 0..frames {
-        let out = process(
-            &mut *framed,
-            &clock[i..=i],
-            &silent[i..=i],
-            &silent[i..=i],
-            &silent[i..=i],
-        );
-        pitch.extend(out.pitch);
-        gate.extend(out.gate);
+        let out = process(&mut *m, &major, &[0.0], [&clock[i..=i], &[0.0], &[0.0], &[0.0]]);
+        pitch.push(out.pitch[0]);
     }
-    assert_eq!(whole.pitch, pitch);
-    assert_eq!(whole.gate, gate);
+    assert_eq!(block.pitch, pitch);
 }

@@ -42,6 +42,7 @@ const QUIET_PARTS: &[&[(OutputKey, &str)]] = &[
     route::QUIET,
     structure::QUIET,
     test_modules::QUIET,
+    ui::QUIET,
     voice::QUIET,
     // keep-sorted end
 ];

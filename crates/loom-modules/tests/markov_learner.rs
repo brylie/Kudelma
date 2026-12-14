@@ -1,5 +1,5 @@
-//! The Markov learner example (generators.md, Markov): Markov learns from
-//! the built-in Changing melody and plays its own line, and an edit
+//! The Markov learner example (generators.md, Markov): Markov plays its
+//! style and learns from the built-in Changing melody on top, and an edit
 //! elsewhere in the patch keeps what it learned (state handover on a new
 //! schedule).
 
@@ -14,8 +14,7 @@ const FRAMES: usize = 192_000;
 /// The frame of the edit: one bar in, once it has learned.
 const EDIT: usize = 96_000;
 
-/// The example plays: once the melody's first note is learned, every
-/// step plucks the sine, in both halves of the render.
+/// The example plays from the start, in both halves of the render.
 #[test]
 fn the_learner_plays_what_it_learns() {
     let (left, _) = render(&mut load_raw("markov-learner.ron"), FRAMES, 512, &[]);
@@ -26,7 +25,7 @@ fn the_learner_plays_what_it_learns() {
 
 /// A module added elsewhere while the patch plays keeps Markov's table and
 /// its stream: the render equals one with no edit. A Markov made fresh by
-/// the edit would go silent, then play another line.
+/// the edit would start its line again and forget its learned moves.
 #[test]
 fn an_edit_elsewhere_keeps_what_it_learned() {
     let (left, right) = render(&mut load_raw("markov-learner.ron"), FRAMES, 64, &[]);

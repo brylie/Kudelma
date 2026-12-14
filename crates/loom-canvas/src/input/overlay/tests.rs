@@ -582,7 +582,10 @@ fn the_drop_target_is_a_dashed_orange_ring_outside_the_part() {
         2,
         300.0,
         PortShape::Circle,
-        vec![widget(WidgetViewKind::XyPad { parts: Box::default() })],
+        vec![widget(WidgetViewKind::XyPad {
+            parts: Box::default(),
+            corners: None,
+        })],
     );
     pad.panel.height = 6;
     let scene = Scene::new(vec![tile(1, 0.0, PortShape::Circle, Vec::new()), pad], Vec::new());
@@ -694,4 +697,45 @@ fn the_row_box_does_not_follow_a_restyle() {
         1.0,
     );
     assert_ne!(want, restyled, "the restyle would have moved it");
+}
+
+/// While an XY pad's corner output has the focus, that corner's tick is
+/// drawn bold over the pad, and no other corner's is (panel-widgets.md, XY
+/// pad).
+#[test]
+fn a_corner_output_s_row_makes_its_tick_bold() {
+    let mut pad = tile(
+        2,
+        0.0,
+        PortShape::Circle,
+        vec![widget(WidgetViewKind::XyPad {
+            parts: Box::default(),
+            corners: Some([0, 1, 2, 3]),
+        })],
+    );
+    pad.panel.height = 6;
+    let scene = Scene::new(vec![pad], Vec::new());
+    let none = BTreeSet::new();
+    let bold = DARK.canvas.controls.corner_tick_bold;
+    let arms = |focused: Option<PortRef>| -> Vec<Rect> {
+        let model = CanvasModel::new(&scene, &none).focused_port(focused);
+        let overlay = model.overlay(&at(1.0), &LinesCache::default());
+        overlay
+            .shapes
+            .iter()
+            .filter(|s| s.fill() == packed(DARK.surfaces.text_dim))
+            .map(rect_of)
+            .filter(|r| (r.width - bold).abs() < 1e-3 || (r.height - bold).abs() < 1e-3)
+            .collect()
+    };
+    assert!(arms(None).is_empty(), "no row has the focus");
+    let top_right = PortRef {
+        module: 2,
+        output: true,
+        index: 1,
+    };
+    let got = arms(Some(top_right));
+    let area = xy_area(scene.module(2).unwrap().widget_bounds(0).unwrap(), &DARK);
+    let want = crate::controls::corner_tick(area, 1, bold, &DARK);
+    assert_eq!(got, want.to_vec(), "the top right tick, bold");
 }

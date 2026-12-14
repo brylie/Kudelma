@@ -245,6 +245,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "bias",
     "bit",
     "bits",
+    "body",
     "c",
     "cut",
     "d",
@@ -306,9 +307,11 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "rule",
     "run",
     "seed",
+    "set",
     "show",
     "side",
     "size",
+    "span",
     "step",
     "stop",
     "sub",
@@ -326,6 +329,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "wrap",
     "x",
     "y",
+    "zoom",
     // keep-sorted end
 ];
 
@@ -402,9 +406,13 @@ fn labels_are_in_sentence_case() {
         "Hz",
         "LFO",
         "MIDI",
+        // San Marco, a named Julia set (a place name).
+        "Marco",
         "Q",
         "RMS",
         "SVF",
+        "X",
+        "Y",
         "dB",
         "dB/oct",
         "kHz",

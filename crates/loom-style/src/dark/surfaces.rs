@@ -15,6 +15,12 @@ pub(crate) const SURFACES: Surfaces = Surfaces {
     control_body: hex(0x3A3E47),
     control_track: hex(0x454954),
     control_edge: hex(0x888E9A),
+    key_white: hex(0xD3D7DE),
+    key_black: hex(0x262A31),
+    key_held_white: hex(0x7C4E06),
+    key_held_black: hex(0xF5A623),
+    key_away_white: hex(0x6A5A44),
+    key_away_black: hex(0xA8956F),
     text: hex(0xECEEF2),
     text_dim: hex(0x9AA0AD),
 };

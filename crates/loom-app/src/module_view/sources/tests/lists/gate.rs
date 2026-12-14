@@ -1,20 +1,7 @@
 //! The gate set's entries in the module view's lists.
 
-use loom_core::{OutputKey, output};
-use loom_modules::gate;
+use loom_core::OutputKey;
 
-/// The gate set's part of [`super::QUIET`].
-pub(super) const QUIET: &[(OutputKey, &str)] = &[
-    (
-        output!(gate::MARKOV, "pitch"),
-        "Learn is off, so it learns nothing and stays silent",
-    ),
-    (
-        output!(gate::MARKOV, "gate"),
-        "Learn is off, so it learns nothing and stays silent",
-    ),
-    (
-        output!(gate::MARKOV, "trigger"),
-        "Learn is off, so it learns nothing and stays silent",
-    ),
-];
+/// The gate set's part of [`super::QUIET`]: none. Markov plays its style
+/// with nothing taught, so every gate-set output carries a signal.
+pub(super) const QUIET: &[(OutputKey, &str)] = &[];
