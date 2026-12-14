@@ -179,7 +179,7 @@ impl XyTrace {
 }
 
 impl XyTrace {
-    /// [`XyTrace::trace`] for a window longer than the short store: the long
+    /// [`XyTrace::trace_centred`] for a window longer than the short store: the long
     /// store's pairs in the window, at most [`MAX_POINTS`] of the newest.
     fn long_trace(&self, frames: u64, range: f32, centre: f32, rotate: bool, full: bool) -> loom_canvas::Trace {
         let start = self.next.unwrap_or(0).saturating_sub(frames);
