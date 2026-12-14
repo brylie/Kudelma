@@ -36,6 +36,27 @@ pub(crate) enum Message {
     },
     /// A job is done.
     Arrived(Box<Arrived>),
+    /// A choice in the Table list of wavetable slot `index` of `module`: the
+    /// built-in table at `choice` (`docs/design/wavetables.md`, In the
+    /// inspector).
+    Table {
+        /// The module.
+        module: u32,
+        /// Its data slot.
+        index: usize,
+        /// The place of the choice in the list.
+        choice: usize,
+    },
+    /// A choice in the Frame length list of wavetable slot `index` of
+    /// `module` (`docs/design/wavetables.md`, Frame length).
+    FrameLength {
+        /// The module.
+        module: u32,
+        /// Its data slot.
+        index: usize,
+        /// The frame length chosen, in samples.
+        length: u32,
+    },
 }
 
 /// What an undo or a redo does not bring back, for lack of room.
@@ -509,6 +530,10 @@ impl App {
     pub(crate) fn audio_data_message(&mut self, message: Message) {
         match message {
             Message::Choose { module, index } => self.choose_audio(ModuleId(module), index),
+            Message::Table { module, index, choice } => self.choose_table(ModuleId(module), index, choice),
+            Message::FrameLength { module, index, length } => {
+                self.choose_frame_length(ModuleId(module), index, length);
+            }
             Message::Arrived(arrived) => {
                 // New, Open, or a restore came first.
                 if arrived.session == self.session.id {
@@ -1231,9 +1256,15 @@ impl App {
             let encoded = self.session.audio.store.encoded();
             encoded.put(loaded.buffer.source(), Arc::clone(bytes));
         }
-        let Some(limits) = chosen.descriptor.data[chosen.index].buffer() else {
+        let spec = &chosen.descriptor.data[chosen.index];
+        let Some(limits) = spec.buffer() else {
             return Ok(());
         };
+        if limits.wavetable {
+            let text = table::loaded_words(&name::quoted(&file), spec.label, loaded, limits);
+            self.say_chosen(&text, !loaded.changes.texts().is_empty());
+            return Ok(());
+        }
         let mut parts = Vec::new();
         if loaded.changes.kept.is_none() {
             let source = loaded.buffer.source();
@@ -1524,5 +1555,7 @@ pub(crate) fn load_now(loaded: &mut crate::Loaded) {
 }
 
 mod levels;
+mod table;
+pub(crate) use table::TableRow;
 #[cfg(test)]
 pub(crate) mod tests;

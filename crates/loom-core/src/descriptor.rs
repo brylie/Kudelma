@@ -20,7 +20,8 @@ pub use category::{CATEGORIES, Category, category_by_slug};
 pub use data::{
     BufferSpec, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS,
     MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, PatternSpec, WAVETABLE_FRAME, builtin_level_samples,
-    wavetable_default_length, wavetable_frames, wavetable_length_problem, wavetable_level_samples,
+    wavetable_default_length, wavetable_frames, wavetable_length_choices, wavetable_length_problem,
+    wavetable_level_samples,
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{

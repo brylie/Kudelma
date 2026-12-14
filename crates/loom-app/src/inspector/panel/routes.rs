@@ -66,6 +66,33 @@ impl App {
             return Some(message);
         }
         let model = self.inspector_model();
+        if let Inspector::Module(m) = &model {
+            use crate::audio_data::Message as Audio;
+            let panel = ids::panel(m.id);
+            for row in &m.buffers {
+                let Some(table) = &row.table else {
+                    continue;
+                };
+                let (module, at) = (m.id, row.index);
+                if *id == ids::table_list(&panel, row.name) {
+                    return Some(Message::AudioData(Audio::Table {
+                        module,
+                        index: at,
+                        choice: index,
+                    }));
+                }
+                if let Some(lengths) = &table.lengths
+                    && *id == ids::frame_length_list(&panel, row.name)
+                {
+                    let length = *lengths.lengths.get(index)?;
+                    return Some(Message::AudioData(Audio::FrameLength {
+                        module,
+                        index: at,
+                        length,
+                    }));
+                }
+            }
+        }
         if let Inspector::Slot(s) = &model
             && *id == ids::part(&ids::panel(s.id), "part")
         {

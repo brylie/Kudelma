@@ -1001,6 +1001,8 @@ impl Message {
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
             Self::Key(_)
             | Self::AudioData(audio_data::Message::Choose { .. })
+            | Self::AudioData(audio_data::Message::Table { .. })
+            | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
