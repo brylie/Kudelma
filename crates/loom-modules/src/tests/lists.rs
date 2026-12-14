@@ -26,6 +26,7 @@ mod midi;
 mod mix;
 mod note;
 mod osc;
+mod pattern;
 mod phase;
 mod phys;
 mod pitch;
@@ -49,6 +50,7 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     midi::INSPECTOR_ONLY,
     note::INSPECTOR_ONLY,
     osc::INSPECTOR_ONLY,
+    pattern::INSPECTOR_ONLY,
     phase::INSPECTOR_ONLY,
     phys::INSPECTOR_ONLY,
     pitch::INSPECTOR_ONLY,
@@ -83,6 +85,7 @@ const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     mix::NON_KNOB,
     note::NON_KNOB,
     osc::NON_KNOB,
+    pattern::NON_KNOB,
     phase::NON_KNOB,
     pitch::NON_KNOB,
     rand::NON_KNOB,
@@ -132,6 +135,7 @@ const MULTIPLES_PARTS: &[&[ParamKey]] = &[
     dynamics::MULTIPLES,
     env::MULTIPLES,
     eq::MULTIPLES,
+    pattern::MULTIPLES,
     phys::MULTIPLES,
     // keep-sorted end
 ];

@@ -326,7 +326,9 @@ impl App {
             }
             // The cell the keys are on in a step grid, for the screen
             // reader, as on the canvas.
-            CanvasEvent::CellFocused(_) => self.view_event(View::Pane, event),
+            CanvasEvent::CellFocused(_) | CanvasEvent::KeyFocused(_) | CanvasEvent::CurveFocused(_) => {
+                self.view_event(View::Pane, event)
+            }
             // The pane shows the tile's grids at the canvas's scroll.
             CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
@@ -346,6 +348,11 @@ impl App {
             CanvasEvent::TabOut { .. }
             | CanvasEvent::ButtonPressed { .. }
             | CanvasEvent::ButtonReleased { .. }
+            | CanvasEvent::KeyDown { .. }
+            | CanvasEvent::KeyUp { .. }
+            | CanvasEvent::KeyLatch { .. }
+            | CanvasEvent::KeysUnlatch { .. }
+            | CanvasEvent::KeysOctave { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::SetValue { .. }
             | CanvasEvent::GridEdit { .. }

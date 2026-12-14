@@ -105,6 +105,7 @@ impl ItemFacts {
                     facts.own = WidgetKind::Readout {
                         width: TEXT_READOUT_WIDTH,
                         text: Some(text),
+                        empty: None,
                     };
                 }
                 facts.trigger = item.kind == ItemKind::Display
@@ -139,7 +140,11 @@ impl ItemFacts {
             PanelKind::Light => WidgetKind::Light,
             PanelKind::Readout => match self.own {
                 WidgetKind::Readout { .. } => self.own,
-                _ => WidgetKind::Readout { width: 3, text: None },
+                _ => WidgetKind::Readout {
+                    width: 3,
+                    text: None,
+                    empty: None,
+                },
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,
@@ -250,6 +255,7 @@ fn facts_within<K: ItemKinds>(kinds: &K, level: &K::Level, exposed: &Exposed, st
 pub(crate) fn member_entry(members: usize) -> Exposed {
     let count = members.max(1) as f32;
     Exposed {
+        hover: None,
         name: MEMBER_PARAM.to_string(),
         module: MEMBER_LID,
         item: ItemRef::param(MEMBER_PARAM),

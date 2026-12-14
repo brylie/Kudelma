@@ -39,6 +39,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 mod curve_input;
+mod curve_keys;
 mod event;
 mod expose_hint;
 mod face_input;
@@ -49,6 +50,7 @@ mod grid_keys;
 mod grid_scroll;
 mod handle;
 mod hover_text;
+mod keys_input;
 mod map;
 mod overlay;
 mod paint;
@@ -61,12 +63,15 @@ mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
 pub use curve_input::CurvePart;
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, GridEdit};
+pub use curve_keys::{
+    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+};
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
-    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, VALUE_HINT,
-    VALUE_SCROLL_HINT,
+    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, KEYS_LEARN_HINT,
+    VALUE_HINT, VALUE_SCROLL_HINT,
 };
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
@@ -170,6 +175,13 @@ pub struct CanvasModel<'a> {
     /// lane and step: a screen reader's Focus on a cell (panel-widgets.md,
     /// Step grid, Screen reader).
     focus_cell: Option<(usize, usize)>,
+    /// The key a focus request puts the keyboard on inside a Keys widget,
+    /// from C: a screen reader's Focus on a key (panel-widgets.md, Keys).
+    focus_piano: Option<u8>,
+    /// The part of a curve a focus request selects: a screen reader's
+    /// Focus on a point's or a segment's slider (panel-widgets.md, Curve,
+    /// Screen reader).
+    focus_curve: Option<CurvePart>,
     /// True when the focus request opens the typed field on its cell:
     /// the cell menu's "Set value…" (panel-widgets.md, Step grid, Context
     /// menu).
@@ -321,6 +333,10 @@ pub struct Still {
     /// With the focus on a step grid, the cell the keyboard is on, as
     /// (lane, step), as after Enter. It must be in view.
     pub cell: Option<(usize, usize)>,
+    /// With the focus on a curve, the point or segment selected inside
+    /// it, as after Enter and the arrows. Its mark shows on a selected
+    /// tile.
+    pub curve: Option<CurvePart>,
     /// Where the pointer is, in world coordinates. What is under it draws
     /// as hovered: the port ring, the cables and modulation lines in focus,
     /// and, during a wiring drag, the loose cable end and the drop
@@ -506,7 +522,9 @@ impl PointerDrag {
             | Interaction::Pad { module, widget, .. }
             | Interaction::Handle { module, widget, .. }
             | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
-            Interaction::Holding { module, widget } => Self::Button(*module, *widget),
+            Interaction::Holding { module, widget } | Interaction::Playing { module, widget, .. } => {
+                Self::Button(*module, *widget)
+            }
             Interaction::Wiring { from, pulled } => Self::Wire {
                 from: *from,
                 pulled: *pulled,
@@ -564,6 +582,8 @@ impl<'a> CanvasModel<'a> {
             focus_request: (0, None),
             focus_handle: None,
             focus_cell: None,
+            focus_piano: None,
+            focus_curve: None,
             focus_typing: false,
             level_key: 0,
             level_camera: None,
@@ -619,6 +639,8 @@ impl<'a> CanvasModel<'a> {
             focus_request,
             focus_handle: _,
             focus_cell: _,
+            focus_piano: _,
+            focus_curve: _,
             focus_typing: _,
             level_key,
             level_camera,
@@ -697,6 +719,14 @@ impl<'a> CanvasModel<'a> {
             && let Some((widget, handle)) = self.handle_at(module, world)
         {
             return Hit::Handle { module, widget, handle };
+        }
+        // The keys take the pointer where a tile draws its controls, as a
+        // step grid does.
+        if let Hit::Module(module) = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, key)) = self.key_at(module, world)
+        {
+            return Hit::Key { module, widget, key };
         }
         // A step grid is drawn, and so takes the pointer, where a tile draws
         // its controls.
@@ -1026,6 +1056,19 @@ impl<'a> CanvasModel<'a> {
     /// its control is a step grid: the keyboard is then inside the grid.
     pub fn focus_cell(mut self, cell: Option<(usize, usize)>) -> Self {
         self.focus_cell = cell;
+        self
+    }
+
+    /// The key the focus request puts the keyboard on, from C, when its
+    /// control is a Keys widget.
+    pub fn focus_piano(mut self, key: Option<u8>) -> Self {
+        self.focus_piano = key;
+        self
+    }
+
+    /// The part of a curve the focus request selects inside it.
+    pub fn focus_curve(mut self, part: Option<CurvePart>) -> Self {
+        self.focus_curve = part;
         self
     }
 
@@ -1501,6 +1544,10 @@ enum Interaction {
     /// is, so a release always follows the press. The tile does not move.
     /// The app decides whether that release changes a parameter.
     Holding { module: u32, widget: usize },
+    /// The pointer holds one key of a Keys widget. Dragging onto another
+    /// key moves the hold there; pointer up lets go (panel-widgets.md,
+    /// Keys).
+    Playing { module: u32, widget: usize, key: u8 },
     Wiring {
         from: PortRef,
         /// True when the drag began by pulling a cable off an input. Then a
@@ -1586,7 +1633,7 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
-            Self::Holding { .. } => Cursor::Pointer,
+            Self::Holding { .. } | Self::Playing { .. } => Cursor::Pointer,
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
             Self::Grid { drag, moved, .. } => match drag {
@@ -1687,9 +1734,6 @@ pub struct CanvasInput {
     last_grid_click: Option<grid_input::GridClick>,
     /// The last click on a curve, so a second press can be a double-click.
     last_curve_click: Option<curve_input::CurveClick>,
-    /// The curve part the last press selected: the tile, the curve's
-    /// widget index, and the part. View state for the keys.
-    curve_selected: Option<(u32, usize, curve_input::CurvePart)>,
     /// The scrolls of step grids this reaction made, by tile and widget,
     /// which the app has not given back yet: later steps of the same
     /// reaction see them. Cleared at the start of each.
@@ -1727,6 +1771,9 @@ pub struct CanvasInput {
     /// other key is still down on it. Replacing a key's hold releases the
     /// button that key was holding, when nothing else is holding it.
     key_holds: [Option<KeyHold>; 2],
+    /// The key of each Keys widget last pressed or moved to, so Tab lands
+    /// on it again (panel-widgets.md, Keys). Keyed by module and widget.
+    keys_last: std::collections::BTreeMap<(u32, usize), u8>,
     /// Modules with lights on screen, as last reported.
     reported_lights: Option<Vec<u32>>,
     /// Modules with controls on screen, as last reported.
@@ -1877,6 +1924,8 @@ impl CanvasInput {
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
+        let key_before = self.focus.piano_key();
+        let curve_before = self.focus.curve_part();
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
@@ -1894,6 +1943,8 @@ impl CanvasInput {
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
         let cell_after = self.focus.grid_cell();
+        let key_after = self.focus.piano_key();
+        let curve_after = self.focus.curve_part();
         // The keys on a cell make it the grid's current cell, however they
         // got there: a key, or a screen reader's Focus.
         if let (Some((module, widget)), Some(cell)) = (after, cell_after)
@@ -1931,6 +1982,16 @@ impl CanvasInput {
             if cell.is_some() {
                 out.emit(CanvasEvent::CellFocused(cell));
             }
+            if key_after.is_some() {
+                out.emit(CanvasEvent::KeyFocused(key_after));
+            }
+            if curve_after.is_some() {
+                out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
+            }
+        } else if key_after != key_before {
+            out.emit(CanvasEvent::KeyFocused(key_after));
+        } else if curve_after != curve_before {
+            out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
         } else if handle_after != handle_before {
             out.emit(CanvasEvent::HandleFocused(handle_after));
         } else if cell_after != cell_before {
@@ -2192,12 +2253,14 @@ impl CanvasInput {
     }
 }
 
-/// One key holding one button down.
+/// One key holding one button, or one key of a Keys widget, down.
 #[derive(Clone, Copy)]
 struct KeyHold {
     key: Key,
     module: u32,
     widget: usize,
+    /// The key of a Keys widget it plays, from C, or `None` for a button.
+    piano: Option<u8>,
 }
 
 /// True when a press at `screen` is the second click of a double-click

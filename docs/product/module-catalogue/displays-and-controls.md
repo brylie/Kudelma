@@ -13,5 +13,5 @@ Part of the [module catalogue](../module-catalogue.md), which says how to read a
 | MT-UI-01 | Button | A large button that outputs a toggle or momentary gate. | | M1 | FR-LIB-27 | Built (`loom.control.button`) |
 | MT-UI-02 | Macro | A knob or slider whose value is a signal. One macro can drive many parameters through modulation assignments. | Smoothing | M2 | FR-LIB-12 | Built (`loom.control.macro`) |
 | MT-UI-03 | XY and vector pad | A two-axis control, or one point that blends between several sources. Its outputs are X, Y, and four corner levels that always blend to a steady loudness. There is no one-axis view: Crossfade does that job. Proposed: several outputs, each rising as the point nears its own place on the surface. | Smoothing | M3 | FR-LIB-12 | Built (`loom.control.xy-pad`, [note effects and players](../../design/note-effects.md#xy-pad-mt-ui-03)) |
-| MT-UI-04 | Keyboard | Plays notes from the canvas or a front panel. | | M3 | New | Planned |
+| MT-UI-04 | Keyboard | Plays notes from the canvas or a front panel. | | M3 | New | Built (`loom.control.keyboard`, [note effects and players](../../design/note-effects.md#keyboard-mt-ui-04)) |
 | MT-UI-05 | Pad bank | A bank of pads. Each pad sends its own stored value, and a gate while it is pressed. | Smoothing | M3 | New | Idea |

@@ -20,6 +20,46 @@ pub(super) fn grip_mark(bounds: Rect) -> Rect {
 }
 
 impl CanvasModel<'_> {
+    /// An XY pad's corner tick drawn bold while its output's port row has
+    /// the pointer or the focus, so the jack and its corner go together
+    /// (panel-widgets.md, XY pad).
+    fn corner_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let ports = [Self::hovered_port(state), self.focused_port];
+        for port in ports.into_iter().flatten().filter(|port| port.output) {
+            let Some(module) = self.scene.module(port.module) else {
+                continue;
+            };
+            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+                continue;
+            }
+            for (widget, view) in module.panel.widgets.iter().enumerate() {
+                let WidgetViewKind::XyPad {
+                    corners: Some(corners), ..
+                } = &view.kind
+                else {
+                    continue;
+                };
+                let (Some(corner), Some(rect)) = (
+                    corners.iter().position(|&index| index == port.index),
+                    module.widget_bounds(widget),
+                ) else {
+                    continue;
+                };
+                let area = crate::controls::xy_area(rect, self.style);
+                let line = self.style.canvas.controls.corner_tick_bold;
+                for arm in crate::controls::corner_tick(area, corner, line, self.style) {
+                    overlay.shapes.push(Shape::new(
+                        arm,
+                        0.0,
+                        self.style.surfaces.text_dim,
+                        Color::TRANSPARENT,
+                        0.0,
+                    ));
+                }
+            }
+        }
+    }
+
     /// A face's marks over the scene (module-faces.md): the thicker curve
     /// of the response the handles sit on while the face has the focus, and
     /// of a response whose output's row has the focus or the pointer; and,
@@ -264,6 +304,7 @@ impl CanvasModel<'_> {
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
         // Each curve's live position.
+        self.snap_marks(state, &mut overlay);
         self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
@@ -435,6 +476,7 @@ impl CanvasModel<'_> {
         }
         self.row_marks(state, &mut overlay);
         self.face_marks(state, &mut overlay);
+        self.corner_marks(state, &mut overlay);
         // The focus ring shows for keyboard focus only. After a click or a
         // drag the pointer already shows where the user is, and the ring
         // would only crowd the value text (#92).
@@ -446,13 +488,13 @@ impl CanvasModel<'_> {
             // to a slot whose part was just removed, gets no ring. A face
             // draws its own (`face_marks`). A step grid is no control but
             // takes the ring round it, as a control does.
-            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_)))
+            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Curve(_)))
         {
             let (ring, radius) = match view.kind {
                 // A step grid's lane names and cells reach its edges, so its
                 // ring stands wholly outside it, with the focus gap between,
                 // in screen pixels as a tile's ring does.
-                WidgetViewKind::Grid(_) => {
+                WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {
                     let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
                     (rect.expand(reach), p.canvas.controls.focus_plain.radius + reach)
                 }
@@ -484,11 +526,61 @@ impl CanvasModel<'_> {
                     p.canvas.part_focus_ring,
                 ));
             }
+            // The focused key: a ring inset inside it, against its fill,
+            // and a bar in the focus colour on the tile under it. At the
+            // middle zoom step only the widget's ring shows
+            // (panel-widgets.md, Keys).
+            if matches!(view.kind, WidgetViewKind::Keys) && self.steps(state).of(module) == Detail::Full {
+                let key = usize::from(self.roving_key(state, module, widget));
+                let controls = &p.canvas.controls;
+                // A white key's ring keeps to its free part, below the
+                // black keys, so it never crosses them.
+                let body = crate::keys::key_rect(rect, key, self.style);
+                let body = if crate::keys::is_black(key) {
+                    body
+                } else {
+                    let top = controls.key_black[1] + controls.key_gap;
+                    Rect::new(
+                        Point::new(body.x, body.y + top),
+                        loom_ui_core::Size::new(body.width, (body.height - top).max(0.0)),
+                    )
+                };
+                let held = self
+                    .values
+                    .and_then(|v| v.get(module, widget))
+                    .and_then(|v| v.keys.as_ref())
+                    .is_some_and(|k| k.is_held(key));
+                // Light on a dark fill, dark on a light one.
+                let dark_fill = crate::keys::is_black(key) != held;
+                let colour = if dark_fill {
+                    p.surfaces.key_white
+                } else {
+                    p.surfaces.key_black
+                };
+                let inset = controls.key_ring_inset + controls.key_ring * 0.5;
+                overlay.shapes.push(marks::ring(
+                    body.expand(-inset),
+                    (controls.key_radius - inset).max(0.0),
+                    controls.key_ring,
+                    colour,
+                ));
+                let bar = crate::keys::bar_rect(rect, key, self.style);
+                overlay
+                    .shapes
+                    .push(Shape::new(bar, 0.0, p.roles.focus, p.roles.focus, 0.0));
+            }
             if let Some(cell) = state.focus.grid_cell() {
                 overlay
                     .shapes
                     .extend(self.cell_focus(module, widget, cell, px).into_iter().flatten());
             }
+        }
+        // The selected part of a curve shows after a click too: it is what
+        // Delete and the plus key act on (panel-widgets.md, Curve).
+        if let (Some((module, widget)), Some(part)) = (state.focus.control(), state.focus.curve_part())
+            && self.selection.contains(&module)
+        {
+            overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {

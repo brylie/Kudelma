@@ -21,6 +21,7 @@ use loom_core::{
     EngineConfig, EngineParts, InputKey, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, create_engine, input,
     output, param,
 };
+use loom_dsp::additive::{Bank, Partials, Settings};
 use loom_dsp::hard_sync::{Shape, Wave};
 use loom_modules::{io, osc, phase};
 use loom_test::{Harness, Signal};
@@ -40,10 +41,55 @@ const RATIO: f64 = 2.7;
 /// The width the Pulse plays at in these tests.
 const WIDTH: f32 = 0.3;
 
+/// The wave a module with `sync` plays, for the naive reference.
+#[derive(Clone, Copy)]
+enum Played {
+    /// One of the four basic shapes.
+    Basic(Shape),
+    /// The Additive's default partials, which depend on the speed.
+    Additive,
+}
+
+impl Played {
+    /// The wave at a fundamental `step` per sample.
+    fn at(self, step: f64) -> PlayedWave {
+        match self {
+            Self::Basic(shape) => PlayedWave::Basic(shape),
+            Self::Additive => {
+                let mut bank = Bank::new(RATE, 1);
+                bank.advance(step);
+                PlayedWave::Additive(Box::new(*bank.partials()))
+            }
+        }
+    }
+}
+
+/// [`Played`] at one speed, as a [`Wave`].
+enum PlayedWave {
+    Basic(Shape),
+    Additive(Box<Partials>),
+}
+
+impl Wave for PlayedWave {
+    fn value(&self, t: f64) -> f64 {
+        match self {
+            Self::Basic(shape) => shape.value(t),
+            Self::Additive(partials) => partials.value(t),
+        }
+    }
+
+    fn slope(&self, t: f64) -> f64 {
+        match self {
+            Self::Basic(shape) => shape.slope(t),
+            Self::Additive(partials) => partials.slope(t),
+        }
+    }
+}
+
 /// Every registered module with a `sync` input, with the shape it plays.
 // edge: finds every module with the shared `sync` input by name (ADR-0080).
 #[allow(clippy::disallowed_methods)]
-fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
+fn sync_modules() -> Vec<(&'static ModuleDescriptor, Played)> {
     let modules: Vec<_> = loom_modules::registry()
         .iter()
         .filter(|d| d.role.factory().is_some() && d.input_index("sync").is_some())
@@ -55,10 +101,11 @@ fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
         .filter(|d| d.id != loom_modules::chaos::CHAOTIC_SOURCE.id)
         .map(|d| {
             let shapes = [
-                (&osc::SINE, Shape::Sine),
-                (&osc::SAW, Shape::Saw),
-                (&osc::TRIANGLE, Shape::Triangle),
-                (&osc::PULSE, Shape::Pulse { width: WIDTH }),
+                (&osc::SINE, Played::Basic(Shape::Sine)),
+                (&osc::SAW, Played::Basic(Shape::Saw)),
+                (&osc::TRIANGLE, Played::Basic(Shape::Triangle)),
+                (&osc::PULSE, Played::Basic(Shape::Pulse { width: WIDTH })),
+                (&osc::ADDITIVE, Played::Additive),
             ];
             let Some(&(_, shape)) = shapes.iter().find(|(known, _)| std::ptr::eq(*known, d)) else {
                 panic!("{} has `sync`: add the wave it plays to this test", d.id)
@@ -66,7 +113,7 @@ fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
             (d, shape)
         })
         .collect();
-    assert_eq!(modules.len(), 4, "Sine, Saw, Pulse, and Triangle take `sync`");
+    assert_eq!(modules.len(), 5, "Sine, Saw, Pulse, Triangle, and Additive take `sync`");
     modules
 }
 
@@ -84,8 +131,10 @@ fn out(descriptor: &'static ModuleDescriptor) -> OutputKey {
     descriptor.output_key("out")
 }
 
-/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`].
-// edge: the Pulse's width is looked up by name for a module from the registry.
+/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`]
+/// and the Additive with no drift.
+// edge: the Pulse's width and the Additive's drift are looked up by name for a
+// module from the registry.
 #[allow(clippy::disallowed_methods)]
 fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
     let mut harness = Harness::new(descriptor)
@@ -93,6 +142,11 @@ fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harn
         .input(key(descriptor, "pitch"), Signal::constant(pitch::from_hz(hz as f32)));
     if descriptor.param_index("width").is_some() {
         harness = harness.param(descriptor.param_key("width"), WIDTH);
+    }
+    // The Additive drifts by default, so its cycles would not repeat:
+    // still, it plays the exact harmonic wave the reference reads.
+    if descriptor.param_index("drift").is_some() {
+        harness = harness.param(descriptor.param_key("drift"), 0.0);
     }
     harness
 }
@@ -211,7 +265,7 @@ fn alias_share(wave: &[f32]) -> f64 {
 
 /// The same synced wave with no band limit: the phase jumps to where each
 /// wrap leaves it, and `shape` is read there.
-fn naive(shape: Shape, step: f64, frames: usize) -> Vec<f32> {
+fn naive(shape: &impl Wave, step: f64, frames: usize) -> Vec<f32> {
     let master = MASTER / RATE;
     let mut own = 0.0f64;
     (0..frames)
@@ -232,7 +286,10 @@ fn naive(shape: Shape, step: f64, frames: usize) -> Vec<f32> {
 
 /// Every module, synced, keeps under 6% of the alias power of the same wave
 /// synced with no band limit (rule 21): both sides of each edge are
-/// corrected through the module, not only in the algorithm. Before the
+/// corrected through the module, not only in the algorithm. The Additive
+/// keeps under 12%: the correction covers a jump and a change of slope, and
+/// 16 partials up to the top of the band also bend sharply at a restart,
+/// which it does not reach (oscillators.md, acceptance criteria). Before the
 /// master's first wrap the module plays its free wave, which is not
 /// periodic with the master, so the measure starts 480 samples in, 11 whole
 /// master cycles, and runs one second.
@@ -245,15 +302,40 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
             .input(key(descriptor, "sync"), Signal::phase(MASTER));
         let played = render(descriptor, &synced);
         let second = RATE as usize;
-        let reference = naive(shape, hz / RATE, SKIP + second);
+        let reference = naive(&shape.at(hz / RATE), hz / RATE, SKIP + second);
         let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
+        let most = if matches!(shape, Played::Additive) { 0.12 } else { 0.06 };
         assert!(
-            left < 0.06,
+            left < most,
             "{}: {:.1}% of the naive alias power left",
             descriptor.id,
             left * 100.0
         );
     }
+}
+
+/// With one partial, the Additive synced keeps under the basic shapes' 6%,
+/// as Sine does: its 12% bound comes from the bends of many partials, and
+/// this pins the sync path itself (navigator ruling, 2026-12-14).
+#[test]
+fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
+    const SKIP: usize = 480;
+    let descriptor = &osc::ADDITIVE;
+    let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
+    let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
+        .param(param!(osc::ADDITIVE, "partials"), 1.0)
+        .input(key(descriptor, "sync"), Signal::phase(MASTER));
+    let played = render(descriptor, &synced);
+    let mut bank = Bank::new(RATE, 1);
+    bank.set(Settings {
+        partials: 1,
+        ..Settings::DEFAULT
+    });
+    bank.advance(hz / RATE);
+    let second = RATE as usize;
+    let reference = naive(bank.partials(), hz / RATE, SKIP + second);
+    let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
+    assert!(left < 0.06, "{:.1}% of the naive alias power left", left * 100.0);
 }
 
 /// An engine with output safety off, so the output is what the patch plays.

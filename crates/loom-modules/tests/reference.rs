@@ -10,7 +10,7 @@ use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings, input, param};
 use loom_modules::{
     ALL, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix,
-    note, osc, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
+    note, osc, pattern, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -31,6 +31,7 @@ mod midi_set;
 mod mix_set;
 mod note_set;
 mod osc_set;
+mod pattern_set;
 mod phase_set;
 mod phys_set;
 mod pitch_set;
@@ -363,6 +364,9 @@ fn every_dsp_module_has_a_reference_test() {
         &osc::PULSE,
         &osc::TRIANGLE,
         &osc::NOISE,
+        &osc::SWEEP,
+        &osc::MODAL,
+        &osc::ADDITIVE,
         &filter::SVF,
         &filter::ONEPOLE,
         &filter::LADDER,
@@ -384,6 +388,7 @@ fn every_dsp_module_has_a_reference_test() {
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &fx::ring::RING,
+        &fx::phaser::PHASER,
         &eq::EQ,
         &filter::CROSSOVER,
         &filter::slope::SLOPE,
@@ -468,6 +473,7 @@ fn every_dsp_module_has_a_reference_test() {
         &chaos::ITERATED_MAP,
         &chaos::CHAOTIC_SOURCE,
         &phys::BOUNCE,
+        &pattern::ESCAPE_TIME,
         &phys::BROWNIAN,
         &time::DELAY,
         &time::ALLPASS,
@@ -487,8 +493,10 @@ fn every_dsp_module_has_a_reference_test() {
         &structure::modes::SELECT,
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
+        &env::SEGMENT_ENVELOPE,
         &note::NOTE_VALUES,
         &ui::XY_PAD,
+        &ui::KEYBOARD,
         &midi::KEY_STATE,
     ]
     .map(|descriptor| descriptor.id);
@@ -597,6 +605,21 @@ fn ring_modulator() {
         .param(param!(fx::ring::RING, "mix"), 0.7)
         .param(param!(fx::ring::RING, "frequency"), 440.0)
         .check(reference!("ring_modulator"));
+}
+
+/// The Phaser on a falling tone, 6 stages swept at 4 Hz over 3 octaves
+/// with 70% feedback, so the notches move through the tone and the loop
+/// rings; the stereo offset makes the right side differ (phaser.md, rules).
+#[test]
+fn phaser() {
+    Harness::new(&fx::phaser::PHASER)
+        .seconds(0.25)
+        .input(input!(fx::phaser::PHASER, "in"), Signal::from_fn(falling_tone))
+        .param(param!(fx::phaser::PHASER, "stages"), 2.0)
+        .param(param!(fx::phaser::PHASER, "rate"), 4.0)
+        .param(param!(fx::phaser::PHASER, "depth"), 3.0)
+        .param(param!(fx::phaser::PHASER, "feedback"), 0.7)
+        .check(reference!("phaser"));
 }
 
 /// Every Delay mode built so far: a stereo burst, echoed at 50 ms with

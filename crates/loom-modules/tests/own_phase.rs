@@ -14,7 +14,7 @@
 use crate::common::slot_data;
 use loom_core::shared_names::own_phase::PHASE_MOD;
 use loom_core::testing::run_with_context;
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext};
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType};
 use loom_modules::sample;
 
 const RATE: f32 = 48_000.0;
@@ -47,10 +47,12 @@ fn render(descriptor: &'static ModuleDescriptor, phase_in: usize, cabled: bool) 
 }
 
 /// The first output of `descriptor` over [`FRAMES`] frames, with each
-/// `(input, signal)` of `cables` on a cable. Every other input has none: a
-/// `Value` input reads its value, and any other input reads zeros, what an
-/// own phase feeds, and what bar phase, beat phase, and the play gate read
-/// on the stopped transport `run` uses.
+/// `(input, signal)` of `cables` on a cable. Every other input has none: an
+/// audio input reads a 440 Hz sine, so an effect swept by its own phase,
+/// such as the Phaser, has a sound to move; another `Value` input reads its
+/// value, and any other input reads zeros, what an own phase feeds, and
+/// what bar phase, beat phase, and the play gate read on the stopped
+/// transport `run` uses.
 fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
     let Some(create) = descriptor.role.factory() else {
         unreachable!("filtered to DSP modules")
@@ -64,6 +66,9 @@ fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]
         .inputs
         .iter()
         .map(|p| match p.default {
+            PortDefault::Value(_) if p.signal == SignalType::Audio => (0..FRAMES)
+                .map(|n| (0.5 * (core::f64::consts::TAU * 440.0 * n as f64 / f64::from(RATE)).sin()) as f32)
+                .collect(),
             PortDefault::Value(v) => vec![v; FRAMES],
             _ => vec![0.0; FRAMES],
         })

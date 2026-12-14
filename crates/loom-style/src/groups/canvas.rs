@@ -409,6 +409,34 @@ crate::group! {
         toggle_radius: Radius,
         /// The corner radius of a button's body.
         button_radius: Radius,
+        /// The gap of the tile's colour between two keys of the Keys
+        /// widget (panel-widgets.md, Keys).
+        key_gap: Spacing,
+        /// A black key's width and height: a 24 px target.
+        key_black: [Size; 2],
+        /// The corner radius of a key.
+        key_radius: Radius,
+        /// The gap between the keys and the focus bar on the tile under
+        /// them.
+        key_bar_gap: Spacing,
+        /// The focus bar under the focused key.
+        key_bar: Stroke,
+        /// The ring inset inside the focused key.
+        key_ring: Stroke,
+        /// How far inside the focused key its ring is.
+        key_ring_inset: Spacing,
+        /// The dot at a latched key's foot.
+        key_dot: Size,
+        /// The length of each arm of an XY pad's L-shaped corner tick
+        /// (panel-widgets.md, XY pad).
+        corner_tick: Size,
+        /// How far inside the pad's corner its tick is.
+        corner_tick_inset: Spacing,
+        /// A corner tick's line.
+        corner_tick_line: Stroke,
+        /// A corner tick's line while its output's port row has the
+        /// pointer or the focus.
+        corner_tick_bold: Stroke,
         /// The corner radius of a meter's track and bar.
         meter_radius: Radius,
         /// The corner radius of a meter's clip light.
@@ -468,6 +496,18 @@ crate::group! {
         /// How far from a curve's line, either side, a press takes the
         /// segment there, in world units.
         curve_line_target: Size,
+        /// A curve marker's square flag, in world units: its width and its
+        /// height, which a pennant shares (panel-widgets.md, Curve,
+        /// Markers).
+        curve_flag: [Size; 2],
+        /// A curve marker's pennant, in world units: its length from the
+        /// stem, and how deep the notch in its far end is.
+        curve_pennant: [Size; 2],
+        /// How far above its point a marker flag's foot stands, in world
+        /// units, on a stem in `surfaces.text_dim`.
+        curve_flag_stem: Size,
+        /// The width of a marker flag's stem, in world units.
+        curve_flag_stem_width: Stroke,
         /// The least height of the filled bar in a cell whose gate is on, in
         /// a lane of gates and values: an on gate with no value still shows
         /// a filled shape, not only a frame of another colour (SC 1.4.1).

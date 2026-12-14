@@ -8,11 +8,14 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
+| [Additive](loom.osc.additive.md) | `loom.osc.additive` | A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift. |
 | [Chaotic Source](loom.osc.chaotic.md) | `loom.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
+| [Modal Resonator](loom.osc.modal.md) | `loom.osc.modal` | A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Noise](loom.osc.noise.md) | `loom.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
 | [Pulse](loom.osc.pulse.md) | `loom.osc.pulse` | A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 | [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 | [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
+| [Swept Sine](loom.osc.sweep.md) | `loom.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
 | [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 
 ## Filters and effects
@@ -35,6 +38,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Low-Pass Gate](loom.filter.low-pass-gate.md) | `loom.filter.low-pass-gate` | Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck. |
 | [One-Pole](loom.filter.one-pole.md) | `loom.filter.one-pole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [Phaser](loom.fx.phaser.md) | `loom.fx.phaser` | Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches move up and down through it. |
 | [Reverb](loom.fx.reverb.md) | `loom.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
 | [Ring Modulator](loom.fx.ring.md) | `loom.fx.ring` | Multiplies the input by a second signal, from tremolo to metallic ring tones. |
 | [SVF](loom.filter.multimode.md) | `loom.filter.multimode` | A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
@@ -51,6 +55,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Brownian](loom.phys.brownian.md) | `loom.phys.brownian` | A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. The seed makes it repeatable. |
 | [Envelope](loom.mod.envelope.md) | `loom.mod.envelope` | A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop. |
 | [Envelope Follower](loom.mod.envelope-follower.md) | `loom.mod.envelope-follower` | Follows how loud a sound is and gives the level out as a control signal, with a gate while it is above a threshold. |
+| [Escape-Time Fractal](loom.pattern.escape-time.md) | `loom.pattern.escape-time` | Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives how many steps the orbit takes to escape, a trigger when it does, and where the orbit is. |
 | [Fractal Noise](loom.mod.fractal-noise.md) | `loom.mod.fractal-noise` | Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. |
 | [Function Generator](loom.mod.function-generator.md) | `loom.mod.function-generator` | A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs. |
 | [Iterated Map](loom.pattern.iterated-map.md) | `loom.pattern.iterated-map` | Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it from one settled value, through cycles of 2, 4, and 8, into chaos. |
@@ -58,6 +63,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Note Values](loom.mod.note-values.md) | `loom.mod.note-values` | Reads every voice of a chord: how many keys are held, and a gate for each note name they are on. |
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
+| [Segment Envelope](loom.mod.segment-envelope.md) | `loom.mod.segment-envelope` | A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high. |
 | [Slope Detector](loom.mod.slope.md) | `loom.mod.slope` | Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves. |
 
 ## Time and rhythm
@@ -163,6 +169,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Audio Out](loom.io.audio-out.md) | `loom.io.audio-out` | Sends a mono or stereo signal to the audio output. |
 | [Button](loom.control.button.md) | `loom.control.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
 | [Key State](loom.io.key-state.md) | `loom.io.key-state` | Reports whether one key is held on the MIDI input, whether any key is, and how many are. |
+| [Keyboard](loom.control.keyboard.md) | `loom.control.keyboard` | A piano keyboard on the tile. Pressing keys plays notes on its own voices. |
 | [Level Meter](loom.display.meter.md) | `loom.display.meter` | Shows the peak and RMS level of its input. Passes the input through unchanged. |
 | [MIDI Controller](loom.io.midi-controller.md) | `loom.io.midi-controller` | Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Controllers and aftertouch go from 0 to 1, bend from -1 to 1. |
 | [MIDI Note](loom.io.midi-note.md) | `loom.io.midi-note` | Allocates MIDI notes to voices, with pitch bend, pressure, and timbre. |

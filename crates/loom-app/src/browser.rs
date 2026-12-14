@@ -1039,16 +1039,32 @@ pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
     found
 }
 
-/// How well a name fits the query: 2 if it starts with it, 1 if one of its
-/// words does, 0 otherwise.
+/// How well a name fits the query, best first: 4 if the name begins with
+/// the query as whole words ("phase" in "Phase" or "Phase Mirror"), 3 if
+/// the query is whole words later in the name, 2 if the name only starts
+/// with it ("phase" in "Phaser"), 1 if one of its words starts with it, 0
+/// otherwise (module-browser.md).
 fn rank(name: &str, query: &str) -> u8 {
     let name = name.to_lowercase();
-    if name.starts_with(query) {
-        2
-    } else if name.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(query)) {
-        1
-    } else {
-        0
+    if query.is_empty() {
+        return 0;
+    }
+    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    let mut whole = None;
+    for (at, _) in name.match_indices(query) {
+        let before = name[..at].chars().next_back();
+        let after = name[at + query.len()..].chars().next();
+        if boundary(before) && boundary(after) {
+            whole = Some(at);
+            break;
+        }
+    }
+    match whole {
+        Some(0) => 4,
+        Some(_) => 3,
+        None if name.starts_with(query) => 2,
+        None if name.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(query)) => 1,
+        None => 0,
     }
 }
 

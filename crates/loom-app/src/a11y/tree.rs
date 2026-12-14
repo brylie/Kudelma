@@ -87,6 +87,10 @@ pub(crate) enum WidgetKey {
     /// an app list that edits the grid's current cell (p2-modules.md, The
     /// chord picker).
     Chord(&'static str),
+    /// A Keys widget, keyed `keys` and its first key's hold: a toolbar
+    /// whose keys are its pieces (panel-widgets.md, Keys). It holds no live
+    /// value, so it can hold the focus.
+    Keys,
 }
 
 impl WidgetKey {
@@ -101,6 +105,7 @@ impl WidgetKey {
             Self::Curve => "curve",
             Self::Show => "show",
             Self::Chord(_) => "chord",
+            Self::Keys => "keys",
         }
     }
 }
@@ -135,6 +140,15 @@ pub(crate) struct WidgetIds {
     /// The cell the keys are on inside the focused step grid, and whether
     /// it is grabbed: that cell's node is the focused part.
     pub(crate) focus_cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keyboard is on inside the focused Keys widget, from C:
+    /// that key's button is the focused part.
+    pub(crate) focus_piano: Option<u8>,
+    /// The part selected inside the focused curve: its slider is the
+    /// focused part.
+    pub(crate) focus_curve: Option<loom_canvas::FocusedCurve>,
+    /// True when the selected point's height slider is the focused part,
+    /// not its place across.
+    pub(crate) focus_curve_level: bool,
     /// True while a panel or a menu lies over the window, so a pointer
     /// press reaches nothing below it.
     covered: bool,
@@ -184,10 +198,16 @@ pub(crate) struct Detail {
     /// A step grid's cells as the canvas draws them, with its chords in
     /// spoken words. `None` for every other widget.
     pub grid: Option<GridCells>,
+    /// A curve's points and line as the canvas draws them. `None` for every
+    /// other widget, and before the curve has data.
+    pub curve: Option<loom_canvas::CurveData>,
     /// What a select's choice plays, said after its value: the Scale and
     /// Tuning module's Imported says which tuning, or that none is imported
     /// yet. `None` for every other widget.
     pub about: Option<String>,
+    /// A Keys widget's keys held and latched now. `None` for every other
+    /// widget.
+    pub keys: Option<loom_canvas::KeysValue>,
 }
 
 /// What a step grid shows, for its nodes: the cells the canvas draws, so a
@@ -256,10 +276,22 @@ pub(crate) enum Piece {
         /// The step, from the lane's first.
         step: usize,
     },
+    /// One value of a curve's point: its place across, or with `level` its
+    /// height (panel-widgets.md, Curve, Screen reader).
+    CurvePoint {
+        /// The point, from the left.
+        point: usize,
+        /// True for its height, false for its place across.
+        level: bool,
+    },
+    /// A curve's segment: a slider of its bend.
+    CurveSegment(usize),
     /// A step grid's scrollbar: a slider of the first step in view, there
     /// only while the grid has steps out of view (panel-widgets.md, Step
     /// grid, Screen reader).
     Bar,
+    /// One key of a Keys widget, from C: a toggle button.
+    Key(usize),
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -274,8 +306,9 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         // Named by its parameter, which `piece_id` reads from the face.
         Piece::Axis(_) => None,
         // Keyed by the lane and the step, which `piece_id` adds.
-        Piece::Lane(_) | Piece::Cell { .. } => None,
+        Piece::Lane(_) | Piece::Cell { .. } | Piece::CurvePoint { .. } | Piece::CurveSegment(_) => None,
         Piece::Bar => Some(("bar", None)),
+        Piece::Key(key) => Some(("key", Some(key as u64))),
     }
 }
 
@@ -344,6 +377,16 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
     match piece {
         Piece::Lane(lane) => return widget.clone().with("lane").with(lane as u64),
         Piece::Cell { lane, step } => return widget.clone().with("lane").with(lane as u64).with(step as u64),
+        // A curve's point is `curve/<slot>/point/<n>/time` (or `level`),
+        // and its segment `curve/<slot>/segment/<n>`.
+        Piece::CurvePoint { point, level } => {
+            return widget
+                .clone()
+                .with("point")
+                .with(point as u64)
+                .with(if level { "level" } else { "time" });
+        }
+        Piece::CurveSegment(segment) => return widget.clone().with("segment").with(segment as u64),
         _ => {}
     }
     match piece_keys(kind, piece) {
@@ -361,6 +404,7 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         | WidgetViewKind::Segmented { options, .. }
         | WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
+        WidgetViewKind::Keys => (0..loom_canvas::KEYS).map(Piece::Key).collect(),
         _ => Vec::new(),
     }
 }
@@ -391,7 +435,8 @@ impl WidgetIds {
                     | WidgetKey::Face
                     | WidgetKey::Grid
                     | WidgetKey::Curve
-                    | WidgetKey::Show => id,
+                    | WidgetKey::Show
+                    | WidgetKey::Keys => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two
@@ -510,11 +555,48 @@ impl WidgetIds {
 
     /// The widget an ID names, and which of its nodes: the widget itself,
     /// or a piece inside it.
+    /// The curve's piece an ID names: a point's value or a segment, while
+    /// the curve has that point or segment.
+    fn find_curve_piece(&self, id: &UiId) -> Option<(u32, usize, Piece)> {
+        let keys = id.keys();
+        self.details.iter().find_map(|(&(module, widget), detail)| {
+            let points = detail.curve.as_ref()?.points.len();
+            let own = self.get(module, widget)?;
+            if !id.is_under(own) {
+                return None;
+            }
+            let base = own.keys().len();
+            let number = |at: usize| match keys.get(at)? {
+                IdKey::Number(n) => usize::try_from(*n).ok(),
+                _ => None,
+            };
+            let piece = match (keys.len() - base, keys.get(base)) {
+                (3, Some(kind)) if *kind == IdKey::from("point") => {
+                    let point = number(base + 1).filter(|&point| point < points)?;
+                    let level = match keys.get(base + 2) {
+                        Some(key) if *key == IdKey::from("level") => true,
+                        Some(key) if *key == IdKey::from("time") => false,
+                        _ => return None,
+                    };
+                    Piece::CurvePoint { point, level }
+                }
+                (2, Some(kind)) if *kind == IdKey::from("segment") => {
+                    Piece::CurveSegment(number(base + 1).filter(|&segment| segment + 1 < points)?)
+                }
+                _ => return None,
+            };
+            Some((module, widget, piece))
+        })
+    }
+
     pub(crate) fn find_piece(&self, id: &UiId) -> Option<(u32, usize, Piece)> {
         if let Some((module, widget)) = self.find(id) {
             return Some((module, widget, Piece::Whole));
         }
         if let Some(found) = self.find_grid_piece(id) {
+            return Some(found);
+        }
+        if let Some(found) = self.find_curve_piece(id) {
             return Some(found);
         }
         self.details.iter().find_map(|(&(module, widget), detail)| {
@@ -564,6 +646,16 @@ pub(crate) fn canvas_focus(
         let kind = &ids.detail(module, widget).expect("its detail").kind;
         return Some(piece_id(id, kind, Piece::Axis(axis)));
     }
+    // Inside a curve: the selected point's place across, or the segment.
+    if let Some((module, widget)) = ids.focus
+        && let Some(focused) = ids.focus_curve
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && let Some(piece) = curve_piece_of(focused.part, ids.focus_curve_level, detail)
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, piece));
+    }
     // Inside a step grid: the cell the keys are on, if the grid draws it.
     if let Some((module, widget)) = ids.focus
         && let Some(loom_canvas::FocusedCell { lane, step, .. }) = ids.focus_cell
@@ -575,6 +667,18 @@ pub(crate) fn canvas_focus(
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));
+    }
+    // On a Keys widget: the key the keyboard is on, as the APG toolbar's
+    // roving focus (panel-widgets.md, Keys, Screen reader).
+    if let Some((module, widget)) = ids.focus
+        && let Some(key) = ids.focus_piano
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && matches!(detail.kind, WidgetViewKind::Keys)
+        && usize::from(key) < loom_canvas::KEYS
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)
@@ -592,4 +696,16 @@ pub(crate) fn canvas_focus(
     ids.ports
         .get(&(port.module, port.output, port.index))
         .map(|port| port.id.clone())
+}
+
+/// The node a curve's selected `part` is reported on: a point's place
+/// across, or with `level` its height, or a segment's bend. `None` for a
+/// part the curve no longer has.
+pub(crate) fn curve_piece_of(part: loom_canvas::CurvePart, level: bool, detail: &Detail) -> Option<Piece> {
+    let points = detail.curve.as_ref()?.points.len();
+    match part {
+        loom_canvas::CurvePart::Point(point) if point < points => Some(Piece::CurvePoint { point, level }),
+        loom_canvas::CurvePart::Segment(segment) if segment + 1 < points => Some(Piece::CurveSegment(segment)),
+        _ => None,
+    }
 }

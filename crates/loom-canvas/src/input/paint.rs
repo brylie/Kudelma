@@ -150,6 +150,56 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Paints each curve marker's label beside its flag, in the text
+    /// colour, on the side of the stem its flag is on, so two flags back to
+    /// back keep their labels on their own sides (panel-widgets.md, Curve, Markers). At Full only: at
+    /// the Reduced step the flags still show, and a screen reader says the
+    /// marker.
+    fn paint_flag_text(
+        &self,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let gap = crate::tile_text::GAP;
+        for (index, widget) in module.panel.widgets.iter().enumerate() {
+            if widget.hidden || !matches!(widget.kind, WidgetViewKind::Curve(_)) {
+                continue;
+            }
+            let Some((_, layout, data)) = self.curve_parts(module.id, index) else {
+                continue;
+            };
+            let plot = layout.plot();
+            let places = crate::curve_view::flag_places(data, &layout, self.style);
+            for place in &places {
+                let flag = &data.flags[place.index];
+                let middle = place.flag.center_y();
+                let (align, anchor, room) = if place.left {
+                    let x = place.flag.x - gap;
+                    (Align::Right, Point::new(x, middle), x - plot.x)
+                } else {
+                    let x = place.flag.x + place.flag.width + gap;
+                    (Align::Left, Point::new(x, middle), plot.x + plot.width - x)
+                };
+                if room <= 0.0 {
+                    continue;
+                }
+                painter.text(&one_line(
+                    &flag.label,
+                    label_px,
+                    room * zoom,
+                    align,
+                    to_screen(anchor),
+                    self.style.surfaces.text,
+                    clip,
+                ));
+            }
+        }
+    }
+
     /// Paints each chord cell's text in view, centred on the cell in tile
     /// colour, dark on the filled cell: the chord's symbol where it fits
     /// the room every cell shares, else its root alone where it fits,
@@ -713,17 +763,23 @@ impl CanvasModel<'_> {
                         },
                         text.label_weight,
                     ),
-                    // A box's live text, cut with "…" and never wrapped.
+                    // A box's live text, cut with "…" and never wrapped. A
+                    // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
                         let shown = crate::scene::fit_label(shown, item.width, crate::tile_text::LABEL_SIZE);
+                        let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,
                             label_px,
                             item.width * zoom,
                             item.align,
                             to_screen(item.anchor),
-                            self.style.surfaces.text,
+                            if empty {
+                                self.style.surfaces.text_dim
+                            } else {
+                                self.style.surfaces.text
+                            },
                             clip,
                         ));
                         return;
@@ -755,6 +811,39 @@ impl CanvasModel<'_> {
                             item.align,
                             to_screen(item.anchor),
                             self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                        return;
+                    }
+                    // The keys have no caption: the C key carries its note
+                    // name at its foot, dark on the white key and light
+                    // while it is held. At the middle zoom step it is
+                    // dropped (panel-widgets.md, Keys).
+                    TextKind::Caption(widget)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::Keys)
+                        ) =>
+                    {
+                        let keys = values.get(module.id, widget).and_then(|v| v.keys.as_ref());
+                        let (Some(keys), Some(rect), Detail::Full) = (keys, module.widget_bounds(widget), step) else {
+                            return;
+                        };
+                        let c = crate::keys::key_rect(rect, 0, self.style);
+                        let colour = if keys.is_held(0) {
+                            self.style.surfaces.key_white
+                        } else {
+                            self.style.surfaces.key_black
+                        };
+                        let small = self.style.type_scale.small * zoom;
+                        let foot = Point::new(c.center_x(), c.y + c.height - small);
+                        painter.text(&one_line(
+                            &keys.c_name,
+                            small,
+                            c.width * zoom,
+                            Align::Center,
+                            to_screen(foot),
+                            colour,
                             clip,
                         ));
                         return;
@@ -809,6 +898,7 @@ impl CanvasModel<'_> {
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {
                 self.paint_chord_text(module, zoom, label_px, clip, &to_screen, painter);
+                self.paint_flag_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
                 self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
             }

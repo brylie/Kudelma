@@ -411,6 +411,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
         .unwrap_or_else(|| target.1.clone());
     let name = unique_name(&label, |name| definition.exposed.iter().any(|e| e.name == name));
     definition.exposed.push(Exposed {
+        hover: None,
         name,
         module: target.0,
         item: ItemRef::param(&target.1),

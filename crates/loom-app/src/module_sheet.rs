@@ -126,6 +126,8 @@ struct Pose {
     handle: Option<usize>,
     /// The cell the keys are on, inside a step grid, as (lane, step).
     cell: Option<(usize, usize)>,
+    /// The point or segment the keys are on, inside a curve.
+    curve: Option<loom_canvas::CurvePart>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
     /// The focused select list's list is open, as after Enter.
@@ -239,11 +241,13 @@ impl Sheet {
         let plain = sheet.add(module_view::hollow(module), frames)?;
         sheet.add_steps(plain);
         sheet.add_poses(plain, frames)?;
+        sheet.add_keys(frames)?;
         sheet.add_values(frames)?;
         sheet.add_cases(frames)?;
         sheet.add_small_faces(plain);
         sheet.add_driven(frames)?;
         sheet.add_attributes(plain, frames)?;
+        sheet.add_markers(frames)?;
         Ok(sheet)
     }
 
@@ -373,6 +377,21 @@ impl Sheet {
                 ..focused
             }));
         }
+        // A curve's second point with the keys on it, so its selection
+        // mark shows against the line.
+        if let Some(curve) = self
+            .module
+            .panel
+            .widgets
+            .iter()
+            .position(|w| matches!(w.kind, WidgetKind::Curve { .. }))
+        {
+            self.cells.push(Cell::new("Curve point focused", plain).posed(Pose {
+                widget: Some(curve),
+                curve: Some(loom_canvas::CurvePart::Point(1)),
+                ..focused
+            }));
+        }
         if let Some((port, name)) = self.first_port() {
             self.cells
                 .push(Cell::new(format!("{name} port focused"), plain).posed(Pose {
@@ -485,6 +504,55 @@ impl Sheet {
                     open: true,
                     ..Pose::default()
                 }));
+        }
+        Ok(())
+    }
+
+    /// For each curve whose slot declares markers, a cell of a sample curve
+    /// that holds them all, so each flag and its label show, at the box's
+    /// edges too: a point's flags on the peak, where they hang below it, and
+    /// a span from the third point to the last (panel-widgets.md, Curve,
+    /// Markers).
+    fn add_markers(&mut self, frames: usize) -> Result<(), String> {
+        let module = self.module;
+        for widget in module.panel.widgets {
+            let Some(slot) = widget.data_slot().and_then(|name| module.data_index(name)) else {
+                continue;
+            };
+            let loom_core::DataKind::Curve(spec) = module.data[slot].kind else {
+                continue;
+            };
+            if !matches!(widget.kind, WidgetKind::Curve { .. }) || spec.markers.is_empty() {
+                continue;
+            }
+            let points = [(0.0, 0.2), (0.25, 1.0), (0.5, 0.45), (0.75, 0.6), (1.0, 0.3)]
+                .map(|(x, y)| loom_core::CurvePoint::new(x, y))
+                .to_vec();
+            let markers = spec
+                .markers
+                .iter()
+                .map(|marker| {
+                    let point = match marker.flag {
+                        loom_core::MarkerFlag::Point => 1,
+                        loom_core::MarkerFlag::Starts => 2,
+                        loom_core::MarkerFlag::Ends => 4,
+                    };
+                    (marker.id.to_owned(), point)
+                })
+                .collect();
+            let curve = loom_core::SlotData::Curve(std::sync::Arc::new(loom_core::Curve::of_points(points, markers)));
+            let mut app = open(module_view::hollow(module), ReducedMotion::Off)?;
+            if let Some(fitted) = curve.fitted(&module.data[slot]) {
+                let _ = app
+                    .session
+                    .controller
+                    .set_data_all(vec![(loom_core::ModuleId(MODULE), slot, fitted.value)]);
+                app.refresh_values();
+            }
+            app.run_engine(frames.min(STILL));
+            self.patches.push(app);
+            let label = format!("{} markers", module.data[slot].label);
+            self.cells.push(Cell::new(label, self.patches.len() - 1));
         }
         Ok(())
     }
@@ -659,6 +727,37 @@ impl Sheet {
         }
     }
 
+    /// A Keys widget with keys held and one latched an octave below, and
+    /// the keyboard on it: the held fills on a white and a black key, the
+    /// latched key's dimmed fill and dot, the C name while C is held, and
+    /// the focused key's ring and bar
+    /// (panel-widgets.md, Keys).
+    fn add_keys(&mut self, frames: usize) -> Result<(), String> {
+        let Some(widget) = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Keys { .. }))
+        else {
+            return Ok(());
+        };
+        let patch = self.add(module_view::hollow(self.module), frames)?;
+        let app = &mut self.patches[patch];
+        let view = crate::canvas::View::Canvas;
+        // G latched in the octave below, so it shows dimmed.
+        app.latch_key(view, MODULE, widget, 7);
+        if let Some((module, _, octave)) = app.keys_target(MODULE, widget) {
+            app.set_param(module.0, octave, 1.0);
+        }
+        app.press_key(view, MODULE, widget, 0);
+        app.press_key(view, MODULE, widget, 3);
+        app.run_engine(frames.min(STILL));
+        self.cells.push(
+            Cell::new("G latched at C4, then up: C5 and D sharp held, focused", patch).posed(Pose {
+                selected: true,
+                widget: Some(widget),
+                ..Pose::default()
+            }),
+        );
+        Ok(())
+    }
+
     /// How a cell starts, and its place: its camera, and what has the keys
     /// and the pointer. It selects the module when the pose says so.
     fn still(&mut self, cell: &Cell) -> (Still, Rect) {
@@ -680,6 +779,7 @@ impl Sheet {
             focus: pose.widget.map(|widget| (MODULE, widget)),
             handle: pose.handle,
             cell: pose.cell,
+            curve: pose.curve,
             pointer: pose
                 .hover
                 .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))
@@ -834,7 +934,7 @@ fn room(zoom: f32) -> f32 {
 
 /// Opens a patch as `--dump-ui` does, with this motion whatever the system
 /// says.
-fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
+pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.

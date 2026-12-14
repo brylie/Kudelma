@@ -261,6 +261,54 @@ pub enum CanvasEvent {
         /// Index in the module's panel widgets.
         widget: usize,
     },
+    /// A key of a Keys widget went down, by the pointer or by Space
+    /// (panel-widgets.md, Keys). `key` counts from C. The app holds its
+    /// parameter until [`CanvasEvent::KeyUp`].
+    KeyDown {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// A key of a Keys widget came up. As for [`CanvasEvent::ButtonReleased`],
+    /// pointer up, key up, and the window losing focus send it.
+    KeyUp {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// Shift-click or Enter on a key of a Keys widget: latch it, or release
+    /// it if it is latched.
+    KeyLatch {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// Backspace or Delete on a Keys widget: release every latched key.
+    KeysUnlatch {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+    },
+    /// Up or Down on a Keys widget: raise or lower its octave by one. One
+    /// undo step.
+    KeysOctave {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// Up. Down is false.
+        up: bool,
+    },
     /// An arrow key on a focused button. `high` is up or right.
     ButtonArrow {
         /// Module ID.
@@ -325,7 +373,7 @@ pub enum CanvasEvent {
     /// message for every frame of a drag.
     Camera(Camera),
     /// A tile was right-clicked without moving, or its menu was asked for
-    /// with the menu key or Shift+F10.
+    /// with the menu key, Shift+F10, or Alt+Enter.
     TileMenu {
         /// The module whose menu opens.
         module: u32,
@@ -342,6 +390,11 @@ pub enum CanvasEvent {
         /// first. `None` elsewhere, and on a chord cell, which has none
         /// (panel-widgets.md, Step grid, Context menu).
         cell: Option<(usize, usize)>,
+        /// The curve point under the pointer, or selected when a key asked,
+        /// counted from 0, when the widget is a curve: the menu then has the
+        /// point's own items first. `None` elsewhere (panel-widgets.md,
+        /// Curve, Context menu).
+        point: Option<usize>,
         /// True when a key asked for it: the menu then opens on its first
         /// item, as a menu opened from the keyboard does.
         by_key: bool,
@@ -397,6 +450,17 @@ pub enum CanvasEvent {
     /// the cell as the focused part, with the grab in its description
     /// (panel-widgets.md, Step grid, Screen reader).
     CellFocused(Option<FocusedCell>),
+    /// The key the keyboard is on inside the focused Keys widget changed,
+    /// from C, or the keyboard left the keys; sent after `FocusChanged`
+    /// when both change. The tree reports the key's button as the focused
+    /// part, as the APG toolbar's roving focus does (panel-widgets.md,
+    /// Keys, Screen reader).
+    KeyFocused(Option<u8>),
+    /// The point or segment selected inside the focused curve changed, or
+    /// a grab on it began or ended, or the selection ended; sent after
+    /// `FocusChanged` when both change. The tree reports the part's slider
+    /// as the focused part (panel-widgets.md, Curve, Screen reader).
+    CurveFocused(Option<FocusedCurve>),
     /// The frame budget stepped the first moving face down, or the last
     /// one back up: true while any face is simplified, so the app's status
     /// line says so (module-faces.md, rule 5).
@@ -614,6 +678,15 @@ pub enum CurveEdit {
         /// The point.
         point: usize,
     },
+    /// The slot's marker `marker`, counted in the order the slot declares
+    /// its markers, moves to point `point` (panel-widgets.md, Curve,
+    /// Pointer).
+    Mark {
+        /// The marker.
+        marker: usize,
+        /// The point it goes to.
+        point: usize,
+    },
 }
 
 /// One edit of a step grid's cells. Steps and lanes count from 0, as the
@@ -658,6 +731,25 @@ pub enum GridEdit {
         /// The step.
         step: usize,
     },
+}
+
+/// The part selected inside a curve, as the app hears of it: a point or a
+/// segment, and true while a grab lets the arrows change it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FocusedCurve {
+    /// The point or the segment.
+    pub part: super::CurvePart,
+    /// True while the part is grabbed.
+    pub grab: bool,
+}
+
+impl From<super::focus::CurveFocus> for FocusedCurve {
+    fn from(focus: super::focus::CurveFocus) -> Self {
+        Self {
+            part: focus.part,
+            grab: focus.grab,
+        }
+    }
 }
 
 /// The cell the keyboard is on inside a step grid, as the app hears of it:

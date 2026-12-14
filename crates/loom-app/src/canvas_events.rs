@@ -141,6 +141,28 @@ impl App {
                 }
                 self.a11y.cell = cell;
             }
+            CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
+            CanvasEvent::CurveFocused(curve) => {
+                // A grab and its let-go on the same part are spoken, as on
+                // a step grid's cell (ui-layer.md, section 7, rule 33). A
+                // move that says nothing gives the line back to the keys'
+                // hint.
+                use crate::canvas::access::{curve_grab_said, curve_said};
+                match curve_grab_said(self.a11y.curve, curve) {
+                    Some(said) => self.alerts.announce(said),
+                    None => self
+                        .alerts
+                        .uncover_hint_from(&curve_said().each_ref().map(String::as_str)),
+                }
+                // Keys that move from one part to another report the new
+                // part's first slider.
+                if let (Some(before), Some(after)) = (self.a11y.curve, curve)
+                    && before.part != after.part
+                {
+                    self.a11y.curve_level = None;
+                }
+                self.a11y.curve = curve;
+            }
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).
@@ -160,6 +182,12 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
+                self.a11y.piano = None;
+                // Keys that leave a curve take back its grab's line too.
+                if self.a11y.curve.take().is_some() {
+                    let said = crate::canvas::access::curve_said();
+                    self.alerts.uncover_hint_from(&said.each_ref().map(String::as_str));
+                }
                 // Keys that leave a grid's cell take back the line its grab
                 // or let-go said, in the words of the view they left.
                 if let Some(left) = self.a11y.cell.take() {
@@ -438,6 +466,19 @@ impl App {
             CanvasEvent::ButtonReleased { module, widget } => {
                 self.release_button(view, module, widget);
             }
+            CanvasEvent::KeyDown { module, widget, key } => self.press_key(view, module, widget, key),
+            CanvasEvent::KeyUp { module, widget, key } => self.release_key(view, module, widget, key),
+            CanvasEvent::KeyLatch { module, widget, key } => self.latch_key(view, module, widget, key),
+            CanvasEvent::KeysUnlatch { module, widget } => self.unlatch_keys(module, widget),
+            CanvasEvent::KeysOctave { module, widget, up } => {
+                if let Some((module, _, octave)) = self.keys_target(module, widget) {
+                    let node = self.session.controller.graph().node(module);
+                    if let Some((now, spec)) = node.map(|n| (n.params[octave], n.descriptor.params[octave])) {
+                        let next = spec.clamp(now + if up { 1.0 } else { -1.0 });
+                        self.set_param(module.0, octave, next);
+                    }
+                }
+            }
             CanvasEvent::ButtonArrow { module, widget, high } => {
                 self.apply_button(module, widget, |mode, current| mode.arrow(current, high));
             }
@@ -485,12 +526,14 @@ impl App {
                 at,
                 area,
                 cell,
+                point,
                 by_key,
             } => {
                 self.overlays.open(Overlay::Menu(ContextMenu::Tile {
                     module,
                     widget,
                     cell,
+                    point,
                     at: Point::new(
                         at.x.min(area.x + area.width - 140.0).max(area.x),
                         at.y.min(area.y + area.height - 36.0).max(area.y),

@@ -29,6 +29,11 @@ impl CanvasModel<'_> {
                 step,
                 grab: false,
             }));
+        if let Some(part) = still.curve {
+            state
+                .focus
+                .set_curve_part(Some(focus::CurveFocus { part, grab: false }));
+        }
         if still.open
             && let Some((module, widget)) = still.focus
             && matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Select { .. }))
@@ -335,6 +340,13 @@ impl CanvasModel<'_> {
                                 }
                                 // A Focus on a cell of a step grid puts
                                 // the keys inside on that cell.
+                                // A Focus on a curve's point or segment
+                                // selects it.
+                                if let Some(part) = self.focus_curve {
+                                    state
+                                        .focus
+                                        .set_curve_part(Some(super::focus::CurveFocus { part, grab: false }));
+                                }
                                 if let Some((lane, step)) = self.focus_cell {
                                     state.focus.set_grid_cell(Some(super::focus::GridFocus {
                                         lane,
@@ -346,6 +358,12 @@ impl CanvasModel<'_> {
                                     if self.focus_typing {
                                         self.open_cell_field(state, (module, widget), (lane, step));
                                     }
+                                }
+                                // A Focus on a key of a Keys widget puts
+                                // the keyboard on that key.
+                                if let Some(key) = self.focus_piano {
+                                    state.focus.set_piano_key(key);
+                                    state.keys_last.insert((module, widget), key);
                                 }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
@@ -406,6 +424,14 @@ impl CanvasModel<'_> {
             }
             Event::Key(KeyEvent::ModifiersChanged(modifiers)) => {
                 state.set_modifiers(*modifiers, now);
+                // A point's drag shows the snap grid while the key is held.
+                if let Interaction::Curve {
+                    drag: super::curve_input::CurveDrag::Point { .. },
+                    ..
+                } = state.interaction
+                {
+                    out.redraw();
+                }
             }
             Event::Key(KeyEvent::Pressed {
                 key,
@@ -793,6 +819,10 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Holding { .. } | Interaction::Scrolling { .. } | Interaction::Idle => {}
+                    Interaction::Playing { .. } => {
+                        let world = state.camera.to_world(screen);
+                        self.drag_key(state, world, out);
+                    }
                     Interaction::Wiring { from, pulled } => {
                         if from.output && !*pulled && !state.outside_window {
                             let at = match hover {
@@ -829,6 +859,7 @@ impl CanvasModel<'_> {
                     && matches!(
                         state.interaction,
                         Interaction::Holding { .. }
+                            | Interaction::Playing { .. }
                             | Interaction::Expose { .. }
                             | Interaction::Grid { .. }
                             | Interaction::GridBar(_)
@@ -964,6 +995,9 @@ impl CanvasModel<'_> {
                         if !Self::key_holds_button(state, module, widget) {
                             self.emit(out, CanvasEvent::ButtonReleased { module, widget });
                         }
+                    }
+                    Interaction::Playing { module, widget, key } => {
+                        self.emit(out, CanvasEvent::KeyUp { module, widget, key });
                     }
                     // A right-click that did not move: on empty canvas it
                     // opens the module browser there, as a double-click does
@@ -1168,7 +1202,7 @@ impl CanvasModel<'_> {
         }
         if !matches!(
             hit,
-            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Curve { .. }
+            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. } | Hit::Curve { .. }
         ) {
             state.focus.clear();
             if self.is_panel() {
@@ -1183,6 +1217,7 @@ impl CanvasModel<'_> {
             Hit::Grid { module, widget, cell } => {
                 self.press_grid(state, (module, widget, cell), screen, now, out);
             }
+            Hit::Key { module, widget, key } => self.press_key(state, (module, widget, key), out),
             Hit::Curve { module, widget, part } => {
                 self.press_curve(state, (module, widget, part), screen, now, out);
             }
@@ -1553,9 +1588,21 @@ impl CanvasModel<'_> {
                 (form != crate::LaneForm::Chords)
                     .then(|| ((cell.lane, cell.step), view.cell_rect(origin, cell.lane, cell.step)))
             });
-        let corner = state
-            .camera
-            .to_screen(cell.map_or(tile.position, |(_, rect)| rect.position()));
+        // Inside a curve, the menu is the selected point's, at the point.
+        let point = control
+            .zip(state.focus.curve_part())
+            .and_then(|((module, widget), focus)| {
+                let crate::input::CurvePart::Point(point) = focus.part else {
+                    return None;
+                };
+                let (_, layout, data) = self.curve_parts(module, widget)?;
+                Some((point, layout.to_world(*data.points.get(point)?)))
+            });
+        let corner = state.camera.to_screen(
+            cell.map(|(_, rect)| rect.position())
+                .or(point.map(|(_, at)| at))
+                .unwrap_or(tile.position),
+        );
         self.emit(
             out,
             CanvasEvent::TileMenu {
@@ -1564,6 +1611,7 @@ impl CanvasModel<'_> {
                 at: Point::new(bounds.x + corner.x, bounds.y + corner.y),
                 area: bounds,
                 cell: cell.map(|(cell, _)| cell),
+                point: point.map(|(point, _)| point),
                 by_key: true,
             },
         );
@@ -1593,7 +1641,8 @@ impl CanvasModel<'_> {
         bounds: Rect,
         out: &mut Reaction,
     ) {
-        let (output, anchor) = match self.hit(state, world) {
+        let hit = self.hit(state, world);
+        let (output, anchor) = match hit {
             Hit::Port(port) if port.output => match self.scene.port_position(port) {
                 Some(position) => (port, position),
                 None => return,
@@ -1613,6 +1662,13 @@ impl CanvasModel<'_> {
             // a curve, the menu is for that widget too (panels.md, Canvas
             // context menu).
             Hit::Widget { module, widget } | Hit::Curve { module, widget, .. } => {
+                let point = match hit {
+                    Hit::Curve {
+                        part: crate::input::CurvePart::Point(point),
+                        ..
+                    } => Some(point),
+                    _ => None,
+                };
                 self.emit(
                     out,
                     CanvasEvent::TileMenu {
@@ -1621,6 +1677,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell: None,
+                        point,
                         by_key: false,
                     },
                 );
@@ -1643,6 +1700,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell,
+                        point: None,
                         by_key: false,
                     },
                 );
@@ -1657,6 +1715,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell: None,
+                        point: None,
                         by_key: false,
                     },
                 );

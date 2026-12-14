@@ -13,6 +13,8 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Stereo cables](stereo-cables.md) | Why stereo is inferred and not on every cable, why most modules run as copies, and how each signal type is downmixed to mono. |
 | [Output safety](output-safety.md) | Why DC harms speakers, why a hard clip is not enough, what a limiter's lookahead costs, and why audio fades in. |
 | [Hot patching](hot-patching.md) | Why a new cable into a running patch can click, what state must carry over, and why a crossfade does not hide a cold start. |
+| [Endless pitch](endless-pitch.md) | Why a tone made of octaves under a fixed window seems to rise forever, and why the window must be fixed. |
+| [Plucked strings](plucked-strings.md) | How a loop one period long turns a burst of noise into a string, why higher notes die sooner, and how the pick point and a harder pluck change the tone. |
 | [Feedback loops and the unit delay](feedback-loops.md) | Why a loop needs a one-sample delay, why loops run one sample at a time, and where the compiler puts the delay. |
 | [Reading a patch by ear](reading-a-patch-by-ear.md) | Why a screen reader needs an overview before details, why the outline lists modules in signal-flow order, and why it handles its own keys. |
 | [Phase modulation and FM](phase-modulation.md) | Why phase modulation keeps the pitch and exponential FM detunes, what the index means in cycles and radians, where the sidebands go, and where the sound starts to alias. |
@@ -59,6 +61,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 | [Distortion and aliasing](distortion-and-aliasing.md) | Why a curve adds harmonics, why symmetry decides odd or even, why harmonics above half the sample rate fold back, how the antiderivative method cuts it, why oversampling waits, and how a Chebyshev curve picks one harmonic. |
 | [Ring and amplitude modulation](ring-modulation.md) | Why multiplying two sines gives their sum and difference, why ring modulation removes the input's pitch and amplitude modulation keeps it, and why a slow modulator is tremolo and a fast one metallic. |
+| [Phasing and flanging](phasing-and-flanging.md) | Why a sound plus a shifted copy has notches, why a phaser's notches are uneven and a flanger's even, how many notches a chain of all-pass stages makes, and what feedback does. |
 | [Hard sync](hard-sync.md) | Why restarting one oscillator from another keeps the master's pitch, why the restart must fall between samples, and why its jump needs a correction on both sides. |
 
 ## Reading for module authors

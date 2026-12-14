@@ -46,3 +46,16 @@ fn xy_pad() {
     let top_left = render.output(output!(ui::XY_PAD, "top_left"));
     assert!(top_left.iter().all(|&v| (v - 0.75).abs() < 1e-6), "sqrt(0.75 x 0.75)");
 }
+
+/// Reference render for `loom.control.keyboard`: E held for the whole
+/// render, an octave up, so Pitch reads E5 and Velocity the knob's 80%.
+#[test]
+fn keyboard() {
+    let render = Harness::new(&ui::KEYBOARD)
+        .seconds(0.02)
+        .param(param!(ui::KEYBOARD, "key5"), 1.0)
+        .param(param!(ui::KEYBOARD, "octave"), 1.0)
+        .check(reference!("keyboard"));
+    let gate = render.output(output!(ui::KEYBOARD, "gate"));
+    assert!(gate.iter().all(|&v| v == 1.0), "E is held throughout");
+}

@@ -346,6 +346,7 @@ fn many_items_of_one_sub_patch_are_looked_up_once() {
     inner.modules.truncate(1);
     inner.exposed = (0..MANY)
         .map(|n| Exposed {
+            hover: None,
             name: format!("Cutoff {n}"),
             module: 1,
             item: ItemRef::param("cutoff"),
@@ -359,6 +360,7 @@ fn many_items_of_one_sub_patch_are_looked_up_once() {
     file.modules.push(tile);
     file.exposed = (0..=MANY)
         .map(|n| Exposed {
+            hover: None,
             name: format!("Item {n}"),
             module: 9,
             item: ItemRef::param(format!("Cutoff {n}")),

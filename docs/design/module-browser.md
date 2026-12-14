@@ -41,7 +41,7 @@ The browser is a small floating panel: a search field on top, a list of matches 
 - The highlighted row is a lifted grey with an orange outline, so its quieter text stays readable (at least 4.5:1, tested).
 - An empty search lists every module by family, in the family order of the [visual system](visual-system.md#module-families), then by name.
 - Typing filters the list. A module matches when every word of the query is found in its name, ID, category, family, or description, ignoring case. Example: `osc saw` matches `loom.osc.saw`; `filter` matches every module in the Filter category.
-- Results are ranked: a name that starts with the query first, then a word in the name that starts with it, then other matches in the name, ID, category or family. Matches that need the description come last. Ties keep the empty-search order.
+- Results are ranked: a name that begins with the query as whole words first ("phase" finds Phase and Phase Mirror), then a name with the query as whole words later in it ("meter" in Level Meter), then a name that only starts with it ("phase" in Phaser), then a word in the name that starts with it, then other matches in the name, ID, category or family. Matches that need the description come last. Ties keep the empty-search order. *Why whole words first:* a player who types "phase" wants the phase modules, not every name that happens to begin with those letters.
 - With no matches the list says "No modules match. Clear the search to see every module."
 - The first result is highlighted after each change to the query.
 - Below the list, the highlighted module's one-sentence `description` is shown, so the user can tell what it does before adding it.

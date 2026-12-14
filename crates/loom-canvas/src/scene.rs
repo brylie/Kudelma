@@ -188,10 +188,18 @@ pub enum WidgetViewKind {
         /// Whole-number values to step through, or 0, as for a knob.
         steps: u32,
     },
+    /// A piano keyboard of one octave (panel-widgets.md, Keys). What is
+    /// held and latched is in its [`crate::WidgetValue::keys`]. Not a
+    /// control: it takes its own pointer and keys, and is a focus stop.
+    Keys,
     /// A square with a point (panel-widgets.md, XY pad).
     XyPad {
         /// The text of `x`, then of `y`.
         parts: Box<[PartText; 2]>,
+        /// The output port indices its corners name, top left, top right,
+        /// bottom left, and bottom right, each marked by a tick, or `None`
+        /// for a pad with no corner outputs.
+        corners: Option<[usize; 4]>,
     },
     /// A track with two handles (panel-widgets.md, Range).
     Range {
@@ -302,7 +310,7 @@ impl WidgetViewKind {
     /// The text of each value of a widget that binds two, or `None`.
     pub fn parts(&self) -> Option<&[PartText; 2]> {
         match self {
-            Self::XyPad { parts } | Self::Range { parts, .. } => Some(parts),
+            Self::XyPad { parts, .. } | Self::Range { parts, .. } => Some(parts),
             _ => None,
         }
     }
@@ -438,6 +446,7 @@ impl WidgetView {
             WidgetViewKind::Shape { width, .. } => (*width, SHAPE_ROWS),
             WidgetViewKind::Toggle | WidgetViewKind::Light => (3, 2),
             WidgetViewKind::Button => (6, 3),
+            WidgetViewKind::Keys => (14, 5),
             WidgetViewKind::Radio { options } => (6, 2 * options.len() as u8 + 1),
             WidgetViewKind::Select { .. } => (6, 2),
             WidgetViewKind::Segmented { width, .. } => (*width, 2),
@@ -498,6 +507,7 @@ impl WidgetView {
                     | WidgetViewKind::Face(_)
                     | WidgetViewKind::Grid(_)
                     | WidgetViewKind::Curve(_)
+                    | WidgetViewKind::Keys
             )
     }
 
@@ -523,12 +533,17 @@ impl WidgetView {
         }
     }
 
-    /// True for a widget the keyboard can land on: a control, or a face or
-    /// a step grid, which are focus stops though they are no controls
-    /// (module-faces.md, A face as a focus stop; panel-widgets.md, rule 4).
-    /// A curve is no stop: it has nothing to do with the keys yet.
+    /// True for a widget the keyboard can land on: a control, or a face, a
+    /// step grid, or a curve, which are focus stops though they are no
+    /// controls (module-faces.md, A face as a focus stop; panel-widgets.md,
+    /// rule 4). The Keys widget is one stop, with a roving key inside
+    /// (panel-widgets.md, Keys).
     pub fn is_focus_stop(&self) -> bool {
-        !self.hidden && (self.is_control() || self.face().is_some() || matches!(self.kind, WidgetViewKind::Grid(_)))
+        !self.hidden
+            && (self.is_control()
+                || self.face().is_some()
+                || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
+                || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
     }
 
     /// The whole-number steps of a one-number control (panel-widgets.md, One
@@ -1687,6 +1702,16 @@ pub enum Hit {
         /// the grid's other parts: its column of lane names, its marker
         /// row, and the room past a lane's drawn steps.
         cell: Option<(usize, usize)>,
+    },
+    /// A key of a Keys widget (panel-widgets.md, Keys). It is no control,
+    /// so it has a hit of its own, as a step grid's cell has.
+    Key {
+        /// Module ID.
+        module: u32,
+        /// The Keys widget's index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
     },
     /// A curve, ahead of the tile under it (panel-widgets.md, Curve).
     Curve {

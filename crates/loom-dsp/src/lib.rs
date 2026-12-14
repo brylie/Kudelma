@@ -14,6 +14,7 @@
 )]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+pub mod additive;
 pub mod automaton;
 pub mod blend;
 pub mod decibels;
@@ -31,6 +32,7 @@ pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
 pub mod markov;
+pub mod modal;
 pub mod noise;
 pub mod oscillator;
 pub mod phase;
@@ -43,6 +45,7 @@ pub mod sample_read;
 pub mod shaper;
 pub mod slew;
 pub mod subharmonic;
+pub mod sweep;
 pub mod systems;
 pub mod voice;
 pub mod wavetable;

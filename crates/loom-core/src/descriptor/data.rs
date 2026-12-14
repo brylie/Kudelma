@@ -20,6 +20,68 @@ pub const MAX_WAVETABLE_SAMPLES: usize = MAX_TABLE_FRAMES * 4_096;
 /// Frame length).
 pub(crate) const WAVETABLE_FRAME_LENGTHS: [u32; 5] = [256, 512, 1_024, 2_048, 4_096];
 
+/// The frame length a wavetable slot reads audio in when the audio states
+/// none (`docs/design/wavetables.md`, In the patch file).
+pub const WAVETABLE_FRAME: u32 = 2_048;
+
+// Level 0 of a frame of this length is the frame as stored (rule 6), and the
+// levels count for it below rests on that.
+const _: () = assert!(WAVETABLE_FRAME as usize == loom_dsp::wavetable::levels::FRAME);
+
+/// Why a wavetable slot cannot read `samples` samples in frames of `length`,
+/// if it cannot (`docs/design/wavetables.md`, In the patch file: a stated
+/// length). One cycle is the whole length, from 2 to 65,536 samples.
+pub fn wavetable_length_problem(samples: usize, length: u32) -> Option<&'static str> {
+    let one_cycle = length as usize == samples && (2..=65_536).contains(&length);
+    if !one_cycle && !WAVETABLE_FRAME_LENGTHS.contains(&length) {
+        return Some("its frame length is not one that this version reads");
+    }
+    if samples < length as usize {
+        return Some("the audio is shorter than one frame");
+    }
+    None
+}
+
+/// The frame length a wavetable slot gives a file of `samples` samples that
+/// the player loads: One cycle, the whole length, when it is shorter than
+/// 2,048, or not a whole number of frames of 2,048 and at most 65,536
+/// samples long. Otherwise 2,048 (`docs/design/wavetables.md`, Frame
+/// length).
+pub fn wavetable_default_length(samples: usize) -> u32 {
+    let frame = WAVETABLE_FRAME as usize;
+    if samples < frame || (!samples.is_multiple_of(frame) && samples <= 65_536) {
+        samples as u32
+    } else {
+        WAVETABLE_FRAME
+    }
+}
+
+/// How many frames of `length` a table of `samples` samples plays: the whole
+/// ones that fit, up to [`MAX_TABLE_FRAMES`].
+pub fn wavetable_frames(samples: usize, length: u32) -> usize {
+    (samples / (length.max(1) as usize)).min(MAX_TABLE_FRAMES)
+}
+
+/// The samples of levels that a table of `samples` samples in frames of
+/// `length` builds beside its original: for each frame, 11.06 frames of
+/// 2,048, or 12.06 when the frame is not 2,048 long, as level 0 is then a
+/// copy of its own (`docs/design/wavetables.md`, rules 6 and 26).
+pub fn wavetable_level_samples(samples: usize, length: u32) -> usize {
+    let each = if length == WAVETABLE_FRAME {
+        loom_dsp::wavetable::levels::UPPER_SAMPLES
+    } else {
+        loom_dsp::wavetable::levels::ALL_SAMPLES
+    };
+    wavetable_frames(samples, length) * each
+}
+
+/// The samples of levels that a built-in table counts, once for the patch:
+/// 12.06 frames of 2,048 for each of its frames, as it has no stored
+/// original (`docs/design/wavetables.md`, rule 27).
+pub fn builtin_level_samples(table: Builtin) -> usize {
+    table.frames() * loom_dsp::wavetable::levels::ALL_SAMPLES
+}
+
 /// Longest buffer a module can declare, in seconds.
 pub const MAX_BUFFER_SECONDS: f32 = 1800.0;
 
@@ -69,8 +131,68 @@ pub struct CurveSpec {
     /// Whether the left half is the right one turned upside down around the
     /// centre.
     pub odd: bool,
-    /// The names of the points the module reads, such as `"hold"`.
-    pub markers: &'static [&'static str],
+    /// The points the module reads, such as a hold point.
+    pub markers: &'static [CurveMarker],
+}
+
+/// A named point a module reads on a curve: its ID, which the patch file
+/// keeps, and its label, which its flag on the curve and a screen reader
+/// show (panel-widgets.md, Curve, Markers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurveMarker {
+    /// The marker's ID in the patch file, such as `"loop_start"`.
+    pub id: &'static str,
+    /// What the player reads, such as "Loop start".
+    pub label: &'static str,
+    /// The flag it is drawn as, which says what it bounds.
+    pub flag: MarkerFlag,
+}
+
+/// The shape of a marker's flag on a curve (panel-widgets.md, Curve,
+/// Markers). *Why a shape:* two markers on one point share one stem, and
+/// a pennant's direction says which side of a span it bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkerFlag {
+    /// A square flag: a point the module reads, such as a hold.
+    Point,
+    /// A pennant pointing right, into the span it starts: a loop start.
+    Starts,
+    /// A pennant pointing left, back into the span it ends: a loop end.
+    Ends,
+}
+
+impl CurveMarker {
+    /// A marker with this ID and label, drawn as a square flag.
+    pub const fn new(id: &'static str, label: &'static str) -> Self {
+        Self {
+            id,
+            label,
+            flag: MarkerFlag::Point,
+        }
+    }
+
+    /// This marker, drawn as a pennant pointing into the span it starts.
+    pub const fn starts(self) -> Self {
+        Self {
+            flag: MarkerFlag::Starts,
+            ..self
+        }
+    }
+
+    /// This marker, drawn as a pennant pointing back into the span it ends.
+    pub const fn ends(self) -> Self {
+        Self {
+            flag: MarkerFlag::Ends,
+            ..self
+        }
+    }
+}
+
+impl CurveSpec {
+    /// The marker with ID `id`, if the slot declares one.
+    pub fn marker(&self, id: &str) -> Option<&CurveMarker> {
+        self.markers.iter().find(|marker| marker.id == id)
+    }
 }
 
 /// The limits of a pattern slot.
@@ -123,6 +245,10 @@ pub enum DataDefault {
     Empty,
     /// A curve through these points.
     Curve(&'static [CurvePoint]),
+    /// A curve through these points, with these markers set, each on the
+    /// point of that number, counted from 0. The names must be among the
+    /// slot's markers.
+    MarkedCurve(&'static [CurvePoint], &'static [(&'static str, usize)]),
     /// A pattern with these steps on in each lane.
     Gates(&'static [&'static [usize]]),
     /// A built-in table, in a slot with the `wavetable` option.
@@ -211,13 +337,16 @@ impl CurveSpec {
         if self.markers.len() > MAX_MARKERS {
             return Some("a curve slot has at most 8 markers");
         }
-        let named_twice = |name: &&str| self.markers.iter().filter(|other| *other == name).count() > 1;
+        let named_twice = |id: &str| self.markers.iter().filter(|other| other.id == id).count() > 1;
         if self
             .markers
             .iter()
-            .any(|name| name.trim().is_empty() || named_twice(name))
+            .any(|marker| marker.id.trim().is_empty() || named_twice(marker.id))
         {
             return Some("each marker of a curve slot needs a name of its own");
+        }
+        if self.markers.iter().any(|marker| marker.label.trim().is_empty()) {
+            return Some("each marker of a curve slot needs a label");
         }
         None
     }

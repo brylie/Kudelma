@@ -1,0 +1,182 @@
+# Sound Sources Specification
+
+Sources that are not a plain oscillator: a sine that sweeps from one frequency to another, a bank of modes that rings like a body, a tone built from many partials, and the signal of a chaotic system. For players who want a sound with a shape of its own from one module, and for anyone who needs a test signal.
+
+- **Kind:** living specification.
+- **Status:** Swept sine and Modal resonator Implemented, 2026-12-13, and Additive oscillator Implemented, 2026-12-14, as agreed with the navigator (M3, [#1005](https://github.com/brylie/LoomDSP/issues/1005)). Chaotic source follows in its own section.
+- **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-15 (modal resonator), NFR-SND-03.
+- **Background:** [phase and cycles](../learn/phase-and-cycles.md), [pitch at 0.1 per octave](../learn/pitch.md), [block-size invariance](../learn/block-size-invariance.md).
+- **Issues:** [#1005](https://github.com/brylie/LoomDSP/issues/1005).
+- **Code:** algorithms in `crates/loom-dsp/src/sweep.rs`, `crates/loom-dsp/src/modal.rs`, and `crates/loom-dsp/src/additive.rs`; modules in `crates/loom-modules/src/osc/sweep.rs`, `crates/loom-modules/src/osc/modal.rs`, and `crates/loom-modules/src/osc/additive.rs`.
+
+## Goal
+
+> I want one module that makes a sound with nothing patched, and does something a plain oscillator cannot: rises like a riser, rings like a bar, or never quite repeats.
+
+## Rules for these sources
+
+1. **Each makes a sound with nothing patched** (ADR-0043), except the Modal resonator. Every input reads its declared default, and the module runs from the first frame, as every module enters its first step on the first frame. *Why:* a player adds a source and hears it at once. The Modal resonator is a body that rings only when something excites it: its `in` and `strike` read 0 with no cable, so it is silent until a strike or a sound reaches it (Modal resonator, rule 1).
+2. **Algorithms live in `loom-dsp`** (ADR-0035), with tests against their theory. The modules add ports, parameter mapping, and guards.
+3. **Counted in frames,** never in blocks (hard rule 2).
+4. **A bound for any input** (ADR-0037). Each section names its bound. A setting or input that is not a finite number moves nothing.
+5. **State is handed over on a swap** (ADR-0022): each module's state is plain data that `copy_state` copies.
+
+## Swept sine (MT-SRC-05)
+
+`loom.osc.sweep`, Oscillator. A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects.
+
+**Theory.** An exponential sweep (A. Farina, "Simultaneous Measurement of Impulse Response and Distortion with a Swept-Sine Technique", 108th AES Convention, 2000) spends the same time on each octave: at position `p` from 0 to 1 through the sweep, its frequency is `f(p) = Start × (End / Start)^p`. A linear sweep (J. O. Smith, *Mathematics of the Discrete Fourier Transform*, 2nd ed., 2007, the linear chirp) spends the same time on each hertz: `f(p) = Start + (End − Start) × p`. The wave is `sin(2π φ)`, where the wave's phase `φ` rises by `f / sample rate` each frame. The module takes `φ` from that sum, frame by frame, not from the closed form Farina gives, so the frequency can change mid-sweep and the wave never jumps.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Trigger (`trigger`) | Gate in | 0 | A rising edge starts the sweep again from Start. |
+| Phase (`phase`) | Phase in | Own position | The position in the sweep, 0 to 1. A cable replaces the own position. |
+| Out (`out`) | Audio out, −1 to 1 | | The sine. |
+| Done (`done`) | Trigger out | | Fires when the sweep reaches End. Not named End, which is the parameter. |
+| Pitch (`pitch`) | Pitch out | | The frequency now, at 0.1 per octave, so a filter can follow the sweep. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Start (`start`) | 1 Hz to 20 kHz, logarithmic | 20 Hz | The frequency at position 0. |
+| End (`end`) | 1 Hz to 20 kHz, logarithmic | 20 kHz | The frequency at position 1. End below Start sweeps down. |
+| Time (`time`) | 10 ms to 60 s, logarithmic | 2 s | How long one sweep takes on the own position. |
+| Curve (`curve`) | Exponential, Linear | Exponential | Equal time per octave, or per hertz. |
+| Repeat (`repeat`) | Loop, Once | Loop | What the own position does at End. |
+
+Rules:
+
+1. **It runs from the first frame.** With nothing patched, the own position starts at 0 on the first frame and rises by `1 / (Time × sample rate)` each frame. *Why:* a source makes a sound with nothing patched (rule 1 above). The trigger reads 0 with no cable, so nothing restarts it.
+2. **Loop starts again at Start,** and `done` fires on that frame. The position wraps, carrying what passed 1, so the sweeps keep their length at any sample rate.
+3. **The wave never steps.** A loop, a trigger, and a change of any setting change only the frequency, never the wave's phase `φ`, so the output is continuous. *Why:* the jump from End back to Start must not click (navigator, 2026-12-13: no fade, keep the phase continuous). There is no fade at either end: as a test signal the sweep stays exact, and a patch can shape it with an envelope.
+4. **Once sweeps once, then falls silent.** At End, `done` fires, and the sine keeps End's frequency until its phase reaches the next zero crossing (`φ` at a whole or half cycle). The output is then 0 until a trigger. *Why:* stopping mid-cycle would be a step in the wave. With nothing patched, Once sweeps once from load.
+5. **A trigger restarts the own position in both modes.** A rising edge sets the position to 0. After a silent Once, the wave starts from `φ = 0`, so it starts without a step.
+6. **A phase cable replaces the own position,** like a normalled jack. The position is the cable wrapped to 0 to 1, and `done` fires when it wraps: a jump of more than half in either direction, so a phase running backward wraps too, and on the first frame only at position 0. This is the shared wrap rule (`WrapDetector`, [phase and cycles](../learn/phase-and-cycles.md)), so `done` counts the same cycles as every other module that follows a phase. `trigger`, `time`, and `repeat` do nothing while the cable is there, and the own position holds. *Why:* a bar phase from the transport gives a sweep a bar long, so timing in beats needs no switch of its own (TR-02, navigator ruling, 2026-12-13).
+7. **Bounds.** The frequency is held below half the sample rate (the phase step of `Phasor::step_for`). Start and End stay in their range, and Time in its range, on a modulated value too. A setting that is not a finite number keeps the last good one, and a phase cable that is not a finite number holds the position.
+8. **Pitch out** is `log2(f / middle C) × 0.1`, the frequency the wave plays on that frame, also while Once is silent (End's).
+9. **Face:** none yet. The panel is Start, End, and Time knobs over select lists for Curve and Repeat ([select lists](panel-widgets.md)). Its look comes from the module designer's boards, after the working build.
+
+## Modal resonator (MT-SRC-06)
+
+`loom.osc.modal`, Oscillator. A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. It rings on its own from a trigger, so it is a drum voice with one cable.
+
+**Theory.** A body that vibrates rings as a sum of modes: each a sine at its own frequency that dies away at its own rate (J. O. Smith, *Physical Audio Signal Processing*, 2010, modal synthesis). Each mode here is a two-pole resonator, `y[n] = 2r cos θ · y[n−1] − r² · y[n−2] + sin θ · e[n]`, with `θ = 2π f / sample rate` and `r = e^(−σ / sample rate)`. An impulse `e = 1` gives `rⁿ sin((n+1)θ)`: a sine of height 1 that falls by `σ` nepers a second. A body sets the modes' frequencies as ratios to the first (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 2nd ed., 1998; P. M. Morse, *Vibration and Sound*, 1948). Where a body is struck sets how loud each mode rings: a mode's height there, its mode shape.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| In (`in`) | Audio in | 0 | A sound that excites the modes. |
+| Strike (`strike`) | Gate in | 0 | A rising edge strikes the body: an impulse into every mode. |
+| Pitch (`pitch`) | Pitch in | 0 (middle C) | The first mode's pitch, 0.1 per octave. |
+| Out (`out`) | Audio out | | The modes' sum. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Body (`body`) | String, Bar, Plate, Membrane, Tube | String | The modes' frequency ratios and shapes. |
+| Modes (`modes`) | 1 to 32, whole | 16 | How many modes ring. |
+| Tune (`tune`) | −48 to 48 semitones | 0 | As the oscillators'. |
+| Octave (`octave`) | −10 to 10, whole | 0 | As the oscillators'. |
+| Decay (`decay`) | 10 ms to 30 s, logarithmic | 1.5 s | The first mode's time to fall 60 dB. |
+| Damping (`damping`) | 0 to 1 | 0.5 | How much faster the higher modes die. |
+| Position (`position`) | 0.02 to 0.5 | 0.2 | Where the body is struck, from near its edge (0.02) to its middle (0.5). |
+
+The bodies, with `k` from 1 and position `p`:
+
+| Body | Ratios to the first mode | Shape at `p` |
+|---|---|---|
+| String, fixed at both ends | 1, 2, 3, ... (`k`) | `sin(kπp)` |
+| Bar, free at both ends | `(β_k / β_1)²`: 1, 2.757, 5.404, 8.933, ..., where `cos β cosh β = 1` | The free-free beam shape at `p` (Morse), scaled to 1 at the ends |
+| Plate, square and simply supported | `(m² + n²) / 2`: 1, 2.5, 4, 5, 6.5, ... | `sin(mπp) sin(nπp)` on the diagonal, summed over every `(m, n)` with that frequency |
+| Membrane, circular and fixed at its rim | `j_mn / j_01`: 1, 1.593, 2.136, 2.295, ..., the zeros of the Bessel function `J_m` | `J_m(j_mn · (1 − 2p))`, on one line from the rim (`p` = 0) to the centre (`p` = 0.5) |
+| Tube, closed at one end | 1, 3, 5, ... (`2k − 1`) | `sin((2k − 1)πp / 2)`, from the open end |
+
+Rules:
+
+1. **A strike rings with nothing else patched.** A rising edge on `strike` adds an impulse of 1 to every mode, so with only a trigger the module rings like a struck body. *Why:* the module is a drum voice in one (navigator ruling, 2026-12-13: keep `strike`).
+2. **`in` is scaled so each mode's gain at its own frequency is 1.** The resonator's gain at `θ` is `sin θ / ((1 − r) · |1 − r e^(−2jθ)|)`, and the input reaches each mode times its inverse, so a sine at a mode's frequency comes out at its own level, whatever the decay or the mode's pitch. A heavily damped low mode peaks a little away from `θ`, a little above 1, so this is not a peak gain of 1. *Why:* the gain at `θ` is thousands at a long decay. For a high mode with a long decay the inverse is close to `2(1 − r)`, but with that alone a 20 Hz mode with a 10 ms decay would come out about 9 dB short.
+3. **The sum is scaled by the strike gains.** The output is `Σ g_k y_k / Σ |g_k|` over the modes that ring, where `g_k` is the mode's shape at Position, so a strike peaks near 1 at any Modes, Position, or Body.
+4. **Damping.** A mode's decay rate is `σ_k = σ_1 (1 − d + d · ratio_k²)`, with `σ_1 = ln(1000) / Decay` and `d` the Damping. At 0 every mode falls at the first mode's rate; at 1 the rate grows with the square of the frequency. *Why:* real bodies lose energy in this form, a constant part and a part that grows with the square of the frequency (J. Bensa et al., "The simulation of piano string vibration", *JASA* 114(2), 2003).
+5. **A mode at or above 0.45 of the sample rate is silent,** and its state is cleared, so it starts at rest if a lower pitch brings it back. *Why:* a resonator at Nyquist aliases. 0.45 is the filters' own limit (filters.md, rule 2).
+6. **Coefficients follow their inputs frame by frame.** A pitch, a setting, or a modulation computes the coefficients again on the frame it changes, never once per block (hard rule 2). The modes' state is kept, so a pitch bend glides the ring.
+7. **A Body change clears every mode,** because the old ring belongs to another body. A smaller Modes clears the modes it drops.
+8. **Bounds.** `in` is held at ±1000, as the filters' ringing input (`guard_ringing`). A setting that is not a finite number keeps the last good one, a pitch that is not a number keeps the last good pitch, and a mode whose state is not finite starts again at rest. A state smaller than 10⁻²⁰ is set to 0, so a ring ends in exact silence and never runs on subnormal numbers (filters.md, rule 6).
+9. **Not the Filter Bank.** The Filter Bank (MT-FILTER-09) splits a sound passing through into even bands. The Modal resonator rings at a body's own ratios, with a decay in seconds, and makes a sound from a trigger alone.
+10. **Face:** none yet. The panel is Body and Modes over Tune, Octave, Decay, and Damping, then Position. Its look comes from the module designer's boards, after the working build.
+
+## Additive oscillator (MT-SRC-03)
+
+`loom.osc.additive`, Oscillator. A tone built from up to 64 sine partials, whose levels fall by a slope, with odd or even partials turned down, spread above the harmonics like a stiff string, and drifting slowly so the tone lives. It is an oscillator with an own phase: it takes the same `pitch`, `phase`, `phase_mod`, and `sync` inputs and the same Tune and Octave as Sine ([oscillators](oscillators.md)), and fills the Sound source role.
+
+**Theory.** Any periodic tone is a sum of sines at whole multiples of its fundamental (J. O. Smith, *Spectral Audio Signal Processing*, 2011, sums of sinusoids). Partial `k` here plays `sin(2π (k φ + δ_k))`, where `φ` is the fundamental's phase in cycles and `δ_k` is the partial's own offset. Stretch moves partial `k` to `r_k = k √(1 + B k²)` times the fundamental, the inharmonicity of a stiff string (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 2nd ed., 1998, the stiff string). Each frame, `δ_k` gathers the partial's extra cycles, `(r_k (1 + drift_k) − k)` times the fundamental's step, so the frequency is `r_k` times the fundamental while the wave at any one frame is still a function of `φ`.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Pitch (`pitch`) | Pitch in | 0 (middle C) | As the oscillators'. |
+| Phase (`phase`) | Phase in | Own phase | As the oscillators': a cable replaces the own phase. |
+| Phase mod (`phase_mod`) | Phase in | 0 | As the oscillators': moves the read, so partial `k` moves `k` times as far, as a harmonic does. |
+| Sync (`sync`) | Phase in | 0 | As the oscillators': each wrap restarts the own phase, band-limited. |
+| Out (`out`) | Audio out, −1 to 1 | | The tone. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Tune (`tune`), Octave (`octave`) | as the oscillators' | 0 | |
+| Partials (`partials`) | 1 to 64, whole | 16 | How many partials play. |
+| Slope (`slope`) | 0 to 3 | 1 | Partial `k`'s level is `k^−slope`: 0 is flat, 1 a saw's spectrum. At 2 the levels fall as `1/k²`, which with Balance at −1 (odd partials only) is a triangle's magnitude spectrum. |
+| Balance (`balance`) | −1 to 1 | 0 | Odd partials times `min(1, 1 − balance)`, even ones times `min(1, 1 + balance)`: −1 plays the odd ones only, 1 the even ones only. |
+| Stretch (`stretch`) | 0 to 1 | 0 | `B = 0.01 × stretch²`. At 1 the 10th partial is `√2` times as high as a harmonic, a bell-like spread; a piano's strings lie near `B` = 0.0001 to 0.001. |
+| Drift (`drift`) | 0 to 1 | 0.2 | Each partial's frequency wanders by up to `drift × 1%`. |
+| Seed (`seed`) | 1 to 65535, whole, in the inspector | 1 | Picks the drift. |
+
+Rules:
+
+1. **The levels sum to 1.** Each level is divided by the sum of the levels of the set partials, so the tone stays within −1 to 1 at any setting. With Balance at 1 and one partial, nothing is left, and the tone is silent.
+2. **Partials fade at the top of the band.** A partial at `f` plays at full level below 0.40 of the sample rate, at none from 0.45, and on a straight line between, from the fundamental's speed this frame. *Why:* a rising pitch never folds a partial back down as an alias, and none jumps in or out. 0.45 is the filters' own limit (filters.md, rule 2).
+3. **Harmonic and still, a phase cable reads it as a table.** With Stretch and Drift at 0 from the start (Drift is 0.2 by default, rule 6), every `δ_k` stays exactly 0, and the tone at a phase depends only on that phase and its speed. After Stretch or Drift has moved them, the offsets stop where they are when both return to 0, until a reset or a new seed puts them back. *Why:* like the other oscillators, a phase cable drives and shapes it (oscillators.md, rules 1 and 2).
+4. **The partials move by the fundamental's step,** the own phase's while it plays, and the cable's step to the shorter side while a cable does. `phase_mod` moves the read only, not `δ_k`, so a `sync` cable that never wraps plays the same bits as none (oscillators.md, rule 19), and running backward moves `δ_k` back. In the fade band the own phase's speed and a Phase module's cable can differ in their last bits, so there an own phase is not always the same, bit for bit, as a Phase module in front (a departure from oscillators.md, rule 1).
+5. **Drift is slow and seeded.** Each partial follows its own gradient noise (`loom_dsp::gradient_noise`, layer `k`), from its own seeded place along it so the partials never pass 0 together, at 0.3 lattice points a second, worked out every 32 frames by a frame count, never per block. The seed comes through the module's declared stream, so stereo sides and voices drift apart (TR-07). *Why:* Brylie wants these sources to sound alive (navigator ruling, 2026-12-13), and a whole-number seed repeats exactly.
+6. **Drift defaults to 0.2.** *Why:* left alone, the tone lives (navigator ruling, 2026-12-14). At Drift 0, with Stretch also at 0, it is an exact harmonic wave, which repeats cycle for cycle under a phase cable or hard sync; the shared sync tests set Drift to 0 for that reason, as they set the Pulse's width.
+7. **Hard sync restarts the fundamental's phase, not the offsets.** With Stretch or Drift above 0, the partials keep their offsets through a restart, so a synced tone changes a little from cycle to cycle. The restart is corrected for its jump and its change of slope; with one partial a synced tone keeps 2.9% of a naive synced wave's alias power, as Sine does, and with 16 partials up to the top of the band about 9.6%, as those partials bend sharply at a restart (oscillators.md, acceptance criteria).
+8. **A sine of fixed arithmetic.** Each partial uses `loom_dsp::additive::sine`, the Taylor series of `sin` to the `θ¹¹` term on a quarter cycle (M. Abramowitz and I. A. Stegun, *Handbook of Mathematical Functions*, 1964, 4.3.65), within 6 × 10⁻⁸ of `sin`, from `+`, `−`, `×`, `abs`, and `floor` only. *Why:* it gives the same bits on every machine, and costs about half of `f64::sin` (rule 9).
+9. **Cost.** The `additive` group of `cargo bench -p loom-modules` runs one Additive into Audio Out, 128 frames a block. On the development machine (Apple silicon, release build, other work running) a block takes about 15 to 25 µs at 16 partials and 50 to 80 µs at 64, free or synced: about 120 to 190 ns and 0.4 to 0.6 µs a frame, or 0.6 to 0.9% and 2 to 3% of one core at 48 kHz, engine included. Eight voices at 64 partials take about a fifth of a core. A modulated Partials, Slope, or Balance works out every level again on each frame it changes, one `powf` per partial. *Why:* the navigator asked for the cost to be measured and stated (2026-12-13). A recursive oscillator per partial would be cheaper, but cannot be read from a phase cable.
+10. **Bounds.** A setting that is not a finite number keeps the last good one, and the bank refuses one out of its range. A pitch is held as the oscillators hold it (oscillators.md, rule 5). A step that is not finite moves nothing.
+11. **Face:** none yet. The panel is Partials over Tune, Octave, Slope, and Balance, then Stretch and Drift. Its look comes from the module designer's boards, after the working build.
+
+## Acceptance criteria
+
+Swept sine:
+
+- [x] It renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `sweep`).
+- [x] An exponential sweep takes the same number of frames for each octave, and a linear one for each equal step in hertz, within one frame (`loom-dsp` `sweep` tests).
+- [x] The wave has no step at a loop, at a trigger, or at a change of Curve: the largest step between frames is no larger than the sine's own slope allows at the higher of the two frequencies (`sweep` tests).
+- [x] With nothing patched it makes a sound from the first frame; Once falls silent at a zero crossing after End and fires `done` once; a trigger restarts it (`osc::sweep` tests).
+- [x] A phase cable sets the position, and `done` fires at its wrap (`osc::sweep` tests).
+- [x] It does not allocate, hold a non-finite value, or leave an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).
+- [x] It has a help page in `docs/modules/`.
+
+Modal resonator:
+
+- [x] It renders the same at block sizes 1, 77, and 512, and matches its reference render (`modal`).
+- [x] Each body's table meets its defining equation: the bar's `cos β cosh β = 1`, the membrane's `J_m(j) = 0`, and the plate's sums of squares (`loom-dsp` `modal` tests).
+- [x] A struck mode rings at its frequency and falls 60 dB in its decay time, and Damping makes the higher modes fall faster (`modal` tests).
+- [x] With one mode, a sine into `in` at its frequency comes out within 1 dB of its own level, at a short and a long decay (`modal` tests).
+- [x] A strike with nothing else patched rings; a mode above 0.45 of the sample rate is silent (`osc::modal` tests).
+- [x] It does not allocate, hold a non-finite value, or leave an input's normal unread.
+- [x] It has a help page in `docs/modules/`.
+
+Additive oscillator:
+
+- [x] It renders the same at block sizes 1, 77, and 512, with Stretch and Drift moving, and matches its reference render (`additive`).
+- [x] The harmonic default is the saw's Fourier series cut at 16 and scaled by the sum of its levels, at every phase (`loom-dsp` `additive` tests).
+- [x] A stretched partial sounds at `k √(1 + B k²)` times the fundamental and not at the harmonic; odd only leaves no energy at the even harmonics (`additive` tests).
+- [x] The tone never passes 1 at any slope, balance, stretch, or drift; a partial is silent from 0.45 of the sample rate (`additive` tests).
+- [x] Drift stays within 1%, moves slowly, out of step between partials, repeats for a seed, and stops when turned back to 0 (`additive` and `osc::additive` tests).
+- [x] The polynomial sine is within 10⁻⁷ of `sin` (`additive` tests).
+- [x] It runs its own phase, takes `phase_mod` at input 2, and passes the shared hard sync tests: a `sync` that never wraps changes no bit, and synced it keeps under 12% of a naive synced wave's alias power, and under 6% with one partial (`tests/own_phase.rs`, `tests/sync.rs`).
+- [x] It does not allocate, hold a non-finite value, or leave an input's normal unread.
+- [x] It has a help page in `docs/modules/`.
+
+## Out of scope
+
+- A fade at the ends of the sweep (ruled out, rule 3).
+- A Time in beats: the `phase` input covers it (rule 6).
+- The inverse filter Farina uses to measure a system. A sweep here is a source; measuring belongs to the analysis tools.
+- Additive: the partial grid (a level for each partial) and group levels come in a later section of this spec, inside #1005 (navigator ruling, 2026-12-13). No Quality switch.
+- Modal: bodies other than the five, a mode table the player draws, a stiffness that bends a string's ratios, and coupling between modes.

@@ -18,6 +18,9 @@ pub struct Exposed {
     /// clamped to it, not rescaled. Absent means the parameter's own range.
     /// Only a parameter can have one.
     pub range: Option<(f32, f32)>,
+    /// The hover text of its control on the sub-patch, in place of the inner
+    /// item's description. Absent means the inner item's.
+    pub hover: Option<String>,
 }
 
 impl Exposed {
@@ -130,6 +133,8 @@ struct RawExposed {
     output: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     range: Option<(f32, f32)>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "plain")]
+    hover: Option<String>,
 }
 
 /// An optional string written as itself, not as `Some("...")`.
@@ -183,6 +188,7 @@ impl TryFrom<RawExposed> for Exposed {
             module: raw.module,
             item,
             range: raw.range,
+            hover: raw.hover,
         })
     }
 }
@@ -204,6 +210,7 @@ impl From<Exposed> for RawExposed {
             display,
             output,
             range: exposed.range,
+            hover: exposed.hover,
         }
     }
 }

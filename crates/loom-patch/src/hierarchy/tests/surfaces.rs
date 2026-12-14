@@ -107,6 +107,7 @@ fn nested_displays_are_found_by_an_index() {
     let exposed = |module: u32, item: &dyn Fn(usize) -> String| -> Vec<Exposed> {
         (0..COUNT)
             .map(|index| Exposed {
+                hover: None,
                 name: format!("Light {index}"),
                 module,
                 item: ItemRef::display(item(index)),

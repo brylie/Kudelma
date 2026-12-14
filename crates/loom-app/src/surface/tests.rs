@@ -914,7 +914,11 @@ fn a_drawn_widget_is_as_large_as_its_place() {
     for (kind, view) in [
         (WidgetKind::Light, WidgetViewKind::Light),
         (
-            WidgetKind::Readout { width: 3, text: None },
+            WidgetKind::Readout {
+                width: 3,
+                text: None,
+                empty: None,
+            },
             WidgetViewKind::Readout { width: 3 },
         ),
         (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
@@ -1154,6 +1158,7 @@ fn a_written_out_panel_is_what_was_shown() {
             let kind = format!("{}@{}", descriptor.id, descriptor.version);
             one.modules.push(loom_patch::PatchModule::new(1, &kind));
             one.exposed.push(Exposed {
+                hover: None,
                 name: item.name.clone(),
                 module: 1,
                 item: item.clone(),
@@ -1190,6 +1195,7 @@ fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part:
             }
         };
         definition.exposed.push(Exposed {
+            hover: None,
             name: format!("{} {member}", item.name),
             module: member,
             item: item.clone(),
@@ -1225,4 +1231,21 @@ fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part:
     let (size, written) = places(&hierarchy);
     assert_eq!(written, shown.1);
     assert_eq!(size, (shown.0.0, shown.0.1 + 1));
+}
+
+/// An exposed control with a hover text of its own shows it on the tile in
+/// place of the inner parameter's description: the String model's Ring says
+/// higher notes die sooner, and Damping, with none, keeps the comb's own.
+#[test]
+fn an_exposed_hover_text_replaces_the_inner_description() {
+    let (controller, hierarchy, positions) = load(include_str!("../../../../examples/patches/string-model.ron"));
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let tile = scene.module(5).expect("the String model tile");
+    let hover = |label: &str| {
+        let widget = tile.panel.widgets.iter().find(|w| w.label == label).unwrap();
+        widget.hover.description.clone()
+    };
+    assert!(hover("Ring").contains("higher notes die sooner"), "{}", hover("Ring"));
+    let damping = hover("Damping");
+    assert!(!damping.is_empty() && !damping.contains("higher notes"), "{damping}");
 }

@@ -368,7 +368,7 @@ impl CanvasModel<'_> {
             .key_holds
             .iter()
             .flatten()
-            .any(|hold| hold.module == module && hold.widget == widget)
+            .any(|hold| hold.piano.is_none() && hold.module == module && hold.widget == widget)
     }
 
     /// True when the pointer is still down on this button.
@@ -390,6 +390,10 @@ impl CanvasModel<'_> {
             if !Self::key_holds_button(state, module, widget) {
                 self.emit(out, CanvasEvent::ButtonReleased { module, widget });
             }
+        }
+        if let Interaction::Playing { module, widget, key } = state.interaction {
+            state.interaction = Interaction::Idle;
+            self.emit(out, CanvasEvent::KeyUp { module, widget, key });
         }
     }
 
@@ -429,7 +433,12 @@ impl CanvasModel<'_> {
         self.release_button_key(state, key, out);
         self.emit(out, CanvasEvent::ButtonPressed { module, widget });
         if let Some(slot) = state.key_holds.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(KeyHold { key, module, widget });
+            *slot = Some(KeyHold {
+                key,
+                module,
+                widget,
+                piano: None,
+            });
         }
     }
 
@@ -445,6 +454,13 @@ impl CanvasModel<'_> {
         let Some(hold) = state.key_holds[index].take() else {
             return;
         };
+        if let Some(key) = hold.piano {
+            let (module, widget) = (hold.module, hold.widget);
+            self.emit(out, CanvasEvent::KeyUp { module, widget, key });
+            out.redraw();
+            out.take();
+            return;
+        }
         let still_held = Self::key_holds_button(state, hold.module, hold.widget)
             || Self::pointer_holds_button(state, hold.module, hold.widget);
         if !still_held {
@@ -467,6 +483,13 @@ impl CanvasModel<'_> {
         let mut reported = [(0_u32, 0_usize); 2];
         let mut count = 0;
         for hold in holds.into_iter().flatten() {
+            if let Some(key) = hold.piano {
+                let (module, widget) = (hold.module, hold.widget);
+                self.emit(out, CanvasEvent::KeyUp { module, widget, key });
+                out.redraw();
+                out.take();
+                continue;
+            }
             if reported[..count].contains(&(hold.module, hold.widget))
                 || Self::pointer_holds_button(state, hold.module, hold.widget)
             {
@@ -634,7 +657,12 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        if self.grid_keys(state, press, now, out) {
+        if self.keys_keys(state, press, out) {
+            out.redraw();
+            out.take();
+            return true;
+        }
+        if self.grid_keys(state, press, now, out) || self.curve_keys(state, press, now, out) {
             out.redraw();
             out.take();
             return true;
