@@ -22,6 +22,10 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("env/function.rs", &[("FUNCTION_GENERATOR", &env::FUNCTION_GENERATOR)]),
     ("env/segment.rs", &[("SEGMENT_ENVELOPE", &env::SEGMENT_ENVELOPE)]),
     ("fx/delay.rs", &[("DELAY", &fx::delay::DELAY)]),
+    (
+        "fx/modulated_delay.rs",
+        &[("MODULATED_DELAY", &fx::modulated_delay::MODULATED_DELAY)],
+    ),
     ("fx/phaser.rs", &[("PHASER", &fx::phaser::PHASER)]),
     ("gate.rs", &[("EUCLID", &gate::EUCLID)]),
     ("gate/automaton.rs", &[("AUTOMATON", &gate::AUTOMATON)]),

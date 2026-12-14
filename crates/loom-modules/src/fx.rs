@@ -1,9 +1,11 @@
 //! Finished effects: modules that do a whole job, built from the plain
 //! algorithms in `loom-dsp` (the Delay, MT-DELAY-04, the Reverb,
-//! MT-FX-01, and the Ring Modulator, MT-SHAPE-03).
+//! MT-FX-01, the Modulated delay, MT-DELAY-05, and the Ring Modulator,
+//! MT-SHAPE-03).
 
 mod blend;
 pub mod delay;
+pub mod modulated_delay;
 pub mod phaser;
 pub mod reverb;
 pub mod ring;
@@ -49,6 +51,7 @@ pub(crate) const TONE_WORDS: loom_core::Centred = loom_core::Centred {
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &delay::DELAY,
+    &modulated_delay::MODULATED_DELAY,
     &phaser::PHASER,
     &reverb::REVERB,
     &ring::RING,

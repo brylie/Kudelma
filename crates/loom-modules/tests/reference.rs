@@ -426,6 +426,7 @@ fn every_dsp_module_has_a_reference_test() {
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &fx::ring::RING,
+        &fx::modulated_delay::MODULATED_DELAY,
         &fx::phaser::PHASER,
         &eq::EQ,
         &filter::CROSSOVER,
@@ -648,6 +649,104 @@ fn ring_modulator() {
         .param(param!(fx::ring::RING, "mix"), 0.7)
         .param(param!(fx::ring::RING, "frequency"), 440.0)
         .check(reference!("ring_modulator"));
+}
+
+/// The Modulated delay in Chorus mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_chorus() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 0.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .check(reference!("modulated_delay_chorus"));
+}
+
+/// The Modulated delay in Ensemble mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_ensemble() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 1.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "copies"), 4.0)
+        .check(reference!("modulated_delay_ensemble"));
+}
+
+/// The Modulated delay in Flanger mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_flanger() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 2.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "delay"), 0.002)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "feedback"), 0.7)
+        .check(reference!("modulated_delay_flanger"));
+}
+
+/// The Modulated delay in Through-zero mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_through_zero() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 3.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "delay"), 0.002)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "depth"), 1.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "feedback"), -0.5)
+        .check(reference!("modulated_delay_through_zero"));
+}
+
+/// The Modulated delay in Vibrato mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_vibrato() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "depth"), 0.5)
+        .check(reference!("modulated_delay_vibrato"));
+}
+
+/// The Modulated delay in Doubler mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_doubler() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 5.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "seed"), 3.0)
+        .check(reference!("modulated_delay_doubler"));
 }
 
 /// The Phaser on a falling tone, 6 stages swept at 4 Hz over 3 octaves

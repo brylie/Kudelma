@@ -45,6 +45,7 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     display::INSPECTOR_ONLY,
     field::INSPECTOR_ONLY,
+    fx::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
@@ -194,6 +195,7 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
     field::STREAMS,
+    fx::STREAMS,
     gate::STREAMS,
     logic::STREAMS,
     note::STREAMS,

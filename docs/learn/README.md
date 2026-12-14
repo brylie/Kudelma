@@ -8,6 +8,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 
 | Explainer | Teaches |
 |---|---|
+| [Chorus and flanging](chorus-and-flanging.md) | Why a delay whose time moves bends the pitch, why a short swept delay mixed with the dry sound flanges and a longer one choruses, and what through-zero means. |
 | [Phase and cycles](phase-and-cycles.md) | What a phase is, how to find the end of a cycle, crossings and turnarounds. |
 | [Automation over song time](automation-over-song-time.md) | Why a curve over a whole piece follows the song's position and not a phase, why a lane holds its value before and after its points, and why each lane is an output. |
 | [Stereo cables](stereo-cables.md) | Why stereo is inferred and not on every cable, why most modules run as copies, and how each signal type is downmixed to mono. |

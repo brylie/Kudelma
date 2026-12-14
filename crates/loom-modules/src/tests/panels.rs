@@ -76,6 +76,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(fx::delay::DELAY, "taps"),
             param!(osc::MODAL, "modes"),
             param!(osc::ADDITIVE, "partials"),
+            param!(fx::modulated_delay::MODULATED_DELAY, "copies"),
             param!(filter::bank::BANK, "bands"),
             param!(fx::subharmonic::SUBHARMONIC, "division"),
             param!(pitch::MATH, "scale_steps"),
