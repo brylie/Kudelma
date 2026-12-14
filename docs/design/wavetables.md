@@ -54,6 +54,8 @@ The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 
 - With it come a `table` slot and a `position` knob, as on the oscillator, with the same smoothing. The slot keeps its table when another shape is chosen.
 - The LFO's phase stays its own: Free or Synced while `phase` is unplugged, with bar phase as the input's default. A cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). It has no own phase in the sense of ADR-0042.
+- **Off the Wavetable shape the readers rest.** They read nothing while the shape, modulated or not, is another one, and they start again on the frame the shape becomes Wavetable, with no ramp and a first step of 0 (rules 11 and 14). A table swapped in meanwhile plays at once. *Why:* a reader that rested has no output to ramp from, and a resting reader costs nothing.
+- **The panel:** the Wave preview shows on shapes 0 to 4 only, as it cannot draw the table; the frames view takes its place on shape 5 once it is built. Position sits on the row of Amount, Rate, and Offset, and shows on shape 5 only. *Why the preview hides:* a drawing of another shape would show a wave that is not playing.
 - `out90`, `out180`, and `out270` read the same table at `fract(p + 0.25)`, `fract(p + 0.5)`, and `fract(p + 0.75)`, as for the other shapes. Each of the four wave outputs has a reader of its own.
 - It uses the same reader and the same level pick as the oscillator. At LFO rates that is level 0 almost always, so the table plays as stored. From about 17 Hz at 48 kHz it blends in level 1, and at 50 Hz it reads levels 3 and 4.
 - A loaded table plays as stored, so it can pass 1. The built-in tables peak at 1 at level 0, which is what an LFO reads.
@@ -63,8 +65,8 @@ The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 | Module | Table row in the inspector | Table list | Frame length list | Position knob and frames view |
 |---|---|---|---|---|
 | Wavetable oscillator | Always | Always | While a file is loaded | Always |
-| LFO, shapes 0 to 4 | Hidden | Hidden | Hidden | Hidden |
-| LFO, shape 5 Wavetable | Always | Always | While a file is loaded | Always |
+| LFO, shapes 0 to 4 | Hidden | Hidden | Hidden | Hidden; the Wave preview shows |
+| LFO, shape 5 Wavetable | Always | Always | While a file is loaded | Always; the Wave preview hides |
 
 *Why the LFO hides the row:* a control that does nothing is hidden, on the panel and in the inspector alike ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)).
 
@@ -335,7 +337,8 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **The row's words** are as in the table above, for each state, and each is the slot node's value for a screen reader.
 - [x] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.
 - [x] **The words:** a load names the chosen length and the samples not played, and a file of 2,048 samples says `One cycle: 1 frame of 2,048`; a build of 250 ms or less says nothing; a longer build says its two messages; a build that a second change of frame length replaces says nothing, and only the second says `Built "Table"`; each failure is a warning.
-- [ ] **The LFO:** shape 5 shows Position, the frames view, and the Table row, and the other shapes hide them. `out90` reads a quarter cycle ahead. Synced to the bar phase, it follows the transport.
+- [x] **The LFO:** shape 5 shows Position and the Table row and hides the Wave preview, and the other shapes do the opposite. Each wave output reads its quarter cycle ahead. Synced to the bar phase, it follows the transport. On `test.lfo.wavetable`: `lfo::wavetable_tests`, `audio_data::tests::lfo`, and `the_lfo_is_block_size_invariant_with_its_shape_modulated`.
+- [ ] **The LFO's frames view:** shape 5 shows the frames view where the Wave preview was. Waits for #288.
 
 ### Accessibility
 
@@ -346,7 +349,7 @@ Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contras
 - [ ] The Position knob and the marker are one parameter node. Waits for #288.
 - [ ] With reduced motion on, the position line steps every 250 ms. Waits for #288.
 - [x] A build or a failure is announced as the Words table says; a change of the row's words is not.
-- [ ] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while Position has focus, focus is on the Shape list.
+- [x] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while its Table list has focus, focus is on the Shape list (`the_focus_moves_to_the_shape_list`). A Position knob that hides on the panel hands its focus to the nearest control, as any control a mode hides does ([panels](panels.md)).
 - [ ] The position line is a style token, and meets 3:1 against the strip in the floors test. Waits for #288.
 
 ## Out of scope

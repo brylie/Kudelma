@@ -441,3 +441,48 @@ fn blocks(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
     }
     left
 }
+
+/// The LFO's Wavetable shape gives the same output at block sizes 1, 77,
+/// and 512 with `shape` modulated across Wavetable both ways, so its
+/// readers rest and start again on the same frames
+/// (`docs/design/wavetables.md`, The LFO's Wavetable shape).
+#[test]
+fn the_lfo_is_block_size_invariant_with_its_shape_modulated() {
+    use loom_modules::lfo;
+    use test_modules::LFO_WAVETABLE;
+    let table = data_index!(LFO_WAVETABLE, "table");
+    let run = |block: usize| {
+        let mut parts = engine(EngineConfig::default());
+        let c = &mut parts.controller;
+        let wave = c.add_module(&LFO_WAVETABLE).unwrap();
+        let modulator = c.add_module(&lfo::LFO).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(modulator, param!(lfo::LFO, "rate"), 23.0).unwrap();
+        c.set(wave, param!(LFO_WAVETABLE, "rate"), 40.0).unwrap();
+        c.set(wave, param!(LFO_WAVETABLE, "shape"), 4.0).unwrap();
+        c.set(wave, param!(LFO_WAVETABLE, "position"), 0.37).unwrap();
+        c.assign(
+            modulator,
+            output!(lfo::LFO, "out"),
+            wave,
+            param!(LFO_WAVETABLE, "shape"),
+            0.5,
+        )
+        .unwrap();
+        c.set_data(wave, table, SlotData::Builtin(Builtin::Harmonics)).unwrap();
+        c.connect_ports(wave, output!(LFO_WAVETABLE, "out90"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        c.build_levels_now().unwrap();
+        blocks(&mut parts, 12_000, block)
+    };
+    let one = run(1);
+    let square = one.iter().filter(|v| v.abs() == 1.0).count();
+    let table = one.iter().filter(|v| v.abs() > 0.05 && v.abs() < 0.95).count();
+    assert!(square > 100 && table > 100, "it plays both shapes: {square} {table}");
+    for block in [77, 512] {
+        let other = run(block);
+        let same = one.iter().zip(&other).all(|(a, b)| a.to_bits() == b.to_bits());
+        assert!(same, "blocks of {block} differ from blocks of 1");
+    }
+}

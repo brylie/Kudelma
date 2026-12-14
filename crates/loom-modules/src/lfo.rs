@@ -6,7 +6,7 @@
 //! [`LFO_WAVETABLE`] is the LFO with that shape, a `table` slot, and a
 //! `position` knob. It is one of the test modules until each audio file can
 //! state its rights (module-data.md, Status), as `loom.osc.wavetable` is.
-//! Both run the one [`Lfo`].
+//! Both run the one `Lfo`.
 
 use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
@@ -248,7 +248,7 @@ pub static LFO_WAVETABLE: ModuleDescriptor = ModuleDescriptor {
         POSITION_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config, true))),
-    panel: Panel::new(15, 13, WAVETABLE_WIDGETS),
+    panel: Panel::new(15, 10, WAVETABLE_WIDGETS),
     data: &[DataSlotSpec {
         name: "table",
         label: "Table",
@@ -267,19 +267,21 @@ pub static LFO_WAVETABLE: ModuleDescriptor = ModuleDescriptor {
     ..LFO
 };
 
-/// The panel of `test.lfo.wavetable`: the LFO's, with Position on a row of
-/// its own under Amount, shown on the Wavetable shape. Where Position goes
-/// on the LFO's own panel waits for the module designer.
+/// The panel of `test.lfo.wavetable`: the LFO's, with row 7 spaced to fit
+/// Position beside Offset. Position shows on the Wavetable shape only, and
+/// the Wave preview on the other shapes, as it cannot draw the table: the
+/// frames view (#288) takes its place there. Where Position goes on the
+/// LFO's own panel waits for the module designer.
 const WAVETABLE_WIDGETS: &[Widget] = &[
-    Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)),
+    Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)).shown_when("shape", &[0, 1, 2, 3, 4]),
     Widget::select(1, 5, "sync"),
     Widget::select(8, 5, "shape"),
-    Widget::knob(1, 7, "amount"),
+    Widget::knob(0, 7, "amount"),
     // One of these shows, by the sync mode (ADR-0030).
-    Widget::knob(6, 7, "rate"),
-    Widget::number(5, 7, "cycles"),
-    Widget::knob(11, 7, "offset"),
-    Widget::knob(1, 10, "position"),
+    Widget::knob(4, 7, "rate"),
+    Widget::number(3, 7, "cycles"),
+    Widget::knob(8, 7, "offset"),
+    Widget::knob(12, 7, "position"),
 ];
 
 /// The panel of `loom.mod.lfo`.
