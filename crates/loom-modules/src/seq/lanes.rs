@@ -296,7 +296,7 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
     // the grid, its length and its rate, with the line-up readout under
     // the grid (p2-modules.md, Multi-lane sequencer, Panel).
     panel: Panel::new(
-        53,
+        51,
         17,
         &[
             Widget::select(16, 0, "read"),
@@ -317,11 +317,11 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
             Widget::select(45, 7, "rate3").level_with_cells().captioned(""),
             Widget::number(38, 9, "steps4").step_buttons().level_with_cells().captioned(""),
             Widget::select(45, 9, "rate4").level_with_cells().captioned(""),
-            Widget::readout_text(14, 14, 14, "cycle_length", text::line_up_text).captioned("Line-up"),
-            Widget::readout_text(29, 14, 6, "cycle", text::place_text)
+            Widget::readout_text(13, 14, 14, "cycle_length", text::line_up_text).captioned("Line-up"),
+            Widget::readout_text(28, 14, 6, "cycle", text::place_text)
                 .captioned("Now")
                 .strip(),
-            Widget::knob(36, 14, "length"),
+            Widget::knob(35, 14, "length"),
         ],
     )
     .beside_ports(),

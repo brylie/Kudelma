@@ -38,6 +38,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+mod curve_input;
 mod event;
 mod expose_hint;
 mod face_input;
@@ -60,7 +61,8 @@ mod step_buttons;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdit};
+pub use curve_input::CurvePart;
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
@@ -502,6 +504,7 @@ impl PointerDrag {
             Interaction::Resizing { module, .. } => Self::Resize(*module),
             Interaction::Turning { module, widget, .. }
             | Interaction::Grid { module, widget, .. }
+            | Interaction::Curve { module, widget, .. }
             | Interaction::Pad { module, widget, .. }
             | Interaction::Handle { module, widget, .. }
             | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
@@ -704,6 +707,14 @@ impl<'a> CanvasModel<'a> {
             && let Some((widget, cell)) = self.grid_at(module, world)
         {
             return Hit::Grid { module, widget, cell };
+        }
+        // A curve too: its points and line are edited, and a press on its
+        // empty space adds a point or moves the tile.
+        if let Hit::Module(module) | Hit::Widget { module, .. } = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, part)) = self.curve_at(module, world)
+        {
+            return Hit::Curve { module, widget, part };
         }
         hit
     }
@@ -1440,6 +1451,25 @@ enum Interaction {
     /// A number's step button is held (panel-widgets.md, Number): one
     /// gesture, which repeats while held.
     StepButton(step_buttons::StepPress),
+    /// A curve's point or segment is pressed: the curve's drag, from the
+    /// press to the release (panel-widgets.md, Curve, Pointer).
+    Curve {
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+        /// What the press was on.
+        part: curve_input::CurvePart,
+        /// Where the press was, on screen.
+        start: Point,
+        /// Where the pointer was at the last move, on screen.
+        last: Point,
+        /// True once the pointer has gone past the click slop.
+        moved: bool,
+        /// True once the curve's gesture has started, at its first edit.
+        pressed: bool,
+        /// What the drag does.
+        drag: curve_input::CurveDrag,
+    },
     /// A face's handle is dragged: each axis, `along` then `across`, moves
     /// its knob twin's position through the knob's throw
     /// (module-faces.md, How a handle moves).
@@ -1571,6 +1601,11 @@ impl Interaction {
                 grid_input::GridDrag::Both { drag, .. } if *moved => drag_cursor(drag),
                 _ => Cursor::Pointer,
             },
+            // A bend goes up and down; a point follows the pointer.
+            Self::Curve { drag, .. } => match drag {
+                curve_input::CurveDrag::Bend { .. } => Cursor::ResizeVertical,
+                _ => Cursor::Crosshair,
+            },
             Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
         })
@@ -1584,6 +1619,9 @@ enum ChoiceClick {
     Open(u32, usize),
     /// A press on a meter's clip light, which clears it on release.
     ClearClip(u32, usize),
+    /// A press on a curve's empty space, at `x` across the curve, which
+    /// adds a point there on release (panel-widgets.md, Curve, Pointer).
+    CurveAdd(u32, usize, f32),
 }
 
 /// The choice list that is open above the canvas, for the focused control.
@@ -1654,6 +1692,11 @@ pub struct CanvasInput {
     /// The last click on a step grid's cell, so a second press on it can be
     /// a double-click.
     last_grid_click: Option<grid_input::GridClick>,
+    /// The last click on a curve, so a second press can be a double-click.
+    last_curve_click: Option<curve_input::CurveClick>,
+    /// The curve part the last press selected: the tile, the curve's
+    /// widget index, and the part. View state for the keys.
+    curve_selected: Option<(u32, usize, curve_input::CurvePart)>,
     /// The scrolls of step grids this reaction made, by tile and widget,
     /// which the app has not given back yet: later steps of the same
     /// reaction see them. Cleared at the start of each.

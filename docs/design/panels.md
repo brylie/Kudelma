@@ -723,6 +723,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 | Number, select list | 5 × 2, 6 × 2 | Any larger width | As wide as the row it stands over or under |
 | Vertical fader | 2 × 6 | Any larger width | Its track stands over the toggle under it, and its value has room |
 | Toggle, light | 3 × 2 | 3 rows | Level with the knobs beside it |
+| XY pad | 6 × 6 | Any larger width, and as many rows | As wide as its tile, so the pad is large enough to play; it stays square |
 
 - A given width is at least the kind's own. A given height is 3 rows, the knob's. The registry refuses any other size, and a given size on any other kind.
 - A wider fader's track stays in the middle of its cell. A toggle or a light of 3 rows has its switch or lamp at the knob's dial and its caption at the knob's caption. Its press takes the whole cell.
