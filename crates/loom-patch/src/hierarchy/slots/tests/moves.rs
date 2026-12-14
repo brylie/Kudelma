@@ -227,6 +227,7 @@ fn dissolving_a_slot_keeps_outer_ids_and_the_surface_overlap() {
     let mut patch = Patch::from_ron(SLOT_FILE).unwrap();
     patch.subpatches.get_mut("voice").unwrap().exposed[0].range = Some((200.0, 600.0));
     patch.exposed.push(Exposed {
+        hover: None,
         name: "Frequency".into(),
         module: 2,
         item: ItemRef::param("cutoff"),

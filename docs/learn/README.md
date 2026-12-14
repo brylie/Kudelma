@@ -13,6 +13,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Stereo cables](stereo-cables.md) | Why stereo is inferred and not on every cable, why most modules run as copies, and how each signal type is downmixed to mono. |
 | [Output safety](output-safety.md) | Why DC harms speakers, why a hard clip is not enough, what a limiter's lookahead costs, and why audio fades in. |
 | [Hot patching](hot-patching.md) | Why a new cable into a running patch can click, what state must carry over, and why a crossfade does not hide a cold start. |
+| [Plucked strings](plucked-strings.md) | How a loop one period long turns a burst of noise into a string, why higher notes die sooner, and how the pick point and a harder pluck change the tone. |
 | [Feedback loops and the unit delay](feedback-loops.md) | Why a loop needs a one-sample delay, why loops run one sample at a time, and where the compiler puts the delay. |
 | [Reading a patch by ear](reading-a-patch-by-ear.md) | Why a screen reader needs an overview before details, why the outline lists modules in signal-flow order, and why it handles its own keys. |
 | [Phase modulation and FM](phase-modulation.md) | Why phase modulation keeps the pitch and exponential FM detunes, what the index means in cycles and radians, where the sidebands go, and where the sound starts to alias. |

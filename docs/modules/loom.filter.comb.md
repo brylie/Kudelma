@@ -17,6 +17,7 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to filter. Noise or a short click makes a plucked tone. |
 | **Frequency** (`frequency`) | pitch | 0 | Moves the frequency as pitch: each +0.1 raises it one octave. A note's pitch here tunes the comb to the note. |
+| **Feedback** (`feedback`) | modulation | 0 | Adds to Feedback, as a share: +0.1 adds 10 points. Peaks only. |
 
 ## Outputs
 

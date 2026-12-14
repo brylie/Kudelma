@@ -5,7 +5,8 @@
 
 use crate::{
     blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter, loudness, noise,
-    oscillator, phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, systems, voice, wavetable,
+    oscillator, phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, sweep, systems, voice,
+    wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -56,6 +57,7 @@ const _: () = {
     is_send::<sample_read::SampleRead>();
     is_send::<shaper::Waveshaper>();
     is_send::<slew::Slew>();
+    is_send::<sweep::Sweep>();
     is_send::<systems::bounce::Bounce>();
     is_send::<systems::brownian::Brownian>();
     is_send::<systems::flow::Stepper<3>>();
@@ -92,6 +94,7 @@ const _: () = {
     is_copy::<reverb::Taps>();
     is_copy::<random::Rng>();
     is_copy::<shaper::Curve>();
+    is_copy::<sweep::Sweep>();
     is_copy::<systems::bounce::Bounce>();
     is_copy::<systems::brownian::Brownian>();
     is_copy::<systems::brownian::Settings>();

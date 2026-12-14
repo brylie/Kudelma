@@ -62,6 +62,20 @@ pub(super) enum FocusMode {
     /// The keyboard is inside a step grid, on one cell (panel-widgets.md,
     /// Step grid, Keyboard).
     Grid(GridFocus),
+    /// The keyboard or a press picked a point or a segment of a curve
+    /// (panel-widgets.md, Curve, Keyboard).
+    Curve(CurveFocus),
+}
+
+/// The point or segment of a curve that is selected, and whether the
+/// arrows change it (a grab) or move between parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct CurveFocus {
+    /// A point or a segment, never empty space.
+    pub(super) part: CurvePart,
+    /// True while a grab lets the arrows move the point or bend the
+    /// segment.
+    pub(super) grab: bool,
 }
 
 /// The cell of a step grid the keyboard is on, inside it, and whether the
@@ -153,7 +167,10 @@ impl FocusState {
     pub(super) fn pressed(&mut self) {
         if let Self::Control(c) = self {
             c.via_tab = false;
-            if matches!(c.mode, FocusMode::RangePart(_) | FocusMode::Face(_)) {
+            if matches!(
+                c.mode,
+                FocusMode::RangePart(_) | FocusMode::Face(_) | FocusMode::Curve(_)
+            ) {
                 c.mode = FocusMode::Browse;
             }
         }
@@ -193,6 +210,24 @@ impl FocusState {
             && matches!(c.mode, FocusMode::Browse | FocusMode::Grid(_))
         {
             c.mode = cell.map_or(FocusMode::Browse, FocusMode::Grid);
+        }
+    }
+
+    /// The selected point or segment, inside a curve.
+    pub(super) fn curve_part(&self) -> Option<CurveFocus> {
+        match self.mode() {
+            Some(FocusMode::Curve(part)) => Some(*part),
+            _ => None,
+        }
+    }
+
+    /// Selects this part of the focused curve, or with `None` leaves it.
+    /// Nothing changes with no focus, or with a list or field open.
+    pub(super) fn set_curve_part(&mut self, part: Option<CurveFocus>) {
+        if let Self::Control(c) = self
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Curve(_))
+        {
+            c.mode = part.map_or(FocusMode::Browse, FocusMode::Curve);
         }
     }
 
@@ -390,6 +425,13 @@ impl CanvasModel<'_> {
                     && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
                     && self.grid_drawn(focused.module, focused.widget, cell.lane) > 0
             }
+            // A part stays selected while its curve shows on the selected
+            // tile with data: one moved past the end moves below.
+            FocusMode::Curve(_) => {
+                selected
+                    && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Curve(_)))
+                    && self.curve_points(focused.module, focused.widget) >= 2
+            }
         };
         if !fits {
             focused.mode = FocusMode::Browse;
@@ -402,6 +444,21 @@ impl CanvasModel<'_> {
             if cell.step >= drawn {
                 cell.step = drawn - 1;
                 cell.grab = false;
+            }
+        }
+        // A point removed, or an undo, may leave the part past the curve's
+        // end: it moves to the last part of its kind and lets go of its
+        // grab.
+        if let FocusMode::Curve(focus) = &mut focused.mode {
+            let points = self.curve_points(focused.module, focused.widget);
+            let last = match focus.part {
+                CurvePart::Point(i) if i >= points => Some(CurvePart::Point(points - 1)),
+                CurvePart::Segment(i) if i + 1 >= points => Some(CurvePart::Segment(points - 2)),
+                _ => None,
+            };
+            if let Some(last) = last {
+                focus.part = last;
+                focus.grab = false;
             }
         }
         if let FocusMode::Popup(popup) = &mut focused.mode {

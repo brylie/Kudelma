@@ -222,7 +222,7 @@ impl Curve {
         let mut markers = Vec::new();
         for (name, point) in &self.markers {
             match places[*point] {
-                Some(place) if spec.markers.contains(&name.as_str()) => markers.push((name.clone(), place)),
+                Some(place) if spec.marker(name).is_some() => markers.push((name.clone(), place)),
                 _ => cut.markers += 1,
             }
         }
