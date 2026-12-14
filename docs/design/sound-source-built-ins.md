@@ -86,7 +86,7 @@ A built-in abstraction: one operator for frequency modulation synthesis. A playe
 | Level | `loom.level.factor-offset` | factor 1 | out to Patch output `out` |
 
 - **Surface, in order:** `ratio` and `divide` (Ratio's ratio top and bottom, 1 to 16), `fine` (−1 to 1, which is ±1 semitone at the ends), `attack`, `decay`, `sustain`, `release` (the Envelope's own ranges), and `level` (0 to 4, linear). Ratio, divide, fine, and level have their own hover text ([sub-patches](sub-patches.md#patch-file), `hover`).
-- **Panel** (designed, 23 by 9 units): number boxes Ratio and Divide, then knobs Fine and Level in the first row; knobs Attack, Decay, Sustain, and Release in the second.
+- **Panel** (designed, 23 by 8 units): number boxes Ratio and Divide, then knobs Fine and Level in the first row; knobs Attack, Decay, Sustain, and Release in the second. The first row starts at the panel's top row, so no empty band sits between the ports and the controls.
 
 Rules:
 
