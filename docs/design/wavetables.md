@@ -119,12 +119,14 @@ The Table row's words, which are also the slot node's value for a screen reader:
 | When | The status bar says | As |
 |---|---|---|
 | A file was loaded | `Loaded "pad.wav" into "Table": 32 frames of 2,048. Change Frame length if it sounds wrong.` With One cycle: `Loaded "cycle.wav" into "Table": One cycle: 1 frame of 600. Change Frame length if it sounds wrong.` | Spoken info |
-| A file was loaded, and its end is not a whole frame | The same, then ` The last 952 samples are not played.` | Spoken info |
-| A loaded file is longer than 1,048,576 samples | The cut among the load's changes, in frames of the table's length, the file's last one counted when it is not whole: `kept the first 512 frames of 624` for frames of 2,048 | Spoken info |
+| A file was loaded, and its end is not a whole frame | The same, then ` The last 952 samples are not played.` It is said only when what is left is shorter than one frame. A file with more frames than a table holds plays its first ones, and the cut says so | Spoken info |
+| A loaded file is longer than 1,048,576 samples | The cut among the load's changes, in frames of the table's length, the file's last one counted when it is not whole: `kept the first 512 frames of 624` for frames of 2,048. The frames and their length still come first, as in any load: `256 frames of 4,096, kept the first 256 frames of 258`. *Why:* the cut counts frames, and only the head says how long they are | Spoken info |
 | A loaded file has 1 sample | `Could not load "click.wav": it is shorter than one frame of 2 samples.` | Warning |
 | A build after a change of frame length or of table takes more than 250 ms | `Building "Table"`, then `Built "Table"` | Spoken info |
 | A stated frame length cannot be read | `Could not read "Song.audio/a-6-table.1.flac": its frame length, 1,024, is longer than the file. "Table" plays Basic.` | Warning |
 | A table would pass the memory limit | For a change to 256 frames of 1,024, whose levels take 25.3 MB: `Cannot change frame length: its levels need about 30 MB, and the patch's audio would need more than 1 GB of memory`. Each way in has its own start, such as `Could not load "pad.wav":` or `Cannot change table:`. The first LFO of a patch counts Basic's 0.4 MB, also on a sine: `Cannot add LFO: its built-in wavetable needs about 10 MB, and the patch's audio would need more than 1 GB of memory` | Warning |
+| The pointer rests on the Table list | `Table: the frames this slot plays. A built-in table replaces a loaded file.` | Hover text |
+| The pointer rests on the Frame length list | `Frame length: the samples in one cycle of the file. A wrong length plays at the wrong pitch.` | Hover text |
 | A patch names an unknown built-in table | `Wavetable "Table": this version does not know the table "wobble". It plays Basic, and saving keeps the name.` | Warning |
 
 - **A load** has no build message of its own. Its row says `Loading` while the file is read, then `Building 64 frames` while the levels are built. The status bar says `Loading "pad.wav"` through both, then the Loaded message.
