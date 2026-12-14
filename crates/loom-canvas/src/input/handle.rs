@@ -159,6 +159,24 @@ impl CanvasModel<'_> {
 
         match event {
             Event::Key(KeyEvent::Pressed { key: Key::Escape, .. })
+                if matches!(state.interaction, Interaction::Curve { .. }) =>
+            {
+                // Escape during a curve's drag cancels it: the app puts the
+                // curve back as it was at the press (SC 2.5.2).
+                if let Interaction::Curve {
+                    module,
+                    widget,
+                    pressed: true,
+                    ..
+                } = std::mem::take(&mut state.interaction)
+                {
+                    self.emit(out, CanvasEvent::CurveCancel { module, widget });
+                }
+                state.last_curve_click = None;
+                out.redraw();
+                out.take();
+            }
+            Event::Key(KeyEvent::Pressed { key: Key::Escape, .. })
                 if matches!(state.interaction, Interaction::Grid { .. }) =>
             {
                 // Escape during a grid's drag cancels it: the app puts the
@@ -703,6 +721,7 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Grid { .. } => self.drag_grid(state, screen, now, out),
+                    Interaction::Curve { .. } => self.drag_curve(state, screen, out),
                     Interaction::GridBar(_) => {
                         let world = state.camera.to_world(screen);
                         self.drag_bar(state, world, out);
@@ -864,6 +883,7 @@ impl CanvasModel<'_> {
                     // arrow stops repeating.
                     Interaction::GridBar(_) => {}
                     grid @ Interaction::Grid { .. } => self.release_grid(state, grid, now, out),
+                    curve @ Interaction::Curve { .. } => self.release_curve(state, curve, now, out),
                     Interaction::Resizing {
                         module,
                         original,
@@ -946,6 +966,9 @@ impl CanvasModel<'_> {
                         ChoiceClick::Open(module, widget) => self.open_select(state, module, widget),
                         ChoiceClick::ClearClip(module, widget) => {
                             self.emit(out, CanvasEvent::ClearClip { module, widget });
+                        }
+                        ChoiceClick::CurveAdd(module, widget, x) => {
+                            self.click_curve_space(state, (module, widget, x), screen, now, out);
                         }
                     },
                     Interaction::Holding { module, widget } => {
@@ -1159,7 +1182,7 @@ impl CanvasModel<'_> {
         }
         if !matches!(
             hit,
-            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. }
+            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. } | Hit::Curve { .. }
         ) {
             state.focus.clear();
             if self.is_panel() {
@@ -1175,6 +1198,9 @@ impl CanvasModel<'_> {
                 self.press_grid(state, (module, widget, cell), screen, now, out);
             }
             Hit::Key { module, widget, key } => self.press_key(state, (module, widget, key), out),
+            Hit::Curve { module, widget, part } => {
+                self.press_curve(state, (module, widget, part), screen, now, out);
+            }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
                     && self.learns(module, widget)
@@ -1598,10 +1624,10 @@ impl CanvasModel<'_> {
                 ),
                 None => return,
             },
-            // On a control, or a display (which the tile takes for a drag),
-            // the menu is for that widget too (panels.md, Canvas context
-            // menu).
-            Hit::Widget { module, widget } => {
+            // On a control, a display (which the tile takes for a drag), or
+            // a curve, the menu is for that widget too (panels.md, Canvas
+            // context menu).
+            Hit::Widget { module, widget } | Hit::Curve { module, widget, .. } => {
                 self.emit(
                     out,
                     CanvasEvent::TileMenu {

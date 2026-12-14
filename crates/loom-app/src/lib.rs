@@ -34,6 +34,7 @@ mod clipboard_write;
 mod clock;
 mod control;
 mod controls;
+mod curve_edits;
 mod data_widgets;
 mod devices;
 mod dialogs;
@@ -1483,8 +1484,9 @@ impl App {
             .session
             .lights
             .iter()
-            // A step grid's readings are its lanes' playing steps, which
-            // the overlay draws (`data_widgets::fill_playing`). A light is
+            // A step grid's readings are its lanes' playing steps, and a
+            // curve's its live position, which the overlay draws
+            // (`data_widgets::fill_playing`, `fill_positions`). A light is
             // keyed by its owner, so the owner's panel says what it is.
             .filter(|((module, widget, read), _)| {
                 let grid = self
@@ -1587,6 +1589,12 @@ impl App {
             &self.session.hierarchy,
         );
         crate::data_widgets::fill_playing(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.lights,
+        );
+        crate::data_widgets::fill_positions(
             &mut self.session.values,
             &self.session.controller,
             &self.session.hierarchy,

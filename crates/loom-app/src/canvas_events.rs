@@ -223,6 +223,17 @@ impl App {
             } => self.grid_edit(module, widget, &edit, moving, shows),
             CanvasEvent::GridRelease { moved, hold_for, .. } => self.grid_release(moved, hold_for),
             CanvasEvent::GridCancel { .. } => self.grid_cancel(),
+            // A curve's press is a step of its own, as a step grid's is,
+            // and ends at its release (`curve_edits.rs`).
+            CanvasEvent::CurvePress { module, widget } => self.curve_press(module, widget),
+            CanvasEvent::CurveEdit {
+                module,
+                widget,
+                edit,
+                moving,
+            } => self.curve_edit(module, widget, &edit, moving),
+            CanvasEvent::CurveRelease { .. } => self.grid_release(true, std::time::Duration::ZERO),
+            CanvasEvent::CurveCancel { .. } => self.grid_cancel(),
             CanvasEvent::GestureStart => {
                 // An arrow key still held in another view has a step of its
                 // own.

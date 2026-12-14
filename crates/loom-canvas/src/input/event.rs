@@ -550,6 +550,44 @@ pub enum CanvasEvent {
         /// The grid's index in the module's panel widgets.
         widget: usize,
     },
+    /// A press on a curve's point or segment, or a click on its empty space:
+    /// the curve's gesture starts, in place of
+    /// [`CanvasEvent::GestureStart`], so its edits are one undo step that a
+    /// busy engine can hold open, as a step grid's are.
+    CurvePress {
+        /// Module ID: the tile the curve is drawn on.
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+    },
+    /// An edit of a curve (panel-widgets.md, Curve).
+    CurveEdit {
+        /// Module ID: the tile the curve is drawn on.
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+        /// What changes.
+        edit: CurveEdit,
+        /// True for a move of a drag after its press: the app sends those
+        /// at most once a frame.
+        moving: bool,
+    },
+    /// The press on a curve let go, or the click on its empty space ended:
+    /// the curve's gesture ends.
+    CurveRelease {
+        /// Module ID: the tile the curve is drawn on.
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+    },
+    /// Escape during a drag on a curve: the curve goes back to what it was
+    /// at the press, and the gesture ends with no step.
+    CurveCancel {
+        /// Module ID: the tile the curve is drawn on.
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+    },
     /// A step grid scrolled: its first column now shows step `first`, from
     /// the first. It is view state, kept by the app, not saved and not
     /// undone (panel-widgets.md, Step grid, Scrolling).
@@ -595,6 +633,40 @@ pub enum CanvasEvent {
         /// made: when its list opened, for a pick in it. The app drops a
         /// pick whose list has changed since.
         generation: u64,
+    },
+}
+
+/// One edit of a curve's points (panel-widgets.md, Curve, Pointer). Points
+/// and segments count from 0, left to right; segment `i` runs from point
+/// `i` to point `i + 1`. Places are on the curve's axes, from 0 to 1. The
+/// app keeps each edit inside the curve's limits: a point never passes its
+/// neighbours, an end point moves only up and down, and wrap and odd
+/// symmetry hold.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CurveEdit {
+    /// Point `point` goes to `to`, `[x, y]`, as near as its limits allow.
+    Move {
+        /// The point.
+        point: usize,
+        /// Where it goes.
+        to: [f32; 2],
+    },
+    /// Segment `segment` takes the bend `bend`, from -1 to 1.
+    Bend {
+        /// The segment.
+        segment: usize,
+        /// Its bend.
+        bend: f32,
+    },
+    /// A new point on the curve at `x`, on the line as it is drawn there.
+    Add {
+        /// Where across.
+        x: f32,
+    },
+    /// Point `point` goes. End points and a point that holds a marker stay.
+    Remove {
+        /// The point.
+        point: usize,
     },
 }
 

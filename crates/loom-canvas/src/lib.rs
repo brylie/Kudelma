@@ -85,12 +85,13 @@ pub use input::{
 };
 pub use input::{
     BOTH_HINT, BOTH_KEYS_HINT, BrowserPlacement, CHORD_HINT, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasList,
-    CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent,
-    EditGrab, EditGroupView, EditItem, EditKind, FocusedCell, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT,
-    GridEdit, HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment,
-    Opening, PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, Steps, Still, StillDrag,
-    TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value,
-    cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
+    CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart, CurveEdit, CurvePart, DEFAULT_ZOOM, Detail,
+    DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind, FocusedCell, FrameCache, GATE_HINT,
+    GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine,
+    MapLineKind, MapView, Moment, Opening, PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT,
+    REPEAT_NOT_A_NUMBER, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP,
+    cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes,
+    panel_grip, panel_room,
 };
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

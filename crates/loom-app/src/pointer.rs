@@ -627,9 +627,9 @@ impl App {
             Hit::Badge(p) => part(crate::targets::Part::Badge(p)).map(|target| HoverState::Badge { target }),
             // A face's handle is a control of the face's.
             Hit::Handle { module, widget: w, .. } => widget(module, w).map(|target| HoverState::Control { target }),
-            // A step grid shows data, and is no control: it is named by its
-            // slot.
-            Hit::Grid { module, widget: w, .. } => {
+            // A step grid and a curve show data, and are no control: each is
+            // named by its slot.
+            Hit::Grid { module, widget: w, .. } | Hit::Curve { module, widget: w, .. } => {
                 part(crate::targets::Part::Data(module, w)).map(|target| HoverState::Display { target })
             }
             // The keys have no hover text, as a whole or per key
