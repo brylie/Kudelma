@@ -24,9 +24,11 @@ A built-in abstraction: a sub-patch shipped with the app, listed in the module b
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Exciter | `loom.osc.noise` | white | out to Pluck `in` and Sustain `in` |
+| Exciter | `loom.osc.noise` | white | out to Pluck `in` and Held `in` |
 | Pluck | `loom.filter.low-pass-gate` | decay 50 ms | Patch input `gate` into `trigger`; out to Excitation `in1` |
-| Sustain | `loom.level.amplifier` | gain 0 | Patch input `gate` into `level`; out to Sustain level |
+| Held | `loom.level.amplifier` | gain 1 | Patch input `gate` into `level`; out to Sustain amount `in` |
+| Sustain | `loom.math.constant` | 0 | out to Sustain amount `level` |
+| Sustain amount | `loom.level.amplifier` | gain 1 | out to Sustain level |
 | Sustain level | `loom.level.factor-offset` | factor 0.15 | out to Excitation `in2` |
 | Excitation | `loom.mix.mixer` | | out to Pick `in` |
 | Pick point | `loom.pitch.math` | ratio 6 / 1 | Patch input `pitch` into `pitch`; `pitch` to Pick `frequency` |
@@ -39,24 +41,25 @@ A built-in abstraction: a sub-patch shipped with the app, listed in the module b
 | Makeup | `loom.level.amplifier` | | out to Level |
 | Level | `loom.level.amplifier` | gain 1 | out to Patch output `out` |
 
-- **Surface, in order:** `ring` (Ring's value, 0.8 to 0.99), `damping` (String's damping, 0 to 1), `pluck` (Pluck's decay, 10 to 300 ms), `sustain` (Sustain's gain, 0 to 1), `pick` (Pick point's ratio top, 4 to 16), `level` (Level's gain, 0 to 2).
+- **Surface, in order:** `Ring` (Ring's value, 0.8 to 0.99, with its own hover text), `Damping` (String's damping, 0 to 1), `Pluck` (Pluck's decay, 10 to 300 ms), `Sustain` (Sustain's value, 0 to 1, with its own hover text), `Pick` (Pick point's ratio top, 4 to 16), `Level` (Level's gain, 0 to 2). The names are labels in sentence case, as the panel shows them. Ring and Sustain are Constants, so each reads as a share of its range, 0 to 100%.
 - **Panel** (designed, 17 by 9 units): knobs Ring, Damping, and Pick in the first row; Pluck, Sustain, and Level in the second.
 
 Rules:
 
 1. **The string is a loop one period long** with a low-pass inside it (Karplus and Strong): the String Comb Filter in Peaks, tuned by the patch input `pitch`, with Damping as the loop's low-pass. Both combs are set to 261.63 Hz, middle C, so a pitch of 0 tunes them to middle C and every note to its own pitch. The comb keeps the loop in tune as Damping darkens it ([filters](filters.md#comb-filter-rules), rule 18).
-2. **Ring is the loop's gain,** a share from 0.8 to 0.99, through the String comb's `feedback` jack. At one Ring a higher note dies sooner, since its sound goes round the loop more times each second, as on a real string. *Why a share and not a time:* a time would need a gain that changes with the note (`10^(-3 / (f × T60))`), and the knob would no longer say what the loop does. The help page says higher notes die sooner. An exposed control's hover text is its inner parameter's, so Ring's hover is the Constant's; a hover text of a built-in's own is out of scope.
+2. **Ring is the loop's gain,** a share from 0.8 to 0.99, through the String comb's `feedback` jack. At one Ring a higher note dies sooner, since its sound goes round the loop more times each second, as on a real string. *Why a share and not a time:* a time would need a gain that changes with the note (`10^(-3 / (f × T60))`), and the knob would no longer say what the loop does. Ring's hover text, its own ([sub-patches](sub-patches.md#patch-file), `hover`), says so.
 3. **A pluck is as loud at any Ring.** The comb scales its input by `1 - Ring` so its peaks stay at the input's level ([filters](filters.md#comb-filter-rules), rule 16). Makeup multiplies by `1 / (1 - Ring)`, from the same Ring value, so the burst's level reaches the output unchanged.
 4. **A pluck is a burst of noise.** Each rising edge on `gate` strikes the Pluck Low-Pass Gate, which opens at once and closes over Pluck. The gate darkens as it closes, so a short Pluck gives a soft, dark pluck and a long one a bright, noisy one: the brightness of a harder pluck (Jaffe and Smith, the dynamics filter).
-5. **Pick is where the string is plucked.** A string plucked at `1/k` of its length lacks every harmonic at a multiple of `k` (Jaffe and Smith, the pick-position comb). The Pick comb, in Notches at `2k` times the note's frequency, cuts the odd multiples of the `k`-th harmonic. Pick is `2k`, from 4 (the middle, `k = 2`, a hollow tone) to 16 (near the end, `k = 8`, bright). Pick moves in whole steps, as the ratio is a whole number.
-6. **Sustain keeps the string sounding.** While the gate is high, Sustain lets the noise through beside the pluck, at 0.15 of its level at full Sustain, so a held note is about as loud as a pluck. It is a steady excitation and not a model of a bow, which would need the friction of a bow on the string.
+5. **Pick is where the string is plucked.** A string plucked at `1/k` of its length lacks every harmonic at a multiple of `k`. Jaffe and Smith model this with a comb on the excitation, `1 - z^(-βN)`, where `β` is the pick point as a share of the length and `N` the loop's length in samples, which cuts every multiple of the `1/β`-th harmonic. The Pick comb approximates it: in Notches at `2k` times the note's frequency, it cuts the odd multiples of the `k`-th harmonic, where Jaffe and Smith's comb cuts all of them. The even multiples, such as the `2k`-th harmonic, stay. *Why an approximation:* the Comb Filter's Notches put their zeros at odd harmonics of half its frequency, and its delay follows the note's pitch through the `frequency` jack, so `k` is set by a pitch ratio and the patch needs no delay of its own. Pick is `2k`, from 4 (the middle, `k = 2`, a hollow tone) to 16 (near the end, `k = 8`, bright). Pick moves in whole steps, as the ratio is a whole number.
+6. **Sustain keeps the string sounding.** While the gate is high, Held lets the noise through beside the pluck, scaled by Sustain (a share, so it reads 0 to 100%) and by 0.15, so a held note is about as loud as a pluck. It is a steady excitation and not a model of a bow, which would need the friction of a bow on the string.
 7. **No note, no sound.** With the gate low, the Pluck gate is closed and Sustain is at 0, so the output is silent.
 
 ### Acceptance criteria
 
 - [x] The string rings at the note's pitch: A4's period is `48000 / 440` frames within 0.2% (`the_string_rings_at_the_notes_pitch`).
 - [x] At one Ring, A4 dies sooner than A2 (`higher_notes_die_sooner`).
-- [x] A pluck is within 9 dB as loud at Ring 80% and 99% (`a_pluck_is_as_loud_at_any_ring`).
+- [x] A pluck peaks between 0.3 and 0.8 at Ring 80% to 99% and notes A2 to A5 (`a_pluck_is_as_loud_at_any_ring_and_note`).
+- [x] Ring's own hover text shows on the tile and in the inspector (`an_exposed_hover_text_replaces_the_inner_description`, `an_exposed_rows_hover_text_is_its_own`).
 - [x] Pick 6 cuts the third harmonic to a quarter of its level at Pick 16, and keeps the second (`pick_cuts_the_harmonics_of_the_pick_point`).
 - [x] Full Sustain keeps a held note sounding; without it the pluck dies away (`sustain_keeps_a_held_note_sounding`).
 - [x] With no note the output is silent (`with_no_note_it_is_silent`).
@@ -70,7 +73,6 @@ Rules:
 - Decay as a time (rule 2).
 - Fine tuning by an all-pass in the loop: the Comb Filter's fractional delay already tunes the loop exactly.
 - A stereo string.
-- Hover text of a built-in's own for an exposed control. The patch file has no field for it, so each control's hover is its inner parameter's.
 
 ## Sources
 

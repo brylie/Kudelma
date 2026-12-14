@@ -298,6 +298,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     for id in 1..=COUNT {
         many.modules.push(crate::PatchModule::new(id, filter::SVF.kind()));
         many.exposed.push(Exposed {
+            hover: None,
             name: format!("Cutoff {id}"),
             module: id,
             item: ItemRef::param("cutoff"),

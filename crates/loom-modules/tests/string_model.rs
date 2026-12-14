@@ -110,7 +110,7 @@ fn with_no_note_it_is_silent() {
 #[test]
 fn sustain_keeps_a_held_note_sounding() {
     let level = |sustain: f32| {
-        let out = play(&patch(&[("sustain", sustain)]), 57, 96_000, 1.5);
+        let out = play(&patch(&[("Sustain", sustain)]), 57, 96_000, 1.5);
         rms(&out, 1.2, 1.4) / rms(&out, 0.05, 0.15)
     };
     let (plucked, sustained) = (level(0.0), level(1.0));
@@ -124,7 +124,7 @@ fn sustain_keeps_a_held_note_sounding() {
 #[test]
 fn pick_cuts_the_harmonics_of_the_pick_point() {
     let harmonics = |pick: f32| {
-        let out = play(&patch(&[("pick", pick)]), 57, 480, 0.3);
+        let out = play(&patch(&[("Pick", pick)]), 57, 480, 0.3);
         let ring = &out[1_000..13_000];
         (magnitude(ring, 2.0 * 220.0), magnitude(ring, 3.0 * 220.0))
     };
@@ -136,16 +136,17 @@ fn pick_cuts_the_harmonics_of_the_pick_point() {
     assert!(second > 0.5, "second harmonic kept {second}");
 }
 
-/// A pluck is about as loud at any Ring: the Makeup gain undoes the comb's
-/// input scaling of 1 - Ring, so the first moments of a pluck at Ring 80%
-/// and 99% peak within 9 dB of each other, and well below full scale.
+/// A pluck is about as loud at any Ring and note: the Makeup gain undoes
+/// the comb's input scaling of 1 - Ring. Measured, a pluck peaks between
+/// 0.34 and 0.74 from A2 to A5 and Ring 80% to 99%; the test allows 0.3 to
+/// 0.8, so it holds the band without hanging on the last digit.
 #[test]
-fn a_pluck_is_as_loud_at_any_ring() {
-    let peak = |ring: f32| {
-        let out = play(&patch(&[("ring", ring)]), 69, 480, 0.1);
-        out.iter().fold(0.0f32, |m, v| m.max(v.abs()))
-    };
-    let (short, long) = (peak(0.8), peak(0.99));
-    assert!(long < 1.0 && short > 0.1, "{short}, {long}");
-    assert!((20.0 * (long / short).log10()).abs() < 9.0, "{short}, {long}");
+fn a_pluck_is_as_loud_at_any_ring_and_note() {
+    for ring in [0.8, 0.9, 0.97, 0.99] {
+        for note in [45, 57, 69, 81] {
+            let out = play(&patch(&[("Ring", ring)]), note, 480, 0.2);
+            let peak = out.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            assert!((0.3..0.8).contains(&peak), "Ring {ring}, note {note}: peak {peak}");
+        }
+    }
 }
