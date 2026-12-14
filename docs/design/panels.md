@@ -745,7 +745,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 **Status:** Implemented. Code: `loom-core/src/display.rs`, `Module::displays`, `Controller::display`.
 
-- A descriptor lists its display values as `DisplaySpec`s ([text](port-and-parameter-text.md#display-values)), at most 4. A module writes them in `Module::displays`, which the engine calls once after each block for every module that has any.
+- A descriptor lists its display values as `DisplaySpec`s ([text](port-and-parameter-text.md#display-values)), at most 8 (`MAX_DISPLAYS`). *Why 8:* the multi-lane sequencer publishes its four lanes' steps and the line-up place and length. A module writes them in `Module::displays`, which the engine calls once after each block for every module that has any.
 - They travel in a **latest-value table**: 4 atomic floats per module slot, allocated once when the engine is created. The engine stores, the UI loads whenever it draws. Nothing waits, nothing allocates, and the table can never fill up. *Why not the meter queue:* only the latest value matters for a light or a step position, as [telemetry.md](telemetry.md) notes for this kind of data.
 - When a module is added to a slot, its values are set to 0 first, so a new module never shows the values of the one that was there before.
 - The UI reads them by module ID and index through the `Controller`.

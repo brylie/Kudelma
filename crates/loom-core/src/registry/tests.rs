@@ -882,12 +882,54 @@ fn refuses_too_many_display_values() {
         params: &[],
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
-        displays: &[display("a"), display("b"), display("c"), display("d"), display("e")],
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+            display("i"),
+        ],
         data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
-    assert!(error.to_string().contains("more than 4 display values"), "{error}");
+    assert!(error.to_string().contains("more than 8 display values"), "{error}");
+}
+
+/// A module with exactly `MAX_DISPLAYS` (8) display values is accepted.
+#[test]
+fn accepts_the_most_display_values() {
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.eight_displays",
+        version: 1,
+        name: "Eight Displays",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+        ],
+        data: &[],
+        roles: &[],
+    };
+    assert_eq!(DESCRIPTOR.displays.len(), crate::MAX_DISPLAYS);
+    Registry::new().register(&DESCRIPTOR).unwrap();
 }
 
 /// A unit delay or audio output with a default the engine would ignore
