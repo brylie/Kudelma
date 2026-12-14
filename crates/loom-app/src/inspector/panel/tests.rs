@@ -1939,7 +1939,7 @@ fn a_row_label_shows_its_hover_text() {
         panic!("a module's rows")
     };
     let first = rows.params.first().expect("a row");
-    let (row, description) = (first.ui.clone(), first.description);
+    let (row, description) = (first.ui.clone(), first.description.clone());
     let label = ids::part(&row, ids::LABEL);
     let at = centre(&mut ui, &label);
     let _ = ui.move_to(at);
@@ -1952,7 +1952,7 @@ fn a_row_label_shows_its_hover_text() {
         .map(|(text, _)| text)
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(said.contains(description), "{said:?} says {description:?}");
+    assert!(said.contains(description.as_ref()), "{said:?} says {description:?}");
 }
 
 /// What an input of module `id` says, by name, in the three places that
@@ -2200,4 +2200,28 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
         assert!(spoken.ends_with(&format!(". {unused}")), "{spoken}");
     }
     assert_eq!(param_unused(&mut ui, euclid.0, "source").0.as_deref(), Some(unused));
+}
+
+/// A sub-patch's inspector gives an exposed control its own hover text when
+/// it has one: the String model's Ring row says higher notes die sooner,
+/// and the Damping row keeps the comb's description.
+#[test]
+fn an_exposed_rows_hover_text_is_its_own() {
+    let mut ui = Ui::open("string-model.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![5])));
+    let _ = ui.redraw();
+    let crate::inspector::Inspector::SubPatch(sub) = ui.app().inspector_model() else {
+        panic!("a sub-patch's inspector");
+    };
+    let row = |label: &str| {
+        sub.params
+            .iter()
+            .find(|p| p.label == label)
+            .unwrap()
+            .row
+            .description
+            .to_string()
+    };
+    assert!(row("Ring").contains("higher notes die sooner"), "{}", row("Ring"));
+    assert!(!row("Damping").contains("higher notes"));
 }
