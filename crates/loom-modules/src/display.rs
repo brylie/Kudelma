@@ -1,7 +1,9 @@
 //! Display modules: modules whose job is to show a signal on their panel
 //! (FR-LIB-17, ADR-0013).
 
+mod note_monitor;
 mod number;
+pub use note_monitor::NOTE_MONITOR;
 pub use number::NUMBER;
 
 use loom_core::{
@@ -386,6 +388,7 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &METER,
     &NUMBER,
+    &NOTE_MONITOR,
     &SCOPE,
     &SPECTRUM,
     &XY,
