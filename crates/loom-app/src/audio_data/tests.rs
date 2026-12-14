@@ -3,6 +3,7 @@ mod builds;
 mod clipboard;
 mod drawn;
 mod encoded;
+mod lfo;
 mod messages;
 mod one_count;
 mod rate;

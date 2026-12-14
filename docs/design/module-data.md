@@ -18,7 +18,7 @@ How modules keep data beyond parameters (curves, patterns, notes, and audio), ho
 
 ## Data slots
 
-A module declares data slots in its descriptor, next to its parameters, as `DataSlotSpec`s (`descriptor/data.rs`). It finds a slot's index by its name with `ModuleDescriptor::data_index`, at compile time, as it does for ports and parameters. `SlotData::fitted` cuts a value to what its slot holds, and says what it cut.
+A module declares data slots in its descriptor, next to its parameters, as `DataSlotSpec`s (`descriptor/data.rs`). It finds a slot's index by its name with `ModuleDescriptor::data_index`, at compile time, as it does for ports and parameters. A slot that a mode does not use declares `shown_when`, as a parameter does (ADR-0030): its row is hidden in the inspector, and `ModuleDescriptor::is_slot_shown` says whether it shows. A hidden slot keeps what it holds, and its audio still counts. `SlotData::fitted` cuts a value to what its slot holds, and says what it cut.
 
 | Field | Meaning |
 |---|---|

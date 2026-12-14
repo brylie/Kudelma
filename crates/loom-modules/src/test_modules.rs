@@ -7,7 +7,8 @@
 //! here until each audio file can state its rights (buffer-reader.md,
 //! rule 18), the Slice Map, `loom.math.slices`, which waits beside it
 //! (sampling.md, rule 8), and the Wavetable oscillator, `loom.osc.wavetable`,
-//! whose table slot takes a file too (module-data.md, Status). Add them to a registry with [`register`]. They build only
+//! whose table slot takes a file too (module-data.md, Status), with the LFO
+//! with the Wavetable shape, `test.lfo.wavetable`, for the same reason. Add them to a registry with [`register`]. They build only
 //! with the `test-modules` feature, so a plugin build does not carry them.
 //!
 //! - [`PANEL`] (`test.panel`) has every widget kind on its panel, every
@@ -37,6 +38,7 @@ mod follow;
 mod modulator;
 mod sequence;
 mod wavetable;
+pub use crate::lfo::LFO_WAVETABLE;
 use crate::{math, sample};
 pub use follow::FOLLOW;
 pub use modulator::MODULATOR;
@@ -61,6 +63,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &sample::READER,
     &sample::SLICES,
     &crate::osc::WAVETABLE,
+    &crate::lfo::LFO_WAVETABLE,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
@@ -708,6 +711,7 @@ const fn buffer_slot(
         }),
         saved,
         default: DataDefault::Empty,
+        shown_when: None,
     }
 }
 

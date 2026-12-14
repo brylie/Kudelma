@@ -3,7 +3,7 @@
 How a wavetable is held, made ready, and read without aliasing, by the Wavetable oscillator and by the LFO's Wavetable shape.
 
 - **Kind:** living specification.
-- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14), and in loom-core and loom-patch the `wavetable` option, its registry checks, the frame length on `Buffer`, `misfit`, `SlotData::Builtin`, the patch format, and in `Controller` the levels each place plays, built apart and swapped in (rules 13, 14, and 16, the engine side). `loom render` and the module harness build every table's levels before they play (rule 15). The app builds each table's levels off the UI thread while the old table plays (rules 13 and 14), builds them all before it plays in a run with no window (rule 15), and makes Basic when it starts (rule 22). The desktop loader keeps a table's original whole, gives a chosen file the default frame length, and reads the length a patch states, refusing one that cannot be read. The one count holds a loaded table's levels (rule 26) and each built-in table once (rule 27), the same when a patch opens and while it is open. The Wavetable oscillator is built and registered with the test modules, until each audio file can state its rights; its panel shows no wave until the frames view ([#288](https://github.com/brylie/LoomDSP/issues/288), M4) is built. The inspector shows a table's words, its Table list, and its Frame length list, and a load says its frames. The Building and Built messages, and a failed build's words, are built. Edits that grow the levels are refused past the limit (rule 28), and an unknown built-in table has its row and warning. The LFO's Wavetable shape is not built yet. Every criterion left unticked is not built yet.
+- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14), and in loom-core and loom-patch the `wavetable` option, its registry checks, the frame length on `Buffer`, `misfit`, `SlotData::Builtin`, the patch format, and in `Controller` the levels each place plays, built apart and swapped in (rules 13, 14, and 16, the engine side). `loom render` and the module harness build every table's levels before they play (rule 15). The app builds each table's levels off the UI thread while the old table plays (rules 13 and 14), builds them all before it plays in a run with no window (rule 15), and makes Basic when it starts (rule 22). The desktop loader keeps a table's original whole, gives a chosen file the default frame length, and reads the length a patch states, refusing one that cannot be read. The one count holds a loaded table's levels (rule 26) and each built-in table once (rule 27), the same when a patch opens and while it is open. The Wavetable oscillator is built and registered with the test modules, until each audio file can state its rights; its panel shows no wave until the frames view ([#288](https://github.com/brylie/LoomDSP/issues/288), M4) is built. The inspector shows a table's words, its Table list, and its Frame length list, and a load says its frames. The Building and Built messages, and a failed build's words, are built. Edits that grow the levels are refused past the limit (rule 28), and an unknown built-in table has its row and warning. The LFO's Wavetable shape is built on a test module, `test.lfo.wavetable`, which shares the LFO's code, until each audio file can state its rights; `loom.mod.lfo` has no Wavetable shape yet. A data slot hides by a mode as a parameter does (`DataSlotSpec::shown_when`, ADR-0030), and a hidden slot keeps its table, which still counts. Every criterion left unticked is not built yet.
 - **Decision behind it:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (band-limited levels built at load). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
 - **Use case and requirements:** FR-LIB-02 (the wavetable reader), FR-LIB-04 (the LFO), FR-LIB-19 (module data). Catalogue entries [MT-SRC-01 and MT-MOD-01](../product/module-catalogue.md), the "wavetable" choice of trait TR-01 (shape source).
 - **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
@@ -54,7 +54,9 @@ The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 
 - With it come a `table` slot and a `position` knob, as on the oscillator, with the same smoothing. The slot keeps its table when another shape is chosen.
 - The LFO's phase stays its own: Free or Synced while `phase` is unplugged, with bar phase as the input's default. A cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). It has no own phase in the sense of ADR-0042.
-- `out90` reads the same table at `fract(p + 0.25)`, as for the other shapes.
+- **Off the Wavetable shape the readers rest.** They read nothing while the shape, modulated or not, is another one, and they start again on the frame the shape becomes Wavetable, with no ramp and a first step of 0 (rules 11 and 14). A table swapped in meanwhile plays at once. *Why:* a reader that rested has no output to ramp from, and a resting reader costs nothing.
+- **The panel:** the Wave preview shows on shapes 0 to 4 only, as it cannot draw the table; the frames view takes its place on shape 5 once it is built. Position sits on the row of Amount, Rate, and Offset, and shows on shape 5 only. *Why the preview hides:* a drawing of another shape would show a wave that is not playing.
+- `out90`, `out180`, and `out270` read the same table at `fract(p + 0.25)`, `fract(p + 0.5)`, and `fract(p + 0.75)`, as for the other shapes. Each of the four wave outputs has a reader of its own.
 - It uses the same reader and the same level pick as the oscillator. At LFO rates that is level 0 almost always, so the table plays as stored. From about 17 Hz at 48 kHz it blends in level 1, and at 50 Hz it reads levels 3 and 4.
 - A loaded table plays as stored, so it can pass 1. The built-in tables peak at 1 at level 0, which is what an LFO reads.
 
@@ -63,8 +65,8 @@ The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 | Module | Table row in the inspector | Table list | Frame length list | Position knob and frames view |
 |---|---|---|---|---|
 | Wavetable oscillator | Always | Always | While a file is loaded | Always |
-| LFO, shapes 0 to 4 | Hidden | Hidden | Hidden | Hidden |
-| LFO, shape 5 Wavetable | Always | Always | While a file is loaded | Always |
+| LFO, shapes 0 to 4 | Hidden | Hidden | Hidden | Hidden; the Wave preview shows |
+| LFO, shape 5 Wavetable | Always | Always | While a file is loaded | Always; the Wave preview hides |
 
 *Why the LFO hides the row:* a control that does nothing is hidden, on the panel and in the inspector alike ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)).
 
@@ -229,7 +231,7 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
     - A held value that is not finite is not ramped from: the new table plays at once, as a cable change does.
     - A swap during a ramp starts a new ramp from the output at that sample.
     - The module never keeps the old table past the swap, which hands it back at once.
-    - It reads 16 samples for each sample of each output, during the ramp too. The LFO holds and ramps `out` and `out90` each on its own.
+    - It reads 16 samples for each sample of each output, during the ramp too. The LFO holds and ramps each of its four wave outputs on its own.
     - *Why:* a swap at any phase steps the wave and clicks. This departs from the rule that converted audio is [silent until converted](module-data.md#another-sample-rate), because a wavetable always has a table to play.
 15. **A host that does not run in real time,** such as `loom render` and the tests that run the engine with `App::process`, builds every table's levels before the first block, built-in tables too. *Why:* a render must not depend on how fast the levels build (hard rule 3).
 16. **The levels are the same at every engine rate.** A change of rate builds nothing again, and a table is never silent for a rate.
@@ -302,7 +304,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **A pitch sweep** has no jump: at every change of level pair, the weight reaches 1 on the last level of one pair exactly where the next pair starts at 0, so both sides play the same mix. A test checks the weight on both sides of each change.
 - [x] **Read back bit for bit:** a frame of 2,048, at position 0 and at position 1, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
 - [x] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `phase_mod` at audio rate, with a step of `position` (`loom-test` harness), and with `position` modulated at audio rate and during a table's ramp (`tests/wavetable_data.rs`, in an engine).
-- [ ] **Block sizes** likewise for the LFO's Wavetable shape.
+- [x] **Block sizes** likewise for the LFO's Wavetable shape, with the shape changed across its edge both ways while it plays. On `test.lfo.wavetable`: `lfo::wavetable_tests::block_sizes_give_the_same_output`.
 - [x] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`: the oscillator in the shared walk, and on eight voices through three swaps and their ramps).
 - [x] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
 - [x] **`param_glide`:** the first assignment on `position` does not step (`tests/param_glide.rs`).
@@ -324,7 +326,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **Stated lengths:** for a file of 3,000 samples, 300 and 8,192 cannot be read, and neither can 4,096, which is longer than the file. 3,000 is read as One cycle. A file that cannot be read plays Basic, with the warning.
 - [ ] **Memory:** a table of 256 frames of 2,048 counts 2.1 MB for its original and 23.2 MB for its levels. One of 256 frames of 1,024 counts 1.05 MB and 25.3 MB. Harmonics counts 6.3 MB once, for two places.
 - [x] **Refusals:** past the memory limit, a load, a change of frame length, a Table choice, and a paste of a module that plays Harmonics are refused with the words above, and change nothing. The first wavetable slot of a patch is refused for Basic.
-- [ ] **Refusals on the LFO:** a patch with one LFO on shape 0 counts Basic, 0.4 MB.
+- [x] **Refusals on the LFO:** a patch with one LFO on shape 0 counts Basic, 0.4 MB. On `test.lfo.wavetable`: `a_hidden_table_still_counts`.
 
 ### Patch file and inspector
 
@@ -335,7 +337,8 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **The row's words** are as in the table above, for each state, and each is the slot node's value for a screen reader.
 - [x] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.
 - [x] **The words:** a load names the chosen length and the samples not played, and a file of 2,048 samples says `One cycle: 1 frame of 2,048`; a build of 250 ms or less says nothing; a longer build says its two messages; a build that a second change of frame length replaces says nothing, and only the second says `Built "Table"`; each failure is a warning.
-- [ ] **The LFO:** shape 5 shows Position, the frames view, and the Table row, and the other shapes hide them. `out90` reads a quarter cycle ahead. Synced to the bar phase, it follows the transport.
+- [x] **The LFO:** shape 5 shows Position and the Table row and hides the Wave preview, and the other shapes do the opposite. Each wave output reads its quarter cycle ahead. Synced to the bar phase, it follows the transport. On `test.lfo.wavetable`: `lfo::wavetable_tests`, `audio_data::tests::lfo`, and `the_lfo_is_block_size_invariant_with_its_shape_modulated`.
+- [ ] **The LFO's frames view:** shape 5 shows the frames view where the Wave preview was. Waits for #288.
 
 ### Accessibility
 
@@ -346,7 +349,7 @@ Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contras
 - [ ] The Position knob and the marker are one parameter node. Waits for #288.
 - [ ] With reduced motion on, the position line steps every 250 ms. Waits for #288.
 - [x] A build or a failure is announced as the Words table says; a change of the row's words is not.
-- [ ] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while Position has focus, focus is on the Shape list.
+- [x] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while its Table list has focus, focus is on the Shape list (`the_focus_moves_to_the_shape_list`). A Position knob that hides on the panel hands its focus to the nearest control, as any control a mode hides does ([panels](panels.md)).
 - [ ] The position line is a style token, and meets 3:1 against the strip in the floors test. Waits for #288.
 
 ## Out of scope

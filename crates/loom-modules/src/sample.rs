@@ -155,6 +155,7 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
