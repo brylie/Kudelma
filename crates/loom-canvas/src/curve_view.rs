@@ -8,7 +8,7 @@ use crate::stats::{Counter, count};
 use crate::trace::Segment;
 use loom_style::Style;
 use loom_ui::paint::Shape;
-use loom_ui_core::{Point, Rect, Size};
+use loom_ui_core::{Color, Point, Rect, Size};
 
 /// A curve widget on a panel: what stays the same while the panel does.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +42,166 @@ pub struct CurveData {
     /// What a screen reader and the hover text say of it, in its axis
     /// words: a summary, then its points when there are few.
     pub words: String,
+    /// Its markers' flags, in the order the slot declares its markers.
+    pub flags: Vec<CurveFlag>,
+}
+
+/// A marker's flag on a curve (panel-widgets.md, Curve, Markers).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CurveFlag {
+    /// The marker, counted in the order the slot declares its markers: what
+    /// an edit that moves it names.
+    pub marker: usize,
+    /// What its flag says, such as "Loop start".
+    pub label: String,
+    /// The point it is attached to.
+    pub point: usize,
+    /// The flag's shape.
+    pub shape: FlagShape,
+}
+
+/// The shape of a marker's flag: a square for a point the module reads, or
+/// a pennant pointing into the span the marker bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlagShape {
+    /// A square flag right of the stem.
+    Point,
+    /// A pennant right of the stem, pointing right: a span's start.
+    Starts,
+    /// A pennant left of the stem, pointing left: a span's end.
+    Ends,
+}
+
+/// Where a marker's flag is drawn: its stem, from its point, and the flag
+/// at the stem's far end.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlagPlace {
+    /// Its flag, counted in `CurveData::flags`.
+    pub index: usize,
+    /// The stem.
+    pub stem: Rect,
+    /// The flag's box: the square, or the box round the pennant.
+    pub flag: Rect,
+    /// Whether the flag is left of its stem, so its label goes left of it.
+    pub left: bool,
+}
+
+/// A pennant in `place`'s flag box, in `colour`: a band from the stem with
+/// a notch `curve_pennant[1]` deep cut into its far end, built from upright
+/// strips as the canvas's other slanted marks are.
+fn pennant(place: FlagPlace, colour: Color, style: &Style) -> Vec<Shape> {
+    let notch = style.canvas.controls.curve_pennant[1].min(place.flag.width);
+    let strip = style.canvas.controls.arrow[1] / 2.0;
+    let count = (notch / strip).round().max(1.0);
+    let step = notch / count;
+    let box_ = place.flag;
+    let body = box_.width - notch;
+    let half = box_.height * 0.5;
+    let shape = |x: f32, y: f32, w: f32, h: f32| {
+        Shape::new(
+            Rect::new(Point::new(x, y), Size::new(w, h)),
+            0.0,
+            colour,
+            Color::TRANSPARENT,
+            0.0,
+        )
+    };
+    // The body runs from the stem; the notch is at the end away from it.
+    let (body_x, notch_x) = if place.left {
+        (box_.x + notch, box_.x)
+    } else {
+        (box_.x, box_.x + body)
+    };
+    let mut shapes = vec![shape(body_x, box_.y, body, box_.height)];
+    for i in 0..count as usize {
+        // How far into the notch this strip's middle is, from 0 at the body.
+        let deep = (i as f32 + 0.5) / count;
+        let x = if place.left {
+            notch_x + notch - (i as f32 + 1.0) * step
+        } else {
+            notch_x + i as f32 * step
+        };
+        let prong = half * (1.0 - deep);
+        shapes.push(shape(x, box_.y, step, prong));
+        shapes.push(shape(x, box_.y + box_.height - prong, step, prong));
+    }
+    shapes
+}
+
+/// Where each of `data`'s flags lies at `layout`, in the order of
+/// `data.flags` (panel-widgets.md, Curve, Markers). A flag's foot stands
+/// `curve_flag_stem` above its point, or its head as far below it where
+/// the box has no room above. A pennant that starts a span is right of its
+/// stem and one that ends a span left of it, so the two share one stem
+/// back to back; a square is right of its stem. A flag with no room on
+/// its side, at the box's edge, goes to the other side. A flag on a side
+/// an earlier flag of its point already holds stands one flag's height
+/// further out.
+/// No flag leaves the curve's box. A flag whose point the curve lacks has
+/// no place.
+pub fn flag_places(data: &CurveData, layout: &CurveLayout, style: &Style) -> Vec<FlagPlace> {
+    let controls = &style.canvas.controls;
+    let ([square, high], [pennant, _]) = (controls.curve_flag, controls.curve_pennant);
+    let (stem, width) = (controls.curve_flag_stem, controls.curve_flag_stem_width);
+    let plot = layout.plot();
+    let (right_edge, bottom) = (plot.x + plot.width, plot.y + plot.height);
+    let mut places: Vec<(usize, FlagPlace)> = Vec::with_capacity(data.flags.len());
+    for (index, flag) in data.flags.iter().enumerate() {
+        let Some(&at) = data.points.get(flag.point) else {
+            continue;
+        };
+        let at = layout.to_world(at);
+        let side = if flag.shape == FlagShape::Point {
+            square
+        } else {
+            pennant
+        };
+        // Left for an end, unless the box ends there; right for the rest,
+        // unless the box ends there.
+        let left = match flag.shape {
+            FlagShape::Ends => at.x - side >= plot.x,
+            FlagShape::Point | FlagShape::Starts => at.x + side > right_edge,
+        };
+        let shared = places
+            .iter()
+            .filter(|(point, place)| *point == flag.point && place.left == left)
+            .count() as f32;
+        // The flag's foot is `stem` from its point, above it where the box
+        // has room, else below it.
+        let out = stem + shared * high;
+        let above = at.y - out - high >= plot.y;
+        let (top, stem_rect) = if above {
+            let top = at.y - out - high;
+            (
+                top,
+                Rect::new(Point::new(at.x - width * 0.5, top), Size::new(width, at.y - top)),
+            )
+        } else {
+            let top = (at.y + out).min(bottom - high);
+            let end = top + high;
+            (
+                top,
+                Rect::new(
+                    Point::new(at.x - width * 0.5, at.y),
+                    Size::new(width, (end - at.y).max(0.0)),
+                ),
+            )
+        };
+        let x = if left { at.x - side } else { at.x };
+        places.push((
+            flag.point,
+            FlagPlace {
+                index,
+                stem: stem_rect,
+                flag: Rect::new(
+                    Point::new(x.clamp(plot.x, (right_edge - side).max(plot.x)), top),
+                    Size::new(side, high),
+                ),
+                left,
+            },
+        ));
+    }
+    places.into_iter().map(|(_, place)| place).collect()
 }
 
 impl CurveData {
@@ -187,6 +347,16 @@ pub(crate) fn curve_picture(data: &CurveData, layout: &CurveLayout, style: &Styl
         );
         Shape::new(dot, side * 0.5, colour, colour, 0.0)
     }));
+    // Each marker's flag on its stem, in the dim text colour, over the line.
+    let dim = style.surfaces.text_dim;
+    for place in flag_places(data, layout, style) {
+        let flag = &data.flags[place.index];
+        shapes.push(Shape::new(place.stem, 0.0, dim, dim, 0.0));
+        match flag.shape {
+            FlagShape::Point => shapes.push(Shape::new(place.flag, 0.0, dim, dim, 0.0)),
+            FlagShape::Starts | FlagShape::Ends => shapes.extend(pennant(place, dim, style)),
+        }
+    }
     CurvePicture { shapes, lines }
 }
 

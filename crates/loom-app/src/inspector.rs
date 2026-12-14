@@ -521,8 +521,9 @@ pub(crate) fn jack_colour(role: loom_style::SignalRole, raised: bool) -> loom_ui
 pub struct ParamRow {
     pub index: usize,
     pub label: &'static str,
-    /// Hover text on the label.
-    pub description: &'static str,
+    /// Hover text on the label: the parameter's description, or on a
+    /// sub-patch tile the exposed control's own hover text.
+    pub description: std::borrow::Cow<'static, str>,
     /// The name in patch files, under the description, when it differs
     /// from the label.
     pub name: Option<String>,
@@ -1057,7 +1058,7 @@ impl App {
         Some(ParamRow {
             index,
             label: spec.label,
-            description: spec.description,
+            description: spec.description.into(),
             name: hover.name,
             unused,
             field,
@@ -1481,6 +1482,9 @@ impl App {
                         // On this tile the row is the exposed item,
                         // not the inner module's parameter.
                         row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
+                        if let Some(hover) = &exposed.hover {
+                            row.description = hover.clone().into();
+                        }
                         let label = if member {
                             member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
                         } else {

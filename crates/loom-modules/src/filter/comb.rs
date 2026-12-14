@@ -54,6 +54,15 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
             range: PortRange::Signal,
             channels: Channels::Downmix,
         },
+        PortSpec {
+            name: "feedback",
+            label: "Feedback",
+            signal: SignalType::Modulation,
+            description: "Adds to Feedback, as a share: +0.1 adds 10 points. Peaks only.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::Downmix,
+        },
     ],
     outputs: &[PortSpec {
         name: "out",
@@ -251,15 +260,21 @@ impl Module for Comb {
             io.param(Self::DEPTH),
             io.param(Self::DAMPING),
         );
-        // `split` binds by position: `in`, `frequency`, then `out`.
-        let ([input, frequency_in], [out]) = io.split::<2, 1>();
+        // `split` binds by position: `in`, `frequency`, `feedback`, then
+        // `out`.
+        let ([input, frequency_in, feedback_in], [out]) = io.split::<3, 1>();
         for i in 0..input.len() {
             let x = loom_dsp::guard(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
             // The line's shortest delay is three samples, so the comb tunes
             // no higher than a third of the sample rate (rule 17).
             let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate).clamp(LOWEST_HZ, self.sample_rate / 3.0);
-            let feedback = share(feedback_p.at_or(i, self.feedback.tick()), -1.0, 1.0, 0.0);
+            let feedback = share(
+                feedback_p.at_or(i, self.feedback.tick()) + loom_dsp::guard(feedback_in[i]),
+                -1.0,
+                1.0,
+                0.0,
+            );
             let depth = share(depth_p.at_or(i, self.depth.tick()), 0.0, 1.0, 0.0);
             let damping = share(damping_p.at_or(i, self.damping.tick()), 0.0, 1.0, 0.0);
             let target = usize::from(is_notches(form_p.at_or(i, self.form)));
