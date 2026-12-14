@@ -4397,7 +4397,7 @@
       },
       "browser_description": {
         "$type": "dimension",
-        "$value": { "value": 64, "unit": "px" },
+        "$value": { "value": 80, "unit": "px" },
         "$description": "The room for the highlighted module's description.",
         "$extensions": {
           "org.loomdsp": {

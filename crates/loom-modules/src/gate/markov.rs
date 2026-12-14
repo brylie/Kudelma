@@ -61,7 +61,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
     name: "Markov",
     category: "Sequencer",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Learns which note follows which from a line you play, then plays a line that keeps those moves in the same proportions but never quite repeats. What it learns is not saved yet: closing or reopening the patch, or Panic, clears it.",
+    description: "Learns which note follows which from a line you play, then plays a line with those moves in the same proportions that never quite repeats. What it learns is not saved: reopening the patch, or Panic, clears it.",
     inputs: &[
         PortSpec {
             name: "phase",

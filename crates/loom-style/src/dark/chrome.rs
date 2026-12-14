@@ -137,7 +137,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         browser_row: 26.0,
         browser_heading: 20.0,
         browser_input: 30.0,
-        browser_description: 64.0,
+        browser_description: 80.0,
         browser_menu: 140.0,
         recent_width: 280.0,
         tile_menu_width: 208.0,

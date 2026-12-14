@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Learns which note follows which from a line you play, then plays a line that keeps those moves in the same proportions but never quite repeats. What it learns is not saved yet: closing or reopening the patch, or Panic, clears it.
+Learns which note follows which from a line you play, then plays a line with those moves in the same proportions that never quite repeats. What it learns is not saved: reopening the patch, or Panic, clears it.
 
 | | |
 |---|---|
