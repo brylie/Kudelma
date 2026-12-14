@@ -87,7 +87,7 @@ A built-in abstraction: two sines, A and B, that change each other by frequency 
 | Ring | `loom.fx.ring` | mix 0 | out to Patch output `out` |
 
 - **Surface, in order:** `Ratio` (B's tune, -24 to 36 st), `FM A to B` (0 to 1), `FM B to A` (0 to 1), `Ring` (Ring's mix, Dry to Ring), `Sync` (the button, Off or On). Each has its own hover text.
-- **Panel** (designed, 17 by 9 units): Ratio, Ring, and the Sync toggle in the first row; FM A to B and FM B to A in the second, centred.
+- **Panel** (designed, 19 by 9 units): Ratio, Ring, and the Sync button in the first row; FM A to B and FM B to A in the second, centred. Sync is the button's own widget, a latching button, which is the widget a button's On can take.
 
 Rules:
 

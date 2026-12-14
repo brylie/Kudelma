@@ -52,15 +52,15 @@ Patch(
         Exposed(name: "Ratio", module: 4, param: "tune", range: Some((-24.0, 36.0)), hover: "B's pitch against A's, in semitones. 12 is an octave up; a whole number of semitones on an octave or a fifth gives the clearest tones."),
         Exposed(name: "FM A to B", module: 9, param: "value", range: Some((0.0, 1.0)), hover: "How far A bends where B's wave is read: frequency modulation of B by A. At 100% it bends B by one whole cycle."),
         Exposed(name: "FM B to A", module: 10, param: "value", range: Some((0.0, 1.0)), hover: "How far B bends where A's wave is read. With FM A to B too, each modulates the other, which turns noisy as both rise."),
-        Exposed(name: "Ring", module: 11, param: "mix", hover: "How much of B is multiplied by A: at the middle amplitude modulation, at the top ring modulation, where only the sum and difference of their frequencies sound."),
+        Exposed(name: "Ring", module: 11, param: "mix", range: Some((0.0, 1.0)), hover: "How much of B is multiplied by A: at the middle amplitude modulation, at the top ring modulation, where only the sum and difference of their frequencies sound."),
         Exposed(name: "Sync", module: 5, param: "on", hover: "Hard sync: B starts its cycle again each time A starts one, so the pair sounds at A's pitch and Ratio changes its tone."),
     ],
     panel: Some(Panel(
-        size: (17, 9),
+        size: (19, 9),
         widgets: [
             Widget(kind: Knob, at: (1, 1), bind: "Ratio"),
             Widget(kind: Knob, at: (7, 1), bind: "Ring"),
-            Widget(kind: Toggle, at: (13, 1), bind: "Sync"),
+            Widget(kind: Button, at: (13, 1), bind: "Sync"),
             Widget(kind: Knob, at: (4, 5), bind: "FM A to B"),
             Widget(kind: Knob, at: (10, 5), bind: "FM B to A"),
         ],
