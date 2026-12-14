@@ -1690,6 +1690,15 @@ pub enum Hit {
         /// row, and the room past a lane's drawn steps.
         cell: Option<(usize, usize)>,
     },
+    /// A curve, ahead of the tile under it (panel-widgets.md, Curve).
+    Curve {
+        /// Module ID.
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+        /// The part of the curve under the point.
+        part: crate::input::CurvePart,
+    },
     /// A control on a module's panel.
     Widget {
         /// Module ID.

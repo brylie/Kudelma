@@ -348,6 +348,9 @@ fn struct_select() {
         .check(reference!("struct_select"));
 }
 
+/// Every DSP module in `ALL` has a reference render above. A module with no
+/// outputs, such as Note Monitor, is left out: no outputs means no render,
+/// so its tests check its displays instead.
 #[test]
 fn every_dsp_module_has_a_reference_test() {
     // Add a test above when you add a module to `ALL`.
@@ -482,10 +485,14 @@ fn every_dsp_module_has_a_reference_test() {
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
         &note::NOTE_VALUES,
+        &ui::XY_PAD,
+        &midi::KEY_STATE,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {
-        if descriptor.role.factory().is_some() {
+        // A module with no outputs has nothing to render: Note Monitor
+        // only shows what arrives, and `players.rs` checks what it shows.
+        if descriptor.role.factory().is_some() && !descriptor.outputs.is_empty() {
             assert!(
                 tested.contains(&descriptor.id),
                 "{} has no reference test",
