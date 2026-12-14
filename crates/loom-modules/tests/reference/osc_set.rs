@@ -227,3 +227,14 @@ fn modal() {
         .param(param!(osc::MODAL, "body"), 3.0)
         .check(reference!("modal"));
 }
+
+/// The Additive with a little stretch and its default drift, rising an
+/// octave in a second (a tenth of one over the render), so the band fade and the offsets both move.
+#[test]
+fn additive() {
+    Harness::new(&osc::ADDITIVE)
+        .seconds(0.1)
+        .input(input!(osc::ADDITIVE, "pitch"), Signal::from_fn(|i| i as f32 / 48_000.0))
+        .param(param!(osc::ADDITIVE, "stretch"), 0.3)
+        .check(reference!("additive"));
+}

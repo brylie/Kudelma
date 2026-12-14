@@ -71,6 +71,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(voice::SPLIT, "first"),
             param!(fx::delay::DELAY, "taps"),
             param!(osc::MODAL, "modes"),
+            param!(osc::ADDITIVE, "partials"),
             param!(filter::bank::BANK, "bands"),
             param!(fx::subharmonic::SUBHARMONIC, "division"),
             param!(pitch::MATH, "scale_steps"),

@@ -555,8 +555,10 @@ impl Module for Noise {
     }
 }
 
+pub(crate) mod additive;
 pub(crate) mod modal;
 pub(crate) mod sweep;
+pub use additive::ADDITIVE;
 pub use modal::MODAL;
 pub use sweep::SWEEP;
 
@@ -573,6 +575,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &NOISE,
     &SWEEP,
     &MODAL,
+    &ADDITIVE,
 ];
 
 #[cfg(test)]

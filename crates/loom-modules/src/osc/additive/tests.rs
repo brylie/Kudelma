@@ -1,0 +1,142 @@
+use super::*;
+use loom_core::testing::run;
+use loom_core::{ParamKey, param};
+
+const RATE: f32 = 48_000.0;
+
+/// An Additive with these parameters set, and reset.
+fn make(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
+    let mut m: Box<dyn Module> = Box::new(Additive::new(&ModuleConfig {
+        sample_rate: RATE,
+        max_block: 512,
+    }));
+    for &(key, value) in params {
+        m.set_param(key.index(), value);
+    }
+    m.reset();
+    m
+}
+
+/// Renders `frames` frames in blocks of `block`, with `pitch` and `phase`
+/// on cables when given. Returns `out`.
+fn render(
+    m: &mut dyn Module,
+    frames: usize,
+    block: usize,
+    pitch_in: Option<&[f32]>,
+    phase: Option<&[f32]>,
+) -> Vec<f32> {
+    let zeros = vec![0.0; frames];
+    let ins = [
+        pitch_in.unwrap_or(&zeros),
+        phase.unwrap_or(&zeros),
+        &zeros[..],
+        &zeros[..],
+    ];
+    let mut out = vec![0.0; frames];
+    for start in (0..frames).step_by(block) {
+        let end = (start + block).min(frames);
+        run(
+            m,
+            RATE,
+            &[
+                &ins[0][start..end],
+                &ins[1][start..end],
+                &ins[2][start..end],
+                &ins[3][start..end],
+            ],
+            &[pitch_in.is_some(), phase.is_some(), false, false],
+            &mut [&mut out[start..end]],
+            &[],
+        );
+    }
+    out
+}
+
+/// The largest absolute value in `samples`.
+fn peak(samples: &[f32]) -> f32 {
+    samples.iter().fold(0.0, |m, v| m.max(v.abs()))
+}
+
+/// How many times `samples` crosses 0 going up.
+fn rising_crossings(samples: &[f32]) -> usize {
+    samples.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count()
+}
+
+/// With nothing patched it plays at once, within −1 to 1.
+#[test]
+fn it_plays_with_nothing_patched() {
+    let mut m = make(&[]);
+    let out = render(m.as_mut(), 4_800, 64, None, None);
+    assert!(peak(&out) > 0.2, "it plays: {}", peak(&out));
+    assert!(peak(&out) <= 1.0);
+}
+
+/// The same at any block size, with stretch and drift moving the offsets.
+#[test]
+fn block_size_does_not_matter() {
+    let bend: Vec<f32> = (0..20_000).map(|i| (i as f32 / 20_000.0) * 0.1).collect();
+    let render_at = |block| {
+        let mut m = make(&[(param!(ADDITIVE, "stretch"), 0.7), (param!(ADDITIVE, "drift"), 1.0)]);
+        render(m.as_mut(), 20_000, block, Some(&bend), None)
+    };
+    let one = render_at(1);
+    assert_eq!(one, render_at(77));
+    assert_eq!(one, render_at(512));
+}
+
+/// With one partial it is a sine at the pitch: middle C crosses 0 about
+/// 262 times a second, and an octave up twice as often.
+#[test]
+fn pitch_and_octave_set_the_fundamental() {
+    let one = [(param!(ADDITIVE, "partials"), 1.0), (param!(ADDITIVE, "drift"), 0.0)];
+    let mut m = make(&one);
+    let crossings = rising_crossings(&render(m.as_mut(), 48_000, 64, None, None));
+    assert!((260..=263).contains(&crossings), "{crossings}");
+    let mut m = make(&[one[0], one[1], (param!(ADDITIVE, "octave"), 1.0)]);
+    let crossings = rising_crossings(&render(m.as_mut(), 48_000, 64, None, None));
+    assert!((521..=525).contains(&crossings), "{crossings}");
+}
+
+/// Harmonic and still, a phase cable reads it as a table: the same phase
+/// at the same speed gives the same sample, whatever came before. (The
+/// speed matters, as it sets which partials fade at the top of the band.)
+#[test]
+fn a_phase_cable_reads_it_as_a_table() {
+    let still = [(param!(ADDITIVE, "drift"), 0.0)];
+    let ramp: Vec<f32> = (0..1_000).map(|i| (i as f32 * 0.013).fract()).collect();
+    let mut m = make(&still);
+    let out = render(m.as_mut(), 1_000, 64, None, Some(&ramp));
+    for i in [10, 400, 999] {
+        let mut fresh = make(&still);
+        let again = render(fresh.as_mut(), 2, 1, None, Some(&ramp[i - 1..=i]));
+        assert_eq!(again[1], out[i], "frame {i}");
+    }
+}
+
+/// The seed picks the drift: the same seed drifts the same, another seed
+/// otherwise, and with no drift the seed changes nothing.
+#[test]
+fn the_seed_picks_the_drift() {
+    let tone = |seed: f32, drift: f32| {
+        let mut m = make(&[(param!(ADDITIVE, "seed"), seed), (param!(ADDITIVE, "drift"), drift)]);
+        render(m.as_mut(), 48_000, 128, None, None)
+    };
+    assert_eq!(tone(3.0, 1.0), tone(3.0, 1.0));
+    assert_ne!(tone(3.0, 1.0), tone(4.0, 1.0));
+    assert_eq!(tone(3.0, 0.0), tone(4.0, 0.0));
+}
+
+/// Odd only, it has no energy at the second harmonic: half a cycle on, the
+/// wave is its own negative.
+#[test]
+fn odd_only_is_half_wave_symmetric() {
+    let mut m = make(&[(param!(ADDITIVE, "balance"), -1.0), (param!(ADDITIVE, "drift"), 0.0)]);
+    let a: Vec<f32> = (0..100).map(|i| i as f32 / 200.0).collect();
+    let b: Vec<f32> = a.iter().map(|p| p + 0.5).collect();
+    let first = render(m.as_mut(), 100, 100, None, Some(&a));
+    let second = render(m.as_mut(), 100, 100, None, Some(&b));
+    for (x, y) in first.iter().zip(&second) {
+        assert!((x + y).abs() < 1e-5, "{x} and {y}");
+    }
+}

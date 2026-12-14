@@ -287,6 +287,22 @@ pub(crate) struct PhaseIn<'a> {
 }
 
 impl PhaseIn<'_> {
+    /// The phase cable's value at frame `i`, before `phase_mod`; `None`
+    /// while the own phase plays.
+    #[inline]
+    pub(crate) fn cable_at(&self, i: usize) -> Option<f32> {
+        (!self.own).then(|| self.cable[i])
+    }
+
+    /// The own phase's step for frame `i`, from the pitch and the knobs, as
+    /// the own phase would move by. A wave that changes with its speed, such
+    /// as the Additive's fade at the top of the band, reads it while hard
+    /// sync plays, when no read phase is at hand.
+    #[inline]
+    pub(crate) fn own_step(&self, i: usize, own: &PitchedPhase) -> f64 {
+        own.step(i, self.pitch[i], self.tune, self.octave)
+    }
+
     /// True while `sync` restarts the own phase: it has a cable, and no
     /// cable on `phase` replaces the own phase (oscillators.md, rule 20).
     #[inline]
