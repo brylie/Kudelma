@@ -58,6 +58,10 @@ const _: () = {
     is_send::<slew::Slew>();
     is_send::<systems::bounce::Bounce>();
     is_send::<systems::brownian::Brownian>();
+    is_send::<systems::flow::Stepper<3>>();
+    is_send::<systems::henon::Henon>();
+    is_send::<systems::logistic::Logistic>();
+    is_send::<systems::lorenz::Lorenz>();
     is_send::<systems::pulse_coupled::PulseCoupled<4>>();
     is_send::<voice::Allocator>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
@@ -91,6 +95,10 @@ const _: () = {
     is_copy::<systems::bounce::Bounce>();
     is_copy::<systems::brownian::Brownian>();
     is_copy::<systems::brownian::Settings>();
+    is_copy::<systems::flow::Stepper<3>>();
+    is_copy::<systems::henon::Henon>();
+    is_copy::<systems::logistic::Logistic>();
+    is_copy::<systems::lorenz::Lorenz>();
     is_copy::<systems::pulse_coupled::PulseCoupled<4>>();
     is_copy::<shaper::Waveshaper>();
     is_copy::<voice::Note>();
