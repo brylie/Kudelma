@@ -4,7 +4,8 @@
 
 use crate::App;
 use loom_core::{BufferSpec, Builtin, ModuleId, SlotData, wavetable_frames, wavetable_length_choices};
-use loom_host_desktop::audio_file::{Loaded, count_text};
+use loom_host_desktop::audio_file::{Count, Loaded, Sound, count_text, memory_text};
+use loom_host_desktop::audio_folder::Tables;
 use loom_patch::data::name;
 use serde::Serialize;
 use std::sync::Arc;
@@ -200,6 +201,10 @@ impl App {
         if builtin_of(data, spec) == Some(table) {
             return;
         }
+        if let Some(why) = self.table_refusal(module, index, &SlotData::Builtin(table)) {
+            self.alerts.warn(format!("Cannot change table: {why}"));
+            return;
+        }
         let name = self.module_name(module);
         self.session.step_name = Some(format!("change table of {name}"));
         match self.set_module_data(module, index, SlotData::Builtin(table)) {
@@ -231,6 +236,10 @@ impl App {
             return;
         }
         let value = SlotData::Buffer(Arc::new(buffer.with_frame_length(Some(length))));
+        if let Some(why) = self.table_refusal(module, index, &value) {
+            self.alerts.warn(format!("Cannot change frame length: {why}"));
+            return;
+        }
         let name = self.module_name(module);
         self.session.step_name = Some(format!("change frame length of {name}"));
         match self.set_module_data(module, index, value) {
@@ -240,5 +249,46 @@ impl App {
                 self.alerts.warn(error.to_string());
             }
         }
+    }
+
+    /// Why wavetable slot `index` of `module` has no room to hold `value`, if
+    /// it has none: its levels would take the patch past a limit. The slot's
+    /// own place is counted as it would be, and a built-in table that some
+    /// place plays already adds nothing (`docs/design/wavetables.md`, rules
+    /// 27 and 28).
+    fn table_refusal(&self, module: ModuleId, index: usize, value: &SlotData) -> Option<String> {
+        let session = &self.session;
+        let controller = &session.controller;
+        let spec = controller.graph().node(module)?.descriptor.data.get(index)?;
+        let limits = spec.buffer()?;
+        let place = session.hierarchy.data_place(module, spec.name)?;
+        let rate = controller.config().sample_rate;
+        let store = &session.audio.store;
+        let mut places = store.places(self.current_patch(), controller.registry(), rate);
+        let now = Count::of(places.clone(), &store.limits);
+        places.retain(|other| other.place != place);
+        let (needs, levels) = match value {
+            SlotData::Buffer(buffer) => {
+                let length = length_of(buffer, limits);
+                places.push(store.place_of(&place, buffer, limits, spec.saved, rate));
+                (
+                    "its levels need",
+                    loom_core::wavetable_level_samples(buffer.source().frames(), length),
+                )
+            }
+            SlotData::Builtin(table) => {
+                if !places.iter().any(|other| other.sound == Sound::Builtin(*table)) {
+                    let mut tables = Tables::default();
+                    tables.add(*table);
+                    places.extend(tables.places());
+                }
+                ("its built-in wavetable needs", loom_core::builtin_level_samples(*table))
+            }
+            _ => return None,
+        };
+        let then = Count::of(places, &store.limits);
+        let limit = then.amounts.past_more(&now.amounts, &store.limits)?;
+        let bytes = levels as u64 * std::mem::size_of::<f32>() as u64;
+        Some(format!("{needs} about {}, and {limit}", memory_text(bytes)))
     }
 }

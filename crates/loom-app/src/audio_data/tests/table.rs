@@ -317,3 +317,44 @@ fn a_file_not_in_memory_keeps_its_words() {
     assert_eq!(table.choices[table.selected], "From file");
     assert!(table.lengths.is_none());
 }
+
+/// Past the memory limit a change of frame length and a Table choice are
+/// refused with words that name the levels, and change nothing
+/// (`docs/design/wavetables.md`, rule 28).
+#[test]
+fn edits_that_grow_the_levels_are_refused_past_the_limit() {
+    let (mut app, module, slot) = app_with_table();
+    // 64 × 1,024 samples: 32 frames of 2,048 take about 2.9 MB of levels,
+    // and 64 frames of 1,024 about 6.3 MB.
+    let audio = Buffer::new(vec![vec![0.25; 64 * 1_024]], 48_000.0).with_frame_length(Some(2_048));
+    app.set_module_data(module, slot, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    let _ = app.send(AppMessage::Tick);
+    hold_at_most(&mut app, 5 << 20);
+    let before = undo_name(&app);
+    choose_length(&mut app, module, slot, 1_024);
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot change frame length: its levels need about 10 MB, and the patch's audio would need more than 1 GB of memory"
+    );
+    assert_eq!(app.alerts.severity(), Severity::Warning);
+    assert_eq!(row(&app, module, slot).0, "32 frames of 2,048, mono");
+    assert_eq!(undo_name(&app), before, "no step");
+    // A shorter frame length that takes less still goes in.
+    choose_length(&mut app, module, slot, 4_096);
+    assert_eq!(row(&app, module, slot).0, "16 frames of 4,096, mono");
+
+    // Harmonics takes 6.3 MB that no place plays yet; Basic plays already.
+    choose_table(&mut app, module, slot, 1);
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot change table: its built-in wavetable needs about 10 MB, and the patch's audio would need more than 1 GB of memory"
+    );
+    assert!(matches!(held(&app, module, slot), SlotData::Buffer(_)));
+    choose_table(&mut app, module, slot, 0);
+    assert_eq!(
+        row(&app, module, slot).0,
+        "Basic, 4 frames",
+        "a table that takes less goes in"
+    );
+}
