@@ -338,7 +338,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
     };
     let mut access = Access::new(Role::Group, name);
     if !p.description.is_empty() {
-        access = access.description(p.description);
+        access = access.description(p.description.clone());
     }
     let mut parts = Vec::new();
     match &p.mode {

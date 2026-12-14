@@ -1450,7 +1450,7 @@ impl ParamMapper {
             // from going through octaves or dB and back.
             ParamMapping::Logarithmic if t == 0.0 => spec.min,
             ParamMapping::Logarithmic if t == 1.0 => spec.max,
-            ParamMapping::Logarithmic => spec.min * ((f64::from(t) * self.span) as f32).exp2(),
+            ParamMapping::Logarithmic => spec.min * loom_dsp::exact::exp2((f64::from(t) * self.span) as f32),
             ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 0.0 => spec.min,
             ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 1.0 => spec.max,
             ParamMapping::Decibels { .. } => match self.low {
@@ -1458,7 +1458,7 @@ impl ParamMapper {
                 None => spec.min + t * self.span as f32,
             },
             ParamMapping::Time { .. } => match self.low {
-                Some(low) => low * ((f64::from(t) * self.span) as f32).exp2(),
+                Some(low) => low * loom_dsp::exact::exp2((f64::from(t) * self.span) as f32),
                 None => spec.min + t * self.span as f32,
             },
         };

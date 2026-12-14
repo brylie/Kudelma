@@ -8,12 +8,12 @@ use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
 use loom_ui_core::Code;
 
 /// The tile's ID.
-const TILE: u32 = 1;
+pub(in crate::input) const TILE: u32 = 1;
 /// The curve's widget index: a knob comes first.
-const CURVE: usize = 1;
+pub(in crate::input) const CURVE: usize = 1;
 
 /// A tile with a knob, then a curve 12 by 8 units.
-fn scene() -> Scene {
+pub(in crate::input) fn scene() -> Scene {
     let widget = |kind, y| WidgetView {
         kind,
         x: 0,
@@ -60,7 +60,7 @@ fn scene() -> Scene {
 
 /// The curve: three points, a rise to the middle and a fall, the rise
 /// bent by 0.5.
-fn views() -> DataViews {
+pub(in crate::input) fn views() -> DataViews {
     let mut views = DataViews::default();
     views.set_curve(
         TILE,
@@ -70,13 +70,14 @@ fn views() -> DataViews {
             bends: vec![0.5, 0.0, 0.0],
             line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
             words: String::new(),
+            flags: Vec::new(),
         },
     );
     views
 }
 
 /// A state at zoom 1, so a screen point is the world point.
-fn state() -> CanvasInput {
+pub(in crate::input) fn state() -> CanvasInput {
     CanvasInput {
         camera: Camera {
             origin: Point::ORIGIN,
@@ -87,13 +88,13 @@ fn state() -> CanvasInput {
 }
 
 /// The screen point of curve place `at`.
-fn place(canvas: &CanvasModel<'_>, at: [f32; 2]) -> Point {
+pub(in crate::input) fn place(canvas: &CanvasModel<'_>, at: [f32; 2]) -> Point {
     let (_, layout, _) = canvas.curve_parts(TILE, CURVE).unwrap();
     layout.to_world(at)
 }
 
 /// Sends one pointer event at `at`, and what the canvas reported.
-fn pointer(
+pub(in crate::input) fn pointer(
     canvas: &CanvasModel<'_>,
     state: &mut CanvasInput,
     event: PointerEvent,
@@ -107,23 +108,38 @@ fn pointer(
 }
 
 /// A press at `at`: the pointer moves there first.
-fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+pub(in crate::input) fn press(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
     pointer(canvas, state, PointerEvent::Moved, at, now);
     pointer(canvas, state, PointerEvent::Pressed(PointerButton::Left), at, now)
 }
 
 /// A move to `at` with the button held.
-fn drag(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+pub(in crate::input) fn drag(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
     pointer(canvas, state, PointerEvent::Moved, at, now)
 }
 
 /// A release at `at`.
-fn release(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+pub(in crate::input) fn release(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
     pointer(canvas, state, PointerEvent::Released(PointerButton::Left), at, now)
 }
 
 /// Only the curve's own events, and a tile's move, in order.
-fn curve_events(events: Vec<CanvasEvent>) -> Vec<CanvasEvent> {
+pub(in crate::input) fn curve_events(events: Vec<CanvasEvent>) -> Vec<CanvasEvent> {
     events
         .into_iter()
         .filter(|event| {
@@ -161,7 +177,7 @@ fn edit(edit: CurveEdit, moving: bool) -> CanvasEvent {
 }
 
 /// The edit in `events`, which must hold one.
-fn the_edit(events: &[CanvasEvent]) -> CurveEdit {
+pub(in crate::input) fn the_edit(events: &[CanvasEvent]) -> CurveEdit {
     events
         .iter()
         .find_map(|event| match event {
@@ -195,7 +211,7 @@ fn a_press_finds_a_point_a_segment_or_space() {
 /// pointer's movement, Shift ten times finer, as one gesture.
 #[test]
 fn a_point_drag_is_relative_and_a_click_edits_nothing() {
-    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let (scene, views, selected) = (scene(), views(), BTreeSet::from([TILE]));
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let mut state = state();
     let now = Instant::now();
@@ -205,7 +221,13 @@ fn a_point_drag_is_relative_and_a_click_edits_nothing() {
         curve_events(release(&canvas, &mut state, at, now)).is_empty(),
         "a click edits nothing"
     );
-    assert_eq!(state.curve_selected, Some((TILE, CURVE, CurvePart::Point(1))));
+    assert_eq!(
+        state.focus.curve_part(),
+        Some(focus::CurveFocus {
+            part: CurvePart::Point(1),
+            grab: false
+        })
+    );
 
     let mut state = self::state();
     press(&canvas, &mut state, at, now);
@@ -241,10 +263,15 @@ fn the_shortcut_key_snaps_a_point_to_the_grid() {
         state.modifiers.control = true;
     }
     let to = place(&canvas, [0.3, 0.6]);
+    let lines = crate::input::LinesCache::default();
+    let held = canvas.overlay(&state, &lines).shapes.len();
     let CurveEdit::Move { to, .. } = the_edit(&drag(&canvas, &mut state, to, now)) else {
         panic!("a move");
     };
     assert_eq!(to, [0.25, 0.5], "the grid has 4 steps each way");
+    // The grid's 6 faint lines show only while the key is held.
+    state.modifiers = Modifiers::default();
+    assert_eq!(held - canvas.overlay(&state, &lines).shapes.len(), 6);
 }
 
 /// A drag up on a segment raises its bend from the bend it had, 200 px for
@@ -450,4 +477,85 @@ fn a_point_dragged_past_its_limits_comes_back_at_once() {
         panic!("a move");
     };
     assert!((to[0] - 0.1).abs() < 1e-4 && (to[1] - 0.9).abs() < 1e-4, "{to:?}");
+}
+
+/// `views()` with a hold flag on the middle point, marker 0.
+fn flagged_views() -> DataViews {
+    let mut views = views();
+    let mut data = views.curve(TILE, CURVE).unwrap().clone();
+    data.flags = vec![crate::CurveFlag {
+        marker: 0,
+        label: "Hold".into(),
+        point: 1,
+        shape: crate::FlagShape::Point,
+    }];
+    views.set_curve(TILE, CURVE, data);
+    views
+}
+
+/// A press on a marker's flag finds the flag, not the point under it, and
+/// leaves the keys' part alone; a drag across moves the marker to the
+/// point nearest the pointer, once for each point it passes, and a drag
+/// that stays nearest its point edits nothing.
+#[test]
+fn a_flag_drag_moves_its_marker_to_the_nearest_point() {
+    let (scene, views, selected) = (scene(), flagged_views(), [TILE].into_iter().collect());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let (_, layout, data) = canvas.curve_parts(TILE, CURVE).unwrap();
+    let flag = crate::flag_places(data, &layout, &DARK)[0].flag.center();
+    assert_eq!(canvas.curve_at(TILE, flag), Some((CURVE, CurvePart::Flag(0))));
+    let mut state = state();
+    let now = Instant::now();
+    press(&canvas, &mut state, flag, now);
+    assert_eq!(state.focus.curve_part().map(|focus| focus.part), None);
+    let width = layout.area().width;
+    // A little way right: still nearest the middle point.
+    let near = drag(&canvas, &mut state, flag + Vector::new(width * 0.1, 0.0), now);
+    assert!(curve_events(near).is_empty());
+    // Past three quarters: nearest the last point.
+    let moved = curve_events(drag(&canvas, &mut state, flag + Vector::new(width * 0.4, 0.0), now));
+    assert_eq!(
+        moved,
+        vec![PRESSED, edit(CurveEdit::Mark { marker: 0, point: 2 }, true)]
+    );
+    let back = curve_events(drag(&canvas, &mut state, flag - Vector::new(width * 0.4, 0.0), now));
+    assert_eq!(back, vec![edit(CurveEdit::Mark { marker: 0, point: 0 }, true)]);
+    let end = curve_events(release(&canvas, &mut state, flag, now));
+    assert_eq!(end, vec![RELEASED]);
+}
+
+/// A right-click on a curve's point opens the tile's menu for that point,
+/// and one on a segment for the curve alone (panel-widgets.md, Curve,
+/// Context menu).
+#[test]
+fn a_right_click_on_a_point_opens_its_menu() {
+    let (scene, views, selected) = (scene(), views(), [TILE].into_iter().collect());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let mut menu_point = |at: Point| {
+        pointer(&canvas, &mut state, PointerEvent::Moved, at, now);
+        let mut events = pointer(
+            &canvas,
+            &mut state,
+            PointerEvent::Pressed(PointerButton::Right),
+            at,
+            now,
+        );
+        events.extend(pointer(
+            &canvas,
+            &mut state,
+            PointerEvent::Released(PointerButton::Right),
+            at,
+            now,
+        ));
+        events.into_iter().find_map(|event| match event {
+            CanvasEvent::TileMenu { widget, point, .. } => Some((widget, point)),
+            _ => None,
+        })
+    };
+    let middle = place(&canvas, [0.5, 1.0]);
+    assert_eq!(menu_point(middle), Some((Some(CURVE), Some(1))));
+    let on_fall = place(&canvas, [0.75, 0.5]);
+    assert_eq!(menu_point(on_fall), Some((Some(CURVE), None)));
 }

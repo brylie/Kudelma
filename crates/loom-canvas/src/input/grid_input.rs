@@ -171,7 +171,10 @@ impl CanvasModel<'_> {
         let idle = self.focus_policy.interactive
             && matches!(state.interaction, Interaction::Idle)
             && !state.focus.has_overlay();
-        let focused = self.focused_grid_hint(state).filter(|_| idle);
+        let focused = self
+            .focused_grid_hint(state)
+            .or_else(|| self.focused_curve_hint(state))
+            .filter(|_| idle);
         let hint = focused.or(match state.hover {
             Some(Hit::Grid {
                 module,
