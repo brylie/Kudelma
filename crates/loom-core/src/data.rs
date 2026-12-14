@@ -184,6 +184,9 @@ impl SlotData {
     fn default_of(spec: &DataSlotSpec) -> Self {
         match (spec.default, spec.kind) {
             (DataDefault::Curve(points), _) => Self::Curve(Arc::new(Curve::new(points.to_vec(), []).0)),
+            (DataDefault::MarkedCurve(points, markers), _) => {
+                Self::Curve(Arc::new(Curve::new(points.to_vec(), owned_markers(markers)).0))
+            }
             (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
             (DataDefault::Builtin(table), _) => Self::Builtin(table),
             (DataDefault::Empty, DataKind::Buffer(limits)) if limits.wavetable => Self::Builtin(Builtin::Basic),
@@ -202,6 +205,9 @@ impl SlotData {
             }
             DataDefault::Empty | DataDefault::Builtin(_) => true,
             DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
+            DataDefault::MarkedCurve(points, markers) => {
+                Curve::new(points.to_vec(), owned_markers(markers)).1.is_nothing()
+            }
             DataDefault::Gates(lanes) => {
                 let fits = |on: &&[usize]| on.iter().all(|&step| step < Pattern::MAX_STEPS);
                 lanes.len() <= Pattern::MAX_LANES && lanes.iter().all(fits)
@@ -284,6 +290,12 @@ impl SlotData {
         let levels = builtin_levels(table)?;
         Some(Self::Wavetable(Arc::new(Wavetable::new(Self::Builtin(table), levels))))
     }
+}
+
+/// A default curve's markers as a curve takes them. Control thread only, as
+/// it allocates.
+fn owned_markers(markers: &[(&str, usize)]) -> Vec<(String, usize)> {
+    markers.iter().map(|&(name, point)| (name.to_string(), point)).collect()
 }
 
 /// One slot of one engine instance, to change. The engine swaps the value in

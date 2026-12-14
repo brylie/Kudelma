@@ -726,6 +726,7 @@ Widget-specific checks:
 - The panel editor ([#76](https://github.com/brylie/LoomDSP/issues/76)). It places these widgets; it does not change how they work.
 - The format of module data in the patch file, and how it reaches the engine. That is the [module data](module-data.md) specification ([ADR-0032](../adr/0032-module-data-in-typed-slots.md)). This document only names the four data kinds (curve, pattern, buffer, and notes) and their limits.
 - Touch gestures.
+- A curve read in a module's own units, such as seconds or decibels. A curve reads 0 to 1 on both axes, and the module maps them through its own parameters, as the Segment envelope maps `x` through `length` ([modulation sources](modulation-sources.md#segment-envelope-mt-env-02)). *Why:* the shape and its scale stay apart, so a length can be modulated or synced while the drawing stays put.
 
 ## Settled in review
 
@@ -749,4 +750,3 @@ Deferred on purpose, each with the moment it will be decided:
 - **Tunings with more than 64 notes per octave.** Wait until someone asks.
 - **A stereo mode on the spectrum** that shows both sides. For now it shows their mean. Decide when someone needs to compare the sides.
 - **Polar views** on the XY scope and the XY pad. Decide when the spatialiser (MT-FX-10) is designed.
-- **A curve's values in the module's units.** A curve reads its values from 0 to 1. A module that maps `x` to seconds through a length parameter, or `y` to decibels, could have them read in those units. Decide with the first module that maps its axes so (the Segment envelope, MT-ENV-02).

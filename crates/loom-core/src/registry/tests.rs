@@ -1646,7 +1646,30 @@ fn curve_slots_need_sensible_limits() {
     static SHORT: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(ONE))];
     static GATES: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Gates(&[&[0]]))];
     static AUDIO: &[crate::DataSlotSpec] = &[slot_of(buffer("a", 1, 1.0, None).kind, DataDefault::Curve(FLAT))];
-    for bad in [NOT_WRAPPED, STRAIGHT, PAST, SHORT, GATES, AUDIO] {
+    // A default's markers must be the slot's, on points the curve has.
+    static MARKED: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", "Hold")]),
+        DataDefault::MarkedCurve(UP, &[("hold", 1)]),
+    )];
+    assert_eq!(refused(MARKED), None);
+    static UNDECLARED: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", "Hold")]),
+        DataDefault::MarkedCurve(UP, &[("loop", 1)]),
+    )];
+    static PAST_POINTS: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", "Hold")]),
+        DataDefault::MarkedCurve(UP, &[("hold", 2)]),
+    )];
+    for bad in [
+        NOT_WRAPPED,
+        STRAIGHT,
+        PAST,
+        SHORT,
+        GATES,
+        AUDIO,
+        UNDECLARED,
+        PAST_POINTS,
+    ] {
         assert_eq!(
             refused(bad).as_deref(),
             Some("a data slot's default must fit the slot"),

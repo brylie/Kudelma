@@ -12,6 +12,9 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(fx::delay::DELAY, "interval"),
     param!(fx::reverb::REVERB, "mode"),
     param!(fx::reverb::REVERB, "interval"),
+    param!(fx::phaser::PHASER, "stages"),
+    param!(fx::phaser::PHASER, "rate_mode"),
+    param!(fx::phaser::PHASER, "note"),
 ];
 
 /// The fx set's part of [`super::TIMES_FROM_0`].

@@ -12,6 +12,10 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
         input!(env::ENVELOPE, "gate"),
         "A huge gate is a real rising edge, so the envelope really plays.",
     ),
+    (
+        input!(env::SEGMENT_ENVELOPE, "gate"),
+        "A huge gate is a real rising edge, so the curve really plays, over its 1 s length.",
+    ),
 ];
 
 /// The env set's part of [`super::FINITE_ONLY`].
@@ -45,6 +49,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Default,
         setting: Some((param!(env::FUNCTION_GENERATOR, "time_mode"), 1.0)),
         reason: "In Notes the fall takes a 1/4 note, 0.5 s at 120 BPM, longer than the settling time, after the huge trigger's rise.",
+    },
+    AllInputException {
+        module: env::SEGMENT_ENVELOPE.id,
+        inputs: Inputs::Any,
+        setting: None,
+        reason: "Its one input is the gate: a huge gate is a real rising edge, so the curve really plays, over its 1 s length.",
     },
     AllInputException {
         module: env::ENVELOPE.id,

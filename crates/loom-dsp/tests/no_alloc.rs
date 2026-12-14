@@ -17,7 +17,7 @@ use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
-use loom_dsp::filter::{biquad, butterworth, comb, crossover, eq, hilbert, ladder, one_pole, svf};
+use loom_dsp::filter::{biquad, butterworth, comb, crossover, eq, hilbert, ladder, one_pole, phaser, svf};
 use loom_dsp::gradient_noise::Fbm;
 use loom_dsp::hard_sync::{Shape, Synced, edge_fraction};
 use loom_dsp::limiter::{self, Limiter, Mode};
@@ -99,6 +99,7 @@ fn falling_peaks(i: usize) -> f32 {
 fn filters_never_allocate() {
     let mut state_variable = svf::Svf::new();
     let mut one_pole = one_pole::OnePole::new();
+    let mut chain = phaser::Phaser::new();
     let mut dc = DcBlocker::new(5.0, RATE);
     let mut ladder = ladder::Ladder::new(RATE);
     assert_no_alloc(|| {
@@ -106,6 +107,7 @@ fn filters_never_allocate() {
             let x = falling_peaks(i);
             state_variable.tick(x, svf::Coefficients::new(1_000.0, 0.5, RATE));
             one_pole.tick(x, one_pole::Coefficients::new(1_000.0, RATE));
+            chain.tick(x, one_pole::Coefficients::new(1_000.0, RATE), 12, 0.5);
             dc.tick(x);
             if i == 10 {
                 ladder.change_slope(ladder::Slope::Db12);
@@ -121,6 +123,7 @@ fn filters_never_allocate() {
         }
         state_variable.reset();
         one_pole.reset();
+        chain.reset();
         dc.reset();
         ladder.reset(ladder::Slope::Db18);
         ladder.clear_loop();
