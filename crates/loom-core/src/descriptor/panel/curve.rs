@@ -11,6 +11,10 @@ use crate::descriptor::{DataKind, DisplayKind, DisplayRange, ModuleDescriptor};
 /// points apart and tall enough to see a bend (panel-widgets.md, Curve, Size).
 pub const CURVE_MIN: (u8, u8) = (9, 6);
 
+/// The even steps a curve's dragged point snaps to unless its module says
+/// otherwise (panel-widgets.md, Curve, Snap).
+pub const CURVE_SNAP: u8 = 16;
+
 /// A curve widget's layout and what it shows besides its points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CurveWidget {
@@ -28,6 +32,18 @@ pub struct CurveWidget {
     pub x_word: &'static str,
     /// What `y` means, in the same form: "level".
     pub y_word: &'static str,
+    /// The grid a point snaps to while Ctrl (Cmd) is held in a drag:
+    /// [`CurveSnap::Even`] of 16 steps unless the module says otherwise
+    /// (panel-widgets.md, Curve, Snap).
+    pub snap: CurveSnap,
+}
+
+/// The grid a curve's dragged point snaps to (panel-widgets.md, Curve,
+/// Snap).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurveSnap {
+    /// This many even steps across and up, from 2 to 64.
+    Even(u8),
 }
 
 impl CurveWidget {
@@ -40,7 +56,13 @@ impl CurveWidget {
             position: None,
             x_word,
             y_word,
+            snap: CurveSnap::Even(CURVE_SNAP),
         }
+    }
+
+    /// This curve, snapping a dragged point to the grid `snap`.
+    pub const fn snap(self, snap: CurveSnap) -> Self {
+        Self { snap, ..self }
     }
 
     /// This curve, drawing a line where the display value `position` says
@@ -103,6 +125,10 @@ impl ModuleDescriptor {
         }
         if widgets[..index].iter().any(|w| w.data_slot() == Some(slot_name)) {
             return Err("a slot has one curve on a panel");
+        }
+        let CurveSnap::Even(steps) = spec.snap;
+        if !(2..=64).contains(&steps) {
+            return Err("a curve snaps to 2 to 64 steps");
         }
         if !plain_word(spec.x_word) || !plain_word(spec.y_word) {
             return Err("a curve's axis words are one or two plain lowercase words, as \"time\" and \"level\"");

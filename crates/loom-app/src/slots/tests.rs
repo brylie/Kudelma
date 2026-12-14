@@ -1007,6 +1007,7 @@ fn tile_menu_items_are_keyed_by_what_they_do() {
         app.overlays.open(Overlay::Menu(ContextMenu::Tile {
             widget: None,
             cell: None,
+            point: None,
             module,
             at: loom_ui_core::Point::new(10.0, 10.0),
         }));
@@ -1025,6 +1026,7 @@ fn tile_menu_items_are_keyed_by_what_they_do() {
         .open(crate::overlays::Overlay::Menu(crate::overlays::ContextMenu::Tile {
             widget: None,
             cell: None,
+            point: None,
             module: slot,
             at: loom_ui_core::Point::new(10.0, 10.0),
         }));
@@ -1099,6 +1101,7 @@ fn a_slot_menu_reads_each_item_in_its_place_among_all() {
         at: loom_ui_core::Point::new(100.0, 100.0),
         area,
         cell: None,
+        point: None,
         by_key: true,
     }));
     ui.redraw();

@@ -254,9 +254,11 @@ impl CanvasModel<'_> {
             Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
             Some(Hit::Handle { .. }) => Cursor::Crosshair,
             // A curve's point moves every way, a segment bends up and down,
-            // and empty space in it moves the tile.
+            // a marker's flag moves across, and empty space in it moves the
+            // tile.
             Some(Hit::Curve { part, .. }) => match part {
                 crate::input::CurvePart::Point(_) => Cursor::Crosshair,
+                crate::input::CurvePart::Flag(_) => Cursor::ResizeHorizontal,
                 crate::input::CurvePart::Segment(_) => Cursor::ResizeVertical,
                 crate::input::CurvePart::Space if !self.is_panel() => Cursor::Grab,
                 crate::input::CurvePart::Space => Cursor::default(),

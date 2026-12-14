@@ -634,7 +634,7 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        if self.grid_keys(state, press, now, out) {
+        if self.grid_keys(state, press, now, out) || self.curve_keys(state, press, now, out) {
             out.redraw();
             out.take();
             return true;

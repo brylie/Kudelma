@@ -1591,8 +1591,8 @@ const fn slot_of(kind: crate::DataKind, default: crate::DataDefault) -> crate::D
 /// A curve slot's options are checked, and its default must fit them.
 #[test]
 fn curve_slots_need_sensible_limits() {
-    use crate::{CurvePoint, CurveSpec, DataDefault, DataKind};
-    const fn curve(wrap: bool, markers: &'static [&'static str]) -> DataKind {
+    use crate::{CurveMarker, CurvePoint, CurveSpec, DataDefault, DataKind};
+    const fn curve(wrap: bool, markers: &'static [CurveMarker]) -> DataKind {
         DataKind::Curve(CurveSpec {
             wrap,
             odd: false,
@@ -1603,12 +1603,27 @@ fn curve_slots_need_sensible_limits() {
     static FLAT: &[CurvePoint] = &[CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
     static OUTSIDE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, 1.5)];
     static ONE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0)];
-    static OK: &[crate::DataSlotSpec] = &[slot_of(curve(true, &["hold", "end"]), DataDefault::Curve(FLAT))];
+    static OK: &[crate::DataSlotSpec] = &[slot_of(
+        curve(
+            true,
+            &[CurveMarker::new("hold", "Hold"), CurveMarker::new("end", "End")],
+        ),
+        DataDefault::Curve(FLAT),
+    )];
     assert_eq!(refused(OK), None);
-    static MARKERS: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["m"; 9]), DataDefault::Empty)];
+    static MARKERS: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("m", "M"); 9]),
+        DataDefault::Empty,
+    )];
     assert_eq!(refused(MARKERS).as_deref(), Some("a curve slot has at most 8 markers"));
-    static TWICE: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["a", "a"]), DataDefault::Empty)];
-    static BLANK: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[" "]), DataDefault::Empty)];
+    static TWICE: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("a", "A"), CurveMarker::new("a", "A")]),
+        DataDefault::Empty,
+    )];
+    static BLANK: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new(" ", "Blank")]),
+        DataDefault::Empty,
+    )];
     for bad in [TWICE, BLANK] {
         let reason = refused(bad);
         assert_eq!(
@@ -1616,6 +1631,14 @@ fn curve_slots_need_sensible_limits() {
             Some("each marker of a curve slot needs a name of its own")
         );
     }
+    static UNLABELLED: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", " ")]),
+        DataDefault::Empty,
+    )];
+    assert_eq!(
+        refused(UNLABELLED).as_deref(),
+        Some("each marker of a curve slot needs a label")
+    );
     static NOT_WRAPPED: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Curve(UP))];
     // The straight line does not end where it starts.
     static STRAIGHT: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Empty)];
