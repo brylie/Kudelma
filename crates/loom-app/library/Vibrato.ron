@@ -6,7 +6,7 @@
 // is a factor on a span of one semitone (a Pitch Constant at 1 st), as the
 // Synth voice's fine tune is. With depth unpatched, the Depth amplifier's
 // level reads its normal of 1, so the vibrato plays in full.
-// examples/patches/vibrato.ron holds the same definition; a test keeps
+// patch-library/patches/vibrato.ron holds the same definition; a test keeps
 // the two equal.
 Patch(
     version: 1,

@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-13, on the branch `claude/m3-generative-abstractions`, after #1160 merged.
 - **Lens:** [Generative, voice by voice](2026-12-12-lens-generative-voice-by-voice.md).
-- **Patches:** [scale-melody.ron](../../examples/patches/scale-melody.ron), [changing-melody.ron](../../examples/patches/changing-melody.ron), [fade.ron](../../examples/patches/fade.ron).
+- **Patches:** [scale-melody.ron](../../patch-library/patches/scale-melody.ron), [changing-melody.ron](../../patch-library/patches/changing-melody.ron), [fade.ron](../../patch-library/patches/fade.ron).
 
 This review asks whether three new built-in sub-patches (Scale melody, Changing melody, and Fade) make the lens card's first steps quicker than the pilot found them. It answers only the card questions these built-ins touch. Do not update this snapshot after it merges; write a new one.
 

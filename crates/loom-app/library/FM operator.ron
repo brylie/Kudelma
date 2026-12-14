@@ -8,7 +8,7 @@
 // envelope and the velocity input set the loudness, and Level, a Scale
 // from 0 to 4, scales the whole: up to an index of about 25, the widest
 // in Chowning's examples. With phase_mod unpatched it is a plain sine.
-// examples/patches/fm-operator.ron holds the same definition; a test
+// patch-library/patches/fm-operator.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

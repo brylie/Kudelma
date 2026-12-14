@@ -221,7 +221,7 @@ fn a_range_widgets_parameters_load_with_one_control_range() {
 // edge: checks each value an example patch file names (ADR-0080).
 #[allow(clippy::disallowed_methods)]
 fn example_patches_keep_their_values() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
@@ -241,6 +241,58 @@ fn example_patches_keep_their_values() {
             }
         }
     }
+}
+
+/// The patch library's folder, `patch-library/patches`.
+fn library_patches() -> Vec<std::path::PathBuf> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut paths: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "ron"))
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// Every library patch fills in the metadata the patch library spec asks
+/// for: a name, a description, tidy tags, `CC0-1.0`, and `LoomDSP
+/// contributors` as its only author (docs/design/patch-library.md, In the
+/// repository, rules 1 and 2).
+#[test]
+fn library_patches_carry_the_library_metadata() {
+    let paths = library_patches();
+    assert!(!paths.is_empty(), "patch-library/patches holds patches");
+    for path in paths {
+        let patch = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let meta = &patch.metadata;
+        let file = path.display();
+        assert!(!meta.name.trim().is_empty(), "{file}: a name");
+        assert!(!meta.description.trim().is_empty(), "{file}: a description");
+        assert!(!meta.tags.is_empty(), "{file}: at least one tag");
+        for tag in &meta.tags {
+            assert_eq!(
+                metadata::tidy_tag(tag).as_deref(),
+                Some(tag.as_str()),
+                "{file}: tag {tag:?} is tidy"
+            );
+        }
+        assert_eq!(meta.license.as_deref(), Some("CC0-1.0"), "{file}: the library licence");
+        assert_eq!(meta.authors, ["LoomDSP contributors"], "{file}: the library's authors");
+    }
+}
+
+/// `examples/patches` stays gone: the patches moved to `patch-library/patches`
+/// (ADR-0084). A branch made before the move that adds a patch there fails
+/// here once it merges `main`, instead of leaving the file where nothing
+/// loads it.
+#[test]
+fn the_old_examples_patch_folder_is_gone() {
+    let old = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    assert!(
+        !old.exists(),
+        "move the files in examples/patches to patch-library/patches"
+    );
 }
 
 /// A held momentary Button saves no `hold`, and a saved `hold` loads as

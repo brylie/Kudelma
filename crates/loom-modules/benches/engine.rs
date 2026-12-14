@@ -166,10 +166,10 @@ fn svf_chain(n: usize, feedback: bool) -> EngineParts {
 /// one of its 8 voices plays.
 const POLYSYNTH_NOTES: [u8; 8] = [48, 52, 55, 59, 60, 64, 67, 71];
 
-/// An example patch from `examples/patches`, loaded into a new engine.
+/// An example patch from `patch-library/patches`, loaded into a new engine.
 fn example(name: &str) -> EngineParts {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(name);
     let patch = Patch::from_ron(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());

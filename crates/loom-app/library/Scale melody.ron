@@ -5,7 +5,7 @@
 // semitones from middle C, and Pitch Quantise snaps it to the patch scale.
 // Walk mode moves a little from the last note instead of jumping. Reset
 // restarts the line from the seed, so a phrase clock repeats it.
-// examples/patches/scale-melody.ron holds the same definition; a test
+// patch-library/patches/scale-melody.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-12, on `main` after #1136 merged.
 - **Lens:** [Generative, voice by voice](2026-12-12-lens-generative-voice-by-voice.md).
-- **Patch:** [drifting-bed.ron](../../examples/patches/drifting-bed.ron).
+- **Patch:** [drifting-bed.ron](../../patch-library/patches/drifting-bed.ron).
 
 This is the first challenge patch of the practitioner review pilot, built by hand. It tests whether the lens card's questions can be answered from a real build, and what our modules make easy or hard for this practice. It describes the technique only. Do not update this snapshot after it merges; write a new one.
 

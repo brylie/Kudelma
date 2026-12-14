@@ -111,7 +111,7 @@ Scope:
 
 Exit criteria:
 - [x] A selection collapses into a sub-patch that nests, exposes parameters, and saves to the user library ([sub-patches specification](../design/sub-patches.md), [#51](https://github.com/brylie/LoomDSP/issues/51)).
-- [x] An 8-voice polysynth built from primitives plays, matches its reference render, and has its NFR-PERF-01 benchmark ([`examples/patches/polysynth.ron`](../../examples/patches/polysynth.ron), [#677](https://github.com/brylie/LoomDSP/issues/677), [#787](https://github.com/brylie/LoomDSP/issues/787)).
+- [x] An 8-voice polysynth built from primitives plays, matches its reference render, and has its NFR-PERF-01 benchmark ([`patch-library/patches/polysynth.ron`](../../patch-library/patches/polysynth.ron), [#677](https://github.com/brylie/LoomDSP/issues/677), [#787](https://github.com/brylie/LoomDSP/issues/787)).
 - [x] Swapping the part in a slot of the built-in Synth voice or Effect chain keeps its cables and values, with no click ([#700](https://github.com/brylie/LoomDSP/issues/700), [#768](https://github.com/brylie/LoomDSP/issues/768)).
 - [x] The Your patches browser finds the user's patches by author, tag, and licence (FR-SHARE-06, [patch metadata specification](../design/patch-metadata.md)).
 - [x] The app runs on our own UI layer alone, with no other GUI toolkit left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).

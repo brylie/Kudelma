@@ -14,7 +14,7 @@ fn example_app(name: &str) -> crate::App {
     let mut args = crate::tests::app_args();
     args.patch = Some(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../examples/patches")
+            .join("../../patch-library/patches")
             .join(name),
     );
     crate::snapshot::headless(&args).expect("example patch")

@@ -19,7 +19,7 @@ impl Examples {
     fn new(label: &str) -> Self {
         let tmp = TempDir::new(label);
         fs::create_dir_all(tmp.0.join("examples")).unwrap();
-        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
         fs::copy(source, tmp.0.join("examples/subtractive.ron")).unwrap();
         fake::use_examples(Some(tmp.0.join("examples")));
         Self { tmp }
@@ -89,10 +89,10 @@ fn an_example_opens_as_a_clean_untitled_copy() {
 #[test]
 fn a_marked_release_example_is_a_copy_without_a_known_folder() {
     let tmp = TempDir::new("translocated-example");
-    let patches = tmp.0.join("examples/patches");
+    let patches = tmp.0.join("patch-library/patches");
     fs::create_dir_all(&patches).unwrap();
-    fs::write(patches.join(".loomdsp-bundled-examples"), "").unwrap();
-    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    fs::write(patches.join(".loomdsp-bundled-library"), "").unwrap();
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     let example = patches.join("subtractive.ron");
     fs::copy(source, &example).unwrap();
     fake::use_examples(None);

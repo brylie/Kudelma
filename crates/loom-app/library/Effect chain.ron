@@ -3,7 +3,7 @@
 // abstractions). Each mix is a Crossfade on the Linear law: the dry signal
 // on A, the slot's output on B. An empty effect slot passes its input
 // through, so taking an effect out leaves the chain playing.
-// examples/patches/effect-chain.ron holds the same definition; a test
+// patch-library/patches/effect-chain.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

@@ -143,7 +143,7 @@ fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
 /// copying a whole example gives what opening it gives.
 #[test]
 fn file_and_clipboard_agree_on_every_example() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let registry = loom_modules::registry();
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();

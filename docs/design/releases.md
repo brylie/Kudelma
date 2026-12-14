@@ -36,14 +36,14 @@ Each release carries these files, with `VERSION` as the tag without the `v`.
 
 | File | Contents |
 |---|---|
-| `LoomDSP-VERSION-macos-arm64.zip` | `LoomDSP.app` for Apple Silicon, `examples/`, `LICENSE`, `README.txt` |
+| `LoomDSP-VERSION-macos-arm64.zip` | `LoomDSP.app` for Apple Silicon, `patch-library/patches/`, `LICENSE`, `README.txt` |
 | `LoomDSP-VERSION-macos-x86_64.zip` | The same for Intel Macs |
-| `LoomDSP-VERSION-windows-x86_64.zip` | `loom-app.exe`, `loom.exe`, `examples/`, `LICENSE`, `README.txt` |
-| `LoomDSP-VERSION-linux-x86_64.tar.gz` | `loom-app`, `loom`, `examples/`, `LICENSE`, `README.txt` |
+| `LoomDSP-VERSION-windows-x86_64.zip` | `loom-app.exe`, `loom.exe`, `patch-library/patches/`, `LICENSE`, `README.txt` |
+| `LoomDSP-VERSION-linux-x86_64.tar.gz` | `loom-app`, `loom`, `patch-library/patches/`, `LICENSE`, `README.txt` |
 | `SHA256SUMS.txt` | One SHA-256 line per file above |
 
 `README.txt` is short and plain. It says how to open the app on that system (see "First launch") and links to the [getting-started guide](../guide/getting-started.md).
-The packaged `examples/patches` folder has a `.loomdsp-bundled-examples` marker. It lets the app recognize an example opened from the download folder when macOS runs a translocated copy of the app.
+The packaged `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.loomdsp-bundled-library` marker. It lets the app recognize a library patch opened from the download folder when macOS runs a translocated copy of the app.
 
 The release notes are generated from the merged pull requests, followed by a fixed note that early alpha builds are unsigned and can break old patches.
 
@@ -53,8 +53,8 @@ The release notes are generated from the merged pull requests, followed by a fix
 2. **Check.** Confirm the tag matches the `Cargo.toml` version (see above). A manual run uses the `Cargo.toml` version.
 3. **Build.** One job per target builds `loom-app` and `loom` in release mode.
 4. **Smoke test.** Each job runs the binary it just built, with no audio device and no window:
-   - `loom-app examples/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
-   - `loom render examples/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
+   - `loom-app patch-library/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
+   - `loom render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
 5. **Package.** Pack the files in the table, using `scripts/package-release.sh`.
 6. **Upload.** Upload each archive as a workflow artifact.
 7. **Publish** (tag runs only, not manual runs). One final job downloads the artifacts, writes `SHA256SUMS.txt`, and creates the GitHub release with all files.

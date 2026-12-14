@@ -9,7 +9,7 @@ How the built-in effects made from existing modules work: the Envelope filter, a
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md) for the level the filter follows.
 - **Prior art:** envelope-controlled filters and wah pedals are common in guitar effects and synthesizers. We use the idea and our own names, not any product's design.
 - **Issues:** [#999](https://github.com/brylie/LoomDSP/issues/999).
-- **Code:** `crates/loom-app/library/Envelope filter.ron`, `Tremolo.ron`, `Harmonic tremolo.ron`, and `Auto-pan.ron`, each with its twin in `examples/patches/`; behaviour tests in `crates/loom-modules/tests/envelope_filter.rs` and `tremolo.rs`.
+- **Code:** `crates/loom-app/library/Envelope filter.ron`, `Tremolo.ron`, `Harmonic tremolo.ron`, and `Auto-pan.ron`, each with its twin in `patch-library/patches/`; behaviour tests in `crates/loom-modules/tests/envelope_filter.rs` and `tremolo.rs`.
 
 ## Goal
 

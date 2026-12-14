@@ -2,7 +2,7 @@
 // modules read from one phase (docs/design/logic-and-gate-tools.md,
 // Euclidean rings). The phase input feeds all four; with no cable in it,
 // each ring reads its normal, the bar phase, so they still share one phase.
-// The defaults are four layers of one bar. examples/patches/euclidean-rings.ron
+// The defaults are four layers of one bar. patch-library/patches/euclidean-rings.ron
 // holds the same definition; a test keeps the two equal.
 Patch(
     version: 1,

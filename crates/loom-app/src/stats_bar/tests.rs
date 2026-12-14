@@ -233,7 +233,7 @@ fn the_bar_is_hidden_below_an_open_panel() {
 /// The subtractive patch with nothing selected, so patch info's two fields
 /// show above the bar, with an error kept in the bar or none.
 fn ui_with_patch_info(error: bool) -> Ui {
-    let mut ui = Ui::open("subtractive.ron");
+    let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     if error {
         ui.app_mut().alerts.error(alerts::Cause::File, "save failed");
     }

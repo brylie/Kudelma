@@ -99,9 +99,9 @@ jobs:
           EXT: ${{ matrix.os == 'windows' && '.exe' || '' }}
         run: |
           bin=target/release
-          "$bin/loom-app$EXT" examples/patches/subtractive.ron --dump-ui --frames 4800 > ui.json
+          "$bin/loom-app$EXT" patch-library/patches/subtractive.ron --dump-ui --frames 4800 > ui.json
           head -c 1 ui.json | grep -q '{'
-          "$bin/loom$EXT" render examples/patches/subtractive.ron -o smoke.wav --note 60
+          "$bin/loom$EXT" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
           test -s smoke.wav
       - name: Package
         env:

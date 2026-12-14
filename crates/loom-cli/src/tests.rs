@@ -289,7 +289,7 @@ fn markdown_writes_then_checks() {
 /// The live player hands its MIDI input the sender for the mapped patch's engine.
 #[test]
 fn live_midi_input_updates_a_mapping_in_the_played_patch() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     let mut parts = load_engine(&source(&path), EngineConfig::default()).unwrap().parts;
     let target = ModuleId(4);
     let param = param!(filter::SVF, "cutoff").index();

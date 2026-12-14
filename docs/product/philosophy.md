@@ -14,7 +14,7 @@ Each idea has three parts: what it means, where it shows in the design, and what
 
 A LoomDSP patch is meant to play, change, and respond on its own, not only to play back what was written. Its models come from natural systems: growth, decay, drift, populations, weather, and the rules of cellular automata and chaos. The player sets up the conditions and steers. The system does the rest.
 
-- **Where it shows:** Chance and the random sources vary a pattern without repeating it. In the [Wandering in Key](../../examples/patches/wandering-in-key.ron) example, a random walk drifts inside a scale. Automaton, built for M3, grows rows of cells from a rule. The arrangement is made of counters and logic in the grid, not a fixed timeline ([ADR-0011](../adr/0011-everything-is-a-module.md), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)). M3 is named after this idea.
+- **Where it shows:** Chance and the random sources vary a pattern without repeating it. In the [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) example, a random walk drifts inside a scale. Automaton, built for M3, grows rows of cells from a rule. The arrangement is made of counters and logic in the grid, not a fixed timeline ([ADR-0011](../adr/0011-everything-is-a-module.md), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)). M3 is named after this idea.
 - **What it costs:** a system that runs itself is harder to predict. That is why the canvas must [show the system](#show-the-system), and why its surprises must be [repeatable](#repeatable-surprise).
 
 ## Creativity by constraint

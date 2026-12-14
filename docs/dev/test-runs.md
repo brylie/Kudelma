@@ -110,7 +110,7 @@ test selection: 4 of 14 crates (changed since the merge base with origin/main)
   LOOM_TEST_ALL=1 or `mise run check -- --all` runs every test.
 ```
 
-For a full run it names the first file that caused it (`examples/patches/sine.ron changed`), and for an empty one it says that only files no Rust test reads changed.
+For a full run it names the first file that caused it (`patch-library/patches/sine.ron changed`), and for an empty one it says that only files no Rust test reads changed.
 
 ## Devtel
 

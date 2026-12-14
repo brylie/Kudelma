@@ -1,7 +1,7 @@
 //! The built-in Fade (MT-ARR-06; arrangement.md, Fade): faded in when the
 //! patch opens, then flipped between fading out and fading in by each cue,
 //! on both sides of a stereo signal, with Recording high while any sound
-//! comes through. The definition is the one in `examples/patches/fade.ron`,
+//! comes through. The definition is the one in `patch-library/patches/fade.ron`,
 //! which a test in `loom-app` keeps equal to the built-in file.
 
 use crate::common;

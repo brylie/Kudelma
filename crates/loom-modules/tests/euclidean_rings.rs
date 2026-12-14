@@ -1,7 +1,7 @@
 //! The built-in Euclidean rings (MT-GATE-04; logic-and-gate-tools.md,
 //! Euclidean rings): each ring's trigger and gate are the same, bit for bit,
 //! as a lone Euclidean Rhythm with that ring's settings on the bar phase.
-//! The rings are the ones in `examples/patches/euclidean-rings.ron`, which a
+//! The rings are the ones in `patch-library/patches/euclidean-rings.ron`, which a
 //! test in `loom-app` keeps equal to the built-in file.
 
 use crate::common;

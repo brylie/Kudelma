@@ -3,7 +3,7 @@
 // Chord sequencer). Eight steps at two per bar make four bars, and each
 // chord is inverted so it keeps the notes it shares with the one before.
 // The chords are written by name, so they sound right with no Scale and
-// Tuning module in the patch. examples/patches/chord-sequencer.ron holds
+// Tuning module in the patch. patch-library/patches/chord-sequencer.ron holds
 // the same definition; a test keeps the two equal.
 Patch(
     version: 1,

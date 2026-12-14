@@ -78,4 +78,4 @@ Patch(
 - [Voices and polyphony](../learn/voices-and-polyphony.md)
 - [MIDI Note](loom.io.midi-note.md)
 - [Voice Assigner](loom.voice.assign.md)
-- [Polysynth patch](../../examples/patches/polysynth.ron)
+- [Polysynth patch](../../patch-library/patches/polysynth.ron)

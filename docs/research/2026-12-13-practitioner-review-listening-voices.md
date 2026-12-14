@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-13, on `main` at 31a18d820.
 - **Lens:** [Generative, voice by voice](2026-12-12-lens-generative-voice-by-voice.md).
-- **Patch:** [listening-voices.ron](../../examples/patches/listening-voices.ron).
+- **Patch:** [listening-voices.ron](../../patch-library/patches/listening-voices.ron).
 - **Run with:** the [live run and teaching check](2026-12-13-practitioner-review-live-run-and-teaching.md) of the same card.
 
 This is the second challenge patch of the generative lens card, built with the practitioner-review skill. It asks whether one changing line can feed several voices a step apart, and whether the sound of one voice can play the others, with LoomDSP's own modules. It describes the technique only. Do not update this snapshot after it merges; write a new one.

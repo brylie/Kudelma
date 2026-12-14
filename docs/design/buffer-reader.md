@@ -263,7 +263,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 - [x] No allocation in `process`, and the tests of rule 22 pass with the reader in them. Tests: `every_module_never_allocates`, and the walks. `reset.rs`, `copy_state.rs`, and `normals.rs` put `start` at 25% and `end` at 75% and fail if the reader's output is constant. `own_phase.rs` keeps the default markers and checks that the own phase moves the output and that a phase cable replaces it. `param_glide.rs` walks `level`, the one parameter the engine glides.
 - [ ] A search for "sampler" and one for "sample" find the reader (The module). Waits for A4b.
 - [ ] The reader has a help page from `loom modules --markdown`. Waits for A4b.
-- [ ] An example patch, `examples/patches/loop-from-a-file.ron`, plays a loop rendered from one of our own patches, with how it was made in its credit, and wiring notes in its description and help page, and loads with the shipped registry. Waits for A4b.
+- [ ] An example patch, `patch-library/patches/loop-from-a-file.ron`, plays a loop rendered from one of our own patches, with how it was made in its credit, and wiring notes in its description and help page, and loads with the shipped registry. Waits for A4b.
 
 ## Out of scope
 

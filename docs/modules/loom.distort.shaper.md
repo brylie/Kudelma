@@ -79,7 +79,7 @@ Harmonic uses a Chebyshev curve. With Drive at 0 dB, a sine at full scale, from 
 
 - **A quieter sine** gives a mix of lower harmonics. At half scale, Harmonic 3 gives mostly the input's own pitch, with the third 19 dB down.
 - **Drive** pushes the sine past full scale, where it is clipped, and many harmonics come out.
-- **So** feed it an oscillator straight in, and leave Drive at 0 dB. The [Harmonic Bell](../../examples/patches/harmonic-bell.ron) example does this, with the envelope after the Shaper, so the Shaper always sees the whole sine.
+- **So** feed it an oscillator straight in, and leave Drive at 0 dB. The [Harmonic Bell](../../patch-library/patches/harmonic-bell.ron) example does this, with the envelope after the Shaper, so the Shaper always sees the whole sine.
 - **A quiet signal** through an odd Harmonic comes out louder and turned upside down: Harmonic 3 makes it 3 times louder.
 
 ## Match
@@ -109,7 +109,7 @@ Figures. Match is a fixed gain for each curve and drive, set so that a sine at -
 
 ## Example patch
 
-A saw bass an octave below the keys, warmed by Saturate at drive 0.5 (+18 dB) with a little bias. Play low notes. The example patch [Saturated Bass](../../examples/patches/saturated-bass.ron) is the same voice with a filter.
+A saw bass an octave below the keys, warmed by Saturate at drive 0.5 (+18 dB) with a little bias. Play low notes. The example patch [Saturated Bass](../../patch-library/patches/saturated-bass.ron) is the same voice with a filter.
 
 ```ron example
 Patch(

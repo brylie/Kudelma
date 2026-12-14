@@ -9,7 +9,7 @@
 // 1/8 of a cycle on from the one before. In each copy, Octaves turns the
 // place p into 0.8 x p, eight octaves, above Base; Window's quarter-turned
 // sine gives the level 0.5 - 0.5 cos(2 pi p), zero at both ends.
-// examples/patches/endless-glissando.ron holds the same definition; a test
+// patch-library/patches/endless-glissando.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

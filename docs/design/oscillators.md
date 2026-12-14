@@ -167,7 +167,7 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 - [x] Reference renders of all four with `pitch` and an audio-rate `phase_mod` match at block sizes 1, 77, and 512 (`tests/reference/*_with_pm.wav`).
 - [x] Every module that declares a `phase_mod` input has it at input 2, and a constant `phase_mod` of 0.25 changes its output (`tests/own_phase.rs`).
 - [x] A slot swap from Saw to Sine keeps the `phase_mod` cable.
-- [x] `examples/patches/phase-mod.ron` renders to its reference.
+- [x] `patch-library/patches/phase-mod.ron` renders to its reference.
 - [x] The help pages show `phase_mod` on each oscillator. The Sound source role lists `phase_mod`.
 - [x] Every module with `sync` plays the same, bit for bit, with no cable as with a cable at 0, 0.3, or 0.999 (`tests/sync.rs`; the shared normals test checks it too).
 - [x] Synced to a 200 Hz master, each module's wave repeats every 240 samples within 1e-3, whatever its own pitch.

@@ -924,7 +924,7 @@ fn surface_and_inner_controls_move_together_and_undo_as_one() {
 /// The nested example with the Filter's exposed cutoff range narrowed to
 /// 200 to 2000 Hz, inside the SVF's own 20 to 20000 Hz.
 fn narrowed_nested() -> App {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
     app_with(&text.replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))"))
 }
@@ -1281,7 +1281,7 @@ fn midi_learn_on_a_surface_control_maps_the_inner_parameter_within_its_range() {
 /// speech, and both buttons fit in the column, so neither is cut off.
 #[test]
 fn same_named_exposure_buttons_name_their_level() {
-    let patch = include_str!("../../../../examples/patches/nested-subtractive.ron")
+    let patch = include_str!("../../../../patch-library/patches/nested-subtractive.ron")
         .replace("Metadata(name: \"Filter\")", "Metadata(name: \"Voice\")");
     let mut app = crate::tests::app_with_text(&patch);
     let outer = ModulePath::top(2);
@@ -1395,7 +1395,7 @@ fn a_ghost_mark_sits_on_each_controls_own_scale() {
 /// the Voice's 500 to 1000 Hz, and the Filter's 200 to 2000 Hz inside it.
 #[test]
 fn each_nested_surface_marks_the_ghost_on_its_own_span() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
     let text = text
         .replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))")
@@ -1511,7 +1511,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
 #[test]
 fn the_range_note_names_the_surface_that_sets_the_span() {
     for (voice, named) in [("(500.0, 1000.0)", "Voice"), ("(1.0, 10.0)", "Filter")] {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
         let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
         let text = text
             .replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))")
@@ -1649,7 +1649,7 @@ fn the_inspector_offers_expose_and_shows_surface_rows() {
 fn select_takes_a_sub_patch_tile() {
     let mut args = crate::tests::app_args();
     args.patch = Some(
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron"),
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron"),
     );
     args.no_audio = true;
     args.select = vec![2];

@@ -27,7 +27,7 @@ The control channel fills the gap: commands by name into the running app, and re
 Started with a flag naming a Unix domain socket, for example:
 
 ```sh
-loom-app examples/patches/subtractive.ron --fake-audio --control /tmp/loom.sock
+loom-app patch-library/patches/subtractive.ron --fake-audio --control /tmp/loom.sock
 ```
 
 Add `--record out.wav` to also save what the app plays, across `open` commands, until `quit`. `loom analyze out.wav` then measures it, for example to check that opening a patch gives no click ([audio QA harness](audio-qa.md#recording-the-whole-run)).

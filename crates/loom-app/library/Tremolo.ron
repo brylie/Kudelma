@@ -3,7 +3,7 @@
 // and Offset 0.5, swings from 0 to 1, and an Amplifier takes it as its
 // level. Depth is a Crossfade (Linear) from the dry sound to the swung one,
 // so at depth d the gain swings between 1 - d and 1.
-// examples/patches/tremolo.ron holds the same definition; a test keeps
+// patch-library/patches/tremolo.ron holds the same definition; a test keeps
 // the two equal.
 Patch(
     version: 1,

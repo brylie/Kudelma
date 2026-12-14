@@ -36,10 +36,10 @@ fn folder(name: &str) -> TempDir {
     TempDir::new(&format!("qa-{name}"))
 }
 
-/// An example patch from `examples/patches`.
+/// An example patch from `patch-library/patches`.
 fn example(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(name)
 }
 
@@ -1248,7 +1248,7 @@ fn a_lost_output_stays_on_screen_after_opening_another_patch() {
     let mut app = crate::tests::app();
     app.alerts.error(alerts::Cause::AudioOutput, "Audio: lost");
     app.alerts.error(alerts::Cause::File, "Could not save");
-    let clean = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let clean = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     app.open_path(&clean);
     let kept: Vec<_> = app.alerts.kept().iter().map(|kept| kept.cause).collect();
     assert_eq!(kept, [alerts::Cause::AudioOutput], "an open clears only file errors");
@@ -1568,7 +1568,7 @@ fn one_gesture_makes_one_schedule_swap() {
     assert_eq!(swaps(&run), before + 2, "a delete swaps once");
 }
 
-/// The Synth voice tile in `examples/patches/synth-voice.ron`.
+/// The Synth voice tile in `patch-library/patches/synth-voice.ron`.
 const VOICE_TILE: u32 = 2;
 
 /// Swaps the Synth voice's Filter slot to the Ladder from the voice tile's

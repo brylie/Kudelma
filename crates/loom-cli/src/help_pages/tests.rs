@@ -166,7 +166,8 @@ fn an_unmarked_example_fails_the_page_checks() {
             .contains("mark the example")
     );
     assert!(page_example("no example").is_err());
-    let unmarked = "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron\nPatch()\n```\n";
+    let unmarked =
+        "This is the example patch [Drums](../../patch-library/patches/drums.ron).\n\n```ron\nPatch()\n```\n";
     assert!(stale_copy(unmarked, "Patch()\n").is_some());
 }
 
@@ -204,7 +205,7 @@ fn example_patches_in_pages_are_valid() {
 }
 
 /// The words that mark a help page's example as a copy of a shipped patch:
-/// "This is the example patch [Name](../../examples/patches/name.ron)."
+/// "This is the example patch [Name](../../patch-library/patches/name.ron)."
 const COPY_OF: &str = "This is the example patch [";
 
 /// The shipped patch a page's example copies, as a path from the
@@ -270,8 +271,8 @@ fn an_example_that_copies_a_shipped_patch_matches_it() {
 /// A copy that differs from its patch by one line is stale, and says where.
 #[test]
 fn a_stale_copy_of_a_shipped_patch_is_found() {
-    let notes = "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron example\nPatch(\n  a: 1,\n)\n```\n";
-    assert_eq!(copied_patch(notes), Some("examples/patches/drums.ron"));
+    let notes = "This is the example patch [Drums](../../patch-library/patches/drums.ron).\n\n```ron example\nPatch(\n  a: 1,\n)\n```\n";
+    assert_eq!(copied_patch(notes), Some("patch-library/patches/drums.ron"));
     assert_eq!(stale_copy(notes, "Patch(\n  a: 1,\n)\n"), None);
     assert_eq!(stale_copy(notes, "Patch(\n  a: 2,\n)\n").as_deref(), Some("line 2"));
     assert_eq!(copied_patch("```ron\nPatch()\n```\n"), None);

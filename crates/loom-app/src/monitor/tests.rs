@@ -9,7 +9,7 @@ use std::collections::HashSet;
 fn telemetry_stream_reports_a_watched_meter() {
     use loom_core::{EngineConfig, ModuleId, ProbeKind, create_engine};
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/patches/sine.ron");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches/sine.ron");
     crate::patch_file::load(path)
         .unwrap()
         .load_into(&mut parts.controller)

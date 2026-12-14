@@ -81,10 +81,13 @@ If it does not start, run: chmod +x loom-app"
     ;;
 esac
 
-cp -R examples "$stage/examples"
+# The library patches ship in the package until the app's patch library
+# browser can download them (docs/design/patch-library.md, rule 12).
+mkdir -p "$stage/patch-library"
+cp -R patch-library/patches "$stage/patch-library/patches"
 # The app can be translocated away from this folder on macOS. The marker
-# identifies these patches as bundled examples when the player opens one.
-: > "$stage/examples/patches/.loomdsp-bundled-examples"
+# identifies these patches as bundled library patches when the player opens one.
+: > "$stage/patch-library/patches/.loomdsp-bundled-library"
 cp LICENSE "$stage/LICENSE"
 
 cat > "$stage/README.txt" <<TEXT
@@ -97,8 +100,8 @@ How to open it
 --------------
 $first_launch
 
-Then open one of the patches in the examples folder, such as
-examples/patches/subtractive.ron. Connect a MIDI keyboard before you start,
+Then open one of the patches in the patch-library folder, such as
+patch-library/patches/subtractive.ron. Connect a MIDI keyboard before you start,
 or click "Hold note" in the toolbar, and turn the filter's Cutoff knob.
 
 More help

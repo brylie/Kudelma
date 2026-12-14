@@ -2,7 +2,7 @@
 //! Scale melody and Changing melody): each plays notes on the patch's
 //! semitones within its range, one per clock, and repeats or changes as its
 //! settings say. The definitions are the ones in
-//! `examples/patches/scale-melody.ron` and `changing-melody.ron`, which a
+//! `patch-library/patches/scale-melody.ron` and `changing-melody.ron`, which a
 //! test in `loom-app` keeps equal to the built-in files.
 
 use crate::common;

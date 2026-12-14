@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn dump(args: &[&str]) -> Output {
-    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     dump_of(&patch, args)
 }
 
@@ -106,7 +106,7 @@ fn frames_run_the_engine_first() {
 
 #[test]
 fn frames_needs_dump_ui_or_screenshot_window() {
-    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     let result = Command::new(env!("CARGO_BIN_EXE_loom-app"))
         .arg(patch)
         .args(["--frames", "10", "--screenshot", "/dev/null"])

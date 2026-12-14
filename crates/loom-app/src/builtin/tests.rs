@@ -4,7 +4,7 @@ use loom_patch::{FlatIds, SubPatch};
 /// The example patch's path for a built-in.
 fn example(builtin: &Builtin) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(format!("{}.ron", builtin.stem))
 }
 

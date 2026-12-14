@@ -108,7 +108,7 @@ fn continuous_panel_controls_are_knobs() {
     }
 }
 
-/// Module IDs in `examples/patches/subtractive.ron`.
+/// Module IDs in `patch-library/patches/subtractive.ron`.
 const MIDI_NOTE: ModuleId = ModuleId(1);
 const FILTER: ModuleId = ModuleId(4);
 const FILTER_ENVELOPE: ModuleId = ModuleId(5);

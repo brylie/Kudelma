@@ -341,7 +341,7 @@ pub fn selector_members() -> [loom_core::InputKey; 8] {
 
 pub fn patch_path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(name)
 }
 

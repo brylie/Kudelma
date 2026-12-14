@@ -2057,7 +2057,7 @@ fn a_range_note_shows_in_the_status_bar() {
 #[test]
 fn opening_a_patch_names_only_its_load_notes() {
     let mut app = app();
-    let clean = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let clean = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     app.open_path(&clean);
     assert_eq!(app.alerts.status(), format!("opened {}", clean.display()));
 
@@ -3117,7 +3117,7 @@ fn press_key(ui: &mut crate::ui_test::Ui, key: Key, text: Option<&str>, modifier
 /// canvas when `over_canvas` is true, as after a person clicks the box and
 /// moves the mouse away, and over the box otherwise.
 fn typing_in_authors(over_canvas: bool) -> crate::ui_test::Ui {
-    let mut ui = crate::ui_test::Ui::open("sine.ron");
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/blank-info.ron");
     let _ = ui
         .app_mut()
         .send(Message::Canvas(loom_canvas::CanvasEvent::Select(Vec::new())));

@@ -16,11 +16,11 @@
 # Usage:
 #   scripts/bundle-macos.sh
 #   app=$(scripts/bundle-macos.sh)
-#   open "$app" --args "$PWD/examples/patches/fm-feedback.ron"
+#   open "$app" --args "$PWD/patch-library/patches/fm-feedback.ron"
 #
 # `open` starts the app in `/`, so give it absolute paths. You can also run
 # the binary inside the bundle directly, with relative paths:
-#   "$app/Contents/MacOS/loom-app" examples/patches/fm-feedback.ron
+#   "$app/Contents/MacOS/loom-app" patch-library/patches/fm-feedback.ron
 set -eu
 
 cd "$(dirname "$0")/.."

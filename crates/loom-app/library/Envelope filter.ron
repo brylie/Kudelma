@@ -10,7 +10,7 @@
 // with the resonance, five times at the default 0.5, so Trim (0.2) brings
 // a tone at the band's centre back to its own level. With sweep
 // unpatched it reads its normal of 0, so only the playing moves the filter.
-// examples/patches/envelope-filter.ron holds the same definition; a test
+// patch-library/patches/envelope-filter.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

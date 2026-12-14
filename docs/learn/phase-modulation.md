@@ -3,7 +3,7 @@
 When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows, as exponential FM through Pitch does. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `phase_mod` input and not a linear FM input.
 
 - **Kind:** explainer.
-- **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `examples/patches/phase-mod.ron`.
+- **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `patch-library/patches/phase-mod.ron`.
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Why feedback FM turns to noise](feedback-fm.md), [Pitch at 0.1 per octave](pitch.md).
 - **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/loom-modules/src/own_phase.rs), and the oscillators `loom.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/loom-modules/src/osc.rs).
 
@@ -100,7 +100,7 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 
 ## Two patches
 
-**A ratio-locked pair** (`examples/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Scale, labelled "PM depth", into the carrier's `phase_mod`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
+**A ratio-locked pair** (`patch-library/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Scale, labelled "PM depth", into the carrier's `phase_mod`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
 
 *Why Phase Scale:* two oscillators tuned an octave apart are only close to 2:1, because a pitch of 0.1 cannot be held exactly in an `f32`. They drift apart very slowly. Phase Scale is exact. This is also why `phase_mod` adds to a phase cable, not only to the oscillator's own phase.
 

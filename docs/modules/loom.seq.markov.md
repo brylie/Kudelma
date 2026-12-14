@@ -75,7 +75,7 @@ Plays a line in the patch scale that moves the way melodies do, each note picked
 
 **Voices.** On a polyphonic cable each voice has its own copy, which learns its own voice.
 
-Open `examples/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table and the styles.
+Open `patch-library/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table and the styles.
 
 A random line in the patch scale teaches Markov, and Markov plays a sine pluck from what it learned:
 

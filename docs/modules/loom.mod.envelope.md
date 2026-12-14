@@ -92,4 +92,4 @@ Patch(
 ## See also
 
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Sine patch](../../examples/patches/sine.ron)
+- [Sine patch](../../patch-library/patches/sine.ron)

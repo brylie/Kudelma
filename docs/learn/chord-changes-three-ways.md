@@ -5,7 +5,7 @@ One musical goal, a piece whose chords change, built at three levels: a fixed or
 - **Kind:** explainer.
 - **Used by:** [Chord](../modules/loom.note.chord.md), [Counter](../modules/loom.clock.counter.md), [Compare](../modules/loom.logic.compare.md).
 - **Related:** [Chords and voicings](chords-and-voicings.md), [Repeatable randomness](repeatable-randomness.md), [Triggers and gates](triggers-and-gates.md).
-- **Examples:** [Chord sequencer](../../examples/patches/chord-sequencer.ron), [Drifting Bed](../../examples/patches/drifting-bed.ron), [Listening Voices](../../examples/patches/listening-voices.ron).
+- **Examples:** [Chord sequencer](../../patch-library/patches/chord-sequencer.ron), [Drifting Bed](../../patch-library/patches/drifting-bed.ron), [Listening Voices](../../patch-library/patches/listening-voices.ron).
 
 ## The part that stays the same
 

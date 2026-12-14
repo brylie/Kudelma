@@ -9,7 +9,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -193,7 +193,7 @@ File > Browse patch library opens the library browser. It looks and works like [
 
 - [ ] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field.
 - [ ] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per row.
-- [ ] CI fails when a library patch does not load.
+- [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).
 - [ ] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without.
 - [ ] `loom library build` writes the index, and a detail file, patch file, and picture per patch; the Astro build writes a page per patch and the list page.
 - [ ] The index holds only the fields listed above, and every detail file opens its patch with no index.

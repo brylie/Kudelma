@@ -71,7 +71,7 @@ With the own sine the output is never louder than the input, so there is no outp
 
 ## Example patch
 
-A saw through the Ring Modulator with its own sine at 5 Hz and Mix at AM: a tremolo. Turn Frequency up past 100 Hz to hear it turn metallic. The example patch [Ring Pad](../../examples/patches/ring-pad.ron) chains a slow one and a fast one.
+A saw through the Ring Modulator with its own sine at 5 Hz and Mix at AM: a tremolo. Turn Frequency up past 100 Hz to hear it turn metallic. The example patch [Ring Pad](../../patch-library/patches/ring-pad.ron) chains a slow one and a fast one.
 
 ```ron example
 Patch(

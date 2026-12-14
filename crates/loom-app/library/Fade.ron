@@ -8,7 +8,7 @@
 // out; an Amplifier with an exponential response turns the level into a
 // fade even in decibels. Recording is high while any sound comes through,
 // until the fade out has ended, so a recorder that follows it keeps the
-// whole tail. examples/patches/fade.ron holds the same definition; a test
+// whole tail. patch-library/patches/fade.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

@@ -3,7 +3,7 @@
 What happens when one signal multiplies another: why two sines make two new pitches, why ring modulation removes the input's own pitch while amplitude modulation keeps it, and why a slow modulator is tremolo while a fast one turns metallic. For players who reach for the Ring Modulator and want to know what the Mix knob does.
 
 - **Kind:** explainer.
-- **Used by:** [Shapers and Drive specification](../design/shapers.md#ring-modulator-mt-shape-03), the example patch `examples/patches/ring-pad.ron`.
+- **Used by:** [Shapers and Drive specification](../design/shapers.md#ring-modulator-mt-shape-03), the example patch `patch-library/patches/ring-pad.ron`.
 - **Related:** [Reading a spectrum](reading-a-spectrum.md), [Distortion and aliasing](distortion-and-aliasing.md) (why a frequency past half the sample rate folds back), [Normals](normals.md#inputs-that-switch) (the own sine on an unplugged input).
 - **Code:** `loom.fx.ring` (`crates/loom-modules/src/fx/ring.rs`).
 

@@ -16,7 +16,7 @@ LoomDSP is in early alpha. This guide covers the current source build. Check the
    - **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again. If macOS still refuses, allow it under System Settings, then Privacy & Security.
    - **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
    - **Linux:** run `./loom-app` in a terminal. If it does not start, run `chmod +x loom-app` first.
-4. In the app, open `examples/patches/fm-feedback.ron` from the `examples` folder in the download.
+4. In the app, open `patch-library/patches/fm-feedback.ron` from the `examples` folder in the download.
 
 Each download also has a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
 
@@ -27,18 +27,18 @@ If there is no download for your system, or you want the newest changes, you nee
 ```sh
 git clone https://github.com/brylie/LoomDSP
 cd LoomDSP
-cargo run --release -p loom-app -- examples/patches/fm-feedback.ron
+cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron
 ```
 
 The first build takes a few minutes. Later builds are fast.
 
 On Linux, install the ALSA development package first (`libasound2-dev` on Debian and Ubuntu).
 
-Other example patches are in [`examples/patches`](../../examples/patches). Run the app without a file to start with Transport and space for your own modules.
+Other example patches are in [`patch-library/patches`](../../patch-library/patches). Run the app without a file to start with Transport and space for your own modules.
 
 ## Play a note
 
-The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs: open [Wandering in Key](../../examples/patches/wandering-in-key.ron) for one voice that stays in key, or [Drifting Bed](../../examples/patches/drifting-bed.ron) for a slow piece of four voices over a self-changing pulse.
+The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs: open [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) for one voice that stays in key, or [Drifting Bed](../../patch-library/patches/drifting-bed.ron) for a slow piece of four voices over a self-changing pulse.
 
 - **MIDI keyboard.** Connect it and play a note. The app listens to MIDI inputs by default. You can check the bottom bar and choose inputs in **Preferences**.
 - **No keyboard.** Click **Hold note** in the toolbar, then **Release note** to stop. Hold note sends an A3 note to the patch's MIDI Note modules. A new patch has only Transport, so open a playable example first.
@@ -105,7 +105,7 @@ Click a numeric control and type an exact value. For example, click SVF Cutoff, 
 
 ### The front panel
 
-The controls a player needs can go on one panel. Select a module and press **Expose on front panel** on a row of the inspector. Then press **Panel** in the toolbar: the panel opens beside the canvas, and its knobs turn the modules' own. Open [`polysynth.ron`](../../examples/patches/polysynth.ron) and press **Panel** to see one with six knobs. Inside a sub-patch, the same button shows the panel of that sub-patch. See [the Panel pane](../design/panels.md#the-panel-pane).
+The controls a player needs can go on one panel. Select a module and press **Expose on front panel** on a row of the inspector. Then press **Panel** in the toolbar: the panel opens beside the canvas, and its knobs turn the modules' own. Open [`polysynth.ron`](../../patch-library/patches/polysynth.ron) and press **Panel** to see one with six knobs. Inside a sub-patch, the same button shows the panel of that sub-patch. See [the Panel pane](../design/panels.md#the-panel-pane).
 
 ### A filter's face
 
@@ -115,7 +115,7 @@ Other modules draw other faces. A number line (Add, Subtract, Divide, Clamp, Sca
 
 ## Follow modulation and open a sub-patch
 
-Open [`modulation.ron`](../../examples/patches/modulation.ron) and find the badge next to the LFO's output. Hover to see where the assignment goes, then click the badge to pin the dashed modulation line. Open **Matrix** to see the source, target, depth, and polarity. Escape clears the pin. To make an assignment of your own, drag an output directly onto a knob. See [modulation](../design/modulation.md#seeing-assignments).
+Open [`modulation.ron`](../../patch-library/patches/modulation.ron) and find the badge next to the LFO's output. Hover to see where the assignment goes, then click the badge to pin the dashed modulation line. Open **Matrix** to see the source, target, depth, and polarity. Escape clears the pin. To make an assignment of your own, drag an output directly onto a knob. See [modulation](../design/modulation.md#seeing-assignments).
 
 For a playable voice with its wiring tucked inside, add **Synth voice** from the module browser. Patch MIDI Note's Pitch, Gate, and Velocity to the voice, then patch its output into Audio Out. Play a note or use **Hold note**. Double-click the voice's title to see its parts. Use the breadcrumb to go back up. The tile's context menu can swap compatible parts such as its filter. See [built-in sub-patches](../design/sub-patches.md#built-in-abstractions-agreed-2026-11-14).
 

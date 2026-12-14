@@ -5,7 +5,7 @@ use loom_patch::Patch;
 
 /// The nested example loaded into a controller, with its hierarchy.
 fn nested() -> (loom_core::Controller, Hierarchy) {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
     let patch = Patch::from_ron(&text).unwrap();
     let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
@@ -1238,7 +1238,7 @@ fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part:
 /// higher notes die sooner, and Damping, with none, keeps the comb's own.
 #[test]
 fn an_exposed_hover_text_replaces_the_inner_description() {
-    let (controller, hierarchy, positions) = load(include_str!("../../../../examples/patches/string-model.ron"));
+    let (controller, hierarchy, positions) = load(include_str!("../../../../patch-library/patches/string-model.ron"));
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
     let tile = scene.module(5).expect("the String model tile");
     let hover = |label: &str| {

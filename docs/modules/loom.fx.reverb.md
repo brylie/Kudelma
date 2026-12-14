@@ -80,7 +80,7 @@ The Reverb places a sound in a space. Its first reflections tell the ear how lar
 
 ## Example patch
 
-A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../examples/patches/hall-pluck.ron) plays a longer version on its own.
+A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../patch-library/patches/hall-pluck.ron) plays a longer version on its own.
 
 ```ron example
 Patch(
@@ -105,7 +105,7 @@ Patch(
 )
 ```
 
-For a wash, the example patch [Cloud Wash](../../examples/patches/cloud-wash.ron) plays slow, soft notes on its own through Cloud with Decay at 20 s, so each note is still sounding when the next ones come. For the twang, [Spring Twang](../../examples/patches/spring-twang.ron) plays a short, bright line through Spring at full size, so its echoes come about 80 ms apart. For the glow, [Shimmer Hall](../../examples/patches/shimmer-hall.ron) holds chords from a MIDI keyboard in Shimmer, so the tail climbs in octaves above each chord.
+For a wash, the example patch [Cloud Wash](../../patch-library/patches/cloud-wash.ron) plays slow, soft notes on its own through Cloud with Decay at 20 s, so each note is still sounding when the next ones come. For the twang, [Spring Twang](../../patch-library/patches/spring-twang.ron) plays a short, bright line through Spring at full size, so its echoes come about 80 ms apart. For the glow, [Shimmer Hall](../../patch-library/patches/shimmer-hall.ron) holds chords from a MIDI keyboard in Shimmer, so the tail climbs in octaves above each chord.
 
 ## See also
 

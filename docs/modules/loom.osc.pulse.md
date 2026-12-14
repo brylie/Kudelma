@@ -78,6 +78,6 @@ Patch(
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase modulation and FM](../learn/phase-modulation.md)
-- [The Phase Mod example patch](../../examples/patches/phase-mod.ron)
+- [The Phase Mod example patch](../../patch-library/patches/phase-mod.ron)
 - [Saw](loom.osc.saw.md)
 - [Phase Scale](loom.phase.ratio.md), for a sub octave

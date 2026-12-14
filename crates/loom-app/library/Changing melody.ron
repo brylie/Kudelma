@@ -5,7 +5,7 @@
 // scales them and Lowest raises them, both Pitch Constants in semitones
 // from middle C, and Pitch Quantise snaps them to the patch scale. Change
 // is the chance that the note coming round the loop is replaced: 0 repeats
-// the loop for ever. examples/patches/changing-melody.ron holds the same
+// the loop for ever. patch-library/patches/changing-melody.ron holds the same
 // definition; a test keeps the two equal.
 Patch(
     version: 1,

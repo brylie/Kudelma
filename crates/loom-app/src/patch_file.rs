@@ -95,18 +95,19 @@ fn write(patch: &Patch, path: &Path, durable: bool) -> Result<(), PatchFileError
 }
 
 /// In a test build, panics when `target` is inside the repository's
-/// `examples` folder, naming the test: a test must never write the
+/// `examples` or `patch-library` folder, naming the test: a test must never write the
 /// example patches the app ships. The `Ui` harness opens copies of them
 /// (`ui_test::example_copy`), so this trips only when a test or a helper
 /// reaches a real example another way.
 #[cfg(any(test, feature = "test-ui"))]
 fn refuse_examples(target: &Path) {
-    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    let Ok(examples) = std::fs::canonicalize(examples) else {
-        return;
-    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let protected: Vec<_> = ["examples", "patch-library"]
+        .iter()
+        .filter_map(|folder| std::fs::canonicalize(root.join(folder)).ok())
+        .collect();
     let parent = target.parent().and_then(|parent| std::fs::canonicalize(parent).ok());
-    if parent.is_some_and(|parent| parent.starts_with(&examples)) {
+    if parent.is_some_and(|parent| protected.iter().any(|folder| parent.starts_with(folder))) {
         let test = std::thread::current().name().unwrap_or("a test").to_owned();
         panic!(
             "{test} tried to save over an example in the repository: {}",

@@ -58,7 +58,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 A patch has one Scale and Tuning module. It holds the patch's tuning and up to eight scales, and says which scale is active. Modules that follow the patch scale read it without cables, on the same sample it changes.
 
-The [Pitch Quantiser](loom.pitch.quantise.md) follows the patch scale. A new scale holds all the notes of the tuning. The keys grid to edit each scale is not built yet, so the notes of each scale are set in the patch file, as in the [Wandering in Key](../../examples/patches/wandering-in-key.ron) example.
+The [Pitch Quantiser](loom.pitch.quantise.md) follows the patch scale. A new scale holds all the notes of the tuning. The keys grid to edit each scale is not built yet, so the notes of each scale are set in the patch file, as in the [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) example.
 
 - **Tuning** sets how the octave is divided for the whole patch: 12 equal steps, another number of equal steps, or a just set. See [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md).
 - **Step** mode: each trigger on **Next** moves to the next scale, and **Reset** goes back to the first. After the start or a reset, the first Next stays on scale 1 and the second moves to scale 2, as on every module a clock moves one step at a time. A new patch stays on scale 1 at its first Next, and so does a reset and a next on the same sample.

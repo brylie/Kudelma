@@ -6,7 +6,7 @@ use loom_ui_core::{PointerEvent, ScrollDelta};
 
 /// Every widget of the test modules on the front panel, in Edit.
 fn every_kind() -> Ui {
-    let path = crate::ui_test::example_path("../dev/test-widgets.ron");
+    let path = crate::ui_test::example_path("../../examples/dev/test-widgets.ron");
     let mut app = crate::App::new(crate::Args {
         patch: Some(path),
         test_modules: true,

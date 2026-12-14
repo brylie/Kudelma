@@ -10,7 +10,7 @@
 // multiplies B by 1 - Ring + Ring x A (Ring of A, Ring less, Ring gain,
 // Ring product): B alone at 0, amplitude modulation at the middle, and
 // ring modulation, B times A, at 1.
-// examples/patches/cross-modulated-pair.ron holds the same definition; a
+// patch-library/patches/cross-modulated-pair.ron holds the same definition; a
 // test keeps the two equal.
 Patch(
     version: 1,

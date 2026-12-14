@@ -12,7 +12,7 @@ pub const EXTENSION: &str = "ron";
 
 /// A marker put in release patch folders so examples are still recognized
 /// when macOS runs the app from a translocated copy.
-const BUNDLED_MARKER: &str = ".loomdsp-bundled-examples";
+const BUNDLED_MARKER: &str = ".loomdsp-bundled-library";
 
 /// What came of asking where to save.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,12 +84,12 @@ pub fn with_extension(mut path: PathBuf) -> PathBuf {
 }
 
 /// The bundled examples folder (`docs/design/files.md`, Defaults for the
-/// dialogs): a checkout build uses its `examples/patches`; a release uses
-/// `examples/patches` next to the program, or on macOS next to
+/// dialogs): a checkout build uses its `patch-library/patches`; a release uses
+/// `patch-library/patches` next to the program, or on macOS next to
 /// `LoomDSP.app`. If that folder is missing, the checkout is the fallback.
 /// `None` when neither exists. The app looks once, at start.
 pub fn bundled_examples() -> Option<PathBuf> {
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     examples_for_executable(std::env::current_exe().ok().as_deref(), &checkout)
 }
 
@@ -98,12 +98,12 @@ pub fn bundled_examples() -> Option<PathBuf> {
 fn examples_for_executable(executable: Option<&Path>, checkout: &Path) -> Option<PathBuf> {
     let mut bundled = Vec::new();
     if let Some(dir) = executable.and_then(Path::parent) {
-        bundled.push(dir.join("examples/patches"));
+        bundled.push(dir.join("patch-library/patches"));
         // LoomDSP.app/Contents/MacOS/loom-app: the folder holding the app.
         if dir.ends_with("Contents/MacOS")
             && let Some(beside_app) = dir.ancestors().nth(3)
         {
-            bundled.push(beside_app.join("examples/patches"));
+            bundled.push(beside_app.join("patch-library/patches"));
         }
     }
     // Cargo creates target/debug/examples for example binaries. A nearby
@@ -134,7 +134,7 @@ pub fn is_example(path: &Path, examples: Option<&Path>) -> bool {
     }
     path.ancestors()
         .skip(1)
-        .any(|dir| dir.ends_with("examples/patches") && dir.join(BUNDLED_MARKER).is_file())
+        .any(|dir| dir.ends_with("patch-library/patches") && dir.join(BUNDLED_MARKER).is_file())
 }
 
 /// Where a dialog starts: the folder of the current file, otherwise

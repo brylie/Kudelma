@@ -584,7 +584,7 @@ fn chip(tag: &str, looks: Looks) -> Element {
             .focusable()
             .access(Access::new(Role::Button, what).action(Action::Click)),
     ])
-    .spacing(style::SPACE_TIGHT)
+    .spacing(style::SPACE_GAP)
     .align_y(Align::Center)
     .padding(loom_ui::Padding::symmetric(0.0, style::SPACE_GAP))
     .background(looks.chip.fill)

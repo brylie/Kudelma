@@ -82,7 +82,7 @@ Put it in front of a synth in place of MIDI Note, and it plays a progression of 
 
 ## Example patch
 
-A progression of C, A minor, F, and G7, one chord a bar, into a saw synth. Each chord is inverted to keep the notes it shares with the one before. The built-in **Chord sequencer** in the module browser holds the same Chord, and [Chord sequencer](../../examples/patches/chord-sequencer.ron) plays it into the 8-voice synth of the polysynth example.
+A progression of C, A minor, F, and G7, one chord a bar, into a saw synth. Each chord is inverted to keep the notes it shares with the one before. The built-in **Chord sequencer** in the module browser holds the same Chord, and [Chord sequencer](../../patch-library/patches/chord-sequencer.ron) plays it into the 8-voice synth of the polysynth example.
 
 ```ron example
 Patch(
