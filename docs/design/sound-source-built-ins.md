@@ -117,12 +117,12 @@ Rules:
 
 A built-in abstraction: a Shepard-Risset tone. Eight sines an octave apart glide together, and each fades in at the bottom of the span and out at the top, so the whole seems to rise, or fall, forever.
 
-- **Ports:** input `pitch` (adds to Lowest, 0.1 per octave, normal 0); output `out` (mono). It sounds while it runs.
+- **Ports:** inputs `phase` (the glide's phase, 0 to 1; normal: Glide's own phase) and `pitch` (adds to Lowest, 0.1 per octave, normal 0); output `out` (mono). It sounds while it runs.
 - **Inside:**
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Glide | `loom.mod.lfo` | Free, rate 0.02 Hz | `phase` to Reversed and Direction `in1` |
+| Glide | `loom.mod.lfo` | Free, rate 0.02 Hz | Patch input `phase` into `phase`; `phase` to Reversed and Direction `in1` |
 | Reversed | `loom.phase.reverse` | | `phase` to Direction `in2` |
 | One | `loom.math.constant` | 1 | out to Down `in` |
 | Down | `loom.route.mute` | off, fades 0 | out to Direction select |
@@ -144,13 +144,14 @@ Rules:
 3. **The offsets come from a stack.** Partials is one partial run as 8 copies (ADR-0040), with an even spread on Place. The spread moves a value by an offset from -1 to 1 in the parameter's own range, here Place's -1 to 1, so an amount of 7/32 puts the copies from 0.0625 to 0.9375, 1/8 apart. *Why a stack and not eight lanes:* one partial is the job, done eight times (ADR-0081); a player can open it and change the count, and the spread keeps the copies even.
 4. **Rate is the glide's speed.** Glide runs free at Rate. Each partial moves eight octaves a cycle, so the tone moves 8 × Rate octaves a second: 0.02 Hz is about 6 seconds an octave.
 5. **Down reverses the glide.** Direction picks Glide's phase or its reverse; the Down switch is a Mute on a constant 1, turned into a select of 0 or 0.5. *Why a switch:* the setting stays on or off, as Reverse and Loop do. Turning it moves each partial to the mirror of its place, a jump the window keeps quiet at the ends but not in the middle.
-6. **No phase input.** The glide runs from its own LFO. A Patch input wired to the LFO's phase would hold it at 0 while unpatched, as a cable replaces the LFO's own phase. A glide driven from outside is out of scope.
+6. **Phase drives it.** The `phase` input feeds Glide's own `phase` jack. Unpatched, the flattener leaves that jack unconnected, so Glide runs its own phase at Rate (ADR-0043). A cable from a Transport, an LFO, or any phase sets the glide instead, and Rate does nothing then; a cable held still holds the tone at one place.
 
 ### Acceptance criteria
 
 - [x] The partials are an octave apart (`the_partials_are_an_octave_apart`).
 - [x] They glide up by 2^0.4 in 0.2 s at Rate 0.25 Hz (`the_partials_glide_up`), and down with Down on (`down_makes_them_glide_down`).
 - [x] The level holds within 3 dB over an octave of glide (`the_level_holds_as_it_glides`).
+- [x] A cable into `phase` drives the glide; one held still holds the tone (`a_cable_into_phase_drives_the_glide`).
 - [x] The example patch matches its reference render, and the built-in file matches the example.
 
 ## Out of scope
@@ -160,7 +161,7 @@ Rules:
 - Decay as a time (String model, rule 2).
 - Fine tuning by an all-pass in the loop: the Comb Filter's fractional delay already tunes the loop exactly.
 - A stereo string.
-- A glide driven from outside the Endless glissando, and a Spread knob for the octaves it covers: it has eight partials an octave apart (its rule 1).
+- A Spread knob on the Endless glissando for the octaves it covers: it has eight partials an octave apart (its rule 1).
 - A Wave select on the Cross-modulated pair (its rule 6), and outputs for A and B on their own: the pair has one Out.
 
 ## Sources

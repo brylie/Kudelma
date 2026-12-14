@@ -7,10 +7,14 @@ use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
-use loom_patch::Patch;
+use loom_modules::math;
+use loom_patch::{Patch, PatchCable, PatchModule};
 
 /// The id of the built-in's tile in the example.
 const TILE: u32 = 5;
+
+/// The id of a Constant added to hold the phase.
+const HELD: u32 = 20;
 
 /// The example patch with `params` set on the Endless glissando's tile.
 fn patch(params: &[(&str, f32)]) -> Patch {
@@ -127,4 +131,24 @@ fn the_partials_are_an_octave_apart() {
     let f = peak(x, 300.0, 600.0);
     let between = magnitude(x, f * 1.5);
     assert!(magnitude(x, 2.0 * f) > 10.0 * between, "{f} Hz");
+}
+
+/// A cable into `phase` drives the glide in place of the inner LFO. A
+/// Constant held at 0.3 stops the tone: its partials sit at one pitch.
+/// Unpatched, the input normals to the LFO's own phase, as every test above
+/// shows (ADR-0043).
+#[test]
+fn a_cable_into_phase_drives_the_glide() {
+    let mut patch = patch(&[("Rate", 0.25)]);
+    let mut held = PatchModule::new(HELD, math::CONSTANT.kind());
+    held.params.insert("value".into(), 0.3);
+    patch.modules.push(held);
+    patch.cables.push(PatchCable {
+        from: (HELD, "out".to_string()),
+        to: (TILE, "phase".to_string()),
+    });
+    let out = play(&patch, 0.5);
+    let start = peak(span(&out, 0.15, 0.25), 300.0, 600.0);
+    let later = peak(span(&out, 0.35, 0.45), 300.0, 600.0);
+    assert!((later - start).abs() <= 2.0, "{start} Hz, then {later} Hz");
 }
