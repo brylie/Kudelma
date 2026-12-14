@@ -387,3 +387,57 @@ fn a_copy_plays_what_its_module_plays_before_any_build() {
     assert!(left.abs() > 0.1, "Basic plays: {left}");
     assert_eq!(left, right);
 }
+
+/// The Wavetable oscillator gives the same output at block sizes 1, 77, and
+/// 512 with `position` modulated at audio rate, and through a table's swap
+/// and its ramp (`docs/design/wavetables.md`, the Sound criteria).
+#[test]
+fn the_oscillator_is_block_size_invariant_with_modulation_and_a_swap() {
+    use loom_modules::osc;
+    let table = data_index!(osc::WAVETABLE, "table");
+    let run = |block: usize| {
+        let mut parts = engine(EngineConfig::default());
+        let c = &mut parts.controller;
+        let wave = c.add_module(&osc::WAVETABLE).unwrap();
+        let modulator = c.add_module(&osc::SINE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(modulator, param!(osc::SINE, "octave"), 3.0).unwrap();
+        c.assign(
+            modulator,
+            output!(osc::SINE, "out"),
+            wave,
+            param!(osc::WAVETABLE, "position"),
+            0.5,
+        )
+        .unwrap();
+        c.set(wave, param!(osc::WAVETABLE, "position"), 0.5).unwrap();
+        c.set_data(wave, table, SlotData::Builtin(Builtin::Harmonics)).unwrap();
+        c.connect_ports(wave, output!(osc::WAVETABLE, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        c.build_levels_now().unwrap();
+        let mut heard = blocks(&mut parts, 4_096, block);
+        // A swap, ramped over 5 ms from the held output.
+        let c = &mut parts.controller;
+        c.set_data(wave, table, SlotData::Builtin(Builtin::PulseWidth)).unwrap();
+        c.build_levels_now().unwrap();
+        heard.extend(blocks(&mut parts, 2_048, block));
+        heard
+    };
+    let one = run(1);
+    assert!(one.iter().any(|v| v.abs() > 0.1), "it plays");
+    for block in [77, 512] {
+        let other = run(block);
+        let same = one.iter().zip(&other).all(|(a, b)| a.to_bits() == b.to_bits());
+        assert!(same, "blocks of {block} differ from blocks of 1");
+    }
+}
+
+/// The left side of `frames` frames, in blocks of `block`.
+fn blocks(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
+    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+    for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+        parts.engine.process(l, r);
+    }
+    left
+}

@@ -23,6 +23,11 @@ use loom_dsp::noise::Colour;
 use loom_dsp::{noise, oscillator};
 use loom_rt::Smoothed;
 
+// The Wavetable oscillator waits with the test modules until each audio file
+// can state its rights (module-data.md, Status; wavetables.md).
+mod wavetable;
+pub use wavetable::WAVETABLE;
+
 /// `loom.osc.sine`: a sine at its pitch, or shaped from a phase cable.
 pub static SINE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.osc.sine",

@@ -212,7 +212,8 @@ impl PitchedPhase {
 #[derive(Clone, Copy)]
 pub(crate) struct OwnPhasePorts {
     phase_in: usize,
-    sync_in: usize,
+    /// The `sync` input, or `None` for a module with no hard sync.
+    sync_in: Option<usize>,
     tune: usize,
     octave: usize,
 }
@@ -224,6 +225,35 @@ impl OwnPhasePorts {
     // An edge (ADR-0080): the own-phase names any oscillator shares.
     #[allow(clippy::disallowed_methods)]
     pub(crate) const fn of(descriptor: &ModuleDescriptor) -> Self {
+        let ports = Self::shared(descriptor);
+        assert!(
+            matches!(descriptor.input_index("sync"), Some(3)),
+            "sync must be input 3"
+        );
+        Self {
+            sync_in: Some(3),
+            ..ports
+        }
+    }
+
+    /// The indices in `descriptor`, for a module with no `sync` input, whose
+    /// own phase never restarts. Fails the build unless `pitch` is input 0,
+    /// `phase` input 1, and `phase_mod` input 2, the module has `tune` and
+    /// `octave`, and no input is named `sync`.
+    // An edge (ADR-0080): the own-phase names any oscillator shares.
+    #[allow(clippy::disallowed_methods)]
+    pub(crate) const fn unsynced(descriptor: &ModuleDescriptor) -> Self {
+        assert!(
+            descriptor.input_index("sync").is_none(),
+            "an unsynced module has no sync input"
+        );
+        Self::shared(descriptor)
+    }
+
+    /// The indices both kinds share, with no `sync` input.
+    // An edge (ADR-0080): the own-phase names any oscillator shares.
+    #[allow(clippy::disallowed_methods)]
+    const fn shared(descriptor: &ModuleDescriptor) -> Self {
         use loom_core::shared_names::own_phase::{OCTAVE, PHASE, PHASE_MOD, PITCH, TUNE};
         assert!(
             matches!(descriptor.input_index(PITCH), Some(0)),
@@ -237,13 +267,9 @@ impl OwnPhasePorts {
             matches!(descriptor.input_index(PHASE_MOD), Some(2)),
             "phase_mod must be input 2"
         );
-        assert!(
-            matches!(descriptor.input_index("sync"), Some(3)),
-            "sync must be input 3"
-        );
         Self {
             phase_in: 1,
-            sync_in: 3,
+            sync_in: None,
             tune: descriptor.param_index(TUNE).unwrap(),
             octave: descriptor.param_index(OCTAVE).unwrap(),
         }
@@ -324,9 +350,15 @@ impl PhaseIn<'_> {
 #[inline]
 pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseIn<'a>, &'a mut [f32]) {
     let own = io.uses_default(ports.phase_in);
-    let syncing = own && !io.uses_default(ports.sync_in);
+    let syncing = own && ports.sync_in.is_some_and(|sync| !io.uses_default(sync));
     let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
-    let ([pitch, cable, pm, sync], [out]) = io.split::<4, 1>();
+    let ([pitch, cable, pm, sync], [out]) = if ports.sync_in.is_some() {
+        io.split::<4, 1>()
+    } else {
+        // No sync input: an empty one, never read, as `syncing` stays false.
+        let ([pitch, cable, pm], out) = io.split::<3, 1>();
+        ([pitch, cable, pm, &[][..]], out)
+    };
     let still = pm.iter().all(|&v| v == 0.0);
     (
         PhaseIn {
