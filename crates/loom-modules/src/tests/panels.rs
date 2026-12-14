@@ -5,7 +5,7 @@ use crate::{
     clock, display, distort, dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, osc, phase,
     phys, pitch, rand, route, transport, ui, voice,
 };
-use loom_core::WidgetKind::{self, Fader, Number, Range};
+use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
 use loom_core::{ModuleDescriptor, ParamKey, param};
 use loom_core::{input_index, output_index};
 
@@ -46,6 +46,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(gate::MARKOV, "steps"),
             param!(midi::CONTROLLER_IN, "controller"),
             param!(midi::CONTROLLER_IN, "channel"),
+            param!(midi::KEY_STATE, "key"),
+            param!(midi::KEY_STATE, "channel"),
             param!(lfo::LFO, "cycles"),
             param!(rand::FRACTAL_NOISE, "layers"),
             param!(route::SELECTOR, "count"),
@@ -104,6 +106,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         Fader { vertical: true },
     ),
     (&[param!(mix::CROSSFADE, "mix")], Fader { vertical: false }),
+    (&[param!(ui::XY_PAD, "x"), param!(ui::XY_PAD, "y")], XyPad { y: "y" }),
     (
         &[
             param!(rand::RANDOM, "low"),
@@ -145,6 +148,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
         &["gate"],
     ),
     (&[&io::AUDIO_IN], &["active"]),
+    (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&env::ENVELOPE], &["level"]),
     (&[&logic::MEMORY], &["state"]),
     // Trigger lights (panels.md, Lights for one-sample triggers).

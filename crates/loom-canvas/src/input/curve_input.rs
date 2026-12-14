@@ -1,0 +1,405 @@
+//! A curve takes the pointer (panel-widgets.md, Curve, Pointer): a drag on
+//! a point moves it, a drag on a segment bends it, Shift makes either ten
+//! times finer, Ctrl (Cmd) snaps a point to the grid, a click on empty
+//! space adds a point there, and a double-click removes a point or
+//! straightens a segment. A drag on empty space moves the tile. The canvas
+//! sends what the pointer did, in the curve's own places; the app keeps the
+//! curve's limits and owns the undo step.
+
+use super::*;
+use crate::curve_view::{CurveData, CurveLayout};
+use crate::scene::WidgetViewKind;
+use event::CurveEdit;
+
+/// The part of a curve under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurvePart {
+    /// A point, from the left, counted from 0.
+    Point(usize),
+    /// The segment from point `i` to point `i + 1`.
+    Segment(usize),
+    /// The curve's box, off its points and its line.
+    Space,
+}
+
+/// What a drag on a curve does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum CurveDrag {
+    /// Moves a point. `at` is where the drag has taken it, before its
+    /// limits and the snap: a drag back past a limit comes back at once.
+    Point {
+        /// The point.
+        point: usize,
+        /// Where the drag has taken it, `[x, y]`.
+        at: [f32; 2],
+    },
+    /// Bends a segment. `bend` is where the drag has taken it, unheld.
+    Bend {
+        /// The segment.
+        segment: usize,
+        /// Its bend.
+        bend: f32,
+    },
+    /// Does nothing more: a double-click's second press.
+    Done,
+}
+
+/// The last click on a curve, so a second press can be a double-click.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct CurveClick {
+    /// When the press was.
+    pub at: Instant,
+    /// The tile the curve is on.
+    pub module: u32,
+    /// The curve's widget index.
+    pub widget: usize,
+    /// What the press was on.
+    pub part: CurvePart,
+    /// Where the press was, on screen.
+    pub screen: Point,
+}
+
+impl CanvasModel<'_> {
+    /// The curve at widget `widget` of tile `module`: its layout and what
+    /// it shows. `None` before the app has given its data.
+    pub(super) fn curve_parts(
+        &self,
+        module: u32,
+        widget: usize,
+    ) -> Option<(&crate::CurveView, CurveLayout, &CurveData)> {
+        let tile = self.scene.module(module)?;
+        let WidgetViewKind::Curve(view) = &tile.panel.widgets.get(widget)?.kind else {
+            return None;
+        };
+        let rect = tile.widget_bounds(widget)?;
+        let data = self.data?.curve(module, widget)?;
+        Some((view, CurveLayout::new(rect, self.style), data))
+    }
+
+    /// The curve at `world` on tile `module`, and the part of it there: the
+    /// nearest point whose target holds `world`, else the segment whose
+    /// line passes within its target, else the box's empty space.
+    pub(super) fn curve_at(&self, module: u32, world: Point) -> Option<(usize, CurvePart)> {
+        let tile = self.scene.module(module)?;
+        tile.panel.widgets.iter().enumerate().find_map(|(index, widget)| {
+            if widget.hidden || !matches!(widget.kind, WidgetViewKind::Curve(_)) {
+                return None;
+            }
+            let (_, layout, data) = self.curve_parts(module, index)?;
+            if !layout.plot().contains(world) {
+                return None;
+            }
+            Some((index, self.curve_part(&layout, data, world)))
+        })
+    }
+
+    /// The part of the curve `data`, laid out at `layout`, at `world`.
+    fn curve_part(&self, layout: &CurveLayout, data: &CurveData, world: Point) -> CurvePart {
+        let controls = &self.style.canvas.controls;
+        let half = controls.curve_point_target * 0.5;
+        let mut best: Option<(usize, f32)> = None;
+        for (index, &at) in data.points.iter().enumerate() {
+            let centre = layout.to_world(at);
+            if (centre.x - world.x).abs() <= half && (centre.y - world.y).abs() <= half {
+                let distance = centre.distance(world);
+                if best.is_none_or(|(_, nearest)| distance < nearest) {
+                    best = Some((index, distance));
+                }
+            }
+        }
+        if let Some((point, _)) = best {
+            return CurvePart::Point(point);
+        }
+        let near = data.line.windows(2).find_map(|pair| {
+            let (from, to) = (layout.to_world(pair[0]), layout.to_world(pair[1]));
+            (distance_to_piece(world, from, to) <= controls.curve_line_target)
+                .then_some((pair[0][0] + pair[1][0]) * 0.5)
+        });
+        match near {
+            // The segment is the one whose points hold the piece's middle.
+            Some(x) => {
+                let after = data.points.partition_point(|p| p[0] <= x);
+                CurvePart::Segment(after.saturating_sub(1).min(data.points.len().saturating_sub(2)))
+            }
+            None => CurvePart::Space,
+        }
+    }
+
+    /// A press on a curve. It selects the tile. On a point or a segment the
+    /// curve's drag starts, and a second press of a double-click removes
+    /// the point or straightens the segment. On empty space the tile's
+    /// move starts, and a click there adds a point at its release: the
+    /// second press of that double-click adds nothing more.
+    pub(super) fn press_curve(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget, part): (u32, usize, CurvePart),
+        screen: Point,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        self.select_for_edit(module, out);
+        state.focus.clear();
+        let click = state.last_curve_click.take().filter(|click| {
+            (click.module, click.widget) == (module, widget)
+                && now.saturating_duration_since(click.at) < DOUBLE_CLICK
+                && click.screen.distance(screen) <= DOUBLE_CLICK_SLOP
+        });
+        let world = state.camera.to_world(screen);
+        // The second press of a double-click on empty space finds the
+        // point its first click added: it adds one point, as a click does.
+        let added_first = click.is_some_and(|click| click.part == CurvePart::Space);
+        if part == CurvePart::Space || added_first {
+            let add = (part == CurvePart::Space && !added_first)
+                .then(|| self.curve_parts(module, widget))
+                .flatten()
+                .map(|(_, layout, _)| ChoiceClick::CurveAdd(module, widget, layout.to_curve(world)[0]));
+            self.begin(
+                state,
+                Interaction::Moving {
+                    ids: vec![module],
+                    start: world,
+                    applied: Vector::ZERO,
+                    click: add,
+                },
+                out,
+            );
+            if added_first {
+                // A third press starts afresh.
+                state.last_curve_click = None;
+            }
+            return;
+        }
+        let Some((_, _, data)) = self.curve_parts(module, widget) else {
+            return;
+        };
+        state.curve_selected = Some((module, widget, part));
+        let again = click.is_some_and(|click| click.part == part);
+        let mut pressed = false;
+        let drag = match part {
+            CurvePart::Point(point) if again => {
+                self.emit(out, CanvasEvent::CurvePress { module, widget });
+                self.emit(
+                    out,
+                    CanvasEvent::CurveEdit {
+                        module,
+                        widget,
+                        edit: CurveEdit::Remove { point },
+                        moving: false,
+                    },
+                );
+                pressed = true;
+                CurveDrag::Done
+            }
+            CurvePart::Segment(segment) if again => {
+                self.emit(out, CanvasEvent::CurvePress { module, widget });
+                self.emit(
+                    out,
+                    CanvasEvent::CurveEdit {
+                        module,
+                        widget,
+                        edit: CurveEdit::Bend { segment, bend: 0.0 },
+                        moving: false,
+                    },
+                );
+                pressed = true;
+                CurveDrag::Done
+            }
+            CurvePart::Point(point) => match data.points.get(point) {
+                Some(&at) => CurveDrag::Point { point, at },
+                None => return,
+            },
+            CurvePart::Segment(segment) => CurveDrag::Bend {
+                segment,
+                bend: data.bends.get(segment).copied().unwrap_or(0.0),
+            },
+            CurvePart::Space => return,
+        };
+        state.interaction = Interaction::Curve {
+            module,
+            widget,
+            part,
+            start: screen,
+            last: screen,
+            moved: false,
+            pressed,
+            drag,
+        };
+    }
+
+    /// The pointer moved to `screen` while a curve's press is held. Past
+    /// the click slop, the drag moves its point or bends its segment by the
+    /// pointer's movement, ten times finer with Shift; Ctrl (Cmd) snaps a
+    /// point to the curve's grid. The first move that edits starts the
+    /// curve's gesture, so a click alone makes no undo step.
+    pub(super) fn drag_curve(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
+        let fine = if state.modifiers.shift { 0.1 } else { 1.0 };
+        let snap = state.modifiers.shortcut();
+        let zoom = state.camera.zoom;
+        let Interaction::Curve {
+            module,
+            widget,
+            start,
+            last,
+            moved,
+            pressed,
+            drag,
+            ..
+        } = &mut state.interaction
+        else {
+            return;
+        };
+        let (module, widget) = (*module, *widget);
+        if !*moved && start.distance(screen) <= CLICK_SLOP {
+            return;
+        }
+        *moved = true;
+        let delta = Vector::new(screen.x - last.x, screen.y - last.y);
+        *last = screen;
+        let Some((view, layout, data)) = self.curve_parts(module, widget) else {
+            return;
+        };
+        let area = layout.area();
+        let edit = match drag {
+            CurveDrag::Point { point, at } => {
+                // A screen pixel is 1 / zoom world units, and the area is
+                // the curve's unit square.
+                let across = if area.width > 0.0 {
+                    delta.x / zoom / area.width
+                } else {
+                    0.0
+                };
+                let up = if area.height > 0.0 {
+                    -delta.y / zoom / area.height
+                } else {
+                    0.0
+                };
+                at[0] += across * fine;
+                at[1] += up * fine;
+                // Held where the point can go, between its neighbours and
+                // inside the curve, so a drag back moves it at once.
+                let (low, high) = neighbours(&data.points, *point);
+                at[0] = at[0].clamp(low, high);
+                at[1] = at[1].clamp(0.0, 1.0);
+                let to = if snap { snapped(*at, view.snap) } else { *at };
+                CurveEdit::Move { point: *point, to }
+            }
+            CurveDrag::Bend { segment, bend } => {
+                // A bend's whole range, -1 to 1, takes a knob's whole throw.
+                *bend += -delta.y / crate::controls::MIN_THROW * 2.0 * fine;
+                CurveEdit::Bend {
+                    segment: *segment,
+                    bend: bend.clamp(-1.0, 1.0),
+                }
+            }
+            CurveDrag::Done => return,
+        };
+        // Held where the bend's limits are, so a drag back starts at once.
+        if let CurveDrag::Bend { bend, .. } = drag {
+            *bend = bend.clamp(-1.0, 1.0);
+        }
+        if !*pressed {
+            *pressed = true;
+            out.emit(CanvasEvent::CurvePress { module, widget });
+        }
+        out.emit(CanvasEvent::CurveEdit {
+            module,
+            widget,
+            edit,
+            moving: true,
+        });
+        out.redraw();
+    }
+
+    /// The press on a curve let go. A click is kept, so a second press on
+    /// the same part is a double-click, and a gesture that edited ends.
+    pub(super) fn release_curve(&self, state: &mut CanvasInput, curve: Interaction, now: Instant, out: &mut Reaction) {
+        let Interaction::Curve {
+            module,
+            widget,
+            part,
+            start,
+            moved,
+            pressed,
+            drag,
+            ..
+        } = curve
+        else {
+            return;
+        };
+        if !moved && drag != CurveDrag::Done {
+            state.last_curve_click = Some(CurveClick {
+                at: now,
+                module,
+                widget,
+                part,
+                screen: start,
+            });
+        }
+        if pressed {
+            self.emit(out, CanvasEvent::CurveRelease { module, widget });
+        }
+    }
+
+    /// A click on a curve's empty space at `x` let go: a point is added
+    /// there, as one undo step, and the click is kept, so the second press
+    /// of a double-click adds nothing more.
+    pub(super) fn click_curve_space(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget, x): (u32, usize, f32),
+        screen: Option<Point>,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        self.emit(out, CanvasEvent::CurvePress { module, widget });
+        self.emit(
+            out,
+            CanvasEvent::CurveEdit {
+                module,
+                widget,
+                edit: CurveEdit::Add { x },
+                moving: false,
+            },
+        );
+        self.emit(out, CanvasEvent::CurveRelease { module, widget });
+        state.last_curve_click = screen.map(|screen| CurveClick {
+            at: now,
+            module,
+            widget,
+            part: CurvePart::Space,
+            screen,
+        });
+    }
+}
+
+/// `at` moved to the nearest place on a grid of `divisions` across and up.
+fn snapped(at: [f32; 2], divisions: u16) -> [f32; 2] {
+    let n = f32::from(divisions.max(1));
+    [(at[0] * n).round() / n, (at[1] * n).round() / n]
+}
+
+/// How far `point` is from the piece from `from` to `to`.
+fn distance_to_piece(point: Point, from: Point, to: Point) -> f32 {
+    let (dx, dy) = (to.x - from.x, to.y - from.y);
+    let length = dx * dx + dy * dy;
+    let t = if length > 0.0 {
+        (((point.x - from.x) * dx + (point.y - from.y) * dy) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    point.distance(Point::new(from.x + dx * t, from.y + dy * t))
+}
+
+#[cfg(test)]
+mod tests;
+
+/// How far across point `point` of `points` may go: from its left
+/// neighbour to its right one. An end point stays where it is across.
+fn neighbours(points: &[[f32; 2]], point: usize) -> (f32, f32) {
+    let own = points.get(point).map_or(0.0, |p| p[0]);
+    if point == 0 || point + 1 >= points.len() {
+        return (own, own);
+    }
+    (points[point - 1][0], points[point + 1][0])
+}
