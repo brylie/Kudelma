@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Plays a wavetable from its list at the pitch, clean on high notes: a row of single cycles, with Position choosing which one plays and mixing two neighbours between them. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and a Phase Reset ahead of Phase restarts it on a trigger.
+Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it.
 
 | | |
 |---|---|

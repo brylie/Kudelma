@@ -23,7 +23,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
     name: "Wavetable",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "Plays a wavetable from its list at the pitch, clean on high notes: a row of single cycles, with Position choosing which one plays and mixing two neighbours between them. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and a Phase Reset ahead of Phase restarts it on a trigger.",
+    description: "Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",

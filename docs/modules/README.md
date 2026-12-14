@@ -17,7 +17,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
 | [Swept Sine](loom.osc.sweep.md) | `loom.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
 | [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
-| [Wavetable](loom.osc.wavetable.md) | `loom.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes: a row of single cycles, with Position choosing which one plays and mixing two neighbours between them. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and a Phase Reset ahead of Phase restarts it on a trigger. |
+| [Wavetable](loom.osc.wavetable.md) | `loom.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it. |
 
 ## Filters and effects
 
@@ -63,7 +63,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Fractal Noise](loom.mod.fractal-noise.md) | `loom.mod.fractal-noise` | Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. |
 | [Function Generator](loom.mod.function-generator.md) | `loom.mod.function-generator` | A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs. |
 | [Iterated Map](loom.pattern.iterated-map.md) | `loom.pattern.iterated-map` | Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it from one settled value, through cycles of 2, 4, and 8, into chaos. |
-| [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a cable in the phase input drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame. |
+| [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a phase cable drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame. |
 | [Note Values](loom.mod.note-values.md) | `loom.mod.note-values` | Reads every voice of a chord: how many keys are held, and a gate for each note name they are on. |
 | [Pendulum](loom.phys.pendulum.md) | `loom.phys.pendulum` | Two arms hinged end to end, swinging under gravity. Released low they swing almost regularly; released high they tumble and never repeat. |
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
@@ -85,7 +85,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Coupled Phases](loom.phase.coupled.md) | `loom.phase.coupled` | Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step. |
 | [Euclidean Rhythm](loom.gate.euclidean.md) | `loom.gate.euclidean` | Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode. |
 | [Gate Shaper](loom.gate.shaper.md) | `loom.gate.shaper` | Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends. |
-| [Markov](loom.seq.markov.md) | `loom.seq.markov` | Plays a line in the patch scale that moves the way melodies do, each note picked from a style of melody (Folk, Hymn, Song, or Wide) and from what you teach it with Learn. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on. |
+| [Markov](loom.seq.markov.md) | `loom.seq.markov` | Plays a line in the patch scale that moves as melodies do, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved yet: reopening or Panic forgets it. |
 | [Multi-Lane Sequencer](loom.seq.lanes.md) | `loom.seq.lanes` | Four rows of steps, each with its own length and rate, that drift against each other and line up again. |
 | [Phase](loom.phase.generator.md) | `loom.phase.generator` | A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. |
 | [Phase Mirror](loom.phase.mirror.md) | `loom.phase.mirror` | Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed. |

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a cable in the phase input drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame.
+A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a phase cable drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame.
 
 | | |
 |---|---|

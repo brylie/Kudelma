@@ -218,7 +218,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
     name: "Markov",
     category: "Sequencer",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Plays a line in the patch scale that moves the way melodies do, each note picked from a style of melody (Folk, Hymn, Song, or Wide) and from what you teach it with Learn. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on.",
+    description: "Plays a line in the patch scale that moves as melodies do, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved yet: reopening or Panic forgets it.",
     inputs: &[
         PortSpec {
             name: "phase",

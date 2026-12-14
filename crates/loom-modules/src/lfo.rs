@@ -26,7 +26,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
     name: "LFO",
     category: "Modulation source",
     family: loom_core::Family::Modulation,
-    description: "A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a cable in the phase input drives it in either mode. \
+    description: "A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a phase cable drives it in either mode. \
                   Its Wavetable shape reads a table from its list, with Position choosing the frame.",
     inputs: INPUTS,
     outputs: OUTPUTS,
