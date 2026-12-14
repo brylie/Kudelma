@@ -5,6 +5,7 @@ mod encoded;
 mod messages;
 mod one_count;
 mod rate;
+mod table;
 mod undo;
 
 use super::*;

@@ -192,6 +192,7 @@ pub use descriptor::percent_points;
 pub use descriptor::seconds_text;
 pub use descriptor::wavetable_default_length;
 pub use descriptor::wavetable_frames;
+pub use descriptor::wavetable_length_choices;
 pub use descriptor::wavetable_length_problem;
 pub use descriptor::wavetable_level_samples;
 pub use descriptor::{note_text, percent_text};

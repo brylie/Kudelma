@@ -585,6 +585,17 @@ fn name(step: &Step, hierarchy: &Hierarchy) -> String {
             && let Some(index) = (0..new.data.len()).find(|&index| new.changes_data(old, index))
         {
             let (name, spec) = (new.descriptor.name, &new.descriptor.data[index]);
+            // A wavetable slot: a built-in table, or the same audio in new
+            // frames, is no file loaded (wavetables.md, In the inspector).
+            if spec.buffer().is_some_and(|limits| limits.wavetable) {
+                match (old.data.get(index), new.data.get(index)) {
+                    (_, Some(SlotData::Builtin(_))) => return format!("change table of {name}"),
+                    (Some(SlotData::Buffer(old)), Some(SlotData::Buffer(new))) if old.same_source(new) => {
+                        return format!("change frame length of {name}");
+                    }
+                    _ => {}
+                }
+            }
             return match spec.buffer() {
                 Some(_) => format!("load audio file into {name}"),
                 None => format!("change {name} {}", spec.label),

@@ -186,10 +186,35 @@ fn buffer_row(row: &BufferRow, looks: Looks) -> Element {
     .hover_text(row.description)
     .key("holds")
     .access(Access::label(words).description(row.description));
-    col([line, load])
-        .spacing(style::SPACE_SMALL)
-        .width(Length::FILL)
-        .key(row.name)
+    let mut parts = vec![line];
+    // A wavetable slot's Table list, then its Frame length list while a file
+    // is loaded (wavetables.md, In the inspector).
+    if let Some(table) = &row.table {
+        let options = table.choices.iter().map(|choice| (*choice).to_string()).collect();
+        parts.push(
+            Element::select(Select::new("Table", options, Some(table.selected), looks.select))
+                .width(Length::FILL)
+                .hover_text("Table: the frames this slot plays. A built-in table replaces a loaded file.")
+                .key("table"),
+        );
+        if let Some(lengths) = &table.lengths {
+            parts.push(
+                Element::select(Select::new(
+                    "Frame length",
+                    lengths.choices.clone(),
+                    Some(lengths.selected),
+                    looks.select,
+                ))
+                .width(Length::FILL)
+                .hover_text(
+                    "Frame length: the samples in one cycle of the file. A wrong length plays at the wrong pitch.",
+                )
+                .key("frame_length"),
+            );
+        }
+    }
+    parts.push(load);
+    col(parts).spacing(style::SPACE_SMALL).width(Length::FILL).key(row.name)
 }
 
 /// One tuning slot (`<t>/data/<name>`): its label and what it holds, then
