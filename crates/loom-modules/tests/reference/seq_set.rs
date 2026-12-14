@@ -34,13 +34,14 @@ fn lanes_pattern() -> SlotData {
 }
 
 /// Reference render for `loom.seq.lanes` in Phase mode: four lanes of 5,
-/// 7, 3, and 4 steps at ×1, ×2, ×½, and ×3 on a 6 Hz phase cable, with a
-/// reset in the middle, so every rate and attribute lands on the same
-/// sample at every block size.
+/// 7, 3, and 4 steps at ×1, ×2, ×½, and ×3 on a 20 Hz phase cable, about
+/// 13 shared steps, with a reset in the middle, so every rate and
+/// attribute lands on the same sample at every block size. Short, as its
+/// twelve outputs make each frame large.
 #[test]
 fn seq_lanes_phase() {
     let harness = Harness::new(&seq::LANES)
-        .seconds(0.3)
+        .seconds(0.08)
         .data(data!(seq::LANES, "pattern"), lanes_pattern())
         .param(param!(seq::LANES, "division"), 8.0)
         .param(param!(seq::LANES, "steps1"), 5.0)
@@ -51,23 +52,23 @@ fn seq_lanes_phase() {
         .param(param!(seq::LANES, "steps4"), 4.0)
         .param(param!(seq::LANES, "rate4"), 5.0)
         .param(param!(seq::LANES, "seed"), 7.0)
-        .input(input!(seq::LANES, "phase"), Signal::phase(6.0))
+        .input(input!(seq::LANES, "phase"), Signal::phase(20.0))
         .input(
             input!(seq::LANES, "reset"),
-            Signal::from_fn(|frame| trigger(frame == 9_000)),
+            Signal::from_fn(|frame| trigger(frame == 2_500)),
         );
     harness.check_reset();
-    assert!(harness.check_copy_state(6_000));
+    assert!(harness.check_copy_state(1_500));
     harness.check(reference!("seq_lanes_phase"));
 }
 
-/// Reference render for `loom.seq.lanes` in Clock mode: a clock every 900
-/// frames that speeds up to every 600, with lanes at ×1, ×3, ×⅓, and ×4, so
+/// Reference render for `loom.seq.lanes` in Clock mode: a clock every 300
+/// frames that speeds up to every 200, with lanes at ×1, ×3, ×⅓, and ×4, so
 /// the steps between clocks follow the last interval.
 #[test]
 fn seq_lanes_clock() {
     let harness = Harness::new(&seq::LANES)
-        .seconds(0.4)
+        .seconds(0.1)
         .data(data!(seq::LANES, "pattern"), lanes_pattern())
         .param(param!(seq::LANES, "read"), 1.0)
         .param(param!(seq::LANES, "steps1"), 5.0)
@@ -81,15 +82,15 @@ fn seq_lanes_clock() {
         .input(
             input!(seq::LANES, "clock"),
             Signal::from_fn(|frame| {
-                let at = if frame < 9_000 {
-                    frame % 900
+                let at = if frame < 2_400 {
+                    frame % 300
                 } else {
-                    (frame - 9_000) % 600
+                    (frame - 2_400) % 200
                 };
                 trigger(at == 0)
             }),
         );
     harness.check_reset();
-    assert!(harness.check_copy_state(7_000));
+    assert!(harness.check_copy_state(2_000));
     harness.check(reference!("seq_lanes_clock"));
 }
