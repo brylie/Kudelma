@@ -1,15 +1,25 @@
-//! Chaotic systems as modulation sources: a point on a strange attractor
-//! (docs/design/living-systems.md). The algorithms are in
-//! `loom_dsp::systems`; these modules add ports, parameters, and guards.
+//! Chaotic systems as modulation sources, a point on a strange attractor
+//! and an iterated map (docs/design/living-systems.md), and as a sound
+//! source, the Chaotic source (docs/design/oscillators.md, Chaotic source).
+//! The algorithms are in `loom_dsp::systems`; these modules add ports,
+//! parameters, and guards.
 
+use crate::osc::stream_channel;
+use crate::own_phase::{
+    self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
+};
+use crate::rand::Streams;
+use loom_core::signal::WrapDetector;
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
     input_index, param_index,
 };
+use loom_core::{FillsRole, roles};
 use loom_dsp::phase::Phasor;
 use loom_dsp::systems::attractor::{Attractor as Systems, LORENZ_STEP, Point};
+use loom_dsp::systems::chaotic_source::{ChaoticSource as Source, System};
 use loom_dsp::systems::iterated_map::IteratedMap as Map;
 
 /// Lorenz steps per cycle of the phase: 128 steps of 1/128 is one unit of
@@ -556,6 +566,237 @@ impl Module for IteratedMap {
     }
 }
 
+/// `loom.osc.chaotic` (MT-SRC-04): a sound source from four chaotic
+/// systems, played from a phase like any oscillator (oscillators.md,
+/// Chaotic source).
+pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.osc.chaotic",
+    version: 1,
+    name: "Chaotic Source",
+    category: "Oscillator",
+    family: loom_core::Family::Sources,
+    description: "A tone from a chaotic system at the pitch: two maps, Lorenz's flow, or a wave whose corners \
+                  walk at random. Chaos takes it from steady, through octaves below, into noise around the note.",
+    inputs: &[
+        PITCH_PORT,
+        PHASE_PORT,
+        PM_PORT,
+        PortSpec {
+            description: "Hard sync. Patch another Phase here: each time it wraps, the phase and the system start \
+                          again from the start, so the wave repeats at that phase's rate, even in chaos. Ignored \
+                          while Phase has a cable.",
+            ..SYNC_PORT
+        },
+    ],
+    outputs: &[
+        PortSpec {
+            name: "out",
+            label: "Out",
+            signal: SignalType::Audio,
+            description: "The system's first coordinate as audio, about -1 to 1, with its mean taken off.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "y",
+            label: "Y",
+            signal: SignalType::Audio,
+            description: "The second coordinate: the map's last value, Hénon's or Lorenz's y, or the random wave \
+                          a quarter of a cycle back. A partner for Out, for stereo or the scope.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+    ],
+    params: &[
+        OWN_TUNE,
+        OWN_OCTAVE,
+        ParamSpec {
+            name: "system",
+            label: "System",
+            description: "Logistic and Hénon: maps stepped twice a cycle. Lorenz: a flow with two lobes, near \
+                          the pitch. Stochastic: a wave whose corners walk at random each cycle.",
+            min: 0.0,
+            max: 3.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Logistic", "Hénon", "Lorenz", "Stochastic"]),
+        ParamSpec {
+            name: "chaos",
+            label: "Chaos",
+            description: "From steady, through octaves below, into noise around the note. For Stochastic, how \
+                          far the corners walk each cycle.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.2,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
+        ParamSpec {
+            name: "seed",
+            label: "Seed",
+            description: "Picks Stochastic's wave and walk. The same seed gives the same sound.",
+            min: 1.0,
+            max: 65_535.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer(),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(ChaoticSource::new(config))),
+    panel: Panel::new(
+        9,
+        11,
+        &[
+            // A map's points are a set, not a path: dots.
+            Widget::xy_scope(1, 0, "out", "y")
+                .dots()
+                .captioned("")
+                .shown_when("system", &[0, 1]),
+            Widget::xy_scope(1, 0, "out", "y")
+                .captioned("")
+                .shown_when("system", &[2, 3]),
+            Widget::select(1, 6, "system"),
+            Widget::knob(0, 8, "tune"),
+            Widget::knob(3, 8, "octave"),
+            Widget::knob(6, 8, "chaos"),
+        ],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[FillsRole::of(&roles::SOURCE)],
+};
+
+/// The Chaotic source's streams: one lane, the stochastic wave's seed word.
+pub(crate) const CHAOTIC_SOURCE_STREAMS: Streams = Streams::of(&CHAOTIC_SOURCE, 1);
+
+/// State for `loom.osc.chaotic`.
+#[derive(Clone)]
+struct ChaoticSource {
+    source: Source,
+    phase: PitchedPhase,
+    /// Finds the wraps of the `sync` input.
+    sync: WrapDetector,
+    /// Whether `sync` was read last frame. The first frame after the cable
+    /// comes in has nothing to wrap from, so a cable that never wraps
+    /// changes nothing (oscillators.md, rule 19).
+    sync_seen: bool,
+    /// The phase read last frame, for the step that rounds the edges.
+    last: Option<f64>,
+    system: f32,
+    chaos: f32,
+    /// The knob's seed. Only `set_param` writes it.
+    seed: u32,
+    /// The seed the stochastic wave was last started from.
+    active: u32,
+    /// The stream channel of this copy, so voices and sides differ.
+    channel: usize,
+}
+
+impl ChaoticSource {
+    const PORTS: OwnPhasePorts = OwnPhasePorts::of(&CHAOTIC_SOURCE);
+    const SYSTEM: usize = param_index!(CHAOTIC_SOURCE, "system");
+    const CHAOS: usize = param_index!(CHAOTIC_SOURCE, "chaos");
+    const SEED: usize = param_index!(CHAOTIC_SOURCE, "seed");
+
+    /// At the start, with every parameter at its default.
+    fn new(config: &ModuleConfig) -> Self {
+        let seed = CHAOTIC_SOURCE.params[Self::SEED].default as u32;
+        Self {
+            source: Source::new(CHAOTIC_SOURCE_STREAMS.word(seed, 0, 0), config.sample_rate),
+            phase: PitchedPhase::new(config.sample_rate),
+            sync: WrapDetector::new(),
+            sync_seen: false,
+            last: None,
+            system: CHAOTIC_SOURCE.params[Self::SYSTEM].default,
+            chaos: CHAOTIC_SOURCE.params[Self::CHAOS].default,
+            seed,
+            active: seed,
+            channel: 0,
+        }
+    }
+
+    /// Starts the stochastic wave from `seed` on this copy's channel.
+    fn reseed(&mut self, seed: u32) {
+        self.active = seed;
+        self.source.reseed(CHAOTIC_SOURCE_STREAMS.word(seed, self.channel, 0));
+    }
+}
+
+impl Module for ChaoticSource {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        if self.channel != stream_channel(ctx) {
+            self.channel = stream_channel(ctx);
+            self.reseed(self.active);
+        }
+        let (system, chaos, seed) = (io.param(Self::SYSTEM), io.param(Self::CHAOS), io.param(Self::SEED));
+        let (phase_in, [out, y]) = own_phase::split_outputs::<2>(io, Self::PORTS);
+        let syncing = phase_in.syncing();
+        for i in 0..out.len() {
+            let which = System::from_index(system.at_or(i, self.system).round().max(0.0) as u32);
+            let chaos = f64::from(chaos.at_or(i, self.chaos));
+            let next = seed.map_or(i, self.seed, |v| v.round().max(1.0) as u32);
+            if next != self.active {
+                self.reseed(next);
+            }
+            // Hard sync restarts the phase and the system, so the wave
+            // repeats (oscillators.md, Chaotic source).
+            let wrapped = syncing && self.sync.wrapped(phase_in.sync_at(i)) && self.sync_seen;
+            self.sync_seen = syncing && phase_in.sync_at(i).is_finite();
+            if wrapped {
+                self.phase.reset();
+                self.source.restart(which, chaos);
+                self.last = None;
+            }
+            let t = f64::from(phase_in.at(i, &mut self.phase));
+            // The step since the last frame, the shorter way round: the
+            // same from the own phase or a cable (oscillators.md, rule 7).
+            let dt = self.last.map_or(0.0, |last| {
+                let d = t - last;
+                (d - d.round()).abs()
+            });
+            self.last = Some(t);
+            [out[i], y[i]] = self.source.tick(which, t, dt, chaos);
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if Self::PORTS.set_param(&mut self.phase, index, value) {
+            return;
+        }
+        match index {
+            Self::SYSTEM => self.system = value,
+            Self::CHAOS => self.chaos = value,
+            Self::SEED => {
+                self.seed = value.round().max(1.0) as u32;
+                self.reseed(self.seed);
+            }
+            _ => {}
+        }
+    }
+
+    /// At the start (live patching spec, rule 7).
+    fn reset(&mut self) {
+        self.phase.reset();
+        self.sync.reset();
+        self.sync_seen = false;
+        self.last = None;
+        self.source.reset();
+        self.reseed(self.active);
+    }
+}
+
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
 /// nowhere else in the crate's lists. One per line, so two new modules
@@ -564,6 +805,7 @@ impl Module for IteratedMap {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &ATTRACTOR,
     &ITERATED_MAP,
+    &CHAOTIC_SOURCE,
 ];
 
 #[cfg(test)]

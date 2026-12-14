@@ -194,6 +194,10 @@ Rules:
 5. **Panel** (9 by 11): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
 6. **Face:** none yet.
 
+## At audio rate
+
+The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, Hénon, and Lorenz from this page, with a stochastic wave, as a sound source. It keeps their arithmetic and their spans, and changes their Chaos ranges so no setting is a still point.
+
 ## Acceptance criteria
 
 - [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Attractor, Bounce, Fractal Noise, Coupled Phases, and Iterated Map compare at tolerance 0.

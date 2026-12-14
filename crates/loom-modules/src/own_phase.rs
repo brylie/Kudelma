@@ -294,6 +294,13 @@ impl PhaseIn<'_> {
         self.syncing
     }
 
+    /// The `sync` input at frame `i`, for a module that restarts more than
+    /// its phase on a wrap, such as the Chaotic source's system.
+    #[inline]
+    pub(crate) fn sync_at(&self, i: usize) -> f32 {
+        self.sync[i]
+    }
+
     /// The phase the wave reads at frame `i`: the own phase or the
     /// cable's, moved by `phase_mod` as Phase Shift with its knob at 0 would move
     /// it. The own phase only moves while it is used, so it holds while a
@@ -323,10 +330,20 @@ impl PhaseIn<'_> {
 /// phase. Read any other parameter from `io` before calling this.
 #[inline]
 pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseIn<'a>, &'a mut [f32]) {
+    let (phase_in, [out]) = split_outputs::<1>(io, ports);
+    (phase_in, out)
+}
+
+/// [`split`] for a module with `N` outputs, all of them returned.
+#[inline]
+pub(crate) fn split_outputs<'a, const N: usize>(
+    io: &'a mut PortIo<'_>,
+    ports: OwnPhasePorts,
+) -> (PhaseIn<'a>, [&'a mut [f32]; N]) {
     let own = io.uses_default(ports.phase_in);
     let syncing = own && !io.uses_default(ports.sync_in);
     let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
-    let ([pitch, cable, pm, sync], [out]) = io.split::<4, 1>();
+    let ([pitch, cable, pm, sync], outs) = io.split::<4, N>();
     let still = pm.iter().all(|&v| v == 0.0);
     (
         PhaseIn {
@@ -340,7 +357,7 @@ pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseI
             tune,
             octave,
         },
-        out,
+        outs,
     )
 }
 
