@@ -173,7 +173,13 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Fade",
             "String model",
             "Cross-modulated pair",
-            "Endless glissando"
+            "Endless glissando",
+            "FM operator",
+            "Drum voice",
+            "Envelope filter",
+            "Tremolo",
+            "Harmonic tremolo",
+            "Auto-pan"
         ]
     );
 }

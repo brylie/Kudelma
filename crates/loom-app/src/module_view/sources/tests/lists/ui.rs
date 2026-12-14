@@ -6,4 +6,10 @@ use loom_modules::ui;
 pub(super) const STEADY: &[(OutputKey, &str)] = &[
     (output!(ui::BUTTON, "gate"), "on throughout"),
     (output!(ui::MACRO, "out"), "one value throughout"),
+    (output!(ui::XY_PAD, "bottom_left"), "a point nobody moves"),
+    (output!(ui::XY_PAD, "bottom_right"), "a point nobody moves"),
+    (output!(ui::XY_PAD, "top_left"), "a point nobody moves"),
+    (output!(ui::XY_PAD, "top_right"), "a point nobody moves"),
+    (output!(ui::XY_PAD, "x"), "a point nobody moves"),
+    (output!(ui::XY_PAD, "y"), "a point nobody moves"),
 ];

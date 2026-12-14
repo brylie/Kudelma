@@ -113,6 +113,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("glass-chords" | "polysynth" | "polysynth-large") => (DEFAULT_FRAMES, &CHORD),
         // 0.8 s includes several chances to fire the envelope.
         Some("broken-pulse") => (38_400, &[]),
+        // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and
+        // four hats.
+        Some("drum-voice") => (48_000, &[]),
         // 0.5 s holds the chord as the tremolo turns a quarter of a cycle.
         Some("lfo-phase-spread") => (24_000, &SLOW_CHORD),
         // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
@@ -313,8 +316,11 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/cross-modulated-pair.ron", &[5, 17], ONE, ONE),
     ("examples/patches/endless-glissando.ron", &[5, 7], ONE, ONE),
     ("examples/patches/endless-glissando.ron", &[5, 10, 4], ONE, ONE),
+    ("examples/patches/envelope-filter.ron", &[5, 4], ONE, ONE),
+    ("examples/patches/envelope-filter.ron", &[5, 5], ONE, ONE),
     ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
     ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
+    ("examples/patches/harmonic-tremolo.ron", &[5, 5], ONE, ONE),
     ("examples/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
     ("examples/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
     ("examples/patches/phase-mod.ron", &[5], UNIT, ONE),
@@ -338,6 +344,13 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/polysynth.ron", &[6], TENTH, ONE),
     ("examples/patches/string-model.ron", &[5, 16], ONE, ONE),
     ("examples/patches/subtractive.ron", &[6], ONE, ONE),
+    ("examples/patches/drum-voice.ron", &[5, 6], ONE, ONE),
+    ("examples/patches/drum-voice.ron", &[6, 6], ONE, ONE),
+    ("examples/patches/drum-voice.ron", &[7, 6], ONE, ONE),
+    ("examples/patches/fm-operator.ron", &[2, 7], ONE, ONE),
+    ("examples/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
+    ("examples/patches/fm-operator.ron", &[3, 7], ONE, ONE),
+    ("examples/patches/fm-operator.ron", &[3, 13], FIVE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
     ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
