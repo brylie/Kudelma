@@ -278,7 +278,8 @@ pub struct Bank {
     a2: [f64; MOST_MODES],
     /// `sin θ`: an impulse of 1 rings at height 1.
     b: [f64; MOST_MODES],
-    /// `2(1 − r)`: a sine at the mode's frequency comes out at its own level.
+    /// `(1 − r) · |1 − r e^(−2jθ)| / sin θ`, the inverse of the peak gain:
+    /// a sine at the mode's frequency comes out at its own level.
     input: [f64; MOST_MODES],
     /// Each mode's shape at the position.
     gain: [f64; MOST_MODES],
