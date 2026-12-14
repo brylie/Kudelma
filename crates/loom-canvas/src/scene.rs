@@ -207,6 +207,9 @@ pub enum WidgetViewKind {
         /// What one arrow key press adds, as a share of the range, when the
         /// parameter declares its own step. Otherwise 0, as for a knob.
         key_step: f32,
+        /// True with step buttons, − and +, at the ends of the box: the
+        /// widget is then a spin button.
+        buttons: bool,
     },
     /// Compact choice box with a pop-up list.
     Select {
@@ -428,7 +431,8 @@ impl WidgetView {
             WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (2, 6),
             WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 2),
             WidgetViewKind::XyPad { .. } => (6, 6),
-            WidgetViewKind::Number { .. } => (5, 2),
+            WidgetViewKind::Number { buttons: false, .. } => (5, 2),
+            WidgetViewKind::Number { buttons: true, .. } => (7, 2),
             WidgetViewKind::Readout { width } => (*width, 2),
             WidgetViewKind::Meter { .. } => (3, 6),
             WidgetViewKind::Scope { .. } => (9, 5),

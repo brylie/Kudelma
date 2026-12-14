@@ -273,11 +273,12 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     match kind {
         WidgetKind::Knob => WidgetViewKind::Knob { steps },
         WidgetKind::Fader { vertical } => WidgetViewKind::Fader { vertical, steps },
-        WidgetKind::Number => WidgetViewKind::Number {
+        WidgetKind::Number { buttons } => WidgetViewKind::Number {
             steps,
             key_step: spec
                 .and_then(|spec| Some(spec.options.key_step? / (spec.max - spec.min)))
                 .unwrap_or(0.0),
+            buttons,
         },
         WidgetKind::Button { .. } => WidgetViewKind::Button,
         WidgetKind::Toggle => WidgetViewKind::Toggle,

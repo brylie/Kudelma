@@ -309,6 +309,9 @@ crate::group! {
         /// its widest stroke and each stroke's width. It fits between the
         /// knob's focus ring and the corner of its cell.
         knob_arrow: [Size; 2],
+        /// The − and + on a number's step buttons: each stroke's length
+        /// and thickness (panel-widgets.md, Number).
+        step_sign: [Size; 2],
         /// The arrow's left edge, in from the box's right edge.
         arrow_inset: Spacing,
         /// A light's radius.

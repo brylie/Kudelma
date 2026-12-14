@@ -292,6 +292,9 @@ pub(crate) fn entry_words(entry: &ChordEntry, form: Form) -> String {
 pub(crate) fn cell_words(pattern: &Pattern, lane: usize, step: usize, steps: usize, form: Form) -> String {
     let before = || pattern.chord_entry_at(lane, step, steps);
     match pattern.chord(lane, step) {
+        // A cell past the length plays nothing: it says what it holds.
+        Some(entry) if step >= steps && !entry.is_unknown() => entry_words(&entry, form),
+        _ if step >= steps => "empty".to_owned(),
         // A chord this build does not know plays as a Continue step, so it
         // says what plays.
         Some(entry) if entry.is_unknown() => match before() {

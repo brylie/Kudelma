@@ -16,7 +16,6 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         picker: false,
     };
     let data = GridData {
-        steps: vec![cells.len()],
         lanes: vec![cells],
         chords: vec![Vec::new()],
         ..GridData::default()

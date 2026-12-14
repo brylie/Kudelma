@@ -35,10 +35,6 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::CHORD, "inversion"),
             param!(note::CHORD, "spread"),
             param!(seq::LANES, "division"),
-            param!(seq::LANES, "steps1"),
-            param!(seq::LANES, "steps2"),
-            param!(seq::LANES, "steps3"),
-            param!(seq::LANES, "steps4"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
             param!(voice::ASSIGN, "unison"),
@@ -93,7 +89,18 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::REPEAT, "scale_steps"),
             param!(note::REPEAT, "voices"),
         ],
-        Number,
+        Number { buttons: false },
+    ),
+    // A lane's length steps by one while it plays (panel-widgets.md,
+    // Number, Step buttons).
+    (
+        &[
+            param!(seq::LANES, "steps1"),
+            param!(seq::LANES, "steps2"),
+            param!(seq::LANES, "steps3"),
+            param!(seq::LANES, "steps4"),
+        ],
+        Number { buttons: true },
     ),
     (
         &[

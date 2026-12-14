@@ -102,12 +102,15 @@ const fn rate(name: &'static str, label: &'static str) -> ParamSpec {
     whole(
         name,
         label,
-        "How many steps the row moves for each step of the shared count. Not used in Select mode.",
+        "How many steps the row moves for each step of the shared count, in Phase and Clock modes, and whenever a phase cable is plugged in.",
         0.0,
         6.0,
         3.0,
     )
     .choices(&["×¼", "×⅓", "×½", "×1", "×2", "×3", "×4"])
+    // No `shown_when`: a phase cable overrides Select mode and uses the
+    // rate, so hiding the list on the stored mode would hide a control that
+    // still changes the sound (p2-modules.md, Rate).
 }
 
 /// Lane `n`'s type, Gate by default or `default`.
@@ -298,13 +301,13 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
             Widget::number(22, 1, "division").wide(6),
             Widget::grid_show(29, 1, "pattern"),
             Widget::grid(1, 4, "pattern", &PATTERN_GRID),
-            Widget::number(37, 4, "steps1").wide(6),
+            Widget::number(36, 4, "steps1").step_buttons(),
             Widget::select(43, 4, "rate1"),
-            Widget::number(37, 6, "steps2").wide(6),
+            Widget::number(36, 6, "steps2").step_buttons(),
             Widget::select(43, 6, "rate2"),
-            Widget::number(37, 8, "steps3").wide(6),
+            Widget::number(36, 8, "steps3").step_buttons(),
             Widget::select(43, 8, "rate3"),
-            Widget::number(37, 10, "steps4").wide(6),
+            Widget::number(36, 10, "steps4").step_buttons(),
             Widget::select(43, 10, "rate4"),
             Widget::knob(23, 16, "length"),
         ],

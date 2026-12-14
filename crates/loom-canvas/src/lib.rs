@@ -52,8 +52,9 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    Beyond, GridPlaying, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, focus_ring,
-    knob_range_ring, modulation_dot_centre, preview_distance, segment_centre, xy_area, xy_edge_point,
+    Beyond, GridPlaying, ModulationMark, PanelValues, PartValue, Reading, StepButton, WidgetValue, fader_bar_point,
+    focus_ring, knob_range_ring, modulation_dot_centre, preview_distance, segment_centre, step_buttons, xy_area,
+    xy_edge_point,
 };
 pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
@@ -63,7 +64,8 @@ pub use current_cells::CurrentCells;
 pub use curve_view::{CurveData, CurveLayout, CurveView};
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell, GridData,
-    GridLaneView, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark, chord_prompt, chord_text_room, length_words,
+    GridLaneView, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark, PAST_LENGTH, chord_prompt, chord_text_room,
+    length_words,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};

@@ -773,7 +773,10 @@ impl CanvasModel<'_> {
                             self.emit(out, event);
                         }
                     }
-                    Interaction::Holding { .. } | Interaction::Scrolling { .. } | Interaction::Idle => {}
+                    Interaction::Holding { .. }
+                    | Interaction::Scrolling { .. }
+                    | Interaction::StepButton(_)
+                    | Interaction::Idle => {}
                     Interaction::Wiring { from, pulled } => {
                         if from.output && !*pulled && !state.outside_window {
                             let at = match hover {
@@ -830,6 +833,7 @@ impl CanvasModel<'_> {
                     Interaction::Moving { .. }
                         | Interaction::Resizing { .. }
                         | Interaction::Turning { .. }
+                        | Interaction::StepButton(_)
                         | Interaction::Pad { .. }
                         | Interaction::Handle { .. }
                         | Interaction::Range { .. }
@@ -966,6 +970,7 @@ impl CanvasModel<'_> {
                     | Interaction::Scrolling { .. }
                     | Interaction::Moving { .. }
                     | Interaction::Turning { .. }
+                    | Interaction::StepButton(_)
                     | Interaction::Pad { .. }
                     | Interaction::Handle { .. }
                     | Interaction::Range { .. }
@@ -1176,6 +1181,13 @@ impl CanvasModel<'_> {
             Hit::Widget { module, widget } => {
                 self.select_for_edit(module, out);
                 state.focus.set(module, widget, false);
+                // A step button steps, and its second press is another
+                // step, never a reset (panel-widgets.md, Number).
+                if let Some(button) = self.step_button_under(module, widget, world) {
+                    state.last_click = None;
+                    self.press_step_button(state, (module, widget, button), now, out);
+                    return;
+                }
                 // Where a double-click resets, and so what it must land on
                 // twice: `low` then `high` is not a double-click.
                 let reset = self.reset_part(module, widget, world);

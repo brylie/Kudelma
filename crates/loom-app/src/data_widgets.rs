@@ -101,13 +101,14 @@ fn newest_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Ar
         .map(|(_, _, pattern)| pattern)
 }
 
-/// The pattern a step grid shows, its slot's lane kinds and steps, and
-/// each lane's drawn length: what its cells and its chord words come from.
+/// The pattern a step grid shows, its slot's lane kinds, each
+/// lane's played length, and how many cells every lane draws: what its
+/// cells and its chord words come from.
 struct Shown {
     pattern: Arc<Pattern>,
     kinds: &'static [LaneKind],
-    steps: usize,
     lengths: Vec<usize>,
+    drawn: usize,
 }
 
 impl Shown {
@@ -129,7 +130,7 @@ impl Shown {
                 SlotData::Pattern(pattern) => pattern,
                 _ => Arc::new(Pattern::empty()),
             });
-        let lengths = spec
+        let lengths: Vec<usize> = spec
             .lanes
             .iter()
             .map(|shown| {
@@ -140,11 +141,12 @@ impl Shown {
                     .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps))
             })
             .collect();
+        let drawn = drawn_steps(spec.across, &lengths, slot.steps);
         Some(Self {
             pattern,
             kinds: slot.lanes,
-            steps: slot.steps,
             lengths,
+            drawn,
         })
     }
 
@@ -159,7 +161,7 @@ impl Shown {
             .zip(self.kinds)
             .enumerate()
             .map(|(lane, (&length, kind))| match kind {
-                LaneKind::Chords => (0..length)
+                LaneKind::Chords => (0..self.drawn)
                     .map(|step| match self.pattern.chord(lane, step) {
                         Some(loom_core::ChordEntry::Rest) => ChordMark::Rest,
                         Some(loom_core::ChordEntry::Chord(chord)) if !chord.is_unknown() => {
@@ -168,6 +170,8 @@ impl Shown {
                                 None => ChordMark::Empty,
                             }
                         }
+                        // An empty cell past the length plays nothing.
+                        _ if step >= length => ChordMark::Empty,
                         // An empty cell, and a chord this build does not
                         // know, which plays as one, show what plays.
                         _ => match self.pattern.chord_entry_at(lane, step, length) {
@@ -191,7 +195,7 @@ impl Shown {
             .zip(self.kinds)
             .enumerate()
             .map(|(lane, (&length, kind))| match kind {
-                LaneKind::Chords => (0..length)
+                LaneKind::Chords => (0..self.drawn)
                     .map(|step| Some(crate::chord_words::cell_words(&self.pattern, lane, step, length, form)))
                     .collect(),
                 _ => Vec::new(),
@@ -200,8 +204,22 @@ impl Shown {
     }
 }
 
+/// How many cells every lane of a grid draws: the larger of its steps
+/// `across` and its longest lane's played length, and no more than its
+/// slot holds, so lanes of 5 and 16 steps both draw 16 cells
+/// (panel-widgets.md, Step grid, Cells).
+fn drawn_steps(across: u8, lengths: &[usize], steps: usize) -> usize {
+    lengths
+        .iter()
+        .copied()
+        .chain([usize::from(across)])
+        .max()
+        .unwrap_or(0)
+        .min(steps)
+}
+
 /// What the step grid `widget`, `spec`, of `node` shows now: each lane's
-/// cells up to its drawn length ([`Shown::of`]), and its chords in words
+/// cells, as many as every lane draws, and its played length ([`Shown::of`]), and its chords in words
 /// for the hover text. `newest` is a press's pattern that the engine does
 /// not have yet, which the grid shows at once.
 pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> GridData {
@@ -214,8 +232,8 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         .iter()
         .zip(shown.kinds)
         .enumerate()
-        .map(|(lane, (&length, kind))| {
-            (0..length)
+        .map(|(lane, (_, kind))| {
+            (0..shown.drawn)
                 .map(|step| match kind {
                     // A Rest is not filled, so it never reads as a chord
                     // (panel-widgets.md, Step grid, Chord lanes).
@@ -238,7 +256,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         })
         .collect();
     GridData {
-        steps: vec![shown.steps; shown.lengths.len().min(shown.kinds.len())],
+        lengths: shown.lengths.iter().copied().take(shown.kinds.len()).collect(),
         lanes,
         chords: shown.chords(crate::chord_words::Form::Written),
         chord_marks: shown.chord_marks(),
@@ -279,31 +297,42 @@ pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Con
                 continue;
             };
             let tile = crate::surface::drawn_tile(hierarchy, id.0);
+            let steps = |value: f32| (value.round().max(1.0) as usize).min(slot.steps);
+            let length_of = |name: &str| Some(steps(*node.params.get(d.param_index(name)?)?));
+            let lengths: Vec<usize> = spec
+                .lanes
+                .iter()
+                .map(|shown| shown.length.and_then(length_of).unwrap_or(slot.steps))
+                .collect();
+            let drawn = drawn_steps(spec.across, &lengths, slot.steps);
             for (lane, shown) in spec.lanes.iter().enumerate() {
                 let mark = shown.length.and_then(|name| {
                     let p = d.param_index(name)?;
-                    let steps = |value: f32| (value.round().max(1.0) as usize).min(slot.steps);
-                    let length = steps(*node.params.get(p)?);
-                    // A lane that draws every step has no mark. On a grid that
-                    // scrolls, the canvas draws it while its gap is in view.
-                    if length >= slot.steps {
+                    let length = lengths[lane];
+                    // A lane that plays every cell it draws has no mark. On a
+                    // grid that scrolls, the canvas draws it while it is in
+                    // view.
+                    if length >= drawn {
                         return None;
                     }
                     // The live value is a position on the parameter's range.
                     let now = controller
                         .modulated(id, p)
                         .and_then(|position| Some(steps(node.control_spec(p)?.denormalize(position))));
-                    let knob = d
+                    let control = d
                         .panel
                         .widgets
                         .iter()
-                        .any(|w| w.kind.has_range() && w.binds(name))
+                        .any(|w| {
+                            (w.kind.has_range() || matches!(w.kind, loom_core::WidgetKind::Number { .. }))
+                                && w.binds(name)
+                        })
                         .then_some(d.params[p].label);
                     Some(loom_canvas::LengthMark {
                         length,
                         now,
                         most: slot.steps,
-                        knob,
+                        control,
                     })
                 });
                 values.set_grid_mark(tile, index, lane, mark);

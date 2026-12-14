@@ -106,7 +106,6 @@ impl Rig {
                     vec![GridCell::new(false, 0.0); gate],
                     vec![GridCell::new(false, 0.5); level],
                 ],
-                steps: vec![gate, level],
                 ..GridData::default()
             },
         );

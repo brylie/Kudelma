@@ -508,7 +508,7 @@ fn the_number_of_cells_follows_the_modes() {
         let shows_text = sheet.controls().any(|widget| {
             let widget = &module.panel.widgets[widget];
             let index = module.param_index(widget.bind()).expect("a control has a parameter");
-            matches!(widget.kind, WidgetKind::Number | WidgetKind::Select)
+            matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select)
                 && !found.contains(&index)
                 && !module.params[index].is_transient()
         });

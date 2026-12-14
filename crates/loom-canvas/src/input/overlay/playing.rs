@@ -73,8 +73,9 @@ pub(crate) fn shapes(
     let mut columns: Vec<(usize, Vec<usize>)> = Vec::new();
     let lanes = playing.steps.iter().enumerate().take(view.lanes.len());
     for (lane, step) in lanes {
-        let drawn = data.lanes.get(lane).map_or(0, Vec::len);
-        match step.and_then(|step| place_of(step, drawn, place.first, across)) {
+        // A step past the length plays nothing, so it has no mark.
+        let played = data.played(lane);
+        match step.and_then(|step| place_of(step, played, place.first, across)) {
             Some(Place::Shown(step)) => {
                 if !playing.column {
                     shapes.extend(outline(view.cell_rect(place, lane, step)));
