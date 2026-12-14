@@ -446,6 +446,35 @@ fn a_press_on_a_chord_or_off_the_cells_does_nothing() {
     }
 }
 
+/// A press on a length mark, in the gap between the last played cell and
+/// the first dimmed one, does nothing; a press on the dimmed cell beside it
+/// edits it (panel-widgets.md, Step grid, Length mark).
+#[test]
+fn a_press_on_the_length_mark_does_nothing() {
+    let scene = scene();
+    let selected = BTreeSet::new();
+    let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lengths = vec![3];
+    let mut views = DataViews::default();
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let mark = view
+        .mark_rect(place, data, GATE, DARK.canvas.controls.cell_inset)
+        .unwrap()
+        .center();
+    let mut first = state();
+    let mut events = press(&canvas, &mut first, mark, now);
+    events.extend(release(&canvas, &mut first, mark, now));
+    assert_eq!(grid_events(events), [], "the mark takes no press");
+    let dimmed = cell(&canvas, GATE, 3, STILL);
+    let mut second = state();
+    let mut events = press(&canvas, &mut second, dimmed, now);
+    events.extend(release(&canvas, &mut second, dimmed, now));
+    assert!(!grid_events(events).is_empty(), "a dimmed cell takes a press");
+}
+
 /// Escape during a drag cancels it: the canvas says so, and sends no
 /// release.
 #[test]
@@ -516,21 +545,21 @@ fn a_cell_hovers_with_what_it_holds() {
 }
 
 /// A lane's name in the column hovers as the lane, and the gap after a
-/// short lane's last cell hovers with the length mark's words: the app's,
-/// or the length and the most without them.
+/// short lane's last played cell hovers with the length mark's words: the
+/// app's, or the length alone without them.
 #[test]
 fn a_lane_name_and_a_length_mark_hover() {
     let scene = scene();
     let selected = BTreeSet::new();
     let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
-    data.lanes[GATE].truncate(3);
-    data.steps = vec![16, 4, 4, 4];
+    data.lengths = vec![3];
     let mut views = DataViews::default();
     views.set(TILE, GRID_WIDGET, data);
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
     let name = view.name_rect(place.origin, VALUE).center();
-    let gap = view.mark_rect(place, data, GATE).unwrap().center();
+    let inset = DARK.canvas.controls.cell_inset;
+    let gap = view.mark_rect(place, data, GATE, inset).unwrap().center();
     assert_eq!(
         hover_words(&canvas, name).unwrap(),
         ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE))
@@ -539,7 +568,7 @@ fn a_lane_name_and_a_length_mark_hover() {
         hover_words(&canvas, gap).unwrap(),
         (
             "Gate".to_owned(),
-            Some("Length: 3 steps. The most is 16.".to_owned()),
+            Some("Length: 3 steps.".to_owned()),
             HoverTarget::Mark(TILE, GRID_WIDGET, GATE)
         )
     );
@@ -548,7 +577,7 @@ fn a_lane_name_and_a_length_mark_hover() {
         length: 3,
         now: Some(2),
         most: 16,
-        knob: None,
+        control: None,
     };
     values.set_grid_mark(TILE, GRID_WIDGET, GATE, Some(mark));
     let canvas = canvas.values(&values);
@@ -923,10 +952,11 @@ fn a_drag_stays_inside_a_lane_made_shorter() {
     assert_eq!((from.0, to.0), (1, 0));
 }
 
-/// A cell the pointer rests on that a shorter lane no longer draws hovers
-/// as what is there now, the length mark's gap, not as the old cell.
+/// A cell the pointer rests on that a shorter lane no longer plays still
+/// hovers as its cell, now dimmed: its words say it is past the length and
+/// does not play.
 #[test]
-fn a_cell_a_shorter_lane_hides_hovers_as_its_mark() {
+fn a_cell_past_a_new_length_hovers_as_dimmed() {
     let (scene, selected) = (scene(), BTreeSet::new());
     let full = views();
     let canvas = CanvasModel::new(&scene, &selected).data(&full);
@@ -939,14 +969,16 @@ fn a_cell_a_shorter_lane_hides_hovers_as_its_mark() {
         Some(HoverTarget::Cell(TILE, GRID_WIDGET, GATE, 3))
     );
     let mut data = full.grid(TILE, GRID_WIDGET).unwrap().clone();
-    data.lanes[GATE].truncate(3);
-    data.steps = vec![16, 4, 4, 4];
+    data.lengths = vec![3];
     let mut short = DataViews::default();
     short.set(TILE, GRID_WIDGET, data);
     let shorter = CanvasModel::new(&scene, &selected).data(&short);
     let target = shorter.hover_target(&state);
-    assert_eq!(target, Some(HoverTarget::Mark(TILE, GRID_WIDGET, GATE)));
-    assert!(shorter.hover_content(&state, target.unwrap()).is_some());
+    assert_eq!(target, Some(HoverTarget::Cell(TILE, GRID_WIDGET, GATE, 3)));
+    let (_, _, words, _) = shorter.hover_content(&state, target.unwrap()).unwrap();
+    let words = words.unwrap();
+    assert!(words.starts_with("Step 4, past the length, "), "{words}");
+    assert!(words.ends_with(crate::data_view::PAST_LENGTH), "{words}");
 }
 
 /// The grid's cells, as [`views`] gives them, showing `shows`: the second

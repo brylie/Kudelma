@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     chaos, clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix,
-    note, osc, pattern, phase, phys, pitch, rand, route, transport, ui, voice,
+    note, osc, pattern, phase, phys, pitch, rand, route, seq, transport, ui, voice,
 };
 use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
 use loom_core::{ModuleDescriptor, ParamKey, param};
@@ -34,6 +34,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::CHORD, "steps"),
             param!(note::CHORD, "inversion"),
             param!(note::CHORD, "spread"),
+            param!(seq::LANES, "division"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
             param!(voice::ASSIGN, "unison"),
@@ -98,7 +99,18 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::REPEAT, "voices"),
             param!(ui::KEYBOARD, "octave"),
         ],
-        Number,
+        Number { buttons: false },
+    ),
+    // A lane's length steps by one while it plays (panel-widgets.md,
+    // Number, Step buttons).
+    (
+        &[
+            param!(seq::LANES, "steps1"),
+            param!(seq::LANES, "steps2"),
+            param!(seq::LANES, "steps3"),
+            param!(seq::LANES, "steps4"),
+        ],
+        Number { buttons: true },
     ),
     (
         &[

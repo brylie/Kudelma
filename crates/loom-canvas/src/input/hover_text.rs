@@ -175,24 +175,22 @@ impl CanvasModel<'_> {
                     view.name_at(m.widget_bounds(widget)?.position(), world)
                 });
                 let parts = self.grid_parts(module, widget);
-                let mark = || {
-                    let (view, origin, data) = parts?;
-                    view.mark_at(origin, data, world)
-                };
+                // The length mark sits in the gap between two cells, so it
+                // is found first.
+                let inset = self.style.canvas.controls.cell_inset;
+                let mark = parts.and_then(|(view, origin, data)| view.mark_at(origin, data, world, inset));
                 // The hit was found before the lane's length may have
                 // moved, so the cell is found again in what the grid draws
-                // now: a cell past the new end is the length mark's gap.
+                // now.
                 let cell = parts.and_then(|(view, origin, data)| view.cell_at(origin, data, world));
                 let thumb = || {
                     (self.bar_part_at(module, widget, world) == Some(crate::data_view::BarPart::Thumb))
                         .then_some(HoverTarget::Thumb(module, widget))
                 };
-                let part = match cell {
-                    Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
-                    None => name
-                        .map(|lane| HoverTarget::Lane(module, widget, lane))
-                        .or_else(|| mark().map(|lane| HoverTarget::Mark(module, widget, lane)))
-                        .or_else(thumb),
+                let part = match (mark, cell) {
+                    (Some(lane), _) => Some(HoverTarget::Mark(module, widget, lane)),
+                    (None, Some((lane, step))) => Some(HoverTarget::Cell(module, widget, lane, step)),
+                    (None, None) => name.map(|lane| HoverTarget::Lane(module, widget, lane)).or_else(thumb),
                 };
                 let own = self
                     .has_hover_text(state, module, widget)
@@ -482,7 +480,16 @@ impl CanvasModel<'_> {
                         .and_then(|chords| chords.get(step)?.clone())
                         .unwrap_or_else(|| "no chord".to_owned()),
                 };
-                let words = format!("Step {} of {}, {holds}", step + 1, cells.len());
+                // A step past the length says so in place of "of 16".
+                let words = if data.past_length(lane, step) {
+                    format!(
+                        "Step {}, past the length, {holds}. {}",
+                        step + 1,
+                        crate::data_view::PAST_LENGTH
+                    )
+                } else {
+                    format!("Step {} of {}, {holds}", step + 1, data.played(lane))
+                };
                 Some((
                     &lane_view.label,
                     hover,
@@ -493,19 +500,14 @@ impl CanvasModel<'_> {
             HoverTarget::Mark(id, widget, lane) => {
                 let (view, origin, data) = self.grid_parts(id, widget)?;
                 let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
-                let gap = view.mark_rect(origin, data, lane)?;
+                let room = view.mark_rect(origin, data, lane, self.style.canvas.controls.cell_inset)?;
                 // The app writes the whole words, with the value playing;
                 // without them the length and the most still show.
                 let words = match self.values.and_then(|values| values.grid_mark(id, widget, lane)) {
                     Some(words) => Cow::from(words),
-                    None => Cow::from(crate::data_view::length_words(
-                        data.lanes.get(lane)?.len(),
-                        None,
-                        *data.steps.get(lane)?,
-                        None,
-                    )),
+                    None => Cow::from(crate::data_view::length_words(data.played(lane), None, None, None)),
                 };
-                Some((&view.lanes.get(lane)?.label, hover, Some(words), gap))
+                Some((&view.lanes.get(lane)?.label, hover, Some(words), room))
             }
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;

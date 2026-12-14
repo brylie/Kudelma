@@ -222,8 +222,7 @@ impl GridView {
     /// `data`: from the first column to the last, and no farther than the
     /// lane draws.
     pub fn in_view(&self, place: GridPlace, data: &GridData, lane: usize) -> std::ops::Range<usize> {
-        let drawn = data.lanes.get(lane).map_or(0, Vec::len);
-        let end = drawn.min(place.first + usize::from(self.across));
+        let end = data.drawn(lane).min(place.first + usize::from(self.across));
         place.first.min(end)..end
     }
 
@@ -246,26 +245,33 @@ impl GridView {
         self.in_view(place, data, lane).contains(&step).then_some((lane, step))
     }
 
-    /// The gap after lane `lane`'s last drawn cell, to the right edge of the
-    /// cells, on a grid at `place` that shows `data`: where its length mark
-    /// is drawn and hovers. `None` for a lane that draws every step of its
-    /// slot, and while the gap is out of view (panel-widgets.md, Step grid,
-    /// Length mark).
-    pub fn mark_rect(&self, place: GridPlace, data: &GridData, lane: usize) -> Option<Rect> {
-        let side = f32::from(CELL_UNITS) * GRID;
-        let drawn = data.lanes.get(lane)?.len();
+    /// The room of lane `lane`'s length mark, on a grid at `place` that
+    /// shows `data`: the gap between its last played cell and its first
+    /// dimmed one, `inset` either side of the line between their squares,
+    /// as tall as a cell. The mark is drawn in its middle, and it hovers
+    /// and takes presses, which do nothing. `None` for a lane that plays
+    /// every cell it draws, and while the line is out of view
+    /// (panel-widgets.md, Step grid, Length mark).
+    pub fn mark_rect(&self, place: GridPlace, data: &GridData, lane: usize, inset: f32) -> Option<Rect> {
+        let played = data.played(lane);
         let end = place.first + usize::from(self.across);
-        if lane >= self.lanes.len() || drawn >= *data.steps.get(lane)? || drawn < place.first || drawn >= end {
+        if lane >= self.lanes.len() || played >= data.drawn(lane) || played <= place.first || played >= end {
             return None;
         }
-        let gap = self.cell_rect(place, lane, drawn);
-        Some(Rect::new(gap.position(), Size::new((end - drawn) as f32 * side, side)))
+        let after = self.cell_rect(place, lane, played);
+        Some(Rect::new(
+            Point::new(after.x - inset, after.y),
+            Size::new(2.0 * inset, after.height),
+        ))
     }
 
-    /// The lane whose length mark's gap holds `point`, on a grid at `place`
-    /// that shows `data`.
-    pub fn mark_at(&self, place: GridPlace, data: &GridData, point: Point) -> Option<usize> {
-        (0..self.lanes.len()).find(|&lane| self.mark_rect(place, data, lane).is_some_and(|gap| gap.contains(point)))
+    /// The lane whose length mark's room holds `point`, on a grid at
+    /// `place` that shows `data`.
+    pub fn mark_at(&self, place: GridPlace, data: &GridData, point: Point, inset: f32) -> Option<usize> {
+        (0..self.lanes.len()).find(|&lane| {
+            self.mark_rect(place, data, lane, inset)
+                .is_some_and(|room| room.contains(point))
+        })
     }
 
     /// The step of lane `lane` under `x`, clamped to its drawn steps in
@@ -385,41 +391,51 @@ impl GridView {
     }
 }
 
+/// What a dimmed cell's hover text and its screen reader description add:
+/// the cell is past its lane's length (panel-widgets.md, Step grid, Cells).
+pub const PAST_LENGTH: &str = "Past the length: it does not play.";
+
 /// What a lane's length mark says, as plain values: the app gives these
 /// on every light tick, and [`crate::PanelValues::set_grid_mark`] builds
 /// the words only when they change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LengthMark {
-    /// The length the grid draws: the length parameter's base value.
+    /// The length the grid plays undimmed: the length parameter's base
+    /// value.
     pub length: usize,
     /// The value playing, while a modulation moves the length.
     pub now: Option<usize>,
     /// The most steps the slot holds.
     pub most: usize,
-    /// The label of the knob that sets the length, if the panel has one.
-    pub knob: Option<&'static str>,
+    /// The label of the control that sets the length, if the panel has
+    /// one.
+    pub control: Option<&'static str>,
 }
 
 impl LengthMark {
     /// The mark's words, as [`length_words`] gives them.
     pub fn words(&self) -> String {
-        length_words(self.length, self.now, self.most, self.knob)
+        length_words(self.length, self.now, Some(self.most), self.control)
     }
 }
 
 /// The words of a lane's length mark (panel-widgets.md, Step grid, Length
 /// mark): "Length: 12 steps, now 10. The most is 16. Set it with the Length
-/// knob." `now` is the value playing, given only while it differs from the
-/// length the grid draws, and `knob` the label of the knob that sets it.
-pub fn length_words(length: usize, now: Option<usize>, most: usize, knob: Option<&str>) -> String {
+/// control." `now` is the value playing, given only while it differs from
+/// the length the grid plays undimmed, `most` the most the slot holds when
+/// it is known, and `control` the label of the control that sets it.
+pub fn length_words(length: usize, now: Option<usize>, most: Option<usize>, control: Option<&str>) -> String {
     let steps = if length == 1 { "step" } else { "steps" };
     let mut words = format!("Length: {length} {steps}");
     if let Some(now) = now.filter(|&now| now != length) {
         words.push_str(&format!(", now {now}"));
     }
-    words.push_str(&format!(". The most is {most}."));
-    if let Some(knob) = knob {
-        words.push_str(&format!(" Set it with the {knob} knob."));
+    words.push('.');
+    if let Some(most) = most {
+        words.push_str(&format!(" The most is {most}."));
+    }
+    if let Some(control) = control {
+        words.push_str(&format!(" Set it with the {control} control."));
     }
     words
 }
@@ -546,16 +562,19 @@ impl GridCell {
     }
 }
 
-/// What a step grid shows now: for each lane, its drawn steps. A lane is as
-/// long as its length parameter's base value, so steps past it are not
-/// drawn and keep their data.
+/// What a step grid shows now: for each lane, its drawn steps and how many
+/// of them play. A lane plays as many steps as its length parameter's base
+/// value; the cells past it are drawn dimmed and keep their data
+/// (panel-widgets.md, Step grid, Cells).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GridData {
-    /// Each lane's drawn cells, from its first step.
+    /// Each lane's drawn cells, from its first step. Read the count with
+    /// [`GridData::drawn`].
     pub lanes: Vec<Vec<GridCell>>,
-    /// Each lane's steps in its slot: the most its length can draw. A lane
-    /// that draws fewer has a length mark after its last drawn cell.
-    pub steps: Vec<usize>,
+    /// Each lane's played length: its cells from this one on are drawn
+    /// dimmed, after its length mark. A lane with no entry plays every
+    /// cell it draws. Read it with [`GridData::played`].
+    pub lengths: Vec<usize>,
     /// Each chord lane's cells in words, one for each drawn step: its
     /// entry, or what an empty cell plays ("continues A minor"); empty for a
     /// lane of another kind. The app writes them, so the hover text builds
@@ -571,6 +590,27 @@ pub struct GridData {
 }
 
 impl GridData {
+    /// How many cells lane `lane` draws: its played cells and the dimmed
+    /// ones past its length. Keys, scrolling, presses, and the screen
+    /// reader's cells reach every drawn cell.
+    pub fn drawn(&self, lane: usize) -> usize {
+        self.lanes.get(lane).map_or(0, Vec::len)
+    }
+
+    /// How many of lane `lane`'s drawn cells play: its length, or every
+    /// drawn cell for a lane with no length. "Step 3 of 12", the lane's
+    /// summary, the playing step, and the length mark count these.
+    pub fn played(&self, lane: usize) -> usize {
+        let drawn = self.drawn(lane);
+        self.lengths.get(lane).map_or(drawn, |&length| length.min(drawn))
+    }
+
+    /// True when step `step` of lane `lane` is past its length: drawn
+    /// dimmed, and it does not play.
+    pub fn past_length(&self, lane: usize, step: usize) -> bool {
+        step >= self.played(lane)
+    }
+
     /// True when chord lane `lane` draws no entry and plays nothing: every
     /// cell it draws is [`ChordMark::Empty`]. False for a lane with no
     /// chord marks.
@@ -851,8 +891,11 @@ impl DataGeometry {
 
 /// The cells of one grid at `place`: the lanes under the marker row and
 /// right of the column of lane names, each cell a rounded box inset from
-/// its square, and nothing past a lane's drawn steps or out of view; then
-/// its scrollbar, while it has somewhere to scroll.
+/// its square, and nothing past a lane's drawn steps or out of view. A cell
+/// past its lane's length is dimmed: the veil over its fill and its bar,
+/// and its outline drawn again on top in `control_edge`, since it is still
+/// a control (panel-widgets.md, Step grid, Cells). Then its scrollbar,
+/// while it has somewhere to scroll.
 fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<Shape> {
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
@@ -866,13 +909,30 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
                 Some(mark) => shapes.extend(chord_shapes(mark, inner, style)),
                 None => shapes.extend(cell_shapes(form, data.shows, cells[step], inner, style)),
             }
+            if data.past_length(lane, step) {
+                shapes.push(Shape::new(
+                    inner,
+                    controls.cell_radius,
+                    style.veil(),
+                    Color::TRANSPARENT,
+                    0.0,
+                ));
+                let edge = style.surfaces.control_edge;
+                shapes.push(Shape::new(
+                    inner,
+                    controls.cell_radius,
+                    Color::TRANSPARENT,
+                    edge,
+                    controls.edge,
+                ));
+            }
         }
-        // The length mark: an upright line just past the last drawn cell,
-        // as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
-        if let Some(gap) = view.mark_rect(place, data, lane) {
+        // The length mark: an upright line in the gap after the last played
+        // cell, as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
+        if let Some(room) = view.mark_rect(place, data, lane, inset) {
             let line = Rect::new(
-                Point::new(gap.x + inset, gap.y + inset),
-                Size::new(controls.edge, gap.height - 2.0 * inset),
+                Point::new(room.center().x - controls.edge / 2.0, room.y + inset),
+                Size::new(controls.edge, room.height - 2.0 * inset),
             );
             let edge = style.surfaces.control_edge;
             shapes.push(Shape::new(line, 0.0, edge, edge, 0.0));

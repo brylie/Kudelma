@@ -763,6 +763,26 @@ fn accepts_a_panel_that_fits() {
     assert_eq!(result, Ok(()));
 }
 
+/// A number with step buttons on a whole-number parameter registers, 7
+/// units wide; on a continuous one it is refused, and 5 units, its width
+/// without buttons, do not hold it (panel-widgets.md, Number).
+#[test]
+fn step_buttons_need_a_whole_number_and_seven_units() {
+    assert_eq!(with_panel!(7, 2, [Widget::number(0, 0, "mode").step_buttons()]), Ok(()));
+    let error = with_panel!(9, 2, [Widget::number(0, 0, "level").step_buttons()]).unwrap_err();
+    assert!(
+        error.contains("only a whole-number parameter has step buttons"),
+        "{error}"
+    );
+    let error = with_panel!(5, 2, [Widget::number(0, 0, "mode").step_buttons()]).unwrap_err();
+    assert!(error.contains("outside the panel"), "{error}");
+    assert_eq!(
+        crate::Widget::number(0, 0, "mode").step_buttons().kind.size(0),
+        (7, 2),
+        "each button is a unit-wide square"
+    );
+}
+
 #[test]
 fn refuses_panels_that_do_not_fit() {
     let refused = [
@@ -885,12 +905,54 @@ fn refuses_too_many_display_values() {
         params: &[],
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
-        displays: &[display("a"), display("b"), display("c"), display("d"), display("e")],
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+            display("i"),
+        ],
         data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
-    assert!(error.to_string().contains("more than 4 display values"), "{error}");
+    assert!(error.to_string().contains("more than 8 display values"), "{error}");
+}
+
+/// A module with exactly `MAX_DISPLAYS` (8) display values is accepted.
+#[test]
+fn accepts_the_most_display_values() {
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.eight_displays",
+        version: 1,
+        name: "Eight Displays",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+        ],
+        data: &[],
+        roles: &[],
+    };
+    assert_eq!(DESCRIPTOR.displays.len(), crate::MAX_DISPLAYS);
+    Registry::new().register(&DESCRIPTOR).unwrap();
 }
 
 /// A unit delay or audio output with a default the engine would ignore

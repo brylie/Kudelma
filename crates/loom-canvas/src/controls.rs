@@ -1088,7 +1088,7 @@ impl ControlGeometry {
                             ));
                         }
                     }
-                    WidgetViewKind::Number { .. } => {
+                    WidgetViewKind::Number { buttons, .. } => {
                         shapes.push(Shape::new(
                             number_box(rect, style),
                             style.canvas.controls.box_radius,
@@ -1096,6 +1096,9 @@ impl ControlGeometry {
                             style.surfaces.control_edge,
                             style.canvas.controls.body_edge,
                         ));
+                        if *buttons {
+                            shapes.extend(step_button_shapes(rect, position, style));
+                        }
                     }
                     // A surface that reads as a display, not an editable box.
                     WidgetViewKind::Readout { status, .. } => {
@@ -2463,6 +2466,108 @@ pub(crate) fn xy_throw(area: Rect, zoom: f32) -> f32 {
 /// A number's box, leaving a caption row above it.
 pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
     select_box(rect, style)
+}
+
+/// Which step button of a number: − steps down, + steps up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepButton {
+    /// The − before the text.
+    Down,
+    /// The + after the text.
+    Up,
+}
+
+impl StepButton {
+    /// How far one press moves the value, in whole steps.
+    pub fn sign(self) -> f32 {
+        match self {
+            Self::Down => -1.0,
+            Self::Up => 1.0,
+        }
+    }
+
+    /// True when the value at `position`, from 0 to 1, is already at this
+    /// button's end of the range: the button is drawn dimmed and takes no
+    /// press (panel-widgets.md, Number).
+    pub fn at_end(self, position: f32) -> bool {
+        match self {
+            Self::Down => position <= 0.0,
+            Self::Up => position >= 1.0,
+        }
+    }
+}
+
+/// A number's step buttons in its box `rect`: the − square at the box's
+/// left end and the + square at its right, each as tall as the box
+/// (panel-widgets.md, Number).
+pub fn step_buttons(rect: Rect, style: &Style) -> [(StepButton, Rect); 2] {
+    let boxed = number_box(rect, style);
+    let side = boxed.height;
+    [
+        (
+            StepButton::Down,
+            Rect::new(Point::new(boxed.x, boxed.y), Size::new(side, side)),
+        ),
+        (
+            StepButton::Up,
+            Rect::new(Point::new(boxed.x + boxed.width - side, boxed.y), Size::new(side, side)),
+        ),
+    ]
+}
+
+/// The step button of the number in `rect` under `point`, if any.
+pub(crate) fn step_button_at(rect: Rect, point: Point, style: &Style) -> Option<StepButton> {
+    step_buttons(rect, style)
+        .into_iter()
+        .find(|(_, square)| square.contains(point))
+        .map(|(button, _)| button)
+}
+
+/// The shapes of a number's step buttons in `rect`, its value at
+/// `position`: a rule in `control_edge` between each button and the text,
+/// and the − and + in the Plain role's text colour, or its Off colour on
+/// the button at its end of the range.
+fn step_button_shapes(rect: Rect, position: f32, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let [length, thick] = controls.step_sign;
+    let plain = &style.buttons.plain;
+    let mut shapes = Vec::new();
+    for (button, square) in step_buttons(rect, style) {
+        let rule_x = match button {
+            StepButton::Down => square.x + square.width - controls.edge / 2.0,
+            StepButton::Up => square.x - controls.edge / 2.0,
+        };
+        shapes.push(Shape::new(
+            Rect::new(Point::new(rule_x, square.y), Size::new(controls.edge, square.height)),
+            0.0,
+            style.surfaces.control_edge,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        let colour = if button.at_end(position) {
+            plain.off.text
+        } else {
+            plain.normal.text
+        };
+        let centre = square.center();
+        let mut stroke = |size: Size| {
+            shapes.push(Shape::new(
+                Rect::new(
+                    Point::new(centre.x - size.width / 2.0, centre.y - size.height / 2.0),
+                    size,
+                ),
+                controls.arrow_radius,
+                colour,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        };
+        stroke(Size::new(length, thick));
+        if button == StepButton::Up {
+            stroke(Size::new(thick, length));
+        }
+    }
+    shapes
 }
 
 /// True for a select list that is drawn but opens for nobody: an app list

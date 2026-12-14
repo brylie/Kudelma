@@ -13,6 +13,7 @@ mod io;
 mod midi;
 mod note;
 mod route;
+mod seq;
 mod voice;
 
 /// The controls whose longest values are cut in their caption's place while
@@ -44,6 +45,7 @@ const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     midi::ROWS_OFF_CENTRE,
     note::ROWS_OFF_CENTRE,
     route::ROWS_OFF_CENTRE,
+    seq::ROWS_OFF_CENTRE,
     voice::ROWS_OFF_CENTRE,
     // keep-sorted end
 ];

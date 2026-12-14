@@ -127,7 +127,12 @@ impl ItemFacts {
             PanelKind::Knob => WidgetKind::Knob,
             PanelKind::Fader => WidgetKind::Fader { vertical: true },
             PanelKind::HorizontalFader => WidgetKind::Fader { vertical: false },
-            PanelKind::Number => WidgetKind::Number,
+            // A number keeps its own step buttons; another control shown
+            // as a number has none.
+            PanelKind::Number => match self.own {
+                WidgetKind::Number { .. } => self.own,
+                _ => WidgetKind::Number { buttons: false },
+            },
             PanelKind::Toggle => WidgetKind::Toggle,
             PanelKind::Radio => WidgetKind::Radio,
             PanelKind::Select => WidgetKind::Select,
@@ -161,7 +166,7 @@ impl ItemFacts {
     /// True when the item can be shown as `kind`, its own kind included.
     fn can_show(&self, kind: PanelKind) -> bool {
         match (self.item, &self.own) {
-            (ItemKind::Param, WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number) => matches!(
+            (ItemKind::Param, WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. }) => matches!(
                 kind,
                 PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
             ),
@@ -194,7 +199,7 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Knob => PanelKind::Knob,
         WidgetKind::Fader { vertical: true } => PanelKind::Fader,
         WidgetKind::Fader { vertical: false } => PanelKind::HorizontalFader,
-        WidgetKind::Number => PanelKind::Number,
+        WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
         WidgetKind::Radio => PanelKind::Radio,
         WidgetKind::Select => PanelKind::Select,

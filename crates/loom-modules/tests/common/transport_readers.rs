@@ -10,7 +10,7 @@
 //! complete.
 
 use loom_core::{ModuleDescriptor, ModuleRole, PortDefault};
-use loom_modules::{clock, env, fx, gate, note, phase, transport};
+use loom_modules::{clock, env, fx, gate, note, phase, seq, transport};
 
 /// Every module source file under `crates/loom-modules/src` that calls
 /// `ctx.transport()`, with the name of each module descriptor it declares
@@ -53,6 +53,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
         ],
     ),
     ("phase/span.rs", &[("SPAN", &phase::SPAN)]),
+    ("seq/lanes.rs", &[("LANES", &seq::LANES)]),
     ("transport.rs", &[("TRANSPORT", &transport::TRANSPORT)]),
 ];
 

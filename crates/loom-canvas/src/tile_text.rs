@@ -446,10 +446,15 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
         WidgetViewKind::Number { .. } => {
             let box_rect = number_box(rect, style);
             let at = box_rect.center();
+            // Step buttons take a square at each end, as tall as the box.
+            let buttons = match kind {
+                WidgetViewKind::Number { buttons: true, .. } => 2.0 * box_rect.height,
+                _ => 0.0,
+            };
             Some((
                 Point::new(at.x, at.y - style.canvas.controls.box_text_lift),
                 Align::Center,
-                box_rect.width - 4.0,
+                box_rect.width - buttons - 4.0,
             ))
         }
         WidgetViewKind::Meter { clips: true, .. } => {

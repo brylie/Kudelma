@@ -726,6 +726,42 @@ fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32)
     record(g)
 }
 
+/// [`step_grid`] at `zoom`, with its one-lane Scale grid, 12 steps long,
+/// holding gates on at steps 1, 2, 3, 13, and 15: the two past the length
+/// draw dimmed under the veil, their outline kept, after the length mark
+/// (panel-widgets.md, Step grid, Cells).
+fn dimmed_grid(g: &mut Gallery, zoom: f32) -> Recording {
+    use loom_core::{ModuleId, Pattern, SlotData, Step};
+    let id = sequence_grid(g, zoom);
+    let slot = data_index!(test_modules::SEQUENCE, "scale");
+    let app = g.ui.app_mut();
+    // A slot at its default holds nothing and plays its default.
+    let SlotData::Pattern(pattern) = SlotData::played_default(&test_modules::SEQUENCE.data[slot]) else {
+        panic!("the scale");
+    };
+    let on = |p: Pattern, at| {
+        let step = Step {
+            on: true,
+            ..p.step(0, at)
+        };
+        p.with_step(0, at, step)
+    };
+    let dimmed = on((*pattern).clone(), 12)
+        .and_then(|p| on(p, 14))
+        .expect("a pattern that fits the slot");
+    app.session
+        .controller
+        .set_data_all(vec![(
+            ModuleId(id),
+            slot,
+            SlotData::Pattern(std::sync::Arc::new(dimmed)),
+        )])
+        .expect("the pattern");
+    app.refresh_values();
+    let _ = g.ui.redraw();
+    record(g)
+}
+
 /// [`step_grid`] at `zoom`, with the lane of gates and values pressed on
 /// `step`, before the press is a click or a drag: the cell's pressed fill
 /// over its bar (panel-widgets.md, Step grid, Pointer).
@@ -1261,6 +1297,17 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| step_grid(g, 1.0),
+        },
+        View {
+            name: "step-grid-dimmed",
+            shows: &[
+                "a one-lane grid 12 steps long draws 16 cells: the length mark after step 12, then four dimmed cells",
+                "dimmed gates on at steps 13 and 15: the veil over the fill, the outline kept in the edge colour",
+            ],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| dimmed_grid(g, 1.0),
         },
         View {
             name: "chord-cells",

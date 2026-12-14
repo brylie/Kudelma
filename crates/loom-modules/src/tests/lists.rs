@@ -33,6 +33,7 @@ mod phys;
 mod pitch;
 mod rand;
 mod route;
+mod seq;
 mod time;
 mod transport;
 mod ui;
@@ -59,6 +60,7 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     pitch::INSPECTOR_ONLY,
     rand::INSPECTOR_ONLY,
     route::INSPECTOR_ONLY,
+    seq::INSPECTOR_ONLY,
     ui::INSPECTOR_ONLY,
     voice::INSPECTOR_ONLY,
     // keep-sorted end
@@ -93,6 +95,7 @@ const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     pitch::NON_KNOB,
     rand::NON_KNOB,
     route::NON_KNOB,
+    seq::NON_KNOB,
     time::NON_KNOB,
     transport::NON_KNOB,
     voice::NON_KNOB,
@@ -173,6 +176,7 @@ const KEYS_NOT_FROM_LABELS_PARTS: &[&[AnyKey]] = &[
     note::KEYS_NOT_FROM_LABELS,
     phase::KEYS_NOT_FROM_LABELS,
     pitch::KEYS_NOT_FROM_LABELS,
+    seq::KEYS_NOT_FROM_LABELS,
     // keep-sorted end
 ];
 
@@ -208,6 +212,7 @@ const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     phys::STREAMS,
     rand::STREAMS,
     route::STREAMS,
+    seq::STREAMS,
     voice::STREAMS,
     // keep-sorted end
 ];

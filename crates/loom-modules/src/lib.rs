@@ -43,6 +43,7 @@ pub mod rand;
 pub mod route;
 #[cfg(feature = "test-modules")]
 pub mod sample;
+pub mod seq;
 mod steps;
 pub mod structure;
 #[cfg(feature = "test-modules")]
@@ -85,6 +86,7 @@ pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     pitch::MODULES,
     rand::MODULES,
     route::MODULES,
+    seq::MODULES,
     structure::MODULES,
     time::MODULES,
     transport::MODULES,
