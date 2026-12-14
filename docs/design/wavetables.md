@@ -351,7 +351,7 @@ Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contras
 
 ## Out of scope
 
-- **A drawn curve as a wave shape,** the other choice of trait TR-01. It reads curve data, not a table.
+- **A drawn curve as a wave shape,** the other choice of trait TR-01. It reads curve data, not a table. On an LFO it is met by the LFO's `phase` output into a Curve reader (MT-MOD-02). On the Oscillator it is out of scope here: a curve played at audio rate aliases, so it needs a path that turns a curve into a band-limited table, and the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)) to draw it.
 - **Spectral morphing** between frames, and frames made from a spectrum the player draws.
 - **Reading a frame length from a file's marker.** The one marker in common use has no published specification, so it is not read (ADR-0018).
 - **Stereo tables,** and a table that a module writes while it plays.
