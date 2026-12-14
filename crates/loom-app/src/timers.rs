@@ -166,6 +166,9 @@ impl Timer {
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
             | Message::Pane(_)
+            | Message::Larger(_)
+            | Message::CloseLarger
+            | Message::LargerWidget
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)
             | Message::Panic

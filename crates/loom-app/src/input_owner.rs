@@ -41,6 +41,9 @@ pub(crate) enum InputOwner {
     ProbeMenu,
     /// The tile's context menu.
     TileMenu,
+    /// The larger view of a curve or a step grid. A menu its widget opens
+    /// is over it.
+    Larger,
     /// Nothing is over the canvas.
     Canvas,
 }
@@ -48,7 +51,10 @@ pub(crate) enum InputOwner {
 impl App {
     /// Who has the input now.
     pub(crate) fn input_owner(&self) -> InputOwner {
-        self.overlays.owner()
+        match self.overlays.owner() {
+            InputOwner::Canvas if self.session.larger.shown.is_some() => InputOwner::Larger,
+            owner => owner,
+        }
     }
 
     /// Whether the canvas owns input, including its editor and shortcuts.
@@ -146,6 +152,10 @@ impl App {
             | InputOwner::ProbeMenu
             | InputOwner::TileMenu
             | InputOwner::Canvas => {}
+            // Escape its widget did not use closes it (panel-widgets.md,
+            // The editor host).
+            InputOwner::Larger if escape => self.larger_escape(),
+            InputOwner::Larger => {}
             InputOwner::Chooser if escape => self.overlays.chooser = None,
             InputOwner::Chooser => {}
             InputOwner::Preferences => match key {

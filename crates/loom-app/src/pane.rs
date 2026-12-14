@@ -187,6 +187,7 @@ impl App {
             session.pane.selection.clear();
             session.pane.names.clear();
             self.pane_menus_follow();
+            self.refresh_larger();
             return;
         };
         let title = session.hierarchy.tile_name(tile).unwrap_or_default();
@@ -204,6 +205,8 @@ impl App {
         self.pane_keys_follow(&before, &names);
         self.refresh_edit();
         self.pane_menus_follow();
+        // The larger view follows the tile it shows, in either view.
+        self.refresh_larger();
     }
 
     /// Moves the pane's keys with their control after its panel changed from
@@ -331,7 +334,8 @@ impl App {
             CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
             | CanvasEvent::AppListPicked { .. }
-            | CanvasEvent::GridCurrent { .. } => self.view_event(View::Pane, event),
+            | CanvasEvent::GridCurrent { .. }
+            | CanvasEvent::OpenLarger { .. } => self.view_event(View::Pane, event),
             CanvasEvent::Edit(event) => self.edit_event(event),
             // The pane's camera moved, as its zoom follows the canvas's. The
             // pointer may be over another cell now, so an expose drag works

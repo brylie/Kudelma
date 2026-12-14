@@ -57,6 +57,34 @@ pub(crate) fn next_part(part: CurvePart, points: usize, right: bool) -> Option<C
 }
 
 impl CanvasModel<'_> {
+    /// Ctrl+Enter (Cmd+Return on a Mac) on a focused curve or step grid:
+    /// asks the app to open its larger view (panel-widgets.md, Larger
+    /// view). True if it was that key. The focused widget wins over the
+    /// tile's own Ctrl+Enter, which opens a sub-patch. A larger view opens
+    /// nothing, and a repeat sends nothing again.
+    pub(super) fn open_larger_key(&self, state: &CanvasInput, press: KeyPress<'_>, out: &mut Reaction) -> bool {
+        let KeyPress {
+            key, modifiers, repeat, ..
+        } = press;
+        if *key != Key::Enter || !modifiers.shortcut() || modifiers.alt || modifiers.shift || self.larger {
+            return false;
+        }
+        let Some((module, widget)) = state.focus.control() else {
+            return false;
+        };
+        let opens = self
+            .scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(widget))
+            .is_some_and(|view| {
+                !view.hidden && matches!(view.kind, WidgetViewKind::Curve(_) | WidgetViewKind::Grid(_))
+            });
+        if opens && !repeat {
+            self.emit(out, CanvasEvent::OpenLarger { module, widget });
+        }
+        opens
+    }
+
     /// A key on a focused curve. True if the curve used it.
     ///
     /// Outside, Enter goes inside, and the arrows are taken and do

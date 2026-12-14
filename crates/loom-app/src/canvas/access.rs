@@ -62,14 +62,24 @@ pub(crate) fn canvas_nodes(
             Size::new(world.width, world.height),
         ))
     };
+    // The tile a larger view shows is covered by it, and its widgets'
+    // nodes are the larger view's.
+    let covered = |id: u32| snapshot.larger.as_ref().is_some_and(|larger| larger.tile.id == id);
     if shown == View::Pane {
         // The pane's one tile has no node: its widgets sit in the pane.
-        if let Some(pane) = &snapshot.pane {
+        if let Some(pane) = snapshot.pane.as_ref().filter(|pane| !covered(pane.tile.id)) {
             panel_nodes(&pane.tile, false, typed, list, ids, &window, nodes);
         }
         return;
     }
-    for tile in &snapshot.tiles {
+    if shown == View::Larger {
+        // Nor has the larger view's: its one widget sits in the dialog.
+        if let Some(larger) = &snapshot.larger {
+            panel_nodes(&larger.tile, false, typed, list, ids, &window, nodes);
+        }
+        return;
+    }
+    for tile in snapshot.tiles.iter().filter(|tile| !covered(tile.id)) {
         let tile_rect = window(tile.bounds);
         // The family word is in the name, since the header's icon is
         // decorative: "SVF, Filters and effects" (visual-system.md, Family
@@ -1385,7 +1395,7 @@ fn add_list(
     // the canvas it is in the tile, also when a slot's part is what `id` is
     // under: a part has no node of its own.
     let holder = match View::of(id) {
-        Some(View::Pane) => Vec::new(),
+        Some(View::Pane | View::Larger) => Vec::new(),
         _ => inside(&tile_id(designed.tile.id)),
     };
     built.held_in(holder);

@@ -50,6 +50,7 @@ impl loom_ui::App for App {
             .or_else(|| self.bar_click(id))
             .or_else(|| self.question_click(id))
             .or_else(|| self.help_click(id))
+            .or_else(|| self.larger_click(id))
             .or_else(|| self.chooser_click(id))
             .or_else(|| self.preferences_click(id))
             .or_else(|| self.menu_click(id))

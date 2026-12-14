@@ -18,6 +18,8 @@ pub(crate) enum View {
     Canvas,
     /// The Panel pane's controls (`pane.rs`).
     Pane,
+    /// The larger view of one curve or step grid (`larger.rs`).
+    Larger,
 }
 
 impl View {
@@ -26,12 +28,13 @@ impl View {
         match self {
             Self::Canvas => canvas_id(),
             Self::Pane => crate::pane::controls_id(),
+            Self::Larger => crate::larger::body_id(),
         }
     }
 
     /// The view `id` names, or the view of the part it names.
     pub(crate) fn of(id: &UiId) -> Option<Self> {
-        [Self::Canvas, Self::Pane]
+        [Self::Canvas, Self::Pane, Self::Larger]
             .into_iter()
             .find(|view| id.is_under(&view.id()))
     }
@@ -41,6 +44,7 @@ impl View {
         match self {
             Self::Canvas => Message::Canvas(event),
             Self::Pane => Message::Pane(event),
+            Self::Larger => Message::Larger(event),
         }
     }
 }
@@ -51,6 +55,7 @@ impl App {
         match view {
             View::Canvas => self.canvas_model(),
             View::Pane => self.pane_model(),
+            View::Larger => self.larger_model(),
         }
     }
 
@@ -59,6 +64,7 @@ impl App {
         match view {
             View::Canvas => self.canvas_key_policy(),
             View::Pane => self.pane_key_policy(),
+            View::Larger => self.larger_key_policy(),
         }
     }
 
@@ -67,6 +73,7 @@ impl App {
         match view {
             View::Canvas => self.session.scene.generation(),
             View::Pane => self.session.pane.scene.generation(),
+            View::Larger => self.session.larger.scene.generation(),
         }
     }
 
@@ -77,6 +84,7 @@ impl App {
         match view {
             View::Canvas => self.session.scene.lists_generation(),
             View::Pane => self.session.pane.scene.lists_generation(),
+            View::Larger => self.session.larger.scene.lists_generation(),
         }
     }
 
@@ -91,6 +99,7 @@ impl App {
         match view {
             View::Canvas => &self.session.selection,
             View::Pane => &self.session.pane.selection,
+            View::Larger => &self.session.larger.selection,
         }
     }
 
@@ -106,9 +115,13 @@ impl App {
     }
 
     /// The view that shows `tile` now. The pane's tile is in no level's
-    /// scene, so no tile is in two.
+    /// scene, so no tile is in two. A tile whose widget the larger view
+    /// shows is the larger view's while it is open, as the dialog covers
+    /// the view that opened it.
     pub(crate) fn view_of_tile(&self, tile: u32) -> View {
-        if self.pane_open && self.session.pane.selection.contains(&tile) {
+        if self.session.larger.selection.contains(&tile) {
+            View::Larger
+        } else if self.pane_open && self.session.pane.selection.contains(&tile) {
             View::Pane
         } else {
             View::Canvas
@@ -120,6 +133,7 @@ impl App {
         match self.view_of_tile(id) {
             View::Canvas => self.session.scene.module(id),
             View::Pane => self.session.pane.scene.module(id),
+            View::Larger => self.session.larger.scene.module(id),
         }
     }
 
@@ -128,6 +142,7 @@ impl App {
         match view {
             View::Canvas => self.pressed_outside.canvas,
             View::Pane => self.pressed_outside.pane,
+            View::Larger => self.pressed_outside.larger,
         }
     }
 }
@@ -139,6 +154,8 @@ pub(crate) struct PressedOutside {
     pub(crate) canvas: u64,
     /// Outside the Panel pane.
     pub(crate) pane: u64,
+    /// Outside the larger view's body.
+    pub(crate) larger: u64,
 }
 
 /// The view's open choice list, as its element holds it.

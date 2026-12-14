@@ -97,6 +97,22 @@ pub const DIALOG_MARGIN: f32 = DARK.chrome.dialog.margin;
 /// The room inside help's box.
 pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
 
+/// Inside the larger view of a curve or a step grid.
+pub const LARGER_PADDING: f32 = DARK.chrome.dialog.larger_padding;
+
+/// The share of the window the larger view takes, each way.
+pub const LARGER_SHARE: f32 = DARK.chrome.panels.larger_share;
+
+/// The larger view's least size, while the window has the room.
+pub const LARGER_MIN: loom_ui_core::Size =
+    loom_ui_core::Size::new(DARK.chrome.panels.larger_width, DARK.chrome.panels.larger_height);
+
+/// The larger view's title bar: its title and Close.
+pub const LARGER_TITLE_HEIGHT: f32 = DARK.chrome.panels.larger_title;
+
+/// The zoom the larger view draws its widget at.
+pub const LARGER_ZOOM: f32 = DARK.chrome.panels.larger_zoom;
+
 /// The least room the patch name keeps in the toolbar; a longer name is
 /// cut, with all of it in its hover text.
 pub const TITLE_MIN: f32 = DARK.chrome.window.title_min;

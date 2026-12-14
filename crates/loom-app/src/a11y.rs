@@ -304,7 +304,13 @@ impl crate::App {
         let graph = self.session.controller.graph();
         let hierarchy = &self.session.hierarchy;
         let mut ids = tree::WidgetIds::default();
-        if !self.pointer_reaches_window() {
+        // The larger view is a modal over the canvas but is no cover for
+        // its own widget, whose nodes say what has the keys.
+        let owner = self.input_owner();
+        if !matches!(
+            owner,
+            crate::input_owner::InputOwner::Canvas | crate::input_owner::InputOwner::Larger
+        ) {
             ids.set_covered();
         }
         ids.focused_port = self.session.outline.focus_port;
@@ -402,6 +408,17 @@ impl crate::App {
                 &pane.tile,
                 &under,
                 self.session.pane.scene.module(pane.tile.id),
+            );
+        }
+        // The larger view's widget is its tile's while it is open: the
+        // dialog is modal, and the tile it covers gives no nodes.
+        if let Some(larger) = &snapshot.larger {
+            let under = crate::larger::body_id().with(larger.tile.id);
+            self.add_widget_ids(
+                &mut ids,
+                &larger.tile,
+                &under,
+                self.session.larger.scene.module(larger.tile.id),
             );
         }
         ids
@@ -749,6 +766,9 @@ impl crate::App {
             .filter(|id| {
                 id.is_under(&crate::overlays::access::question_id())
                     || id.is_under(&crate::overlays::access::help_id())
+                    || (self.session.larger.shown.is_some()
+                        && id.is_under(&crate::larger::larger_id())
+                        && !id.is_under(&crate::larger::body_id()))
                     || id.is_under(&crate::licence_chooser::panel::licence_id())
                     || id.is_under(&crate::settings::preferences_id())
                     || self.runtime_menu().is_some_and(|menu| id.is_under(&menu.id))
@@ -769,6 +789,7 @@ impl crate::App {
                 accesskit::Action::Click => self
                     .question_click(&id)
                     .or_else(|| self.help_click(&id))
+                    .or_else(|| self.larger_click(&id))
                     .or_else(|| self.chooser_click(&id))
                     .or_else(|| self.preferences_click(&id))
                     .or_else(|| self.menu_click(&id))
@@ -940,6 +961,7 @@ impl crate::App {
         match view {
             View::Canvas => self.canvas_event(loom_canvas::CanvasEvent::PointerDown),
             View::Pane => self.pane_event(loom_canvas::CanvasEvent::PointerDown),
+            View::Larger => self.larger_event(loom_canvas::CanvasEvent::PointerDown),
         }
         // The runtime's focus goes to the view, which then reports the
         // control as the focused part.

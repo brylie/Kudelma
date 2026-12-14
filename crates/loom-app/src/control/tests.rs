@@ -3586,7 +3586,7 @@ fn locate_waits_once_for_the_draw_after_a_rebuild() {
     let heard = ui.deliver(Message::Located {
         call,
         target: "stats/learning".to_string(),
-        found,
+        found: Box::new(found),
         then: crate::control::AfterSearch::Locate,
     });
     assert!(receiver.try_recv().is_err(), "not answered before the draw: {heard:?}");
@@ -3657,7 +3657,7 @@ fn locate_on_the_canvas_does_not_wait_for_a_rebuild() {
     let _ = ui.deliver(Message::Located {
         call,
         target: "4".to_string(),
-        found,
+        found: Box::new(found),
         then: crate::control::AfterSearch::Locate,
     });
     let reply = receiver
@@ -3713,7 +3713,7 @@ fn locate_on_a_missing_module_answers_at_once() {
     let _ = ui.deliver(Message::Located {
         call,
         target: "999999".to_string(),
-        found,
+        found: Box::new(found),
         then: crate::control::AfterSearch::Locate,
     });
     let reply = receiver.try_recv().expect("answered before any draw");

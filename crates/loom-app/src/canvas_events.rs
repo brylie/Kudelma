@@ -311,7 +311,9 @@ impl App {
             CanvasEvent::TabOut { back } => match view {
                 View::Canvas => self.tab_out_of_canvas(back),
                 View::Pane => self.tab_out_of_pane(back),
+                View::Larger => self.tab_out_of_larger(),
             },
+            CanvasEvent::OpenLarger { module, widget } => self.open_larger(view, module, widget),
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
                 self.canvas_selected();

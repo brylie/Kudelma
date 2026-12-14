@@ -109,7 +109,14 @@ impl Message {
             Self::Control(_) | Self::ControlFrame(_) | Self::Located { .. } | Self::Captured { .. } => CONTROL,
 
             // The player's input.
-            Self::Canvas(_) | Self::Pane(_) | Self::RowDrag(..) | Self::Key(_) | Self::File(FileAction::Close) => INPUT,
+            Self::Canvas(_)
+            | Self::Pane(_)
+            | Self::Larger(_)
+            | Self::CloseLarger
+            | Self::LargerWidget
+            | Self::RowDrag(..)
+            | Self::Key(_)
+            | Self::File(FileAction::Close) => INPUT,
             Self::WindowRescaled => Class {
                 keeps_patch: true,
                 ..INPUT

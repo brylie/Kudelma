@@ -116,6 +116,9 @@ crate::group! {
         margin: Spacing,
         /// Inside help's box.
         help_padding: Spacing,
+        /// Inside the larger view of a curve or a step grid
+        /// (panel-widgets.md, Larger view).
+        larger_padding: Spacing,
     }
 }
 
@@ -126,6 +129,18 @@ crate::group! {
     pub struct Panels {
         /// Help's widest box.
         help_width: Size,
+        /// The share of the window the larger view of a curve or a step
+        /// grid takes, each way (panel-widgets.md, Larger view).
+        larger_share: Ratio,
+        /// The larger view's least width, while the window has the room.
+        larger_width: Size,
+        /// The larger view's least height, while the window has the room.
+        larger_height: Size,
+        /// The larger view's title bar: its title and Close.
+        larger_title: Size,
+        /// The zoom the larger view draws its widget at, so its points and
+        /// lines are larger than on a tile at 100%.
+        larger_zoom: Ratio,
         /// The question's box.
         question_width: Size,
         /// The licence chooser's box.
