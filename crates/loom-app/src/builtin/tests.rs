@@ -172,7 +172,8 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Changing melody",
             "Fade",
             "String model",
-            "FM operator"
+            "FM operator",
+            "Drum voice"
         ]
     );
 }

@@ -19,6 +19,7 @@ mod clock_logic;
 mod control_modules;
 mod copy_state;
 mod delay_effect;
+mod drum_voice;
 mod dynamics_eq_crossover;
 mod effect_chain;
 mod engine;
