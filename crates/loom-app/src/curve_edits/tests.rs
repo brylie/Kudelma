@@ -204,7 +204,7 @@ fn a_point_is_removed_but_not_an_end_or_a_marker() {
     // The status line says why, in the marker's own label.
     assert_eq!(
         kept_for_marker(&start, &HOLD, 2).as_deref(),
-        Some("This point holds the hold marker.")
+        Some("This point holds the Hold marker.")
     );
     assert_eq!(kept_for_marker(&start, &HOLD, 1), None, "no marker there");
 }
@@ -281,4 +281,29 @@ fn odd_symmetry_holds_in_every_edit() {
     assert_eq!((bent.points()[0].bend, bent.points()[3].bend), (0.4, -0.4));
     let added = edited(&start, &ODD, &CurveEdit::Add { x: 0.1 }).unwrap();
     assert_eq!(added.points().len(), 7, "a point and its twin");
+}
+
+/// A marker moves to any point, an end included, and the point it left can
+/// then go; a marker the slot does not declare, or a point past the last,
+/// edits nothing, and a marker the curve lacks is placed.
+#[test]
+fn a_marker_moves_to_any_point() {
+    let start = Curve::of_points(
+        [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]
+            .iter()
+            .map(|&[x, y]| CurvePoint::new(x, y))
+            .collect(),
+        vec![("hold".to_owned(), 1)],
+    );
+    let moved = edited(&start, &HOLD, &CurveEdit::Mark { marker: 0, point: 2 }).unwrap();
+    assert_eq!(moved.marker("hold"), Some(2));
+    let removed = edited(&moved, &HOLD, &CurveEdit::Remove { point: 1 }).unwrap();
+    assert_eq!(places(&removed), vec![[0.0, 0.0], [1.0, 0.0]]);
+    assert_eq!(removed.marker("hold"), Some(1), "it follows its point");
+    assert_eq!(edited(&start, &HOLD, &CurveEdit::Mark { marker: 0, point: 1 }), None);
+    assert_eq!(edited(&start, &HOLD, &CurveEdit::Mark { marker: 1, point: 0 }), None);
+    assert_eq!(edited(&start, &HOLD, &CurveEdit::Mark { marker: 0, point: 3 }), None);
+    let bare = curve(&[[0.0, 0.0], [1.0, 1.0]]);
+    let placed = edited(&bare, &HOLD, &CurveEdit::Mark { marker: 0, point: 0 }).unwrap();
+    assert_eq!(placed.marker("hold"), Some(0));
 }

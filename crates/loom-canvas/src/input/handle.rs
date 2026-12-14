@@ -1573,9 +1573,21 @@ impl CanvasModel<'_> {
                 (form != crate::LaneForm::Chords)
                     .then(|| ((cell.lane, cell.step), view.cell_rect(origin, cell.lane, cell.step)))
             });
-        let corner = state
-            .camera
-            .to_screen(cell.map_or(tile.position, |(_, rect)| rect.position()));
+        // Inside a curve, the menu is the selected point's, at the point.
+        let point = control
+            .zip(state.focus.curve_part())
+            .and_then(|((module, widget), focus)| {
+                let crate::input::CurvePart::Point(point) = focus.part else {
+                    return None;
+                };
+                let (_, layout, data) = self.curve_parts(module, widget)?;
+                Some((point, layout.to_world(*data.points.get(point)?)))
+            });
+        let corner = state.camera.to_screen(
+            cell.map(|(_, rect)| rect.position())
+                .or(point.map(|(_, at)| at))
+                .unwrap_or(tile.position),
+        );
         self.emit(
             out,
             CanvasEvent::TileMenu {
@@ -1584,6 +1596,7 @@ impl CanvasModel<'_> {
                 at: Point::new(bounds.x + corner.x, bounds.y + corner.y),
                 area: bounds,
                 cell: cell.map(|(cell, _)| cell),
+                point: point.map(|(point, _)| point),
                 by_key: true,
             },
         );
@@ -1613,7 +1626,8 @@ impl CanvasModel<'_> {
         bounds: Rect,
         out: &mut Reaction,
     ) {
-        let (output, anchor) = match self.hit(state, world) {
+        let hit = self.hit(state, world);
+        let (output, anchor) = match hit {
             Hit::Port(port) if port.output => match self.scene.port_position(port) {
                 Some(position) => (port, position),
                 None => return,
@@ -1633,6 +1647,13 @@ impl CanvasModel<'_> {
             // a curve, the menu is for that widget too (panels.md, Canvas
             // context menu).
             Hit::Widget { module, widget } | Hit::Curve { module, widget, .. } => {
+                let point = match hit {
+                    Hit::Curve {
+                        part: crate::input::CurvePart::Point(point),
+                        ..
+                    } => Some(point),
+                    _ => None,
+                };
                 self.emit(
                     out,
                     CanvasEvent::TileMenu {
@@ -1641,6 +1662,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell: None,
+                        point,
                         by_key: false,
                     },
                 );
@@ -1663,6 +1685,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell,
+                        point: None,
                         by_key: false,
                     },
                 );
@@ -1677,6 +1700,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell: None,
+                        point: None,
                         by_key: false,
                     },
                 );

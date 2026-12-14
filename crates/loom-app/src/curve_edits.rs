@@ -24,7 +24,8 @@ mod tests;
 /// symmetry, an edit on the left half acts on its twin on the right, the
 /// half the player edits, and the left half follows; the centre point
 /// stays. A point holding a marker, and an end point, are never removed,
-/// and a curve never has more than [`Curve::MAX_POINTS`] points.
+/// and a curve never has more than [`Curve::MAX_POINTS`] points. A marker
+/// moves to any point.
 pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Option<Curve> {
     let mut points = curve.points().to_vec();
     let mut markers = curve.markers().to_vec();
@@ -101,6 +102,17 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
                 }
             }
         }
+        // A marker moves to any point, and two markers may share one.
+        CurveEdit::Mark { marker, point } => {
+            let id = spec.markers.get(marker)?.id;
+            if point > last {
+                return None;
+            }
+            match markers.iter_mut().find(|(name, _)| name == id) {
+                Some((_, index)) => *index = point,
+                None => markers.push((id.to_owned(), point)),
+            }
+        }
     }
     let next = Curve::of_points(points, markers).fit(spec);
     (next != *curve).then_some(next)
@@ -151,13 +163,15 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
                 edit.clone()
             }
         }
-        CurveEdit::Add { .. } => edit.clone(),
+        // A marker names its point: the symmetry keeps the curve, not
+        // where a marker sits.
+        CurveEdit::Add { .. } | CurveEdit::Mark { .. } => edit.clone(),
     })
 }
 
 /// The words that say why a remove of `point` did nothing, when the point
 /// holds a marker of `curve` in a slot with `spec`, odd symmetry's twin
-/// counted: "This point holds the hold marker." `None` for any other
+/// counted: "This point holds the Hold marker." `None` for any other
 /// point (panel-widgets.md, Curve, Pointer).
 pub(crate) fn kept_for_marker(curve: &Curve, spec: &CurveSpec, point: usize) -> Option<String> {
     let point = if spec.odd {
@@ -170,7 +184,7 @@ pub(crate) fn kept_for_marker(curve: &Curve, spec: &CurveSpec, point: usize) -> 
     };
     let (id, _) = curve.markers().iter().find(|&&(_, index)| index == point)?;
     let label = spec.marker(id).map_or(id.as_str(), |marker| marker.label);
-    Some(format!("This point holds the {} marker.", label.to_lowercase()))
+    Some(format!("This point holds the {} marker.", label))
 }
 
 impl App {
@@ -224,6 +238,35 @@ impl App {
         self.press_slot(cell, false, found);
     }
 
+    /// The context menu's items for point `point` of the curve at `widget`
+    /// on `tile`: "Move Hold marker here" for each marker the slot declares
+    /// that is not on the point already, in the order the slot declares
+    /// them, each with its marker's index and the edit it sends
+    /// (panel-widgets.md, Curve, Context menu).
+    pub(crate) fn marker_items(&self, tile: u32, widget: usize, point: usize) -> Vec<(usize, String, crate::Message)> {
+        let Some((module, slot, spec)) = self.curve_slot(tile, widget) else {
+            return Vec::new();
+        };
+        let Some(curve) = self.shown_curve(module, slot) else {
+            return Vec::new();
+        };
+        if point >= curve.points().len() {
+            return Vec::new();
+        }
+        (spec.markers.iter().enumerate())
+            .filter(|(_, marker)| curve.marker(marker.id) != Some(point))
+            .map(|(index, marker)| {
+                let message = crate::Message::Canvas(loom_canvas::CanvasEvent::CurveEdit {
+                    module: tile,
+                    widget,
+                    edit: CurveEdit::Mark { marker: index, point },
+                    moving: false,
+                });
+                (index, format!("Move {} marker here", marker.label), message)
+            })
+            .collect()
+    }
+
     /// An edit of the curve `widget` drawn on `tile`. One made while the
     /// pointer moves is sent after the next frame; any other at once. An
     /// edit outside a press, as a menu item or a screen reader makes, is a
@@ -238,7 +281,17 @@ impl App {
         }
         if let Some(curve) = self.shown_curve(module, slot) {
             match edited(&curve, spec, edit) {
-                Some(next) => self.put_unsent(module, slot, SlotData::Curve(Arc::new(next)), moving),
+                Some(next) => {
+                    self.put_unsent(module, slot, SlotData::Curve(Arc::new(next)), moving);
+                    // A marker moved by the menu or a screen reader says
+                    // where it went; a flag's drag shows it.
+                    if let CurveEdit::Mark { marker, .. } = *edit
+                        && !moving
+                        && let Some(marker) = spec.markers.get(marker)
+                    {
+                        self.alerts.announce(crate::canvas::access::marker_here(marker.label));
+                    }
+                }
                 // A point the module reads is kept, and the status line says
                 // why, so a press that does nothing is never silent.
                 None => {

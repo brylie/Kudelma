@@ -795,6 +795,24 @@ pub(crate) fn grab_words(shows: GridAttribute) -> String {
     sentences(&[GRABBED.to_owned(), loom_canvas::grab_hint(shows).to_owned()])
 }
 
+/// The markers point `point` of `data` holds, as a screen reader says
+/// them, one short sentence each in its label: "Hold marker here.", or
+/// "Loop start marker here. Loop end marker here.", or nothing when it
+/// holds none (panel-widgets.md, Curve, Screen reader).
+pub(crate) fn marker_words(data: &loom_canvas::CurveData, point: usize) -> String {
+    let said: Vec<String> = (data.flags.iter())
+        .filter(|flag| flag.point == point)
+        .map(|flag| marker_here(&flag.label))
+        .collect();
+    said.join(" ")
+}
+
+/// "Hold marker here.": what a screen reader and the status line say of a
+/// marker on a point, in its label as the module declares it.
+pub(crate) fn marker_here(label: &str) -> String {
+    format!("{label} marker here.")
+}
+
 /// What the status line announces as a curve's selected part moves from
 /// `before` to `after`: a grab, with what its keys do, or a let-go on the
 /// same part. Nothing when the selection moves or ends, since the reader
@@ -863,14 +881,20 @@ fn curve_nodes(
         max: 1.0,
         step: Some(f64::from(loom_canvas::CURVE_POINT_STEP)),
     };
-    let grab = |access: Access, part| {
-        if grabbed == Some(part) {
-            access.description(GRABBED)
-        } else {
-            access
+    // A point's sliders say the markers it holds, then whether it is
+    // grabbed, so a screen reader hears what a flag shows.
+    let describe = |access: Access, part, holds: &str| {
+        let grab = (grabbed == Some(part)).then_some(GRABBED);
+        match (holds.is_empty(), grab) {
+            (true, None) => access,
+            (true, Some(grab)) => access.description(grab),
+            (false, None) => access.description(holds.to_owned()),
+            (false, Some(grab)) => access.description(format!("{holds} {grab}")),
         }
     };
+    let grab = |access: Access, part| describe(access, part, "");
     for (point, &[x, y]) in data.points.iter().enumerate() {
+        let holds = marker_words(data, point);
         let end = point == 0 || point + 1 == count;
         let part = loom_canvas::CurvePart::Point(point);
         let time = Access::new(Role::Slider, format!("Point {} {}", point + 1, view.x_word)).value(number(x, 0.0));
@@ -889,9 +913,16 @@ fn curve_nodes(
             .action(Action::Increment)
             .action(Action::Decrement)
             .action(Action::SetValue);
+        // Each opens the point's menu, which moves a marker to it.
         for (level, access) in [(false, time), (true, level)] {
+            let access = access.action(Action::ShowContextMenu);
             let piece = Piece::CurvePoint { point, level };
-            let built = add(nodes, &piece_id(id, kind, piece), grab(access, part), around([x, y]));
+            let built = add(
+                nodes,
+                &piece_id(id, kind, piece),
+                describe(access, part, &holds),
+                around([x, y]),
+            );
             if focusable {
                 built.focusable();
             }

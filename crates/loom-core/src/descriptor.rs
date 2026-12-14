@@ -20,7 +20,7 @@ pub use category::{CATEGORIES, Category, category_by_slug};
 pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
     BufferSpec, CurveMarker, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS,
-    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, PatternSpec,
+    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, MarkerFlag, PatternSpec,
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{

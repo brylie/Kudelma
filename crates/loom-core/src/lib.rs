@@ -187,7 +187,7 @@ pub use descriptor::number_text;
 pub use descriptor::percent_points;
 pub use descriptor::percent_text;
 pub use descriptor::seconds_text;
-pub use descriptor::{CurveMarker, CurveSpec};
+pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
 pub use descriptor::{CurveSnap, CurveWidget};
 pub use display::DisplayReader;
 pub use display::DisplaySource;

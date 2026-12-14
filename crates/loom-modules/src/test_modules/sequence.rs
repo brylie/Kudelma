@@ -19,7 +19,7 @@ const ROWS_STEPS: usize = 64;
 ///
 /// | Slot | Holds |
 /// |---|---|
-/// | `curve` | a curve with a `hold` marker |
+/// | `curve` | a curve with a `hold` marker and a `start` and `end` span |
 /// | `shape` | a curve that wraps, and starts as a triangle |
 /// | `pattern` | a lane of gates and values with attributes, a gate lane, a value lane, and a chord lane |
 /// | `scale` | a gate lane with no attributes, and the first 3 steps on in a new module |
@@ -97,7 +97,11 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 DataKind::Curve(CurveSpec {
                     wrap: false,
                     odd: false,
-                    markers: &[CurveMarker::new("hold", "Hold")],
+                    markers: &[
+                        CurveMarker::new("hold", "Hold"),
+                        CurveMarker::new("start", "Start").starts(),
+                        CurveMarker::new("end", "End").ends(),
+                    ],
                 }),
                 DataDefault::Empty,
             )

@@ -246,6 +246,7 @@ impl Sheet {
         sheet.add_small_faces(plain);
         sheet.add_driven(frames)?;
         sheet.add_attributes(plain, frames)?;
+        sheet.add_markers(frames)?;
         Ok(sheet)
     }
 
@@ -489,6 +490,55 @@ impl Sheet {
                     open: true,
                     ..Pose::default()
                 }));
+        }
+        Ok(())
+    }
+
+    /// For each curve whose slot declares markers, a cell of a sample curve
+    /// that holds them all, so each flag and its label show, at the box's
+    /// edges too: a point's flags on the peak, where they hang below it, and
+    /// a span from the third point to the last (panel-widgets.md, Curve,
+    /// Markers).
+    fn add_markers(&mut self, frames: usize) -> Result<(), String> {
+        let module = self.module;
+        for widget in module.panel.widgets {
+            let Some(slot) = widget.data_slot().and_then(|name| module.data_index(name)) else {
+                continue;
+            };
+            let loom_core::DataKind::Curve(spec) = module.data[slot].kind else {
+                continue;
+            };
+            if !matches!(widget.kind, WidgetKind::Curve { .. }) || spec.markers.is_empty() {
+                continue;
+            }
+            let points = [(0.0, 0.2), (0.25, 1.0), (0.5, 0.45), (0.75, 0.6), (1.0, 0.3)]
+                .map(|(x, y)| loom_core::CurvePoint::new(x, y))
+                .to_vec();
+            let markers = spec
+                .markers
+                .iter()
+                .map(|marker| {
+                    let point = match marker.flag {
+                        loom_core::MarkerFlag::Point => 1,
+                        loom_core::MarkerFlag::Starts => 2,
+                        loom_core::MarkerFlag::Ends => 4,
+                    };
+                    (marker.id.to_owned(), point)
+                })
+                .collect();
+            let curve = loom_core::SlotData::Curve(std::sync::Arc::new(loom_core::Curve::of_points(points, markers)));
+            let mut app = open(module_view::hollow(module), ReducedMotion::Off)?;
+            if let Some(fitted) = curve.fitted(&module.data[slot]) {
+                let _ = app
+                    .session
+                    .controller
+                    .set_data_all(vec![(loom_core::ModuleId(MODULE), slot, fitted.value)]);
+                app.refresh_values();
+            }
+            app.run_engine(frames.min(STILL));
+            self.patches.push(app);
+            let label = format!("{} markers", module.data[slot].label);
+            self.cells.push(Cell::new(label, self.patches.len() - 1));
         }
         Ok(())
     }

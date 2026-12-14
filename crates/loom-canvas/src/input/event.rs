@@ -325,7 +325,7 @@ pub enum CanvasEvent {
     /// message for every frame of a drag.
     Camera(Camera),
     /// A tile was right-clicked without moving, or its menu was asked for
-    /// with the menu key or Shift+F10.
+    /// with the menu key, Shift+F10, or Alt+Enter.
     TileMenu {
         /// The module whose menu opens.
         module: u32,
@@ -342,6 +342,11 @@ pub enum CanvasEvent {
         /// first. `None` elsewhere, and on a chord cell, which has none
         /// (panel-widgets.md, Step grid, Context menu).
         cell: Option<(usize, usize)>,
+        /// The curve point under the pointer, or selected when a key asked,
+        /// counted from 0, when the widget is a curve: the menu then has the
+        /// point's own items first. `None` elsewhere (panel-widgets.md,
+        /// Curve, Context menu).
+        point: Option<usize>,
         /// True when a key asked for it: the menu then opens on its first
         /// item, as a menu opened from the keyboard does.
         by_key: bool,
@@ -617,6 +622,15 @@ pub enum CurveEdit {
     /// Point `point` goes. End points and a point that holds a marker stay.
     Remove {
         /// The point.
+        point: usize,
+    },
+    /// The slot's marker `marker`, counted in the order the slot declares
+    /// its markers, moves to point `point` (panel-widgets.md, Curve,
+    /// Pointer).
+    Mark {
+        /// The marker.
+        marker: usize,
+        /// The point it goes to.
         point: usize,
     },
 }

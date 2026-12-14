@@ -41,7 +41,7 @@ pub(crate) fn next_part(part: CurvePart, points: usize, right: bool) -> Option<C
     let place = match part {
         CurvePart::Point(i) => 2 * i,
         CurvePart::Segment(i) => 2 * i + 1,
-        CurvePart::Space => return None,
+        CurvePart::Flag(_) | CurvePart::Space => return None,
     };
     let last = (2 * points).checked_sub(2)?;
     let next = if right {
@@ -279,7 +279,7 @@ impl CanvasModel<'_> {
                 let line = pieces().map(|piece| stroke(piece, controls.curve_line, p.surfaces.text));
                 band.chain(line).collect()
             }
-            CurvePart::Space => Vec::new(),
+            CurvePart::Flag(_) | CurvePart::Space => Vec::new(),
         }
     }
 
@@ -292,7 +292,7 @@ impl CanvasModel<'_> {
             (CurvePart::Point(_), true) => POINT_GRAB_HINT,
             (CurvePart::Segment(_), false) => SEGMENT_KEYS_HINT,
             (CurvePart::Segment(_), true) => SEGMENT_GRAB_HINT,
-            (CurvePart::Space, _) => return None,
+            (CurvePart::Flag(_) | CurvePart::Space, _) => return None,
         })
     }
 }
