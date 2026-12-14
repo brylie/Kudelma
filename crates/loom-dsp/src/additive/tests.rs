@@ -299,3 +299,56 @@ fn the_sine_is_within_1e_7() {
     assert!((sine(0.25) - 1.0).abs() < 1e-7);
     assert!((sine(-0.25) + 1.0).abs() < 1e-7);
 }
+
+/// Turning Drift back to 0 puts every partial back on its ratio: the
+/// offsets stop moving, where drift left them.
+#[test]
+fn drift_back_to_0_stops_the_wandering() {
+    let mut bank = Bank::new(RATE, 4);
+    bank.set(Settings {
+        drift: 1.0,
+        ..Settings::DEFAULT
+    });
+    render(&mut bank, 220.0, 9_600);
+    assert!(bank.drift.iter().take(16).any(|&d| d != 0.0));
+    bank.set(Settings::DEFAULT);
+    assert!(bank.drift.iter().all(|&d| d == 0.0));
+    let left = bank.partials().offset;
+    render(&mut bank, 220.0, 9_600);
+    assert_eq!(bank.partials().offset, left, "harmonic and still, the offsets hold");
+}
+
+/// The partials do not reach 0 drift together: at no update are all of
+/// them within a hair of 0.
+#[test]
+fn the_partials_drift_out_of_step() {
+    let mut bank = Bank::new(RATE, 8);
+    bank.set(Settings {
+        drift: 1.0,
+        ..Settings::DEFAULT
+    });
+    for _ in 0..(10 * 48_000 / DRIFT_EVERY as usize) {
+        for _ in 0..DRIFT_EVERY {
+            bank.advance(220.0 / RATE);
+        }
+        assert!(bank.drift.iter().take(16).any(|d| d.abs() > MOST_DRIFT / 50.0));
+    }
+}
+
+/// The sine gives these exact bits on every machine: it uses only `+`,
+/// `−`, `×`, `abs`, `copysign`, and `floor`, which IEEE 754 rounds the same
+/// way everywhere. A separate Python calculation of the same steps gives
+/// the same bits. A platform `sin` swapped in would fail here.
+#[test]
+fn the_sine_gives_the_same_bits_everywhere() {
+    let golden: [(f64, u64); 5] = [
+        (0.1, 4_603_469_518_431_669_491),
+        (0.3, 4_606_741_575_062_091_139),
+        (0.7, 13_830_113_611_916_866_947),
+        (-2.45, 13_822_610_412_055_554_364),
+        (12.3456, 4_605_605_759_888_547_324),
+    ];
+    for (x, bits) in golden {
+        assert_eq!(sine(x).to_bits(), bits, "x = {x}");
+    }
+}

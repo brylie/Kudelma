@@ -21,7 +21,7 @@ use loom_core::{
     EngineConfig, EngineParts, InputKey, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, create_engine, input,
     output, param,
 };
-use loom_dsp::additive::{Bank, Partials};
+use loom_dsp::additive::{Bank, Partials, Settings};
 use loom_dsp::hard_sync::{Shape, Wave};
 use loom_modules::{io, osc, phase};
 use loom_test::{Harness, Signal};
@@ -125,8 +125,10 @@ fn out(descriptor: &'static ModuleDescriptor) -> OutputKey {
     descriptor.output_key("out")
 }
 
-/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`].
-// edge: the Pulse's width is looked up by name for a module from the registry.
+/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`]
+/// and the Additive with no drift.
+// edge: the Pulse's width and the Additive's drift are looked up by name for a
+// module from the registry.
 #[allow(clippy::disallowed_methods)]
 fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
     let mut harness = Harness::new(descriptor)
@@ -134,6 +136,11 @@ fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harn
         .input(key(descriptor, "pitch"), Signal::constant(pitch::from_hz(hz as f32)));
     if descriptor.param_index("width").is_some() {
         harness = harness.param(descriptor.param_key("width"), WIDTH);
+    }
+    // The Additive drifts by default, so its cycles would not repeat:
+    // still, it plays the exact harmonic wave the reference reads.
+    if descriptor.param_index("drift").is_some() {
+        harness = harness.param(descriptor.param_key("drift"), 0.0);
     }
     harness
 }
@@ -299,6 +306,30 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
             left * 100.0
         );
     }
+}
+
+/// With one partial, the Additive synced keeps under the basic shapes' 6%,
+/// as Sine does: its 12% bound comes from the bends of many partials, and
+/// this pins the sync path itself (navigator ruling, 2026-12-14).
+#[test]
+fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
+    const SKIP: usize = 480;
+    let descriptor = &osc::ADDITIVE;
+    let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
+    let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
+        .param(param!(osc::ADDITIVE, "partials"), 1.0)
+        .input(key(descriptor, "sync"), Signal::phase(MASTER));
+    let played = render(descriptor, &synced);
+    let mut bank = Bank::new(RATE, 1);
+    bank.set(Settings {
+        partials: 1,
+        ..Settings::DEFAULT
+    });
+    bank.advance(hz / RATE);
+    let second = RATE as usize;
+    let reference = naive(bank.partials(), hz / RATE, SKIP + second);
+    let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
+    assert!(left < 0.06, "{:.1}% of the naive alias power left", left * 100.0);
 }
 
 /// An engine with output safety off, so the output is what the patch plays.

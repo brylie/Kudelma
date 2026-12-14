@@ -87,7 +87,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
                           the wandering.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            default: 0.2,
             unit: "",
             options: ParamOptions::DEFAULT,
         },

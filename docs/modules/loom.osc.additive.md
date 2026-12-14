@@ -37,7 +37,7 @@ A tone made of up to 64 sine partials. Slope sets how fast they fall, Balance tu
 | **Slope** (`slope`) | 0 to 3 | 1 | How fast the partials fall: each is 1 over its number to this power. 0 is flat, 1 a saw's spectrum, 2 a triangle's. |
 | **Balance** (`balance`) | -1 to 1 | 0 | Down to -1 turns the even partials off, for a hollow, square-like tone. Up to 1 turns the odd ones off, the fundamental too, for a tone an octave up. |
 | **Stretch** (`stretch`) | 0 to 1 | 0 | Spreads the partials above the harmonics, as in a stiff string. A little sounds like a piano; a lot sounds like a bell. |
-| **Drift** (`drift`) | 0 to 1 | 0 | Lets each partial wander slowly in pitch, by up to 1%, so the tone lives. The Seed picks the wandering. |
+| **Drift** (`drift`) | 0 to 1 | 0.2 | Lets each partial wander slowly in pitch, by up to 1%, so the tone lives. The Seed picks the wandering. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks how the partials drift. The same seed drifts the same way. |
 
 ## Panel
@@ -62,9 +62,9 @@ The Additive builds its tone from sines, its partials: the first at the pitch, a
 - **Slope** sets how fast the partials fall. At 1 the tone is close to a saw; at 2 it is soft like a triangle; at 0 every partial is as loud as the first, a bright buzz.
 - **Balance** turns the odd or the even partials down. To the left it is hollow, like a square or a clarinet; all the way to the right only the even partials play, and the tone sounds an octave up.
 - **Stretch** spreads the partials above their usual places, as a stiff string does. A little sounds like a piano's upper notes; a lot sounds like a bell.
-- **Drift** lets each partial wander slowly in pitch, so the tone lives and shimmers. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
+- **Drift** lets each partial wander slowly in pitch, so the tone lives and shimmers. It starts at 0.2; at 0 the tone is an exact harmonic wave that repeats cycle for cycle. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
 
-**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](loom.osc.sine.md). With Stretch and Drift at 0, a phase cable reads the tone like a table.
+**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](loom.osc.sine.md). With Stretch and Drift at 0, a phase cable reads the tone like a table, and hard sync repeats exactly.
 
 The tone stays within -1 to 1. With many partials and a low Slope, most of its energy is in the partials, so it can sound quieter than a saw at the same setting.
 

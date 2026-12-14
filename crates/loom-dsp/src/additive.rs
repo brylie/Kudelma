@@ -25,7 +25,7 @@
 //! passes 1. A partial whose frequency nears the top of the band fades out,
 //! so a rising pitch never folds it back down as an alias.
 
-use crate::gradient_noise::gradient_noise;
+use crate::gradient_noise::{gradient_noise, slope};
 use crate::hard_sync::Wave;
 use core::f64::consts::TAU;
 
@@ -128,9 +128,11 @@ pub fn band_fade(share: f64) -> f64 {
     ((HIGHEST_SHARE - share) / (HIGHEST_SHARE - FADE_FROM)).clamp(0.0, 1.0)
 }
 
-/// `sin(2π x)` for `x` in cycles, to within 1e-7, from only `+`, `−` and
-/// `×`, so it gives the same bits on every machine and costs a third of
-/// `f64::sin`.
+/// `sin(2π x)` for `x` in cycles, to within 1e-7, at about half the cost
+/// of `f64::sin`. It uses only `+`, `−`, `×`, `abs`, `copysign`, and
+/// `floor`, which IEEE 754 rounds the same way everywhere, so it gives the
+/// same bits on every machine; a golden-bits test pins that. It is a fast
+/// sine for sums of many partials, not an exact one.
 ///
 /// `x` is folded into the quarter cycle from −1/4 to 1/4, where `sin` is
 /// odd and the Taylor series to the `θ¹¹` term (M. Abramowitz and I. A.
@@ -281,6 +283,11 @@ impl Bank {
         if old.stretch != settings.stretch {
             self.ratios();
         }
+        if settings.drift == 0.0 {
+            // Drift off puts every partial back on its ratio, so the
+            // offsets stop moving (they keep where drift left them).
+            self.drift = [0.0; MOST_PARTIALS];
+        }
     }
 
     /// The settings in use.
@@ -355,7 +362,17 @@ impl Bank {
         self.countdown = DRIFT_EVERY - 1;
         let depth = 2.0 * MOST_DRIFT * self.settings.drift;
         for (k, drift) in self.drift.iter_mut().enumerate().take(self.settings.partials) {
-            *drift = depth * gradient_noise(self.seed, k as u32, self.point, self.along);
+            // Each partial starts at its own seeded place along its noise,
+            // so the partials never pass a lattice point, where the noise
+            // is 0, all together.
+            let layer = k as u32;
+            let along = self.along + 0.5 * (slope(self.seed, layer, u32::MAX) + 1.0);
+            let (point, along) = if along >= 1.0 {
+                (self.point.wrapping_add(1), along - 1.0)
+            } else {
+                (self.point, along)
+            };
+            *drift = depth * gradient_noise(self.seed, layer, point, along);
         }
         self.along += self.drift_step;
         if self.along >= 1.0 {
