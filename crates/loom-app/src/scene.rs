@@ -348,6 +348,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::Taps { .. } => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
+            } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
+                // A scope of the module's state has no output to take its
+                // words from, and no caption, as a framed display has none
+                // (panel-widgets.md, XY scope, A module's state).
+                ("", HoverText::new("State", STATE_SCOPE_HOVER, "").titled("State"))
             } else if w.shows_output() && d.meter_display(w).is_none() {
                 // A display's text is its output's: two texts for one signal
                 // could disagree. A display drawn in a frame has no caption:
@@ -1875,6 +1880,10 @@ pub struct XyOutput {
     pub dots: bool,
     pub rotate: bool,
 }
+
+/// The hover text of an XY scope of a module's state.
+const STATE_SCOPE_HOVER: &str =
+    "The system's own state, before the sound is shaped: a dot for each step of a map, a line through a flow.";
 
 /// The XY scopes on these modules (panel-widgets.md, XY scope).
 pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
