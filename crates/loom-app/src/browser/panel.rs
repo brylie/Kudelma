@@ -13,8 +13,8 @@
 //! section 5, rule 19).
 
 use super::{
-    About, Browser, DESCRIPTION_HEIGHT, HEADING_HEIGHT, INPUT_HEIGHT, INSERT_LINKED, LIST_HEIGHT, Message, Nav,
-    PADDING, ROW_HEIGHT, SPACING, WIDTH, browser_id, insert_linked_id, menu_id, search_id,
+    ABOUT_TEXT_HEIGHT, About, Browser, DESCRIPTION_HEIGHT, HEADING_HEIGHT, INPUT_HEIGHT, INSERT_LINKED, LIST_HEIGHT,
+    Message, Nav, PADDING, ROW_HEIGHT, SPACING, WIDTH, browser_id, insert_linked_id, menu_id, search_id,
 };
 use crate::App;
 use crate::style;
@@ -324,19 +324,18 @@ fn build_contents(panel: &Panel) -> Element {
     };
     let about = match &panel.about {
         // A long description clips, and the ID line under it stays: the
-        // description takes the room the ID leaves, so a font that wraps
-        // it to one more line never pushes the ID out.
+        // description gets a fixed height, the room the ID line leaves, so
+        // a font that wraps it to one more line never pushes the ID out.
         Some(about) => Element::column([
             Element::column([Element::text(about.text.clone(), style::BODY_TEXT)
                 .colour(looks.text)
                 .wrap()])
             .width(Length::FILL)
-            .height(Length::FILL)
+            .height(Length::Fixed(ABOUT_TEXT_HEIGHT))
             .clip(),
             Element::text(about.detail.clone(), style::SMALL_TEXT).colour(looks.quiet),
         ])
         .spacing(style::SPACE_TIGHT)
-        .height(Length::FILL)
         .key("about")
         .access(Access::label(format!("{} {}", about.text, about.detail))),
         None => Element::column([]),
