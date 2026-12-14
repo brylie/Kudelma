@@ -153,6 +153,13 @@ impl CanvasModel<'_> {
                     .or(display)
                     .or(title)
             }),
+            // A curve takes the pointer ahead of its tile, and has its own
+            // text, its summary in its axis words. A port label painted over
+            // it hovers as the port.
+            Some(Hit::Curve { module, widget, .. }) => state
+                .cursor
+                .and_then(|world| tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port))
+                .or(Some(HoverTarget::Control(module, widget))),
             // A step grid takes the pointer ahead of its tile. A lane's name
             // in its column gives the whole name, which the column may cut;
             // a cell gives what it holds; the gap with a lane's length mark
@@ -248,6 +255,14 @@ impl CanvasModel<'_> {
         match state.hover {
             Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
             Some(Hit::Handle { .. }) => Cursor::Crosshair,
+            // A curve's point moves every way, a segment bends up and down,
+            // and empty space in it moves the tile.
+            Some(Hit::Curve { part, .. }) => match part {
+                crate::input::CurvePart::Point(_) => Cursor::Crosshair,
+                crate::input::CurvePart::Segment(_) => Cursor::ResizeVertical,
+                crate::input::CurvePart::Space if !self.is_panel() => Cursor::Grab,
+                crate::input::CurvePart::Space => Cursor::default(),
+            },
             Some(Hit::Widget { module, widget }) => match self.widget_kind(module, widget) {
                 Some(WidgetViewKind::XyPad { .. }) => Cursor::Crosshair,
                 Some(WidgetViewKind::Range { .. }) => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),

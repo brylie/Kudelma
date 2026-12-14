@@ -303,11 +303,11 @@ fn a_library_item_is_inserted_as_a_copy() {
         .expect("the tile is on the canvas");
     assert_eq!(
         tile.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch"]
+        ["Pitch"]
     );
     assert_eq!(
         tile.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["out"]
+        ["Out"]
     );
     assert_eq!(tile.widgets.len(), 1, "the exposed gain on the surface");
     assert_eq!(app.session.controller.graph().nodes().count(), 6);
@@ -347,7 +347,7 @@ fn inserting_a_file_with_patch_wide_modules_leaves_them_out_with_a_note() {
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == arp).unwrap();
     assert_eq!(
         tile.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch", "Phase", "Reset"],
+        ["Pitch", "Phase", "Reset"],
         "the file's port, then one per dropped cable"
     );
     let graph = app.session.controller.graph();
@@ -1049,7 +1049,7 @@ fn a_changed_library_file_never_stops_the_patch_from_opening() {
         )
     );
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == voice).unwrap();
-    assert_eq!(tile.outputs[0].label, "audio");
+    assert_eq!(tile.outputs[0].label, "Audio");
     assert_eq!(app.current_patch().cables.len(), 1, "the note into the tile stays");
 
     // The file's fresh copy cannot play: it exposes a module it does not

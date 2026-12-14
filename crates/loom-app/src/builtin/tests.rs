@@ -173,7 +173,11 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Fade",
             "String model",
             "FM operator",
-            "Drum voice"
+            "Drum voice",
+            "Envelope filter",
+            "Tremolo",
+            "Harmonic tremolo",
+            "Auto-pan"
         ]
     );
 }
