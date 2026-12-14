@@ -353,9 +353,9 @@ impl App {
             self.alerts.warn(format!("Cannot swap {shown}: {why}"));
             return;
         }
-        if let Some(limit) = self.added_audio_past(added.amounts) {
+        if let Some(why) = self.item_past(added.amounts, &added.patch) {
             let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
-            self.alerts.warn(format!("Cannot swap {}: {limit}", name::shown(&name)));
+            self.alerts.warn(format!("Cannot swap {}: {why}", name::shown(&name)));
             return;
         }
         self.session.audio.store.looks.add(&added.looks);

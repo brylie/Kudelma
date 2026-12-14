@@ -725,6 +725,16 @@ pub(crate) fn each_in(
     }
 }
 
+/// The name of the built-in table that `raw` names, when this build does not
+/// know it, as `wobble` in `Buffer(builtin: "wobble")`. The slot plays its
+/// default, and the text is kept (`docs/design/wavetables.md`, The patch
+/// file).
+pub fn unknown_table(raw: &RawData) -> Option<String> {
+    let Written::Buffer { file, builtin, .. } = parse(&raw.text)?;
+    let id = builtin.filter(|_| file.is_none())?;
+    Builtin::from_id(&id).is_none().then_some(id)
+}
+
 /// The bytes of data that this build does not know in `modules`, and in the
 /// parts their slots hold: what counts towards [`MAX_ALL_RAW_DATA`].
 pub fn data_len(modules: &[PatchModule]) -> usize {

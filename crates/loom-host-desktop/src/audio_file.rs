@@ -74,6 +74,12 @@ pub enum LoadError {
     },
     /// The patch has no room for it.
     NoRoom(Limit),
+    /// The patch has no memory for the levels of a wavetable
+    /// (`docs/design/wavetables.md`, rule 28).
+    NoRoomForLevels {
+        /// The bytes its levels take.
+        levels: u64,
+    },
     /// A file that the player loaded, and that is past the limit of files once it is
     /// encoded.
     TooLarge {
@@ -107,7 +113,10 @@ impl LoadError {
 
     /// True when the file is good, and only does not fit.
     pub fn does_not_fit(self) -> bool {
-        matches!(self, Self::NoRoom(_) | Self::TooLarge { .. } | Self::Memory)
+        matches!(
+            self,
+            Self::NoRoom(_) | Self::NoRoomForLevels { .. } | Self::TooLarge { .. } | Self::Memory
+        )
     }
 }
 
@@ -138,6 +147,14 @@ impl fmt::Display for LoadError {
                 count_text(u64::from(*length))
             ),
             Self::NoRoom(limit) => limit.fmt(f),
+            Self::NoRoomForLevels { levels } => {
+                write!(
+                    f,
+                    "its levels need about {}, and {}",
+                    memory_text(*levels),
+                    Limit::Memory
+                )
+            }
             Self::TooLarge { encoded, room } => f.write_str(&file_too_large(*encoded, *room)),
             Self::Changed => f.write_str("it changed on the disk"),
             Self::Memory => f.write_str("there is not enough memory"),
@@ -636,6 +653,12 @@ fn check_room(
         originals, converted, ..
     } = load.room;
     let limit = if takes.original > originals {
+        // A table's levels take most of it, so the words name them.
+        if let Some(length) = table_length {
+            let levels = loom_core::wavetable_level_samples(frames, length) as u64;
+            let levels = levels * size_of::<f32>() as u64;
+            return Err(LoadError::NoRoomForLevels { levels });
+        }
         Limit::Memory
     } else if takes.converted > converted {
         Limit::Rate(load.sample_rate as u32)

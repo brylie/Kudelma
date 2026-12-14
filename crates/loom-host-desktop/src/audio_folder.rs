@@ -493,14 +493,26 @@ impl AudioStore {
     }
 
     /// The audio that the modules and the definitions of `patch` add to a patch. They
-    /// have no place in it yet, and so no files of their own there.
+    /// have no place in it yet, and so no files of their own there. With a place for
+    /// each built-in table they play, which counts once in a patch however many play
+    /// it (`docs/design/wavetables.md`, rule 27).
     pub fn places_added(&self, mut patch: Patch, registry: &Registry, rate: f32) -> Vec<Place> {
         let mut places = Vec::new();
+        let mut tables = Tables::default();
+        let modules = patch
+            .modules
+            .iter()
+            .chain(patch.subpatches.values().flat_map(|sub| &sub.modules));
+        for module in modules {
+            tables.of_kind(registry, &module.kind);
+        }
         patch.each_data(|place, module, entry| {
             let kind = place.held.as_deref().unwrap_or(&module.kind);
             let limits = audio_limits(registry, kind, &place.slot);
+            tables.of_entry(entry, limits);
             places.extend(self.place_added(entry, limits, rate));
         });
+        places.extend(tables.places());
         places
     }
 
