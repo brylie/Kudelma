@@ -29,6 +29,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         inset: 2.0,
         peak_width: 0.8,
         xy_fadest: 0.15,
+        xy_dot: 2.4,
     },
     grid_dot_spacing: 30.0,
     grid_dot_radius: 0.9,

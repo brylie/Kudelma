@@ -466,7 +466,8 @@ fn widget_builders_set_kind_place_and_names() {
         K::XyScope {
             y: "r",
             trail: None,
-            unipolar: false
+            unipolar: false,
+            dots: false
         }
     ));
     assert!(matches!(
@@ -927,6 +928,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             y: "y",
             trail: None,
             unipolar: false,
+            dots: false,
         },
         WidgetKind::Shape {
             width: 6,
@@ -1270,7 +1272,8 @@ fn an_xy_trail_is_held_in_its_window() {
         WidgetKind::XyScope {
             y: "y",
             trail: Some(trail),
-            unipolar: false
+            unipolar: false,
+            dots: false
         }
     );
 }
