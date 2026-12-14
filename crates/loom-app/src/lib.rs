@@ -1716,7 +1716,7 @@ impl App {
             .sync_scopes(&mut self.session.controller, &scopes);
         let pairs: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
-            .map(|scope| (scope.x, scope.y, scope.y_input))
+            .map(|scope| scope.source)
             .collect();
         self.session
             .engine
@@ -1797,11 +1797,7 @@ impl App {
                         dots: scope.dots,
                         rotate: scope.rotate,
                     };
-                    Some((
-                        self.session.engine.live.pair_probe(scope.x, scope.y)?,
-                        scope.widget,
-                        settings,
-                    ))
+                    Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
         );
         let activity = self.session.engine.live.activity_probes().collect();
@@ -1851,7 +1847,7 @@ impl App {
         .chain(
             scene::xy_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
-                .filter(|scope| self.session.engine.live.pair_probe(scope.x, scope.y).is_some())
+                .filter(|scope| self.session.engine.live.xy_probe(scope.source).is_some())
                 .map(|scope| scope.widget),
         )
         .collect();
@@ -2046,7 +2042,7 @@ impl App {
         }
         let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .iter()
-            .map(|scope| (scope.widget, self.session.engine.live.pair_probe(scope.x, scope.y)))
+            .map(|scope| (scope.widget, self.session.engine.live.xy_probe(scope.source)))
             .collect();
         self.give_traces(traces, &shown);
     }

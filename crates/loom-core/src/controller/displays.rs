@@ -86,7 +86,7 @@ impl Controller {
                 });
             }
         }
-        let id = self.probes.add_pair(PairProbe {
+        let id = self.probes.add_pair(PairProbe::Ports {
             x: x_output,
             y: y_output,
             y_input,
@@ -95,7 +95,21 @@ impl Controller {
         Ok(id)
     }
 
-    /// True if this probe is a paired probe that still exists.
+    /// Starts watching a module's own state as points, for an XY scope bound
+    /// to its state (`docs/design/telemetry.md`, State probes). The points
+    /// come from its first voice, as its display values do, and arrive as
+    /// [`PairChunk`](crate::PairChunk)s of kind
+    /// [`PairKind::State`](crate::PairKind::State).
+    ///
+    /// Remove it with [`Controller::remove_probe`].
+    pub fn add_state_probe(&mut self, module: ModuleId) -> Result<ProbeId, LoomError> {
+        self.node(module)?;
+        let id = self.probes.add_pair(PairProbe::State(module));
+        self.mark_dirty();
+        Ok(id)
+    }
+
+    /// True if this probe is a paired probe or a state probe that still exists.
     pub fn has_probe_pair(&self, id: ProbeId) -> bool {
         self.probes.pairs().contains_key(&id)
     }
@@ -171,8 +185,7 @@ impl Probes {
     pub(super) fn remove_on(&mut self, module: ModuleId) {
         self.watched
             .retain(|_, (target, _)| target.output().is_none_or(|from| from.module != module));
-        self.pairs
-            .retain(|_, pair| pair.x.module != module && pair.y.module != module);
+        self.pairs.retain(|_, pair| pair.modules().all(|m| m != module));
     }
 
     /// What a probe watches, and its kind.

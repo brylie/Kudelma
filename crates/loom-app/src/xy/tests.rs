@@ -10,6 +10,7 @@ fn feed(trace: &mut XyTrace, from: u64, pairs: &[[f32; 2]]) -> u64 {
         let mut chunk = PairChunk {
             probe: ProbeId(1),
             frame,
+            kind: loom_core::PairKind::Ports,
             len: part.len() as u32,
             values: [0.0; PAIR_CHUNK * 2],
         };
@@ -252,4 +253,59 @@ fn a_unipolar_scope_frames_0_to_1() {
     assert!(near(points[0], [0.5, 0.0]), "{points:?}");
     assert!(near(points[1], [0.0, -1.0]), "{points:?}");
     assert!(near(points[2], [1.0, 1.0]), "{points:?}");
+}
+
+/// Feeds state points in one chunk numbered from `first`, made in the block
+/// at engine frame `frame`, and returns the next number.
+fn feed_state(trace: &mut XyTrace, first: u64, frame: u64, points: &[[f32; 2]]) -> u64 {
+    let mut next = first;
+    for part in points.chunks(PAIR_CHUNK) {
+        let mut chunk = PairChunk {
+            probe: ProbeId(1),
+            frame,
+            kind: loom_core::PairKind::State { first: next },
+            len: part.len() as u32,
+            values: [0.0; PAIR_CHUNK * 2],
+        };
+        for (out, point) in chunk.values.as_chunks_mut::<2>().0.iter_mut().zip(part) {
+            out.copy_from_slice(point);
+        }
+        trace.push(&chunk);
+        next += part.len() as u64;
+    }
+    next
+}
+
+/// A state trace keeps the last 2048 points by count, however few frames
+/// they came in, and draws each one (panel-widgets.md, XY scope, A module's
+/// state).
+#[test]
+fn a_state_trace_keeps_the_last_points_by_count() {
+    let mut trace = XyTrace::new(RATE);
+    let points: Vec<[f32; 2]> = (0..3000).map(|i| [i as f32 / 3000.0, 0.5]).collect();
+    // All in one block's frame: the window is not frames but points.
+    feed_state(&mut trace, 0, 100, &points);
+    let drawn = trace.trace(60 * RATE as usize, 1.0, false, true);
+    assert_eq!(drawn.points.len(), MAX_POINTS);
+    let first_kept = point(points[3000 - MAX_POINTS], 1.0, 0.0, false);
+    assert_eq!(drawn.points[0], first_kept, "the oldest are dropped");
+}
+
+/// A gap in the points' numbers clears the trace, as a lost chunk does.
+#[test]
+fn a_gap_in_state_points_clears_the_trace() {
+    let mut trace = XyTrace::new(RATE);
+    let next = feed_state(&mut trace, 0, 0, &[[0.1, 0.1]; 40]);
+    feed_state(&mut trace, next + 5, 64, &[[0.2, 0.2]; 3]);
+    assert_eq!(trace.trace(RATE as usize, 1.0, false, true).points.len(), 3);
+}
+
+/// Points older than the window, counted back from the newest point's block,
+/// are not drawn: the 60 s cap.
+#[test]
+fn a_state_trace_drops_points_older_than_its_window() {
+    let mut trace = XyTrace::new(RATE);
+    let next = feed_state(&mut trace, 0, 0, &[[0.1, 0.1]; 10]);
+    feed_state(&mut trace, next, 61 * RATE as u64, &[[0.2, 0.2]; 4]);
+    assert_eq!(trace.trace(60 * RATE as usize, 1.0, false, true).points.len(), 4);
 }

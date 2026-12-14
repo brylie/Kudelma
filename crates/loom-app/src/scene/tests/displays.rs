@@ -247,7 +247,10 @@ fn an_xy_scope_reads_its_parameters_and_says_its_inputs() {
     assert_eq!(shown.len(), 1);
     assert_eq!((shown[0].range, shown[0].rotate), (1.0, false));
     assert!((shown[0].time - 0.02).abs() < 1e-6);
-    assert_eq!(shown[0].y_input, Some(c.input(xy, input!(display::XY, "y")).unwrap()));
+    let crate::live::XySource::Ports { y_input, .. } = shown[0].source else {
+        panic!("the Probe's XY scope reads two outputs");
+    };
+    assert_eq!(y_input, Some(c.input(xy, input!(display::XY, "y")).unwrap()));
     c.set(xy, param!(display::XY, "range"), 2.0).unwrap();
     c.set(xy, param!(display::XY, "rotate"), 1.0).unwrap();
     let shown = xy_outputs(c, &[xy.0]);

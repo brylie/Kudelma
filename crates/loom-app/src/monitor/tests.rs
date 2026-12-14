@@ -718,6 +718,7 @@ fn pair_chunk(probe: ProbeId, frame: u64, pair: impl Fn(u64) -> [f32; 2]) -> loo
     let mut chunk = loom_core::PairChunk {
         probe,
         frame,
+        kind: loom_core::PairKind::Ports,
         len: loom_core::PAIR_CHUNK as u32,
         values: [0.0; loom_core::PAIR_CHUNK * 2],
     };
