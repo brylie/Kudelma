@@ -28,6 +28,7 @@ mod faces;
 mod fade_builtin;
 mod first_step;
 mod first_values;
+mod fm_operator;
 mod follows_the_bar;
 mod gate_thresholds;
 mod hot_patch;
