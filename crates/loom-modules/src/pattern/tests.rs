@@ -119,11 +119,13 @@ fn the_count_readout_says_inside() {
         let displays = [0.0, count];
         let params: Vec<f32> = ESCAPE_TIME.params.iter().map(|p| p.default).collect();
         count_text(&PanelRead {
+            data: &[],
             displays: &displays,
             params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     assert_eq!(read(0.421_875), "0.42");

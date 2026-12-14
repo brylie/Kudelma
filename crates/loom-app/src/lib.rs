@@ -820,6 +820,8 @@ impl Message {
                     | M::ValueSubmit { .. }
                     | M::UnknownLabelDraft { .. }
                     | M::UnknownLabelApply { .. }
+                    | M::TextDraft { .. }
+                    | M::TextApply { .. }
                     | M::SubPatchNameDraft { .. }
                     | M::SubPatchNameApply { .. } => true,
                     M::Param { .. }

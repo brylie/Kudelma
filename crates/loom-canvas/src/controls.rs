@@ -117,6 +117,12 @@ pub struct WidgetValue {
     /// notes yet", in place of a value: drawn dim (panel-widgets.md,
     /// Readout).
     pub empty: bool,
+    /// A readout's status line, drawn under its box; empty for none
+    /// (panel-widgets.md, Readout).
+    pub status: String,
+    /// True when the status line is a problem, drawn in the warning text
+    /// style; false for a confirmation, in muted text.
+    pub status_warning: bool,
 }
 
 /// What a Keys widget shows (panel-widgets.md, Keys).
@@ -1092,9 +1098,9 @@ impl ControlGeometry {
                         ));
                     }
                     // A surface that reads as a display, not an editable box.
-                    WidgetViewKind::Readout { .. } => {
+                    WidgetViewKind::Readout { status, .. } => {
                         shapes.push(Shape::new(
-                            number_box(rect, style),
+                            readout_box(rect, *status, style),
                             style.canvas.controls.display_radius,
                             style.surfaces.tile,
                             style.surfaces.tile_edge,
@@ -2465,6 +2471,17 @@ pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
 /// keeps its text colour, since its text is information.
 pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
+}
+
+/// A readout's box: as a number box's, in the widget's first two rows. A
+/// status line takes the row under it (panel-widgets.md, Readout).
+pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
+    let rows = if status {
+        Rect::new(rect.position(), Size::new(rect.width, rect.height - GRID))
+    } else {
+        rect
+    };
+    number_box(rows, style)
 }
 
 /// The closed select box, leaving a caption row above it.

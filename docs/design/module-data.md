@@ -224,6 +224,18 @@ A tuning imported from a Scala `.scl` file ([scale and tuning, Import](scale-and
 - **A tuning cannot be cut to fit,** since leaving out a pitch moves the period or the classes. A tuning that does not read, or that has more than 64 pitches, loads as an empty slot, so Imported plays 12 equal, and the message says `Scale and Tuning "Tuning file": the imported tuning could not be read, so 12 equal plays. Saving the patch loses what did not fit.` A name longer than 80 characters is cut as it is read, with no message.
 - **The engine never reads the slot.** The Scale and Tuning module's tables carry the tuning to the audio thread, built on the control thread.
 
+### Text
+
+Text the player types, such as a [Send's name](routing.md#send-and-receive-mt-route-05).
+
+```ron
+"name": Text("drums"),
+```
+
+- **A slot says how many characters it holds,** at most 256, counted in characters and not bytes. Text past it is cut as it is read, and the message counts what was left out: `Send "Name": 12 characters were left out`.
+- **Written on one line, quoted as RON quotes a string,** and only while the slot holds text. An empty slot is the default, which no patch writes, and holds the text its descriptor declares (`DataDefault::Text`). The registry refuses a text default on another kind of slot.
+- **Text is a label, never code** ([ADR-0086](../adr/0086-no-module-evaluates-typed-formulas-or-code.md)). The engine never gets a Text slot, and nothing parses or runs its content. A module that needs the text, such as Send and receive matching names, reads it on the control thread.
+
 ## Buffer data
 
 **Settled:** audio is saved in a sidecar folder next to the patch.

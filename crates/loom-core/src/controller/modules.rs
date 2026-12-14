@@ -206,6 +206,23 @@ impl Controller {
         true
     }
 
+    /// Sets the level of the patch a module is on: the ids of the instances
+    /// it is inside, empty at the top level. A named link joins a Send and
+    /// a Receive of one scope only (ADR-0083), so a change on a Send or a
+    /// Receive needs a commit. Returns false if the module is absent.
+    pub fn set_scope(&mut self, id: ModuleId, scope: &[u32]) -> bool {
+        let Some(node) = self.graph.nodes.get_mut(&id) else {
+            return false;
+        };
+        if node.scope != scope {
+            node.scope = scope.to_vec();
+            if node.descriptor.role.link().is_some() {
+                self.dirty = true;
+            }
+        }
+        true
+    }
+
     /// Why this patch would refuse a module of `descriptor`, whatever its
     /// ID: today only a second Transport, since a patch has exactly one
     /// (clock.md). Adding asks this, and so does the module browser, which

@@ -148,9 +148,11 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Mixer](loom.mix.mixer.md) | `loom.mix.mixer` | Adds four signals, each with its own level and mute. For pan, use Stereo Mixer. |
 | [Mute](loom.route.mute.md) | `loom.route.mute` | Silences a signal while its button is on, with a fade out and a fade in so it never clicks. While a cable is in the gate, the gate decides instead. |
 | [Pan](loom.mix.pan.md) | `loom.mix.pan` | Places a sound between left and right, keeping its loudness. A stereo cable is balanced instead. |
+| [Receive](loom.route.receive.md) | `loom.route.receive` | Plays the input of the Send of the same name on this level of the patch, as a cable would. With no Send of its name, it outputs 0. |
 | [Remap](loom.level.remap.md) | `loom.level.remap` | Maps a range of input values onto a range of output values; with the defaults it turns bipolar into unipolar. |
 | [Scale](loom.level.factor-offset.md) | `loom.level.factor-offset` | Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap. |
 | [Selector](loom.route.selector.md) | `loom.route.selector` | Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random. |
+| [Send](loom.route.send.md) | `loom.route.send` | Passes its input, with no cable, to every Receive of the same name on this level of the patch. The name is set in the inspector. |
 | [Slew](loom.level.slew.md) | `loom.level.slew` | Limits how fast a signal can rise and fall. Times are per 1.0 of change: the same speed on any signal; a larger jump takes longer. |
 | [Split](loom.mix.split.md) | `loom.mix.split` | Separates a stereo cable into its two sides. |
 | [Stereo Mixer](loom.mix.stereo.md) | `loom.mix.stereo` | Adds four signals into a stereo mix, each with its own level, mute, and pan, which balances a stereo input. For a mix with no pan, use Mixer. |

@@ -268,3 +268,66 @@ fn a_marked_default_sets_its_markers() {
     assert_eq!(made.marker("hold"), Some(1));
     assert_eq!(SlotData::default_problem(&marked), None);
 }
+
+/// A text slot of `max_chars` characters, at its default `send`.
+fn text_slot(max_chars: usize) -> DataSlotSpec {
+    DataSlotSpec {
+        name: "name",
+        label: "Name",
+        description: "A test slot.",
+        kind: DataKind::Text(crate::descriptor::TextSpec { max_chars }),
+        saved: true,
+        default: DataDefault::Text("send"),
+    }
+}
+
+/// Text that is too long is cut to the slot with a count of the characters
+/// left out, counted in characters, not bytes; the default text fits as the
+/// slot's empty value (module-data.md, Text).
+#[test]
+fn text_is_cut_to_its_slot() {
+    let spec = text_slot(4);
+    let fitted = SlotData::Text(Arc::from("ééééab")).fitted(&spec).unwrap();
+    assert_eq!(fitted.value, SlotData::Text(Arc::from("éééé")));
+    assert_eq!(fitted.cut.characters, 2);
+    assert_eq!(fitted.cut.to_string(), "2 characters were left out");
+    let default = SlotData::Text(Arc::from("send")).fitted(&spec).unwrap();
+    assert_eq!(default.value, SlotData::Empty, "the default text is the empty value");
+    assert!(
+        SlotData::Text(Arc::from("a")).fitted(&slot(None)).is_none(),
+        "text does not fit audio"
+    );
+    assert_eq!(spec.problem(), None);
+}
+
+/// Text is a label: the engine never gets it, whatever it says, so nothing
+/// on the audio thread parses or runs it (module-data.md, Text).
+#[test]
+fn text_never_reaches_the_engine() {
+    let spec = text_slot(crate::MAX_TEXT_CHARS);
+    for text in ["a * 2", "sin(a)", "send"] {
+        let engine = SlotData::Text(Arc::from(text)).for_engine(&spec, 48_000.0);
+        assert_eq!(engine, SlotData::Empty, "{text}");
+    }
+    assert_eq!(SlotData::Empty.for_engine(&spec, 48_000.0), SlotData::Empty);
+    assert_eq!(SlotData::played_default(&spec), SlotData::Empty);
+}
+
+/// A text default is the descriptor's, never made in code: the registry
+/// refuses one on a slot that is not text, and takes any text on a text
+/// slot, as nothing reads it as code.
+#[test]
+fn a_text_default_must_suit_its_slot() {
+    let good = text_slot(crate::MAX_TEXT_CHARS);
+    assert_eq!(SlotData::default_problem(&good), None);
+    let any = DataSlotSpec {
+        default: DataDefault::Text("a * q"),
+        ..good
+    };
+    assert_eq!(SlotData::default_problem(&any), None);
+    let audio = DataSlotSpec {
+        default: DataDefault::Text("a"),
+        ..slot(None)
+    };
+    assert!(SlotData::default_problem(&audio).is_some());
+}

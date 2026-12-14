@@ -59,6 +59,9 @@ pub enum SlotData {
     /// A table with its levels, as the engine reads it. Never in the graph:
     /// [`crate::Controller`] makes it for the engine.
     Wavetable(Arc<Wavetable>),
+    /// Text the player typed, such as a link's name. It is a label: the
+    /// engine never gets it, and nothing parses or runs it.
+    Text(Arc<str>),
 }
 
 /// A value made to fit a slot.
@@ -131,6 +134,14 @@ impl SlotData {
         }
     }
 
+    /// The text, when the slot holds some.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
     /// True for audio, in memory or not.
     pub fn is_audio(&self) -> bool {
         matches!(self, Self::Buffer(_) | Self::File(_))
@@ -162,6 +173,16 @@ impl SlotData {
                 Some((curve, cut)) => (Self::Curve(Arc::new(curve)), cut),
                 None => (self.clone(), Cut::default()),
             },
+            (Self::Text(text), DataKind::Text(limits)) => match text.char_indices().nth(limits.max_chars) {
+                Some((end, _)) => (
+                    Self::Text(Arc::from(&text[..end])),
+                    Cut {
+                        characters: text[end..].chars().count(),
+                        ..Cut::default()
+                    },
+                ),
+                None => (self.clone(), Cut::default()),
+            },
             (Self::Pattern(pattern), DataKind::Pattern(limits)) if pattern.has_lanes_of(&limits) => {
                 match pattern.fitted(&limits) {
                     Some((pattern, cut)) => (Self::Pattern(Arc::new(pattern)), cut),
@@ -189,10 +210,12 @@ impl SlotData {
             }
             (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
             (DataDefault::Builtin(table), _) => Self::Builtin(table),
+            (DataDefault::Text(text), _) => Self::Text(Arc::from(text)),
             (DataDefault::Empty, DataKind::Buffer(limits)) if limits.wavetable => Self::Builtin(Builtin::Basic),
             (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
             (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
             (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
+            (DataDefault::Empty, DataKind::Text(_)) => Self::Text(Arc::from("")),
             (DataDefault::Empty, DataKind::Buffer(_) | DataKind::Tuning) => Self::Empty,
         }
     }
@@ -203,7 +226,10 @@ impl SlotData {
             DataDefault::Builtin(_) if !spec.buffer().is_some_and(|limits| limits.wavetable) => {
                 return Some("a built-in table is the default only of a wavetable slot");
             }
-            DataDefault::Empty | DataDefault::Builtin(_) => true,
+            DataDefault::Text(_) if !matches!(spec.kind, DataKind::Text(_)) => {
+                return Some("a text default is the default only of a text slot");
+            }
+            DataDefault::Empty | DataDefault::Builtin(_) | DataDefault::Text(_) => true,
             DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
             DataDefault::MarkedCurve(points, markers) => {
                 Curve::new(points.to_vec(), owned_markers(markers)).1.is_nothing()
@@ -257,6 +283,8 @@ impl SlotData {
             // The module reads its tuning through the scale tables, which
             // the controller builds from the graph's value.
             (Self::Tuning(_), DataKind::Tuning) => Self::Empty,
+            // Text is a label: the engine never gets it.
+            (Self::Text(_) | Self::Empty, DataKind::Text(_)) => Self::Empty,
             _ => Self::played_default(spec),
         }
     }
@@ -271,6 +299,8 @@ impl SlotData {
                 let table = Self::default_table(spec);
                 Self::builtin_wavetable(table).unwrap_or(Self::Empty)
             }
+            // Text is a label: the engine never gets it.
+            (_, DataKind::Text(_)) => Self::Empty,
             (DataDefault::Empty, _) => Self::Empty,
             _ => Self::default_of(spec),
         }

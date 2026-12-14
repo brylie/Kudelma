@@ -302,6 +302,7 @@ fn every_display_kind_has_its_word() {
                 width: 3,
                 text: None,
                 empty: None,
+                status: None,
             },
             "readout",
         ),

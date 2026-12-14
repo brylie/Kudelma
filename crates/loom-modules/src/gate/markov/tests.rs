@@ -303,11 +303,13 @@ fn the_readout_says_what_it_plays() {
         let mut params: Vec<f32> = MARKOV.params.iter().map(|p| p.default).collect();
         params[Markov::STYLE] = style;
         degree_text(&loom_core::PanelRead {
+            data: &[],
             displays,
             params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     assert_eq!(read(&[5.0, cents(700.0), 0.0, 1.0], 0.0), "Folk, major · degree 5, G4");

@@ -252,9 +252,10 @@ impl Inputs {
                         output,
                     };
                     match layout.nodes[v].descriptor.role {
-                        ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } => {
-                            self.downmixes[v].push(downmix)
-                        }
+                        ModuleRole::Dsp(_)
+                        | ModuleRole::Transport { .. }
+                        | ModuleRole::Scale { .. }
+                        | ModuleRole::Link { .. } => self.downmixes[v].push(downmix),
                         ModuleRole::AudioOutput => self.output_downmixes.push(downmix),
                         ModuleRole::UnitDelay => continue,
                     }

@@ -76,11 +76,13 @@ fn spoken(values: &[(usize, f32)], cabled: bool) -> String {
         params[index] = value;
     }
     spoken_line(&PanelRead {
+        data: &[],
         displays: &[],
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: if cabled { 1 << Ring::MOD_IN } else { 0 },
+        link: None,
     })
 }
 

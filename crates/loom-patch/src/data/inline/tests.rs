@@ -773,3 +773,26 @@ fn a_long_tuning_name_is_cut() {
     let entries = format!("\"tuning\": Tuning(name: \"x\", pitches: [\"{longest}\"])");
     assert_eq!(imported_of(&entries).expect("a tuning").pitches(), [longest]);
 }
+
+/// Text comes back through its written form as it was, quotes, backslashes and
+/// line breaks included.
+#[test]
+fn text_survives_its_written_form() {
+    let typed = "drums \"left\" \\\n% 2 ü";
+    let text = write::text_of(&SlotData::Text(Arc::from(typed)));
+    assert!(text.starts_with("Text(\""), "{text}");
+    let read = inline(&text);
+    assert_eq!(read.value(), SlotData::Text(Arc::from(typed)), "{text}");
+    assert!(cut_of(&read).is_nothing());
+}
+
+/// Text past what any text slot holds is cut while it is read, and what was
+/// left out is counted in characters.
+#[test]
+fn long_text_is_cut_while_it_is_read() {
+    let long = "é".repeat(loom_core::MAX_TEXT_CHARS + 10);
+    let read = inline(&format!("Text(\"{long}\")"));
+    assert_eq!(cut_of(&read).characters, 10);
+    let SlotData::Text(kept) = read.value() else { panic!() };
+    assert_eq!(kept.chars().count(), loom_core::MAX_TEXT_CHARS);
+}

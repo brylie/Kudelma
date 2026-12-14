@@ -9,7 +9,7 @@
 
 use super::super::{
     AssignmentRow, BufferRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode,
-    ParamRow, RangeRow, SlotRows, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
+    ParamRow, RangeRow, SlotRows, TextRow, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
     mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
@@ -117,9 +117,10 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
-    if !m.buffers.is_empty() || !m.tunings.is_empty() {
+    if !m.buffers.is_empty() || !m.tunings.is_empty() || !m.text_slots.is_empty() {
         let rows = m.buffers.iter().map(|row| buffer_row(row, looks));
         let rows = rows.chain(m.tunings.iter().map(|row| tuning_row(row, looks)));
+        let rows = rows.chain(m.text_slots.iter().map(|row| text_row(row, looks)));
         parts.push(rows_column(rows, "data"));
     }
     if let Some(words) = &m.patch_audio {
@@ -230,6 +231,39 @@ fn tuning_row(row: &TuningRow, looks: Looks) -> Element {
         .spacing(style::SPACE_SMALL)
         .width(Length::FILL)
         .key(row.name)
+}
+
+/// One text slot (`<t>/data/<name>`): its label, the field (`…/field`)
+/// and **Apply** (`…/apply`). The text is a label, so it has no error
+/// (module-data.md, Text).
+fn text_row(row: &TextRow, looks: Looks) -> Element {
+    let field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+        .placeholder(row.label, looks.quiet)
+        .padding(style::FIELD_PADDING)
+        .background(looks.field.fill)
+        .border(style::FIELD_BORDER, looks.field.border)
+        .radius(looks.field.radius)
+        .width(Length::FILL)
+        .key("field")
+        .takes_first(ESCAPE)
+        .access(Access::new(Role::TextInput, row.label))
+        .hover_text(row.description.to_string());
+    let parts = [
+        Element::text(row.label, style::CONTROL_TEXT).colour(looks.text),
+        Element::row([
+            field,
+            button(
+                "apply",
+                "Apply",
+                &format!("Apply {}", row.label.to_lowercase()),
+                ButtonRole::Secondary,
+            ),
+        ])
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
+        .width(Length::FILL),
+    ];
+    col(parts).spacing(style::SPACE_SMALL).width(Length::FILL).key(row.name)
 }
 
 /// **Drives**: one group per output, each line a button that selects its

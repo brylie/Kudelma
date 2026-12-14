@@ -16,6 +16,18 @@ pub(super) enum Set {
     Choice(&'static str),
 }
 
+/// Another module in a case's patch, out of the picture, for a module whose
+/// look depends on others, such as a Send and its Receives (routing.md,
+/// Send and receive).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Companion {
+    /// What it is, at its defaults.
+    pub(super) module: &'static ModuleDescriptor,
+    /// True to give it the lowest id, 0, before the pictured module's: the
+    /// Send that keeps a name two Sends share.
+    pub(super) first: bool,
+}
+
 /// One named cell.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Case {
@@ -37,6 +49,8 @@ pub(super) struct Case {
     pub(super) held: Option<(&'static str, f32)>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
+    /// Other modules in the patch, drawn in no cell.
+    pub(super) companions: &'static [Companion],
 }
 
 impl Case {
@@ -51,7 +65,14 @@ impl Case {
             hover: None,
             held: None,
             zoom: None,
+            companions: &[],
         }
+    }
+
+    /// The case with these other modules in its patch.
+    const fn with(mut self, companions: &'static [Companion]) -> Self {
+        self.companions = companions;
+        self
     }
 
     /// The case with `input` held at `value`.
@@ -94,7 +115,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, lfo, time};
+use loom_modules::{display, dynamics, eq, fx, lfo, route, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -249,8 +270,35 @@ const EQ: &[Case] = &[
     ),
 ];
 
+/// A companion at its defaults, after the pictured module.
+const fn after(module: &'static ModuleDescriptor) -> Companion {
+    Companion { module, first: false }
+}
+
+/// Two Receives of the default name, which join a Send of it.
+const TWO_RECEIVES: &[Companion] = &[after(&route::RECEIVE), after(&route::RECEIVE)];
+
+/// A Send of the default name with the lowest id, which keeps the name.
+const SEND_FIRST: &[Companion] = &[Companion {
+    module: &route::SEND,
+    first: true,
+}];
+
+/// A Send of the default name, which a Receive of it joins.
+const ONE_SEND: &[Companion] = &[after(&route::SEND)];
+
+/// The Send's cases: joined, and its name kept by another Send. Its plain
+/// cells show it with no Receive (routing.md, Send and receive, rule 10).
+const SEND: &[Case] = &[
+    Case::of("Joined: two Receives of its name", &[]).with(TWO_RECEIVES),
+    Case::of("Another Send, placed first, uses its name", &[]).with(SEND_FIRST),
+];
+
+/// The Receive's case: joined. Its plain cells show it with no Send.
+const RECEIVE: &[Case] = &[Case::of("Joined: a Send of its name", &[]).with(ONE_SEND)];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 9] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -258,6 +306,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&lfo::LFO, LFO),
+    (&route::SEND, SEND),
+    (&route::RECEIVE, RECEIVE),
 ];
 
 /// The cases of this module, in sheet order.

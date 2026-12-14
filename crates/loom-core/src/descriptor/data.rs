@@ -121,6 +121,19 @@ pub enum DataKind {
     Notes,
     /// A tuning imported from a Scala file.
     Tuning,
+    /// Text the player types, such as a link's name. It is a label, never
+    /// parsed or run.
+    Text(TextSpec),
+}
+
+/// The most characters any text slot holds. A patch reader keeps no more.
+pub const MAX_TEXT_CHARS: usize = 256;
+
+/// The limits of a text slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextSpec {
+    /// The most characters it holds.
+    pub max_chars: usize,
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
@@ -253,6 +266,8 @@ pub enum DataDefault {
     Gates(&'static [&'static [usize]]),
     /// A built-in table, in a slot with the `wavetable` option.
     Builtin(Builtin),
+    /// This text, in a text slot.
+    Text(&'static str),
 }
 
 impl DataSlotSpec {
@@ -260,7 +275,7 @@ impl DataSlotSpec {
     pub fn buffer(&self) -> Option<&BufferSpec> {
         match &self.kind {
             DataKind::Buffer(limits) => Some(limits),
-            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes | DataKind::Tuning => None,
+            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes | DataKind::Tuning | DataKind::Text(_) => None,
         }
     }
 
@@ -278,6 +293,10 @@ impl DataSlotSpec {
             DataKind::Curve(spec) => spec.problem(),
             DataKind::Pattern(spec) => spec.problem(),
             DataKind::Notes | DataKind::Tuning => None,
+            DataKind::Text(spec) if spec.max_chars == 0 || spec.max_chars > MAX_TEXT_CHARS => {
+                Some("a text slot holds 1 to MAX_TEXT_CHARS characters")
+            }
+            DataKind::Text(_) => None,
         };
         problem.or_else(|| SlotData::default_problem(self))
     }

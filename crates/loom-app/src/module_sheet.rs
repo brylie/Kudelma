@@ -1074,6 +1074,17 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
         with_lfo(&mut patch, [target]);
     }
+    // Companions sit far off, in no cell, with ids no other module of the
+    // patch takes.
+    for (at, companion) in (100..).zip(case.companions) {
+        let id = if companion.first { 0 } else { at };
+        let mut module = loom_patch::PatchModule::new(id, companion.module.kind());
+        module.position = Some((
+            module_view::sources::FAR,
+            f32::from(u16::try_from(at).unwrap_or(0)) * 200.0,
+        ));
+        patch.modules.push(module);
+    }
     if let Some((input, value)) = case.held {
         module
             .inputs

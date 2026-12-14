@@ -919,6 +919,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             width: 3,
             text: None,
             empty: None,
+            status: None,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,

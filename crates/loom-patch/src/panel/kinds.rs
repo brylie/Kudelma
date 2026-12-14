@@ -106,6 +106,7 @@ impl ItemFacts {
                         width: TEXT_READOUT_WIDTH,
                         text: Some(text),
                         empty: None,
+                        status: None,
                     };
                 }
                 facts.trigger = item.kind == ItemKind::Display
@@ -144,6 +145,7 @@ impl ItemFacts {
                     width: 3,
                     text: None,
                     empty: None,
+                    status: None,
                 },
             },
             PanelKind::Meter => WidgetKind::Meter,

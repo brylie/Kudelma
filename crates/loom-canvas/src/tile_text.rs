@@ -8,7 +8,9 @@
 //! Positions are anchors, as the text painter reads them: centred text is
 //! centred on its anchor, and right-aligned text ends at it.
 
-use crate::controls::{beside_knobs, fader_drawn, knob_drawn, light_centre, number_box, radio_centre, select_box};
+use crate::controls::{
+    beside_knobs, fader_drawn, knob_drawn, light_centre, number_box, radio_centre, readout_box, select_box,
+};
 use crate::scene::{GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};
 use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
@@ -44,6 +46,9 @@ pub enum TextKind {
     /// select list's choice. The content is only a stand-in for the bar drawn
     /// at the Reduced step, because the text lives in the panel values.
     Value(usize),
+    /// The status line under the readout at this widget index. Its text
+    /// lives in the panel values, as a box's does.
+    Status(usize),
     /// A label of a designed panel, by index.
     Label(usize),
     /// The title of a designed panel's frame, by index.
@@ -281,6 +286,17 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 width,
             });
         }
+        if let WidgetViewKind::Readout { status: true, .. } = widget.kind {
+            // The status line, centred in the row under the box.
+            f(TextItem {
+                kind: TextKind::Status(index),
+                content: Cow::Borrowed(VALUE_STAND_IN),
+                anchor: Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5),
+                align: Align::Center,
+                size: LABEL_SIZE,
+                width: rect.width,
+            });
+        }
         if let WidgetViewKind::Segmented { options, .. } = &widget.kind {
             // Each name is centred in its segment, and cut to fit it.
             for (i, option) in options.iter().enumerate() {
@@ -418,7 +434,16 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
                 box_rect.width - 18.0,
             ))
         }
-        WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } => {
+        WidgetViewKind::Readout { status, .. } => {
+            let box_rect = readout_box(rect, *status, style);
+            let at = box_rect.center();
+            Some((
+                Point::new(at.x, at.y - style.canvas.controls.box_text_lift),
+                Align::Center,
+                box_rect.width - 4.0,
+            ))
+        }
+        WidgetViewKind::Number { .. } => {
             let box_rect = number_box(rect, style);
             let at = box_rect.center();
             Some((
@@ -497,7 +522,8 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical, style),
             // The box, in the row below the caption.
             WidgetViewKind::Select { .. } => select_box(rect, style),
-            WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } => number_box(rect, style),
+            WidgetViewKind::Number { .. } => number_box(rect, style),
+            WidgetViewKind::Readout { status, .. } => readout_box(rect, *status, style),
             // The buttons, in a column below the caption row.
             WidgetViewKind::Radio { .. } => {
                 let right = radio_text_start(radio_centre(rect, 0, style), style);

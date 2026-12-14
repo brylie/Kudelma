@@ -283,6 +283,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "mix",
     "mode",
     "mute",
+    "name",
     "note",
     "now",
     "off",
