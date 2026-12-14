@@ -12,12 +12,15 @@ use crate::scene::WidgetViewKind;
 use event::CurveEdit;
 
 /// The part of a curve under the pointer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CurvePart {
     /// A point, from the left, counted from 0.
     Point(usize),
     /// The segment from point `i` to point `i + 1`.
     Segment(usize),
+    /// A marker's flag, counted in the curve's flags. A pointer moves it;
+    /// the keys never select it.
+    Flag(usize),
     /// The curve's box, off its points and its line.
     Space,
 }
@@ -39,6 +42,16 @@ pub(super) enum CurveDrag {
         segment: usize,
         /// Its bend.
         bend: f32,
+    },
+    /// Moves a marker's flag to the point nearest across. `x` is where
+    /// the drag has taken it, and `point` where the marker is now.
+    Flag {
+        /// The flag, counted in the curve's flags.
+        flag: usize,
+        /// Where the drag has taken it across, from 0 to 1.
+        x: f32,
+        /// The point the marker is on.
+        point: usize,
     },
     /// Does nothing more: a double-click's second press.
     Done,
@@ -93,22 +106,31 @@ impl CanvasModel<'_> {
         })
     }
 
-    /// The part of the curve `data`, laid out at `layout`, at `world`.
+    /// The part of the curve `data`, laid out at `layout`, at `world`. A
+    /// point and a marker's flag each take a press within a target square
+    /// round its centre, and where two targets meet the nearer centre wins.
     fn curve_part(&self, layout: &CurveLayout, data: &CurveData, world: Point) -> CurvePart {
         let controls = &self.style.canvas.controls;
         let half = controls.curve_point_target * 0.5;
-        let mut best: Option<(usize, f32)> = None;
-        for (index, &at) in data.points.iter().enumerate() {
-            let centre = layout.to_world(at);
+        let mut best: Option<(CurvePart, f32)> = None;
+        let points = data
+            .points
+            .iter()
+            .enumerate()
+            .map(|(index, &at)| (CurvePart::Point(index), layout.to_world(at)));
+        let flags = crate::curve_view::flag_places(data, layout, self.style)
+            .into_iter()
+            .map(|place| (CurvePart::Flag(place.index), place.flag.center()));
+        for (part, centre) in points.chain(flags) {
             if (centre.x - world.x).abs() <= half && (centre.y - world.y).abs() <= half {
                 let distance = centre.distance(world);
                 if best.is_none_or(|(_, nearest)| distance < nearest) {
-                    best = Some((index, distance));
+                    best = Some((part, distance));
                 }
             }
         }
-        if let Some((point, _)) = best {
-            return CurvePart::Point(point);
+        if let Some((part, _)) = best {
+            return part;
         }
         let near = data.line.windows(2).find_map(|pair| {
             let (from, to) = (layout.to_world(pair[0]), layout.to_world(pair[1]));
@@ -125,6 +147,13 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// How many points the curve at `widget` has: 0 before the app has
+    /// given its data.
+    pub(super) fn curve_points(&self, module: u32, widget: usize) -> usize {
+        self.curve_parts(module, widget)
+            .map_or(0, |(_, _, data)| data.points.len())
+    }
+
     /// A press on a curve. It selects the tile. On a point or a segment the
     /// curve's drag starts, and a second press of a double-click removes
     /// the point or straightens the segment. On empty space the tile's
@@ -139,7 +168,9 @@ impl CanvasModel<'_> {
         out: &mut Reaction,
     ) {
         self.select_for_edit(module, out);
-        state.focus.clear();
+        // The curve takes the keyboard focus, so the keys act on what the
+        // press selects next.
+        state.focus.set(module, widget, false);
         let click = state.last_curve_click.take().filter(|click| {
             (click.module, click.widget) == (module, widget)
                 && now.saturating_duration_since(click.at) < DOUBLE_CLICK
@@ -173,7 +204,12 @@ impl CanvasModel<'_> {
         let Some((_, _, data)) = self.curve_parts(module, widget) else {
             return;
         };
-        state.curve_selected = Some((module, widget, part));
+        // A flag is the pointer's alone: the keys stay where they were.
+        if !matches!(part, CurvePart::Flag(_)) {
+            state
+                .focus
+                .set_curve_part(Some(focus::CurveFocus { part, grab: false }));
+        }
         let again = click.is_some_and(|click| click.part == part);
         let mut pressed = false;
         let drag = match part {
@@ -213,6 +249,16 @@ impl CanvasModel<'_> {
                 segment,
                 bend: data.bends.get(segment).copied().unwrap_or(0.0),
             },
+            CurvePart::Flag(flag) => {
+                let Some(point) = data.flags.get(flag).map(|flag| flag.point) else {
+                    return;
+                };
+                CurveDrag::Flag {
+                    flag,
+                    x: data.points.get(point).map_or(0.0, |at| at[0]),
+                    point,
+                }
+            }
             CurvePart::Space => return,
         };
         state.interaction = Interaction::Curve {
@@ -291,6 +337,26 @@ impl CanvasModel<'_> {
                     segment: *segment,
                     bend: bend.clamp(-1.0, 1.0),
                 }
+            }
+            CurveDrag::Flag { flag, x, point } => {
+                if area.width > 0.0 {
+                    *x = (*x + delta.x / zoom / area.width * fine).clamp(0.0, 1.0);
+                }
+                // The point nearest across; at two points at one x, the first.
+                let nearest = data
+                    .points
+                    .iter()
+                    .enumerate()
+                    .min_by(|a, b| (a.1[0] - *x).abs().total_cmp(&(b.1[0] - *x).abs()))
+                    .map(|(index, _)| index);
+                let (Some(nearest), Some(marker)) = (nearest, data.flags.get(*flag).map(|flag| flag.marker)) else {
+                    return;
+                };
+                if nearest == *point {
+                    return;
+                }
+                *point = nearest;
+                CurveEdit::Mark { marker, point: nearest }
             }
             CurveDrag::Done => return,
         };
@@ -392,7 +458,7 @@ fn distance_to_piece(point: Point, from: Point, to: Point) -> f32 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// How far across point `point` of `points` may go: from its left
 /// neighbour to its right one. An end point stays where it is across.

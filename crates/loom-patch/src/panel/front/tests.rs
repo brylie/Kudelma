@@ -140,6 +140,7 @@ fn the_note_of_many_items_is_short() {
     let mut patch = file("");
     patch.exposed = (0..10_000)
         .map(|i| Exposed {
+            hover: None,
             name: format!("Gone {i}"),
             module: 9,
             item: ItemRef::param("cutoff"),
@@ -218,6 +219,7 @@ fn many_items_with_one_name_are_each_named_once() {
     patch.modules = (0..20_000).map(|id| PatchModule::new(id, filter::SVF.kind())).collect();
     patch.exposed = (0..20_000)
         .map(|id| Exposed {
+            hover: None,
             name: "Cutoff".to_string(),
             module: id,
             item: ItemRef::param("cutoff"),

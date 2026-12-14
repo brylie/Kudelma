@@ -247,6 +247,23 @@ impl App {
                     }),
                 });
             }
+            // On a curve's point, a Move item for each marker elsewhere
+            // (panel-widgets.md, Curve, Context menu).
+            if let Some((point, widget)) = self.overlays.tile_menu_point().zip(widget) {
+                items.extend(
+                    self.marker_items(module, widget, point)
+                        .into_iter()
+                        .map(|(marker, label, message)| MenuItem {
+                            id: id.clone().with("mark").with(marker as u64),
+                            label,
+                            description: None,
+                            key: None,
+                            checked: None,
+                            parted: false,
+                            message: Some(message),
+                        }),
+                );
+            }
             let first = items.len();
             items.extend(
                 self.tile_menu_items(module)

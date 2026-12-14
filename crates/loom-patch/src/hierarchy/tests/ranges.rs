@@ -112,6 +112,7 @@ fn nested() -> (EngineParts, Hierarchy) {
     let voice = file.modules.iter_mut().find(|m| m.id == 2).unwrap();
     voice.params.insert("cutoff".into(), 1000.0);
     file.exposed.push(Exposed {
+        hover: None,
         name: "Tone".into(),
         module: 2,
         item: ItemRef::param("cutoff"),
@@ -754,6 +755,7 @@ fn a_swapped_part_clears_no_range() {
     );
     let mut file = Patch::from_ron(&text).unwrap();
     file.exposed = vec![Exposed {
+        hover: None,
         name: "Tone".into(),
         module: 2,
         item: ItemRef::param("cutoff"),
