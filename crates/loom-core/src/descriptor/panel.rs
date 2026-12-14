@@ -10,7 +10,7 @@ use super::{
 
 mod curve;
 mod grid;
-pub use curve::{CURVE_MIN, CurveWidget};
+pub use curve::{CURVE_MIN, CurveSnap, CurveWidget};
 pub use grid::{BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
