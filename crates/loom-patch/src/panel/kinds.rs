@@ -255,6 +255,7 @@ fn facts_within<K: ItemKinds>(kinds: &K, level: &K::Level, exposed: &Exposed, st
 pub(crate) fn member_entry(members: usize) -> Exposed {
     let count = members.max(1) as f32;
     Exposed {
+        hover: None,
         name: MEMBER_PARAM.to_string(),
         module: MEMBER_LID,
         item: ItemRef::param(MEMBER_PARAM),

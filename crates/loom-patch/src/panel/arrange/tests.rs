@@ -33,6 +33,7 @@ pub(super) fn facts(items: &[(String, What)]) -> Vec<PanelItem> {
         let (kind, item) = what.item();
         definition.modules.push(PatchModule::new(id, kind.kind()));
         definition.exposed.push(Exposed {
+            hover: None,
             name: name.clone(),
             module: id,
             item,

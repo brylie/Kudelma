@@ -90,13 +90,15 @@ impl Clipboard {
     /// through, and one to read through, opened again only after a read
     /// failed hard. The thread ends when the last handle goes.
     pub fn new<B: Backend>(open: impl FnMut() -> B + Send + 'static) -> Self {
-        Self::with_read_limit(open, BACKEND_READ_LIMIT)
+        Self::with_wait(open, |answer: &Answer<B>| answer.recv_timeout(BACKEND_READ_LIMIT))
     }
 
-    /// [`Clipboard::new`] with its own limit on one read, in place of
-    /// [`BACKEND_READ_LIMIT`]. *Why:* a test that holds a read waits out the
-    /// limit each time, so its tests set a shorter one.
-    fn with_read_limit<B: Backend>(open: impl FnMut() -> B + Send + 'static, limit: Duration) -> Self {
+    /// [`Clipboard::new`] with its own wait for each read's helper, in place
+    /// of waiting at most [`BACKEND_READ_LIMIT`]. *Why:* a test must not
+    /// judge on the clock whether a read was late. On a loaded machine a
+    /// helper that answers at once can still miss any short limit, so the
+    /// tests end the wait when their fake says it holds the read.
+    fn with_wait<B: Backend>(open: impl FnMut() -> B + Send + 'static, mut wait: impl Wait<B>) -> Self {
         let (jobs, queue) = mpsc::channel::<Job>();
         let mut open = open;
         // A failed spawn leaves the queue dropped, so every read answers
@@ -113,7 +115,7 @@ impl Clipboard {
                         } else {
                             ClipboardWritten::Refused
                         }),
-                        Job::Read(answer) => answer(reader.read(&mut open, limit)),
+                        Job::Read(answer) => answer(reader.read(&mut open, &mut wait)),
                     }
                 }
             });
@@ -281,7 +283,7 @@ struct Reader<B> {
     ready: Option<B>,
     /// Reads that did not finish in time, oldest first: each answer comes
     /// back on its channel, with its handle.
-    stuck: Vec<Receiver<(ClipboardText, B)>>,
+    stuck: Vec<Answer<B>>,
     /// Reads refused at once since the last read reached a backend.
     refused: usize,
 }
@@ -296,10 +298,22 @@ impl<B> Default for Reader<B> {
     }
 }
 
+/// Where a read's helper sends its answer, with the handle it read
+/// through.
+type Answer<B> = Receiver<(ClipboardText, B)>;
+
+/// How the clipboard's thread waits for one read's helper: the answer, or
+/// [`RecvTimeoutError::Timeout`] when the read is late, or
+/// [`RecvTimeoutError::Disconnected`] when it failed hard. The app waits at
+/// most [`BACKEND_READ_LIMIT`].
+trait Wait<B>: FnMut(&Answer<B>) -> Result<(ClipboardText, B), RecvTimeoutError> + Send + 'static {}
+
+impl<B, W> Wait<B> for W where W: FnMut(&Answer<B>) -> Result<(ClipboardText, B), RecvTimeoutError> + Send + 'static {}
+
 impl<B: Backend> Reader<B> {
-    /// One read, waiting at most `limit` for its helper. `Refused` when the
+    /// One read, waiting for its helper as `wait` does. `Refused` when the
     /// handle is still out, the read is late, or it failed hard.
-    fn read(&mut self, open: &mut impl FnMut() -> B, limit: Duration) -> ClipboardText {
+    fn read(&mut self, open: &mut impl FnMut() -> B, wait: &mut impl Wait<B>) -> ClipboardText {
         self.collect_late();
         // While the handle is out, refuse at once, until enough reads have
         // that this one gives the stuck read up: it keeps its thread and
@@ -321,7 +335,7 @@ impl<B: Backend> Reader<B> {
         if spawned.is_err() {
             return ClipboardText::Refused;
         }
-        match answer.recv_timeout(limit) {
+        match wait(&answer) {
             Ok((text, backend)) => {
                 self.ready = Some(backend);
                 text
