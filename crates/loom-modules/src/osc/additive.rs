@@ -21,8 +21,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
     name: "Additive",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A tone made of up to 64 sine partials. Slope sets how fast they fall, Balance turns the odd or \
-                  even ones down, Stretch spreads them like a stiff string or a bell, and Drift lets each wander.",
+    description: "A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
