@@ -160,3 +160,20 @@ fn odd_only_is_half_wave_symmetric() {
         assert!((x + y).abs() < 1e-5, "{x} and {y}");
     }
 }
+
+/// A write of the seed the bank already runs leaves the drift and the
+/// offsets alone, so the tone goes on without a jump (rule 3).
+#[test]
+fn writing_the_same_seed_keeps_the_tone_going() {
+    let run = |rewrite: bool| {
+        let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0), (param!(ADDITIVE, "stretch"), 0.5)]);
+        m.set_param(param!(ADDITIVE, "seed").index(), 3.0);
+        let mut out = render(m.as_mut(), 2_400, 128, None, None);
+        if rewrite {
+            m.set_param(param!(ADDITIVE, "seed").index(), 3.0);
+        }
+        out.extend(render(m.as_mut(), 2_400, 128, None, None));
+        out
+    };
+    assert_eq!(run(true), run(false));
+}

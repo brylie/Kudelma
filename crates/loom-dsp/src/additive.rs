@@ -241,10 +241,12 @@ pub struct Bank {
 
 impl Bank {
     /// A bank at `rate` hertz with the default settings, its drift from
-    /// `seed`.
+    /// `seed`. Any finite rate above 0 works, a very low one too: the drift
+    /// noise then moves past several lattice points at a time.
     #[inline]
     #[must_use]
     pub fn new(rate: f64, seed: u32) -> Self {
+        debug_assert!(rate.is_finite() && rate > 0.0, "a bank needs a rate above 0");
         let mut bank = Self {
             level: [0.0; MOST_PARTIALS],
             ratio: [0.0; MOST_PARTIALS],
@@ -376,11 +378,12 @@ impl Bank {
             };
             *drift = depth * gradient_noise(self.seed, layer, point, along);
         }
+        // At a very low rate one step crosses more than one lattice point,
+        // so the point moves by every whole one crossed.
         self.along += self.drift_step;
-        if self.along >= 1.0 {
-            self.along -= 1.0;
-            self.point = self.point.wrapping_add(1);
-        }
+        let whole = self.along.floor();
+        self.along -= whole;
+        self.point = self.point.wrapping_add(whole as u32);
     }
 
     /// Works out the scaled levels.

@@ -304,9 +304,14 @@ impl Module for Additive {
             return;
         }
         if index == Self::SEED {
-            self.seed = seed_from(value, self.seed);
-            self.active = self.seed;
-            self.restart(self.seed);
+            // A write of the seed it already has keeps the drift and the
+            // offsets: only a new seed starts them again (rule 3).
+            let next = seed_from(value, self.seed);
+            if next != self.seed {
+                self.seed = next;
+                self.active = next;
+                self.restart(next);
+            }
             return;
         }
         let slot = match index {

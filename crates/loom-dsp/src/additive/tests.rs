@@ -369,3 +369,22 @@ fn the_sine_gives_the_same_bits_everywhere() {
         assert_eq!(sine(x).to_bits(), bits, "x = {x}");
     }
 }
+
+/// At a rate so low that one drift step crosses several lattice points, the
+/// point moves by every one crossed and the place along it stays a fraction,
+/// so the noise is read where it is defined.
+#[test]
+fn a_very_low_rate_moves_the_drift_by_every_point_crossed() {
+    let mut bank = Bank::new(1.0, 8);
+    bank.set(Settings {
+        drift: 1.0,
+        ..Settings::DEFAULT
+    });
+    // A step of 0.3 × 32 = 9.6 points; ten passes cross 95 or 96.
+    for _ in 0..10 * DRIFT_EVERY {
+        bank.advance(0.01);
+        assert!((0.0..1.0).contains(&bank.along), "along = {}", bank.along);
+        assert!(bank.drift.iter().all(|d| d.is_finite()));
+    }
+    assert!((95..=96).contains(&bank.point), "point = {}", bank.point);
+}
