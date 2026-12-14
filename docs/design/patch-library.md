@@ -9,7 +9,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The rest is not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -84,7 +84,7 @@ Wherever a credit is shown, it reads the same way:
 
 > Idea from *Patches that tune themselves* by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP.
 
-With no `work`, it reads "Idea from Ada Example." With a `url`, the work's title (or the name, when there is no title) is the link. Patch info shows the credits under the authors, under the heading **Credit to**, and edits them like the authors: one credit per row, with its name, work, and link.
+With no `work`, the first sentence reads "Idea from Ada Example." and the second stays. With a `url`, the work's title (or the name, when there is no title) is the link. Patch info shows the credits under the authors, under the heading **Credit to**, and edits them like the authors: one credit per row, with its name, work, and link.
 
 ### Two levels: the index and the detail files
 
@@ -191,7 +191,7 @@ File > Browse patch library opens the library browser. It looks and works like [
 
 ## Acceptance criteria
 
-- [ ] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field.
+- [x] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field (`credits_survive_load_and_save_exactly`, `a_patch_without_metadata_writes_no_new_fields`).
 - [ ] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per row.
 - [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).
 - [ ] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without.

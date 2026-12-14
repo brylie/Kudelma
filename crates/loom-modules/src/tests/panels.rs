@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    clock, display, distort, dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, osc,
+    clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, osc,
     pattern, phase, phys, pitch, rand, route, transport, ui, voice,
 };
 use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
@@ -52,6 +52,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(midi::KEY_STATE, "channel"),
             param!(lfo::LFO, "cycles"),
             param!(rand::FRACTAL_NOISE, "layers"),
+            param!(field::VORONOI, "seeds"),
             param!(pattern::ESCAPE_TIME, "limit"),
             param!(route::SELECTOR, "count"),
             param!(route::DISTRIBUTOR, "count"),
@@ -178,6 +179,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&logic::STATE_MACHINE], &["changed"]),
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
+    (&[&field::VORONOI], &["cross"]),
     (&[&pattern::ESCAPE_TIME], &["escape"]),
     (&[&osc::SWEEP], &["swept"]),
 ];

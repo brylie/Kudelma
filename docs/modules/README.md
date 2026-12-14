@@ -62,6 +62,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
 | [Segment Envelope](loom.mod.segment-envelope.md) | `loom.mod.segment-envelope` | A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high. |
 | [Slope Detector](loom.mod.slope.md) | `loom.mod.slope` | Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves. |
+| [Voronoi Field](loom.field.voronoi.md) | `loom.field.voronoi` | A plane divided into cells around seed points that wander. A probe reads which cell it is in and how far it is from the edge, and fires a trigger when it crosses into another cell. |
 
 ## Time and rhythm
 

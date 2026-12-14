@@ -9,8 +9,8 @@ use crate::common;
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings, input, param};
 use loom_modules::{
-    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
-    osc, pattern, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
+    ALL, clock, display, distort, dynamics, env, eq, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix,
+    note, osc, pattern, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -19,6 +19,7 @@ mod display_set;
 mod dynamics_set;
 mod env_set;
 mod eq_set;
+mod field_set;
 mod filter_set;
 mod gate_set;
 mod io_set;
@@ -471,6 +472,7 @@ fn every_dsp_module_has_a_reference_test() {
         &phys::BOUNCE,
         &pattern::ESCAPE_TIME,
         &phys::BROWNIAN,
+        &field::VORONOI,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,

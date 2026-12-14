@@ -1,7 +1,7 @@
 //! Small simulated systems: things that fall, wander, and fall into step.
 //! Each is a plain struct with a `tick`, as the other algorithms here are
 //! (dsp-algorithms.md), and each module that wraps one is in the module
-//! catalogue's Physics, Pattern, or Phase groups
+//! catalogue's Physics, Field, Pattern, or Phase groups
 //! (docs/design/living-systems.md).
 
 pub mod bounce;
@@ -13,3 +13,4 @@ pub mod henon;
 pub mod logistic;
 pub mod lorenz;
 pub mod pulse_coupled;
+pub mod voronoi;

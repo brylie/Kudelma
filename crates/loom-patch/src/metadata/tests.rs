@@ -19,7 +19,7 @@ const WITH_METADATA: &str = r#"Patch(
 #[test]
 fn a_patch_without_metadata_writes_no_new_fields() {
     let text = Patch::new("Plain").to_ron().unwrap();
-    for field in ["authors", "tags", "license"] {
+    for field in ["authors", "credit_to", "tags", "license"] {
         assert!(!text.contains(field), "{field} in {text}");
     }
     assert_eq!(Patch::from_ron(&text).unwrap(), Patch::new("Plain"));
@@ -200,6 +200,7 @@ fn browser_filters_combine() {
         name: "Low Drone".into(),
         description: "Slow filter".into(),
         authors: vec!["Ada Lovelace".into()],
+        credit_to: Vec::new(),
         tags: vec!["Drone".into(), "fm".into()],
         license: Some("CC-BY-4.0".into()),
     };
@@ -246,6 +247,7 @@ fn prepared_matching_agrees_with_the_filter() {
             name: "Low Drone".into(),
             description: "Slow FILTER".into(),
             authors: vec!["Ada Lovelace".into()],
+            credit_to: Vec::new(),
             tags: vec!["Drone".into(), " FM ".into()],
             license: Some("CC-BY-NC-4.0".into()),
         },
@@ -300,4 +302,122 @@ fn prepared_matching_agrees_with_the_filter() {
     assert!(filters[4].matches(&patches[1]));
     assert!(!filters[4].matches(&patches[0]));
     assert_eq!(Prepared::of(&patches[0]).tags(), ["drone", "fm"]);
+}
+
+/// A patch that credits two people, one with a work and a link and one
+/// with only a name, as the patch library spec shows the field.
+const WITH_CREDITS: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Drifting drone",
+        authors: ["LoomDSP contributors"],
+        credit_to: [
+            Credit(
+                name: "Ada Example",
+                work: "Patches that tune themselves",
+                url: "https://video.example/watch/abc123",
+            ),
+            Credit(name: "Sam Example"),
+        ],
+        license: "CC0-1.0",
+    ),
+    modules: [(id: 1, kind: "loom.osc.sine@1")],
+)
+"#;
+
+/// Acceptance: a `credit_to` list keeps every field exactly through load
+/// and save, a missing work or link stays missing, and the credits stay
+/// apart from the authors (patch-library.md, ADR-0085).
+#[test]
+fn credits_survive_load_and_save_exactly() {
+    let patch = Patch::from_ron(WITH_CREDITS).unwrap();
+    let credits = &patch.metadata.credit_to;
+    assert_eq!(credits.len(), 2);
+    assert_eq!(credits[0].name, "Ada Example");
+    assert_eq!(credits[0].work, "Patches that tune themselves");
+    assert_eq!(credits[0].url, "https://video.example/watch/abc123");
+    assert_eq!(
+        credits[1],
+        Credit {
+            name: "Sam Example".into(),
+            ..Credit::default()
+        }
+    );
+    assert_eq!(
+        patch.metadata.authors,
+        ["LoomDSP contributors"],
+        "credits are not authors"
+    );
+    let text = patch.to_ron().unwrap();
+    assert!(
+        !text.contains(r#"work: """#) && !text.contains(r#"url: """#),
+        "no empty work or link: {text}"
+    );
+    assert_eq!(Patch::from_ron(&text).unwrap(), patch);
+    assert_eq!(
+        Metadata::from_ron(WITH_CREDITS).unwrap(),
+        patch.metadata,
+        "the browser reads them too"
+    );
+}
+
+/// The credit sentence always says the person did not make the patch and
+/// does not endorse LoomDSP, with the work when there is one
+/// (patch-library.md, rule 3).
+#[test]
+fn a_credit_says_where_the_idea_came_from_and_that_it_is_not_endorsement() {
+    let with_work = Credit {
+        name: " Ada Example ".into(),
+        work: "Patches that tune themselves".into(),
+        url: "https://video.example/watch/abc123".into(),
+    };
+    assert_eq!(
+        with_work.sentence(),
+        "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP."
+    );
+    let name_only = Credit {
+        name: "Sam Example".into(),
+        ..Credit::default()
+    };
+    assert_eq!(
+        name_only.sentence(),
+        "Idea from Sam Example. Sam Example did not make this patch and does not endorse LoomDSP."
+    );
+}
+
+/// Tidying trims each field, drops a credit with no name, and keeps the
+/// order of the rest.
+#[test]
+fn tidy_credits_trims_and_drops_nameless_credits() {
+    let typed = [
+        Credit {
+            name: " Ada ".into(),
+            work: " A work ".into(),
+            url: " https://a.example ".into(),
+        },
+        Credit {
+            name: "   ".into(),
+            work: "Orphan".into(),
+            ..Credit::default()
+        },
+        Credit {
+            name: "Sam".into(),
+            ..Credit::default()
+        },
+    ];
+    let tidy = tidy_credits(typed);
+    assert_eq!(
+        tidy,
+        [
+            Credit {
+                name: "Ada".into(),
+                work: "A work".into(),
+                url: "https://a.example".into()
+            },
+            Credit {
+                name: "Sam".into(),
+                ..Credit::default()
+            },
+        ]
+    );
 }
