@@ -213,7 +213,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{NumberLine, PhaseRing, ResponseCurve, Taps};
+    use loom_core::FaceKind::{Chain, NumberLine, PhaseRing, ResponseCurve, Taps};
     let built = [
         (filter::SVF.id, ResponseCurve),
         (filter::ONEPOLE.id, ResponseCurve),
@@ -246,6 +246,7 @@ fn the_built_faces_match_their_archetype() {
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, PhaseRing),
         (gate::EUCLID.id, PhaseRing),
+        (gate::MARKOV.id, Chain),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),

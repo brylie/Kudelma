@@ -401,6 +401,32 @@ impl CanvasModel<'_> {
             // A ring has no text of its own but "voice 1", beside its
             // output's hand (One voice).
             match &value.picture {
+                // A chain face's words: the note now's name, the chip, the
+                // corner, and an empty face's two lines (module-faces.md,
+                // The chain form).
+                crate::face::FacePicture::Chain(picture) => {
+                    for (text, anchor, side) in crate::face::chain::labels(&layout, self.style, picture) {
+                        let align = match side {
+                            crate::face::chain::Side::Start => Align::Left,
+                            crate::face::chain::Side::Centre => Align::Center,
+                            crate::face::chain::Side::End => Align::Right,
+                        };
+                        let colour = if picture.empty.is_some() {
+                            self.style.surfaces.text_dim
+                        } else {
+                            self.style.surfaces.text
+                        };
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            align,
+                            to_screen(anchor),
+                            colour,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::PhaseRing(picture) => {
                     let live = state
                         .faces

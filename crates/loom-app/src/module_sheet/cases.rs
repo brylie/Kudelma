@@ -54,6 +54,10 @@ pub(super) struct Case {
     /// True to play the case as the Driven cell is played, with its
     /// sources cabled in, so a moving picture shows.
     pub(super) driven: bool,
+    /// True to put a Scale and Tuning module playing C major in the
+    /// patch, and play the cell close up, for a module that follows the
+    /// patch scale.
+    pub(super) in_major: bool,
 }
 
 impl Case {
@@ -70,6 +74,7 @@ impl Case {
             zoom: None,
             companions: &[],
             driven: false,
+            in_major: false,
         }
     }
 
@@ -82,6 +87,12 @@ impl Case {
     /// The case played as the Driven cell is, its sources cabled in.
     const fn driven(mut self) -> Self {
         self.driven = true;
+        self
+    }
+
+    /// The case played in C major, from a Scale and Tuning module.
+    const fn in_major(mut self) -> Self {
+        self.in_major = true;
         self
     }
 
@@ -125,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, lfo, route, seq, time};
+use loom_modules::{display, dynamics, eq, fx, gate, lfo, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -325,8 +336,9 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 10] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 11] = [
     (&dynamics::DYNAMICS, DYNAMICS),
+    (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
@@ -337,6 +349,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 10] = [
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
 ];
+
+/// Markov as a player meets it: in a seven-note scale, not the module
+/// view's twelve notes, so its face shows the register a melody uses.
+const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

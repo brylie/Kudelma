@@ -73,6 +73,7 @@ pub use data_view::{
     length_words,
 };
 pub use draft::{DraftSubmit, TypedDraft};
+pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::taps::{Decade, EchoPicture, EchoStem};

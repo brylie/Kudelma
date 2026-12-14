@@ -16,6 +16,20 @@ impl Controller {
             .map(|source| self.display_reader().read(source))
     }
 
+    /// Copies a module's read-out, as of the last block in which it changed,
+    /// into `words` (telemetry.md, Module read-outs). Returns true when it
+    /// is newer than the last call, so a face rebuilds its picture only
+    /// then. False, and `words` untouched, for a module with no read-out.
+    /// Never waits. Call it from one thread.
+    pub fn readout(&self, module: ModuleId, words: &mut [u32]) -> bool {
+        let Some(store) = self.readouts.get(&module) else {
+            return false;
+        };
+        let fresh = store.update();
+        store.read(words);
+        fresh
+    }
+
     /// The live value of a modulated parameter: the last frame of the
     /// latest block, as a position from 0 to 1, before any module input
     /// adds to it. `None` when the parameter is not modulated, has no cell

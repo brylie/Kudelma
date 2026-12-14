@@ -105,6 +105,22 @@ pub trait Module: Send + AsAny {
         let _ = sink;
     }
 
+    /// A number that changes whenever [`Module::readout`] would write
+    /// something else, for a module whose face reads a read-out
+    /// (telemetry.md, Module read-outs). The engine copies the read-out
+    /// only when it changes. The rules for `process` apply.
+    fn readout_version(&self) -> u32 {
+        0
+    }
+
+    /// Writes the module's read-out, as many words as its face names. The
+    /// engine calls it after a block in which
+    /// [`Module::readout_version`] changed, on the audio thread, so the
+    /// rules for `process` apply. A read-out never changes the audio.
+    fn readout(&self, words: &mut [u32]) {
+        let _ = words;
+    }
+
     /// Only for the Transport module ([`TRANSPORT_MODULE`](crate::TRANSPORT_MODULE)):
     /// the transport changes to make before the next block. The engine
     /// calls it before every block, on the audio thread, so the rules for

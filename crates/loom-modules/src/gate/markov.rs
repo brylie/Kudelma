@@ -12,8 +12,9 @@ use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, param_index,
+    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
+    SignalType, Widget, data_index, input_index, param_index,
 };
 use loom_dsp::markov::{Chain, MAX_STATES};
 use loom_dsp::random::Rng;
@@ -37,6 +38,125 @@ const MAX_WEIGHT: f32 = 64.0;
 
 /// How near two pitches in cents are to count as the same.
 const SAME: f64 = 0.5;
+
+// The face draws every note of a register.
+const _: () = assert!(CHAIN_NOTES == MAX_STATES);
+
+/// Where each part of Markov's read-out sits, in words (telemetry.md,
+/// Module read-outs). `readout` writes them and `chain_state` reads them,
+/// so the two never disagree.
+mod words {
+    use super::CHAIN_NOTES;
+    /// How many notes the register has.
+    pub const NOTES: usize = 0;
+    /// The register's notes in cents, one word each.
+    pub const CENTS: usize = 1;
+    /// The chances out of the note now, in thousandths, two to a word: the
+    /// chance of `to` is in the low half when `to` is even.
+    pub const CHANCES: usize = CENTS + CHAIN_NOTES;
+    /// The learned counts, two to a word, `from` major, as the chances.
+    pub const COUNTS: usize = CHANCES + CHAIN_NOTES / 2;
+    /// The note now, plus 1; 0 for none.
+    pub const NOW: usize = COUNTS + CHAIN_NOTES * CHAIN_NOTES / 2;
+    /// The note heard, plus 1; 0 for none.
+    pub const HEARD: usize = NOW + 1;
+    /// Bit 0: learning. Bit 1: the register was empty at the last step.
+    pub const FLAGS: usize = HEARD + 1;
+    /// The read-out's length.
+    pub const LEN: usize = FLAGS + 1;
+}
+
+/// A note's place plus 1, or 0 for none, as the read-out holds it.
+fn place(index: Option<usize>) -> u32 {
+    index.map_or(0, |i| i as u32 + 1)
+}
+
+/// The place a read-out word holds, back from [`place`].
+fn from_place(word: u32) -> Option<usize> {
+    (word as usize).checked_sub(1).filter(|&i| i < CHAIN_NOTES)
+}
+
+/// Two halves packed in one word, `low` in the low half.
+fn pair(low: u16, high: u16) -> u32 {
+    u32::from(low) | u32::from(high) << 16
+}
+
+/// Half `index` of a row of packed words: the low half when even.
+fn half(words: &[u32], index: usize) -> u16 {
+    let word = words.get(index / 2).copied().unwrap_or(0);
+    if index.is_multiple_of(2) {
+        word as u16
+    } else {
+        (word >> 16) as u16
+    }
+}
+
+/// Reads the chain its face draws back from Markov's read-out.
+fn chain_state(read: &[u32]) -> ChainState {
+    let at = |i: usize| read.get(i).copied().unwrap_or(0);
+    let tail = |from: usize| read.get(from..).unwrap_or(&[]);
+    let mut state = ChainState {
+        notes: (at(words::NOTES) as usize).min(CHAIN_NOTES),
+        now: from_place(at(words::NOW)),
+        heard: from_place(at(words::HEARD)),
+        learning: at(words::FLAGS) & 1 != 0,
+        empty: at(words::FLAGS) & 2 != 0,
+        ..ChainState::default()
+    };
+    for (i, cents) in state.cents.iter_mut().enumerate() {
+        *cents = at(words::CENTS + i) as i32;
+    }
+    for (to, chance) in state.chances.iter_mut().enumerate() {
+        *chance = half(tail(words::CHANCES), to);
+    }
+    for (from, row) in state.counts.iter_mut().enumerate() {
+        for (to, count) in row.iter_mut().enumerate() {
+            *count = half(tail(words::COUNTS + from * CHAIN_NOTES / 2), to);
+        }
+    }
+    state
+}
+
+/// Markov's face: the register's notes, the moves out of the note now by
+/// their chance, the learned moves, and the note now (module-faces.md, The
+/// chain form).
+static MARKOV_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Chain,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::Chain {
+        words: words::LEN,
+        chain: chain_state,
+    },
+};
+
+/// What the face shows of the step playing now: the register it was
+/// picked in and the chances of the moves out of it.
+#[derive(Clone, Copy)]
+struct Shown {
+    /// The register's notes in cents, rounded.
+    cents: [i32; MAX_STATES],
+    /// How many notes the register has.
+    len: usize,
+    /// The chance of each move out of the note now, in thousandths.
+    chances: [u16; MAX_STATES],
+    /// The note now, by its place in the register.
+    now: Option<usize>,
+    /// True when the last step found no scale note in the register.
+    empty: bool,
+}
+
+impl Shown {
+    /// Nothing shown: an empty register.
+    const EMPTY: Shown = Shown {
+        cents: [0; MAX_STATES],
+        len: 0,
+        chances: [0; MAX_STATES],
+        now: None,
+        empty: false,
+    };
+}
 
 /// The `mode` display's values: the scale's colour, plus 2 while learned
 /// moves are set aside.
@@ -268,19 +388,20 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Markov::new())),
     panel: Panel::new(
         12,
-        15,
+        23,
         &[
-            Widget::select(0, 0, "style"),
-            Widget::select(6, 0, "source"),
-            Widget::number(0, 2, "seed").wide(6),
-            Widget::number(6, 2, "steps").wide(6),
-            Widget::knob(1, 4, "lowest"),
-            Widget::knob(4, 4, "span"),
-            Widget::knob(7, 4, "length"),
-            Widget::toggle(1, 8, "learn"),
-            Widget::number(5, 8, "weight").wide(6),
-            Widget::momentary(3, 10, "clear"),
-            Widget::readout_text(0, 13, 12, "degree", degree_text),
+            Widget::face(0, 0, 12, 8, &MARKOV_FACE),
+            Widget::select(0, 8, "style"),
+            Widget::select(6, 8, "source"),
+            Widget::number(0, 10, "seed").wide(6),
+            Widget::number(6, 10, "steps").wide(6),
+            Widget::knob(1, 12, "lowest"),
+            Widget::knob(4, 12, "span"),
+            Widget::knob(7, 12, "length"),
+            Widget::toggle(1, 16, "learn"),
+            Widget::number(5, 16, "weight").wide(6),
+            Widget::momentary(3, 18, "clear"),
+            Widget::readout_text(0, 21, 12, "degree", degree_text),
         ],
     ),
     displays: &[
@@ -544,6 +665,14 @@ struct Markov {
     clock: EdgeDetector,
     reset: EdgeDetector,
     played: EdgeDetector,
+    /// What the face shows of the step playing now.
+    shown: Shown,
+    /// The note just heard while learning, by its place in the register,
+    /// until the next one.
+    heard: Option<usize>,
+    /// Changes whenever the read-out would (telemetry.md, Module
+    /// read-outs).
+    version: u32,
 }
 
 impl Markov {
@@ -594,6 +723,9 @@ impl Markov {
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
             played: EdgeDetector::new(),
+            shown: Shown::EMPTY,
+            heard: None,
+            version: 0,
         };
         markov.restart_stream();
         markov
@@ -630,6 +762,14 @@ impl Markov {
             self.chain.add(from, index);
         }
         self.last = Some(index);
+        self.heard = Some(index);
+        self.touch();
+    }
+
+    /// Notes that the read-out changed, so the engine copies it after this
+    /// block.
+    fn touch(&mut self) {
+        self.version = self.version.wrapping_add(1);
     }
 
     /// Forgets every learned move; the style plays on.
@@ -637,6 +777,8 @@ impl Markov {
         self.chain = Chain::EMPTY;
         self.learned_in = 0;
         self.last = None;
+        self.heard = None;
+        self.touch();
     }
 
     /// The note for the step entered now, in `register`: the start note
@@ -663,7 +805,37 @@ impl Markov {
         };
         self.current = Some(register.cents[next]);
         self.degree = register.degree[next];
+        self.show(register, style, weight, next);
         Some(next)
+    }
+
+    /// Keeps what the face shows of the step to note `now`: the register,
+    /// and the chances of the moves out of `now` as the next pick will
+    /// weigh them, while the learned moves stay as they are.
+    fn show(&mut self, register: &Register, style: Style, weight: f64, now: usize) {
+        let mut prior = [0.0; MAX_STATES];
+        register.prior(style, now, &mut prior);
+        let learned = if self.applies(register.len) {
+            &self.chain
+        } else {
+            &Chain::EMPTY
+        };
+        let mut weights = [0.0; MAX_STATES];
+        let mut total = learned.blended_weights(now, &prior[..register.len], weight, &mut weights);
+        if total <= 0.0 {
+            total = Chain::EMPTY.blended_weights(now, &prior[..register.len], 1.0, &mut weights);
+        }
+        let mut shown = Shown::EMPTY;
+        shown.len = register.len;
+        shown.now = Some(now);
+        for to in 0..register.len {
+            shown.cents[to] = register.cents[to].round() as i32;
+            if total > 0.0 {
+                shown.chances[to] = (weights[to] / total * 1000.0).round() as u16;
+            }
+        }
+        self.shown = shown;
+        self.touch();
     }
 }
 
@@ -727,6 +899,10 @@ impl Module for Markov {
             if learning && !self.learning {
                 self.last = None;
             }
+            if learning != self.learning {
+                self.heard = None;
+                self.touch();
+            }
             self.learning = learning;
             // The detectors see every frame, so turning Learn on while a
             // note is held learns nothing until the next note.
@@ -738,6 +914,8 @@ impl Module for Markov {
             self.hit.clock(clock_rose);
             if reset_rose {
                 self.current = None;
+                self.shown.now = None;
+                self.touch();
             }
             let steps = steps.map_or(i, self.steps, count).clamp(1, MAX_STEPS);
             let step_source = if clocked {
@@ -778,6 +956,13 @@ impl Module for Markov {
                     }
                 } else {
                     self.gate = false;
+                    if !self.shown.empty {
+                        self.shown = Shown {
+                            empty: true,
+                            ..Shown::EMPTY
+                        };
+                        self.touch();
+                    }
                 }
             } else if self.gate && self.hit.falls(phase[i]) {
                 self.gate = false;
@@ -790,6 +975,42 @@ impl Module for Markov {
 
     /// The degree and note playing, the learned moves, and the mode: 1 when
     /// the scale reads as major, plus 2 while the moves are set aside.
+    fn readout_version(&self) -> u32 {
+        self.version
+    }
+
+    /// The register, the chances out of the note now, the learned moves
+    /// (none while they are set aside), the note now, the note heard, and
+    /// Learn (module-faces.md, The chain form).
+    fn readout(&self, out: &mut [u32]) {
+        let mut put = |at: usize, value: u32| {
+            if let Some(word) = out.get_mut(at) {
+                *word = value;
+            }
+        };
+        let shown = &self.shown;
+        put(words::NOTES, shown.len as u32);
+        for (i, &cents) in shown.cents.iter().enumerate() {
+            put(words::CENTS + i, cents as u32);
+        }
+        for p in 0..MAX_STATES / 2 {
+            put(words::CHANCES + p, pair(shown.chances[p * 2], shown.chances[p * 2 + 1]));
+        }
+        let learned = self.applies(shown.len);
+        for from in 0..MAX_STATES {
+            for p in 0..MAX_STATES / 2 {
+                let count = |to: usize| if learned { self.chain.count(from, to) } else { 0 };
+                put(
+                    words::COUNTS + from * MAX_STATES / 2 + p,
+                    pair(count(p * 2), count(p * 2 + 1)),
+                );
+            }
+        }
+        put(words::NOW, place(shown.now));
+        put(words::HEARD, place(self.heard.filter(|_| self.learning)));
+        put(words::FLAGS, u32::from(self.learning) | u32::from(shown.empty) << 1);
+    }
+
     fn displays(&self, values: &mut [f32]) {
         values[0] = f32::from(self.degree);
         values[1] = self.pitch;
@@ -799,6 +1020,7 @@ impl Module for Markov {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
+        self.touch();
         match index {
             Self::SOURCE => self.source = value >= 0.5,
             Self::STEPS => self.steps = count(value),
@@ -831,8 +1053,10 @@ impl Module for Markov {
         self.played.reset();
         self.learning = false;
         self.clearing = false;
+        self.shown = Shown::EMPTY;
         self.active = self.seed;
         self.restart_stream();
+        self.touch();
     }
 }
 

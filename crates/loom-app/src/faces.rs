@@ -12,6 +12,7 @@
 // edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
 #![allow(clippy::disallowed_methods)]
 
+pub(crate) mod chain;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
@@ -78,6 +79,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             0,
         ),
         FaceDraw::Taps { signed, .. } => (loom_canvas::Archetype::Taps(signed), readout_rows(d, face, width)),
+        // One row: the readout sentence (module-faces.md, The chain form).
+        FaceDraw::Chain { .. } => (loom_canvas::Archetype::Chain, 1),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
@@ -349,6 +352,15 @@ pub(crate) fn value(
                 sample_rate,
                 tempo,
                 face_key(d, face, node, sample_rate, tempo, patched),
+            );
+        }
+        // What it draws lives in the read-out, which the panel's live fill
+        // reads (`scene::fill_chain`); with no controller here it is the
+        // empty chain.
+        FaceDraw::Chain { .. } => {
+            return chain::value(
+                name(d, face, &node.params),
+                chain::words(&loom_core::ChainState::default(), 1),
             );
         }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
@@ -663,6 +675,8 @@ pub(crate) fn band_terms(
         | FaceDraw::Measured { .. }
         | FaceDraw::NumberLine { .. }
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
+        // A chain face has no handle, so no band.
+        FaceDraw::Chain { .. } => None,
     }
 }
 
@@ -1284,6 +1298,14 @@ impl crate::App {
             FaceDraw::Measured { .. } => {
                 line.extend(self.measured_words(module, widget, node));
                 return Some(line.join(" "));
+            }
+            FaceDraw::Chain { .. } => {
+                let state = chain::state_now(controller, id, face);
+                let value = chain::value(
+                    name(d, face, &node.params),
+                    chain::words(&state, voices(controller, id)),
+                );
+                return Some(value.line);
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }

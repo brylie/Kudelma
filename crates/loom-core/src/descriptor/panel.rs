@@ -2279,6 +2279,17 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
+            FaceDraw::Chain { words, .. } => {
+                if words == 0 || words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "a chain face reads 1 to {} words, not {words}",
+                        crate::MAX_READOUT
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a chain face has no handles: its table is learned".to_string());
+                }
+            }
             FaceDraw::ResponseCurve { responses, .. } => {
                 if responses.is_empty() {
                     return Err("a response curve names at least one response".to_string());

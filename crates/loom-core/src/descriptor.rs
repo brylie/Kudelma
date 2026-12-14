@@ -25,8 +25,8 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
-    ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
-    Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
+    CHAIN_NOTES, ChainState, ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude,
+    RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
 pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
@@ -291,6 +291,19 @@ impl core::fmt::Display for ModuleDescriptor {
 }
 
 impl ModuleDescriptor {
+    /// How many words its read-out has: what its face names, and 0 for a
+    /// module whose face reads none (telemetry.md, Module read-outs).
+    pub fn readout_words(&self) -> usize {
+        self.panel
+            .widgets
+            .iter()
+            .find_map(|widget| match widget.face_spec()?.draws {
+                FaceDraw::Chain { words, .. } => Some(words),
+                _ => None,
+            })
+            .unwrap_or(0)
+    }
+
     /// Index of the input with this name.
     ///
     /// A `const fn`, so a module can name its ports by looking them up in

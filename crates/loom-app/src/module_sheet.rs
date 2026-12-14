@@ -270,13 +270,19 @@ impl Sheet {
         Ok(self.patches.len() - 1)
     }
 
-    /// The close cell and the steps of the level of detail.
-    fn add_steps(&mut self, plain: usize) {
+    /// The zoom that fits patch `patch`'s module to the canvas, as the
+    /// close cell draws it.
+    fn close_zoom(&self, patch: usize) -> f32 {
         let mut close = Camera::default();
-        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[plain].session.scene) {
+        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[patch].session.scene) {
             close.fit_between(tile, crate::screenshot::CANVAS, least, most);
         }
-        let close = close.zoom;
+        close.zoom
+    }
+
+    /// The close cell and the steps of the level of detail.
+    fn add_steps(&mut self, plain: usize) {
+        let close = self.close_zoom(plain);
         let percent = |zoom: f32| format!("{:.0}%", zoom * 100.0);
         let header = READABLE_ZOOM * HEADER_SHARE;
         self.cells.extend([
@@ -873,7 +879,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven {
+            let patch = if case.assigned.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -900,7 +906,9 @@ impl Sheet {
                 hover_handle: hover,
                 ..Pose::default()
             });
-            self.cells.push(match case.zoom {
+            // A case played in a scale is drawn close, as a player meets it.
+            let zoom = case.zoom.or_else(|| case.in_major.then(|| self.close_zoom(patch)));
+            self.cells.push(match zoom {
                 Some(zoom) => cell.at(zoom),
                 None => cell,
             });
@@ -1076,6 +1084,13 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
     found
 }
 
+/// A Scale and Tuning module playing C major, for a case played in it.
+const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
+    PatchModule(id: 1, kind: "loom.pitch.scale@1", data: {
+        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+    }),
+])"#;
+
 /// The module with a case's values, tempo, and assignment.
 fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
     let unknown = |what: &str| format!("{}: case \"{}\": {what}", module.id, case.label);
@@ -1140,6 +1155,12 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if case.in_major {
+        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
+        let mut module = scale.modules.remove(0);
+        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+        patch.modules.push(module);
     }
     Ok(patch)
 }

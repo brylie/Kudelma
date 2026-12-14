@@ -337,3 +337,61 @@ fn one_frame_at_a_time_plays_the_same() {
     }
     assert_eq!(block.pitch, pitch);
 }
+
+/// The face's chain, read back through the read-out's words.
+fn chain_of(m: &dyn Module) -> ChainState {
+    let mut out = vec![0; words::LEN];
+    m.readout(&mut out);
+    chain_state(&out)
+}
+
+/// The read-out carries the register, the chances out of the note now as
+/// the pick weighs them, the learned moves while they apply, the note now,
+/// and the note heard while learning (module-faces.md, The chain form).
+#[test]
+fn the_readout_carries_the_register_and_the_chances() {
+    let tables = tables(&[(0, &MAJOR)]);
+    let mut m = module(&[]);
+    assert_eq!(chain_of(&*m), ChainState::default());
+    let before = m.readout_version();
+    line(&mut *m, &tables, 0.0, 1);
+    assert_ne!(m.readout_version(), before, "a step changes the read-out");
+    let chain = chain_of(&*m);
+    // C4 to C6 in C major: 15 notes, and the first step is C5.
+    assert_eq!(chain.notes, 15);
+    assert_eq!(chain.cents[..3], [0, 200, 400]);
+    assert_eq!(chain.now, Some(7));
+    let total: u32 = chain.chances[..15].iter().map(|&c| u32::from(c)).sum();
+    assert!((995..=1005).contains(&total), "{total}");
+    let step = chain.chances[6].max(chain.chances[8]);
+    assert!(step > chain.chances[0], "a step outweighs a leap of an octave");
+    assert!(chain.counts.iter().flatten().all(|&c| c == 0));
+}
+
+/// Learned moves show while they apply, and the note heard shows while
+/// learning.
+#[test]
+fn the_readout_shows_learned_moves_and_the_note_heard() {
+    let tables = tables(&[(0, &MAJOR)]);
+    let mut m = module(&[(Markov::LEARN, 1.0)]);
+    teach(&mut *m, &tables, &[1200.0, 1400.0, 1200.0, 1400.0]);
+    line(&mut *m, &tables, 0.0, 1);
+    let chain = chain_of(&*m);
+    assert!(chain.learning);
+    assert_eq!(chain.heard, Some(8));
+    assert_eq!(chain.counts[7][8], 2);
+    assert_eq!(chain.counts[8][7], 1);
+}
+
+/// A step into a register with no scale note says so in the read-out.
+#[test]
+fn the_readout_says_when_the_register_is_empty() {
+    // C alone, with a register of C#4 to F#4: no C.
+    let tables = tables(&[(0, &[0])]);
+    let mut m = module(&[(Markov::LOWEST, 1.0), (Markov::SPAN, 5.0)]);
+    assert!(!chain_of(&*m).empty);
+    steps(&mut *m, &tables, 0.0, 1);
+    let chain = chain_of(&*m);
+    assert!(chain.empty);
+    assert_eq!(chain.notes, 0);
+}
