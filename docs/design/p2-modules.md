@@ -291,7 +291,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 **Rate:** each lane moves `rate<i>` steps for each step of the shared count.
 
 - In Phase mode, lane `i`'s count is `floor(place × division × rate_i)`, where `place` is the cycles plus the phase, or the transport's bars, and it plays step `count_i mod steps_i`. A stored reset is measured the same way: `floor(place × division × rate_i) − floor(stored × division × rate_i)`. So lanes at ×1 and ×2 meet on every step of the ×1 lane.
-- In Clock mode, a lane at ×1 moves one step per clock. A lane at ×2, ×3, or ×4 moves that many steps per clock, each an equal part of the last interval between clocks. Before the second clock there is no interval, so it moves one step per clock. A lane at ×½, ×⅓, or ×¼ moves one step every second, third, or fourth clock, counted from the first clock.
+- In Clock mode, a lane at ×1 moves one step per clock. A lane at ×n (2, 3, or 4) lands its count on `clocks × n` at each clock, and moves through the steps between at equal parts of the last interval between clocks. A clock that comes early cuts the steps still to come and lands on `clocks × n`; a clock that comes late leaves the lane on its last step between until it comes. So the lane never drifts from the clock. Before the second clock there is no interval, so it moves one step per clock. A lane at ×½, ×⅓, or ×¼ moves one step every second, third, or fourth clock, counted from the first clock.
 - In Select mode the rate is not used, and its select list says "Not used in Select mode".
 - A change of rate reaches the lane at its next count move, as a change of `division` does.
 
@@ -302,7 +302,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - `gate<i>`: a cell whose gate is on and that plays sets the output high for `length` of the step, then low. Repeat splits it. A cell whose gate is off is a rest, and leaves the gate low. This holds on every lane type. In Phase mode, and in any mode while a cable is in `phase`, the time within a step comes from the phase. In Clock mode the step is the last interval between clocks (divided by the rate above ×1), in samples; before the second clock, the gate stays high for the whole step. In Select mode a gate is high while its cell is selected.
 - `value<i>`: what the lane's type makes of the cell's value (below). On a gate lane it is the cell's value, 0 to 1, so a gate lane can still set a level. On a rest, or on a step that chance skips, it holds its last value.
 - `accent<i>`: as under Step attributes.
-- A new module's pattern has every gate on in its Pitch and Value lanes (lanes 2 and 3), so they play every step until a rest is made, and every gate off in its Gate lanes.
+- A new module's pattern has every gate on in its Pitch and Value lanes (lanes 2 and 3), so they play every step until a rest is made, and every gate off in its Gate lanes (`DataDefault::Gates`).
 
 **Lane types:** a lane stores its gates and its values apart ([patterns](module-data.md#patterns)), so changing its type loses nothing. The type changes what `value<i>` means, not what the cells hold: the grid draws every lane as a lane of both.
 
@@ -329,7 +329,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - The place in the cycle is the `cycle` display: the count since the start or the last reset, modulo `L`, over `L`. Its bar moves at the panel's light rate; with reduced motion it moves once a bar.
 - A screen reader reads the readout as text, "All rows line up again after 5 bars. Now bar 2." The place is not announced as it moves.
 
-**Per-lane phase ring:** a small ring beside each lane shows the lane's place in its own cycle, from its `step<i>` display and the step's fraction, over `steps_i`. It has the phase ring's look ([module faces](module-faces.md)), is an image named "Row 2 cycle", and with reduced motion moves once a step.
+**Per-lane phase ring:** a small ring beside each lane shows the lane's place in its own cycle, `(step<i> − 1) / steps_i`, so it moves once a step, with reduced motion too. It has the phase ring's look ([module faces](module-faces.md)) and is an image named "Row 2 cycle". *Why once a step:* the step is what the lane plays, and no display carries the fraction within it.
 
 ## Chord (MT-NOTE-02)
 
@@ -521,7 +521,7 @@ Multi-lane sequencer:
 
 - [ ] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test).
 - [ ] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test).
-- [ ] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval and ×½ moves every second clock; at block sizes 1, 77, and 512 (test).
+- [ ] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval, an early clock lands it on `clocks × 2`, and ×½ moves every second clock; at block sizes 1, 77, and 512 (test).
 - [ ] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test).
 - [ ] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test).
 - [ ] Cells past a lane's length are dimmed, stay editable, and come back unchanged when the lane lengthens (`Ui` harness).
