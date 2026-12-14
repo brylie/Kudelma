@@ -63,7 +63,8 @@ fn levels_follow_slope_and_balance() {
 }
 
 /// The harmonic default is the saw's Fourier series cut at 16, scaled by
-/// the sum of its levels, at every phase.
+/// the sum of its levels, at every phase: within 1e-7, as the levels sum to
+/// 1 and each sine is within 6e-8 of `sin`.
 #[test]
 fn the_default_is_a_cut_fourier_series() {
     let mut bank = Bank::new(RATE, 1);
@@ -74,7 +75,7 @@ fn the_default_is_a_cut_fourier_series() {
     for i in 0..200 {
         let t = i as f64 / 200.0;
         let series: f64 = (1..=16).map(|k| (TAU * k as f64 * t).sin() / k as f64).sum::<f64>() / sum;
-        assert!((bank.partials().at(t) - series).abs() < 1e-12, "t = {t}");
+        assert!((bank.partials().at(t) - series).abs() < 1e-7, "t = {t}");
     }
 }
 
