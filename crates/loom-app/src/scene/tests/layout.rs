@@ -517,13 +517,11 @@ fn toggles_and_radio_buttons_use_whole_values() {
 #[test]
 fn every_pointer_target_is_at_least_24_px() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (_dir, all_modules) = crate::all_modules_tests::all_modules_file();
     let mut rows = Vec::new();
-    for (patch, test_modules) in [
-        ("examples/dev/all-modules.ron", false),
-        ("examples/dev/test-widgets.ron", true),
-    ] {
+    for (patch, test_modules) in [(all_modules, false), (root.join("examples/dev/test-widgets.ron"), true)] {
         let mut args = crate::tests::app_args();
-        args.patch = Some(root.join(patch));
+        args.patch = Some(patch);
         args.test_modules = test_modules;
         let app = crate::App::new(args);
         let scene = &app.session.scene;
