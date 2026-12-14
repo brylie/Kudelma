@@ -26,7 +26,7 @@ pub(crate) fn range_ring_reach(style: &Style) -> std::ops::RangeInclusive<f32> {
 }
 
 /// The fewest screen pixels for a number control's full range.
-const MIN_THROW: f32 = 200.0;
+pub(crate) const MIN_THROW: f32 = 200.0;
 /// The fewest screen pixels per whole value on a number.
 const MIN_PIXELS_PER_STEP: f32 = 4.0;
 /// How far from a handle's centre, along the track, a press takes it:
@@ -243,12 +243,17 @@ pub struct PanelValues {
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
     grid_playing: std::collections::BTreeMap<(u32, usize), GridPlaying>,
+    /// Each curve's live position, from 0 to 1 across its time axis, for
+    /// the overlay, as for the number lines (panel-widgets.md, Curve, Live
+    /// position).
+    curve_position: std::collections::BTreeMap<(u32, usize), f32>,
     /// Moves when a face's live words, a number line's or a ring's live
     /// marks, or a step grid's playing step change: what the draw key reads
     /// for them, and the control buffer's key does not.
     marks: u64,
-    /// Moves when a step grid's playing step changes: the draw key reads it
-    /// at every motion setting, so a new step wakes the window.
+    /// Moves when a step grid's playing step or a curve's live position
+    /// changes: the draw key reads it at every motion setting, so a new step
+    /// wakes the window.
     playing: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
@@ -290,6 +295,7 @@ impl PanelValues {
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
+            curve_position: std::collections::BTreeMap::new(),
             marks: 0,
             playing: 0,
             generation,
@@ -413,6 +419,28 @@ impl PanelValues {
         };
         self.marks += 1;
         self.playing += 1;
+    }
+
+    /// Sets or clears the live position of the curve at widget `widget`,
+    /// as a live mark: only the marks and playing generations move, and
+    /// only when it changed, so no picture is built again (rule 7), and the
+    /// window wakes for it at every motion setting.
+    pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<f32>) {
+        let key = (module, widget);
+        if self.curve_position.get(&key).copied() == position {
+            return;
+        }
+        match position {
+            Some(position) => self.curve_position.insert(key, position),
+            None => self.curve_position.remove(&key),
+        };
+        self.marks += 1;
+        self.playing += 1;
+    }
+
+    /// Every curve's live position the app gave, by tile and curve widget.
+    pub fn curve_positions(&self) -> impl Iterator<Item = ((u32, usize), f32)> + '_ {
+        self.curve_position.iter().map(|(&key, &position)| (key, position))
     }
 
     /// Every grid's playing steps the app gave, by tile and grid widget.
@@ -560,9 +588,10 @@ impl PanelValues {
         self.marks
     }
 
-    /// Moves whenever a step grid's playing step changes. The draw key
-    /// reads it at every motion setting: no tick asks for a grid's frame, so
-    /// without it a new step would wait for something else to draw.
+    /// Moves whenever a step grid's playing step or a curve's live position
+    /// changes. The draw key reads it at every motion setting: no tick asks
+    /// for their frame, so without it a new step would wait for something
+    /// else to draw.
     pub fn playing_generation(&self) -> u64 {
         self.playing
     }

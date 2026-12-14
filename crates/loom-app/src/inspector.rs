@@ -1598,8 +1598,15 @@ impl App {
                     authors: hierarchy
                         .definition_of(ModuleId(id))
                         .map_or_else(Vec::new, |d| d.metadata.authors.clone()),
-                    inputs: inputs.into_iter().map(|(_, name)| name).collect(),
-                    outputs: outputs.into_iter().map(|(_, name)| name).collect(),
+                    // Shown as the tile shows them, with a capital first letter.
+                    inputs: inputs
+                        .iter()
+                        .map(|(_, name)| crate::chord_words::capitalised(name))
+                        .collect(),
+                    outputs: outputs
+                        .iter()
+                        .map(|(_, name)| crate::chord_words::capitalised(name))
+                        .collect(),
                     params,
                     mode: hierarchy.modes_of(ModuleId(id)).map(|m| m.mode).unwrap_or_default(),
                     members: hierarchy

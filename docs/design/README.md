@@ -91,6 +91,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Devices plugged in and out](device-changes.md) | None (builds on [preferences](preferences.md)) | Agreed, M1 |
 | [DSP algorithms](dsp-algorithms.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented |
 | [Dynamics, EQ, and Crossover](dynamics-eq-crossover.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented, M2 |
+| [Effect built-ins](effect-built-ins.md) | None (builds on [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Envelope filter, Tremolo, Harmonic tremolo, and Auto-pan Implemented, M3 |
 | [Expression](expression.md) | None (builds on [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)) | Agreed, M3 |
 | [Filters](filters.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)) | Agreed, M3 |
 | [Frame meter](frame-meter.md) | None (extends the [M1 canvas benchmarks](../benchmarks/p1-canvas.md)) | Implemented, developer tooling, with the `lights` cause (M2, [#730](https://github.com/brylie/LoomDSP/issues/730)) |
