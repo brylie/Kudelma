@@ -79,9 +79,9 @@ pub struct Gestures {
     depth_drag: Option<Option<AssignmentId>>,
     /// Unapplied label text for a placeholder module.
     label_draft: Option<(u32, String)>,
-    /// Unapplied text of a formula slot: the module, the slot, and the text
-    /// (expression.md, rule 13). It stays while the text has an error.
-    formula_draft: Option<(u32, usize, String)>,
+    /// Unapplied text of a text slot: the module, the slot, and the text
+    /// (module-data.md, Text).
+    text_draft: Option<(u32, usize, String)>,
 }
 
 impl Gestures {
@@ -231,22 +231,22 @@ impl Gestures {
         self.label_draft = None;
     }
 
-    /// Notes the formula typed into slot `index` of `module`, not yet applied.
-    pub fn draft_formula(&mut self, module: u32, index: usize, value: String) {
-        self.formula_draft = Some((module, index, value));
+    /// Notes the text typed into slot `index` of `module`, not yet applied.
+    pub fn draft_text(&mut self, module: u32, index: usize, value: String) {
+        self.text_draft = Some((module, index, value));
     }
 
-    /// The formula being typed into slot `index` of `module`, if any.
-    pub fn formula_draft(&self, module: u32, index: usize) -> Option<&str> {
-        self.formula_draft
+    /// The text being typed into slot `index` of `module`, if any.
+    pub fn text_draft(&self, module: u32, index: usize) -> Option<&str> {
+        self.text_draft
             .as_ref()
             .filter(|(id, slot, _)| (*id, *slot) == (module, index))
             .map(|(_, _, value)| value.as_str())
     }
 
-    /// Drops an unapplied formula, as Escape and undo do.
-    pub fn clear_formula(&mut self) {
-        self.formula_draft = None;
+    /// Drops an unapplied text, as Escape and undo do.
+    pub fn clear_text(&mut self) {
+        self.text_draft = None;
     }
 }
 

@@ -51,11 +51,10 @@ pub(crate) enum Message {
     UnknownLabelDraft { module: u32, value: String },
     /// Apply the placeholder label as one undo step.
     UnknownLabelApply { module: u32 },
-    /// Edit the formula in slot `index` without changing the patch yet.
-    FormulaDraft { module: u32, index: usize, value: String },
-    /// Apply the typed formula as one undo step, if it reads
-    /// (expression.md, rule 13).
-    FormulaApply { module: u32, index: usize },
+    /// Edit the text in slot `index` without changing the patch yet.
+    TextDraft { module: u32, index: usize, value: String },
+    /// Apply the typed text as one undo step (module-data.md, Text).
+    TextApply { module: u32, index: usize },
     /// The eligible parameter currently under an output drag.
     DropRow(Option<(u32, usize)>),
     /// Puts a parameter on the enclosing sub-patch's surface: parameter
@@ -376,8 +375,8 @@ pub struct ModuleRows {
     /// One row per data slot that holds an imported tuning, after the audio
     /// slots (scale-and-tuning.md, Import).
     pub tunings: Vec<TuningRow>,
-    /// One row per formula slot, after the tunings (expression.md, rule 13).
-    pub formulas: Vec<FormulaRow>,
+    /// One row per text slot, after the tunings (module-data.md, Text).
+    pub text_slots: Vec<TextRow>,
     /// Under the audio slots, the patch's audio files against their limit:
     /// `Patch audio: 3 MB of 10 MB`, also at 0 MB. `None` with no audio slot
     /// (module-data.md, Limits).
@@ -441,9 +440,9 @@ pub struct TuningRow {
     pub holds: bool,
 }
 
-/// One formula slot of a module: its field and **Apply**.
+/// One text slot of a module: its field and **Apply**.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct FormulaRow {
+pub struct TextRow {
     /// The slot's place in the descriptor.
     pub index: usize,
     /// Its name, which its UI ID is made from.
@@ -453,10 +452,8 @@ pub struct FormulaRow {
     /// What it is for, shown in hover text.
     pub description: &'static str,
     /// The text the field shows: the draft while one is typed, else the
-    /// slot's formula.
+    /// slot's text.
     pub text: String,
-    /// The error of that text, with its place, if it has one.
-    pub error: Option<String>,
 }
 
 /// One port shown in the inspector.
@@ -864,27 +861,18 @@ impl App {
         })
     }
 
-    /// **Apply** or Enter in a formula field: a formula that reads replaces
-    /// the slot's, as one undo step, and the draft is dropped. One with an
-    /// error is not applied: the draft stays, and the row shows the error
-    /// under the field, so the module keeps the last formula that worked
-    /// (expression.md, rule 13).
-    fn apply_formula(&mut self, module: u32, index: usize) {
-        let Some(text) = self.session.gestures.formula_draft(module, index).map(str::to_string) else {
+    /// **Apply** or Enter in a text field: the typed text replaces the
+    /// slot's, as one undo step, and the draft is dropped. The text is a
+    /// label: nothing reads it as code (module-data.md, Text).
+    fn apply_text(&mut self, module: u32, index: usize) {
+        let Some(text) = self.session.gestures.text_draft(module, index).map(str::to_string) else {
             return;
         };
         let graph = self.session.controller.graph();
         let Some(node) = graph.node(ModuleId(module)) else {
             return;
         };
-        let is_formula = matches!(
-            node.descriptor.data.get(index).map(|spec| spec.kind),
-            Some(loom_core::DataKind::Text(limits)) if limits.formula
-        );
-        if is_formula && loom_core::formula::compile(&text).is_err() {
-            return;
-        }
-        self.session.gestures.clear_formula();
+        self.session.gestures.clear_text();
         // What the field showed before: the slot's text, or the declared
         // default while the slot is at its default.
         let declared = match node.descriptor.data.get(index).map(|spec| spec.default) {
@@ -914,7 +902,7 @@ impl App {
             sent
         };
         match sent {
-            // The tile's readout reads the formula, and no display value
+            // The tile's readout reads the text, and no display value
             // changes with it, so the scene is built again now.
             Ok(()) => self.refresh(),
             Err(error) => self.alerts.warn(error.to_string()),
@@ -937,10 +925,10 @@ impl App {
                     });
                 }
             }
-            Message::FormulaDraft { module, index, value } => {
-                self.session.gestures.draft_formula(module, index, value);
+            Message::TextDraft { module, index, value } => {
+                self.session.gestures.draft_text(module, index, value);
             }
-            Message::FormulaApply { module, index } => self.apply_formula(module, index),
+            Message::TextApply { module, index } => self.apply_text(module, index),
             Message::DropRow(row) => {
                 let allowed = !self.session.learn.is_on();
                 self.session.gestures.hover_row(row, allowed);
@@ -1707,7 +1695,7 @@ impl App {
             .collect();
         let buffers = self.buffer_rows(node, ModuleId(id));
         let tunings = self.tuning_rows(node);
-        let formulas = self.formula_rows(id, node);
+        let text_slots = self.text_rows(id, node);
         let patch_audio = (!buffers.is_empty()).then(|| format!("Patch audio: {}", self.audio_amount().1));
         Inspector::Module(ModuleRows {
             id,
@@ -1779,7 +1767,7 @@ impl App {
             params,
             buffers,
             tunings,
-            formulas,
+            text_slots,
             patch_audio,
             drives: self.drives(&names, id),
             add: None,
@@ -1810,16 +1798,16 @@ impl App {
             .collect()
     }
 
-    /// The formula slots of module `id`, with the draft being typed.
-    fn formula_rows(&self, id: u32, node: &loom_core::Node) -> Vec<FormulaRow> {
+    /// The text slots of module `id`, with the draft being typed.
+    fn text_rows(&self, id: u32, node: &loom_core::Node) -> Vec<TextRow> {
         let slots = node.descriptor.data.iter().enumerate();
         slots
             .filter_map(|(index, spec)| {
-                let loom_core::DataKind::Text(limits) = spec.kind else {
+                let loom_core::DataKind::Text(_) = spec.kind else {
                     return None;
                 };
                 let saved = node.data(index).and_then(loom_core::SlotData::text);
-                let draft = self.session.gestures.formula_draft(id, index);
+                let draft = self.session.gestures.text_draft(id, index);
                 // At its default the slot holds nothing, and shows the text
                 // its descriptor declares.
                 let declared = match spec.default {
@@ -1827,18 +1815,12 @@ impl App {
                     _ => "",
                 };
                 let text = draft.or(saved).unwrap_or(declared).to_string();
-                // Only a formula can have an error: a link's name is any text.
-                let error = limits
-                    .formula
-                    .then(|| loom_core::formula::compile(&text).err().map(|error| error.to_string()))
-                    .flatten();
-                Some(FormulaRow {
+                Some(TextRow {
                     index,
                     name: spec.name,
                     label: spec.label,
                     description: spec.description,
                     text,
-                    error,
                 })
             })
             .collect()
@@ -2072,8 +2054,6 @@ fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<
 mod tests;
 
 #[cfg(test)]
-mod formula_tests;
-
 #[cfg(test)]
 mod link_tests;
 

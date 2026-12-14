@@ -27,10 +27,7 @@ const fn name_slot(description: &'static str) -> DataSlotSpec {
         name: "name",
         label: "Name",
         description,
-        kind: DataKind::Text(TextSpec {
-            max_chars: MAX_NAME,
-            formula: false,
-        }),
+        kind: DataKind::Text(TextSpec { max_chars: MAX_NAME }),
         saved: true,
         default: DataDefault::Text(DEFAULT_NAME),
     }

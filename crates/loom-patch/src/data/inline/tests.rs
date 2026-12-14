@@ -778,7 +778,7 @@ fn a_long_tuning_name_is_cut() {
 /// line breaks included.
 #[test]
 fn text_survives_its_written_form() {
-    let typed = "clamp(a * \"b\", -1, 1)\\\n% 2 ü";
+    let typed = "drums \"left\" \\\n% 2 ü";
     let text = write::text_of(&SlotData::Text(Arc::from(typed)));
     assert!(text.starts_with("Text(\""), "{text}");
     let read = inline(&text);
@@ -795,32 +795,4 @@ fn long_text_is_cut_while_it_is_read() {
     assert_eq!(cut_of(&read).characters, 10);
     let SlotData::Text(kept) = read.value() else { panic!() };
     assert_eq!(kept.chars().count(), loom_core::MAX_TEXT_CHARS);
-}
-
-/// A formula with an error from a file still opens: the text is kept as
-/// written and saved back unchanged, and the message names its place
-/// (expression.md, rule 14).
-#[test]
-fn a_broken_formula_opens_with_a_message() {
-    let patch = Patch::from_ron(
-        "Patch(version: 1, modules: [(id: 4, kind: \"loom.math.expression@1\", data: {\"formula\": Text(\"a * q\")})])",
-    )
-    .unwrap();
-    let (parts, warnings) = load(&patch);
-    let told: Vec<String> = warnings
-        .iter()
-        .filter(|warning| warning.level() == crate::LoadLevel::Warning)
-        .map(ToString::to_string)
-        .collect();
-    assert_eq!(
-        told,
-        [
-            "Expression \"Formula\": character 5: \"q\" is not an input or a function. It outputs 0 until the \
-          formula is fixed"
-        ]
-    );
-    let node = parts.controller.graph().node(ModuleId(4)).unwrap();
-    assert_eq!(node.data(0).and_then(SlotData::text), Some("a * q"));
-    let again = through_the_graph(&patch).to_ron().unwrap();
-    assert!(again.contains("\"formula\": Text(\"a * q\")"), "{again}");
 }

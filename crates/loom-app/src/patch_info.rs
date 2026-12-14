@@ -391,10 +391,10 @@ impl App {
             }
             Message::Leave => {
                 // Escape drops a value field's, the MIDI range's, a
-                // formula's (expression.md, rule 13), or the Tags field's
+                // text slot's (module-data.md, Text), or the Tags field's
                 // draft before the focus leaves, which would commit it.
                 self.session.value_draft = None;
-                self.session.gestures.clear_formula();
+                self.session.gestures.clear_text();
                 self.session.learn.set_range_draft(None);
                 self.session.patch_info.tag_draft.clear();
                 self.effect(loom_ui::Effects::unfocus());

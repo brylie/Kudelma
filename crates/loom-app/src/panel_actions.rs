@@ -100,8 +100,8 @@ pub(crate) enum SetText {
     SubPatchName(u32),
     /// The label of a module this version does not have.
     UnknownLabel(u32),
-    /// The text of a formula slot (expression.md, rule 13).
-    Formula {
+    /// The text of a text slot (module-data.md, Text).
+    Text {
         /// The module.
         module: u32,
         /// The slot's index on it.
@@ -169,13 +169,13 @@ impl SetText {
                 }),
                 Message::Inspector(Inspector::UnknownLabelApply { module: *module }),
             ],
-            Self::Formula { module, index } => vec![
-                Message::Inspector(Inspector::FormulaDraft {
+            Self::Text { module, index } => vec![
+                Message::Inspector(Inspector::TextDraft {
                     module: *module,
                     index: *index,
                     value: text,
                 }),
-                Message::Inspector(Inspector::FormulaApply {
+                Message::Inspector(Inspector::TextApply {
                     module: *module,
                     index: *index,
                 }),

@@ -30,10 +30,8 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
 }
 use loom_rt::Smoothed;
 
-mod expression;
 mod function;
 
-pub use expression::EXPRESSION;
 pub use function::FUNCTION;
 
 /// The control ranges of a value that can reach 10: Constant's `value`,
@@ -808,7 +806,6 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &PITCH_CONSTANT,
     &CONVERT,
     &FUNCTION,
-    &EXPRESSION,
 ];
 
 #[cfg(test)]

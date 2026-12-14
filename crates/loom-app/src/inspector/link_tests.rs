@@ -50,7 +50,7 @@ fn a_send_renamed_takes_its_receives() {
     let (mut ui, [send, joined, also, other]) = with_links();
     assert_eq!(readout(&ui, send), shown("send", "2 Receives"));
     assert_eq!(readout(&ui, other), shown("other", "No Send with this name"));
-    let field = ids::formula_field(&ids::panel(send), "name");
+    let field = ids::text_field(&ids::panel(send), "name");
     let at = ui.field(&field);
     ui.move_to(at);
     ui.press();
@@ -72,6 +72,35 @@ fn a_send_renamed_takes_its_receives() {
     for id in [send, joined, also] {
         assert_eq!(name(&ui, id), None, "module {id} is back at the default");
     }
+}
+
+/// Escape drops a typed name: the field shows the slot's text again and
+/// nothing changes (module-data.md, Text).
+#[test]
+fn escape_drops_a_typed_name() {
+    let (mut ui, [send, ..]) = with_links();
+    let field = ids::text_field(&ids::panel(send), "name");
+    let at = ui.field(&field);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.typewrite("x");
+    assert!(ui.app().session.gestures.text_draft(send, 0).is_some());
+    ui.tap(Key::Escape, Modifiers::NONE);
+    assert_eq!(ui.app().session.gestures.text_draft(send, 0), None);
+    assert_eq!(name(&ui, send), None);
+}
+
+/// A screen reader's text sets a name as typing and Enter would, and any
+/// text is taken as it is: a name is a label, never read as code.
+#[test]
+fn a_screen_readers_text_sets_the_name() {
+    let (mut ui, [send, ..]) = with_links();
+    let set = crate::panel_actions::SetText::Text { module: send, index: 0 };
+    for message in set.messages("a * q") {
+        ui.send(message);
+    }
+    assert_eq!(name(&ui, send).as_deref(), Some("a * q"));
 }
 
 /// A screen reader hears a readout's name and its status line together,

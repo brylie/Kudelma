@@ -103,29 +103,3 @@ fn function() {
         harness.check(path);
     }
 }
-
-/// Reference render for `loom.math.expression`: a wavefolder formula with a
-/// choice in it, on a phase ramp and a slow rise, so the fold, the
-/// comparison, and both sides of the choice show. Sine works in double
-/// precision, so one float step may differ between maths libraries.
-#[test]
-fn expression() {
-    let formula = "sin(a * pi * (1 + b * 4)) * (a > 0 ? 1 : 0.5)";
-    let harness = Harness::new(&math::EXPRESSION)
-        .seconds(0.02)
-        .input(
-            input!(math::EXPRESSION, "a"),
-            Signal::from_fn(|frame| frame as f32 / 240.0 % 2.0 - 1.0),
-        )
-        .input(
-            input!(math::EXPRESSION, "b"),
-            Signal::from_fn(|frame| frame as f32 / 960.0),
-        )
-        .data(
-            loom_core::data!(math::EXPRESSION, "formula"),
-            loom_core::SlotData::Text(std::sync::Arc::from(formula)),
-        )
-        .tolerance(1e-5);
-    harness.check_reset();
-    harness.check(reference!("expression"));
-}

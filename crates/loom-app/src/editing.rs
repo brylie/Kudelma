@@ -487,7 +487,7 @@ impl App {
             return;
         }
         self.session.gestures.clear_label();
-        self.session.gestures.clear_formula();
+        self.session.gestures.clear_text();
         let step = if forward {
             self.session.edits.history.redo_step()
         } else {

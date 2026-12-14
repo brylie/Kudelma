@@ -208,15 +208,15 @@ fn module(m: &ModuleRows) -> Item {
             Some(AppMessage::AudioData(choose)),
         ));
     }
-    for row in &m.formulas {
+    for row in &m.text_slots {
         let (module, index) = (m.id, row.index);
         parts.push(field(
-            ids::formula_field(&panel, row.name),
-            SetText::Formula { module, index },
+            ids::text_field(&panel, row.name),
+            SetText::Text { module, index },
         ));
         parts.push(Item::button(
-            ids::apply_formula(&panel, row.name),
-            Some(AppMessage::Inspector(Message::FormulaApply { module, index })),
+            ids::apply_text(&panel, row.name),
+            Some(AppMessage::Inspector(Message::TextApply { module, index })),
         ));
     }
     for row in &m.tunings {

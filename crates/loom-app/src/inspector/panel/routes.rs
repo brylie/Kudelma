@@ -234,18 +234,18 @@ impl App {
             }
         }
         if let Inspector::Module(m) = &model {
-            for row in &m.formulas {
-                if *id != ids::formula_field(&ids::panel(m.id), row.name) {
+            for row in &m.text_slots {
+                if *id != ids::text_field(&ids::panel(m.id), row.name) {
                     continue;
                 }
                 let (module, index) = (m.id, row.index);
                 return match event {
-                    FieldEvent::Edited(value) => Some(Message::Inspector(Inspect::FormulaDraft {
+                    FieldEvent::Edited(value) => Some(Message::Inspector(Inspect::TextDraft {
                         module,
                         index,
                         value: value.clone(),
                     })),
-                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::FormulaApply { module, index })),
+                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::TextApply { module, index })),
                     _ => None,
                 };
             }

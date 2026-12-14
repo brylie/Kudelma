@@ -704,7 +704,7 @@ pub struct PanelRead<'a> {
     /// Modulator's "Modulated by a cable." (shapers.md, rule 34).
     pub inputs_cabled: u64,
     /// The module's data, one value per data slot in the descriptor's order,
-    /// such as the Expression's formula. Empty where the reader has none.
+    /// such as a Send's name. Empty where the reader has none.
     pub data: &'a [crate::SlotData],
     /// What a Send or a Receive is joined to (ADR-0083), which only the
     /// graph knows. `None` for another module, or where the reader has no

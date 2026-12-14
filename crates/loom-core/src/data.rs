@@ -18,7 +18,6 @@ use std::sync::Arc;
 mod buffer;
 mod curve;
 mod cut;
-pub mod formula;
 mod notes;
 mod pattern;
 mod scale;
@@ -60,11 +59,9 @@ pub enum SlotData {
     /// A table with its levels, as the engine reads it. Never in the graph:
     /// [`crate::Controller`] makes it for the engine.
     Wavetable(Arc<Wavetable>),
-    /// Text the player typed, such as a formula. The engine never reads it.
+    /// Text the player typed, such as a link's name. It is a label: the
+    /// engine never gets it, and nothing parses or runs it.
     Text(Arc<str>),
-    /// A compiled formula, as the engine reads it. Never in the graph:
-    /// [`SlotData::formula_program`] makes it from a formula slot's text.
-    Program(Arc<formula::Program>),
 }
 
 /// A value made to fit a slot.
@@ -143,28 +140,6 @@ impl SlotData {
             Self::Text(text) => Some(text),
             _ => None,
         }
-    }
-
-    /// What a formula slot that holds this plays, compiled on the control
-    /// thread: its program, the program of the slot's default text at its
-    /// default, and a program that gives 0 for a formula with an error
-    /// (expression.md, rule 11). `None` for a slot that is not a formula, or
-    /// data of another kind.
-    pub fn formula_program(&self, spec: &DataSlotSpec) -> Option<Self> {
-        let DataKind::Text(limits) = spec.kind else { return None };
-        let text = match self {
-            _ if !limits.formula => return None,
-            Self::Text(text) => text,
-            // At its default: the text the descriptor declares.
-            Self::Empty => match spec.default {
-                DataDefault::Text(text) => text,
-                _ => "",
-            },
-            _ => return None,
-        };
-        Some(Self::Program(Arc::new(
-            formula::compile(text).unwrap_or(formula::Program::ZERO),
-        )))
     }
 
     /// True for audio, in memory or not.
@@ -251,12 +226,6 @@ impl SlotData {
             DataDefault::Text(_) if !matches!(spec.kind, DataKind::Text(_)) => {
                 return Some("a text default is the default only of a text slot");
             }
-            DataDefault::Text(text) if matches!(spec.kind, DataKind::Text(limits) if limits.formula) => {
-                if formula::compile(text).is_err() {
-                    return Some("a formula slot's default must be a formula that reads");
-                }
-                true
-            }
             DataDefault::Empty | DataDefault::Builtin(_) | DataDefault::Text(_) => true,
             DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
             DataDefault::Gates(lanes) => {
@@ -308,9 +277,8 @@ impl SlotData {
             // The module reads its tuning through the scale tables, which
             // the controller builds from the graph's value.
             (Self::Tuning(_), DataKind::Tuning) => Self::Empty,
-            // A formula plays its program (expression.md, rule 11). Other
-            // text is never read.
-            (Self::Text(_) | Self::Empty, DataKind::Text(_)) => self.formula_program(spec).unwrap_or(Self::Empty),
+            // Text is a label: the engine never gets it.
+            (Self::Text(_) | Self::Empty, DataKind::Text(_)) => Self::Empty,
             _ => Self::played_default(spec),
         }
     }
@@ -325,8 +293,8 @@ impl SlotData {
                 let table = Self::default_table(spec);
                 Self::builtin_wavetable(table).unwrap_or(Self::Empty)
             }
-            // A formula plays compiled (expression.md, rule 10).
-            (_, DataKind::Text(limits)) if limits.formula => Self::Empty.formula_program(spec).unwrap_or(Self::Empty),
+            // Text is a label: the engine never gets it.
+            (_, DataKind::Text(_)) => Self::Empty,
             (DataDefault::Empty, _) => Self::Empty,
             _ => Self::default_of(spec),
         }

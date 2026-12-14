@@ -94,7 +94,6 @@ pub use data::TuningRefused;
 pub use data::Wavetable;
 pub use data::builtin_levels;
 pub use data::cache_builtin;
-pub use data::formula;
 pub use descriptor::BAR_UNITS;
 pub use descriptor::BufferSpec;
 pub use descriptor::ButtonMode;

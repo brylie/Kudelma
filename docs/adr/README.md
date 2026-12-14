@@ -134,4 +134,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
 | [0083](0083-send-and-receive-are-cables-resolved-when-the-graph-compiles.md) | Send and receive are cables resolved when the graph compiles | Accepted |
+| [0086](0086-no-module-evaluates-typed-formulas-or-code.md) | No module evaluates typed formulas or code | Accepted |
 <!-- adr-index end -->

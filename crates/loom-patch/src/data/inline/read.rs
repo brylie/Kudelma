@@ -42,7 +42,7 @@ pub(super) enum Written {
         #[serde(default)]
         pitches: First<Cropped<{ ImportedTuning::MAX_PITCH_CHARS }>, { ImportedTuning::MAX_PITCHES }>,
     },
-    /// Text, such as a formula: no more than any text slot holds is kept.
+    /// Text, such as a link's name: no more than any text slot holds is kept.
     Text(Cropped<{ loom_core::MAX_TEXT_CHARS }>),
 }
 

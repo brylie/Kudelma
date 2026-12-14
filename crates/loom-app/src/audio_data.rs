@@ -155,8 +155,7 @@ impl Silent {
             | SlotData::Tuning(_)
             | SlotData::Builtin(_)
             | SlotData::Wavetable(_)
-            | SlotData::Text(_)
-            | SlotData::Program(_) => None,
+            | SlotData::Text(_) => None,
         }
     }
 
@@ -386,8 +385,7 @@ impl Audio {
             | SlotData::Tuning(_)
             | SlotData::Builtin(_)
             | SlotData::Wavetable(_)
-            | SlotData::Text(_)
-            | SlotData::Program(_) => ("No audio".to_string(), false),
+            | SlotData::Text(_) => ("No audio".to_string(), false),
         }
     }
 }

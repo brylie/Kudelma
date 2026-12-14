@@ -243,18 +243,15 @@ fn a_wavetable_slot_plays_its_builtin_table() {
     );
 }
 
-/// A formula slot of `max_chars` characters, at its default `a`.
-fn formula_slot(max_chars: usize) -> DataSlotSpec {
+/// A text slot of `max_chars` characters, at its default `send`.
+fn text_slot(max_chars: usize) -> DataSlotSpec {
     DataSlotSpec {
-        name: "formula",
-        label: "Formula",
+        name: "name",
+        label: "Name",
         description: "A test slot.",
-        kind: DataKind::Text(crate::descriptor::TextSpec {
-            max_chars,
-            formula: true,
-        }),
+        kind: DataKind::Text(crate::descriptor::TextSpec { max_chars }),
         saved: true,
-        default: DataDefault::Text("a"),
+        default: DataDefault::Text("send"),
     }
 }
 
@@ -263,12 +260,12 @@ fn formula_slot(max_chars: usize) -> DataSlotSpec {
 /// slot's empty value (module-data.md, Text).
 #[test]
 fn text_is_cut_to_its_slot() {
-    let spec = formula_slot(4);
+    let spec = text_slot(4);
     let fitted = SlotData::Text(Arc::from("ééééab")).fitted(&spec).unwrap();
     assert_eq!(fitted.value, SlotData::Text(Arc::from("éééé")));
     assert_eq!(fitted.cut.characters, 2);
     assert_eq!(fitted.cut.to_string(), "2 characters were left out");
-    let default = SlotData::Text(Arc::from("a")).fitted(&spec).unwrap();
+    let default = SlotData::Text(Arc::from("send")).fitted(&spec).unwrap();
     assert_eq!(default.value, SlotData::Empty, "the default text is the empty value");
     assert!(
         SlotData::Text(Arc::from("a")).fitted(&slot(None)).is_none(),
@@ -277,51 +274,34 @@ fn text_is_cut_to_its_slot() {
     assert_eq!(spec.problem(), None);
 }
 
-/// The engine gets a formula's program, 0 for a formula with an error, and
-/// the default program for a slot at its default (expression.md, rule 11).
+/// Text is a label: the engine never gets it, whatever it says, so nothing
+/// on the audio thread parses or runs it (module-data.md, Text).
 #[test]
-fn a_formula_reaches_the_engine_compiled() {
-    let spec = formula_slot(formula::MAX_CHARS);
-    let engine = SlotData::Text(Arc::from("a * 2")).for_engine(&spec, 48_000.0);
-    let SlotData::Program(program) = engine else {
-        panic!("{engine:?}")
-    };
-    assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.5);
-    let broken = SlotData::Text(Arc::from("a * q")).for_engine(&spec, 48_000.0);
-    assert_eq!(broken, SlotData::Program(Arc::new(formula::Program::ZERO)));
-    let default = SlotData::Empty.for_engine(&spec, 48_000.0);
-    let SlotData::Program(program) = default else {
-        panic!("{default:?}")
-    };
-    assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.25, "the default text, a");
+fn text_never_reaches_the_engine() {
+    let spec = text_slot(crate::MAX_TEXT_CHARS);
+    for text in ["a * 2", "sin(a)", "send"] {
+        let engine = SlotData::Text(Arc::from(text)).for_engine(&spec, 48_000.0);
+        assert_eq!(engine, SlotData::Empty, "{text}");
+    }
+    assert_eq!(SlotData::Empty.for_engine(&spec, 48_000.0), SlotData::Empty);
+    assert_eq!(SlotData::played_default(&spec), SlotData::Empty);
 }
 
 /// A text default is the descriptor's, never made in code: the registry
-/// refuses one on a slot that is not text, and a formula slot's default
-/// that does not read (expression.md, rule 11).
+/// refuses one on a slot that is not text, and takes any text on a text
+/// slot, as nothing reads it as code.
 #[test]
 fn a_text_default_must_suit_its_slot() {
-    let good = formula_slot(formula::MAX_CHARS);
+    let good = text_slot(crate::MAX_TEXT_CHARS);
     assert_eq!(SlotData::default_problem(&good), None);
-    let broken = DataSlotSpec {
+    let any = DataSlotSpec {
         default: DataDefault::Text("a * q"),
         ..good
     };
-    assert!(SlotData::default_problem(&broken).is_some());
+    assert_eq!(SlotData::default_problem(&any), None);
     let audio = DataSlotSpec {
         default: DataDefault::Text("a"),
         ..slot(None)
     };
     assert!(SlotData::default_problem(&audio).is_some());
-}
-
-/// A new module's formula slot plays its declared default compiled, so a
-/// new Expression passes A before anything is sent (expression.md, rule 11).
-#[test]
-fn a_formula_slot_plays_its_default_compiled() {
-    let played = SlotData::played_default(&formula_slot(formula::MAX_CHARS));
-    let SlotData::Program(program) = played else {
-        panic!("{played:?}")
-    };
-    assert_eq!(program.run([0.25, 0.0, 0.0, 0.0]), 0.25);
 }

@@ -408,7 +408,7 @@ impl PatchData {
     pub fn from_slot(value: &SlotData, spec: &DataSlotSpec) -> Option<Self> {
         let buffer = match value {
             // The engine's value is never in the graph.
-            SlotData::Empty | SlotData::Wavetable(_) | SlotData::Program(_) => return None,
+            SlotData::Empty | SlotData::Wavetable(_) => return None,
             SlotData::Curve(_)
             | SlotData::Pattern(_)
             | SlotData::Notes(_)

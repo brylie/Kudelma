@@ -1402,10 +1402,6 @@ fn played_now(value: loom_core::SlotData, spec: &loom_core::DataSlotSpec) -> loo
     if matches!(value, SlotData::Wavetable(_)) {
         return value;
     }
-    // A formula reaches the engine compiled, as the controller sends it.
-    if let Some(program) = value.formula_program(spec) {
-        return program;
-    }
     let Some(key) = TableKey::for_slot(&value, spec) else {
         return value;
     };

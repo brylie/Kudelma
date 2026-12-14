@@ -126,7 +126,7 @@ impl Message {
             // window's look, and work already decided on (a recovery
             // offer, an audio check, a save, a Quit).
             Self::Inspector(inspector::Message::UnknownLabelDraft { .. })
-            | Self::Inspector(inspector::Message::FormulaDraft { .. })
+            | Self::Inspector(inspector::Message::TextDraft { .. })
             | Self::AskRecovery
             | Self::AudioChecked(_)
             | Self::AudioLooked(..)

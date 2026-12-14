@@ -43,7 +43,7 @@ Option 3.
 - **A loop through a link is a real loop.** The compiler breaks it as any loop.
 - **A cost per commit, only with links.** The wired copy is made only when the graph holds a Receive, on the control thread.
 - **Each module knows its level.** A graph node gains a scope: the instances it is inside. Loading a patch and every commit in the app set it from the patch's own paths, so the compiler matches names on one level only.
-- **A new data kind is shared.** The name is a Text slot, the kind Expression added, so LoomDSP has one text kind, not two.
+- **A new data kind is shared.** The name is a Text slot, LoomDSP's one text kind. Text is a label, never parsed or run ([ADR-0086](0086-no-module-evaluates-typed-formulas-or-code.md)).
 - **Renaming follows.** Renaming a Send renames the Receives that matched it, in the same undo step, so a rename never breaks a link.
 
 ## Prior art

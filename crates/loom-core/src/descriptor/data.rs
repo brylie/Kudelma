@@ -59,7 +59,8 @@ pub enum DataKind {
     Notes,
     /// A tuning imported from a Scala file.
     Tuning,
-    /// Text the player types, such as a formula.
+    /// Text the player types, such as a link's name. It is a label, never
+    /// parsed or run.
     Text(TextSpec),
 }
 
@@ -71,9 +72,6 @@ pub const MAX_TEXT_CHARS: usize = 256;
 pub struct TextSpec {
     /// The most characters it holds.
     pub max_chars: usize,
-    /// Whether the text is a formula, which the engine gets compiled
-    /// (`docs/design/expression.md`).
-    pub formula: bool,
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
@@ -202,8 +200,7 @@ pub enum DataDefault {
     Gates(&'static [&'static [usize]]),
     /// A built-in table, in a slot with the `wavetable` option.
     Builtin(Builtin),
-    /// This text, in a text slot. A formula slot's default must compile
-    /// (expression.md, rule 11).
+    /// This text, in a text slot.
     Text(&'static str),
 }
 

@@ -413,7 +413,6 @@ fn every_dsp_module_has_a_reference_test() {
         &math::CONSTANT,
         &math::CONVERT,
         &math::FUNCTION,
-        &math::EXPRESSION,
         &gate::REPEATER,
         &logic::SHIFT_REGISTER,
         &logic::STATE_MACHINE,
