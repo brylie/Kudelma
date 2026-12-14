@@ -10,11 +10,13 @@ use loom_core::{
 use picker::{Picker, PickerBlock, PickerParams};
 
 mod distributor;
+mod matrix;
 mod mute;
 mod picker;
 mod ramp;
 
 pub use distributor::DISTRIBUTOR;
+pub use matrix::MATRIX;
 pub use mute::MUTE;
 
 /// One signal input of Selector.
@@ -243,6 +245,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &SELECTOR,
     &DISTRIBUTOR,
     &MUTE,
+    &MATRIX,
 ];
 
 #[cfg(test)]
@@ -253,3 +256,6 @@ mod distributor_tests;
 
 #[cfg(test)]
 mod mute_tests;
+
+#[cfg(test)]
+mod matrix_tests;

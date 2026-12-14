@@ -406,10 +406,37 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             }
         })
         .collect();
+    // A label is read before the first widget, in the descriptor's order,
+    // that stands beside it to its right or starts below it: a row's
+    // heading before the row, a column's before the first row
+    // (panel-widgets.md, Label).
+    let labels = d
+        .panel
+        .labels
+        .iter()
+        .map(|label| loom_canvas::LabelView {
+            x: label.x,
+            y: label.y,
+            width: label.width,
+            text: label.text.to_string(),
+            before: d
+                .panel
+                .widgets
+                .iter()
+                .position(|w| {
+                    let beside = w.y + d.widget_size(w).1 > label.y && w.x >= label.x + label.width;
+                    (beside && w.y <= label.y) || w.y > label.y
+                })
+                .unwrap_or(d.panel.widgets.len()),
+            frames_before: 0,
+            frame: None,
+        })
+        .collect();
     PanelView {
         width: d.panel.width,
         height: d.panel.height,
         widgets,
+        labels,
         ..PanelView::default()
     }
 }

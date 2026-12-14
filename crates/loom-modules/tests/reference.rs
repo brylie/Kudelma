@@ -289,6 +289,43 @@ fn mute() {
         .check(reference!("mute"));
 }
 
+/// Reference render for `loom.route.matrix`: four tones, half of one in a
+/// second output, turned one output on by a rotate gate every 400 frames,
+/// with a 2 ms fade and a reset near the end.
+#[test]
+fn matrix_rotate() {
+    Harness::new(&route::MATRIX)
+        .seconds(0.05)
+        .param(param!(route::MATRIX, "fade"), 0.002)
+        .param(param!(route::MATRIX, "in1_to_out2"), 0.5)
+        .param(param!(route::MATRIX, "mute_in3_to_out3"), 1.0)
+        .input(
+            input!(route::MATRIX, "in1"),
+            Signal::from_fn(|frame| (frame as f32 * 0.03).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "in2"),
+            Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "in3"),
+            Signal::from_fn(|frame| (frame as f32 * 0.07).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "in4"),
+            Signal::from_fn(|frame| (frame as f32 * 0.11).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "rotate"),
+            Signal::from_fn(|frame| if frame % 400 < 200 { 1.0 } else { 0.0 }),
+        )
+        .input(
+            input!(route::MATRIX, "reset"),
+            Signal::from_fn(|frame| if (2_000..2_100).contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("matrix_rotate"));
+}
+
 /// Reference render for `loom.struct.sum`: three members at gain 0.5.
 #[test]
 fn struct_sum() {
@@ -454,6 +491,7 @@ fn every_dsp_module_has_a_reference_test() {
         &route::SELECTOR,
         &route::DISTRIBUTOR,
         &route::MUTE,
+        &route::MATRIX,
         &mix::PAN,
         &mix::WIDTH,
         &mix::MID_SIDE_SPLIT,
