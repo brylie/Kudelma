@@ -781,11 +781,11 @@ fn refuses_panels_that_do_not_fit() {
         ),
         (
             with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(6)]),
-            "only a number, a select list, or a vertical fader can be given a width",
+            "only a number, a select list, a vertical fader, or an XY pad can be given a width",
         ),
         (
             with_panel!(9, 4, [Widget::fader_horizontal(0, 0, "level").wide(7)]),
-            "only a number, a select list, or a vertical fader can be given a width",
+            "only a number, a select list, a vertical fader, or an XY pad can be given a width",
         ),
         (
             with_panel!(9, 6, [Widget::fader(0, 0, "level").wide(1)]),
