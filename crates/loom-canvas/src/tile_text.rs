@@ -588,6 +588,9 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
         WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
+        // No caption: the name on the C key says where the keys are
+        // (panel-widgets.md, Keys).
+        WidgetViewKind::Keys => rect.y + rect.height - GRID * 0.5,
     }
 }
 

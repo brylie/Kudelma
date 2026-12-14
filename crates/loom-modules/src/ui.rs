@@ -12,6 +12,9 @@ use loom_core::{
 };
 use loom_rt::Smoothed;
 
+mod keyboard;
+pub use keyboard::{KEYBOARD, KEYS, TAP_SECONDS, range_words};
+
 /// `loom.control.button`: a gate from a large button.
 ///
 /// Toggle keeps the gate where the last press left it. Momentary is high
@@ -293,7 +296,17 @@ pub static XY_PAD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(XyPad::new(config.sample_rate))),
     // The pad is as wide as the tile and square, so it is large enough to
     // play on stage (note-effects.md, XY pad).
-    panel: Panel::new(11, 11, &[Widget::xy_pad(0, 0, "x", "y", "Point").wide(11)]).spoken(xy_spoken),
+    panel: Panel::new(
+        11,
+        11,
+        &[Widget::xy_pad(0, 0, "x", "y", "Point").wide(11).corners([
+            "top_left",
+            "top_right",
+            "bottom_left",
+            "bottom_right",
+        ])],
+    )
+    .spoken(xy_spoken),
     displays: &[],
     data: &[],
     roles: &[],
@@ -398,6 +411,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &BUTTON,
     &MACRO,
     &XY_PAD,
+    &KEYBOARD,
 ];
 
 #[cfg(test)]

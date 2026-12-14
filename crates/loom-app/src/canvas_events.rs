@@ -141,6 +141,7 @@ impl App {
                 }
                 self.a11y.cell = cell;
             }
+            CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
             CanvasEvent::CurveFocused(curve) => {
                 // A grab and its let-go on the same part are spoken, as on
                 // a step grid's cell (ui-layer.md, section 7, rule 33). A
@@ -181,6 +182,7 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
+                self.a11y.piano = None;
                 // Keys that leave a curve take back its grab's line too.
                 if self.a11y.curve.take().is_some() {
                     let said = crate::canvas::access::curve_said();
@@ -463,6 +465,19 @@ impl App {
             }
             CanvasEvent::ButtonReleased { module, widget } => {
                 self.release_button(view, module, widget);
+            }
+            CanvasEvent::KeyDown { module, widget, key } => self.press_key(view, module, widget, key),
+            CanvasEvent::KeyUp { module, widget, key } => self.release_key(view, module, widget, key),
+            CanvasEvent::KeyLatch { module, widget, key } => self.latch_key(view, module, widget, key),
+            CanvasEvent::KeysUnlatch { module, widget } => self.unlatch_keys(module, widget),
+            CanvasEvent::KeysOctave { module, widget, up } => {
+                if let Some((module, _, octave)) = self.keys_target(module, widget) {
+                    let node = self.session.controller.graph().node(module);
+                    if let Some((now, spec)) = node.map(|n| (n.params[octave], n.descriptor.params[octave])) {
+                        let next = spec.clamp(now + if up { 1.0 } else { -1.0 });
+                        self.set_param(module.0, octave, next);
+                    }
+                }
             }
             CanvasEvent::ButtonArrow { module, widget, high } => {
                 self.apply_button(module, widget, |mode, current| mode.arrow(current, high));

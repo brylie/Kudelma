@@ -247,6 +247,9 @@ impl Module for Sweep {
                 };
                 self.sweep.tick(start, end, curve, repeat, 1.0 / (time * rate), rate)
             } else {
+                // Read the gate on every frame, so an edge after the cable
+                // goes is seen; while the cable plays, an edge does nothing.
+                self.trigger.rising(gate[i]);
                 if phase[i].is_finite() {
                     self.cable = f64::from(phase[i]);
                 }
@@ -255,8 +258,7 @@ impl Module for Sweep {
             self.swept.record(tick.done);
             out[i] = tick.value;
             done[i] = trigger(tick.done);
-            let heard = tick.hz.min(rate * loom_dsp::phase::MAX_STEP);
-            pitch_out[i] = pitch::from_hz(heard as f32);
+            pitch_out[i] = pitch::from_hz(tick.hz as f32);
         }
     }
 

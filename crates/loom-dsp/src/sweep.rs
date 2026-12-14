@@ -65,7 +65,8 @@ pub struct Tick {
     pub value: f32,
     /// True on the frame the sweep reaches its end.
     pub done: bool,
-    /// The frequency the wave plays on this frame, in hertz.
+    /// The frequency the wave plays on this frame, in hertz: held at
+    /// [`MAX_STEP`] of the rate, as the wave is.
     pub hz: f64,
 }
 
@@ -124,28 +125,23 @@ impl Sweep {
             Stage::Silent => Tick {
                 value: 0.0,
                 done: false,
-                hz: end,
+                hz: heard(end, rate),
             },
             Stage::Finishing => {
                 let value = self.wave_value();
                 let before = self.wave;
-                self.advance(end, rate);
+                let hz = self.advance(end, rate);
                 // A whole or half cycle passed: the next frame is at a zero
                 // crossing, so the wave stops there.
                 if half_cycles(self.wave) != half_cycles(before) || self.wave < before {
                     self.stage = Stage::Silent;
                     self.wave = 0.0;
                 }
-                Tick {
-                    value,
-                    done: false,
-                    hz: end,
-                }
+                Tick { value, done: false, hz }
             }
             Stage::Running => {
-                let hz = frequency(start, end, curve, self.position);
                 let value = self.wave_value();
-                self.advance(hz, rate);
+                let hz = self.advance(frequency(start, end, curve, self.position), rate);
                 self.position += step;
                 let done = self.position >= 1.0;
                 if done {
@@ -183,9 +179,8 @@ impl Sweep {
             self.wave = 0.0;
         }
         self.stage = Stage::Running;
-        let hz = frequency(start, end, curve, p);
         let value = self.wave_value();
-        self.advance(hz, rate);
+        let hz = self.advance(frequency(start, end, curve, p), rate);
         Tick { value, done, hz }
     }
 
@@ -196,13 +191,21 @@ impl Sweep {
     }
 
     /// Moves the wave's phase on by one frame at `hz`, held below half the
-    /// sample rate.
+    /// sample rate, and returns the frequency it moved at.
     #[inline]
-    fn advance(&mut self, hz: f64, rate: f64) {
+    fn advance(&mut self, hz: f64, rate: f64) -> f64 {
         let step = (hz / rate).clamp(0.0, MAX_STEP);
         let next = self.wave + if step.is_nan() { 0.0 } else { step };
         self.wave = next - next.floor();
+        heard(hz, rate)
     }
+}
+
+/// The frequency the wave plays for `hz`: held at [`MAX_STEP`] of the
+/// rate, as `Sweep::advance` holds its step.
+#[inline]
+fn heard(hz: f64, rate: f64) -> f64 {
+    hz.min(rate * MAX_STEP)
 }
 
 /// How many half cycles of the wave lie below phase `wave`.

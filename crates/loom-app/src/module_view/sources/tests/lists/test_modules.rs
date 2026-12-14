@@ -6,10 +6,6 @@ use loom_modules::test_modules;
 /// The test_modules set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(OutputKey, &str)] = &[
     (
-        output!(test_modules::DATA, "table"),
-        "the app builds no wavetable levels yet, so its slot plays nothing",
-    ),
-    (
         output!(test_modules::LINEAR, "out"),
         "a mirror of its parameter, 0 as it comes",
     ),
