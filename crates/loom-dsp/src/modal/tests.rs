@@ -252,3 +252,54 @@ fn a_ring_ends_in_silence() {
     );
     assert_eq!(out[47_999], 0.0);
 }
+
+/// `input` divides by `sin θ`, which `live` keeps away from 0 at the top:
+/// a mode rings only below 0.45 of the rate, so `θ < 0.9π` and
+/// `sin θ > 0.3`. The highest mode that rings at 44.1 kHz, fed a
+/// full-scale sine at its own frequency, stays finite and no louder than
+/// a strike, within 1 dB.
+#[test]
+fn the_highest_live_mode_stays_bounded() {
+    const RATE_44K: f64 = 44_100.0;
+    let hz = 0.45 * RATE_44K - 1.0;
+    let settings = Settings {
+        hz,
+        decay: 5.0,
+        ..one_mode()
+    };
+    let mut bank = Bank::new();
+    bank.set(settings, RATE_44K);
+    assert_eq!(bank.live(), 1, "the mode rings");
+    let mut fed = 0.0f64;
+    for i in 0..44_100 * 10 {
+        let y = bank.tick((2.0 * PI * hz * i as f64 / RATE_44K).sin(), false);
+        assert!(y.is_finite());
+        fed = fed.max(y.abs());
+    }
+    let mut bank = Bank::new();
+    bank.set(settings, RATE_44K);
+    let struck = (0..4_410).fold(0.0f64, |m, i| m.max(bank.tick(0.0, i == 0).abs()));
+    let db = 20.0 * (fed / struck).log10();
+    assert!(db < 1.0, "a sine {db} dB over a strike");
+}
+
+/// At the bottom, `θ` only nears 0: a mode at a millionth of a hertz still
+/// gives a finite `input`, because `sin θ` and `θ` stay far above the
+/// smallest double, and the input path's `sin θ · input` stays small.
+#[test]
+fn a_very_low_mode_stays_bounded() {
+    let mut bank = Bank::new();
+    bank.set(
+        Settings {
+            hz: 1e-6,
+            decay: 0.01,
+            ..one_mode()
+        },
+        RATE,
+    );
+    assert_eq!(bank.live(), 1);
+    for i in 0..48_000 {
+        let y = bank.tick(if i % 2 == 0 { 1.0 } else { -1.0 }, false);
+        assert!(y.is_finite() && y.abs() <= 1.0, "frame {i}: {y}");
+    }
+}
