@@ -204,7 +204,7 @@ impl CanvasModel<'_> {
     /// draws its quarter grid (the larger view): the values across in its
     /// caption row, the values up right-aligned left of its box, the word
     /// across centred under the values, and the word up over the box's left
-    /// end, all in the dim text colour (panel-widgets.md, Larger view).
+    /// end, the words in sentence case, all in the dim text colour (panel-widgets.md, Larger view).
     fn paint_axis_text(
         &self,
         module: &crate::scene::ModuleView,
@@ -256,8 +256,17 @@ impl CanvasModel<'_> {
             }
             let under = Point::new(plot.center_x(), rect.y + rect.height + GRID);
             let width = plot.width * zoom;
+            // The words are labels here, so in sentence case ("Phase"); a
+            // screen reader's sentences keep them lowercase.
+            let label = |word: &str| {
+                let mut chars = word.chars();
+                chars.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(chars).collect::<String>()
+                })
+            };
+            let (across, up) = (label(&view.x_word), label(&view.y_word));
             painter.text(&one_line(
-                &view.x_word,
+                &across,
                 label_px,
                 width,
                 Align::Center,
@@ -266,15 +275,7 @@ impl CanvasModel<'_> {
                 clip,
             ));
             let over = Point::new(plot.x, rect.y - GRID);
-            painter.text(&one_line(
-                &view.y_word,
-                label_px,
-                width,
-                Align::Left,
-                to_screen(over),
-                dim,
-                clip,
-            ));
+            painter.text(&one_line(&up, label_px, width, Align::Left, to_screen(over), dim, clip));
         }
     }
 
