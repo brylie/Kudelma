@@ -90,7 +90,10 @@ fn surface_widget(
         .is_some_and(|target| loom_core::control_takes_modulation(&kind, &target.spec));
     let kind = match kind {
         WidgetKind::Light => WidgetViewKind::Light,
-        WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+        WidgetKind::Readout { width, status, .. } => WidgetViewKind::Readout {
+            width,
+            status: status.is_some(),
+        },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),
         },

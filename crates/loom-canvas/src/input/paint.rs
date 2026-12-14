@@ -728,6 +728,24 @@ impl CanvasModel<'_> {
                         ));
                         return;
                     }
+                    // A readout's status line, in the warning text style,
+                    // and nothing while all is well.
+                    TextKind::Status(widget) => {
+                        let status = values.get(module.id, widget).map_or("", |v| v.status.as_str());
+                        if !status.is_empty() {
+                            let shown = crate::scene::fit_label(status, item.width, crate::tile_text::LABEL_SIZE);
+                            painter.text(&one_line(
+                                &shown,
+                                label_px,
+                                item.width * zoom,
+                                item.align,
+                                to_screen(item.anchor),
+                                self.style.roles.warning_text,
+                                clip,
+                            ));
+                        }
+                        return;
+                    }
                     // The chosen segment is filled with the value colour,
                     // so its name is dark (visual-system.md, contrast).
                     TextKind::Option(widget, option)

@@ -66,7 +66,7 @@ A Send and a Receive with the same name pass a signal as a cable would, with no 
 | Outputs | none | `out` (audio, any signal) |
 | Parameters | none | none |
 | Data | `name`: a Text slot of at most 32 characters. A new Send's name is `send` | `name`: a Text slot of at most 32 characters. A new Receive's name is `send` |
-| Panel | One readout line 12 units wide, captioned "Name", with a unit of room on each side (14 by 2) | The same |
+| Panel | A readout of the name, 12 units wide and captioned "Name", with its status line in the row under it and a unit of room on each side (14 by 3) | The same |
 
 ### Rules
 
@@ -79,10 +79,10 @@ A Send and a Receive with the same name pass a signal as a cable would, with no 
 7. **A loop through a link is a real loop.** A patch whose cables, joined by links, make a loop breaks it with a one-sample delay as ADR-0002 does for any loop.
 8. **A change is a cable change.** Adding a Receive, renaming a Send, or deleting one changes the sources of the wired copy, so each changed input fades over 5 ms ([live patching](live-patching.md), rule 9).
 9. **Renaming follows.** Renaming a Send in the inspector renames the Receives on its level that matched it, in the same undo step, so the links hold.
-10. **Words.**
-    - Send readout: `drums → 3` with Receives, `drums → none` with none, `drums: used by another send` for a second Send of a name. The spoken line: `Send drums: 3 receives`, `Send drums: no receives`, or the readout.
-    - Receive readout: `← drums` when joined, `No send named drums` otherwise. The spoken line: `Receive drums` or the readout.
-    - An empty name reads `No name`.
+10. **Words.** The box shows the name and nothing else, at both ends. A status line under it, in the warning text style, says what is wrong, and is empty while the link works. A screen reader hears the two together: "Name: drums. No Send with this name". *Why:* with the state in the box, the name was hidden exactly when it was needed to find the fault (navigator, 2026-12-14).
+    - Send status: `No Receive with this name` with no Receive, `Another Send uses this name` for a second Send of a name, and nothing while one or more Receives play it. The spoken line: `Send drums: 3 receives`, `Send drums: 1 receive`, or `Send drums:` and the status.
+    - Receive status: `No Send with this name` with no Send on its level, and nothing when joined. The spoken line: `Receive drums`, or `Receive drums:` and the status.
+    - An empty name leaves the box empty, and the status says `No name`.
     - A name longer than the readout is cut with "…". The hover text and the spoken line have it whole.
 
 ## Acceptance criteria

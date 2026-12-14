@@ -400,7 +400,11 @@ impl Widget {
     /// it is written.
     pub const fn readout(x: u8, y: u8, width: u8, display: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Readout { width, text: None },
+            kind: WidgetKind::Readout {
+                width,
+                text: None,
+                status: None,
+            },
             x,
             y,
             bind: display,
@@ -420,6 +424,7 @@ impl Widget {
             kind: WidgetKind::Readout {
                 width,
                 text: Some(text),
+                status: None,
             },
             x,
             y,
@@ -428,6 +433,25 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+        }
+    }
+
+    /// The readout with a status line under its box, in the warning text
+    /// style, such as a Receive's "No Send with this name" under its name
+    /// (panel-widgets.md, Readout). `status` gives "" while all is well, and
+    /// the line is then empty. Its row is kept either way, so the tile never
+    /// changes size. Another kind of widget is returned as it is.
+    pub const fn with_status(self, status: PanelText) -> Self {
+        match self.kind {
+            WidgetKind::Readout { width, text, .. } => Self {
+                kind: WidgetKind::Readout {
+                    width,
+                    text,
+                    status: Some(status),
+                },
+                ..self
+            },
+            _ => self,
         }
     }
 
@@ -697,6 +721,9 @@ pub enum WidgetKind {
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
+        /// A status line under the box, in the warning text style, or
+        /// `None` for no such row ([`Widget::with_status`]).
+        status: Option<PanelText>,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -850,7 +877,7 @@ impl WidgetKind {
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
             Self::Number => (5, 2),
-            Self::Readout { width, .. } => (width, 2),
+            Self::Readout { width, status, .. } => (width, if status.is_some() { 3 } else { 2 }),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
@@ -902,7 +929,14 @@ impl PartialEq for WidgetKind {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
             (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
+            (
+                Self::Readout {
+                    width: a, status: sa, ..
+                },
+                Self::Readout {
+                    width: b, status: sb, ..
+                },
+            ) => a == b && sa.is_some() == sb.is_some(),
             (Self::Knob, Self::Knob)
             | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
@@ -1468,7 +1502,11 @@ impl ModuleDescriptor {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
-            } else if let WidgetKind::Readout { width, text } = widget.kind {
+            } else if let WidgetKind::Readout { width, text, status } = widget.kind {
+                // A status line is the module's own words about its text.
+                if status.is_some() && text.is_none() {
+                    return Err(name("a readout's status line needs the readout's own text"));
+                }
                 let display = self.displays.iter().find(|display| display.name == widget.bind);
                 if display.is_none() && !self.reads_data(widget) {
                     return Err(name("a readout needs a display value, or its own text and a data slot"));

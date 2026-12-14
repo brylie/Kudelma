@@ -1,6 +1,6 @@
 //! A link's name in the inspector (routing.md, Send and receive): typing a
 //! Send's new name takes its Receives with it, in one undo step, and the
-//! tiles say what each end is joined to.
+//! tiles show each name, with a status line only where a link is missing.
 
 use super::ids;
 use crate::Message;
@@ -32,14 +32,15 @@ fn name(ui: &Ui, id: u32) -> Option<String> {
     node.data(0).and_then(SlotData::text).map(str::to_string)
 }
 
-/// The tile text of module `id`'s readout.
-fn readout(ui: &Ui, id: u32) -> String {
-    ui.app()
-        .session
-        .values
-        .get(id, 0)
-        .map(|value| value.text.clone())
-        .unwrap_or_default()
+/// The tile text of module `id`'s readout, and its status line.
+fn readout(ui: &Ui, id: u32) -> (String, String) {
+    let value = ui.app().session.values.get(id, 0).cloned().unwrap_or_default();
+    (value.text, value.status)
+}
+
+/// A readout's words as `readout` gives them.
+fn shown(text: &str, status: &str) -> (String, String) {
+    (text.to_string(), status.to_string())
 }
 
 /// Renaming a Send renames the Receives joined to it, and no other, in one
@@ -47,8 +48,8 @@ fn readout(ui: &Ui, id: u32) -> String {
 #[test]
 fn a_send_renamed_takes_its_receives() {
     let (mut ui, [send, joined, also, other]) = with_links();
-    assert_eq!(readout(&ui, send), "send → 2");
-    assert_eq!(readout(&ui, other), "No send named other");
+    assert_eq!(readout(&ui, send), shown("send", ""));
+    assert_eq!(readout(&ui, other), shown("other", "No Send with this name"));
     let field = ids::formula_field(&ids::panel(send), "name");
     let at = ui.field(&field);
     ui.move_to(at);
@@ -65,10 +66,71 @@ fn a_send_renamed_takes_its_receives() {
     }
     assert_eq!(name(&ui, other).as_deref(), Some("other"));
     let _ = ui.redraw();
-    assert_eq!(readout(&ui, send), "drums → 2");
-    assert_eq!(readout(&ui, joined), "← drums");
+    assert_eq!(readout(&ui, send), shown("drums", ""));
+    assert_eq!(readout(&ui, joined), shown("drums", ""));
     ui.send(Message::Undo);
     for id in [send, joined, also] {
         assert_eq!(name(&ui, id), None, "module {id} is back at the default");
     }
+}
+
+/// A screen reader hears a readout's name and its status line together,
+/// and a joined end's name alone (panel-widgets.md, Readout).
+#[test]
+fn the_status_line_is_heard_with_the_name() {
+    let mut ui = Ui::open("named-links.ron");
+    let _ = ui.redraw();
+    let labels = |ui: &mut Ui| -> Vec<String> {
+        let tree = ui.a11y_update();
+        tree.nodes
+            .iter()
+            // A readout is a label node, its words its value.
+            .filter_map(|(_, node)| node.value())
+            .filter(|label| label.starts_with("Name"))
+            .map(str::to_string)
+            .collect()
+    };
+    let joined = labels(&mut ui);
+    assert_eq!(
+        joined.iter().filter(|label| *label == "Name: pitch").count(),
+        3,
+        "{joined:?}"
+    );
+    // One Receive's name no longer matches.
+    let app = ui.app_mut();
+    app.set_module_data(ModuleId(3), 0, SlotData::Text("other".into()))
+        .unwrap();
+    app.refresh();
+    let _ = ui.redraw();
+    let broken = labels(&mut ui);
+    assert!(
+        broken
+            .iter()
+            .any(|label| label == "Name: other. No Send with this name"),
+        "{broken:?}"
+    );
+}
+
+/// A Receive added live inside a sub-patch takes that level as its scope
+/// when the app commits, so a Send above never feeds it, while one added
+/// beside the Send joins (routing.md, Send and receive, rule 2).
+#[test]
+fn a_receive_added_live_in_a_sub_patch_stays_on_its_level() {
+    use loom_core::LinkState;
+    use loom_patch::ModulePath;
+    let mut ui = Ui::open("fade.ron");
+    let app = ui.app_mut();
+    let mut add = |level: &ModulePath, descriptor| {
+        let (_, id) = app.session.hierarchy.new_module(level).unwrap();
+        app.session.controller.add_module_with_id(id, descriptor).unwrap();
+        id
+    };
+    let send = add(&ModulePath::root(), &SEND);
+    let beside = add(&ModulePath::root(), &RECEIVE);
+    let inside = add(&ModulePath::top(3), &RECEIVE);
+    assert!(app.commit());
+    let graph = app.session.controller.graph();
+    assert_eq!(graph.link_state(send), Some(LinkState::Send { receives: 1 }));
+    assert_eq!(graph.link_state(beside), Some(LinkState::Joined));
+    assert_eq!(graph.link_state(inside), Some(LinkState::NoSend));
 }

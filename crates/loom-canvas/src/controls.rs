@@ -110,6 +110,9 @@ pub struct WidgetValue {
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
+    /// A readout's status line, drawn under its box in the warning text
+    /// style; empty while all is well (panel-widgets.md, Readout).
+    pub status: String,
 }
 
 /// The end of a control's travel its value is past.
@@ -960,9 +963,9 @@ impl ControlGeometry {
                         ));
                     }
                     // A surface that reads as a display, not an editable box.
-                    WidgetViewKind::Readout { .. } => {
+                    WidgetViewKind::Readout { status, .. } => {
                         shapes.push(Shape::new(
-                            number_box(rect, style),
+                            readout_box(rect, *status, style),
                             style.canvas.controls.display_radius,
                             style.surfaces.tile,
                             style.surfaces.tile_edge,
@@ -2261,6 +2264,17 @@ pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
 /// keeps its text colour, since its text is information.
 pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
+}
+
+/// A readout's box: as a number box's, in the widget's first two rows. A
+/// status line takes the row under it (panel-widgets.md, Readout).
+pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
+    let rows = if status {
+        Rect::new(rect.position(), Size::new(rect.width, rect.height - GRID))
+    } else {
+        rect
+    };
+    number_box(rows, style)
 }
 
 /// The closed select box, leaving a caption row above it.

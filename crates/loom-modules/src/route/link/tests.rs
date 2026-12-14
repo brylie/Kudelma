@@ -17,38 +17,61 @@ fn words(text: fn(&PanelRead<'_>) -> String, name: Option<&str>, link: Option<Li
     })
 }
 
-/// The Send's readout and spoken line say its name and its Receives
-/// (routing.md, Send and receive, rule 10).
+/// The box shows the name and nothing else, at either end, and an empty
+/// name leaves it empty (routing.md, Send and receive, rule 10).
+#[test]
+fn the_box_shows_the_name() {
+    for state in [
+        LinkState::Send { receives: 3 },
+        LinkState::SendTaken,
+        LinkState::Joined,
+        LinkState::NoSend,
+    ] {
+        assert_eq!(words(name_readout, Some("drums"), Some(state)), "drums", "{state:?}");
+    }
+    assert_eq!(
+        words(name_readout, None, Some(LinkState::NoSend)),
+        "send",
+        "the default"
+    );
+    assert_eq!(words(name_readout, Some(""), Some(LinkState::NoName)), "");
+}
+
+/// The Send's status line says only what is wrong; its spoken line says
+/// its name and its Receives, or the same words (rule 10).
 #[test]
 fn a_send_says_its_receives() {
     let three = Some(LinkState::Send { receives: 3 });
-    assert_eq!(words(send_readout, Some("drums"), three), "drums → 3");
+    assert_eq!(words(send_status, Some("drums"), three), "");
     assert_eq!(words(send_spoken, Some("drums"), three), "Send drums: 3 receives");
-    let none = Some(LinkState::Send { receives: 0 });
-    assert_eq!(words(send_readout, None, none), "send → none");
-    assert_eq!(words(send_spoken, None, none), "Send send: no receives");
     let one = Some(LinkState::Send { receives: 1 });
     assert_eq!(words(send_spoken, Some("bus"), one), "Send bus: 1 receive");
+    let none = Some(LinkState::Send { receives: 0 });
+    assert_eq!(words(send_status, None, none), "No Receive with this name");
+    assert_eq!(words(send_spoken, None, none), "Send send: no Receive with this name");
     let taken = Some(LinkState::SendTaken);
-    assert_eq!(words(send_readout, Some("drums"), taken), "drums: used by another send");
-    assert_eq!(words(send_readout, Some(""), Some(LinkState::NoName)), "No name");
+    assert_eq!(words(send_status, Some("drums"), taken), "Another Send uses this name");
+    assert_eq!(
+        words(send_spoken, Some("drums"), taken),
+        "Send drums: another Send uses this name"
+    );
+    let nameless = Some(LinkState::NoName);
+    assert_eq!(words(send_status, Some(""), nameless), "No name");
+    assert_eq!(words(send_spoken, Some(""), nameless), "Send: no name");
 }
 
-/// The Receive's readout names its Send, or says it has none (rule 10).
+/// The Receive's status line says it has no Send, and nothing while
+/// joined (rule 10).
 #[test]
-fn a_receive_names_its_send() {
-    assert_eq!(
-        words(receive_readout, Some("drums"), Some(LinkState::Joined)),
-        "← drums"
-    );
-    assert_eq!(
-        words(receive_spoken, Some("drums"), Some(LinkState::Joined)),
-        "Receive drums"
-    );
+fn a_receive_says_when_it_has_no_send() {
+    let joined = Some(LinkState::Joined);
+    assert_eq!(words(receive_status, Some("drums"), joined), "");
+    assert_eq!(words(receive_spoken, Some("drums"), joined), "Receive drums");
     let missing = Some(LinkState::NoSend);
-    assert_eq!(words(receive_readout, Some("drums"), missing), "No send named drums");
+    assert_eq!(words(receive_status, Some("drums"), missing), "No Send with this name");
     assert_eq!(
         words(receive_spoken, Some("drums"), missing),
-        "Receive: No send named drums"
+        "Receive drums: no Send with this name"
     );
+    assert_eq!(words(receive_status, Some(""), Some(LinkState::NoName)), "No name");
 }

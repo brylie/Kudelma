@@ -687,6 +687,11 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // adapter gives a label node's label in place of its value
         // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the
         // value says both, as "Cents: 12.5 cents" (rule 17).
+        // Its status line follows, so both are heard: "Name: drums. No
+        // Send with this name" (panel-widgets.md, Readout).
+        WidgetViewKind::Readout { .. } if !widget.status.is_empty() => {
+            return Access::label(format!("{}: {}. {}", detail.name, widget.text, widget.status));
+        }
         WidgetViewKind::Readout { .. } => return Access::label(format!("{}: {}", detail.name, widget.text)),
         WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope => {
             if widget.trace.is_some_and(|trace| trace.invalid) {

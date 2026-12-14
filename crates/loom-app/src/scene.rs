@@ -275,7 +275,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
                 },
-                WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+                WidgetKind::Readout { width, status, .. } => WidgetViewKind::Readout {
+                    width,
+                    status: status.is_some(),
+                },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
                 },
@@ -1513,16 +1516,26 @@ pub fn display_value(
 ) -> WidgetValue {
     let (d, w) = (display.node.descriptor, &display.widget);
     let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
-    if let WidgetKind::Readout { text: Some(text), .. } = w.kind {
-        // A readout's own text (panel-widgets.md, Readout).
-        return WidgetValue {
-            position: stored,
-            text: panel_text(
+    if let WidgetKind::Readout {
+        text: Some(text),
+        status,
+        ..
+    } = w.kind
+    {
+        // A readout's own text, and its status line (panel-widgets.md,
+        // Readout).
+        let read = |words| {
+            panel_text(
                 controller,
                 (display.module, display.node),
-                text,
+                words,
                 texts.get(&display.module.0),
-            ),
+            )
+        };
+        return WidgetValue {
+            position: stored,
+            text: read(text),
+            status: status.map(read).unwrap_or_default(),
             ..WidgetValue::default()
         };
     }

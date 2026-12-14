@@ -498,6 +498,10 @@ pub struct Widget {
     /// A meter's peak hold readout. Empty for other widgets.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hold: String,
+    /// A readout's status line, such as "No Send with this name". Empty,
+    /// and left out, while all is well (panel-widgets.md, Readout).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub status: String,
     /// The value as text, for controls, a face's words, or a step grid's
     /// lanes, each with its name and summary.
     pub text: String,
@@ -650,7 +654,9 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Title => Some(&module.title),
             TextKind::Label(index) => module.panel.labels.get(index).map(|l| &l.text),
             TextKind::FrameTitle(index) => module.panel.frames.get(index).map(|f| &f.title),
-            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
+            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) | TextKind::Status(..) => {
+                None
+            }
         };
         if label.is_some_and(|label| *label != item.content) {
             cut.0.push((item.kind, item.content.into_owned()));
@@ -956,6 +962,7 @@ impl App {
                         right: value.right,
                         clip: value.clip,
                         hold: value.hold,
+                        status: value.status,
                         // A face's words are a live value of their own, a step
                         // grid's are its lanes' summaries, and a curve's are its
                         // points.

@@ -15,7 +15,7 @@ pub const MAX_NAME: usize = 32;
 const DEFAULT_NAME: &str = "send";
 
 /// The readout's width in grid units: the widest a readout with its own
-/// text may be, so "No send named drums" fits (panel-widgets.md, Readout).
+/// text may be, so a long name fits (panel-widgets.md, Readout).
 const READOUT_UNITS: u8 = 12;
 /// The panel's width: the readout with a unit of room on each side, so its
 /// box does not touch the tile's border.
@@ -62,8 +62,8 @@ pub static SEND: ModuleDescriptor = ModuleDescriptor {
     },
     panel: Panel::new(
         PANEL_UNITS,
-        2,
-        &[Widget::readout_text(1, 0, READOUT_UNITS, "name", send_readout)],
+        3,
+        &[Widget::readout_text(1, 0, READOUT_UNITS, "name", name_readout).with_status(send_status)],
     )
     .spoken(send_spoken),
     displays: &[],
@@ -99,8 +99,8 @@ pub static RECEIVE: ModuleDescriptor = ModuleDescriptor {
     },
     panel: Panel::new(
         PANEL_UNITS,
-        2,
-        &[Widget::readout_text(1, 0, READOUT_UNITS, "name", receive_readout)],
+        3,
+        &[Widget::readout_text(1, 0, READOUT_UNITS, "name", name_readout).with_status(receive_status)],
     )
     .spoken(receive_spoken),
     displays: &[],
@@ -119,46 +119,63 @@ fn name_of<'a>(read: &PanelRead<'a>) -> &'a str {
         .unwrap_or(DEFAULT_NAME)
 }
 
-/// The Send's readout (routing.md, Send and receive, rule 10).
-pub(crate) fn send_readout(read: &PanelRead<'_>) -> String {
-    let name = name_of(read);
+/// The readout of either end: its name, so the box always says what the
+/// link is called (routing.md, Send and receive, rule 10).
+pub(crate) fn name_readout(read: &PanelRead<'_>) -> String {
     match read.link {
-        Some(LinkState::NoName) => "No name".to_string(),
-        Some(LinkState::SendTaken) => format!("{name}: used by another send"),
-        Some(LinkState::Send { receives: 0 }) => format!("{name} → none"),
-        Some(LinkState::Send { receives }) => format!("{name} → {receives}"),
-        _ => name.to_string(),
+        Some(LinkState::NoName) => String::new(),
+        _ => name_of(read).to_string(),
     }
 }
 
-/// The Send's spoken line (rule 10).
+/// The Send's status line: what is wrong with its link, or nothing
+/// (rule 10).
+pub(crate) fn send_status(read: &PanelRead<'_>) -> String {
+    match read.link {
+        Some(LinkState::NoName) => "No name".to_string(),
+        Some(LinkState::SendTaken) => "Another Send uses this name".to_string(),
+        Some(LinkState::Send { receives: 0 }) => "No Receive with this name".to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The Send's spoken line: its name, then how many Receives play it, or
+/// its status (rule 10).
 pub(crate) fn send_spoken(read: &PanelRead<'_>) -> String {
     let name = name_of(read);
     match read.link {
-        Some(LinkState::Send { receives: 0 }) => format!("Send {name}: no receives"),
+        Some(LinkState::NoName) => "Send: no name".to_string(),
         Some(LinkState::Send { receives: 1 }) => format!("Send {name}: 1 receive"),
-        Some(LinkState::Send { receives }) => format!("Send {name}: {receives} receives"),
-        _ => format!("Send {}", send_readout(read)),
+        Some(LinkState::Send { receives }) if receives > 1 => format!("Send {name}: {receives} receives"),
+        _ => format!("Send {name}: {}", lower_first(&send_status(read))),
     }
 }
 
-/// The Receive's readout (rule 10).
-pub(crate) fn receive_readout(read: &PanelRead<'_>) -> String {
-    let name = name_of(read);
+/// The Receive's status line: "No Send with this name" while it has no
+/// Send on its level, and nothing while joined (rule 10).
+pub(crate) fn receive_status(read: &PanelRead<'_>) -> String {
     match read.link {
         Some(LinkState::NoName) => "No name".to_string(),
-        Some(LinkState::Joined) => format!("← {name}"),
-        Some(LinkState::NoSend) => format!("No send named {name}"),
-        _ => name.to_string(),
+        Some(LinkState::NoSend) => "No Send with this name".to_string(),
+        _ => String::new(),
     }
 }
 
-/// The Receive's spoken line (rule 10).
+/// The Receive's spoken line: its name, then its status (rule 10).
 pub(crate) fn receive_spoken(read: &PanelRead<'_>) -> String {
     match read.link {
-        Some(LinkState::Joined) => format!("Receive {}", name_of(read)),
-        _ => format!("Receive: {}", receive_readout(read)),
+        Some(LinkState::NoName) => "Receive: no name".to_string(),
+        Some(LinkState::NoSend) => format!("Receive {}: {}", name_of(read), lower_first(&receive_status(read))),
+        _ => format!("Receive {}", name_of(read)),
     }
+}
+
+/// `text` with its first letter in lower case, to follow a colon.
+fn lower_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_lowercase().chain(chars).collect())
 }
 
 /// A Send, which has no outputs, so it never feeds anything.

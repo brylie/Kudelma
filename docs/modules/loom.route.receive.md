@@ -27,7 +27,7 @@ None.
 
 ## Panel
 
-14 by 2 grid units.
+14 by 3 grid units.
 
 - Readout: `name`
 
@@ -41,7 +41,7 @@ Type the name in the inspector's **Name** field and press Enter or **Apply**. A 
 - Names match exactly: "Drums" and "drums" are two names.
 - The link is a cable to the engine. A loop through it is broken like any loop, and a change of name fades over 5 ms.
 
-The tile says the name of its Send, such as `← drums`, or "No send named drums" when there is none on its level. Then it outputs 0. A Receive can also be the source of a modulation assignment.
+The tile shows its name. With no Send of that name on its level, a red line under the name says "No Send with this name", and the Receive outputs 0. A Receive can also be the source of a modulation assignment.
 
 ## Example patch
 
