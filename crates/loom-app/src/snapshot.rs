@@ -671,6 +671,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Select { .. } => "select",
         WidgetViewKind::Segmented { .. } => "segmented",
         WidgetViewKind::Light => "light",
+        WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",
         WidgetViewKind::Note { .. } => "note",
         WidgetViewKind::Meter { .. } => "meter",

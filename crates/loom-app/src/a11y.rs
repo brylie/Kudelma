@@ -457,7 +457,10 @@ impl crate::App {
                 name
             } else if !view.label.is_empty() {
                 view.label.clone()
-            } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
+            } else if matches!(
+                view.kind,
+                loom_canvas::WidgetViewKind::Grid(_) | loom_canvas::WidgetViewKind::Ring { .. }
+            ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID.
                 view.hover.title.clone()

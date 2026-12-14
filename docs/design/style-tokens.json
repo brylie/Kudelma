@@ -1516,6 +1516,39 @@
           }
         }
       },
+      "cycle_ring": {
+        "$description": "A ring widget's circle: its radius and its stroke, for the track, the part played, and the hand (panel-widgets.md, Ring).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 11, "unit": "px" },
+          "$description": "A ring widget's circle: its radius and its stroke, for the track, the part played, and the hand (panel-widgets.md, Ring).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 2.5, "unit": "px" },
+          "$description": "A ring widget's circle: its radius and its stroke, for the track, the part played, and the hand (panel-widgets.md, Ring).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "readout_strip": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A readout's strip: its height, inside the box's bottom edge (panel-widgets.md, Readout, Strip).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "arrow_inset": {
         "$type": "dimension",
         "$value": { "value": 11, "unit": "px" },

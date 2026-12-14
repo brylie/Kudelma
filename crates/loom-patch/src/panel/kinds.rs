@@ -105,6 +105,7 @@ impl ItemFacts {
                     facts.own = WidgetKind::Readout {
                         width: TEXT_READOUT_WIDTH,
                         text: Some(text),
+                        strip: false,
                     };
                 }
                 facts.trigger = item.kind == ItemKind::Display
@@ -144,7 +145,11 @@ impl ItemFacts {
             PanelKind::Light => WidgetKind::Light,
             PanelKind::Readout => match self.own {
                 WidgetKind::Readout { .. } => self.own,
-                _ => WidgetKind::Readout { width: 3, text: None },
+                _ => WidgetKind::Readout {
+                    width: 3,
+                    text: None,
+                    strip: false,
+                },
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,

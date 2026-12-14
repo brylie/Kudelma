@@ -126,7 +126,7 @@ fn the_exposed_mark_is_over_its_widget() {
     for kind in [
         WidgetViewKind::Knob { steps: 0 },
         WidgetViewKind::Light,
-        WidgetViewKind::Readout { width: 3 },
+        WidgetViewKind::Readout { width: 3, strip: false },
         WidgetViewKind::Scope {
             signal: loom_style::SignalRole::Audio,
         },
@@ -1736,4 +1736,62 @@ fn a_select_on_an_empty_slot_draws_no_down_mark() {
             .len()
     };
     assert!(shapes(&inert) < shapes(&live));
+}
+
+/// A ring at step 0 draws its track alone; at step 5 of 12 it draws the
+/// track, a third of the circle played in the phase colour, and a hand
+/// (panel-widgets.md, Ring).
+#[test]
+fn a_ring_draws_the_part_of_its_cycle_played() {
+    let style = loom_style::DARK;
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(2.0 * GRID, 2.0 * GRID));
+    let mut arcs = Vec::new();
+    assert!(ring_shapes(rect, 12, 0.0, &style, &mut arcs).is_none());
+    assert_eq!(arcs.len(), 1, "the track alone");
+    assert_eq!(arcs[0].colour(), packed(style.surfaces.control_edge));
+    let mut arcs = Vec::new();
+    let hand = ring_shapes(rect, 12, 5.0, &style, &mut arcs);
+    assert!(hand.is_some(), "a hand at the step playing");
+    assert_eq!(arcs.len(), 2);
+    assert_eq!(arcs[1].colour(), packed(style.roles.phase));
+    assert!((arcs[1].sweep() - std::f32::consts::TAU * 4.0 / 12.0).abs() < 1e-5);
+    // Step 1 is the cycle's start: no part played yet, but a hand.
+    let mut arcs = Vec::new();
+    assert!(ring_shapes(rect, 12, 1.0, &style, &mut arcs).is_some());
+    assert_eq!(arcs.len(), 1);
+}
+
+/// The ring's track, its played part, and its hand each read at 3:1 or more
+/// on the tile, the floor for a mark (WCAG 2.2, SC 1.4.11); so does the
+/// readout's strip on the readout's box, which is the tile's colour.
+#[test]
+fn the_ring_and_the_strip_read_on_the_tile() {
+    use loom_style::measure::contrast_ratio;
+    let style = loom_style::DARK;
+    for (what, colour) in [
+        ("track", style.surfaces.control_edge),
+        ("played", style.roles.phase),
+        ("hand", style.faces.now),
+    ] {
+        let contrast = contrast_ratio(colour, style.surfaces.tile);
+        assert!(contrast >= 3.0, "the ring's {what} is {contrast:.2}:1 on the tile");
+    }
+}
+
+/// A readout's strip is its value's share of the box, from the left, and at
+/// 0 it draws nothing (panel-widgets.md, Readout, Strip).
+#[test]
+fn a_readout_strip_fills_its_share_of_the_box() {
+    let style = loom_style::DARK;
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID));
+    assert!(readout_strip(rect, 0.0, &style).is_none());
+    assert!(readout_strip(rect, f32::NAN, &style).is_none());
+    let inner = number_box(rect, &style).expand(-style.canvas.controls.edge);
+    let half = readout_strip(rect, 0.5, &style).unwrap();
+    let [x, y, width, height] = half.rect();
+    assert!((width - inner.width * 0.5).abs() < 1e-4);
+    assert_eq!(x, inner.x);
+    assert!((y + height - (inner.y + inner.height)).abs() < 1e-4);
+    let [_, _, full, _] = readout_strip(rect, 2.0, &style).unwrap().rect();
+    assert!((full - inner.width).abs() < 1e-4);
 }

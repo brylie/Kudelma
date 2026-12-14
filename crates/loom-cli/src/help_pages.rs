@@ -421,6 +421,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             );
             format!("Readout: {display}")
         }
+        WidgetKind::Ring { steps } => {
+            let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
+                || format!("`{}`", w.bind()),
+                |v| format!("{}: {}", name(v.label, v.name), cell(v.description)),
+            );
+            format!("Ring: {display}, out of {}", param(steps))
+        }
         WidgetKind::Meter if d.meter_display(w).is_some() => {
             let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
                 || format!("`{}`", w.bind()),

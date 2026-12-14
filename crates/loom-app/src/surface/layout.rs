@@ -90,7 +90,7 @@ fn surface_widget(
         .is_some_and(|target| loom_core::control_takes_modulation(&kind, &target.spec));
     let kind = match kind {
         WidgetKind::Light => WidgetViewKind::Light,
-        WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+        WidgetKind::Readout { width, strip, .. } => WidgetViewKind::Readout { width, strip },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),
         },
@@ -221,6 +221,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         labels,
         frames,
         designed: true,
+        beside_ports: false,
     }
 }
 

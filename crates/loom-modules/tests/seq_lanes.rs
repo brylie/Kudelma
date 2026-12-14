@@ -360,3 +360,120 @@ fn the_line_up_length_is_the_lcm_of_the_lanes() {
     let select = [(param!(LANES, "read"), 2.0)];
     assert_eq!(displays(&select)[cycle_length], 0.0, "Select mode has no line-up");
 }
+
+/// The shared steps, as counts of [`PER`] frames, where `gate` rises.
+fn played(render: &Render, gate: &str) -> Vec<usize> {
+    let index = LANES.outputs.iter().position(|port| port.name == gate).expect(gate);
+    counts(&rises(&render.outputs()[index]), PER as f64)
+}
+
+/// A step with chance 0 never plays and one with chance 1 always does, and
+/// changing one step's chance leaves every other step's choice as it was:
+/// each step draws whether or not it needs the draw (p2-modules.md,
+/// Multi-lane sequencer, Chance).
+#[test]
+fn chance_0_never_plays_1_always_does_and_one_change_moves_no_other_step() {
+    let lane = |fifth: f32| {
+        let mut steps: Vec<Step> = (0..8).map(|_| Step { chance: 0.5, ..on(0.5) }).collect();
+        steps[0].chance = 0.0;
+        steps[1].chance = 1.0;
+        steps[5].chance = fifth;
+        steps
+    };
+    let render = |fifth: f32| {
+        lanes([lane(fifth), Vec::new(), Vec::new(), Vec::new()])
+            .frames(8 * 16 * PER)
+            .input(input!(LANES, "phase"), phase())
+            .param(param!(LANES, "steps1"), 8.0)
+            .check_block_sizes()
+    };
+    let before = played(&render(0.5), "gate1");
+    assert!(before.iter().all(|step| step % 8 != 0), "chance 0 never plays");
+    assert_eq!(
+        before.iter().filter(|step| *step % 8 == 1).count(),
+        16,
+        "chance 1 always plays"
+    );
+    let after = played(&render(1.0), "gate1");
+    assert_eq!(after.iter().filter(|step| *step % 8 == 5).count(), 16);
+    let others = |steps: &[usize]| steps.iter().copied().filter(|step| step % 8 != 5).collect::<Vec<_>>();
+    assert_eq!(others(&before), others(&after), "the other steps choose as before");
+}
+
+/// Repeat 3 splits a step into three gates, and the accent output follows
+/// each of them on an accented step only (p2-modules.md, Multi-lane
+/// sequencer, Repeat and Accent).
+#[test]
+fn repeat_3_gives_three_gates_and_the_accent_follows_them() {
+    let lane = vec![
+        Step {
+            repeat: 3,
+            accent: true,
+            ..on(0.5)
+        },
+        Step { repeat: 3, ..on(0.5) },
+    ];
+    let render = lanes([lane, Vec::new(), Vec::new(), Vec::new()])
+        .frames(2 * PER)
+        .input(input!(LANES, "phase"), phase())
+        .param(param!(LANES, "steps1"), 2.0)
+        .check_block_sizes();
+    let third = PER as f64 / 3.0;
+    let gates = counts(&rises(render.output(output!(LANES, "gate1"))), third);
+    assert_eq!(gates, [0, 1, 2, 3, 4, 5], "three gates in each step");
+    let accents = counts(&rises(render.output(output!(LANES, "accent1"))), third);
+    assert_eq!(accents, [0, 1, 2], "on the accented step only");
+}
+
+/// An edit to the pattern while a step plays applies at the next step the
+/// lane enters, never in the middle of the step: the engine plays the
+/// lanes from the transport's bar, 600 frames a step, and the edit lands
+/// in the middle of step 2 (p2-modules.md, Multi-lane sequencer).
+#[test]
+fn an_edit_applies_at_the_next_step() {
+    use loom_core::{EngineConfig, OutputSafety, TimeSignature, create_engine, data_index};
+    use loom_modules::io;
+    let config = EngineConfig {
+        max_block: 512,
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    let c = &mut parts.controller;
+    // A bar of one quarter at 300 BPM is 9600 frames: 600 a step at
+    // division 16.
+    c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
+    c.set_tempo(300.0).unwrap();
+    c.set_running(true).unwrap();
+    let player = c.add_module(&LANES).unwrap();
+    c.set(player, param!(LANES, "division"), 16.0).unwrap();
+    let slot = data_index!(LANES, "pattern");
+    c.set_data(player, slot, pattern([every(), Vec::new(), Vec::new(), Vec::new()]))
+        .unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(player, output!(LANES, "value1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let mut render = |frames: usize| {
+        let mut out = Vec::with_capacity(frames);
+        let (mut left, mut right) = ([0.0; 128], [0.0; 128]);
+        while out.len() < frames {
+            let n = 128.min(frames - out.len());
+            parts.engine.process(&mut left[..n], &mut right[..n]);
+            out.extend_from_slice(&left[..n]);
+        }
+        out
+    };
+    // Frames 0 to 1500: step 2 runs from 1200 to 1800, value 2/16.
+    let first = render(1500);
+    assert_eq!(first[1450], 2.0 / 16.0);
+    let louder = (0..16).map(|_| on(0.9)).collect();
+    parts
+        .controller
+        .set_data(player, slot, pattern([louder, Vec::new(), Vec::new(), Vec::new()]))
+        .unwrap();
+    // Frames 1500 to 2100: step 2 keeps its value, and step 3 plays the edit.
+    let rest = render(600);
+    assert!(rest[..250].iter().all(|&v| v == 2.0 / 16.0), "the step keeps its value");
+    assert!(rest[350..].iter().all(|&v| v == 0.9), "the next step plays the edit");
+}

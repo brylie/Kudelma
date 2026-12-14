@@ -312,6 +312,12 @@ crate::group! {
         /// The − and + on a number's step buttons: each stroke's length
         /// and thickness (panel-widgets.md, Number).
         step_sign: [Size; 2],
+        /// A ring widget's circle: its radius and its stroke, for the
+        /// track, the part played, and the hand (panel-widgets.md, Ring).
+        cycle_ring: [Size; 2],
+        /// A readout's strip: its height, inside the box's bottom edge
+        /// (panel-widgets.md, Readout, Strip).
+        readout_strip: Size,
         /// The arrow's left edge, in from the box's right edge.
         arrow_inset: Spacing,
         /// A light's radius.

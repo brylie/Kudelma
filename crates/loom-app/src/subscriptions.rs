@@ -176,7 +176,12 @@ impl App {
                 let playing = graph
                     .node(module)
                     .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-                    .is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+                    .is_some_and(|w| {
+                        matches!(
+                            w.kind,
+                            loom_core::WidgetKind::Grid { .. } | loom_core::WidgetKind::Ring { .. }
+                        )
+                    });
                 Some(lights::Entry {
                     light,
                     source,

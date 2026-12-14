@@ -347,7 +347,22 @@ A display value shown as text: a count, a current step, a detected pitch, a posi
 - **Pointer:** a display. Pressing or dragging selects or moves the tile.
 - **Screen reader:** reads the text, but does not announce each change. *Why:* a value read out 10 times a second would drown everything else.
 - **Reduced step:** the text, drawn in full (rule 9).
-- **Size (starting size):** 3 × 2, or 6 × 2 for longer text. A readout with its own text may be 12 × 2. *Why:* its text joins several values, such as the Delay's "1/32 triplet, held at 16 ms", which does not fit 6 units.
+- **Size (starting size):** 3 × 2, or 6 × 2 for longer text. A readout with its own text may be 12 or more units wide, and 2 high. *Why:* its text joins several values, such as the Delay's "1/32 triplet, held at 16 ms", which does not fit 6 units, and a whole sentence such as the Multi-lane sequencer's "All rows line up again after 999 clocks" does not fit 12.
+- **Strip:** a readout may opt in to a strip (`Widget::strip`): its display value, 0 to 1, drawn as a bar 3 px high along the inside of the box's bottom edge, from the left, in the phase colour (`roles.phase`, `canvas.controls.readout_strip`). At 0 it draws nothing, so a module shows no bar by writing 0. The registry refuses a strip on a display value whose range is not 0 to 1. The screen reader reads the text only: the strip repeats it. *Why:* a place in a cycle, such as "Bar 3 of 24", reads faster as a bar beside its text, and a strip inside the box takes no room of its own. The phase colour reads at 3:1 or more on the box, which is the tile's colour.
+
+### Ring
+
+**Status:** Implemented on the Multi-lane sequencer.
+
+A small ring of a cycle counted in steps: where a lane is in its own cycle.
+
+- **Binds to:** a display value that counts the step playing from 1, with 0 before the first step, and a whole-number parameter that sets the cycle's length (`Widget::ring(x, y, display, steps)`). The registry refuses a Trigger display value and a length parameter that is not a whole number.
+- **Look:** the phase ring's look ([module faces](module-faces.md)) at a small size: a circle 22 px across with a 2.5 px stroke (`canvas.controls.cycle_ring`). The track is in the control edge colour. The part of the cycle played so far, `(step − 1) / length`, runs clockwise from the top in the phase colour, and a hand in the "now" colour (`faces.now`) points at the step playing. At step 0 it draws the track alone. The track, the played part, and the hand each read at 3:1 or more on the tile.
+- **Update rate:** once a step, as a step grid's playing step moves, with reduced motion too. *Why:* the step is what the lane plays, and no display value carries the fraction within it.
+- **Pointer:** a display. Pressing or dragging selects or moves the tile. Hovering shows its display value's text.
+- **Screen reader:** an image named by its caption, such as "Row 2 cycle", whose value is "step 5 of 12", or "not playing" at step 0. A new step is not announced.
+- **Size:** 2 × 2. It draws no caption: the row beside it names it, and the caption names its node.
+- **Surfaces:** a ring is not exposed on a sub-patch's surface, because the surface does not carry its length parameter.
 
 ### Meter on a display value
 

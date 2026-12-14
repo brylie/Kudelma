@@ -270,11 +270,11 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | | |
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0) |
-| Outputs | `gate1` to `gate4`, `value1` to `value4`, `accent1` to `accent4` |
+| Outputs | Grouped by row: `gate1`, `value1`, `accent1`, then the same for rows 2 to 4, labelled "1 gate", "1 value", "1 accent", and so on. The number in each label carries the grouping, so there is no gap between groups |
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase mode, or any mode with a phase cable). `steps1` to `steps4`: whole number 1 to 64, default 16. `rate1` to `rate4`: 0 ×¼, 1 ×⅓, 2 ×½, 3 ×1 (default), 4 ×2, 5 ×3, 6 ×4. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
 | Displays | `step1` to `step4`: the step each lane plays, from 1; 0 before its first. `cycle`: the place in the line-up cycle, 0 to 1. `cycle_length`: the line-up cycle's length in bars, or in clocks in Clock mode; 0 when there is none to show (see The line-up readout). |
-| Panel | A step grid (rows layout) for `pattern`, every lane drawn as a lane of both, with the attribute picker. Beside each lane, from the left: a phase ring of the lane's own cycle, its length `steps<i>` as a Number with step buttons (`− n +`), and `rate<i>` as a select list. Under the grid, the line-up readout. A select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
+| Panel | Beside the outputs ([beside the ports](panels.md#tile-layout-68)), 53 × 17. On top, centred: a select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and the attribute picker. Under them, a step grid (rows layout) for `pattern`, every lane drawn as a lane of both, 16 steps across, scrolling to 64. Beside each lane, from the left: a [ring](panel-widgets.md#ring) of the lane's own cycle, and right of the grid its length `steps<i>` as a Number with step buttons (`− n +`) and `rate<i>` as a select list. Under the grid, centred: the line-up readout, as two readouts with their own text, "Line-up" 14 wide and "Now" 6 wide with a [strip](panel-widgets.md#readout), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
 
 **Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate ships with it (below). Per-lane direction comes later (FR-LIB-14).
 
@@ -327,9 +327,9 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - N is written as a whole number, or with ½, ⅓, or ¼ where it is one ("2½ bars"), else to one decimal. Above 999 bars it says "More than 999 bars" and shows no bar, and `cycle_length` reads 0.
 - In Phase mode with a cable in `phase`, it counts the cable's cycles: "All rows line up again after N cycles". In Clock mode it counts clocks: "after N clocks", with `L / 12` clocks. In Select mode it says "Rows follow Select" and shows no bar.
 - The place in the cycle is the `cycle` display: the count since the start or the last reset, modulo `L`, over `L`. Its bar moves at the panel's light rate; with reduced motion it moves once a bar.
-- A screen reader reads the readout as text, "All rows line up again after 5 bars. Now bar 2." The place is not announced as it moves.
+- The readout is two readouts: "Line-up" says the sentence, and "Now" says "Bar k of N" ("Clock k of N", "Cycle k of N") with the strip, and is empty where the sentence shows no bar. A screen reader reads each as text, "Line-up: All rows line up again after 5 bars" and "Now: Bar 2 of 5". The place is not announced as it moves. *Why two:* the longest sentence, "All rows line up again after 999 clocks", fills a readout 14 units wide, and the place stays where the eye finds it.
 
-**Per-lane phase ring:** a small ring beside each lane shows the lane's place in its own cycle, `(step<i> − 1) / steps_i`, so it moves once a step, with reduced motion too. It has the phase ring's look ([module faces](module-faces.md)) and is an image named "Row 2 cycle". *Why once a step:* the step is what the lane plays, and no display carries the fraction within it.
+**Per-lane phase ring:** a small [ring](panel-widgets.md#ring) beside each lane shows the lane's place in its own cycle, `(step<i> − 1) / steps_i`, so it moves once a step, with reduced motion too. It has the phase ring's look ([module faces](module-faces.md)) and is an image named "Row 2 cycle", whose value is "step 5 of 12". *Why once a step:* the step is what the lane plays, and no display carries the fraction within it.
 
 ## Chord (MT-NOTE-02)
 
@@ -519,19 +519,19 @@ Pitch quantiser:
 
 Multi-lane sequencer:
 
-- [ ] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test).
-- [ ] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test).
-- [ ] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval, an early clock lands it on `clocks × 2`, and ×½ moves every second clock; at block sizes 1, 77, and 512 (test).
-- [ ] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test).
-- [ ] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test).
-- [ ] Cells past a lane's length are dimmed, stay editable, and come back unchanged when the lane lengthens (`Ui` harness).
+- [x] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test: `seq_lanes_phase` and `seq_lanes_clock` in `crates/loom-modules/tests/reference/seq_set.rs`; `an_edit_applies_at_the_next_step` plays from the transport's bar).
+- [x] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test: `five_and_sixteen_steps_line_up_after_eighty` in `crates/loom-modules/tests/seq_lanes.rs`).
+- [x] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval, an early clock lands it on `clocks × 2`, and ×½ moves every second clock; at block sizes 1, 77, and 512 (test: `rates_meet_on_the_shared_count_in_phase_mode`, `rates_split_the_clock_interval`).
+- [x] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test: `every_lane_gives_its_gate_value_and_accent`).
+- [x] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test: `the_line_up_length_is_the_lcm_of_the_lanes`, `the_line_up_cycle_is_the_lcm_of_the_lanes`; the readout's words: `the_readout_says_when_the_rows_line_up_in_bars`, `each_source_counts_in_its_own_unit`, `a_cycle_past_999_bars_is_said_as_more` in `crates/loom-modules/src/seq/lanes/text/tests.rs`).
+- [x] Cells past a lane's length are dimmed, stay editable, and come back unchanged when the lane lengthens (`Ui` harness: `a_short_rows_dimmed_cells_edit_and_come_back` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
 - [x] The length's step buttons and keys follow the spin button rules ([Number](panel-widgets.md#number)) (`a_step_button_click_steps_by_one_as_one_undo_step`, `the_spin_button_keys_reach_the_app`, `a_number_with_step_buttons_is_one_spin_button`).
-- [ ] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test).
-- [ ] Editing a step while it plays does not allocate (`no_alloc` test) and applies at the next step (test).
-- [ ] A pitch lane plays scale degrees, and a key change moves them at the next step entered, not before (test).
-- [ ] A step with chance 0 never plays and 1 always does; changing one step's chance leaves the other steps' choices unchanged (test).
-- [ ] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test).
-- [ ] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md)).
+- [x] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test: `a_phase_cable_wins_in_every_mode`; `a_sequencer_voice_past_a_narrower_phase_cable_keeps_its_mode` in `crates/loom-modules/tests/polyphony.rs`).
+- [x] Editing a step while it plays does not allocate (`no_alloc` test: `sequencer_lanes_never_allocate`) and applies at the next step (test: `an_edit_applies_at_the_next_step`).
+- [x] A pitch lane plays scale degrees, and a key change moves them at the next step entered, not before (test: `a_pitch_lane_follows_the_key_from_its_next_step`, `a_pitch_value_spans_two_octaves_of_the_scale`).
+- [x] A step with chance 0 never plays and 1 always does; changing one step's chance leaves the other steps' choices unchanged (test: `chance_0_never_plays_1_always_does_and_one_change_moves_no_other_step`).
+- [x] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test: `repeat_3_gives_three_gates_and_the_accent_follows_them`).
+- [x] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md): `the_pattern_saves_reloads_and_undoes_one_edit_at_a_time` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
 
 Chord:
 

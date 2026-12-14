@@ -33,6 +33,12 @@ pub struct Panel {
     /// its neighbours (canvas-accessibility.md, rule 19). Set with
     /// [`Panel::spoken`].
     pub spoken: Option<PanelText>,
+    /// True when the panel starts under the input rows, in the room left
+    /// of the output column, rather than under every port row: for a
+    /// module whose outputs outnumber its inputs, so its tile has no empty
+    /// block beside the outputs. Ports never move (panels.md, Beside the
+    /// ports). Set with [`Panel::beside_ports`].
+    pub beside_ports: bool,
 }
 
 impl Panel {
@@ -46,7 +52,16 @@ impl Panel {
             height,
             widgets,
             spoken: None,
+            beside_ports: false,
         }
+    }
+
+    /// The same panel, started under the input rows beside the output
+    /// column (panels.md, Beside the ports). The registry refuses it on a
+    /// module whose outputs do not outnumber its inputs.
+    pub const fn beside_ports(mut self) -> Self {
+        self.beside_ports = true;
+        self
     }
 
     /// The same panel, with a spoken line for the tile's description.
@@ -64,6 +79,7 @@ impl PartialEq for Panel {
             && self.height == other.height
             && self.widgets == other.widgets
             && self.spoken.is_some() == other.spoken.is_some()
+            && self.beside_ports == other.beside_ports
     }
 }
 
@@ -406,12 +422,32 @@ impl Widget {
         }
     }
 
+    /// A ring of the cycle that display value `display` counts, from 1,
+    /// out of the length that whole-number parameter `steps` sets
+    /// (panel-widgets.md, Ring).
+    pub const fn ring(x: u8, y: u8, display: &'static str, steps: &'static str) -> Self {
+        Self {
+            kind: WidgetKind::Ring { steps },
+            x,
+            y,
+            bind: display,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
     /// A display value as text, `width` grid units wide: 3, or 6 for longer
     /// text (panel-widgets.md, Readout). The display value's range says how
     /// it is written.
     pub const fn readout(x: u8, y: u8, width: u8, display: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Readout { width, text: None },
+            kind: WidgetKind::Readout {
+                width,
+                text: None,
+                strip: false,
+            },
             x,
             y,
             bind: display,
@@ -431,6 +467,7 @@ impl Widget {
             kind: WidgetKind::Readout {
                 width,
                 text: Some(text),
+                strip: false,
             },
             x,
             y,
@@ -440,6 +477,21 @@ impl Widget {
             width: None,
             beside_knobs: false,
         }
+    }
+
+    /// A readout that also draws its display value, 0 to 1, as a strip
+    /// along the bottom of its box: where a cycle is now (panel-widgets.md,
+    /// Readout, Strip). Any other widget is returned as it is.
+    #[must_use]
+    pub const fn strip(mut self) -> Self {
+        if let WidgetKind::Readout { width, text, .. } = self.kind {
+            self.kind = WidgetKind::Readout {
+                width,
+                text,
+                strip: true,
+            };
+        }
+        self
     }
 
     /// A level meter on output `output`, fed by a port probe.
@@ -611,6 +663,7 @@ impl Widget {
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
                 | WidgetKind::Light
+                | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
                 | WidgetKind::Scope
@@ -699,13 +752,24 @@ pub enum WidgetKind {
     },
     /// A display value as brightness, clamped to 0 to 1.
     Light,
+    /// A small ring of a cycle: a display value that counts the step
+    /// playing from 1, drawn as a part of the circle out of the length
+    /// that parameter `steps` sets (panel-widgets.md, Ring).
+    Ring {
+        /// The whole-number parameter that sets the cycle's length.
+        steps: &'static str,
+    },
     /// A display value as text.
     Readout {
-        /// Width in panel grid units: 3, or 6 for longer text.
+        /// Width in panel grid units: 3, or 6 for longer text; 12 or more
+        /// with its own text.
         width: u8,
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
+        /// True to draw the display value, 0 to 1, as a strip along the
+        /// box's bottom edge.
+        strip: bool,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -872,6 +936,7 @@ impl WidgetKind {
             Self::Grid { spec } => spec.size(),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
+            Self::Ring { .. } => (2, 2),
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
@@ -913,8 +978,16 @@ impl PartialEq for WidgetKind {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
             (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
+            (
+                Self::Readout {
+                    width: a, strip: sa, ..
+                },
+                Self::Readout {
+                    width: b, strip: sb, ..
+                },
+            ) => a == b && sa == sb,
             (Self::Number { buttons: a }, Self::Number { buttons: b }) => a == b,
+            (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
             | (Self::Radio, Self::Radio)
@@ -970,6 +1043,7 @@ impl PartialEq for WidgetKind {
                 | Self::Select
                 | Self::Segmented { .. }
                 | Self::Light
+                | Self::Ring { .. }
                 | Self::Readout { .. }
                 | Self::Meter
                 | Self::Scope
@@ -1342,6 +1416,12 @@ impl ModuleDescriptor {
             }
         }
         let panel = &self.panel;
+        // Beside the ports, the panel starts under the inputs, so it gains
+        // room only while the outputs outnumber them (panels.md, Beside
+        // the ports).
+        if panel.beside_ports && self.outputs.len() <= self.inputs.len() {
+            return Err("a panel beside the ports needs more outputs than inputs".to_string());
+        }
         for (i, widget) in panel.widgets.iter().enumerate() {
             let name = |problem: &str| match widget.kind {
                 // A face binds no name, and its kind's debug text holds the
@@ -1472,7 +1552,7 @@ impl ModuleDescriptor {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
-            } else if let WidgetKind::Readout { width, text } = widget.kind {
+            } else if let WidgetKind::Readout { width, text, strip } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
                 };
@@ -1482,9 +1562,15 @@ impl ModuleDescriptor {
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
-                let wide = text.is_some() && width == 12;
+                let wide = text.is_some() && width >= 12;
                 if width != 3 && width != 6 && !wide {
-                    return Err(name("a readout is 3 or 6 grid units wide, or 12 with its own text"));
+                    return Err(name(
+                        "a readout is 3 or 6 grid units wide, or 12 or more with its own text",
+                    ));
+                }
+                // A strip draws a place from 0 to 1.
+                if strip && display.range != crate::DisplayRange::UNIT {
+                    return Err(name("a readout's strip needs a display value from 0 to 1"));
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
@@ -1519,6 +1605,21 @@ impl ModuleDescriptor {
                 }
                 if width < widget.kind.size(0).0 {
                     return Err(name("a given width is at least its kind's own width"));
+                }
+            }
+            // A ring counts steps from 1 out of a whole-number length, and a
+            // trigger counts nothing (panel-widgets.md, Ring).
+            if let WidgetKind::Ring { steps } = widget.kind {
+                let counts = self
+                    .display_index(widget.bind)
+                    .is_some_and(|index| self.displays[index].kind != crate::DisplayKind::Trigger);
+                let whole = self
+                    .param_index(steps)
+                    .is_some_and(|index| self.params[index].options.integer);
+                if !counts || !whole {
+                    return Err(name(
+                        "a ring needs a display value that is not a trigger and a whole-number length parameter",
+                    ));
                 }
             }
             // A step is one, so only a whole-number parameter has buttons.

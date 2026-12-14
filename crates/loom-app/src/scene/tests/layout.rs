@@ -519,16 +519,36 @@ fn every_pointer_target_is_at_least_24_px() {
             rows.extend(targets_of(scene, m));
             // The anatomy's order, top to bottom: the header, the port
             // rows, then the panel (visual-system.md, Module anatomy).
+            // A panel beside the ports starts under the inputs, left of
+            // the output column (panels.md, Beside the ports).
             let top = m.position.y + loom_canvas::HEADER;
-            let rows_end = top + m.rows() as f32 * loom_canvas::ROW;
+            let rows = if m.panel.beside_ports { m.inputs.len() } else { m.rows() };
+            let rows_end = top + rows as f32 * loom_canvas::ROW;
+            let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
                 if let Some(rect) = m.widget_bounds(i) {
                     assert!(rect.y >= rows_end, "{}: widget {i} above the port rows", m.title);
+                    if m.panel.beside_ports {
+                        assert!(
+                            rect.x + rect.width <= column,
+                            "{}: widget {i} in the output column",
+                            m.title
+                        );
+                    }
                 }
             }
-            let ports = (0..m.inputs.len()).map(|i| m.port_row(false, i));
-            for row in ports.chain((0..m.outputs.len()).map(|i| m.port_row(true, i))) {
+            // Every port row is under the header and above the panel; beside
+            // the ports the outputs run down beside the panel instead.
+            let all_rows = top + m.rows() as f32 * loom_canvas::ROW;
+            let inputs = (0..m.inputs.len()).map(|i| m.port_row(false, i));
+            for row in inputs {
                 assert!(row.y >= top && row.y + row.height <= rows_end, "{}", m.title);
+            }
+            for row in (0..m.outputs.len()).map(|i| m.port_row(true, i)) {
+                assert!(row.y >= top && row.y + row.height <= all_rows, "{}", m.title);
+                if m.panel.beside_ports {
+                    assert!(row.x >= column, "{}: an output row in the panel", m.title);
+                }
             }
         }
     }
