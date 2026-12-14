@@ -189,10 +189,12 @@ fn every_input_gets_a_source_of_its_own() {
             let hub = descriptor.id == clock::START_RESET.id;
             let bounce = descriptor.id == phys::BOUNCE.id;
             let attractor = descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id;
+            let chaotic = descriptor.id == chaos::CHAOTIC_SOURCE.id;
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],
                 _ if attractor => &["phase", "reset"],
+                _ if chaotic => &["phase", "sync"],
                 (_, true, ..) => &["reset", "velocity"],
                 (_, _, true, _) => &["trigger"],
                 (.., true) => &["drop"],

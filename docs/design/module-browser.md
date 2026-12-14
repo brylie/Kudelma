@@ -60,6 +60,7 @@ The list holds four kinds of row, in this order in an empty search. A saved grou
 | **Library items** | The patch's name | `Sub-patch` | `A sub-patch from your library, inserted as a copy. Right-click it to insert it linked.`; detail its path | Insert linked |
 | **Library items**, a [saved group](sub-patches.md#saved-groups) | The patch's name | `Group` | `A group from your library: adds its modules, with the cables and settings they were saved with.`; detail its path | None |
 
+- The area under the list has a fixed height. A description too long for it is cut at the bottom, and the detail line under it always shows, whatever font the system uses (`the_longest_description_keeps_its_id`).
 - *Why built-ins first:* a new player should find the Synth voice without scrolling past every module.
 - A query keeps the group order and ranks by name within each group. A built-in matches its name, `sub-patch`, and `built in`; a slot row matches its role's name, `slot`, and the role's kind; a library item matches its name and its mark, `sub-patch` or `group`.
 - Slot rows are worked out again when the library folder has been read, so a Voice row appears once a library item fills Voice. A library item's role kinds are resolved through the registry, and an unknown or newer one adds no row. The highlight stays on the same row (by its UI ID) when the rows change.

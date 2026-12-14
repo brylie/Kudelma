@@ -13,8 +13,8 @@ use loom_core::signal::WrapDetector;
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
-    input_index, param_index,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StateRing,
+    StateSink, TriggerFlag, Widget, input_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::phase::Phasor;
@@ -654,14 +654,14 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
         9,
         11,
         &[
-            // A map's points are a set, not a path: dots.
-            Widget::xy_scope(1, 0, "out", "y")
+            // The system's own state, before the band limit and the DC
+            // blocker shape the sound (panel-widgets.md, XY scope, A module's
+            // state). A map's points are a set, not a path: dots.
+            Widget::xy_state(1, 0)
                 .dots()
                 .captioned("")
                 .shown_when("system", &[0, 1]),
-            Widget::xy_scope(1, 0, "out", "y")
-                .captioned("")
-                .shown_when("system", &[2, 3]),
+            Widget::xy_state(1, 0).captioned("").shown_when("system", &[2, 3]),
             Widget::select(1, 6, "system"),
             Widget::knob(0, 8, "tune"),
             Widget::knob(3, 8, "octave"),
@@ -697,6 +697,10 @@ struct ChaoticSource {
     active: u32,
     /// The stream channel of this copy, so voices and sides differ.
     channel: usize,
+    /// The system's state points not yet given to a state probe: one a map
+    /// step, or one a frame, so 1,024 hold eight default blocks
+    /// (telemetry.md, State probes).
+    points: StateRing<1024>,
 }
 
 impl ChaoticSource {
@@ -719,6 +723,7 @@ impl ChaoticSource {
             seed,
             active: seed,
             channel: 0,
+            points: StateRing::new(),
         }
     }
 
@@ -768,7 +773,16 @@ impl Module for ChaoticSource {
             });
             self.last = Some(t);
             [out[i], y[i]] = self.source.tick(which, t, dt, chaos);
+            if let Some(point) = self.source.point() {
+                self.points.push(point);
+            }
         }
+    }
+
+    /// Gives the system's state points to the scope (telemetry.md, State
+    /// probes). It only drains them: the sound is the same without it.
+    fn state_points(&mut self, sink: &mut StateSink<'_>) {
+        self.points.drain_into(sink);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -794,6 +808,7 @@ impl Module for ChaoticSource {
         self.last = None;
         self.source.reset();
         self.reseed(self.active);
+        self.points.clear();
     }
 }
 

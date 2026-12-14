@@ -132,6 +132,10 @@ pub struct ChaoticSource {
     /// The phase last read, for the stochastic wave's wraps.
     last_t: f64,
     blockers: [DcBlocker; 2],
+    /// The system's state made this frame, before rounding and the DC
+    /// blocker, for a scope of the state: a map's new value at its step, or
+    /// the flow's or the wave's value every frame.
+    point: Option<[f32; 2]>,
 }
 
 impl ChaoticSource {
@@ -153,6 +157,7 @@ impl ChaoticSource {
             half: 0,
             last_t: 0.0,
             blockers: [blocker; 2],
+            point: None,
         };
         source.reset();
         source
@@ -246,6 +251,7 @@ impl ChaoticSource {
         let dt = if dt.is_finite() { dt.abs() } else { 0.0 };
         let wrapped = t < self.last_t - 0.5;
         self.last_t = t;
+        self.point = None;
         let value = match system {
             System::Logistic | System::Henon => self.map(system, t, dt, chaos),
             System::Lorenz => {
@@ -254,13 +260,17 @@ impl ChaoticSource {
                     .lorenz
                     .advance(&Lorenz::with_rho(lorenz_rho(chaos)), LORENZ_STEP, steps);
                 self.held_from = system;
-                [x / 20.0, y / 30.0]
+                let value = [x / 20.0, y / 30.0];
+                self.point = Some(value.map(|v| v as f32));
+                value
             }
             System::Stochastic => {
                 if wrapped {
                     self.stochastic.wrap(chaos);
                 }
                 self.held_from = system;
+                // The polygon itself, without its rounding.
+                self.point = Some([self.stochastic.read(t, 0.0), self.stochastic.read_back(t, 0.0)].map(|v| v as f32));
                 [self.stochastic.read(t, dt), self.stochastic.read_back(t, dt)]
             }
         };
@@ -270,6 +280,17 @@ impl ChaoticSource {
             out[i] = self.blockers[i].tick(v as f32);
         }
         out
+    }
+
+    /// The state the last [`ChaoticSource::tick`] made, if it made one: a
+    /// map's new value at its step (`[x_n, x_{n-1}]` for Logistic, `[x, y]`
+    /// for Hénon), or Lorenz's `[x, y]` or the stochastic wave against itself a
+    /// quarter of a cycle back, every frame. Each is in the outputs' spans,
+    /// before the rounding and the DC blocker, so a scope of it draws the
+    /// system and not the shaping of its sound.
+    #[inline]
+    pub fn point(&self) -> Option<[f32; 2]> {
+        self.point
     }
 
     /// A map's frame: a step at each new half of the cycle, and each step
@@ -285,6 +306,7 @@ impl ChaoticSource {
             self.held.previous = self.held.now;
             self.held.now = self.held.next;
             self.held.next = self.step_map(system, chaos);
+            self.point = Some(self.held.now.map(|v| v as f32));
         }
         let mut value = self.held.now;
         let (sub, step) = (position - position.floor(), dt * STEPS_PER_CYCLE);

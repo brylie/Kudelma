@@ -174,3 +174,59 @@ fn lorenz_is_capped_per_frame() {
     assert!(frames.iter().all(|f| f[0].is_finite()));
     assert!((LORENZ_MOST / LORENZ_ORBIT * f64::from(RATE) - 8_000.0).abs() < 100.0);
 }
+
+/// The points a source makes over `frames` frames at `hz`, with the frame
+/// each came in.
+fn points(system: System, hz: f64, chaos: f64, frames: usize) -> Vec<(usize, [f32; 2])> {
+    let mut source = ChaoticSource::new(1, RATE);
+    let dt = hz / f64::from(RATE);
+    (0..frames)
+        .filter_map(|i| {
+            source.tick(system, (i as f64 * dt).fract(), dt, chaos);
+            source.point().map(|p| (i, p))
+        })
+        .collect()
+}
+
+/// A map makes one point per step, two a cycle, and in its cycle of 2 the
+/// points are the map's two values exactly: the rounding and the DC blocker
+/// never reach them, so a scope of the state draws two dots.
+#[test]
+fn a_map_point_is_its_value_before_the_rounding() {
+    let made = points(System::Logistic, 375.0, 0.2, 12_800);
+    // Two steps a cycle over 100 cycles, less the first half, which starts
+    // from the value the source was primed with.
+    assert_eq!(made.len(), 199);
+    let late: Vec<[f32; 2]> = made[100..].iter().map(|&(_, p)| p).collect();
+    let mut distinct = late.clone();
+    distinct.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    distinct.dedup();
+    assert_eq!(distinct.len(), 2, "a cycle of 2 is two points: {distinct:?}");
+    // The return map: each point's y is the other point's x.
+    assert_eq!(distinct[0][1], distinct[1][0]);
+    let r = logistic_r(0.2);
+    let x = |v: f32| (f64::from(v) + 1.0) / 2.0;
+    let next = r * x(distinct[0][0]) * (1.0 - x(distinct[0][0]));
+    assert!((next - x(distinct[1][0])).abs() < 1e-6, "on the map");
+}
+
+/// A flow and the wave make a point every frame, and the wave's is the
+/// polygon without its rounding.
+#[test]
+fn a_flow_and_the_wave_make_a_point_every_frame() {
+    for system in [System::Lorenz, System::Stochastic] {
+        assert_eq!(points(system, 220.0, 0.5, 1000).len(), 1000);
+    }
+    let mut source = ChaoticSource::new(1, RATE);
+    let mut wave = crate::systems::stochastic::Stochastic::new(1);
+    let dt = 3000.0 / f64::from(RATE);
+    for i in 0..400 {
+        let t = (i as f64 * dt).fract();
+        if i > 0 && t < ((i - 1) as f64 * dt).fract() {
+            wave.wrap(0.0);
+        }
+        source.tick(System::Stochastic, t, dt, 0.0);
+        let [x, _] = source.point().unwrap();
+        assert_eq!(x, wave.read(t, 0.0) as f32, "frame {i}");
+    }
+}

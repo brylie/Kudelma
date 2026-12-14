@@ -1906,6 +1906,13 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
             else {
                 continue;
             };
+            // A hidden scope asks for nothing. Two scopes on one module that
+            // take turns, such as dots for a map and a line for a flow, may
+            // read the same probe, and the hidden one's settings must not
+            // win (panel-widgets.md, XY scope).
+            if !d.is_widget_shown(w, &node.params) {
+                continue;
+            }
             let choice = param(param!(display::XY, "range"), 1.0).round().max(0.0) as usize;
             let source = if state {
                 crate::live::XySource::State(module)

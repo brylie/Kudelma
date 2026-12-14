@@ -42,8 +42,8 @@ A tone from a chaotic system at the pitch: two maps, Lorenz's flow, or a wave wh
 
 9 by 11 grid units.
 
-- XY scope: **Out** (`out`) across, **Y** (`y`) up
-- XY scope: **Out** (`out`) across, **Y** (`y`) up
+- XY scope: the system's own state
+- XY scope: the system's own state
 - Select: **System** (`system`)
 - Knob: **Tune** (`tune`)
 - Knob: **Octave** (`octave`)
