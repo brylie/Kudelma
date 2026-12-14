@@ -133,4 +133,6 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
 | [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
+| [0084](0084-the-patch-library-is-served-as-static-files-from-the-project-site.md) | The patch library is served as static files from the project site | Accepted |
+| [0085](0085-a-patch-credits-a-real-person-as-inspiration-never-as-author.md) | A patch credits a real person as inspiration, never as author | Accepted |
 <!-- adr-index end -->

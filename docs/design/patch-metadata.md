@@ -23,6 +23,7 @@ Three things answer this: **authors** (who made it), **tags** (what it is, for f
 ## Terms
 
 - **Author:** a person or group credited for a patch, as one line of text, for example `Ada Lovelace` or `The Drone Club`.
+- **Inspiration:** credit to a real person or group whose published work inspired a patch, kept apart from the authors because they did not make it. Its field and rules are in the [patch library](patch-library.md#the-inspiration-field) spec (ADR-0085).
 - **Tag:** a short word or phrase that describes a patch, for example `drone`, `fm`, `live-set`.
 - **Licence:** what others may do with the patch, written as an [SPDX](https://spdx.org/licenses/) licence expression, for example `CC-BY-SA-4.0`. SPDX is the standard list of short licence names that tools can read.
 - **Licence chooser:** a few plain questions whose answers pick a licence.
