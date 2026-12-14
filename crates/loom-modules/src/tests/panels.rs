@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    chaos, clock, display, distort, dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
+    chaos, clock, display, distort, dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, osc,
     phase, phys, pitch, rand, route, transport, ui, voice,
 };
 use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
@@ -168,6 +168,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&phys::BOUNCE], &["landed"]),
     (&[&chaos::ATTRACTOR], &["step"]),
     (&[&chaos::ITERATED_MAP], &["step"]),
+    (&[&osc::SWEEP], &["swept"]),
 ];
 
 /// The modules with meters, and what each meter binds (panels.md).

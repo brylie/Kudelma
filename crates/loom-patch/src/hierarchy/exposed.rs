@@ -290,6 +290,7 @@ impl Hierarchy {
             self.check_room(graph, level, member, item)?;
             let tile = self.member_text(graph, level, member);
             let wanted = Exposed {
+                hover: None,
                 name: label,
                 module: member,
                 item: item.clone(),
@@ -394,6 +395,7 @@ impl Hierarchy {
         self.check_room(graph, level, member, &item)?;
         let tile = self.member_text(graph, level, member);
         let wanted = Exposed {
+            hover: None,
             name: label,
             module: member,
             item,
