@@ -65,6 +65,7 @@ mod reverb;
 mod scale;
 mod scale_phase;
 mod selector_stereo;
+mod seq_lanes;
 mod shapers;
 mod slice_map;
 mod slots;

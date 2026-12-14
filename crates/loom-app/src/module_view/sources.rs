@@ -15,6 +15,7 @@ use loom_modules::{
     pitch::SCALE,
     rand::RANDOM,
     sample,
+    seq::LANES,
     transport::TRANSPORT,
     ui,
 };
@@ -62,6 +63,17 @@ const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord la
     })])}),
 ])"#;
 
+/// The rows a driven Multi-Lane Sequencer plays: every row with gates on
+/// and off, values that change, and an accent, so every output moves.
+const SEQUENCER_ROWS: &str = r#"Patch(version: 1, metadata: Metadata(name: "Sequencer rows"), modules: [
+    PatchModule(id: 1, kind: "loom.seq.lanes@1", data: {"pattern": Pattern(lanes: [
+        Steps(on: [0, 2, 3, 5], values: [0.2, 0.0, 0.8, 0.4, 0.0, 0.6], accent: [0]),
+        Steps(on: [0, 1, 2, 4], values: [0.0, 0.3, 0.1, 0.0, 0.5], accent: [2]),
+        Steps(on: [0, 1, 3], values: [0.9, 0.2, 0.0, 0.5], accent: [1]),
+        Steps(on: [1, 2, 3], values: [0.0, 0.7, 0.3, 0.6], accent: [3]),
+    ])}),
+])"#;
+
 /// Cables the test signals into the module.
 pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     let mut bench = Bench {
@@ -76,6 +88,9 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     if descriptor.id == CHORD.id {
         let mut lane = Patch::from_ron(CHORD_LANE).expect("the driven Chord's lane reads");
         bench.patch.modules[0].data = lane.modules.remove(0).data;
+    } else if descriptor.id == LANES.id {
+        let mut rows = Patch::from_ron(SEQUENCER_ROWS).expect("the driven sequencer's rows read");
+        bench.patch.modules[0].data = rows.modules.remove(0).data;
     }
     let mut seen: Vec<SignalType> = Vec::new();
     for input in descriptor.inputs.iter().filter(|input| driven(descriptor, input)) {

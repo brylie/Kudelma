@@ -2,7 +2,9 @@
 
 use super::*;
 use loom_core::{data, data_index, input, output, output_index, param};
-use loom_modules::{fx, gate, io, level, lfo, math, midi, mix, note, osc, phase, pitch, test_modules, time, voice};
+use loom_modules::{
+    fx, gate, io, level, lfo, math, midi, mix, note, osc, phase, pitch, seq, test_modules, time, voice,
+};
 
 /// `process` never allocates for any built-in DSP module, including modules
 /// that no example patch uses (CONTRIBUTING.md, Rules for audio code).
@@ -890,6 +892,67 @@ fn chord_changes_never_allocate() {
         if i % 8 == 4 {
             // Control thread: an edit while the lane plays.
             parts.controller.set_data(player, index, lane(i as u8)).unwrap();
+        }
+        parts.controller.collect_garbage();
+        let frames = [1, 77, 128, 512][i % 4];
+        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+}
+
+/// The Multi-Lane Sequencer never allocates on the audio thread as its
+/// lanes enter steps at four rates, draw their chances, and pick scale
+/// notes on a Pitch lane while the patch's scale changes every bar, and
+/// not when the pattern is edited while it plays (hard rule 1).
+#[test]
+fn sequencer_lanes_never_allocate() {
+    use loom_core::{Lane, Pattern, SlotData, Step};
+    use std::sync::Arc;
+    let lanes = |round: u8| {
+        let step = |i: usize| Step {
+            on: !(i + usize::from(round)).is_multiple_of(3),
+            value: i as f32 / 16.0,
+            chance: 0.5,
+            repeat: (i % 4) as u8 + 1,
+            accent: i.is_multiple_of(5),
+        };
+        let lane = || Lane::Steps((0..16).map(step).collect());
+        SlotData::Pattern(Arc::new(
+            Pattern::new(vec![lane(), lane(), lane(), lane()], Vec::new()).0,
+        ))
+    };
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
+    c.set_tempo(300.0).unwrap();
+    c.set_running(true).unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    let player = c.add_module(&seq::LANES).unwrap();
+    c.set(player, param!(seq::LANES, "division"), 64.0).unwrap();
+    c.set(player, param!(seq::LANES, "steps1"), 5.0).unwrap();
+    c.set(player, param!(seq::LANES, "rate2"), 6.0).unwrap();
+    c.set(player, param!(seq::LANES, "rate3"), 0.0).unwrap();
+    c.set(player, param!(seq::LANES, "rate4"), 1.0).unwrap();
+    let index = data_index!(seq::LANES, "pattern");
+    c.set_data(player, index, lanes(0)).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(player, output!(seq::LANES, "value2"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let mut left = vec![0.0; 512];
+    let mut right = vec![0.0; 512];
+    for i in 0..48usize {
+        if i % 8 == 4 {
+            // Control thread: an edit while the lanes play.
+            parts.controller.set_data(player, index, lanes(i as u8)).unwrap();
         }
         parts.controller.collect_garbage();
         let frames = [1, 77, 128, 512][i % 4];

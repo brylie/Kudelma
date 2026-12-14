@@ -317,6 +317,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "tone",
     "top",
     "tune",
+    "type",
     "unit",
     "up",
     "view",

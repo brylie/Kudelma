@@ -10,7 +10,7 @@ use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings, input, param};
 use loom_modules::{
     ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
-    osc, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
+    osc, phase, phys, pitch, rand, route, seq, structure, time, transport, ui, voice,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -34,6 +34,7 @@ mod phase_set;
 mod phys_set;
 mod pitch_set;
 mod rand_set;
+mod seq_set;
 mod structure_set;
 mod time_set;
 mod transport_set;
@@ -481,6 +482,7 @@ fn every_dsp_module_has_a_reference_test() {
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
         &note::NOTE_VALUES,
+        &seq::LANES,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {

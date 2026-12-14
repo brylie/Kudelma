@@ -1,0 +1,83 @@
+// This patch plays on its own. If the transport is stopped, turn on Run.
+// One Multi-Lane Sequencer (MT-SEQ-01) plays four rows of different
+// lengths and rates from the bar, so they drift apart and meet again
+// (docs/learn/polymeter.md):
+//
+// - Row 1, a Gate row of 16 steps: a kick on every beat.
+// - Row 2, a Pitch row of 5 steps: a bass line of C, C, G, B flat, and F.
+//   The patch has no Scale module, so it is chromatic: a value of n/24
+//   is n semitones above C, over two octaves.
+// - Row 3, a Value row of 7 steps: the bass filter's cutoff.
+// - Row 4, a Gate row of 12 steps at x2: a hat, one in 3 at half chance.
+//
+// The rows come round every 16, 5, 7, and 6 sixteenths (row 4 plays 12
+// steps at x2), so they all line up again after lcm(16, 5, 7, 6) = 1,680
+// sixteenths: 105 bars. Change a row's length or rate on the sequencer to
+// hear the pattern turn faster or slower.
+//
+// The three amplifiers sum to at most 0.75, under -1 dBFS (0.891).
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Polymeter",
+        description: "Four rows of 16, 5, 7, and 12 steps play a kick, a bass line, its filter, and a hat, drifting apart and meeting again after 105 bars.",
+        tags: ["rhythm", "sequencer"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+        PatchModule(id: 2, kind: "loom.seq.lanes@1", label: Some("Rows"), params: {"steps2": 5.0, "steps3": 7.0, "steps4": 12.0, "rate4": 4.0, "seed": 5.0}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 4, 8, 12], accent: [0]),
+                Steps(on: [0, 1, 2, 3, 4], values: [0.0, 0.0, 0.291667, 0.416667, 0.208333]),
+                Steps(on: [0, 1, 2, 3, 4, 5, 6], values: [0.2, 0.5, 0.3, 0.8, 0.4, 0.6, 0.1]),
+                Steps(on: [0, 3, 6, 9], chance: {3: 0.5, 9: 0.5}, repeat: {6: 2}),
+            ]),
+        }, position: Some((0.0, 0.0))),
+        // Kick: row 1.
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((1440.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((1440.0, -500.0))),
+        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((1920.0, -500.0))),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.35}, position: Some((2400.0, 0.0))),
+        // Bass: rows 2 and 3.
+        PatchModule(id: 7, kind: "loom.osc.saw@1", params: {"octave": -2.0}, position: Some((1440.0, 500.0))),
+        PatchModule(id: 8, kind: "loom.filter.multimode@2", label: Some("Bass tone"), params: {"cutoff": 300.0, "resonance": 0.3}, position: Some((1920.0, 500.0))),
+        PatchModule(id: 9, kind: "loom.mod.envelope@1", label: Some("Bass level"), params: {"mode": 1.0, "attack": 0.002, "decay": 0.2, "curve": 0.6}, position: Some((2880.0, 0.0))),
+        PatchModule(id: 10, kind: "loom.level.amplifier@1", label: Some("Bass amp"), params: {"gain": 0.25}, position: Some((2400.0, 500.0))),
+        // Hat: row 4.
+        PatchModule(id: 11, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((1440.0, 1000.0))),
+        PatchModule(id: 12, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((1920.0, 1000.0))),
+        PatchModule(id: 13, kind: "loom.filter.multimode@2", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.0479128}, position: Some((2400.0, 1000.0))),
+        PatchModule(id: 14, kind: "loom.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.15}, position: Some((2880.0, 1000.0))),
+        // The mix.
+        PatchModule(id: 15, kind: "loom.mix.mixer@1", position: Some((3360.0, 500.0))),
+        PatchModule(id: 16, kind: "loom.io.audio-out@1", position: Some((3840.0, 500.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "gate1"), to: (3, "gate")),
+        PatchCable(from: (2, "gate1"), to: (4, "gate")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (3, "out"), to: (6, "level")),
+        PatchCable(from: (2, "value2"), to: (7, "pitch")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+        PatchCable(from: (8, "low_pass"), to: (10, "in")),
+        PatchCable(from: (2, "gate2"), to: (9, "gate")),
+        PatchCable(from: (9, "out"), to: (10, "level")),
+        PatchCable(from: (2, "gate4"), to: (11, "gate")),
+        PatchCable(from: (12, "out"), to: (13, "in")),
+        PatchCable(from: (13, "high_pass"), to: (14, "in")),
+        PatchCable(from: (11, "out"), to: (14, "level")),
+        PatchCable(from: (6, "out"), to: (15, "in1")),
+        PatchCable(from: (10, "out"), to: (15, "in2")),
+        PatchCable(from: (14, "out"), to: (15, "in3")),
+        PatchCable(from: (15, "out"), to: (16, "in")),
+    ],
+    modulation: [
+        // The kick's pitch falls two octaves in its first 50 ms.
+        PatchModulation(source: (4, "out"), target: (5, "tune"), depth: 0.25),
+        // Row 3 opens the bass filter, a different amount on each of its
+        // 7 steps.
+        PatchModulation(source: (2, "value3"), target: (8, "cutoff"), depth: 0.3),
+    ],
+)

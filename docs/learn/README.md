@@ -33,6 +33,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Filters near half the sample rate](filters-near-half-the-sample-rate.md) | Why a digital bell gets narrower near the top of the range, why a filter's curve depends on the sample rate, and what can fix it. |
 | [Poles, zeros, and the biquad](poles-and-zeros.md) | What the five numbers of a biquad do, where poles and zeros come from, why some settings blow up and how the stability triangle stops that, and why the same numbers give another filter at another sample rate. |
 | [Licences for shared patches](patch-licences.md) | What a licence on a patch says, why two questions pick a Creative Commons licence, how SPDX expressions combine, and why the licence filters treat unknown terms as no. |
+| [Polymeter](polymeter.md) | Why loops of different lengths make a pattern that keeps changing, when they meet again, and how a rate per loop changes that. |
 | [Euclidean rhythms](euclidean-rhythms.md) | How to spread hits evenly with one line of arithmetic, why so many traditional rhythms come out of it, and why a clocked pattern waits for its first clock. |
 | [Cellular automata](cellular-automata.md) | How a row of steps grows the next row from its neighbours, why one number from 0 to 255 names every rule, and why some rules give order and others look random. |
 | [Markov chains](markov-chains.md) | How a table of what followed what plays a line that sounds like the one it learned from but never quite repeats, and why counting moves fills the table. |

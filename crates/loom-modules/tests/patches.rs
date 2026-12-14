@@ -169,6 +169,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // drum. The rings against four Euclidean Rhythms are checked in
         // `tests/euclidean_rings.rs`.
         Some("euclidean-rings") => (48_000, &[]),
+        // 2 s holds a bar at 120 BPM: the kick on each beat, the 5-step
+        // bass line coming round three times, and the hat at x2. The rows
+        // drifting against each other are checked in `tests/seq_lanes.rs`.
+        Some("polymeter") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
