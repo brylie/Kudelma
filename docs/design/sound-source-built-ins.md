@@ -108,7 +108,7 @@ The example patch, `fm-operator.ron`, is Chowning's brass-like tone (p. 532): a 
 
 ## Drum voice (MT-SRC-09)
 
-A built-in abstraction: one template for a kick, snare, hat, or other percussion. Each rising gate strikes it. Its parts follow the subtractive model of a drum: a pitched body whose pitch drops fast after the hit, noise for snares and hats, a shaper, a filter, and a short decay. The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
+A built-in abstraction: one template for a kick, snare, hat, or other percussion. Each rising gate strikes it. It is our own derivation from first principles, built from modules LoomDSP has: a sine whose pitch falls fast after the hit for the body, a noise layer for the snap, a shaper, a filter, and an amplitude decay. The phase restart follows ADR-0012 (rule 3). The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
 
 - **Ports:** inputs `pitch` (the note), `gate` (each rising edge strikes), and `velocity` (normal 1, as on the Synth voice); output `out`. These are the Voice role's names.
 - **Inside:**
@@ -131,7 +131,7 @@ A built-in abstraction: one template for a kick, snare, hat, or other percussion
 | Level | `loom.level.amplifier` | gain 0.5 | out to Patch output `out` |
 
 - **Surface, in order:** `tune` (the Phase's tune, −24 to 24 st), `sweep` (Sweep span's factor, 0 to 0.5), `sweep time` (the Sweep envelope's decay, 1 ms to 0.5 s), `noise` (Noise level's gain, 0 to 1), `drive` (the Shaper slot's drive), `cutoff` and `res` (the Filter slot's cutoff and resonance), `decay` (the Amp envelope slot's decay, 1 ms to 2 s), and `level` (Level's gain, 0 to 1). Tune, sweep, sweep time, and noise have their own hover text. The slot parameters are role parameters, so their controls follow the slot across swaps ([slots](sub-patches.md#slots)).
-- **Panel** (designed, 29 by 9 units): knobs Tune, Sweep, Sweep time, Noise, and Drive in the first row, the body of the hit; Cutoff, Resonance, Decay, and Level in the second, its colour and length.
+- **Panel** (designed, 29 by 8 units, the first row at the panel's top row): knobs Tune, Sweep, Sweep time, Noise, and Drive in the first row, the body of the hit; Cutoff, Resonance, Decay, and Level in the second, its colour and length.
 
 Rules:
 
@@ -174,7 +174,6 @@ The example patch, `drum-voice.ron`, plays a kick, the snare recipe, and the hat
 
 ## Sources
 
-- A. Farnell, *Designing Sound*, MIT Press, 2010, and M. Russ, *Sound Synthesis and Sampling*, 3rd ed., Focal Press, 2009: general texts on synthesizing percussion from oscillators, noise, filters, and envelopes. The Drum voice is our own derivation from the modules LoomDSP has, as #1002 asks; it follows no one recipe from either book.
 
 - J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *Journal of the Audio Engineering Society* 21(7), 1973, pp. 526–534: the spectrum as Bessel functions of the index (eq. 1, Fig. 2), the dynamic index (Fig. 10), and the brass, bell, drum, and wood drum parameters (pp. 532–533).
 
