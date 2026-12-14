@@ -22,6 +22,9 @@ pub(crate) struct Build {
     module: ModuleId,
     /// Its wavetable slot.
     index: usize,
+    /// The table the change put there. Once the slot holds another, as after
+    /// an undo, the build is replaced, and says nothing.
+    key: TableKey,
     /// When the change was made.
     since: Instant,
     /// Whether `Building` was said.
@@ -91,11 +94,26 @@ impl App {
     /// otherwise `Building` past [`SAY_AFTER`] and then `Built`. A build that
     /// a later change of the same place replaces says nothing.
     pub(super) fn wait_for_build(&mut self, module: ModuleId, index: usize, loaded: Option<(String, bool)>) {
+        let Some(key) = self.session.controller.table_key(module, index) else {
+            return;
+        };
         let builds = &mut self.session.audio.builds;
-        builds.retain(|build| (build.module, build.index) != (module, index));
-        builds.push(Build {
+        let before = builds
+            .iter()
+            .position(|build| (build.module, build.index) == (module, index));
+        // A load that a change replaces before its table plays still says
+        // that it was loaded, first.
+        if let Some(Build {
+            loaded: Some((text, warning)),
+            ..
+        }) = before.map(|at| builds.remove(at))
+        {
+            self.say_chosen(&text, warning);
+        }
+        self.session.audio.builds.push(Build {
             module,
             index,
+            key,
             since: self.clock.now(),
             said: false,
             loaded,
@@ -106,6 +124,9 @@ impl App {
     /// The moment the first build not yet said is due to be said: just
     /// past [`SAY_AFTER`], as a build of exactly that long says nothing.
     pub(crate) fn build_deadline(&self) -> Option<Instant> {
+        if self.quit {
+            return None;
+        }
         let builds = self.session.audio.builds.iter();
         let waiting = builds.filter(|build| !build.said && build.loaded.is_none());
         waiting.map(|build| due(build.since)).min()
@@ -114,7 +135,7 @@ impl App {
     /// Says what has become of each build the player waits on: its Loaded
     /// message or `Built` once it plays, a warning once it fails, and
     /// `Building` once it has run for [`SAY_AFTER`]. A build whose place
-    /// is gone says nothing.
+    /// is gone, or holds another table now, as after an undo, says nothing.
     pub(super) fn say_builds(&mut self) {
         if self.session.audio.builds.is_empty() {
             return;
@@ -134,6 +155,9 @@ impl App {
                 continue;
             };
             let slot = name::quoted(label);
+            if self.session.controller.table_key(module, index).as_ref() != Some(&build.key) {
+                continue;
+            }
             if let Some(why) = self.build_failure(module, index).map(str::to_string) {
                 if let Some((text, warning)) = build.loaded {
                     self.say_chosen(&text, warning);

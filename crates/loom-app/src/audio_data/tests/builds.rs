@@ -121,3 +121,47 @@ fn a_failed_build_is_a_warning() {
     assert_eq!(row(&app, module, slot).0, "Could not build 64 frames");
     assert!(app.build_deadline().is_none());
 }
+
+/// An undo while a build runs replaces it: the status bar keeps the undo's
+/// words, and no `Built` follows.
+#[test]
+fn an_undo_replaces_a_build() {
+    let (mut app, module, slot, _held) = app_with_file();
+    choose_length(&mut app, module, slot, 1_024);
+    wait(&mut app, 300);
+    assert_eq!(app.alerts.status(), "Building \"wavetable\"");
+    app.undo();
+    let undone = app.alerts.status().to_string();
+    assert_ne!(undone, "Building \"wavetable\"");
+    assert_eq!(
+        row(&app, module, slot).0,
+        "32 frames of 2,048, mono",
+        "the old table plays"
+    );
+    while app.run_held_work(0) {}
+    wait(&mut app, 300);
+    assert_eq!(app.alerts.status(), undone);
+    assert!(app.build_deadline().is_none());
+}
+
+/// A load whose table a list choice replaces before it plays still says that
+/// it was loaded.
+#[test]
+fn a_load_replaced_before_it_plays_says_it_was_loaded() {
+    let dir = TempDir::new("table-load-replaced");
+    let (mut app, module, slot, _held) = app_with_file();
+    let path = dir.join("pad.wav");
+    write_wav(&path, 1, 48_000, 32 * 2_048, 0.25);
+    files::answer_open(Some(path));
+    let _ = app.send(AppMessage::AudioData(Message::Choose {
+        module: module.0,
+        index: slot,
+    }));
+    assert!(app.run_held_work(0), "the file is read");
+    choose_length(&mut app, module, slot, 1_024);
+    assert!(
+        app.alerts.status().starts_with("Loaded \"pad.wav\""),
+        "{}",
+        app.alerts.status()
+    );
+}

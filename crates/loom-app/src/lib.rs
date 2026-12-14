@@ -969,6 +969,7 @@ impl Message {
             | Self::Dialog(_)
             // Audio that arrives was asked for already.
             | Self::AudioData(audio_data::Message::Arrived(_))
+            | Self::AudioData(audio_data::Message::BuildDue)
             | Self::AskRecovery
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)
@@ -1002,7 +1003,6 @@ impl Message {
             Self::Key(_)
             | Self::AudioData(audio_data::Message::Choose { .. })
             | Self::AudioData(audio_data::Message::Table { .. })
-            | Self::AudioData(audio_data::Message::BuildDue)
             | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
             | Self::MidiGhosts
