@@ -6,7 +6,11 @@ use loom_core::{ParamKey, param};
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(osc::NOISE, "seed")];
 
 /// The osc set's part of [`super::NON_KNOB`].
-pub(super) const NON_KNOB: &[ParamKey] = &[param!(osc::NOISE, "colour")];
+pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(osc::NOISE, "colour"),
+    param!(osc::SWEEP, "curve"),
+    param!(osc::SWEEP, "repeat"),
+];
 
 /// The osc set's part of [`super::STREAMS`].
 #[rustfmt::skip]
