@@ -312,6 +312,7 @@ fn shown(
         focus,
         handle: None,
         cell: None,
+        curve: None,
         pointer,
         pinned,
         drag: match (wire, depth) {
