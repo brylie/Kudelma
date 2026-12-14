@@ -6,6 +6,7 @@
 use super::MODULE;
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use loom_modules::{
+    chaos,
     clock::{CLOCK, START_RESET},
     display, gate,
     lfo::LFO,
@@ -172,6 +173,10 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == phys::PENDULUM.id {
         // A fast swing from high up, so the tip tumbles within the run.
         &[("rate", 2.0), ("lift", 0.9)]
+    } else if descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id {
+        // A fast own phase, so the point moves far, or the map steps often,
+        // within the run.
+        &[("rate", 20.0)]
     } else {
         &[]
     }
@@ -188,12 +193,16 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// the fall as a reset does, and a clock on it would drop the ball again
 /// before it lands, so it keeps its normal: the Transport starting drops it once.
 /// Pendulum's release is the same: the Transport starting lets the arms go
-/// once, and they swing.
+/// once, and they swing. Attractor's and Iterated Map's phases keep their
+/// normal too: their own phase at Rate moves them steadily, where a driven
+/// phase would jump back and forth.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
     } else if descriptor.id == phys::PENDULUM.id {
         input.name != "release"
+    } else if descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id {
+        !matches!(input.name, "phase" | "reset")
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == sample::READER.id {

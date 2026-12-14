@@ -4,12 +4,14 @@
 //! catalogue's Physics, Field, Pattern, or Phase groups
 //! (docs/design/living-systems.md).
 
+pub mod attractor;
 pub mod bounce;
 pub mod brownian;
 pub mod escape_time;
 pub mod flow;
 pub mod grid;
 pub mod henon;
+pub mod iterated_map;
 pub mod logistic;
 pub mod lorenz;
 pub mod pendulum;

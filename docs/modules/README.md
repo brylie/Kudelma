@@ -52,6 +52,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
+| [Attractor](loom.pattern.attractor.md) | `loom.pattern.attractor` | A point that moves on a strange attractor, Lorenz's or Hénon's, and never repeats or leaves the shape. Chaos moves it from still, through cycles, into chaos. |
 | [Bounce](loom.phys.bounce.md) | `loom.phys.bounce` | A ball that keeps a share of its height at each bounce. Its bounces come faster and faster until it rests. |
 | [Brownian](loom.phys.brownian.md) | `loom.phys.brownian` | A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. The seed makes it repeatable. |
 | [Curve](loom.mod.curve.md) | `loom.mod.curve` | Plays a curve you draw, once each cycle of its phase: a drawn LFO shape, or a rise and fall over a bar. |
@@ -60,6 +61,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Escape-Time Fractal](loom.pattern.escape-time.md) | `loom.pattern.escape-time` | Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives how many steps the orbit takes to escape, a trigger when it does, and where the orbit is. |
 | [Fractal Noise](loom.mod.fractal-noise.md) | `loom.mod.fractal-noise` | Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. |
 | [Function Generator](loom.mod.function-generator.md) | `loom.mod.function-generator` | A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs. |
+| [Iterated Map](loom.pattern.iterated-map.md) | `loom.pattern.iterated-map` | Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it from one settled value, through cycles of 2, 4, and 8, into chaos. |
 | [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a cable in the phase input drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame. |
 | [Note Values](loom.mod.note-values.md) | `loom.mod.note-values` | Reads every voice of a chord: how many keys are held, and a gate for each note name they are on. |
 | [Pendulum](loom.phys.pendulum.md) | `loom.phys.pendulum` | Two arms hinged end to end, swinging under gravity. Released low they swing almost regularly; released high they tumble and never repeat. |

@@ -333,6 +333,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "wrap",
     "x",
     "y",
+    "z",
     "zoom",
     // keep-sorted end
 ];

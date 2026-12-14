@@ -1820,7 +1820,7 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
             .find(|display| display.name == w.bind())
             .map_or_else(String::new, |display| display.range.text(position));
     }
-    if let WidgetKind::XyScope { y } = w.kind {
+    if let WidgetKind::XyScope { y, .. } = w.kind {
         // What a screen reader says: the two inputs that feed it.
         let label = |output: &str| {
             let port = d.outputs.iter().position(|p| p.name == output);
@@ -1956,6 +1956,11 @@ pub struct XyOutput {
     /// The value at each edge of the frame.
     pub range: f32,
     /// True to turn the trace by 45 degrees.
+    /// The value at the middle of the frame: 0, or 0.5 for a unipolar
+    /// scope.
+    pub centre: f32,
+    /// True to draw each point as a dot, not a line through them.
+    pub dots: bool,
     pub rotate: bool,
 }
 
@@ -1970,7 +1975,13 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
         let param = |key: ParamKey, default: f32| key_value(node, key).unwrap_or(default);
         let module = ModuleId(id);
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            let WidgetKind::XyScope { y } = w.kind else {
+            let WidgetKind::XyScope {
+                y,
+                trail,
+                unipolar,
+                dots,
+            } = w.kind
+            else {
                 continue;
             };
             let port = |name: &str| d.outputs.iter().position(|p| p.name == name);
@@ -1983,8 +1994,24 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 x: OutputRef { module, port: x_port },
                 y: OutputRef { module, port: y_port },
                 y_input: (y_port < d.inputs.len()).then_some(loom_core::InputRef { module, port: y_port }),
-                time: param(param!(display::XY, "window"), 0.02),
-                range: XY_RANGES[choice.min(XY_RANGES.len() - 1)],
+                time: match trail {
+                    // A module's own window follows its rate (panel-widgets.md,
+                    // XY scope, A module's own window).
+                    Some(trail) => d
+                        .param_index(trail.rate)
+                        .and_then(|index| node.params.get(index).copied())
+                        .map_or(loom_core::XY_LONGEST_TRAIL, |hz| trail.seconds(hz)),
+                    None => param(param!(display::XY, "window"), 0.02),
+                },
+                // A unipolar scope frames 0 to 1: half a unit either side of
+                // the middle at 0.5.
+                range: if unipolar {
+                    0.5
+                } else {
+                    XY_RANGES[choice.min(XY_RANGES.len() - 1)]
+                },
+                centre: if unipolar { 0.5 } else { 0.0 },
+                dots,
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
             });
         }

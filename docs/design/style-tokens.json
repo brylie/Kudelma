@@ -732,6 +732,16 @@
             "kind": "ratio"
           }
         }
+      },
+      "xy_dot": {
+        "$type": "dimension",
+        "$value": { "value": 2.4, "unit": "px" },
+        "$description": "The width of a dot an XY scope draws for a map's point, in world units (panel-widgets.md, XY scope, Dots).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "grid_dot_spacing": {

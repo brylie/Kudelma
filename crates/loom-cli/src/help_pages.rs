@@ -455,7 +455,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             };
             format!("{display}: {output}")
         }
-        WidgetKind::XyScope { y } => {
+        WidgetKind::XyScope { y, .. } => {
             let output = |bound: &str| {
                 d.outputs
                     .iter()

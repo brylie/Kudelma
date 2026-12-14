@@ -15,6 +15,11 @@ const LONGEST: f32 = 0.1;
 /// pixel. Rounding makes a still signal the same trace every time.
 const STEPS: f32 = 2048.0;
 
+/// The most pairs the long store keeps: twice what one trace draws, so a
+/// window that shrinks to a finer stride keeps its coarser older points
+/// while new ones arrive. Sized once, so the store never grows.
+const LONG_CAPACITY: usize = 2 * MAX_POINTS;
+
 /// A value this large is off every range, and is finite, so a rotation of two
 /// infinite values cannot make a NaN.
 const LARGEST: f32 = 1e30;
@@ -25,6 +30,16 @@ pub struct XyTrace {
     /// Each kept pair with its engine frame, oldest first.
     pairs: VecDeque<(u64, [f32; 2])>,
     capacity: usize,
+    /// For a window longer than `pairs` holds: every `stride`th pair by its
+    /// frame number, oldest first (panel-widgets.md, XY scope, A module's
+    /// own window).
+    long: VecDeque<(u64, [f32; 2])>,
+    /// How far apart the long store's pairs are, in frames: a power of two,
+    /// so a coarser stride keeps a subset of a finer one. 0 while the window
+    /// fits in `pairs`.
+    stride: u64,
+    /// The window the long store serves, in frames.
+    window: u64,
     /// Engine frame of the next expected pair.
     next: Option<u64>,
 }
@@ -36,8 +51,32 @@ impl XyTrace {
         Self {
             pairs: VecDeque::with_capacity(capacity),
             capacity,
+            long: VecDeque::with_capacity(LONG_CAPACITY),
+            stride: 0,
+            window: 0,
             next: None,
         }
+    }
+
+    /// Sets the window the trace draws, in frames, before chunks arrive. A
+    /// window longer than the short store holds keeps every `stride`th
+    /// pair, with `stride` the window over [`MAX_POINTS`], rounded up to a
+    /// power of two: the same pairs whatever the chunks, so the trace does
+    /// not shimmer. A coarser stride keeps the pairs that fall on it, and a
+    /// finer one keeps the coarser pairs it has.
+    pub fn set_window(&mut self, frames: usize) {
+        let frames = frames as u64;
+        self.window = frames;
+        if frames <= self.capacity as u64 {
+            self.stride = 0;
+            self.long.clear();
+            return;
+        }
+        let stride = frames.div_ceil(MAX_POINTS as u64).next_power_of_two();
+        if stride > self.stride {
+            self.long.retain(|(frame, _)| frame % stride == 0);
+        }
+        self.stride = stride;
     }
 
     /// Adds a chunk. If chunks were lost in between, the old pairs are dropped:
@@ -45,20 +84,57 @@ impl XyTrace {
     pub fn push(&mut self, chunk: &PairChunk) {
         if self.next.is_some_and(|next| next != chunk.frame) {
             self.pairs.clear();
+            self.long.clear();
         }
-        self.next = Some(chunk.frame + u64::from(chunk.len));
+        let next = chunk.frame + u64::from(chunk.len);
+        self.next = Some(next);
         self.pairs.extend((chunk.frame..).zip(chunk.pairs()));
         let excess = self.pairs.len().saturating_sub(self.capacity);
         self.pairs.drain(..excess);
+        if self.stride > 0 {
+            for kept in (chunk.frame..)
+                .zip(chunk.pairs())
+                .filter(|(frame, _)| frame % self.stride == 0)
+            {
+                if self.long.len() == LONG_CAPACITY {
+                    self.long.pop_front();
+                }
+                self.long.push_back(kept);
+            }
+            let start = next.saturating_sub(self.window);
+            while self.long.front().is_some_and(|(frame, _)| *frame < start) {
+                self.long.pop_front();
+            }
+        }
+    }
+
+    /// [`XyTrace::trace_centred`] with 0 at the middle of the frame, as most
+    /// tests draw it.
+    #[cfg(test)]
+    pub fn trace(&self, frames: usize, range: f32, rotate: bool, full: bool) -> loom_canvas::Trace {
+        self.trace_centred(frames, range, 0.0, rotate, full)
     }
 
     /// What the canvas draws of the last `frames` frames: at most
     /// [`MAX_POINTS`] points, keeping every Nth by its frame number, so the
-    /// kept points do not shimmer as new ones arrive. `x` runs from 0 to 1
-    /// across the frame, and `y` from -1 to 1 up it, both clamped, never
-    /// wrapped. With `full` false (the Reduced step), only the latest point. A
-    /// silent signal is empty, so it draws nothing.
-    pub fn trace(&self, frames: usize, range: f32, rotate: bool, full: bool) -> loom_canvas::Trace {
+    /// kept points do not shimmer as new ones arrive. `centre` is the value
+    /// at the middle of the frame and `range` the distance from it to each
+    /// edge, so a unipolar scope frames 0 to 1 with a centre and a range of
+    /// 0.5. `x` runs from 0 to 1 across the frame, and `y` from -1 to 1 up
+    /// it, both clamped, never wrapped. With `full` false (the Reduced
+    /// step), only the latest point. A silent signal is empty, so it draws
+    /// nothing.
+    pub fn trace_centred(
+        &self,
+        frames: usize,
+        range: f32,
+        centre: f32,
+        rotate: bool,
+        full: bool,
+    ) -> loom_canvas::Trace {
+        if self.stride > 0 && frames as u64 > self.capacity as u64 {
+            return self.long_trace(frames as u64, range, centre, rotate, full);
+        }
         let frames = frames.max(1) as u64;
         let every = frames.div_ceil(MAX_POINTS as u64);
         // Counted back from the newest kept frame, so a window always holds the
@@ -89,7 +165,7 @@ impl XyTrace {
         if recent().all(|(_, pair)| *pair == [0.0, 0.0]) {
             return loom_canvas::Trace::default();
         }
-        let draw = |&(_, pair): &(u64, [f32; 2])| point(pair, range, rotate);
+        let draw = |&(_, pair): &(u64, [f32; 2])| point(pair, range, centre, rotate);
         let points = if full {
             recent().filter(|(frame, _)| frame % every == 0).map(draw).collect()
         } else {
@@ -102,10 +178,42 @@ impl XyTrace {
     }
 }
 
+impl XyTrace {
+    /// [`XyTrace::trace_centred`] for a window longer than the short store: the long
+    /// store's pairs in the window, at most [`MAX_POINTS`] of the newest.
+    fn long_trace(&self, frames: u64, range: f32, centre: f32, rotate: bool, full: bool) -> loom_canvas::Trace {
+        let start = self.next.unwrap_or(0).saturating_sub(frames);
+        let drawable = |pair: &[f32; 2]| !pair[0].is_nan() && !pair[1].is_nan();
+        let window = || self.long.iter().filter(|(frame, _)| *frame >= start);
+        if window().next().is_some() && window().all(|(_, pair)| !drawable(pair)) {
+            return loom_canvas::Trace {
+                invalid: true,
+                ..Default::default()
+            };
+        }
+        let recent = || window().filter(|(_, pair)| drawable(pair));
+        if recent().all(|(_, pair)| *pair == [0.0, 0.0]) {
+            return loom_canvas::Trace::default();
+        }
+        let draw = |&(_, pair): &(u64, [f32; 2])| point(pair, range, centre, rotate);
+        let points = if full {
+            let count = recent().count();
+            recent().skip(count.saturating_sub(MAX_POINTS)).map(draw).collect()
+        } else {
+            recent().next_back().map(draw).into_iter().collect()
+        };
+        loom_canvas::Trace {
+            points,
+            ..loom_canvas::Trace::default()
+        }
+    }
+}
+
 /// One pair as a point on the frame. Rotation comes before clamping, so a
 /// full-scale mono sine reaches past the edge when turned, and stops there.
-fn point(pair: [f32; 2], range: f32, rotate: bool) -> [f32; 2] {
-    let [x, y] = pair.map(|value| value.clamp(-LARGEST, LARGEST));
+/// `centre` is the value at the middle of the frame.
+fn point(pair: [f32; 2], range: f32, centre: f32, rotate: bool) -> [f32; 2] {
+    let [x, y] = pair.map(|value| value.clamp(-LARGEST, LARGEST) - centre);
     let (across, up) = if rotate {
         // A mono signal, with x equal to y, is then a vertical line.
         (

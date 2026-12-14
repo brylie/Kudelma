@@ -189,3 +189,67 @@ fn a_still_signal_keeps_one_trace_when_every_nth_pair_is_kept() {
         }
     }
 }
+
+/// A window longer than the short store keeps every `stride`th pair, with
+/// the stride a power of two: 32 s at 48 kHz is 1,536,000 frames, so a
+/// stride of 1024 and 1500 points, all of the window (panel-widgets.md, XY
+/// scope, A module's own window).
+#[test]
+fn a_long_window_keeps_every_strideth_pair() {
+    let mut trace = XyTrace::new(RATE);
+    let frames = (32.0 * RATE) as usize;
+    trace.set_window(frames);
+    let pairs = sines(frames + 10_000, 0.5, 0.25);
+    feed(&mut trace, 0, &pairs);
+    assert_eq!(trace.stride, 1024);
+    assert!(trace.long.iter().all(|(frame, _)| frame % 1024 == 0));
+    let drawn = trace.trace(frames, 1.0, false, true);
+    assert!((1499..=1501).contains(&drawn.points.len()), "{}", drawn.points.len());
+    assert!(trace.long.len() <= LONG_CAPACITY);
+}
+
+/// The long store keeps the same pairs whatever the chunks, so the trace is
+/// the same and does not shimmer.
+#[test]
+fn a_long_window_does_not_depend_on_the_chunks() {
+    let frames = (2.0 * RATE) as usize;
+    let pairs = sines(frames, 0.5, 0.25);
+    let mut whole = XyTrace::new(RATE);
+    whole.set_window(frames);
+    feed(&mut whole, 0, &pairs);
+    let mut late = XyTrace::new(RATE);
+    late.set_window(frames);
+    feed(&mut late, 0, &pairs[..7]);
+    feed(&mut late, 7, &pairs[7..]);
+    assert_eq!(
+        whole.trace(frames, 1.0, false, true),
+        late.trace(frames, 1.0, false, true)
+    );
+}
+
+/// A window back within the short store empties the long store, and
+/// reduced motion draws only the newest point of a long window.
+#[test]
+fn the_long_store_follows_the_window() {
+    let mut trace = XyTrace::new(RATE);
+    let frames = (4.0 * RATE) as usize;
+    trace.set_window(frames);
+    feed(&mut trace, 0, &sines(frames, 0.5, 0.25));
+    assert_eq!(trace.trace(frames, 1.0, false, false).points.len(), 1);
+    trace.set_window(960);
+    assert_eq!(trace.stride, 0);
+    assert!(trace.long.is_empty());
+}
+
+/// A unipolar scope frames 0 to 1: 0.5 is the middle, 0 the bottom left,
+/// and 1 the top right.
+#[test]
+fn a_unipolar_scope_frames_0_to_1() {
+    let mut trace = XyTrace::new(RATE);
+    feed(&mut trace, 0, &[[0.5, 0.5], [0.001, 0.001], [1.0, 1.0]]);
+    let points = trace.trace_centred(3, 0.5, 0.5, false, true).points;
+    let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 0.01 && (a[1] - b[1]).abs() < 0.01;
+    assert!(near(points[0], [0.5, 0.0]), "{points:?}");
+    assert!(near(points[1], [0.0, -1.0]), "{points:?}");
+    assert!(near(points[2], [1.0, 1.0]), "{points:?}");
+}

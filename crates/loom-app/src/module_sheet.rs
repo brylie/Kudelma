@@ -460,6 +460,19 @@ impl Sheet {
                 ..driven.clone()
             });
         }
+        // A display shown only for some choices, such as Attractor's scope
+        // for Hénon, is seen at work too: one driven cell for each choice
+        // that shows a display the default hides.
+        for (param, value) in shown_choices(self.module) {
+            let spec = &self.module.params[param];
+            let mut patch = module_view::driven(self.module);
+            if let Some(module) = patch.modules.iter_mut().find(|module| module.id == MODULE) {
+                module.params.insert(spec.name.to_owned(), value);
+            }
+            let patch = self.add_played(patch, frames)?;
+            let label = format!("Driven, {}: {}", spec.label, param::format(spec, value));
+            self.cells.push(Cell::new(label, patch));
+        }
         Ok(())
     }
 
@@ -1039,6 +1052,28 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
         patch.modules[0].params.insert(name, value);
     }
     patch
+}
+
+/// The choices, other than the default, that show a display widget the
+/// default hides: each as its parameter's index and the choice's value.
+fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
+    let mut found: Vec<(usize, f32)> = Vec::new();
+    for shown in module.panel.widgets.iter().filter_map(|widget| widget.shown_when) {
+        let Some(index) = module.param_index(shown.param) else {
+            continue;
+        };
+        let default = module.params[index].default.round() as u32;
+        if shown.choices.contains(&default) {
+            continue;
+        }
+        for &choice in shown.choices {
+            let value = choice as f32;
+            if !found.contains(&(index, value)) {
+                found.push((index, value));
+            }
+        }
+    }
+    found
 }
 
 /// The module with a case's values, tempo, and assignment.

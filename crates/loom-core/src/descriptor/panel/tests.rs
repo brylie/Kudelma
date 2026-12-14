@@ -471,7 +471,12 @@ fn widget_builders_set_kind_place_and_names() {
     ));
     assert!(matches!(
         one(Widget::xy_scope(1, 2, "l", "r"), "l").kind,
-        K::XyScope { y: "r" }
+        K::XyScope {
+            y: "r",
+            trail: None,
+            unipolar: false,
+            dots: false
+        }
     ));
     assert!(matches!(
         one(Widget::momentary(1, 2, "go"), "go").kind,
@@ -934,7 +939,12 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
         WidgetKind::Spectrum,
-        WidgetKind::XyScope { y: "y" },
+        WidgetKind::XyScope {
+            y: "y",
+            trail: None,
+            unipolar: false,
+            dots: false,
+        },
         WidgetKind::Shape {
             width: 6,
             label: "Shape",
@@ -1257,6 +1267,31 @@ fn the_registry_refuses_each_bad_taps_face() {
     };
     let error = module.check_panel().unwrap_err();
     assert!(error.contains("never a level handle"), "{error}");
+}
+
+/// An XY scope's trail is its cycles over the rate, held from 20 ms to 60 s,
+/// and a rate that is not a positive number gives the longest window.
+#[test]
+fn an_xy_trail_is_held_in_its_window() {
+    let trail = XyTrail {
+        rate: "rate",
+        cycles: 16,
+    };
+    assert_eq!(trail.seconds(0.5), 32.0);
+    assert_eq!(trail.seconds(0.01), XY_LONGEST_TRAIL);
+    assert_eq!(trail.seconds(10_000.0), XY_SHORTEST_TRAIL);
+    assert_eq!(trail.seconds(0.0), XY_LONGEST_TRAIL);
+    assert_eq!(trail.seconds(f32::NAN), XY_LONGEST_TRAIL);
+    let widget = Widget::xy_scope(0, 0, "x", "y").trail_cycles("rate", 16);
+    assert_eq!(
+        widget.kind,
+        WidgetKind::XyScope {
+            y: "y",
+            trail: Some(trail),
+            unipolar: false,
+            dots: false
+        }
+    );
 }
 
 /// Twelve transient whole-number holds from 0 to 1, named `key1` on.

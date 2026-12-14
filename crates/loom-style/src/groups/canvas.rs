@@ -804,5 +804,8 @@ crate::group! {
         peak_width: Size,
         /// How bright an XY scope's oldest point is, from 0 to 1.
         xy_fadest: Ratio,
+        /// The width of a dot an XY scope draws for a map's point, in world
+        /// units (panel-widgets.md, XY scope, Dots).
+        xy_dot: Size,
     }
 }
