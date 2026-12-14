@@ -65,7 +65,7 @@ fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard>
         })
         .collect();
     parts.controller.commit().unwrap();
-    if let Some(event) = midi(descriptor) {
+    for event in midi(descriptor) {
         assert!(parts.midi.send(event), "the MIDI queue has room");
     }
     let mut heard: BTreeMap<_, _> = descriptor.outputs.iter().map(|o| (o.name, Heard::default())).collect();
@@ -248,6 +248,8 @@ fn the_values_exist() {
             assert!(descriptor.param_index(name).is_some(), "{} {name}", descriptor.id);
         }
     }
-    assert!(midi(&midi::NOTE_IN).is_some());
-    assert!(midi(&midi::CONTROLLER_IN).is_some());
+    assert!(!midi(&midi::NOTE_IN).is_empty());
+    assert!(!midi(&midi::CONTROLLER_IN).is_empty());
+    assert!(!midi(&midi::KEY_STATE).is_empty());
+    assert_eq!(midi(&loom_modules::display::NOTE_MONITOR).len(), 2);
 }
