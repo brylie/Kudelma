@@ -196,6 +196,7 @@ impl Hierarchy {
                 let (lid, param) = self.slot_end_for_param(&instance_path, member.last(), &inner_param);
                 let tile = self.member_text(graph, &instance_path, lid);
                 let wanted = Exposed {
+                    hover: None,
                     name: label,
                     module: lid,
                     item: ItemRef::param(param),

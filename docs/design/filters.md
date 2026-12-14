@@ -56,6 +56,7 @@ Seven filter modules that build on the filters of M1 and M2: the Slope Filter (`
 |---|---|---|---|---|
 | `in` (input) | In | audio | 0 | |
 | `frequency` (input) | Frequency | pitch | 0 | Adds pitch, 0.1 per octave. A note's pitch here tunes the comb to the note. |
+| `feedback` (input) | Feedback | modulation | 0 | Adds to Feedback as a share (ADR-0076): +0.1 adds 10 points. Peaks only. The [String model](sound-source-built-ins.md#string-model-mt-src-10) drives it and its makeup gain from one value. |
 | `out` (output) | Out | audio | | |
 | `form` | Form | Peaks, Notches | Peaks | Choice. |
 | `frequency` | Frequency | 20 Hz to 5 kHz | 220 Hz | Logarithmic. The fundamental of the harmonic series. |

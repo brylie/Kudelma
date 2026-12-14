@@ -36,6 +36,8 @@ pub(crate) enum ContextMenu {
         widget: Option<usize>,
         /// The step grid cell the menu is for, as (lane, step).
         cell: Option<(usize, usize)>,
+        /// The curve point the menu is for, counted from 0.
+        point: Option<usize>,
         at: Point,
     },
     /// The cable picker, before or after its first port is chosen.
@@ -252,6 +254,14 @@ impl Overlays {
     pub fn tile_menu_cell(&self) -> Option<(usize, usize)> {
         match self.panel {
             Some(Overlay::Menu(ContextMenu::Tile { cell, .. })) => cell,
+            _ => None,
+        }
+    }
+
+    /// The curve point the open tile menu is for, if it is for one.
+    pub fn tile_menu_point(&self) -> Option<usize> {
+        match self.panel {
+            Some(Overlay::Menu(ContextMenu::Tile { point, .. })) => point,
             _ => None,
         }
     }
