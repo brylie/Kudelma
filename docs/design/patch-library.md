@@ -9,7 +9,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. The rest is not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. `loom library build` is `crates/loom-cli/src/library.rs`, tested in `library/tests.rs`; its detail files have no `picture` yet, as `loom picture` is not built. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -140,7 +140,16 @@ A detail file stands on its own: with it alone, a patch can be checked and opene
 
 ### The published site
 
-The site is built with Astro. The Pages workflow first runs `loom library build patch-library -o <dir>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. The Pages workflow first runs `loom library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+
+`loom library build` stops, naming the file, when:
+
+- a file name is not lower-case letters and digits joined by single hyphens, or is `creators`, `details`, `index`, `patches`, or `pictures`, which the site uses for its own paths;
+- a file is not a patch, does not load, or uses a module this build does not have;
+- a patch has no name, description, tag, or licence;
+- a credit has no name, or a link that is not an `http` or `https` address.
+
+The same folder always gives the same files: patches are sorted by file name, JSON keys are sorted, and `--built` gives the build time (the commit's time in the workflow; now, when left out). The index is written compact, since every opening of the browser downloads it; detail files are written pretty.
 
 | Path | What it holds | Written by |
 |---|---|---|
