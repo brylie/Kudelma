@@ -45,7 +45,8 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// One end of the note range, in semitones from middle C: MIDI notes 0 to 127.
+/// One end of the note range, in semitones from middle C: MIDI notes 0 to
+/// 127. It reads as a note name, "C4" for 0.
 const fn note_end(name: &'static str, label: &'static str, description: &'static str, default: f32) -> ParamSpec {
     ParamSpec {
         name,
@@ -57,6 +58,7 @@ const fn note_end(name: &'static str, label: &'static str, description: &'static
         unit: "st",
         options: ParamOptions::DEFAULT,
     }
+    .reads_as_note()
 }
 
 /// One end of the velocity range, a share of 0 to 1.

@@ -45,8 +45,11 @@ const MACRO_VALUE: f32 = 0.7;
 
 /// The channel every test MIDI message uses.
 const CHANNEL: u8 = 0;
-/// The note a driven MIDI Note hears: A3, as the Hold note button plays it.
+/// The note a driven MIDI Note and Key State hear: A3, as the Hold note button plays it.
 const NOTE: u8 = 57;
+/// The key a driven Key State watches: the test note, in semitones from
+/// middle C.
+const KEY_STATE_KEY: f32 = NOTE as f32 - 60.0;
 /// How hard the note is played, and the value of the control change.
 const STRENGTH: u8 = 100;
 /// The controller a driven MIDI Controller hears: its own default.
@@ -127,14 +130,19 @@ pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
     bench.join(from, (MODULE, input));
 }
 
-/// The MIDI message a driven module hears, if it reads MIDI.
-pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
-    if descriptor.id == midi::NOTE_IN.id {
-        Some(MidiEvent::note_on(0, CHANNEL, NOTE, STRENGTH))
+/// The MIDI messages a driven module hears, none if it reads no MIDI. Note
+/// Monitor hears a note and a controller, so both of its rows show a value.
+pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Vec<MidiEvent> {
+    let note = MidiEvent::note_on(0, CHANNEL, NOTE, STRENGTH);
+    let controller = MidiEvent::control_change(0, CHANNEL, CONTROLLER, STRENGTH);
+    if descriptor.id == midi::NOTE_IN.id || descriptor.id == midi::KEY_STATE.id {
+        vec![note]
     } else if descriptor.id == midi::CONTROLLER_IN.id {
-        Some(MidiEvent::control_change(0, CHANNEL, CONTROLLER, STRENGTH))
+        vec![controller]
+    } else if descriptor.id == display::NOTE_MONITOR.id {
+        vec![note, controller]
     } else {
-        None
+        Vec::new()
     }
 }
 
@@ -149,6 +157,10 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == SCALE.id {
         // Four scales on different roots, so each step moves every output.
         &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
+    } else if descriptor.id == midi::KEY_STATE.id {
+        // The key the test note plays, in semitones from middle C, so Held
+        // goes high as well as Any and Count.
+        &[("key", KEY_STATE_KEY)]
     } else if descriptor.id == phys::BOUNCE.id {
         // A short fall, so the ball rests (about 0.39 s) and End fires
         // within the run.
