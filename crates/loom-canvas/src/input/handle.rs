@@ -359,6 +359,12 @@ impl CanvasModel<'_> {
                                         self.open_cell_field(state, (module, widget), (lane, step));
                                     }
                                 }
+                                // A Focus on a key of a Keys widget puts
+                                // the keyboard on that key.
+                                if let Some(key) = self.focus_piano {
+                                    state.focus.set_piano_key(key);
+                                    state.keys_last.insert((module, widget), key);
+                                }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;
@@ -813,6 +819,10 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Holding { .. } | Interaction::Scrolling { .. } | Interaction::Idle => {}
+                    Interaction::Playing { .. } => {
+                        let world = state.camera.to_world(screen);
+                        self.drag_key(state, world, out);
+                    }
                     Interaction::Wiring { from, pulled } => {
                         if from.output && !*pulled && !state.outside_window {
                             let at = match hover {
@@ -849,6 +859,7 @@ impl CanvasModel<'_> {
                     && matches!(
                         state.interaction,
                         Interaction::Holding { .. }
+                            | Interaction::Playing { .. }
                             | Interaction::Expose { .. }
                             | Interaction::Grid { .. }
                             | Interaction::GridBar(_)
@@ -984,6 +995,9 @@ impl CanvasModel<'_> {
                         if !Self::key_holds_button(state, module, widget) {
                             self.emit(out, CanvasEvent::ButtonReleased { module, widget });
                         }
+                    }
+                    Interaction::Playing { module, widget, key } => {
+                        self.emit(out, CanvasEvent::KeyUp { module, widget, key });
                     }
                     // A right-click that did not move: on empty canvas it
                     // opens the module browser there, as a double-click does
@@ -1188,7 +1202,7 @@ impl CanvasModel<'_> {
         }
         if !matches!(
             hit,
-            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Curve { .. }
+            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. } | Hit::Curve { .. }
         ) {
             state.focus.clear();
             if self.is_panel() {
@@ -1203,6 +1217,7 @@ impl CanvasModel<'_> {
             Hit::Grid { module, widget, cell } => {
                 self.press_grid(state, (module, widget, cell), screen, now, out);
             }
+            Hit::Key { module, widget, key } => self.press_key(state, (module, widget, key), out),
             Hit::Curve { module, widget, part } => {
                 self.press_curve(state, (module, widget, part), screen, now, out);
             }

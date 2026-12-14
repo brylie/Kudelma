@@ -159,8 +159,15 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
         let face = (name == crate::surface::FACE)
             .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
             .flatten();
-        face.or_else(|| widgets.iter().position(|w| w.reads_display() && w.binds(name)))
-            .map(|index| Part::Display(module, index))
+        // A Keys widget is found by its first key's name, as it is named;
+        // it binds no one name (`Widget::binds`).
+        let keys = |w: &loom_core::Widget| matches!(w.kind, WidgetKind::Keys { .. }) && w.bind() == name;
+        face.or_else(|| {
+            widgets
+                .iter()
+                .position(|w| (w.reads_display() && w.binds(name)) || keys(w))
+        })
+        .map(|index| Part::Display(module, index))
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
         return kinded_display(name, widgets.len(), |index, plain| {

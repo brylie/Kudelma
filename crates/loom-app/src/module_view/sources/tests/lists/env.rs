@@ -3,10 +3,16 @@
 use loom_core::{OutputKey, output};
 use loom_modules::env;
 /// The env set's part of [`super::QUIET`].
-pub(super) const QUIET: &[(OutputKey, &str)] = &[(
-    output!(env::FUNCTION_GENERATOR, "end"),
-    "the clock triggers again before the 0.2 s fall ends",
-)];
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
+    (
+        output!(env::FUNCTION_GENERATOR, "end"),
+        "the clock triggers again before the 0.2 s fall ends",
+    ),
+    (
+        output!(env::SEGMENT_ENVELOPE, "end"),
+        "the clock gates it again before the 1 s curve reaches its end",
+    ),
+];
 
 /// The env set's part of [`super::STEADY`].
 pub(super) const STEADY: &[(OutputKey, &str)] = &[(

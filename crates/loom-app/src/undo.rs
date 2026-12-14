@@ -339,7 +339,10 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
         | CanvasEvent::SetControl { .. }
         | CanvasEvent::SetValue { .. }
         | CanvasEvent::TypedValue { .. }
-        | CanvasEvent::ResetControl { .. } => true,
+        | CanvasEvent::ResetControl { .. }
+        // Up and Down change a Keys widget's octave, one undo step each. Its
+        // keys are gestures and make none (panel-widgets.md, Keys).
+        | CanvasEvent::KeysOctave { .. } => true,
         // Space flips the Transport's Run toggle, an edit like a click.
         CanvasEvent::ToggleRun => controller.transport_module().is_some(),
         CanvasEvent::ButtonPressed { module, widget }

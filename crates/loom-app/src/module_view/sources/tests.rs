@@ -65,6 +65,10 @@ fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard>
         })
         .collect();
     parts.controller.commit().unwrap();
+    // A run that is not in real time builds every table's levels before it
+    // plays (wavetables.md, rule 15), so a wavetable plays the same however
+    // many tables the process built before.
+    parts.controller.build_levels_now().unwrap();
     for event in midi(descriptor) {
         assert!(parts.midi.send(event), "the MIDI queue has room");
     }

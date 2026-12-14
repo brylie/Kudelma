@@ -409,6 +409,34 @@ crate::group! {
         toggle_radius: Radius,
         /// The corner radius of a button's body.
         button_radius: Radius,
+        /// The gap of the tile's colour between two keys of the Keys
+        /// widget (panel-widgets.md, Keys).
+        key_gap: Spacing,
+        /// A black key's width and height: a 24 px target.
+        key_black: [Size; 2],
+        /// The corner radius of a key.
+        key_radius: Radius,
+        /// The gap between the keys and the focus bar on the tile under
+        /// them.
+        key_bar_gap: Spacing,
+        /// The focus bar under the focused key.
+        key_bar: Stroke,
+        /// The ring inset inside the focused key.
+        key_ring: Stroke,
+        /// How far inside the focused key its ring is.
+        key_ring_inset: Spacing,
+        /// The dot at a latched key's foot.
+        key_dot: Size,
+        /// The length of each arm of an XY pad's L-shaped corner tick
+        /// (panel-widgets.md, XY pad).
+        corner_tick: Size,
+        /// How far inside the pad's corner its tick is.
+        corner_tick_inset: Spacing,
+        /// A corner tick's line.
+        corner_tick_line: Stroke,
+        /// A corner tick's line while its output's port row has the
+        /// pointer or the focus.
+        corner_tick_bold: Stroke,
         /// The corner radius of a meter's track and bar.
         meter_radius: Radius,
         /// The corner radius of a meter's clip light.

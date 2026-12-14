@@ -87,6 +87,10 @@ pub(crate) enum WidgetKey {
     /// an app list that edits the grid's current cell (p2-modules.md, The
     /// chord picker).
     Chord(&'static str),
+    /// A Keys widget, keyed `keys` and its first key's hold: a toolbar
+    /// whose keys are its pieces (panel-widgets.md, Keys). It holds no live
+    /// value, so it can hold the focus.
+    Keys,
 }
 
 impl WidgetKey {
@@ -101,6 +105,7 @@ impl WidgetKey {
             Self::Curve => "curve",
             Self::Show => "show",
             Self::Chord(_) => "chord",
+            Self::Keys => "keys",
         }
     }
 }
@@ -135,6 +140,9 @@ pub(crate) struct WidgetIds {
     /// The cell the keys are on inside the focused step grid, and whether
     /// it is grabbed: that cell's node is the focused part.
     pub(crate) focus_cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keyboard is on inside the focused Keys widget, from C:
+    /// that key's button is the focused part.
+    pub(crate) focus_piano: Option<u8>,
     /// The part selected inside the focused curve: its slider is the
     /// focused part.
     pub(crate) focus_curve: Option<loom_canvas::FocusedCurve>,
@@ -197,6 +205,9 @@ pub(crate) struct Detail {
     /// Tuning module's Imported says which tuning, or that none is imported
     /// yet. `None` for every other widget.
     pub about: Option<String>,
+    /// A Keys widget's keys held and latched now. `None` for every other
+    /// widget.
+    pub keys: Option<loom_canvas::KeysValue>,
 }
 
 /// What a step grid shows, for its nodes: the cells the canvas draws, so a
@@ -279,6 +290,8 @@ pub(crate) enum Piece {
     /// only while the grid has steps out of view (panel-widgets.md, Step
     /// grid, Screen reader).
     Bar,
+    /// One key of a Keys widget, from C: a toggle button.
+    Key(usize),
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -295,6 +308,7 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         // Keyed by the lane and the step, which `piece_id` adds.
         Piece::Lane(_) | Piece::Cell { .. } | Piece::CurvePoint { .. } | Piece::CurveSegment(_) => None,
         Piece::Bar => Some(("bar", None)),
+        Piece::Key(key) => Some(("key", Some(key as u64))),
     }
 }
 
@@ -390,6 +404,7 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         | WidgetViewKind::Segmented { options, .. }
         | WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
+        WidgetViewKind::Keys => (0..loom_canvas::KEYS).map(Piece::Key).collect(),
         _ => Vec::new(),
     }
 }
@@ -420,7 +435,8 @@ impl WidgetIds {
                     | WidgetKey::Face
                     | WidgetKey::Grid
                     | WidgetKey::Curve
-                    | WidgetKey::Show => id,
+                    | WidgetKey::Show
+                    | WidgetKey::Keys => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two
@@ -651,6 +667,18 @@ pub(crate) fn canvas_focus(
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));
+    }
+    // On a Keys widget: the key the keyboard is on, as the APG toolbar's
+    // roving focus (panel-widgets.md, Keys, Screen reader).
+    if let Some((module, widget)) = ids.focus
+        && let Some(key) = ids.focus_piano
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && matches!(detail.kind, WidgetViewKind::Keys)
+        && usize::from(key) < loom_canvas::KEYS
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)
