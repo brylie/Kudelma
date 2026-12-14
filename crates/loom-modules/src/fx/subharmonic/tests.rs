@@ -62,6 +62,7 @@ fn the_spoken_line() {
     assert_eq!(spoken(spoken_line, &params), "Subharmonic, divide by 2. Mix 50%.");
     let read = PanelRead {
         inputs_cabled: 0,
+        data: &[],
         displays: &[55.0],
         params: &params,
         tempo: 120.0,

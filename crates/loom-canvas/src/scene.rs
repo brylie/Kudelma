@@ -231,6 +231,8 @@ pub enum WidgetViewKind {
     Readout {
         /// Width in panel grid units.
         width: u8,
+        /// Height in panel grid units: 2, or more for a tall readout.
+        height: u8,
     },
     /// A level meter: an RMS bar and a peak line. The bar starts from `zero`,
     /// from 0 at the bottom to 1 at the top. Above 0, the meter shows a display
@@ -429,7 +431,7 @@ impl WidgetView {
             WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 2),
             WidgetViewKind::XyPad { .. } => (6, 6),
             WidgetViewKind::Number { .. } => (5, 2),
-            WidgetViewKind::Readout { width } => (*width, 2),
+            WidgetViewKind::Readout { width, height } => (*width, *height),
             WidgetViewKind::Meter { .. } => (3, 6),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),

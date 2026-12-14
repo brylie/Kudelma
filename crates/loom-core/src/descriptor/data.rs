@@ -193,6 +193,11 @@ pub struct BufferSpec {
     /// levels built from each frame, and the built-in tables
     /// (`docs/design/wavetables.md`, Data and types).
     pub wavetable: bool,
+    /// Whether a player may load an audio file into the slot. A slot without
+    /// files holds built-in tables only, so it needs the `wavetable` option.
+    /// A shipped module's audio slot has none, until each audio file can
+    /// state its rights (`docs/design/module-data.md`, Built-in tables only).
+    pub files: bool,
 }
 
 /// The value of a data slot in a new module.
@@ -287,6 +292,9 @@ impl BufferSpec {
                 .is_some_and(|length| WAVETABLE_FRAME_LENGTHS.contains(&length))
         {
             return Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples");
+        }
+        if !self.files && !self.wavetable {
+            return Some("a buffer slot without files holds built-in tables, so it needs the wavetable option");
         }
         None
     }

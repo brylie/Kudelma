@@ -142,9 +142,8 @@ impl SlotData {
     /// it allocates.
     pub fn fitted(&self, spec: &DataSlotSpec) -> Option<Fitted> {
         let (value, cut) = match (self, spec.kind) {
-            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) | (Self::Notes(_), DataKind::Notes) => {
-                (self.clone(), Cut::default())
-            }
+            (Self::Empty, _) | (Self::Notes(_), DataKind::Notes) => (self.clone(), Cut::default()),
+            (Self::File(_), DataKind::Buffer(limits)) if limits.files => (self.clone(), Cut::default()),
             (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.misfit(&limits).is_none() => {
                 (self.clone(), Cut::default())
             }
@@ -217,7 +216,10 @@ impl SlotData {
     /// Checks that the value fits `spec`.
     pub(crate) fn check(&self, spec: &DataSlotSpec, module: ModuleId) -> Result<(), LoomError> {
         let reason = match (self, spec.kind) {
-            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) => None,
+            (Self::Empty, _) => None,
+            (Self::File(_), DataKind::Buffer(limits)) => {
+                (!limits.files).then_some("the slot plays built-in tables only")
+            }
             (Self::Wavetable(_), _) => Some("a table with its levels is for the engine only"),
             (Self::Buffer(buffer), DataKind::Buffer(limits)) => buffer.misfit(&limits),
             _ => match self.fitted(spec) {

@@ -104,6 +104,7 @@ impl ItemFacts {
                     // the time (delay-effect.md, When the face is built).
                     facts.own = WidgetKind::Readout {
                         width: TEXT_READOUT_WIDTH,
+                        height: 2,
                         text: Some(text),
                     };
                 }
@@ -139,7 +140,11 @@ impl ItemFacts {
             PanelKind::Light => WidgetKind::Light,
             PanelKind::Readout => match self.own {
                 WidgetKind::Readout { .. } => self.own,
-                _ => WidgetKind::Readout { width: 3, text: None },
+                _ => WidgetKind::Readout {
+                    width: 3,
+                    height: 2,
+                    text: None,
+                },
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,

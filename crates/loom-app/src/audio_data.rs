@@ -555,8 +555,19 @@ impl App {
     /// **Load audio file**: asks which. A slot that is loading says so again.
     fn choose_audio(&mut self, module: ModuleId, index: usize) {
         let node = self.session.controller.graph().node(module);
-        let has_slot = node.is_some_and(|node| index < node.descriptor.data.len());
-        if !has_slot {
+        let Some(spec) = node.and_then(|node| node.descriptor.data.get(index)) else {
+            return;
+        };
+        if spec.buffer().is_some_and(|limits| !limits.files) {
+            // Before the dialog: the slot takes no file at all (module-data.md,
+            // Built-in tables only).
+            let text = format!(
+                "{} {} plays built-in tables only, until audio files can state their rights. Choose one in its {} list.",
+                self.module_name(module),
+                name::quoted(spec.label),
+                spec.label,
+            );
+            self.alerts.warn(text);
             return;
         }
         if let Some(chosen) = self.session.audio.chosen_for(module, index) {

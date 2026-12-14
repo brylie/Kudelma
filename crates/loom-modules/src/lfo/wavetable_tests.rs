@@ -1,17 +1,17 @@
 //! The LFO's Wavetable shape (`docs/design/wavetables.md`, The LFO's
-//! Wavetable shape), on `test.lfo.wavetable`.
+//! Wavetable shape).
 
 use super::*;
 use loom_core::{SlotData, data, param};
 use loom_test::{Harness, Signal};
 
-/// The Wavetable LFO at `shape`, with the table `table`.
+/// The LFO at `shape`, with the table `table`.
 fn lfo(shape: f32, table: loom_core::Builtin) -> Harness {
-    Harness::new(&LFO_WAVETABLE)
+    Harness::new(&LFO)
         .seconds(0.5)
-        .param(param!(LFO_WAVETABLE, "rate"), 7.0)
-        .param(param!(LFO_WAVETABLE, "shape"), shape)
-        .data(data!(LFO_WAVETABLE, "table"), SlotData::Builtin(table))
+        .param(param!(LFO, "rate"), 7.0)
+        .param(param!(LFO, "shape"), shape)
+        .data(data!(LFO, "table"), SlotData::Builtin(table))
 }
 
 /// The most two renders' four wave outputs differ by.
@@ -41,7 +41,7 @@ fn basic_plays_the_sine_on_every_output() {
 fn synced_it_follows_the_transport() {
     let synced = |shape| {
         lfo(shape, loom_core::Builtin::Basic)
-            .param(param!(LFO_WAVETABLE, "sync"), 1.0)
+            .param(param!(LFO, "sync"), 1.0)
             .transport(loom_core::TransportSettings {
                 running: true,
                 tempo: 480.0,
@@ -63,15 +63,15 @@ fn synced_it_follows_the_transport() {
 /// shape both ways, and driven by a phase cable.
 #[test]
 fn block_sizes_give_the_same_output() {
-    let harmonics = || lfo(5.0, loom_core::Builtin::Harmonics).param(param!(LFO_WAVETABLE, "position"), 0.37);
+    let harmonics = || lfo(5.0, loom_core::Builtin::Harmonics).param(param!(LFO, "position"), 0.37);
     harmonics().check_block_sizes();
     harmonics()
-        .param_at(0.1, param!(LFO_WAVETABLE, "position"), 0.9)
-        .param_at(0.2, param!(LFO_WAVETABLE, "shape"), 2.0)
-        .param_at(0.3, param!(LFO_WAVETABLE, "shape"), 5.0)
+        .param_at(0.1, param!(LFO, "position"), 0.9)
+        .param_at(0.2, param!(LFO, "shape"), 2.0)
+        .param_at(0.3, param!(LFO, "shape"), 5.0)
         .check_block_sizes();
     harmonics()
-        .input(loom_core::input!(LFO_WAVETABLE, "phase"), Signal::phase(3.0))
+        .input(loom_core::input!(LFO, "phase"), Signal::phase(3.0))
         .check_block_sizes();
 }
 
@@ -79,7 +79,7 @@ fn block_sizes_give_the_same_output() {
 /// one that kept running, with the readers' state.
 #[test]
 fn reset_and_copy_state_hold() {
-    let harness = lfo(5.0, loom_core::Builtin::PulseWidth).param(param!(LFO_WAVETABLE, "position"), 0.5);
+    let harness = lfo(5.0, loom_core::Builtin::PulseWidth).param(param!(LFO, "position"), 0.5);
     harness.check_reset();
     assert!(harness.check_copy_state(1_000));
 }
@@ -87,7 +87,7 @@ fn reset_and_copy_state_hold() {
 /// A step of `position` glides over 5 ms, and the module says so (ADR-0022).
 #[test]
 fn position_glides_and_says_so() {
-    let ModuleRole::Dsp(create) = LFO_WAVETABLE.role else {
+    let ModuleRole::Dsp(create) = LFO.role else {
         unreachable!("a DSP module")
     };
     let mut module = create(&ModuleConfig {
@@ -100,35 +100,62 @@ fn position_glides_and_says_so() {
     assert!(module.param_glide(Lfo::POSITION).is_some());
 }
 
-/// The indices the two LFOs share agree, so one `Lfo` serves both, and the
-/// Wavetable LFO's Position and table show on the Wavetable shape only.
+/// Position and the table show on the Wavetable shape only.
 #[test]
-fn the_two_lfos_share_their_indices() {
-    for (index, spec) in LFO.params.iter().enumerate() {
-        assert_eq!(LFO_WAVETABLE.params[index].name, spec.name);
-    }
-    let names = |ports: &[loom_core::PortSpec]| ports.iter().map(|p| p.name).collect::<Vec<_>>();
-    assert_eq!(names(LFO_WAVETABLE.inputs), names(LFO.inputs));
-    assert_eq!(names(LFO_WAVETABLE.outputs), names(LFO.outputs));
-    let mut values: Vec<f32> = LFO_WAVETABLE.params.iter().map(|p| p.default).collect();
+fn position_and_the_table_show_on_the_wavetable_shape_only() {
+    let mut values: Vec<f32> = LFO.params.iter().map(|p| p.default).collect();
     for shape in 0..=5 {
         values[Lfo::SHAPE] = shape as f32;
         let shown = shape == 5;
-        assert_eq!(LFO_WAVETABLE.is_shown(Lfo::POSITION, &values), shown, "{shape}");
-        assert_eq!(LFO_WAVETABLE.is_slot_shown(Lfo::TABLE, &values), shown, "{shape}");
+        assert_eq!(LFO.is_shown(Lfo::POSITION, &values), shown, "{shape}");
+        assert_eq!(LFO.is_slot_shown(Lfo::TABLE, &values), shown, "{shape}");
     }
 }
 
-/// The shipped LFO has no Wavetable shape: a shape modulated past Square
-/// plays Square, as before.
+/// The readout names the table and the two frames Position mixes: by name
+/// for Basic, by number for the others, and one frame alone on a frame. A
+/// slot at its default reads Basic.
 #[test]
-fn the_lfo_without_the_shape_plays_square_above_it() {
-    let render = |shape| {
-        Harness::new(&LFO)
-            .seconds(0.1)
-            .param(param!(LFO, "rate"), 7.0)
-            .param_clamped(param!(LFO, "shape"), shape)
-            .render()
+fn the_readout_names_the_table_and_its_frames() {
+    let text = |data: &[SlotData], at: f32| {
+        table_text(&loom_core::PanelRead {
+            displays: &[at],
+            params: &[],
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            data,
+        })
     };
-    assert_eq!(render(5.0).outputs(), render(4.0).outputs());
+    assert_eq!(text(&[SlotData::Empty], 0.5), "Basic · triangle → ramp");
+    assert_eq!(text(&[SlotData::Empty], 0.0), "Basic · sine");
+    assert_eq!(text(&[SlotData::Empty], 1.0), "Basic · square");
+    let harmonics = [SlotData::Builtin(loom_core::Builtin::Harmonics)];
+    assert_eq!(text(&harmonics, 23.5 / 63.0), "Harmonics · 24 → 25");
+    let pulse = [SlotData::Builtin(loom_core::Builtin::PulseWidth)];
+    assert_eq!(text(&pulse, 0.0), "Pulse width · 1");
+}
+
+/// On every shape the shown widgets cover all ten rows, so the tile keeps
+/// its size: the readout fills the preview's well on the Wavetable shape
+/// (ADR-0030; wavetables.md, The LFO's Wavetable shape).
+#[test]
+fn the_tile_keeps_its_size_on_every_shape() {
+    let mut values: Vec<f32> = LFO.params.iter().map(|p| p.default).collect();
+    for shape in 0..=5 {
+        values[Lfo::SHAPE] = shape as f32;
+        let shown: Vec<_> = LFO
+            .panel
+            .widgets
+            .iter()
+            .filter(|w| LFO.is_widget_shown(w, &values))
+            .collect();
+        for row in 0..LFO.panel.height {
+            let covered = shown.iter().any(|w| {
+                let (_, h) = LFO.widget_size(w);
+                w.y <= row && row < w.y + h
+            });
+            assert!(covered, "shape {shape} leaves row {row} empty");
+        }
+    }
 }

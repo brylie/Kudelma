@@ -185,6 +185,7 @@ fn a_full_table_refuses_a_new_note_and_breaks_the_chain() {
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        data: &[],
     };
     assert_eq!(learned_text(&read), "Full: 16 notes, 15 moves");
     assert_eq!(saved_text(&read), "Learned, not saved yet");
@@ -216,6 +217,7 @@ fn the_readouts_say_what_it_learned() {
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            data: &[],
         };
         (learned_text(&read), saved_text(&read))
     };

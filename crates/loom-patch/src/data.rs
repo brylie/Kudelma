@@ -472,6 +472,12 @@ impl PatchData {
         let (Self::Buffer(buffer), DataKind::Buffer(limits)) = (self, spec.kind) else {
             return None;
         };
+        // A slot of built-in tables only takes no file: the entry is kept as
+        // it is, and nothing reads the file (module-data.md, Built-in tables
+        // only).
+        if !limits.files && (!buffer.file.is_empty() || buffer.audio.is_some()) {
+            return None;
+        }
         Some(match &buffer.audio {
             Some(audio) if audio.misfit(&limits).is_none() => SlotData::Buffer(Arc::clone(audio)),
             _ if buffer.file.is_empty() => SlotData::Empty,

@@ -23,7 +23,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
     name: "Wavetable",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "Plays a wavetable at the pitch: a row of single cycles, with Position choosing which one plays and mixing two neighbours between them. Clean on high notes. With nothing loaded it plays the built-in table Basic. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read. It has no Sync input: to restart it on a trigger, put a Phase Reset ahead of its Phase input.",
+    description: "Plays a wavetable from its list at the pitch, clean on high notes: a row of single cycles, with Position choosing which one plays and mixing two neighbours between them. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and a Phase Reset ahead of Phase restarts it on a trigger.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",
@@ -92,6 +92,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
             max_seconds: 1.0,
             frame_length: Some(loom_core::WAVETABLE_FRAME),
             wavetable: true,
+            files: false,
         }),
         saved: true,
         default: DataDefault::Builtin(loom_core::Builtin::Basic),

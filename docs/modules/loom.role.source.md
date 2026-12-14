@@ -35,5 +35,6 @@ ID `loom.role.source` · Version 1
 - [Saw](loom.osc.saw.md)
 - [Sine](loom.osc.sine.md)
 - [Triangle](loom.osc.triangle.md)
+- [Wavetable](loom.osc.wavetable.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

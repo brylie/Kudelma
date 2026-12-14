@@ -38,6 +38,22 @@ fn triangle() {
         .check(reference!("triangle"));
 }
 
+/// Reference render for `loom.osc.wavetable`: Harmonics, with Position
+/// swept from its first frame to its last, on a phase cable
+/// (`docs/design/wavetables.md`).
+#[test]
+fn wavetable() {
+    Harness::new(&osc::WAVETABLE)
+        .seconds(0.05)
+        .input(input!(osc::WAVETABLE, "phase"), Signal::phase(220.0))
+        .data(
+            loom_core::data!(osc::WAVETABLE, "table"),
+            loom_core::SlotData::Builtin(loom_core::Builtin::Harmonics),
+        )
+        .param_at(0.025, param!(osc::WAVETABLE, "position"), 1.0)
+        .check(reference!("wavetable"));
+}
+
 /// Reference renders for the four oscillators with no phase cable: each
 /// runs its own phase from a gliding pitch and its tune and octave knobs
 /// (`docs/design/oscillators.md`, rule 1).

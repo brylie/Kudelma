@@ -12,6 +12,7 @@ fn slot(frame_length: Option<u32>) -> DataSlotSpec {
             max_seconds: 1.0,
             frame_length,
             wavetable: false,
+            files: true,
         }),
         saved: true,
         default: DataDefault::Empty,
@@ -186,6 +187,7 @@ fn table_slot(default: DataDefault) -> DataSlotSpec {
         max_seconds: 1.0,
         frame_length: Some(2_048),
         wavetable: true,
+        files: true,
     };
     slot_of(DataKind::Buffer(limits), default)
 }

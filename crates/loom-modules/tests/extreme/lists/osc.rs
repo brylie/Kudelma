@@ -14,6 +14,7 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(osc::SINE, "sync"), SYNC_RESTARTS),
     (input!(osc::TRIANGLE, "pitch"), OWN_PHASE_PITCH),
     (input!(osc::TRIANGLE, "sync"), SYNC_RESTARTS),
+    (input!(osc::WAVETABLE, "pitch"), OWN_PHASE_PITCH),
 ];
 
 /// Why a huge value on `sync` leaves the wave different from a clean render.

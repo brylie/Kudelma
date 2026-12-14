@@ -13,6 +13,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
 | [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
 | [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
+| [Wavetable](loom.osc.wavetable.md) | `loom.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes: a row of single cycles, with Position choosing which one plays and mixing two neighbours between them. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and a Phase Reset ahead of Phase restarts it on a trigger. |
 
 ## Filters and effects
 
@@ -51,7 +52,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Envelope Follower](loom.mod.envelope-follower.md) | `loom.mod.envelope-follower` | Follows how loud a sound is and gives the level out as a control signal, with a gate while it is above a threshold. |
 | [Fractal Noise](loom.mod.fractal-noise.md) | `loom.mod.fractal-noise` | Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. |
 | [Function Generator](loom.mod.function-generator.md) | `loom.mod.function-generator` | A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs. |
-| [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode. |
+| [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a cable in the phase input drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame. |
 | [Note Values](loom.mod.note-values.md) | `loom.mod.note-values` | Reads every voice of a chord: how many keys are held, and a gate for each note name they are on. |
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |

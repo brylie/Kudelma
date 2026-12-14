@@ -346,7 +346,8 @@ A display value shown as text: a count, a current step, a detected pitch, a posi
 - **Pointer:** a display. Pressing or dragging selects or moves the tile.
 - **Screen reader:** reads the text, but does not announce each change. *Why:* a value read out 10 times a second would drown everything else.
 - **Reduced step:** the text, drawn in full (rule 9).
-- **Size (starting size):** 3 × 2, or 6 × 2 for longer text. A readout with its own text may be 12 × 2. *Why:* its text joins several values, such as the Delay's "1/32 triplet, held at 16 ms", which does not fit 6 units.
+- **Size (starting size):** 3 × 2, or 6 × 2 for longer text. A readout with its own text may be 12 × 2 or wider. *Why:* its text joins several values, such as the Delay's "1/32 triplet, held at 16 ms", which does not fit 6 units.
+- **Tall:** a readout may be taller than 2 rows (`Widget::tall(rows)`), so it fills a well that another widget leaves on some modes. Its box grows with it, keeps the readout's own tokens (its surface, edge, radius, and text style), and holds its text centred. The caption stays in the top row. The registry refuses fewer than 2 rows. A readout with its own text may then be as wide as its panel. The LFO shows a 15 × 5 readout in the Wave preview's place on its Wavetable shape: `Basic · triangle → ramp` ([wavetables](wavetables.md#the-lfos-wavetable-shape)). *Why:* the preview cannot draw a table, and a well left empty would close up and change the tile's size by its mode, where words that fill it say what plays.
 
 ### Meter on a display value
 

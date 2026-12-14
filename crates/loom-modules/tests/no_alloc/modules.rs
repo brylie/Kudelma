@@ -615,7 +615,7 @@ fn wavetable_levels_never_allocate() {
 /// build (`docs/design/wavetables.md`, rule 14).
 #[test]
 fn the_wavetable_oscillator_never_allocates_through_a_swap() {
-    use loom_core::{Buffer, Builtin, SlotData};
+    use loom_core::{Builtin, SlotData};
     let mut registry = loom_core::Registry::new();
     loom_modules::register_all(&mut registry).unwrap();
     loom_modules::test_modules::register(&mut registry).unwrap();
@@ -645,8 +645,8 @@ fn the_wavetable_oscillator_never_allocates_through_a_swap() {
     run(&mut parts);
     let tables = [
         SlotData::Builtin(Builtin::Harmonics),
-        SlotData::Buffer(std::sync::Arc::new(Buffer::new(vec![vec![0.5; 3 * 2_048]], 48_000.0))),
         SlotData::Builtin(Builtin::PulseWidth),
+        SlotData::Builtin(Builtin::Basic),
     ];
     for data in tables {
         parts.controller.set_data(wave, slot, data).unwrap();

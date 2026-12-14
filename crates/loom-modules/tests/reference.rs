@@ -359,6 +359,7 @@ fn every_dsp_module_has_a_reference_test() {
         &osc::PULSE,
         &osc::TRIANGLE,
         &osc::NOISE,
+        &osc::WAVETABLE,
         &filter::SVF,
         &filter::ONEPOLE,
         &filter::LADDER,

@@ -400,7 +400,11 @@ impl Widget {
     /// it is written.
     pub const fn readout(x: u8, y: u8, width: u8, display: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Readout { width, text: None },
+            kind: WidgetKind::Readout {
+                width,
+                height: 2,
+                text: None,
+            },
             x,
             y,
             bind: display,
@@ -419,6 +423,7 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
+                height: 2,
                 text: Some(text),
             },
             x,
@@ -429,6 +434,17 @@ impl Widget {
             width: None,
             beside_knobs: false,
         }
+    }
+
+    /// The same readout, `rows` grid rows tall, with its text centred in
+    /// the box, such as one that fills the well of a preview
+    /// (panel-widgets.md, Readout). The registry refuses fewer than 2 rows.
+    /// Any other widget is returned as it is.
+    pub const fn tall(mut self, rows: u8) -> Self {
+        if let WidgetKind::Readout { ref mut height, .. } = self.kind {
+            *height = rows;
+        }
+        self
     }
 
     /// A level meter on output `output`, fed by a port probe.
@@ -646,6 +662,10 @@ pub struct PanelRead<'a> {
     /// most 64). A line that speaks of a cable reads it, such as the Ring
     /// Modulator's "Modulated by a cable." (shapers.md, rule 34).
     pub inputs_cabled: u64,
+    /// The module's data slots, in the descriptor's order: a slot at its
+    /// default reads [`crate::SlotData::Empty`]. The LFO's readout names the
+    /// table it reads (wavetables.md, The LFO's Wavetable shape).
+    pub data: &'a [crate::SlotData],
 }
 
 impl PanelRead<'_> {
@@ -687,6 +707,9 @@ pub enum WidgetKind {
     Readout {
         /// Width in panel grid units: 3, or 6 for longer text.
         width: u8,
+        /// Height in panel grid units: 2, or more for a readout that fills a
+        /// well, set with [`Widget::tall`]. The text is centred in the box.
+        height: u8,
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
@@ -843,7 +866,7 @@ impl WidgetKind {
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
             Self::Number => (5, 2),
-            Self::Readout { width, .. } => (width, 2),
+            Self::Readout { width, height, .. } => (width, height),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
@@ -895,7 +918,14 @@ impl PartialEq for WidgetKind {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
             (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
+            (
+                Self::Readout {
+                    width: a, height: ah, ..
+                },
+                Self::Readout {
+                    width: b, height: bh, ..
+                },
+            ) => a == b && ah == bh,
             (Self::Knob, Self::Knob)
             | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
@@ -1454,7 +1484,10 @@ impl ModuleDescriptor {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
-            } else if let WidgetKind::Readout { width, text } = widget.kind {
+            } else if let WidgetKind::Readout { width, height, text } = widget.kind {
+                if height < 2 {
+                    return Err(name("a readout is at least 2 grid rows tall"));
+                }
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
                 };
@@ -1464,9 +1497,11 @@ impl ModuleDescriptor {
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
-                let wide = text.is_some() && width == 12;
+                let wide = text.is_some() && width >= 12;
                 if width != 3 && width != 6 && !wide {
-                    return Err(name("a readout is 3 or 6 grid units wide, or 12 with its own text"));
+                    return Err(name(
+                        "a readout is 3 or 6 grid units wide, or 12 or more with its own text",
+                    ));
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).

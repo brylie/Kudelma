@@ -275,7 +275,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
                 },
-                WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+                WidgetKind::Readout { width, height, .. } => WidgetViewKind::Readout { width, height },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
                 },
@@ -1635,6 +1635,7 @@ pub(crate) fn panel_text(
         tempo: tempo.bpm,
         quarters_per_bar: tempo.quarters_per_bar,
         inputs_cabled,
+        data: node.all_data(),
     })
 }
 

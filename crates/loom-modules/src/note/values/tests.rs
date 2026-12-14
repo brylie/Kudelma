@@ -111,6 +111,7 @@ fn the_words_name_the_notes() {
     let panel = |displays: &[f32], text: fn(&PanelRead<'_>) -> String| {
         text(&PanelRead {
             inputs_cabled: 0,
+            data: &[],
             displays,
             params: &[],
             tempo: 120.0,
@@ -164,6 +165,7 @@ fn a_non_finite_display_reads_as_nothing() {
     assert_eq!(names_of(f32::NAN, " "), "None");
     let line = spoken_line(&PanelRead {
         inputs_cabled: 0,
+        data: &[],
         displays: &[f32::NAN, f32::INFINITY],
         params: &[],
         tempo: 120.0,

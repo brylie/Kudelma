@@ -23,8 +23,8 @@ use loom_dsp::noise::Colour;
 use loom_dsp::{noise, oscillator};
 use loom_rt::Smoothed;
 
-// The Wavetable oscillator waits with the test modules until each audio file
-// can state its rights (module-data.md, Status; wavetables.md).
+// The Wavetable oscillator. Its table slot holds built-in tables only, until
+// each audio file can state its rights (module-data.md, Built-in tables only).
 mod wavetable;
 pub use wavetable::WAVETABLE;
 
@@ -571,6 +571,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &PULSE,
     &TRIANGLE,
     &NOISE,
+    &WAVETABLE,
 ];
 
 #[cfg(test)]
