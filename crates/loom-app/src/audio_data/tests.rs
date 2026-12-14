@@ -1,4 +1,5 @@
 mod amount;
+mod builds;
 mod clipboard;
 mod drawn;
 mod encoded;
@@ -212,7 +213,9 @@ fn a_new_table_has_its_levels_built() {
     assert_eq!(app.session.controller.levels_to_build().len(), 1);
     let _ = app.send(AppMessage::Tick);
     assert!(app.session.controller.levels_to_build().is_empty(), "the table plays");
-    assert!(app.session.audio.job.is_none() && app.session.audio.unbuilt.is_empty());
+    assert!(
+        app.session.audio.job.is_none() && app.session.audio.unbuilt.is_empty() && app.session.audio.builds.is_empty()
+    );
 }
 
 /// What was changed on the way in is said: a cut, a mix to mono, and samples

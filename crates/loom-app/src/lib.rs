@@ -970,6 +970,7 @@ impl Message {
             | Self::Dialog(_)
             // Audio that arrives was asked for already.
             | Self::AudioData(audio_data::Message::Arrived(_))
+            | Self::AudioData(audio_data::Message::BuildDue)
             | Self::AskRecovery
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)

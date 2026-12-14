@@ -118,19 +118,20 @@ impl Controller {
     /// not play yet: its levels wait to be built, and the old table plays
     /// meanwhile (rule 14). False for any other slot.
     pub fn levels_wait(&self, module: ModuleId, index: usize) -> bool {
-        let Some(node) = self.graph.node(module) else {
+        let Some(key) = self.table_key(module, index) else {
             return false;
         };
-        let (Some(data), Some(spec)) = (node.data.get(index), node.descriptor.data.get(index)) else {
-            return false;
-        };
-        if !is_wavetable(spec) {
-            return false;
-        }
-        let key = TableKey::of(data, spec);
         self.tables
             .get(&(module, index))
             .is_none_or(|playing| playing.key.as_ref() != Some(&key))
+    }
+
+    /// The table that wavetable slot `index` of `module` holds, or `None`
+    /// for any other slot.
+    pub fn table_key(&self, module: ModuleId, index: usize) -> Option<TableKey> {
+        let node = self.graph.node(module)?;
+        let (data, spec) = (node.data.get(index)?, node.descriptor.data.get(index)?);
+        is_wavetable(spec).then(|| TableKey::of(data, spec))
     }
 
     /// The tables that some wavetable slot holds and does not play yet, each
