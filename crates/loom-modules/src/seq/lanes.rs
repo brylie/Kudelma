@@ -102,12 +102,15 @@ const fn rate(name: &'static str, label: &'static str) -> ParamSpec {
     whole(
         name,
         label,
-        "How many steps the row moves for each step of the shared count. Not used in Select mode.",
+        "How many steps the row moves for each step of the shared count, in Phase and Clock modes, and whenever a phase cable is plugged in.",
         0.0,
         6.0,
         3.0,
     )
     .choices(&["×¼", "×⅓", "×½", "×1", "×2", "×3", "×4"])
+    // No `shown_when`: a phase cable overrides Select mode and uses the
+    // rate, so hiding the list on the stored mode would hide a control that
+    // still changes the sound (p2-modules.md, Rate).
 }
 
 /// Lane `n`'s type, Gate by default or `default`.

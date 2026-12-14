@@ -357,10 +357,15 @@ fn panel_nodes(
     designed.add_before(tile.widgets.len(), nodes, window);
 }
 
-/// A step grid cell's name: its lane, its step, and the lane's drawn
-/// length, "Pitch, step 3 of 16".
-fn cell_name(lane: &str, step: usize, drawn: usize) -> String {
-    format!("{lane}, step {} of {drawn}", step + 1)
+/// A step grid cell's name: its lane, its step, and the lane's played
+/// length, "Pitch, step 3 of 16", or "Row 1, step 13, past the length" for
+/// a dimmed cell past it.
+fn cell_name(lane: &str, step: usize, played: usize) -> String {
+    if step >= played {
+        format!("{lane}, step {}, past the length", step + 1)
+    } else {
+        format!("{lane}, step {} of {played}", step + 1)
+    }
 }
 
 /// The open value field's node, named for what it sets: "Cutoff value".
@@ -746,7 +751,7 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
     let access = Access::new(Role::Group, name).description(grid_description(name, view, cells));
     // A grid of one lane holds its cells itself, so it says how many.
     match (view.lanes.len(), cells) {
-        (1, Some(cells)) => access.size_of_set(cells.drawn(0)),
+        (1, Some(cells)) => access.size_of_set(cells.played(0)),
         _ => access,
     }
 }
@@ -828,12 +833,13 @@ fn sentences(words: &[String]) -> String {
         .join(" ")
 }
 
-/// A lane's summary, out of the steps it draws: a gate lane's steps that
+/// A lane's summary, out of the steps it plays: a gate lane's steps that
 /// are on ("Steps on: 1, 5 of 16"), or how many above 8 ("12 of 64 steps
 /// on"); a value, both, or chord lane's count of steps with a value above
 /// 0 or a chord ("Values set on 7 of 16 steps").
 fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
-    let drawn = cells.drawn(lane);
+    // The steps it plays, not the dimmed ones past its length.
+    let drawn = cells.played(lane);
     let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
     match form {
         LaneForm::Gates => {
@@ -952,7 +958,7 @@ impl GridNodes<'_> {
         let one_lane = self.view.lanes.len() == 1;
         let place = |origin: Point| loom_canvas::GridPlace::new(origin, self.cells.first);
         for (lane, lane_view) in self.view.lanes.iter().enumerate() {
-            let drawn = self.cells.drawn(lane);
+            let played = self.cells.played(lane);
             let shown = self.cells.in_view(self.view.across, lane);
             // A grid of one lane is its lane's group: its cells sit in the
             // grid's node, which says its summary.
@@ -970,7 +976,7 @@ impl GridNodes<'_> {
                 words.extend(attribute_note(lane_view.form, self.cells.data.shows));
                 let group = Access::new(Role::Group, lane_view.label.clone())
                     .description(sentences(&words))
-                    .size_of_set(drawn);
+                    .size_of_set(played);
                 add(nodes, &piece_id(self.id, self.kind, Piece::Lane(lane)), group, row);
             }
             // A step out of view has no node: it has no place to report.
@@ -981,7 +987,7 @@ impl GridNodes<'_> {
                 });
                 let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
                 if let Some(typed) = self.field.filter(|typed| typed.cell == Some((lane, step))) {
-                    let name = cell_name(&lane_view.label, step, drawn);
+                    let name = cell_name(&lane_view.label, step, played);
                     add(
                         nodes,
                         &id.clone().with("field"),
@@ -995,7 +1001,11 @@ impl GridNodes<'_> {
                 let grab = self
                     .focused
                     .is_some_and(|cell| (cell.lane, cell.step) == (lane, step) && cell.grab);
-                let mut access = self.cell_access(lane, step, drawn, grab).position_in_set(step);
+                let mut access = self.cell_access(lane, step, played, grab);
+                // A dimmed cell is no member of the lane's set.
+                if step < played {
+                    access = access.position_in_set(step);
+                }
                 if self.menu && lane_view.form != LaneForm::Chords {
                     access = access.action(Action::ShowContextMenu);
                 }
@@ -1053,9 +1063,21 @@ impl GridNodes<'_> {
     /// Click, and a chord cell a read-only text input whose value is its
     /// chord. A grabbed cell says so, with the keys that change it. In an
     /// attribute view the cell is its attribute ([`attribute_access`]).
-    fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
+    fn cell_access(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
+        let access = self.cell_node(lane, step, played, grab);
+        // A dimmed cell says that it does not play (panel-widgets.md, Step
+        // grid, Cells).
+        if step >= played {
+            access.note(loom_canvas::PAST_LENGTH)
+        } else {
+            access
+        }
+    }
+
+    /// [`Self::cell_access`] without the note of a dimmed cell.
+    fn cell_node(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
-        let name = cell_name(&lane_view.label, step, drawn);
+        let name = cell_name(&lane_view.label, step, played);
         let cell = self.cells.data.lanes[lane][step];
         let shows = self.cells.data.shows;
         if let Some(words) = shows.words(lane_view.form, cell) {

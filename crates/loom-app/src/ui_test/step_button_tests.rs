@@ -1,5 +1,6 @@
-//! A number's step buttons through the whole app (panel-widgets.md, Number,
-//! Step buttons): the Multi-Lane Sequencer's Steps numbers.
+//! The Multi-Lane Sequencer's lane controls through the whole app: its
+//! Steps numbers' step buttons (panel-widgets.md, Number, Step buttons) and
+//! its Rate lists, which show in every mode (p2-modules.md, Rate).
 
 use super::*;
 use loom_canvas::StepButton;
@@ -76,4 +77,43 @@ fn the_spin_button_keys_reach_the_app() {
     assert_eq!(steps1(&ui, id), 64.0);
     ui.tap(Key::Left, Modifiers::platform_shortcut());
     assert_eq!(steps1(&ui, id), 1.0);
+}
+
+/// The four Rate lists show in every mode, since a phase cable uses the
+/// rate even in Select mode: in Select mode they stay on the tile, the
+/// inspector gives no "Not used" reason, and a rate set there is kept for
+/// Clock mode (p2-modules.md, Rate).
+#[test]
+fn the_rate_lists_show_in_select_mode() {
+    let mut ui = Ui::open("sine.ron");
+    let id = sequencer(&mut ui);
+    let read = param!(seq::LANES, "read").index();
+    let rates = [
+        param!(seq::LANES, "rate1"),
+        param!(seq::LANES, "rate2"),
+        param!(seq::LANES, "rate3"),
+        param!(seq::LANES, "rate4"),
+    ]
+    .map(|key| key.index());
+    let widgets = seq::LANES.panel.widgets;
+    let hidden = |ui: &Ui, index: usize| {
+        let name = seq::LANES.params[index].name;
+        let widget = widgets.iter().position(|w| w.binds(name)).expect("a Rate list");
+        ui.app().session.scene.module(id.0).expect("the tile").panel.widgets[widget].hidden
+    };
+    let unused = |ui: &Ui, index| crate::inspector::unused_text(ui.app().session.controller.graph(), id, index);
+    ui.app_mut().session.controller.set_param(id, read, 2.0).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    for &rate in &rates {
+        assert!(!hidden(&ui, rate), "shown in Select mode");
+        assert_eq!(unused(&ui, rate), None, "no reason while a cable could use it");
+    }
+    // A rate set in Select mode is kept for Clock mode.
+    ui.app_mut().session.controller.set_param(id, rates[0], 4.0).unwrap();
+    ui.app_mut().session.controller.set_param(id, read, 1.0).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let node = ui.app().session.controller.graph().node(id).unwrap();
+    assert_eq!(node.params[rates[0]], 4.0);
 }

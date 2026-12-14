@@ -107,7 +107,7 @@ fn the_cells_are_the_pattern() {
     assert_eq!(data.lanes[1][2], GridCell::new(false, 0.0));
     assert!(data.lanes[3][1].on && !data.lanes[3][0].on, "the chord");
     // The chord lane carries its chords in words, for the hover text; the
-    // other lanes carry none. Each lane says how many steps its slot holds.
+    // other lanes carry none. A lane with no length plays every cell.
     assert_eq!(data.chords[3][1].as_deref(), Some("C major, module setting"));
     assert_eq!(
         data.chords[3][0].as_deref(),
@@ -115,20 +115,24 @@ fn the_cells_are_the_pattern() {
         "an empty cell says what it plays"
     );
     assert!(data.chords[..3].iter().all(Vec::is_empty));
-    assert_eq!(data.steps, [16; 4]);
+    assert!((0..4).all(|lane| data.played(lane) == 16));
 }
 
-/// A lane with a length parameter draws as many steps as its base value
-/// says, from 1 to the steps its slot holds.
+/// A lane with a length parameter plays as many steps as its base value
+/// says, from 1 to the steps its slot holds, and draws as many cells as
+/// the grid's steps across: the rest are dimmed and keep their data.
 #[test]
-fn a_lane_is_as_long_as_its_length() {
+fn a_lane_plays_its_length_and_draws_the_rest_dimmed() {
     let (mut controller, module) = sequence();
     let length = param_index!(SEQUENCE, "length");
-    let drawn = |controller: &Controller| shown(controller, module, "scale").lanes[0].len();
-    assert_eq!(drawn(&controller), 12, "the default");
+    let counts = |controller: &Controller| {
+        let data = shown(controller, module, "scale");
+        (data.drawn(0), data.played(0))
+    };
+    assert_eq!(counts(&controller), (16, 12), "the default");
     for (value, expected) in [(5.0, 5), (1.0, 1), (16.0, 16)] {
         controller.set_param(module, length, value).unwrap();
-        assert_eq!(drawn(&controller), expected, "{value}");
+        assert_eq!(counts(&controller), (16, expected), "{value}");
     }
 }
 
@@ -151,7 +155,7 @@ fn the_views_follow_the_graph() {
     let length = param_index!(SEQUENCE, "length");
     controller.set_param(module, length, 4.0).unwrap();
     widgets.refresh(&controller, &Hierarchy::default(), None);
-    assert_eq!(views(&widgets, scale).unwrap().lanes[0].len(), 4);
+    assert_eq!(views(&widgets, scale).unwrap().played(0), 4);
     assert_eq!(widgets.builds(), builds + 1, "only the grid with the length");
     assert_ne!(widgets.views().generation(), generation);
     controller.remove_module(module).unwrap();
@@ -270,8 +274,14 @@ fn a_modulated_length_draws_its_base_value() {
     );
     app.refresh_values();
     let (scale, _, _) = grid("scale");
-    let drawn = app.session.data_widgets.views().grid(sequence.0, scale).unwrap().lanes[0].len();
-    assert_eq!(drawn as f32, base, "the base value, not the live one");
+    let played = app
+        .session
+        .data_widgets
+        .views()
+        .grid(sequence.0, scale)
+        .unwrap()
+        .played(0);
+    assert_eq!(played as f32, base, "the base value, not the live one");
     // The length mark's words give the value playing, and moving it
     // rebuilds no grid: the words are a live value.
     let builds = app.session.data_widgets.builds();
@@ -288,11 +298,11 @@ fn a_modulated_length_draws_its_base_value() {
     assert_eq!(app.session.data_widgets.builds(), builds, "no grid rebuilt");
 }
 
-/// A lane drawn shorter than its slot has a length mark, whose words name
-/// the length, the most, and the knob that sets it; at its full length the
-/// lane has no mark and no words.
+/// A lane that plays fewer cells than it draws has a length mark, whose
+/// words name the length, the most, and the control that sets it; at its
+/// full length the lane has no mark and no words.
 #[test]
-fn a_short_lane_s_mark_names_its_knob() {
+fn a_short_lane_s_mark_names_its_control() {
     let (mut controller, module) = sequence();
     let hierarchy = Hierarchy::default();
     let mut values = loom_canvas::PanelValues::new();
@@ -301,7 +311,7 @@ fn a_short_lane_s_mark_names_its_knob() {
     fill_marks(&mut values, &controller, &hierarchy);
     assert_eq!(
         values.grid_mark(module.0, scale, 0),
-        Some("Length: 12 steps. The most is 16. Set it with the Length knob.")
+        Some("Length: 12 steps. The most is 16. Set it with the Length control.")
     );
     assert_eq!(values.grid_mark(module.0, pattern, 0), None, "no length parameter");
     let length = param_index!(SEQUENCE, "length");

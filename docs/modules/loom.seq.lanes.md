@@ -47,10 +47,10 @@ Four rows of steps, each with its own length and rate, that drift against each o
 | **Steps 2** (`steps2`) | 1 to 64, whole numbers | 16 | How many steps the row plays before it starts again. |
 | **Steps 3** (`steps3`) | 1 to 64, whole numbers | 16 | How many steps the row plays before it starts again. |
 | **Steps 4** (`steps4`) | 1 to 64, whole numbers | 16 | How many steps the row plays before it starts again. |
-| **Rate 1** (`rate1`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count. Not used in Select mode. |
-| **Rate 2** (`rate2`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count. Not used in Select mode. |
-| **Rate 3** (`rate3`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count. Not used in Select mode. |
-| **Rate 4** (`rate4`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count. Not used in Select mode. |
+| **Rate 1** (`rate1`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count, in Phase and Clock modes, and whenever a phase cable is plugged in. |
+| **Rate 2** (`rate2`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count, in Phase and Clock modes, and whenever a phase cable is plugged in. |
+| **Rate 3** (`rate3`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count, in Phase and Clock modes, and whenever a phase cable is plugged in. |
+| **Rate 4** (`rate4`) | ×¼, ×⅓, ×½, ×1, ×2, ×3, or ×4 | ×1 | How many steps the row moves for each step of the shared count, in Phase and Clock modes, and whenever a phase cable is plugged in. |
 | **Type 1** (`type1`) | Gate, Pitch, or Value | Gate | What the row's value output gives: the cell's value, the scale note it picks, or the value as is. |
 | **Type 2** (`type2`) | Gate, Pitch, or Value | Pitch | What the row's value output gives: the cell's value, the scale note it picks, or the value as is. |
 | **Type 3** (`type3`) | Gate, Pitch, or Value | Value | What the row's value output gives: the cell's value, the scale note it picks, or the value as is. |

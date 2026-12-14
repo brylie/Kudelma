@@ -388,6 +388,20 @@ impl Access {
         self
     }
 
+    /// The element with `note` after its description as a sentence of its
+    /// own, or as its description when it has none.
+    pub fn note(mut self, note: &str) -> Self {
+        self.description = Some(match self.description.take() {
+            Some(text) if !text.trim().is_empty() => {
+                let text = text.trim_end();
+                let stop = if text.ends_with(['.', '!', '?']) { "" } else { "." };
+                format!("{text}{stop} {note}")
+            }
+            _ => note.to_owned(),
+        });
+        self
+    }
+
     /// Updates a description bound to a panel text value.
     pub(crate) fn update_description(&mut self, value: Option<&str>) -> bool {
         if self.description.as_deref() == value {

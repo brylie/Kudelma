@@ -1493,6 +1493,29 @@
           }
         }
       },
+      "step_sign": {
+        "$description": "The − and + on a number's step buttons: each stroke's length and thickness (panel-widgets.md, Number).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The − and + on a number's step buttons: each stroke's length and thickness (panel-widgets.md, Number).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.75, "unit": "px" },
+          "$description": "The − and + on a number's step buttons: each stroke's length and thickness (panel-widgets.md, Number).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
       "arrow_inset": {
         "$type": "dimension",
         "$value": { "value": 11, "unit": "px" },
