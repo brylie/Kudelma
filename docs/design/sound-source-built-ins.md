@@ -76,26 +76,32 @@ A built-in abstraction: two sines, A and B, that change each other by frequency 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
 | Phase A | `loom.phase.generator` | | Patch input `pitch` into `pitch`; `phase` to A `phase` and Sync phase `a` |
-| A | `loom.osc.sine` | | out to A to B `a` and Ring `modulator` |
-| B | `loom.osc.sine` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring `in` |
-| Sync | `loom.control.button` | Toggle, off | `gate` to Sync phase `b` |
+| A | `loom.osc.sine` | | out to A to B `a` and Ring of A `a` |
+| B | `loom.osc.sine` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring product `a` |
+| One | `loom.math.constant` | 1 | out to Sync `in` |
+| Sync | `loom.route.mute` | off, fades 0 | out to Sync on |
+| Sync on | `loom.level.factor-offset` | factor -1, offset 1 | out to Sync phase `b` |
 | Sync phase | `loom.math.multiply` | | out to B `sync` |
 | FM A to B | `loom.math.constant` | 0 | out to A to B `b` |
 | A to B | `loom.math.multiply` | | out to B `phase_mod` |
 | FM B to A | `loom.math.constant` | 0 | out to B to A `b` |
 | B to A | `loom.math.multiply` | | out to A `phase_mod` |
-| Ring | `loom.fx.ring` | mix 0 | out to Patch output `out` |
+| Ring | `loom.math.constant` | 0 | out to Ring of A `b` and Ring less `b` |
+| Ring of A | `loom.math.multiply` | | out to Ring less `a` |
+| Ring less | `loom.math.subtract` | | out to Ring gain |
+| Ring gain | `loom.level.factor-offset` | factor 1, offset 1 | out to Ring product `b` |
+| Ring product | `loom.math.multiply` | | out to Patch output `out` |
 
-- **Surface, in order:** `Ratio` (B's tune, -24 to 36 st), `FM A to B` (0 to 1), `FM B to A` (0 to 1), `Ring` (Ring's mix, Dry to Ring), `Sync` (the button, Off or On). Each has its own hover text.
-- **Panel** (designed, 19 by 9 units): Ratio, Ring, and the Sync button in the first row; FM A to B and FM B to A in the second, centred. Sync is the button's own widget, a latching button, which is the widget a button's On can take.
+- **Surface, in order:** `Ratio` (B's tune, -24 to 36 st), `FM A to B` (0 to 1), `FM B to A` (0 to 1), `Ring` (Ring's value, 0 to 1), `Sync` (the Mute's switch, Off or On). Each has its own hover text.
+- **Panel** (designed, 17 by 9 units): Ratio, Ring, and the Sync switch in the first row; FM A to B and FM B to A in the second, centred. Every control but Ratio reads 0 to 100% or Off and On.
 
 Rules:
 
 1. **B is A plus Ratio.** Both read the patch input `pitch`; B's Tune adds Ratio in semitones, continuous. Shift's fine step gives a precise ratio, such as 19 for an octave and a fifth. *Why semitones and not whole-number ratios:* a semitone knob plays both the clean ratios (12, 19, 24) and the detuned ones between, and it reads like every oscillator's Tune.
 2. **FM is phase modulation.** FM A to B scales A's output into B's `phase_mod` jack, in cycles: at 100% A moves where B's wave is read by one whole cycle each way, an index of 2π. FM B to A does the same from B to A. Sidebands appear at B ± k × A (Chowning). Phase modulation keeps each oscillator's pitch as it modulates ([Phase modulation and FM](../learn/phase-modulation.md)).
 3. **Each can modulate the other.** With both FM amounts up, A and B form a loop. The compiler runs it one sample at a time, with a one-sample delay where it closes (ADR-0002). The sound grows noisy as both rise, which is the point of the pair; it stays finite, as both waves are sines from -1 to 1.
-4. **Ring multiplies.** The Ring Modulator takes B as its input and A as its modulator. Ring 0 is B alone, the middle amplitude modulation, and 1 ring modulation, where only the sum and difference frequencies of A and B sound (sin a × sin b = ½(cos(a − b) − cos(a + b))).
-5. **Sync restarts B with A.** On, A's phase goes into B's `sync` jack, so B starts its cycle again each time A wraps. The pair then sounds at A's pitch, and Ratio changes its tone, not its pitch. Off, the button's gate is 0 and the product is 0, which never wraps, so B runs free. *Why a button:* its On is a named Off or On choice the panel shows as a toggle, and no module that passes a signal has one that reads On for "passes".
+4. **Ring multiplies.** The output is B × (1 − Ring + Ring × A). Ring 0 is B alone, the middle amplitude modulation, and 1 ring modulation, B × A, where only the sum and difference frequencies of A and B sound (sin a × sin b = ½(cos(a − b) − cos(a + b))). *Why arithmetic and not the Ring Modulator:* its Mix reads in its own words, not as a share, and it has no jack for a Constant to drive. The sum is the same blend.
+5. **Sync restarts B with A.** On, A's phase goes into B's `sync` jack, so B starts its cycle again each time A wraps. The pair then sounds at A's pitch, and Ratio changes its tone, not its pitch. Off, the product is 0, which never wraps, so B runs free. *Why a Mute:* its switch is the panel's widget for a setting that stays on or off, as Reverse and Loop are. A Mute on a constant 1 gives 1 while off and 0 while on, and Sync on turns that into 1 − x, so the switch reads On while B is synced. Its fades are 0, so the switch acts at once.
 6. **Both are sines.** *Why no Wave select:* no module offers a band-limited wave choice that a sub-patch could expose. Each oscillator is its own module with its own wave. A sub-patch can expose a module's own choice, but no module picks between other modules by name. Sync on a sine already gives a bright, edged wave.
 
 ### Acceptance criteria
