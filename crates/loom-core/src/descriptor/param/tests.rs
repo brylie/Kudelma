@@ -1035,3 +1035,67 @@ fn a_narrowed_decibel_range_uses_the_whole_travel() {
     assert_eq!(level.denormalize(0.0), 0.0);
     assert_eq!(level.normalize(0.0), 0.0);
 }
+
+/// A key: semitones from middle C that read as a note name.
+const KEY: ParamSpec = param("key", -60.0, 67.0, 0.0, "st").integer().reads_as_note();
+
+/// A MIDI channel where 0 listens to all of them.
+const CHANNEL: ParamSpec = param("channel", 0.0, 16.0, 0.0, "").integer().reads_zero_as("All");
+
+/// A value that reads as a note shows its name, is typed as a name or as
+/// semitones, and its range reads in names too.
+#[test]
+fn a_note_value_reads_and_is_typed_as_a_name() {
+    assert_eq!(KEY.value_text(0.0), "C4");
+    assert_eq!(KEY.value_text(4.0), "E4");
+    assert_eq!(KEY.value_text(-60.0), "C-1");
+    assert_eq!(KEY.value_text(67.0), "G9");
+    assert_eq!(KEY.parse_value_text("E4"), Ok(4.0));
+    assert_eq!(KEY.parse_value_text("c#3"), Ok(-11.0));
+    assert_eq!(KEY.parse_value_text("Db3"), Ok(-11.0));
+    assert_eq!(KEY.parse_value_text("C-1"), Ok(-60.0));
+    assert_eq!(KEY.parse_value_text("7"), Ok(7.0));
+    assert!(KEY.parse_value_text("H4").is_err());
+    assert!(
+        KEY.range_text().starts_with("-60 to 67 (shown as C-1 to G9)"),
+        "{}",
+        KEY.range_text()
+    );
+    let fine = ParamSpec {
+        options: ParamOptions {
+            integer: false,
+            ..KEY.options
+        },
+        ..KEY
+    };
+    assert_eq!(fine.value_text(4.3), "E4 +30¢");
+}
+
+/// A value with a word for 0 reads the word at 0 and a number elsewhere,
+/// and typing the word sets 0.
+#[test]
+fn a_word_for_zero_reads_and_is_typed() {
+    assert_eq!(CHANNEL.value_text(0.0), "All");
+    assert_eq!(CHANNEL.value_text(3.0), "3");
+    assert_eq!(CHANNEL.parse_value_text("all"), Ok(0.0));
+    assert_eq!(CHANNEL.parse_value_text("5"), Ok(5.0));
+    assert!(
+        CHANNEL.range_text().starts_with("0 to 16 (shown as All to 16)"),
+        "{}",
+        CHANNEL.range_text()
+    );
+}
+
+/// The registry refuses a note value or a word for 0 beside another kind
+/// of text, and a word for 0 that is empty or outside the range.
+#[test]
+fn note_values_and_zero_words_are_checked() {
+    assert!(KEY.check_choices().is_ok());
+    assert!(CHANNEL.check_choices().is_ok());
+    let error = KEY.percent().check_choices().unwrap_err();
+    assert!(error.contains("reads as a note"), "{error}");
+    let error = CHANNEL.reads_zero_as(" ").check_choices().unwrap_err();
+    assert!(error.contains("a word for 0"), "{error}");
+    let above = ParamSpec { min: 1.0, ..CHANNEL };
+    assert!(above.check_choices().unwrap_err().contains("a word for 0"));
+}
