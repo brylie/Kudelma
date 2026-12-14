@@ -28,7 +28,7 @@ fn file(rate: u32, channels: u8, frames: u64) -> Seen {
 
 /// What a file takes in a slot, in an engine at 48 kHz: file, original, and converted.
 fn takes(seen: Seen, limits: BufferSpec) -> [u64; 3] {
-    let audio = PlaceAudio::of_file(&seen, Some(&limits), 48_000.0);
+    let audio = PlaceAudio::of_file(&seen, None, Some(&limits), 48_000.0);
     [audio.file, audio.original, audio.converted]
 }
 
@@ -94,7 +94,7 @@ fn what_cannot_be_read_counts_its_size() {
     };
     assert_eq!(takes(bad, limits), [70, 0, 0]);
     assert_eq!(takes(Seen::MISSING, limits), [0, 0, 0]);
-    let unknown = PlaceAudio::of_file(&file(48_000, 1, 48_000), None, 48_000.0);
+    let unknown = PlaceAudio::of_file(&file(48_000, 1, 48_000), None, None, 48_000.0);
     assert_eq!(
         unknown.amounts(),
         Amounts {
@@ -218,7 +218,7 @@ fn audio_within_the_limits_plays_whole_up_to_its_own_rate() {
         let place = |index: usize| Place {
             place: at[index].clone(),
             sound: Sound::File(format!("{index}").into()),
-            audio: PlaceAudio::of_file(&seen, Some(&limits), engine_rate as f32),
+            audio: PlaceAudio::of_file(&seen, None, Some(&limits), engine_rate as f32),
             plays: true,
         };
         Count::of(vec![place(0), place(1)], &Limits::PATCH)
@@ -231,4 +231,32 @@ fn audio_within_the_limits_plays_whole_up_to_its_own_rate() {
         assert_eq!(count.amounts.past(&Limits::PATCH), None);
     }
     assert_eq!(count(48_000, 96_000).silent.len(), 1);
+}
+
+/// A built-in table counts its levels once, however many places play it, and
+/// is no place and no file: Harmonics takes 6.3 MB for two places, and Basic
+/// 0.4 MB (`docs/design/wavetables.md`, rule 27).
+#[test]
+fn a_builtin_table_counts_once() {
+    let at = |module| Place {
+        place: DataPlace {
+            definition: None,
+            module,
+            held: None,
+            slot: "table".to_string(),
+        },
+        sound: Sound::Builtin(Builtin::Harmonics),
+        audio: PlaceAudio::of_builtin(Builtin::Harmonics),
+        plays: true,
+    };
+    let count = Count::of(vec![at(1), at(2)], &Limits::PATCH);
+    let mb = |bytes: u64| bytes as f64 / 1e6;
+    assert!(
+        (mb(count.amounts.originals) - 6.3).abs() < 0.05,
+        "{}",
+        mb(count.amounts.originals)
+    );
+    assert_eq!((count.amounts.files, count.amounts.places), (0, 0));
+    let basic = mb(PlaceAudio::of_builtin(Builtin::Basic).original);
+    assert!((basic - 0.4).abs() < 0.05, "{basic}");
 }
