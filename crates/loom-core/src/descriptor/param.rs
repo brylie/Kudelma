@@ -1,6 +1,8 @@
 //! Parameter descriptions: range, mapping, options, and text.
 
-use super::format::{decibel_text, list_text, number_text, parse_decibels, whole_decibel_text};
+use super::format::{
+    decibel_text, list_text, note_text, number_text, parse_decibels, read_note_name, whole_decibel_text,
+};
 use super::lint::is_blank;
 use loom_dsp::decibels::{db_to_gain, gain_to_db};
 
@@ -149,6 +151,14 @@ pub struct ParamOptions {
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
     pub whole_one: Option<&'static str>,
+    /// True when a number of semitones from middle C reads and is
+    /// typed as a note name: 0 is "C4", 4 is "E4". Set with
+    /// [`ParamSpec::reads_as_note`].
+    pub note_name: bool,
+    /// The word a value of 0 reads as, when 0 means something other than a
+    /// number, such as a MIDI channel's "All", or `None`. Typing the word
+    /// sets 0. Set with [`ParamSpec::reads_zero_as`].
+    pub zero_word: Option<&'static str>,
     /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
     /// active scale, 1 Own uses the module's own. While it is Patch, the
     /// compiler runs the module after the Scale and Tuning module (the
@@ -309,6 +319,8 @@ impl ParamOptions {
         mix_words: None,
         db_span: None,
         whole_one: None,
+        note_name: false,
+        zero_word: None,
         transient: false,
         unmodulated: false,
     };
@@ -450,6 +462,16 @@ impl ParamSpec {
         // The same order as `value_text`, so each kind reads what it writes.
         let bad = NotANumber;
         let lower = text.trim().replace(',', ".").to_lowercase();
+        if let Some(word) = self.options.zero_word
+            && lower == word.to_lowercase()
+        {
+            return Ok(0.0);
+        }
+        if self.options.note_name
+            && let Some(semitones) = read_note_name(&lower)
+        {
+            return Ok(semitones);
+        }
         if let Some(centred) = self.options.centred {
             return self.read_centred(centred, &lower).ok_or(bad);
         }
@@ -624,7 +646,13 @@ impl ParamSpec {
     /// A value of this parameter with its unit, such as "1000 Hz", for help
     /// text. The in-app help and the generated pages share it.
     pub fn value_text(&self, value: f32) -> String {
-        if let Some(centred) = self.options.centred {
+        if let Some(word) = self.options.zero_word
+            && value == 0.0
+        {
+            word.to_string()
+        } else if self.options.note_name {
+            note_text(value / 120.0)
+        } else if let Some(centred) = self.options.centred {
             self.centred_text(centred, value)
         } else if let Some(words) = self.options.mix_words {
             self.mix_text(words, value)
@@ -659,6 +687,8 @@ impl ParamSpec {
                 || self.options.mix_words.is_some()
                 || self.db_span().is_some()
                 || self.options.whole_one.is_some()
+                || self.options.note_name
+                || self.options.zero_word.is_some()
                 || self.reads_as_percent()
             {
                 self.value_text(self.min)
@@ -800,6 +830,21 @@ impl ParamSpec {
     /// it smoothly. A typed number is in the unit, with either word.
     pub const fn reads_whole(mut self, one: &'static str) -> Self {
         self.options.whole_one = Some(one);
+        self
+    }
+
+    /// Reads and is typed as a note name: semitones from middle C, so 0
+    /// reads "C4", 4 reads "E4", and 4.3 reads "E4 +30¢". A plain number typed in
+    /// is still semitones. The value is saved as the number.
+    pub const fn reads_as_note(mut self) -> Self {
+        self.options.note_name = true;
+        self
+    }
+
+    /// Reads a value of 0 as `word`, such as "All" for a MIDI channel where
+    /// 0 listens to every channel. Typing the word sets 0.
+    pub const fn reads_zero_as(mut self, word: &'static str) -> Self {
+        self.options.zero_word = Some(word);
         self
     }
 
@@ -1024,6 +1069,8 @@ impl ParamSpec {
             || self.options.centred.is_some()
             || self.options.mix_words.is_some()
             || self.options.db_span.is_some()
+            || self.options.note_name
+            || self.options.zero_word.is_some()
     }
 
     /// True when the value reads and is typed as a percent, of either kind:
@@ -1114,6 +1161,21 @@ impl ParamSpec {
     /// registry runs this check.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
+        let other_text = self.options.centred.is_some()
+            || self.options.mix_words.is_some()
+            || self.options.db_span.is_some()
+            || self.options.whole_one.is_some()
+            || self.reads_as_percent()
+            || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+            || !self.options.choices.is_empty();
+        if self.options.note_name && other_text {
+            return problem("a value that reads as a note has no other kind of text or names");
+        }
+        if let Some(word) = self.options.zero_word
+            && (is_blank(word) || !(self.min <= 0.0 && self.max >= 0.0) || self.options.note_name || other_text)
+        {
+            return problem("a word for 0 needs a range that holds 0, no other kind of text, and no names");
+        }
         if let Some(one) = self.options.whole_one {
             if is_blank(self.unit) || is_blank(one) {
                 return problem("a value that reads in whole units needs a unit and a word for one");
