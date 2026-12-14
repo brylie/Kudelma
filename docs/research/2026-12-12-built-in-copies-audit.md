@@ -97,7 +97,7 @@ Eight one-lane Automation modules give the same outputs. So the lanes are built-
 
 The catalogue says "Several lanes, each its own output". No spec yet. The rule applies from the start: one lane per module unless the spec finds the lanes interact.
 
-**Decided** by Brylie on 2026-12-13: "Curve reader, I don't know. I guess we could use multiple curve readers. So we could split." One curve and one output per module; more curves are more copies ([module faces](../design/module-faces.md#the-curve-modules-docked-editor)).
+**Decided** by Brylie on 2026-12-13: "Curve reader, I don't know. I guess we could use multiple curve readers. So we could split." One curve and one output per module; more curves are more copies ([module faces](../design/module-faces.md#the-curve-modules-editor)).
 
 ## Exceptions
 

@@ -879,7 +879,8 @@ fn a_cell_s_menu_resets_it() {
     right_click(&mut ui, at);
     let menu = ui.app().menu_model().expect("the tile menu");
     assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
-    assert!(menu.items[1].parted, "a line before the tile's items");
+    assert_eq!(menu.items[1].label, crate::menus::OPEN_LARGER);
+    assert!(menu.items[2].parted, "a line before the tile's items");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     assert!(!pattern(ui.app(), ModuleId(1)).step(GATE, 2).on, "reset");
     assert_eq!(ui.app().session.edits.history.len(), 2, "one step");
@@ -925,9 +926,16 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let value = cell_point(&mut ui, 1, VALUE, 3);
     right_click(&mut ui, value);
     let menu = ui.app().menu_model().expect("the tile menu");
-    let labels: Vec<_> = menu.items.iter().take(2).map(|item| item.label.as_str()).collect();
-    assert_eq!(labels, [crate::menus::SET_CELL, crate::menus::RESET_CELL]);
-    assert!(menu.items[2].parted, "a line before the tile's items");
+    let labels: Vec<_> = menu.items.iter().take(3).map(|item| item.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            crate::menus::SET_CELL,
+            crate::menus::RESET_CELL,
+            crate::menus::OPEN_LARGER
+        ]
+    );
+    assert!(menu.items[3].parted, "a line before the tile's items");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     assert!(ui.app().overlays.tile_menu().is_none(), "the menu closed");
     let _ = ui.redraw();

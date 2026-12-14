@@ -22,6 +22,8 @@ pub(crate) struct WindowNow {
     pub(crate) canvas: Option<CanvasView>,
     /// The Panel pane's controls and how they are placed, while it is open.
     pub(crate) pane: Option<CanvasView>,
+    /// The larger view's body, while it is open.
+    pub(crate) larger: Option<CanvasView>,
     /// The window's inside size, in logical pixels, or nothing with no
     /// window.
     pub(crate) size: loom_ui_core::Size,
@@ -52,6 +54,7 @@ pub(crate) struct WindowNow {
 impl App {
     /// Reads what the window shows from the update's context.
     pub(crate) fn read_window(&mut self, cx: &loom_ui::Context<'_, Message>) {
+        let before = self.window_now.size;
         let window = cx.holds(&crate::chrome::window_id());
         // An update with no window, through `App::send` in tests, keeps the
         // setting the window last gave.
@@ -63,6 +66,7 @@ impl App {
         self.window_now = WindowNow {
             canvas: crate::canvas::live_view(View::Canvas, cx),
             pane: crate::canvas::live_view(View::Pane, cx),
+            larger: crate::canvas::live_view(View::Larger, cx),
             size: if window { cx.window().size } else { self.window_now.size },
             typed: crate::canvas::live_typed(self, cx),
             field: cx.focused().filter(|_| cx.field_has_focus()).cloned(),
@@ -72,6 +76,11 @@ impl App {
             repeat: cx.repeated_key(),
             motion,
         };
+        // The larger view's widget takes the dialog's room, which follows
+        // the window: built again on a resize, never per frame.
+        if self.window_now.size != before && self.session.larger.shown.is_some() {
+            self.refresh_larger();
+        }
     }
 
     /// Whether motion is reduced now: the player's choice in Preferences,
@@ -91,6 +100,7 @@ impl App {
         Places::live(
             self.window_now.canvas,
             self.window_now.pane,
+            self.window_now.larger,
             self.window_now.typed.clone(),
         )
     }

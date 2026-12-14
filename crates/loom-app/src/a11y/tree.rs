@@ -286,6 +286,9 @@ pub(crate) enum Piece {
     },
     /// A curve's segment: a slider of its bend.
     CurveSegment(usize),
+    /// A curve's expand mark: a button that opens its larger view
+    /// (panel-widgets.md, Larger view).
+    CurveExpand,
     /// A step grid's scrollbar: a slider of the first step in view, there
     /// only while the grid has steps out of view (panel-widgets.md, Step
     /// grid, Screen reader).
@@ -309,6 +312,7 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Lane(_) | Piece::Cell { .. } | Piece::CurvePoint { .. } | Piece::CurveSegment(_) => None,
         Piece::Bar => Some(("bar", None)),
         Piece::Key(key) => Some(("key", Some(key as u64))),
+        Piece::CurveExpand => Some(("expand", None)),
     }
 }
 
@@ -583,6 +587,7 @@ impl WidgetIds {
                 (2, Some(kind)) if *kind == IdKey::from("segment") => {
                     Piece::CurveSegment(number(base + 1).filter(|&segment| segment + 1 < points)?)
                 }
+                (1, Some(kind)) if *kind == IdKey::from("expand") => Piece::CurveExpand,
                 _ => return None,
             };
             Some((module, widget, piece))

@@ -105,6 +105,9 @@ pub(crate) struct PatchSession {
     pub(crate) scene: Scene,
     /// The Panel pane's panel, and what is held in it.
     pub(crate) pane: crate::pane::Pane,
+    /// The larger view of a curve or a step grid, and its scene
+    /// (panel-widgets.md, Larger view).
+    pub(crate) larger: crate::larger::Larger,
     /// The buttons held down now.
     pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
@@ -334,6 +337,7 @@ impl PatchSession {
             run_driven,
             scene,
             pane: crate::pane::Pane::default(),
+            larger: crate::larger::Larger::default(),
             holds: Vec::new(),
             patch_map,
             outline: crate::outline::State::default(),

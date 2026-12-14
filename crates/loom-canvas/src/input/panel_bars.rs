@@ -66,9 +66,10 @@ struct Bar {
 
 impl CanvasModel<'_> {
     /// The part of `bounds` a panel shows in: beside the gutters of its
-    /// scrollbars. All of it on a patch's canvas.
+    /// scrollbars. All of it on a patch's canvas, and in a larger view,
+    /// which neither scrolls nor zooms (panel-widgets.md, The editor host).
     pub(super) fn panel_view(&self, bounds: Rect) -> Rect {
-        if !self.is_panel() {
+        if !self.is_panel() || self.larger {
             return bounds;
         }
         let gutter = self.style.scroll_gutter();
@@ -160,7 +161,9 @@ impl CanvasModel<'_> {
         moment: Moment,
         out: &mut Reaction,
     ) -> bool {
-        let (Some(Event::Pointer(event)), true) = (event, self.is_panel() && self.focus_policy.interactive) else {
+        let (Some(Event::Pointer(event)), true) =
+            (event, self.is_panel() && !self.larger && self.focus_policy.interactive)
+        else {
             return false;
         };
         let bounds = moment.bounds;
@@ -266,6 +269,9 @@ impl CanvasModel<'_> {
         modifiers: Modifiers,
         out: &mut Reaction,
     ) -> bool {
+        if self.larger {
+            return false;
+        }
         let step = ARROW_STEP * if modifiers.shift { ARROW_LEAP } else { 1.0 };
         let (axis, by) = match key {
             Key::Left => (Axis::Across, -step),
@@ -289,7 +295,7 @@ impl CanvasModel<'_> {
     /// Paints a panel's gutters over what the panel drew under them, and the
     /// thumbs.
     pub(super) fn paint_bars(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
-        if !self.is_panel() {
+        if !self.is_panel() || self.larger {
             return;
         }
         let view = self.panel_view(bounds);

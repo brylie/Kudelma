@@ -1,14 +1,14 @@
 # Modulation Sources Specification
 
-How the Envelope follower, the Function generator, the Segment envelope, and Note values turn a sound, a trigger, or the notes being played into control signals, and how the built-in Vibrato puts an LFO, an envelope, and a depth together.
+How the Envelope follower, the Function generator, the Segment envelope, Note values, and Curve turn a sound, a trigger, the notes being played, or a drawn curve into control signals, and how the built-in Vibrato puts an LFO, an envelope, and a depth together.
 
 - **Kind:** living specification.
-- **Status:** Implemented, M3 (agreed by the navigator on plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08).
+- **Status:** Implemented, M3 (agreed by the navigator on plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08). Curve: Implemented, M3 (agreed by the navigator for [#952](https://github.com/brylie/LoomDSP/issues/952), 2026-12-13).
 - **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `loom-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
-- **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-02, MT-ENV-03, MT-ENV-04, MT-MOD-03, and MT-MOD-04](../product/module-catalogue.md).
+- **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-02, MT-ENV-03, MT-ENV-04, MT-MOD-02, MT-MOD-03, and MT-MOD-04](../product/module-catalogue.md).
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
 - **Prior art:** envelope followers, slope or function generators, and key tracking are common in hardware and software synthesizers. We use the ideas and our own names, not any product's design.
-- **Issues:** [#994](https://github.com/brylie/LoomDSP/issues/994).
+- **Issues:** [#994](https://github.com/brylie/LoomDSP/issues/994), [#952](https://github.com/brylie/LoomDSP/issues/952).
 - **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, `crates/loom-modules/src/env/segment.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`; the Vibrato in `crates/loom-app/library/Vibrato.ron` and its twin `examples/patches/vibrato.ron`.
 
 ## Goal
@@ -180,6 +180,31 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - **Depth:** a mod wheel or pressure into `depth` scales the width from 0 to the full Amount. The example patch cables the mod wheel (MIDI Controller, CC 1), so the vibrato is silent until the wheel moves.
 - **Use:** add `out` to the note's pitch with an Add before the oscillator, as in `examples/patches/vibrato.ron`. For a chord, feed it the polyphonic gate, and each voice gets its own delay and fade ([polyphony](polyphony.md)).
 
+## Curve (MT-MOD-02)
+
+`loom.mod.curve`, category Modulation source. It reads one drawn curve by a phase: a drawn LFO shape, or a rise and fall over a bar or a section. One curve and one output; more curves are more Curve modules ([ADR-0081](../adr/0081-a-module-does-its-job-once.md), decided by Brylie on 2026-12-13).
+
+| | |
+|---|---|
+| Input | `phase` (phase, `Channels::PerChannel`, default the bar's phase) |
+| Output | `out` (modulation, 0 to 1): the curve's value at the phase |
+| Data | `curve` (curve, no wrap, no markers), default a straight rise from (0, 0) to (1, 1) |
+| Display | `position`: where the curve is read, from 0 to 1, for its live position line |
+| Parameters | None |
+
+### Rules
+
+1. **`x` is the phase,** wrapped to 0 to 1, so the curve repeats once a cycle. `out` is `Curve::value_at(x)` (read with `value_from` and a hint, which gives the same bits), so a jump takes the right point's value ([the curve data kind](panel-widgets.md#curve)). Unpatched, the phase is the bar's, so the curve runs once a bar in time with the transport. A slower phase, such as Span's, stretches it over many bars; an LFO's `phase` output makes it a drawn LFO.
+2. **A restart is another module's job,** so Curve has no reset input: it is phase in, curve out (decided by the navigator for #952, 2026-12-14). To start the curve again on a trigger, patch the phase through Phase Reset (`loom.phase.reset`), for example the Transport's bar phase through Phase Reset into Curve. An offset or a scale on `out` is Factor and Offset's. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)), and each of these is one cable away. The help page says so.
+3. **Each voice reads its own phase.** `phase` is per channel, so a polyphonic phase gives one copy of the module, and one `out`, per voice ([polyphony](polyphony.md#rules)).
+4. **No wrap.** The curve's ends are free, so a section curve may end high and fall back as the next bar starts. A player who wants a smooth loop draws the ends at one height. *Why not wrap:* wrap ties the two ends together, which a drawn LFO wants and a section curve does not, and the module cannot tell which the player means.
+5. **A non-finite phase reads as 0,** and the module keeps nothing from it.
+6. **An edit to the curve** takes effect on the next frame, through the module data path ([module data](module-data.md)): it is read whole on the audio thread, never half old and half new.
+
+### Panel
+
+The curve widget, 17 by 9 units, editable on the tile, with its live position from `position` ([panel widgets](panel-widgets.md#curve)). Its line takes the colour of `out`'s signal, modulation, and its points are drawn as handles, so it reads as the curve the module plays. Its axis words are "phase" and "level". Face: none of its own; the curve is the face. The screen reader reads the curve's group: its sliders, and its description with the summary of the shape. The larger view and its corner mark come with [#281](https://github.com/brylie/LoomDSP/issues/281)'s larger view.
+
 ## Acceptance criteria
 
 - [x] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`a_step_reaches_its_time_constant_after_one_attack_time`, `a_stopped_step_falls_to_its_time_constant_after_one_release_time` in `loom-dsp`).
@@ -205,7 +230,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [x] Segment envelope: a loop cycles while the gate is high, wins over a hold, fires `end` only after the release, and a lone or backward loop is not read (`a_loop_cycles_until_the_gate_falls`, `a_loop_wins_over_a_hold`, `a_lone_or_backward_loop_is_not_read`).
 - [x] Segment envelope: the output is the same at block sizes 1, 7, and 512, and Notes sets the length at the tempo (`block_size_changes_nothing`, `notes_set_the_length_at_the_tempo`).
 - [x] Segment envelope: a default with markers sets them, and the registry refuses markers the slot does not declare (`loom-core`: `a_marked_default_sets_its_markers`, `curve_slots_need_sensible_limits`).
-- [ ] Segment envelope: editing the curve on the panel ([#281](https://github.com/brylie/LoomDSP/issues/281)).
+- [x] Segment envelope: editing the curve on the panel (`the_segment_envelope_s_panel_curve_is_editable`).
 - [x] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (`a_c_major_triad_counts_three_and_lights_c_e_g`).
 - [x] Note values: the readout and the spoken line name no notes, one note, and all 12 with sharps (`the_words_name_the_notes`).
 - [x] Note values: a note in 19-note equal temperament lights the nearest name (`a_note_in_another_tuning_lights_the_nearest_name`).
@@ -213,7 +238,12 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
 - [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
 - [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
-- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::env_set::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `segment_envelope`, `segment_envelope_loop`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
+- [x] Curve: at block sizes 1, 77, and 512, `out` follows the drawn curve read by the phase, and a jump takes the right point's value (`reference::env_set::curve`, `a_curve_reads_its_points_by_phase`).
+- [x] Curve: unpatched, it reads the bar's phase, and a phase past 1 or below 0 wraps (`an_unpatched_curve_follows_the_bar`, `a_phase_outside_one_cycle_wraps`).
+- [x] Curve: a non-finite phase reads as 0 (`a_non_finite_phase_reads_as_zero`, and `tests/non_finite.rs` over every module).
+- [x] Curve: its line takes `out`'s modulation colour and its points are handles; a curve that names no output keeps the text colour (`a_curve_takes_its_colour_from_its_signal`).
+- [x] Curve: an LFO's phase into a Curve that modulates a filter makes the example `examples/patches/lfo-drawn-curve.ron`, with its reference render (`patches::every_example_patch_matches_its_reference`).
+- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::env_set::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `segment_envelope`, `segment_envelope_loop`, `note_values`, `curve`; `docs/modules/`; sheets looked at; catalogue rows Built).
 
 ## Out of scope
 
@@ -221,7 +251,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - A second, sidechain input on the follower (the follower is the detector).
 - A curve on the Function generator's slew (rule 7).
 - One gate per pitch class of a tuning that is not 12 notes (rule 4).
-- Editing the Segment envelope's curve on its panel, which comes with the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)).
+- Reading a curve by value (MT-MOD-02's second way), where an input from 0 to 1 is held at its ends, not wrapped, so a velocity of 1 reads the curve's end. Curve reads by phase only, and takes no parameter to switch. *Why:* a held input read as `x` is a transfer curve, which is a shaper's job, not a modulation source's (decided by the navigator for #952, 2026-12-14).
 - A Segment envelope that maps its curve's axes into seconds and levels of its own: `x` reads through `length` and `y` from 0 to 1 (panel widgets, open point on a curve's units).
 - The Parameter sequencer (MT-SEQ-02), moved to M4 beside Scene ([#1004](https://github.com/brylie/LoomDSP/issues/1004)): setting groups of values in other modules is the mechanism Scene needs.
 

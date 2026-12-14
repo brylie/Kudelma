@@ -710,13 +710,21 @@ type Kept = (PictureKey, Arc<[Shape]>);
 #[derive(Debug, Clone)]
 struct CurveKey {
     data: Arc<CurveData>,
+    signal: Option<loom_style::SignalRole>,
+    expands: bool,
+    quarters: bool,
     rect: [f32; 4],
     style: u64,
 }
 
 impl PartialEq for CurveKey {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.data, &other.data) && self.rect == other.rect && self.style == other.style
+        Arc::ptr_eq(&self.data, &other.data)
+            && self.signal == other.signal
+            && self.expands == other.expands
+            && self.quarters == other.quarters
+            && self.rect == other.rect
+            && self.style == other.style
     }
 }
 
@@ -735,10 +743,12 @@ pub(crate) struct Pictures {
 pub(crate) struct DataGeometry {
     /// The scene, the data, the steps, and the style this was built from.
     pub key: BuildKey,
-    /// The cells of every grid, and each curve's box and points.
+    /// The cells of every grid, and each curve's box.
     pub shapes: Vec<Shape>,
     /// Each curve's line, drawn over the shapes.
     pub lines: Vec<Segment>,
+    /// Each curve's points and flags, drawn over the lines.
+    pub over: Vec<Shape>,
     /// The shapes of the pictures this build made new, not those it kept:
     /// what the frame budget counts.
     pub built: usize,
@@ -761,6 +771,7 @@ impl DataGeometry {
         let mut seen = HashSet::new();
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
+        let mut over = Vec::new();
         let mut built = 0;
         // A tile at the header-and-jacks step draws no widget
         // (visual-system.md, Level of detail).
@@ -770,20 +781,23 @@ impl DataGeometry {
             .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks);
         for module in modules {
             for (index, widget) in module.panel.widgets.iter().enumerate() {
-                if let WidgetViewKind::Curve(_) = &widget.kind {
+                if let WidgetViewKind::Curve(view) = &widget.kind {
                     let (Some(rect), Some(data)) = (module.widget_bounds(index), views.curves.get(&(module.id, index)))
                     else {
                         continue;
                     };
                     let key = CurveKey {
                         data: data.clone(),
+                        signal: view.signal,
+                        expands: view.expands,
+                        quarters: view.quarters,
                         rect: [rect.x, rect.y, rect.width, rect.height],
                         style: style_key,
                     };
                     let picture = match kept_curves.get(&(module.id, index)) {
                         Some((old, picture)) if *old == key => picture.clone(),
                         _ => {
-                            let picture = Arc::new(curve_picture(data, &CurveLayout::new(rect, style), style));
+                            let picture = Arc::new(curve_picture(data, view, &CurveLayout::new(rect, style), style));
                             built += picture.len();
                             kept_curves.insert((module.id, index), (key, picture.clone()));
                             picture
@@ -791,6 +805,7 @@ impl DataGeometry {
                     };
                     shapes.extend_from_slice(&picture.shapes);
                     lines.extend_from_slice(&picture.lines);
+                    over.extend_from_slice(&picture.over);
                     seen.insert((module.id, index));
                     continue;
                 }
@@ -828,6 +843,7 @@ impl DataGeometry {
             key: BuildKey::default(),
             shapes,
             lines,
+            over,
             built,
         }
     }

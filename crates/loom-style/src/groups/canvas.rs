@@ -486,6 +486,15 @@ crate::group! {
         /// on it, in world units: the 24 px target of WCAG 2.2 SC 2.5.8 at
         /// 100% zoom (panel-widgets.md, Curve, Pointer).
         curve_point_target: Size,
+        /// The side of the expand mark that opens a curve's larger view, at
+        /// the right end of its caption row, in world units, in
+        /// `surfaces.text_dim` (panel-widgets.md, Larger view).
+        curve_expand: Size,
+        /// The width of the expand mark's strokes, in world units.
+        curve_expand_width: Stroke,
+        /// The side of the square round the expand mark that takes a press:
+        /// the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom.
+        curve_expand_target: Size,
         /// The width of a curve's live position line, in world units, in
         /// `faces.now` (panel-widgets.md, Curve, Live position).
         curve_now_width: Stroke,

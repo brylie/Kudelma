@@ -6390,7 +6390,10 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     assert_eq!(node.role(), Role::Group);
     assert!(node.supports_action(Action::Focus), "a Tab stop");
     assert_eq!(node.label(), Some("Curve"), "its slot's label, not its name");
-    assert_eq!(node.description(), Some(widget.text.as_str()));
+    // Its summary, then the keys that open its larger view.
+    let description = node.description().expect("a description");
+    assert!(description.starts_with(widget.text.as_str()), "{description}");
+    assert!(description.ends_with("opens a larger view."), "{description}");
 }
 
 /// The Delay's face description in tape-echo.ron, read each 33 ms frame

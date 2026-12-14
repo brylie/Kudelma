@@ -224,6 +224,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         mode_key,
         // Rebuilt while the pane is open (`pane/tests.rs`).
         pane,
+        // Goes with the old patch's tile (`larger/tests.rs`).
+        larger,
         holds,
         // Rebuilt from the new patch, as the scene is.
         values: _,
@@ -280,6 +282,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert_eq!(patch_map.structure.tiles.len(), 1);
     assert!(!outline.active && !outline.has_jump());
     assert!(pane.scene.modules().is_empty(), "the pane is closed");
+    assert!(larger.shown.is_none(), "the larger view is closed");
     assert!(holds.is_empty());
     assert!(retry_commit.is_none());
     assert!(grid.unsent.is_none() && !grid.waiting());

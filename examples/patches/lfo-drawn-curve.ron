@@ -1,0 +1,43 @@
+// A drawn LFO: a saw through a filter whose cutoff follows a curve you
+// draw, five times a second.
+//
+// How it works:
+// - The LFO runs free at 5 Hz. Only its phase output is used: a ramp from
+//   0 to 1 each cycle.
+// - Curve reads its drawn shape at that phase. The shape here is a fast
+//   rise to the top, a short hold, a drop half way, and a slow fall, a
+//   rhythm no built-in LFO shape makes. Draw another on its tile.
+// - Factor and Offset turns the curve's 0 to 1 into 0 to +4 octaves
+//   (pitch units: 0.1 per octave), added to the filter's cutoff of 200 Hz.
+// - The saw plays all the time, so the patch sounds with no note held.
+//   Amplifier Gain 0.3, about -10.5 dB, leaves headroom.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "LFO Drawn Curve",
+        description: "A saw through a filter whose cutoff follows a curve drawn on a Curve module, read by an LFO's phase.",
+        tags: ["lfo", "curve", "phase", "filter"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1000.0))),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.lfo@1", params: {"rate": 5.0}, position: Some((0.0, 450.0))),
+        PatchModule(id: 4, kind: "loom.mod.curve@1", data: {
+            "curve": Curve(points: [(0.0, 0.0, 0.0), (0.1, 1.0, 0.0), (0.3, 1.0, 0.0), (0.3, 0.5, 0.5), (1.0, 0.0, 0.0)]),
+        }, position: Some((420.0, 450.0))),
+        // 0 to 1 becomes 0 to +4 octaves.
+        PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.4}, position: Some((1110.0, 450.0))),
+        PatchModule(id: 6, kind: "loom.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.4}, position: Some((1110.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((1500.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((1860.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (3, "phase"), to: (4, "phase")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (6, "cutoff")),
+        PatchCable(from: (2, "out"), to: (6, "in")),
+        PatchCable(from: (6, "low_pass"), to: (7, "in")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+    ],
+)

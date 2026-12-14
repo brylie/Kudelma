@@ -63,6 +63,7 @@ mod input_watch;
 mod inspector;
 #[cfg(test)]
 mod key_order_tests;
+mod larger;
 mod layers;
 mod layout;
 mod learn;
@@ -405,6 +406,18 @@ enum Message {
     Canvas(CanvasEvent),
     /// What the Panel pane's canvas reports (`pane.rs`).
     Pane(CanvasEvent),
+    /// What the larger view's canvas reports (`larger.rs`).
+    Larger(CanvasEvent),
+    /// Close the larger view: Close, a press outside it, or Escape.
+    CloseLarger,
+    /// Open a curve's or a step grid's larger view from its menu: the tile
+    /// and the widget's index.
+    OpenLarger {
+        tile: u32,
+        widget: usize,
+    },
+    /// Tab from the larger view's Close: back to its widget.
+    LargerWidget,
     /// A drag of an inspector row's label: on Start, the row's Expose
     /// button for the enclosing surface; after it, none, since the drag
     /// holds the row (panels.md, Expose by drag, From the inspector). The
@@ -562,7 +575,8 @@ enum Message {
     Located {
         call: control::Call,
         target: String,
-        found: control::Found,
+        /// Boxed, as it holds the places of every view of the patch.
+        found: Box<control::Found>,
         then: control::AfterSearch,
     },
     /// The window was captured for a `screenshot` command: save it, all
@@ -990,7 +1004,7 @@ impl Message {
             // A row's drag ends as the question opens; its cancel is heard,
             // as a tile's is.
             Self::RowDrag(_, phase, _) => matches!(phase, loom_ui::DragPhase::Cancel { .. }),
-            Self::Canvas(event) | Self::Pane(event) => matches!(
+            Self::Canvas(event) | Self::Pane(event) | Self::Larger(event) => matches!(
                 event,
                 CanvasEvent::ButtonReleased { .. }
                     | CanvasEvent::KeyUp { .. }
@@ -1020,6 +1034,9 @@ impl Message {
             | Self::GridSetValue { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
+            | Self::CloseLarger
+            | Self::OpenLarger { .. }
+            | Self::LargerWidget
             | Self::HelpExample
             | Self::HelpLink(_)
             | Self::CloseTileMenu
@@ -1895,6 +1912,7 @@ impl App {
         let zoom = match self.view_of_tile(tile) {
             canvas::View::Canvas => canvas,
             canvas::View::Pane => self.pane_zoom(),
+            canvas::View::Larger => style::LARGER_ZOOM,
         };
         Some((self.shown_tile(tile)?, zoom))
     }
@@ -2991,6 +3009,13 @@ impl App {
             Message::AddProbe { probe, output, world } => self.add_probe(probe, output, world),
             Message::Canvas(event) => self.canvas_event(event),
             Message::Pane(event) => self.pane_event(event),
+            Message::Larger(event) => self.larger_event(event),
+            Message::CloseLarger => self.close_larger(),
+            Message::OpenLarger { tile, widget } => {
+                self.overlays.close_tile_menu();
+                self.open_larger(self.view_of_tile(tile), tile, widget);
+            }
+            Message::LargerWidget => self.focus_larger_widget(),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
             Message::EnterPane { back } => {

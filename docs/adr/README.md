@@ -105,7 +105,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0050](0050-a-machine-wide-queue-for-test-runs.md) | A machine-wide queue for the test runs of the local check | Accepted |
 | [0051](0051-the-local-check-tests-only-what-a-change-can-reach.md) | The local check tests only the crates a change can reach | Accepted |
 | [0052](0052-signal-colour-and-shape.md) | Signal colour and shape (one Consequences line superseded by ADR-0054) | Accepted |
-| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056) | Accepted |
+| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056; the Curve module's docked editor by ADR-0079) | Accepted |
 | [0054](0054-one-style-definition-in-its-own-crate.md) | One style definition in its own crate (the canvas's layout read from the model superseded by ADR-0057) | Accepted |
 | [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin | Accepted |
 | [0056](0056-the-header-shows-no-family-word.md) | The header shows no family word | Accepted |
@@ -131,6 +131,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
 | [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
+| [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements | Accepted |
 | [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
 | [0083](0083-send-and-receive-are-cables-resolved-when-the-graph-compiles.md) | Send and receive are cables resolved when the graph compiles | Accepted |

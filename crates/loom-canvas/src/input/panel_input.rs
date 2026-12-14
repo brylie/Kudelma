@@ -662,6 +662,10 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
+        if self.open_larger_key(state, press, out) {
+            out.take();
+            return true;
+        }
         if self.grid_keys(state, press, now, out) || self.curve_keys(state, press, now, out) {
             out.redraw();
             out.take();
@@ -742,6 +746,10 @@ impl CanvasModel<'_> {
                 }
                 true
             }
+            // A larger view's one widget keeps the keys: the Escape that
+            // nothing inside it used goes on to the app, which closes the
+            // view (panel-widgets.md, The editor host).
+            Key::Escape if !command && self.larger => false,
             Key::Escape if !command && state.focus.control().is_some() => {
                 state.focus.clear();
                 // In MIDI learn mode, Escape also ends the mode, so the app

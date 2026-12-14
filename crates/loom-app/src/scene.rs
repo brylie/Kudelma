@@ -310,7 +310,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .map(|port| signal_role(port.signal)),
                 },
                 WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
-                WidgetKind::Curve { spec } => WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec))),
+                WidgetKind::Curve { spec } => {
+                    WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec, d.outputs)))
+                }
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
@@ -473,6 +475,16 @@ pub(crate) fn scope_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDes
         return signal_role(port.signal);
     }
     declared_signal(d, output)
+}
+
+/// Gives the curves on the panel of `d` that run over bars the snap grid of
+/// the bar the patch plays, `signature` (panel-widgets.md, Curve, Snap).
+fn snap_to_the_bar(signature: loom_core::TimeSignature, d: &ModuleDescriptor, panel: &mut PanelView) {
+    for (w, view) in d.panel.widgets.iter().zip(&mut panel.widgets) {
+        if let (loom_core::WidgetKind::Curve { spec }, WidgetViewKind::Curve(curve)) = (&w.kind, &mut view.kind) {
+            curve.snap = crate::data_widgets::snap_steps(spec.snap, signature);
+        }
+    }
 }
 
 /// Gives the scopes on the panel of module `id` the signal they show.
@@ -2113,6 +2125,7 @@ pub fn build_with_clock(
     clock_source: Option<&str>,
 ) -> Scene {
     let graph = controller.graph();
+    let signature = played_signature(controller);
     // Follows through slots and ports, kept for this build, so a long chain
     // of empty thru slots is walked once, not once per end on it.
     let behind = loom_patch::hierarchy::behind::Behind::new(hierarchy, graph);
@@ -2223,6 +2236,7 @@ pub fn build_with_clock(
                 } else {
                     let mut panel = panel_for(d, &node.params);
                     show_cabled_signal(graph, id, d, &mut panel);
+                    snap_to_the_bar(signature, d, &mut panel);
                     for (w, view) in d.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                         if clock_source.is_some()
                             && d.role.is_transport()
@@ -2421,6 +2435,7 @@ pub fn build_with_clock(
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
                         show_cabled_signal(graph, part, node.descriptor, &mut panel);
+                        snap_to_the_bar(signature, node.descriptor, &mut panel);
                         crate::surface::mark_exposed(graph, hierarchy, part, node.descriptor, &mut panel);
                         panel
                     }

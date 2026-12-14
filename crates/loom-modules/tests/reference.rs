@@ -530,6 +530,7 @@ fn every_dsp_module_has_a_reference_test() {
         &structure::modes::SELECT,
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
+        &env::CURVE,
         &env::SEGMENT_ENVELOPE,
         &note::NOTE_VALUES,
         &ui::XY_PAD,
