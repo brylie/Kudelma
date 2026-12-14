@@ -26,6 +26,9 @@ pub enum Role {
     CheckBox,
     /// A slider: a knob, a fader, or a number.
     Slider,
+    /// A spin button: a number stepped by one with − and + buttons, or the
+    /// keys (the WAI-ARIA spinbutton pattern).
+    SpinButton,
     /// A group of radio buttons.
     RadioGroup,
     /// One radio button.
@@ -104,6 +107,7 @@ impl Role {
                 | Self::Switch
                 | Self::CheckBox
                 | Self::Slider
+                | Self::SpinButton
                 | Self::RadioButton
                 | Self::ComboBox
                 | Self::TextInput
@@ -123,6 +127,7 @@ impl Role {
             Self::Switch => KitRole::Switch,
             Self::CheckBox => KitRole::CheckBox,
             Self::Slider => KitRole::Slider,
+            Self::SpinButton => KitRole::SpinButton,
             Self::RadioGroup => KitRole::RadioGroup,
             Self::RadioButton => KitRole::RadioButton,
             Self::ComboBox => KitRole::ComboBox,
@@ -606,11 +611,11 @@ impl Access {
     /// until it is turned on (rule 22).
     pub fn problem(&self, focusable: bool) -> Option<Problem> {
         let value_fits = match (self.role, &self.value) {
-            (Role::Slider | Role::Meter, Some(Value::Number { .. })) => true,
+            (Role::Slider | Role::SpinButton | Role::Meter, Some(Value::Number { .. })) => true,
             // A meter whose text names no single number, such as a stereo
             // meter's two levels, says the text only (rule 21).
             (Role::Meter, None) => self.description.as_ref().is_some_and(|text| !text.trim().is_empty()),
-            (Role::Slider | Role::Meter, _) => false,
+            (Role::Slider | Role::SpinButton | Role::Meter, _) => false,
             (Role::Switch | Role::CheckBox | Role::MenuItemRadio, Some(Value::On(_))) => true,
             (Role::Switch | Role::CheckBox | Role::MenuItemRadio, _) => false,
             (Role::Label | Role::Status, Some(Value::Text(text))) => !text.trim().is_empty(),

@@ -505,9 +505,15 @@ fn choice_count(kind: &WidgetViewKind) -> Option<usize> {
     }
 }
 
-/// A slider that a screen reader can step and set.
+/// A slider that a screen reader can step and set, or a spin button for a
+/// number with step buttons. Each value of an XY pad or a range is a
+/// slider too.
 fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) -> Access {
-    Access::new(Role::Slider, name)
+    let role = match kind {
+        WidgetViewKind::Number { buttons: true, .. } => Role::SpinButton,
+        _ => Role::Slider,
+    };
+    Access::new(role, name)
         .value(slider_value(kind, spec, position))
         .action(Action::Increment)
         .action(Action::Decrement)
@@ -542,7 +548,7 @@ fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
     };
     let access = Access::new(role, widget.label.clone()).states(off);
     match role {
-        Role::Slider => {
+        Role::Slider | Role::SpinButton => {
             // With no parameter to ask, the control's travel, so the node
             // still has the number a slider must have (rule 2).
             let value = match detail {
@@ -573,6 +579,9 @@ fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
 /// that is not a control is an image.
 pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
     match kind {
+        // A number with step buttons is one spin button: its buttons have
+        // no nodes of their own (panel-widgets.md, Number).
+        WidgetViewKind::Number { buttons: true, .. } => Role::SpinButton,
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => Role::Slider,
         WidgetViewKind::Toggle => Role::Switch,
         WidgetViewKind::Button => Role::Button,

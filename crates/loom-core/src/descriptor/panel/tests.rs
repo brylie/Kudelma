@@ -448,7 +448,10 @@ fn widget_builders_set_kind_place_and_names() {
         one(Widget::fader_horizontal(1, 2, "p"), "p").kind,
         K::Fader { vertical: false }
     ));
-    assert!(matches!(one(Widget::number(1, 2, "p"), "p").kind, K::Number));
+    assert!(matches!(
+        one(Widget::number(1, 2, "p"), "p").kind,
+        K::Number { buttons: false }
+    ));
     assert!(matches!(one(Widget::toggle(1, 2, "p"), "p").kind, K::Toggle));
     assert!(matches!(one(Widget::radio(1, 2, "p"), "p").kind, K::Radio));
     assert!(matches!(
@@ -863,7 +866,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         match kind {
             WidgetKind::Knob
             | WidgetKind::Fader { .. }
-            | WidgetKind::Number
+            | WidgetKind::Number { .. }
             | WidgetKind::Toggle
             | WidgetKind::Radio
             | WidgetKind::Select
@@ -899,7 +902,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
     for kind in [
         WidgetKind::Knob,
         WidgetKind::Fader { vertical: true },
-        WidgetKind::Number,
+        WidgetKind::Number { buttons: false },
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,

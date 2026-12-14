@@ -225,7 +225,7 @@ fn check_values(
 /// number there cannot sit under a knob, which is 3 rows high, so it is
 /// beside them.
 fn row_of(panel: &loom_core::Panel, widget: &loom_core::Widget) -> u8 {
-    let beside_knobs = widget.kind == WidgetKind::Number
+    let beside_knobs = matches!(widget.kind, WidgetKind::Number { .. })
         && panel
             .widgets
             .iter()

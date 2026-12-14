@@ -885,7 +885,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         WidgetKind::Knob,
         WidgetKind::Fader { vertical: true },
         WidgetKind::Fader { vertical: false },
-        WidgetKind::Number,
+        WidgetKind::Number { buttons: false },
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,

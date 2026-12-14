@@ -577,6 +577,7 @@ The role follows the widget that is drawn, as widgets follow the kind of value (
 | Element drawn | Role | Value | Actions |
 |---|---|---|---|
 | Knob, fader, number | Slider | The number, in the parameter's range (rule 14) | Increment, Decrement, SetValue, Focus |
+| Number with step buttons | SpinButton; its − and + have no nodes ([panel widgets, Number](panel-widgets.md#number)) | The number, in the parameter's range (rule 14) | Increment, Decrement, SetValue, Focus |
 | Stepped parameter drawn as a knob (octave, note value) | Slider, stepping one option at a time | The option's index, with its name in the description | Increment, Decrement, SetValue, Focus |
 | Stepped parameter drawn as radio or segmented buttons | Radio group, with one radio button per option | The chosen option | Click on an option, Focus |
 | Toggle | Switch | On or off | Click, Focus |

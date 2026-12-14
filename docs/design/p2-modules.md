@@ -525,7 +525,7 @@ Multi-lane sequencer:
 - [ ] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test).
 - [ ] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test).
 - [ ] Cells past a lane's length are dimmed, stay editable, and come back unchanged when the lane lengthens (`Ui` harness).
-- [ ] The length's step buttons and keys follow the spin button rules ([Number](panel-widgets.md#number)) (`Ui` harness).
+- [x] The length's step buttons and keys follow the spin button rules ([Number](panel-widgets.md#number)) (`a_step_button_click_steps_by_one_as_one_undo_step`, `the_spin_button_keys_reach_the_app`, `a_number_with_step_buttons_is_one_spin_button`).
 - [ ] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test).
 - [ ] Editing a step while it plays does not allocate (`no_alloc` test) and applies at the next step (test).
 - [ ] A pitch lane plays scale degrees, and a key change moves them at the next step entered, not before (test).

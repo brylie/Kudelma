@@ -1026,6 +1026,7 @@ fn an_arrow_step_follows_the_kind_of_value() {
     let number = WidgetViewKind::Number {
         steps: 0,
         key_step: 0.125,
+        buttons: false,
     };
     assert_eq!(main(&number, 0.5, false, false), 0.375);
     assert_eq!(main(&number, 0.5, true, true), 0.5125);
@@ -1044,6 +1045,7 @@ fn the_declared_share_is_the_step_taken() {
         WidgetViewKind::Number {
             steps: 0,
             key_step: 0.25,
+            buttons: false,
         },
         WidgetViewKind::XyPad { parts: two_parts() },
     ];
@@ -1321,6 +1323,7 @@ fn a_value_past_the_end_has_an_arrow_there() {
             WidgetViewKind::Number {
                 steps: 0,
                 key_step: 0.0,
+                buttons: false,
             },
             8,
         ),

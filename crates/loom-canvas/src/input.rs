@@ -56,6 +56,7 @@ mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod select_popup;
+mod step_buttons;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
@@ -492,7 +493,8 @@ impl PointerDrag {
             Interaction::Idle
             | Interaction::Scrolling { .. }
             | Interaction::Expose { .. }
-            | Interaction::GridBar(_) => {
+            | Interaction::GridBar(_)
+            | Interaction::StepButton(_) => {
                 return None;
             }
             Interaction::Panning { .. } => Self::Pan,
@@ -1264,6 +1266,7 @@ impl<'a> CanvasModel<'a> {
             Interaction::Moving { .. }
                 | Interaction::Resizing { .. }
                 | Interaction::Turning { .. }
+                | Interaction::StepButton(_)
                 | Interaction::Pad { .. }
                 | Interaction::Handle { .. }
                 | Interaction::Range { .. }
@@ -1434,6 +1437,9 @@ enum Interaction {
     /// A step grid's scrollbar is pressed: an arrow, the track, or the
     /// thumb (panel-widgets.md, Step grid, Scrolling).
     GridBar(grid_scroll::BarPress),
+    /// A number's step button is held (panel-widgets.md, Number): one
+    /// gesture, which repeats while held.
+    StepButton(step_buttons::StepPress),
     /// A face's handle is dragged: each axis, `along` then `across`, moves
     /// its knob twin's position through the knob's throw
     /// (module-faces.md, How a handle moves).
@@ -1556,6 +1562,7 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
+            Self::StepButton(_) => Cursor::Pointer,
             Self::Holding { .. } => Cursor::Pointer,
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
@@ -1837,6 +1844,7 @@ impl CanvasInput {
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
+        model.step_button_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         model.reveal_grid_cell(self, &mut out);
         match event {
@@ -1999,7 +2007,8 @@ impl CanvasInput {
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
         let grid = CanvasModel::grid_due(self);
-        [edit_group, self.hover_text.due(), faces, hint, grid]
+        let step = CanvasModel::step_button_due(self);
+        [edit_group, self.hover_text.due(), faces, hint, grid, step]
             .into_iter()
             .flatten()
             .min()

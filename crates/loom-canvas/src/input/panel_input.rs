@@ -772,6 +772,24 @@ impl CanvasModel<'_> {
             {
                 false
             }
+            // A spin button's own keys (panel-widgets.md, Number).
+            ref named @ (Key::Home
+            | Key::End
+            | Key::PageUp
+            | Key::PageDown
+            | Key::Up
+            | Key::Down
+            | Key::Left
+            | Key::Right)
+                if !modifiers.alt
+                    && let Some((module, widget, next)) = self.spin_key(state, named, command) =>
+            {
+                self.arrow_step(now, out);
+                if next != self.position(module, widget) {
+                    self.set_control(out, module, widget, next);
+                }
+                true
+            }
             named @ (Key::Up | Key::Right | Key::Down | Key::Left) => {
                 // Alt and Down opens a focused, closed select list, as the
                 // WAI-ARIA select-only combobox pattern gives it, except on a

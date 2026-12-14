@@ -112,6 +112,17 @@ impl Widget {
         self
     }
 
+    /// This number, with step buttons: a − before its text and a + after
+    /// it, each stepping the value by one (panel-widgets.md, Number). Only
+    /// for a whole-number parameter: the registry refuses it on another
+    /// widget or parameter.
+    pub const fn step_buttons(mut self) -> Self {
+        if let WidgetKind::Number { .. } = self.kind {
+            self.kind = WidgetKind::Number { buttons: true };
+        }
+        self
+    }
+
     /// This toggle or light, as tall as the knobs beside it, so its switch
     /// or lamp and its caption stand level with theirs (panels.md, A given
     /// size).
@@ -310,7 +321,7 @@ impl Widget {
     /// (panel-widgets.md, Number).
     pub const fn number(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Number,
+            kind: WidgetKind::Number { buttons: false },
             x,
             y,
             bind: param,
@@ -667,7 +678,12 @@ pub enum WidgetKind {
         vertical: bool,
     },
     /// A value shown as text, dragged like a knob, for any parameter.
-    Number,
+    Number {
+        /// True with step buttons, a − before the text and a + after it,
+        /// for a whole-number parameter: the widget is then a spin button
+        /// (panel-widgets.md, Number). Set with [`Widget::step_buttons`].
+        buttons: bool,
+    },
     /// Off or on, for a whole-number parameter from 0 to 1.
     Toggle,
     /// One button per choice name, for a whole-number parameter that names
@@ -803,7 +819,7 @@ impl WidgetKind {
     /// `WidgetKind` is `non_exhaustive`, so a new kind compiles at every
     /// `_` arm. Code that treats number controls alike asks this, not a list.
     pub const fn is_one_number(&self) -> bool {
-        matches!(self, Self::Knob | Self::Fader { .. } | Self::Number)
+        matches!(self, Self::Knob | Self::Fader { .. } | Self::Number { .. })
     }
 
     /// True for a widget that draws a modulation assignment's reach as a
@@ -842,7 +858,9 @@ impl WidgetKind {
             Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (2, 6),
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
-            Self::Number => (5, 2),
+            Self::Number { buttons: false } => (5, 2),
+            // Each button is a square as tall as the box, one unit each.
+            Self::Number { buttons: true } => (7, 2),
             Self::Readout { width, .. } => (width, 2),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
@@ -896,8 +914,8 @@ impl PartialEq for WidgetKind {
             (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
             (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
+            (Self::Number { buttons: a }, Self::Number { buttons: b }) => a == b,
             (Self::Knob, Self::Knob)
-            | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
             | (Self::Radio, Self::Radio)
             | (Self::Select, Self::Select)
@@ -946,7 +964,7 @@ impl PartialEq for WidgetKind {
             (
                 Self::Knob
                 | Self::Fader { .. }
-                | Self::Number
+                | Self::Number { .. }
                 | Self::Toggle
                 | Self::Radio
                 | Self::Select
@@ -1490,7 +1508,7 @@ impl ModuleDescriptor {
             if let Some(width) = widget.width {
                 if !matches!(
                     widget.kind,
-                    WidgetKind::Number
+                    WidgetKind::Number { .. }
                         | WidgetKind::Select
                         | WidgetKind::ChordField { .. }
                         | WidgetKind::Fader { vertical: true }
@@ -1502,6 +1520,14 @@ impl ModuleDescriptor {
                 if width < widget.kind.size(0).0 {
                     return Err(name("a given width is at least its kind's own width"));
                 }
+            }
+            // A step is one, so only a whole-number parameter has buttons.
+            if widget.kind == (WidgetKind::Number { buttons: true })
+                && !self
+                    .param_index(widget.bind)
+                    .is_some_and(|index| self.params[index].options.integer)
+            {
+                return Err(name("only a whole-number parameter has step buttons"));
             }
             if widget.beside_knobs && !matches!(widget.kind, WidgetKind::Toggle | WidgetKind::Light) {
                 return Err(name("only a toggle or a light can stand beside knobs"));
@@ -1757,7 +1783,9 @@ impl Widget {
             // A select twins a handle on a choice, which only a face that
             // places each choice may have (module-faces.md, A choice as a
             // handle's twin).
-            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number | WidgetKind::Select => self.bind == param,
+            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. } | WidgetKind::Select => {
+                self.bind == param
+            }
             WidgetKind::Range { .. } => self.binds(param),
             _ => false,
         }
