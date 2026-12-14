@@ -10,6 +10,7 @@ fn settled(names: &[&str], panel: &str) -> (DesignedPanel, Vec<PanelItem>) {
         let id = index as u32 + 1;
         definition.modules.push(PatchModule::new(id, filter::SVF.kind()));
         definition.exposed.push(Exposed {
+            hover: None,
             name: (*name).to_string(),
             module: id,
             item: ItemRef::param("cutoff"),

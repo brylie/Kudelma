@@ -60,6 +60,9 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         // A lane's group only holds its cells.
         Piece::Lane(_) => return Vec::new(),
         Piece::Bar => return bar_events(module, index, detail, request),
+        Piece::CurvePoint { .. } | Piece::CurveSegment(_) => {
+            return curve_events(module, index, detail, piece, request);
+        }
         _ => {}
     }
     let main = widget.position;
@@ -303,6 +306,66 @@ fn cell_events(
     }]
 }
 
+/// The events for a screen reader's request on a curve's slider: the same
+/// [`CurveEdit`](loom_canvas::CurveEdit)s the keys send on a grabbed part,
+/// each sent at once (panel-widgets.md, Curve, Screen reader). Increment
+/// and Decrement step a point's value 1% and a bend 0.05, and SetValue sets
+/// it; the curve keeps a point between its neighbours. An end point's place
+/// across takes none, and a step at a value's end sends nothing.
+fn curve_events(
+    module: u32,
+    widget: usize,
+    detail: &super::tree::Detail,
+    piece: Piece,
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let Some(data) = &detail.curve else {
+        return Vec::new();
+    };
+    let up = request.action == Action::Increment;
+    let asked = |now: f32, step: f32, min: f32| match request.action {
+        Action::Increment | Action::Decrement => Some((now + if up { step } else { -step }).clamp(min, 1.0)),
+        Action::SetValue => request
+            .number
+            .filter(|number| !number.is_nan())
+            .map(|number| (number as f32).clamp(min, 1.0)),
+        _ => None,
+    };
+    let edit = match piece {
+        Piece::CurvePoint { point, level } => {
+            let Some(&[x, y]) = data.points.get(point) else {
+                return Vec::new();
+            };
+            let end = point == 0 || point + 1 == data.points.len();
+            if end && !level {
+                return Vec::new();
+            }
+            let now = if level { y } else { x };
+            let Some(to) = asked(now, loom_canvas::CURVE_POINT_STEP, 0.0).filter(|&to| to != now) else {
+                return Vec::new();
+            };
+            loom_canvas::CurveEdit::Move {
+                point,
+                to: if level { [x, to] } else { [to, y] },
+            }
+        }
+        Piece::CurveSegment(segment) => {
+            let now = data.bends.get(segment).copied().unwrap_or(0.0);
+            let Some(bend) = asked(now, loom_canvas::CURVE_BEND_STEP, -1.0).filter(|&bend| bend != now) else {
+                return Vec::new();
+            };
+            loom_canvas::CurveEdit::Bend { segment, bend }
+        }
+        _ => return Vec::new(),
+    };
+    vec![CanvasEvent::CurveEdit {
+        module,
+        widget,
+        edit,
+        moving: false,
+    }]
+}
+
 /// The scroll a screen reader asks of a step grid's scrollbar: Increment
 /// and Decrement move one step, ScrollRight and ScrollLeft a page of the
 /// steps the grid draws across, and SetValue shows the step it names, from
@@ -390,6 +453,17 @@ pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -
 pub(crate) fn focus_cell(ids: &WidgetIds, id: &UiId) -> Option<(usize, usize)> {
     match ids.find_piece(id)? {
         (_, _, Piece::Cell { lane, step }) => Some((lane, step)),
+        _ => None,
+    }
+}
+
+/// The point or segment of a curve a screen reader's Focus on `id`
+/// selects, with true for a point's height slider, or `None` for any other
+/// node.
+pub(crate) fn focus_curve(ids: &WidgetIds, id: &UiId) -> Option<(loom_canvas::CurvePart, bool)> {
+    match ids.find_piece(id)? {
+        (_, _, Piece::CurvePoint { point, level }) => Some((loom_canvas::CurvePart::Point(point), level)),
+        (_, _, Piece::CurveSegment(segment)) => Some((loom_canvas::CurvePart::Segment(segment), false)),
         _ => None,
     }
 }

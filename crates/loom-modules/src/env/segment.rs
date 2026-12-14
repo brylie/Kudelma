@@ -5,7 +5,7 @@
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::GateReader;
 use loom_core::{
-    Channels, Curve, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayKind,
+    Channels, Curve, CurveMarker, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayKind,
     DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions,
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index, param_index,
 };
@@ -159,7 +159,11 @@ pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
-            markers: &[HOLD, LOOP_START, LOOP_END],
+            markers: &[
+                CurveMarker::new(HOLD, "Hold"),
+                CurveMarker::new(LOOP_START, "Loop start").starts(),
+                CurveMarker::new(LOOP_END, "Loop end").ends(),
+            ],
         }),
         saved: true,
         default: DataDefault::MarkedCurve(&DEFAULT_SHAPE, &DEFAULT_MARKERS),

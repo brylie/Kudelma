@@ -69,8 +69,68 @@ pub struct CurveSpec {
     /// Whether the left half is the right one turned upside down around the
     /// centre.
     pub odd: bool,
-    /// The names of the points the module reads, such as `"hold"`.
-    pub markers: &'static [&'static str],
+    /// The points the module reads, such as a hold point.
+    pub markers: &'static [CurveMarker],
+}
+
+/// A named point a module reads on a curve: its ID, which the patch file
+/// keeps, and its label, which its flag on the curve and a screen reader
+/// show (panel-widgets.md, Curve, Markers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurveMarker {
+    /// The marker's ID in the patch file, such as `"loop_start"`.
+    pub id: &'static str,
+    /// What the player reads, such as "Loop start".
+    pub label: &'static str,
+    /// The flag it is drawn as, which says what it bounds.
+    pub flag: MarkerFlag,
+}
+
+/// The shape of a marker's flag on a curve (panel-widgets.md, Curve,
+/// Markers). *Why a shape:* two markers on one point share one stem, and
+/// a pennant's direction says which side of a span it bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkerFlag {
+    /// A square flag: a point the module reads, such as a hold.
+    Point,
+    /// A pennant pointing right, into the span it starts: a loop start.
+    Starts,
+    /// A pennant pointing left, back into the span it ends: a loop end.
+    Ends,
+}
+
+impl CurveMarker {
+    /// A marker with this ID and label, drawn as a square flag.
+    pub const fn new(id: &'static str, label: &'static str) -> Self {
+        Self {
+            id,
+            label,
+            flag: MarkerFlag::Point,
+        }
+    }
+
+    /// This marker, drawn as a pennant pointing into the span it starts.
+    pub const fn starts(self) -> Self {
+        Self {
+            flag: MarkerFlag::Starts,
+            ..self
+        }
+    }
+
+    /// This marker, drawn as a pennant pointing back into the span it ends.
+    pub const fn ends(self) -> Self {
+        Self {
+            flag: MarkerFlag::Ends,
+            ..self
+        }
+    }
+}
+
+impl CurveSpec {
+    /// The marker with ID `id`, if the slot declares one.
+    pub fn marker(&self, id: &str) -> Option<&CurveMarker> {
+        self.markers.iter().find(|marker| marker.id == id)
+    }
 }
 
 /// The limits of a pattern slot.
@@ -215,13 +275,16 @@ impl CurveSpec {
         if self.markers.len() > MAX_MARKERS {
             return Some("a curve slot has at most 8 markers");
         }
-        let named_twice = |name: &&str| self.markers.iter().filter(|other| *other == name).count() > 1;
+        let named_twice = |id: &str| self.markers.iter().filter(|other| other.id == id).count() > 1;
         if self
             .markers
             .iter()
-            .any(|name| name.trim().is_empty() || named_twice(name))
+            .any(|marker| marker.id.trim().is_empty() || named_twice(marker.id))
         {
             return Some("each marker of a curve slot needs a name of its own");
+        }
+        if self.markers.iter().any(|marker| marker.label.trim().is_empty()) {
+            return Some("each marker of a curve slot needs a label");
         }
         None
     }

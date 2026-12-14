@@ -252,11 +252,13 @@ fn a_marked_default_sets_its_markers() {
         CurvePoint::new(0.5, 1.0),
         CurvePoint::new(1.0, 0.0),
     ];
+    /// The one marker the marked default places.
+    const HOLD: &[crate::CurveMarker] = &[crate::CurveMarker::new("hold", "Hold")];
     let marked = slot_of(
         DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
-            markers: &["hold"],
+            markers: HOLD,
         }),
         DataDefault::MarkedCurve(UP, &[("hold", 1)]),
     );
