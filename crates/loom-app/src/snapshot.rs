@@ -498,10 +498,15 @@ pub struct Widget {
     /// A meter's peak hold readout. Empty for other widgets.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hold: String,
-    /// A readout's status line, such as "No Send with this name". Empty,
-    /// and left out, while all is well (panel-widgets.md, Readout).
+    /// A readout's status line, such as "No Send with this name" or
+    /// "2 Receives". Empty, and left out, when there is none
+    /// (panel-widgets.md, Readout).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub status: String,
+    /// True when the status line is a problem, in the warning text style.
+    /// Left out for a confirmation, such as "2 Receives".
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub status_warning: bool,
     /// The value as text, for controls, a face's words, or a step grid's
     /// lanes, each with its name and summary.
     pub text: String,
@@ -963,6 +968,7 @@ impl App {
                         clip: value.clip,
                         hold: value.hold,
                         status: value.status,
+                        status_warning: value.status_warning,
                         // A face's words are a live value of their own, a step
                         // grid's are its lanes' summaries, and a curve's are its
                         // points.

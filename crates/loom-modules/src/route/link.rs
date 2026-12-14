@@ -5,7 +5,7 @@
 
 use loom_core::{
     Channels, DataDefault, DataKind, DataSlotSpec, LinkEnd, LinkState, Module, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TextSpec, Widget,
+    PanelRead, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, StatusLine, TextSpec, Widget,
 };
 
 /// The most characters a link's name holds.
@@ -128,36 +128,39 @@ pub(crate) fn name_readout(read: &PanelRead<'_>) -> String {
     }
 }
 
-/// The Send's status line: what is wrong with its link, or nothing
-/// (rule 10).
-pub(crate) fn send_status(read: &PanelRead<'_>) -> String {
+/// The Send's status line: how many Receives play it, in muted text, or
+/// what is wrong, as a warning (rule 10).
+pub(crate) fn send_status(read: &PanelRead<'_>) -> StatusLine {
     match read.link {
-        Some(LinkState::NoName) => "No name".to_string(),
-        Some(LinkState::SendTaken) => "Another Send uses this name".to_string(),
-        Some(LinkState::Send { receives: 0 }) => "No Receive with this name".to_string(),
-        _ => String::new(),
+        Some(LinkState::NoName) => StatusLine::warning("No name"),
+        Some(LinkState::SendTaken) => StatusLine::warning("Another Send uses this name"),
+        Some(LinkState::Send { receives: 0 }) => StatusLine::warning("No Receive with this name"),
+        Some(LinkState::Send { receives: 1 }) => StatusLine::note("1 Receive"),
+        Some(LinkState::Send { receives }) => StatusLine::note(format!("{receives} Receives")),
+        _ => StatusLine::default(),
     }
 }
 
 /// The Send's spoken line: its name, then how many Receives play it, or
-/// its status (rule 10).
+/// what is wrong (rule 10).
 pub(crate) fn send_spoken(read: &PanelRead<'_>) -> String {
     let name = name_of(read);
     match read.link {
         Some(LinkState::NoName) => "Send: no name".to_string(),
         Some(LinkState::Send { receives: 1 }) => format!("Send {name}: 1 receive"),
         Some(LinkState::Send { receives }) if receives > 1 => format!("Send {name}: {receives} receives"),
-        _ => format!("Send {name}: {}", lower_first(&send_status(read))),
+        _ => format!("Send {name}: {}", lower_first(&send_status(read).text)),
     }
 }
 
 /// The Receive's status line: "No Send with this name" while it has no
-/// Send on its level, and nothing while joined (rule 10).
-pub(crate) fn receive_status(read: &PanelRead<'_>) -> String {
+/// Send on its level, and nothing when joined, since its name already
+/// says where it plays from (rule 10).
+pub(crate) fn receive_status(read: &PanelRead<'_>) -> StatusLine {
     match read.link {
-        Some(LinkState::NoName) => "No name".to_string(),
-        Some(LinkState::NoSend) => "No Send with this name".to_string(),
-        _ => String::new(),
+        Some(LinkState::NoName) => StatusLine::warning("No name"),
+        Some(LinkState::NoSend) => StatusLine::warning("No Send with this name"),
+        _ => StatusLine::default(),
     }
 }
 
@@ -165,7 +168,7 @@ pub(crate) fn receive_status(read: &PanelRead<'_>) -> String {
 pub(crate) fn receive_spoken(read: &PanelRead<'_>) -> String {
     match read.link {
         Some(LinkState::NoName) => "Receive: no name".to_string(),
-        Some(LinkState::NoSend) => format!("Receive {}: {}", name_of(read), lower_first(&receive_status(read))),
+        Some(LinkState::NoSend) => format!("Receive {}: {}", name_of(read), lower_first(&receive_status(read).text)),
         _ => format!("Receive {}", name_of(read)),
     }
 }

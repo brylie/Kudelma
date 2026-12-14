@@ -110,9 +110,12 @@ pub struct WidgetValue {
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
-    /// A readout's status line, drawn under its box in the warning text
-    /// style; empty while all is well (panel-widgets.md, Readout).
+    /// A readout's status line, drawn under its box; empty for none
+    /// (panel-widgets.md, Readout).
     pub status: String,
+    /// True when the status line is a problem, drawn in the warning text
+    /// style; false for a confirmation, in muted text.
+    pub status_warning: bool,
 }
 
 /// The end of a control's travel its value is past.

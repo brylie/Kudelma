@@ -728,10 +728,12 @@ impl CanvasModel<'_> {
                         ));
                         return;
                     }
-                    // A readout's status line, in the warning text style,
-                    // and nothing while all is well.
+                    // A readout's status line: a problem in the warning
+                    // text style, a confirmation in muted text.
                     TextKind::Status(widget) => {
-                        let status = values.get(module.id, widget).map_or("", |v| v.status.as_str());
+                        let (status, warning) = values
+                            .get(module.id, widget)
+                            .map_or(("", false), |v| (v.status.as_str(), v.status_warning));
                         if !status.is_empty() {
                             let shown = crate::scene::fit_label(status, item.width, crate::tile_text::LABEL_SIZE);
                             painter.text(&one_line(
@@ -740,7 +742,11 @@ impl CanvasModel<'_> {
                                 item.width * zoom,
                                 item.align,
                                 to_screen(item.anchor),
-                                self.style.roles.warning_text,
+                                if warning {
+                                    self.style.roles.warning_text
+                                } else {
+                                    self.style.surfaces.text_dim
+                                },
                                 clip,
                             ));
                         }

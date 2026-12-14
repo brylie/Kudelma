@@ -1524,18 +1524,16 @@ pub fn display_value(
     {
         // A readout's own text, and its status line (panel-widgets.md,
         // Readout).
-        let read = |words| {
-            panel_text(
-                controller,
-                (display.module, display.node),
-                words,
-                texts.get(&display.module.0),
-            )
-        };
+        let place = (display.module, display.node);
+        let stored_texts = texts.get(&display.module.0);
+        let line = status
+            .map(|status| panel_text(controller, place, status, stored_texts))
+            .unwrap_or_default();
         return WidgetValue {
             position: stored,
-            text: read(text),
-            status: status.map(read).unwrap_or_default(),
+            text: panel_text(controller, place, text, stored_texts),
+            status: line.text,
+            status_warning: line.warning,
             ..WidgetValue::default()
         };
     }
@@ -1633,12 +1631,12 @@ fn meter_reading(
 /// parameters, and the tempo and time signature. It reads no display value
 /// from the engine, so the text changes only when `stored` does. A trigger
 /// reads 0, because reading one takes it.
-pub(crate) fn panel_text(
+pub(crate) fn panel_text<T>(
     controller: &Controller,
     (module, node): (ModuleId, &loom_core::Node),
-    text: loom_core::PanelText,
+    text: fn(&loom_core::PanelRead<'_>) -> T,
     stored: Option<&[f32; loom_core::MAX_DISPLAYS]>,
-) -> String {
+) -> T {
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
     let tempo = tempo_now(controller);

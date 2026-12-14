@@ -1,6 +1,6 @@
 //! A link's name in the inspector (routing.md, Send and receive): typing a
 //! Send's new name takes its Receives with it, in one undo step, and the
-//! tiles show each name, with a status line only where a link is missing.
+//! tiles show each name, with a status line under it.
 
 use super::ids;
 use crate::Message;
@@ -48,7 +48,7 @@ fn shown(text: &str, status: &str) -> (String, String) {
 #[test]
 fn a_send_renamed_takes_its_receives() {
     let (mut ui, [send, joined, also, other]) = with_links();
-    assert_eq!(readout(&ui, send), shown("send", ""));
+    assert_eq!(readout(&ui, send), shown("send", "2 Receives"));
     assert_eq!(readout(&ui, other), shown("other", "No Send with this name"));
     let field = ids::formula_field(&ids::panel(send), "name");
     let at = ui.field(&field);
@@ -66,7 +66,7 @@ fn a_send_renamed_takes_its_receives() {
     }
     assert_eq!(name(&ui, other).as_deref(), Some("other"));
     let _ = ui.redraw();
-    assert_eq!(readout(&ui, send), shown("drums", ""));
+    assert_eq!(readout(&ui, send), shown("drums", "2 Receives"));
     assert_eq!(readout(&ui, joined), shown("drums", ""));
     ui.send(Message::Undo);
     for id in [send, joined, also] {
@@ -91,11 +91,10 @@ fn the_status_line_is_heard_with_the_name() {
             .collect()
     };
     let joined = labels(&mut ui);
-    assert_eq!(
-        joined.iter().filter(|label| *label == "Name: pitch").count(),
-        3,
-        "{joined:?}"
-    );
+    // The Send counts its Receives; a joined Receive says its name alone.
+    let heard = |words: &str| joined.iter().filter(|label| *label == words).count();
+    assert_eq!(heard("Name: pitch. 2 Receives"), 1, "{joined:?}");
+    assert_eq!(heard("Name: pitch"), 2, "{joined:?}");
     // One Receive's name no longer matches.
     let app = ui.app_mut();
     app.set_module_data(ModuleId(3), 0, SlotData::Text("other".into()))

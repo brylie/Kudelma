@@ -41,7 +41,7 @@ Type the name in the inspector's **Name** field and press Enter or **Apply**. A 
 - Names match exactly: "Drums" and "drums" are two names.
 - The link is a cable to the engine. A loop through it is broken like any loop, and a change of name fades over 5 ms.
 
-The tile shows its name. A red line under it says "No Receive with this name" while nothing plays it. When two Sends on one level have one name, the one placed first carries the signal, and the other says "Another Send uses this name". A screen reader also hears how many Receives play it. Renaming a Send renames the Receives that play it, in one undo step.
+The tile shows its name, and under it how many Receives play it, such as "2 Receives". With none, a red line says "No Receive with this name". When two Sends on one level have one name, the one placed first carries the signal, and the other says "Another Send uses this name". Renaming a Send renames the Receives that play it, in one undo step.
 
 ## Example patch
 

@@ -436,12 +436,13 @@ impl Widget {
         }
     }
 
-    /// The readout with a status line under its box, in the warning text
-    /// style, such as a Receive's "No Send with this name" under its name
-    /// (panel-widgets.md, Readout). `status` gives "" while all is well, and
-    /// the line is then empty. Its row is kept either way, so the tile never
-    /// changes size. Another kind of widget is returned as it is.
-    pub const fn with_status(self, status: PanelText) -> Self {
+    /// The readout with a status line under its box: a problem in the
+    /// warning text style, such as a Receive's "No Send with this name", or
+    /// a confirmation in muted text, such as a Send's "2 Receives"
+    /// (panel-widgets.md, Readout). An empty line draws nothing. Its row is
+    /// kept either way, so the tile never changes size. Another kind of
+    /// widget is returned as it is.
+    pub const fn with_status(self, status: PanelStatus) -> Self {
         match self.kind {
             WidgetKind::Readout { width, text, .. } => Self {
                 kind: WidgetKind::Readout {
@@ -654,6 +655,38 @@ impl Widget {
 /// thread, never in audio processing.
 pub type PanelText = fn(&PanelRead<'_>) -> String;
 
+/// What a readout's status line says, and in which tone
+/// ([`Widget::with_status`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StatusLine {
+    /// The words, or "" for an empty line.
+    pub text: String,
+    /// True for a problem, drawn in the warning text style; false for a
+    /// confirmation, drawn in muted text.
+    pub warning: bool,
+}
+
+impl StatusLine {
+    /// A problem, such as "No Send with this name".
+    pub fn warning(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            warning: true,
+        }
+    }
+
+    /// A confirmation, such as "2 Receives".
+    pub fn note(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            warning: false,
+        }
+    }
+}
+
+/// Forms a readout's status line from the same reading as its text.
+pub type PanelStatus = fn(&PanelRead<'_>) -> StatusLine;
+
 /// What a [`PanelText`] reads.
 #[derive(Debug, Clone, Copy)]
 pub struct PanelRead<'a> {
@@ -721,9 +754,9 @@ pub enum WidgetKind {
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
-        /// A status line under the box, in the warning text style, or
-        /// `None` for no such row ([`Widget::with_status`]).
-        status: Option<PanelText>,
+        /// A status line under the box, or `None` for no such row
+        /// ([`Widget::with_status`]).
+        status: Option<PanelStatus>,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
