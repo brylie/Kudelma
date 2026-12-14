@@ -35,7 +35,7 @@ impl Builtin {
 }
 
 /// Every built-in abstraction, in the order the browser lists them.
-pub static ALL: [Builtin; 8] = [
+pub static ALL: [Builtin; 9] = [
     Builtin {
         stem: "synth-voice",
         name: "Synth voice",
@@ -82,6 +82,12 @@ pub static ALL: [Builtin; 8] = [
         stem: "fade",
         name: "Fade",
         text: include_str!("../library/Fade.ron"),
+        description: OnceLock::new(),
+    },
+    Builtin {
+        stem: "string-model",
+        name: "String model",
+        text: include_str!("../library/String model.ron"),
         description: OnceLock::new(),
     },
 ];

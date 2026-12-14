@@ -170,7 +170,8 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Vibrato",
             "Scale melody",
             "Changing melody",
-            "Fade"
+            "Fade",
+            "String model"
         ]
     );
 }
