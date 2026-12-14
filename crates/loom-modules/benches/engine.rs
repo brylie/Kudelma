@@ -908,6 +908,44 @@ fn dynamics(c: &mut Criterion) {
     group.finish();
 }
 
+/// One Additive with `partials` partials, the rest at their defaults, to
+/// the audio output.
+fn additive_alone(partials: f32) -> EngineParts {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    let additive = c.add_module(&osc::ADDITIVE).unwrap();
+    c.set(additive, param!(osc::ADDITIVE, "partials"), partials).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        additive,
+        output!(osc::ADDITIVE, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
+    c.commit().unwrap();
+    parts
+}
+
+/// Benchmarks one Additive at its default 16 partials and at its most, 64,
+/// so its cost per copy stays near what sound-sources.md states.
+fn additive(c: &mut Criterion) {
+    let mut left = vec![0.0f32; BLOCK];
+    let mut right = vec![0.0f32; BLOCK];
+    let mut group = c.benchmark_group("additive");
+    group.throughput(Throughput::Elements(BLOCK as u64));
+    for partials in [16.0, 64.0] {
+        let mut parts = additive_alone(partials);
+        group.bench_function(format!("{partials} partials"), |b| {
+            b.iter(|| {
+                parts.engine.process(&mut left, &mut right);
+                black_box(&left);
+            })
+        });
+    }
+    group.finish();
+}
+
 /// One voice definition, `key`: a phase into a saw into an SVF.
 fn voice(key: &str) -> String {
     format!(
@@ -1056,6 +1094,7 @@ criterion_group!(
     modulation,
     cases,
     dynamics,
+    additive,
     modes,
     quality
 );

@@ -6,6 +6,8 @@ use loom_modules::osc;
 
 /// The osc set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
+    (input!(osc::ADDITIVE, "pitch"), OWN_PHASE_PITCH),
+    (input!(osc::ADDITIVE, "sync"), SYNC_RESTARTS),
     (input!(osc::PULSE, "pitch"), OWN_PHASE_PITCH),
     (input!(osc::PULSE, "sync"), SYNC_RESTARTS),
     (input!(osc::SAW, "pitch"), OWN_PHASE_PITCH),

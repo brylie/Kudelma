@@ -194,7 +194,11 @@ impl Modal {
     /// finite number (sound-sources.md, Modal resonator, rule 8).
     fn bounded(index: usize, value: f32, last: f32) -> f32 {
         let spec = &MODAL.params[index];
-        if value.is_finite() { value.clamp(spec.min, spec.max) } else { last }
+        if value.is_finite() {
+            value.clamp(spec.min, spec.max)
+        } else {
+            last
+        }
     }
 }
 
@@ -205,13 +209,28 @@ impl Module for Modal {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        const INDICES: [usize; 7] =
-            [Modal::BODY, Modal::MODES, Modal::TUNE, Modal::OCTAVE, Modal::DECAY, Modal::DAMPING, Modal::POSITION];
+        const INDICES: [usize; 7] = [
+            Modal::BODY,
+            Modal::MODES,
+            Modal::TUNE,
+            Modal::OCTAVE,
+            Modal::DECAY,
+            Modal::DAMPING,
+            Modal::POSITION,
+        ];
         let params = INDICES.map(|index| io.param(index));
         let ([input, strike, pitch_in], [out]) = io.split::<3, 1>();
         let rate = f64::from(self.sample_rate);
         for i in 0..out.len() {
-            let lasts = [self.body, self.modes, self.tune, self.octave, self.decay, self.damping, self.position];
+            let lasts = [
+                self.body,
+                self.modes,
+                self.tune,
+                self.octave,
+                self.decay,
+                self.damping,
+                self.position,
+            ];
             let [body, modes, tune, octave, decay, damping, position] =
                 core::array::from_fn(|k| Self::bounded(INDICES[k], params[k].at_or(i, lasts[k]), lasts[k]));
             if pitch_in[i].is_finite() {

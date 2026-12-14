@@ -21,6 +21,7 @@ use loom_core::{
     EngineConfig, EngineParts, InputKey, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, create_engine, input,
     output, param,
 };
+use loom_dsp::additive::{Bank, Partials};
 use loom_dsp::hard_sync::{Shape, Wave};
 use loom_modules::{io, osc, phase};
 use loom_test::{Harness, Signal};
@@ -40,19 +41,65 @@ const RATIO: f64 = 2.7;
 /// The width the Pulse plays at in these tests.
 const WIDTH: f32 = 0.3;
 
+/// The wave a module with `sync` plays, for the naive reference.
+#[derive(Clone, Copy)]
+enum Played {
+    /// One of the four basic shapes.
+    Basic(Shape),
+    /// The Additive's default partials, which depend on the speed.
+    Additive,
+}
+
+impl Played {
+    /// The wave at a fundamental `step` per sample.
+    fn at(self, step: f64) -> PlayedWave {
+        match self {
+            Self::Basic(shape) => PlayedWave::Basic(shape),
+            Self::Additive => {
+                let mut bank = Bank::new(RATE, 1);
+                bank.advance(step);
+                PlayedWave::Additive(Box::new(*bank.partials()))
+            }
+        }
+    }
+}
+
+/// [`Played`] at one speed, as a [`Wave`].
+enum PlayedWave {
+    Basic(Shape),
+    Additive(Box<Partials>),
+}
+
+impl Wave for PlayedWave {
+    fn value(&self, t: f64) -> f64 {
+        match self {
+            Self::Basic(shape) => shape.value(t),
+            Self::Additive(partials) => partials.value(t),
+        }
+    }
+
+    fn slope(&self, t: f64) -> f64 {
+        match self {
+            Self::Basic(shape) => shape.slope(t),
+            Self::Additive(partials) => partials.slope(t),
+        }
+    }
+}
+
 /// Every registered module with a `sync` input, with the shape it plays.
 // edge: finds every module with the shared `sync` input by name (ADR-0080).
 #[allow(clippy::disallowed_methods)]
-fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
+fn sync_modules() -> Vec<(&'static ModuleDescriptor, Played)> {
     let modules: Vec<_> = loom_modules::registry()
         .iter()
         .filter(|d| d.role.factory().is_some() && d.input_index("sync").is_some())
         .map(|d| {
             let shapes = [
-                (&osc::SINE, Shape::Sine),
-                (&osc::SAW, Shape::Saw),
-                (&osc::TRIANGLE, Shape::Triangle),
-                (&osc::PULSE, Shape::Pulse { width: WIDTH }),
+                (&osc::SINE, Played::Basic(Shape::Sine)),
+                (&osc::SAW, Played::Basic(Shape::Saw)),
+                (&osc::TRIANGLE, Played::Basic(Shape::Triangle)),
+                (&osc::PULSE, Played::Basic(Shape::Pulse { width: WIDTH })),
+                (&osc::ADDITIVE, Played::Additive),
             ];
             let Some(&(_, shape)) = shapes.iter().find(|(known, _)| std::ptr::eq(*known, d)) else {
                 panic!("{} has `sync`: add the wave it plays to this test", d.id)
@@ -60,7 +107,7 @@ fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
             (d, shape)
         })
         .collect();
-    assert_eq!(modules.len(), 4, "Sine, Saw, Pulse, and Triangle take `sync`");
+    assert_eq!(modules.len(), 5, "Sine, Saw, Pulse, Triangle, and Additive take `sync`");
     modules
 }
 
@@ -205,7 +252,7 @@ fn alias_share(wave: &[f32]) -> f64 {
 
 /// The same synced wave with no band limit: the phase jumps to where each
 /// wrap leaves it, and `shape` is read there.
-fn naive(shape: Shape, step: f64, frames: usize) -> Vec<f32> {
+fn naive(shape: &impl Wave, step: f64, frames: usize) -> Vec<f32> {
     let master = MASTER / RATE;
     let mut own = 0.0f64;
     (0..frames)
@@ -226,7 +273,10 @@ fn naive(shape: Shape, step: f64, frames: usize) -> Vec<f32> {
 
 /// Every module, synced, keeps under 6% of the alias power of the same wave
 /// synced with no band limit (rule 21): both sides of each edge are
-/// corrected through the module, not only in the algorithm. Before the
+/// corrected through the module, not only in the algorithm. The Additive
+/// keeps under 12%: the correction covers a jump and a change of slope, and
+/// 16 partials up to the top of the band also bend sharply at a restart,
+/// which it does not reach (oscillators.md, acceptance criteria). Before the
 /// master's first wrap the module plays its free wave, which is not
 /// periodic with the master, so the measure starts 480 samples in, 11 whole
 /// master cycles, and runs one second.
@@ -239,10 +289,11 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
             .input(key(descriptor, "sync"), Signal::phase(MASTER));
         let played = render(descriptor, &synced);
         let second = RATE as usize;
-        let reference = naive(shape, hz / RATE, SKIP + second);
+        let reference = naive(&shape.at(hz / RATE), hz / RATE, SKIP + second);
         let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
+        let most = if matches!(shape, Played::Additive) { 0.12 } else { 0.06 };
         assert!(
-            left < 0.06,
+            left < most,
             "{}: {:.1}% of the naive alias power left",
             descriptor.id,
             left * 100.0

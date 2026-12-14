@@ -28,7 +28,11 @@ fn render(
     pitch_in: Option<&[f32]>,
 ) -> Vec<f32> {
     let zeros = vec![0.0; frames];
-    let ins = [input.unwrap_or(&zeros), strike.unwrap_or(&zeros), pitch_in.unwrap_or(&zeros)];
+    let ins = [
+        input.unwrap_or(&zeros),
+        strike.unwrap_or(&zeros),
+        pitch_in.unwrap_or(&zeros),
+    ];
     let mut out = vec![0.0; frames];
     for start in (0..frames).step_by(block) {
         let end = (start + block).min(frames);
@@ -62,7 +66,11 @@ fn peak(samples: &[f32]) -> f32 {
 #[test]
 fn a_strike_alone_rings() {
     let mut m = make(&[]);
-    assert_eq!(peak(&render(m.as_mut(), 4_800, 64, None, None, None)), 0.0, "silent until struck");
+    assert_eq!(
+        peak(&render(m.as_mut(), 4_800, 64, None, None, None)),
+        0.0,
+        "silent until struck"
+    );
     let strike = one_strike(96_000);
     let out = render(m.as_mut(), 96_000, 64, None, Some(&strike), None);
     assert!(peak(&out[..4_800]) > 0.2, "it rings: {}", peak(&out[..4_800]));
@@ -117,7 +125,9 @@ fn modes_above_the_limit_are_silent() {
 #[test]
 fn a_sound_in_excites_the_modes() {
     let mut m = make(&[(param!(MODAL, "modes"), 1.0)]);
-    let sine: Vec<f32> = (0..48_000).map(|i| (core::f32::consts::TAU * 261.625_57 * i as f32 / RATE).sin()).collect();
+    let sine: Vec<f32> = (0..48_000)
+        .map(|i| (core::f32::consts::TAU * 261.625_57 * i as f32 / RATE).sin())
+        .collect();
     let out = render(m.as_mut(), 48_000, 64, Some(&sine), None, None);
     let db = 20.0 * peak(&out[43_200..]).log10();
     assert!(db.abs() < 1.0, "a sine at the mode comes out at its level: {db} dB");
