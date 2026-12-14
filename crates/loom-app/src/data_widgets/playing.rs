@@ -1,7 +1,8 @@
 //! Each step grid's playing step, from its lanes' playing displays, as the
 //! light thread last read them, into the panel values for the canvas's
 //! overlay (panel-widgets.md, Step grid, Playing step). A playing display
-//! counts from 1, and 0 says nothing plays yet.
+//! counts from 1, and 0 says nothing plays yet. Each curve's live
+//! position comes the same way, as a reading from 0 to 1.
 
 use crate::lights::Light;
 use loom_canvas::{GridPlaying, PanelValues};
@@ -48,6 +49,32 @@ pub(crate) fn fill_playing(
                 column: displays.len() > 1 && displays.iter().all(|d| d.is_some() && *d == displays[0]),
             });
             values.set_grid_playing(tile, widget, playing);
+        }
+    }
+}
+
+/// Writes every curve's live position into `values`, from `lights`, keyed
+/// by tile and curve widget, kept from 0 to 1. A curve with no position
+/// display, or whose light has no reading yet, has none (panel-widgets.md,
+/// Curve, Live position).
+pub(crate) fn fill_positions(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    lights: &BTreeMap<Light, f32>,
+) {
+    for (id, node) in controller.graph().nodes() {
+        let tile = crate::surface::drawn_tile(hierarchy, id.0);
+        for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            let WidgetKind::Curve { spec } = w.kind else {
+                continue;
+            };
+            let position = spec
+                .position
+                .and_then(|_| lights.get(&(id.0, widget, 0)).copied())
+                .filter(|x| x.is_finite())
+                .map(|x| x.clamp(0.0, 1.0));
+            values.set_curve_position(tile, widget, position);
         }
     }
 }
