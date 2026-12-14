@@ -529,7 +529,9 @@ fn a_query_shows_no_headings_and_rows_show_their_marks() {
 /// (module-browser.md, Headings).
 #[test]
 fn page_keys_count_the_headings_and_land_on_a_row() {
-    let mut browser = every_group();
+    // Four built-ins, so the first page passes the Built in group's end
+    // however many built-ins ship.
+    let mut browser = with_roles(vec![item_with_roles("Pad", &[])]).with_builtins(&crate::builtin::ALL[..4]);
     assert_eq!(browser.highlight(), 0, "the first row, not a heading");
     let headings = browser.model().headings.clone();
     let at = browser.highlight();
