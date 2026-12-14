@@ -462,6 +462,7 @@ fn a_display_with_a_roles_name_is_renamed() {
         items.retain(|item| item.name != "resonance");
         let module = items[0].module;
         items.push(Exposed {
+            hover: None,
             name: "resonance".into(),
             module,
             item: ItemRef::output("out"),

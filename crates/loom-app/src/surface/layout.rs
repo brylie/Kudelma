@@ -294,7 +294,8 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     }
 }
 
-/// The description a surface widget shows, and what it stands for: the
+/// The description a surface widget shows (the exposed control's own hover
+/// text, or else the inner item's), and what it stands for: the
 /// member's name and the label of its parameter, display value, or output,
 /// such as "Filter › Cutoff", naming the nested sub-patch and its surface
 /// item when the member is one.
@@ -312,9 +313,13 @@ fn inner_text(
             .map(|(id, param)| (id, ItemRef::param(param))),
         None => hierarchy.exposed_display(instance, item),
     };
-    let description = behind
-        .and_then(|(id, item)| Some(item_text(graph.node(id)?.descriptor, &item)?.1))
-        .unwrap_or_default();
+    // The exposed control's own hover text wins over the inner item's.
+    let description = match &exposed.hover {
+        Some(hover) => hover.as_str(),
+        None => behind
+            .and_then(|(id, item)| Some(item_text(graph.node(id)?.descriptor, &item)?.1))
+            .unwrap_or_default(),
+    };
     let unnamed = || (format!("module {}", exposed.module), exposed.item.name.clone());
     let (member, label) = match hierarchy.ids().get(&path.child(exposed.module)) {
         Some(id) if hierarchy.definition_of(id).is_some() => {
