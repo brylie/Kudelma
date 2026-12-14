@@ -18,7 +18,8 @@
 //! ```
 //! use loom_dsp::systems::escape_time::{EscapeTime, Set};
 //!
-//! // c = 1 runs 0, 1, 2, 5: it escapes on the third step.
+//! // c = 1 runs 0, 1, 2, 5: it escapes on the third step, so the count is
+//! // the two steps that stayed in, out of 64.
 //! let mut orbit = EscapeTime::new();
 //! let mut escaped_after = None;
 //! for _ in 0..10 {
@@ -28,7 +29,7 @@
 //!         break;
 //!     }
 //! }
-//! assert_eq!(escaped_after, Some(3.0 / 64.0));
+//! assert_eq!(escaped_after, Some(2.0 / 64.0));
 //! ```
 
 /// The most steps one tick takes, so a tick's cost has a bound.
