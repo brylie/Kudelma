@@ -31,7 +31,7 @@
 //! ```
 
 /// The most states a chain has.
-pub const MAX_STATES: usize = 16;
+pub const MAX_STATES: usize = 32;
 
 /// The counts of moves between up to [`MAX_STATES`] states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +50,11 @@ impl Default for Chain {
 }
 
 impl Chain {
+    /// A chain with no moves.
+    pub const EMPTY: Chain = Chain {
+        counts: [[0; MAX_STATES]; MAX_STATES],
+    };
+
     /// Counts one move from `from` to `to`. A count stops at 65 535 rather
     /// than wrap. A state past [`MAX_STATES`] is ignored.
     #[inline]
@@ -99,6 +104,49 @@ impl Chain {
             }
         }
         None
+    }
+
+    /// The next state after `from` when the learned counts are added to a
+    /// prior row, for `u` from 0 up to 1. The prior is scaled to sum to
+    /// `weight`, so it counts as `weight` moves already learned: the chance
+    /// of `b` is `(weight × prior[b] / Σ prior + count(from, b))` over
+    /// `(weight + row_total(from))`, the posterior mean of a Dirichlet prior
+    /// (A. Gelman and others, *Bayesian Data Analysis*, 3rd edition, 2013,
+    /// section 5.3). Only the states the prior row covers can be picked.
+    /// `None` when every weight is 0. A `u` outside 0 to 1, or NaN, is held
+    /// to the nearest end.
+    #[inline]
+    pub fn pick_blended(&self, from: usize, prior: &[f64], weight: f64, u: f32) -> Option<usize> {
+        let states = prior.len().min(MAX_STATES);
+        let prior = &prior[..states];
+        let sum: f64 = prior.iter().filter(|p| p.is_finite() && **p > 0.0).sum();
+        let scale = if sum > 0.0 && weight > 0.0 { weight / sum } else { 0.0 };
+        let row = self.counts.get(from);
+        let at = |to: usize| {
+            let p = prior[to];
+            let p = if p.is_finite() && p > 0.0 { p * scale } else { 0.0 };
+            p + row.map_or(0.0, |row| f64::from(row[to]))
+        };
+        let total: f64 = (0..states).map(at).sum();
+        if total <= 0.0 {
+            return None;
+        }
+        let u = if u.is_nan() { 0.0 } else { u.clamp(0.0, 1.0) };
+        let target = f64::from(u) * total;
+        let mut running = 0.0;
+        let mut last = None;
+        for to in 0..states {
+            let w = at(to);
+            if w <= 0.0 {
+                continue;
+            }
+            running += w;
+            last = Some(to);
+            if target < running {
+                return last;
+            }
+        }
+        last
     }
 
     /// Forgets every move.

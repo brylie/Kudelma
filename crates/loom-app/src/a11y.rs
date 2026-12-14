@@ -95,6 +95,9 @@ pub(crate) struct Access {
     /// The cell of a step grid the last focus request puts the keys on, as
     /// lane and step.
     pub(crate) focus_cell: Option<(usize, usize)>,
+    /// The key of a Keys widget the last focus request puts the keyboard
+    /// on, from C.
+    pub(crate) focus_piano: Option<u8>,
     /// The point or segment of a curve the last focus request selects.
     pub(crate) focus_curve: Option<loom_canvas::CurvePart>,
     /// True when the last focus request opens the typed field on its cell:
@@ -105,6 +108,9 @@ pub(crate) struct Access {
     /// The cell the keyboard is on inside the focused step grid, as the
     /// canvas last said.
     pub(crate) cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keyboard is on inside the focused Keys widget, from C,
+    /// as the canvas last said.
+    pub(crate) piano: Option<u8>,
     /// The part selected inside the focused curve, as the canvas last said.
     pub(crate) curve: Option<loom_canvas::FocusedCurve>,
     /// The point whose height slider a screen reader focused: the tree
@@ -151,10 +157,12 @@ impl Access {
         self.focus_request.2 = None;
         self.focus_handle = None;
         self.focus_cell = None;
+        self.focus_piano = None;
         self.focus_curve = None;
         self.curve_level = None;
         self.focus_typing = false;
         self.handle = None;
+        self.piano = None;
         self.curve = None;
         self.typed = None;
         self.typed_request.1 = None;
@@ -428,6 +436,7 @@ impl crate::App {
             let face = described.is_some_and(|w| w.face_spec().is_some());
             let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
             let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
+            let keys = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Keys { .. }));
             let show = described.is_some_and(|w| w.shows_grid().is_some());
             let chord = described.and_then(|w| w.picks_chord());
             let kind = if let Some((_, field)) = chord {
@@ -438,6 +447,8 @@ impl crate::App {
                 tree::WidgetKey::Grid
             } else if curve {
                 tree::WidgetKey::Curve
+            } else if keys {
+                tree::WidgetKey::Keys
             } else if show {
                 tree::WidgetKey::Show
             } else if !control {
@@ -454,6 +465,7 @@ impl crate::App {
             ids.set_focus(module, widget);
             ids.focus_handle = self.a11y.handle;
             ids.focus_cell = self.a11y.cell;
+            ids.focus_piano = self.a11y.piano;
             ids.focus_curve = self.a11y.curve;
             ids.focus_curve_level =
                 self.a11y.curve_level.is_some() && self.a11y.curve_level == self.a11y.curve.map(|curve| curve.part);
@@ -471,6 +483,16 @@ impl crate::App {
                 name
             } else if !view.label.is_empty() {
                 view.label.clone()
+            } else if let Some(keys) = self
+                .session
+                .values
+                .get(tile.id, index)
+                .and_then(|value| value.keys.as_ref())
+            {
+                // The toolbar is named by its module and the notes it plays:
+                // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
+                let module = node.map_or("Keys", |node| node.descriptor.name);
+                format!("{module}, {}", keys.range_words())
             } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID.
@@ -539,6 +561,11 @@ impl crate::App {
                         }
                     }),
                     about,
+                    keys: self
+                        .session
+                        .values
+                        .get(tile.id, index)
+                        .and_then(|value| value.keys.clone()),
                 },
             );
         }
@@ -903,6 +930,7 @@ impl crate::App {
                     curve: actions::focus_curve(&ids, target),
                 };
                 self.focus_canvas_control(control, inside);
+                self.a11y.focus_piano = actions::focus_piano(&ids, target);
             }
             return Vec::new();
         }
@@ -926,6 +954,7 @@ impl crate::App {
         self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
         self.a11y.focus_cell = cell;
+        self.a11y.focus_piano = None;
         self.a11y.focus_curve = curve.map(|(part, _)| part);
         // A Focus on a point's height reports that slider, not its place
         // across, until the keys move the selection.

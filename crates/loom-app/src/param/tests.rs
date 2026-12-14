@@ -421,3 +421,13 @@ fn bits_read_whole_and_type_in_tenths() {
         assert!((back - value).abs() < 1e-5, "{value} read back as {back}");
     }
 }
+
+/// A value just below 0 rounds to "0", never "-0", as an octave of -0.4
+/// would on a sheet's widest-text cell.
+#[test]
+fn a_value_just_below_zero_reads_as_zero() {
+    let octave = param("octave", -4.0, 4.0, 0.0, "").integer();
+    assert_eq!(format(&octave, -0.4), "0");
+    assert_eq!(format(&octave, -1.0), "-1");
+    assert!(!format(&GAIN, -0.0001).starts_with('-'));
+}

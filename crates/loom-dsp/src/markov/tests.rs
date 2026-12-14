@@ -81,3 +81,39 @@ fn totals_out_of_range_and_clear() {
     chain.clear();
     assert_eq!(chain, Chain::default());
 }
+
+/// With nothing learned, a blended pick follows the prior's shares.
+#[test]
+fn a_blended_pick_with_nothing_learned_follows_the_prior() {
+    let chain = Chain::default();
+    let prior = [1.0, 3.0];
+    assert_eq!(chain.pick_blended(0, &prior, 16.0, 0.2), Some(0));
+    assert_eq!(chain.pick_blended(0, &prior, 16.0, 0.3), Some(1));
+    assert_eq!(chain.pick_blended(0, &prior, 16.0, 1.0), Some(1));
+}
+
+/// The prior counts as `weight` moves: four moves to state 0 against a prior
+/// worth 4 all on state 1 make an even split.
+#[test]
+fn the_prior_counts_as_weight_moves() {
+    let mut chain = Chain::default();
+    for _ in 0..4 {
+        chain.add(0, 0);
+    }
+    let prior = [0.0, 2.0];
+    assert_eq!(chain.pick_blended(0, &prior, 4.0, 0.49), Some(0));
+    assert_eq!(chain.pick_blended(0, &prior, 4.0, 0.51), Some(1));
+    // Weight 0 is what it learned alone.
+    assert_eq!(chain.pick_blended(0, &prior, 0.0, 0.99), Some(0));
+}
+
+/// No prior and nothing learned is no pick; states past the prior row are
+/// never picked.
+#[test]
+fn a_blended_pick_stays_inside_the_prior_row() {
+    let mut chain = Chain::default();
+    assert_eq!(chain.pick_blended(0, &[0.0, 0.0], 8.0, 0.5), None);
+    chain.add(0, 5);
+    assert_eq!(chain.pick_blended(0, &[1.0, 1.0], 0.0, 0.5), None);
+    assert_eq!(chain.pick_blended(0, &[f64::NAN, 1.0], 1.0, 0.0), Some(1));
+}

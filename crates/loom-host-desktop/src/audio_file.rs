@@ -10,6 +10,7 @@ use crate::audio_folder::{Encoded, encode_at_most};
 use loom_codecs::flac;
 use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
+    WAVETABLE_FRAME, wavetable_default_length, wavetable_length_problem,
 };
 use loom_patch::data::name;
 use std::collections::{BTreeSet, HashMap};
@@ -62,6 +63,15 @@ pub enum LoadError {
     Empty,
     /// Shorter than one frame of a slot that holds frames.
     ShorterThanFrame(u32),
+    /// A frame length that a patch states for a wavetable and that cannot be
+    /// read: not one this version reads, or longer than the file
+    /// (`docs/design/wavetables.md`, In the patch file).
+    FrameLength {
+        /// The stated length.
+        length: u32,
+        /// Whether it is longer than the file, rather than not one it reads.
+        longer: bool,
+    },
     /// The patch has no room for it.
     NoRoom(Limit),
     /// A file that the player loaded, and that is past the limit of files once it is
@@ -115,6 +125,18 @@ impl fmt::Display for LoadError {
             Self::NoLength => f.write_str("it does not say how long it is"),
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
+            Self::FrameLength { length, longer: true } => {
+                write!(
+                    f,
+                    "its frame length, {}, is longer than the file",
+                    count_text(u64::from(*length))
+                )
+            }
+            Self::FrameLength { length, longer: false } => write!(
+                f,
+                "its frame length, {}, is not one that this version reads",
+                count_text(u64::from(*length))
+            ),
             Self::NoRoom(limit) => limit.fmt(f),
             Self::TooLarge { encoded, room } => f.write_str(&file_too_large(*encoded, *room)),
             Self::Changed => f.write_str("it changed on the disk"),
@@ -180,6 +202,21 @@ pub enum Kept {
     /// Frames of the slot's frame length kept, and in the file when that is
     /// known.
     Frames(u64, Option<u64>),
+}
+
+impl Kept {
+    /// A cut of a wavetable, counted in samples, as frames of `length`: the
+    /// whole frames kept, and those the file holds, its last one counted when it
+    /// is not whole (`docs/design/wavetables.md`, Words).
+    fn in_frames_of(self, length: u32) -> Self {
+        match self {
+            Self::Frames(kept, of) => {
+                let length = u64::from(length.max(1));
+                Self::Frames(kept / length, of.map(|of| of.div_ceil(length)))
+            }
+            seconds @ Self::Seconds(..) => seconds,
+        }
+    }
 }
 
 /// What was changed on the way in.
@@ -299,6 +336,16 @@ pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     read_audio(&file, path, load, None, Some(load.room.files))
 }
 
+/// How a load learns the frame length of a wavetable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stated {
+    /// A file the player chose: the default for its length.
+    Chosen,
+    /// A file a patch names, with the length it states, if any. None is the
+    /// slot's own, 2,048.
+    Named(Option<u32>),
+}
+
 /// Loads the file a patch names, when it is as a look `seen` it: audio of the
 /// same size, rate, channels, bits, and frames. Any other is not decoded.
 ///
@@ -312,7 +359,8 @@ pub fn load_named(named: &AudioFile, seen: &Seen, load: &Load<'_>) -> Result<Loa
     };
     let base = named.base.as_deref().ok_or(LoadError::NotAllowed)?;
     let (path, file) = open_named(base, &named.file)?;
-    read_audio(&file, &path, load, Some((named.scale, expected)), None)
+    let named = Some((named.scale, expected, named.frame_length));
+    read_audio(&file, &path, load, named, None)
 }
 
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
@@ -393,11 +441,12 @@ fn read_audio(
     file: &File,
     path: &Path,
     load: &Load<'_>,
-    named: Option<(Scale, FileFacts)>,
+    named: Option<(Scale, FileFacts, Option<u32>)>,
     ceiling: Option<u64>,
 ) -> Result<Loaded, LoadError> {
     let facts_of_file = file.metadata()?;
-    let scale = named.map(|(scale, _)| scale);
+    let scale = named.map(|(scale, ..)| scale);
+    let stated = named.map_or(Stated::Chosen, |(.., length)| Stated::Named(length));
     let formats = if named.is_some() {
         Formats::InPatch
     } else {
@@ -411,7 +460,7 @@ fn read_audio(
     };
     let mut reader = open()?;
     let facts = reader.facts();
-    if let Some((_, expected)) = named
+    if let Some((_, expected, _)) = named
         && FileFacts::of(&facts, facts_of_file.len()) != Some(expected)
     {
         return Err(LoadError::Changed);
@@ -429,8 +478,13 @@ fn read_audio(
         }
     };
     let (frames, kept) = frames_to_read(&facts, in_file, &load.limits)?;
+    let table_length = table_length(frames, &load.limits, stated)?;
+    let kept = match (kept, table_length) {
+        (Some(kept), Some(length)) => Some(kept.in_frames_of(length)),
+        (kept, _) => kept,
+    };
     let channels = facts.channels.min(load.limits.channels);
-    check_room(frames, channels, &facts, load)?;
+    check_room(frames, channels, table_length, &facts, load)?;
 
     let (audio, cleaned) = decode::decode(&mut reader, frames, channels, scale, stop)?;
     if frames as u64 == in_file {
@@ -439,6 +493,10 @@ fn read_audio(
     let encoded = ceiling.map(|ceiling| encode_at_most(&audio, stop, ceiling));
     let encoded = encoded.transpose()?.map(Arc::new);
     let buffer = Buffer::convert(Arc::new(audio), &load.limits, load.sample_rate, stop)?;
+    let buffer = match table_length {
+        Some(length) => buffer.with_frame_length(Some(length)),
+        None => buffer,
+    };
     let buffer = buffer.with_slices(load.slices.clone());
     let slices: BTreeSet<usize> = load.slices.iter().copied().collect();
     let changes = Changes {
@@ -492,6 +550,16 @@ fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(u
     let is_cut = (frames as u64) < in_file;
     // What a FLAC file states is only checked when all of it is read.
     let is_known = !facts.is_claim || !is_cut;
+    // A wavetable keeps its audio whole, as only the build of its levels cuts
+    // it to frames: up to 1,048,576 samples, whatever its frame length. The cut
+    // is said in frames of 1 sample here, and in the table's own frames once
+    // its length is known ([`Kept::in_frames_of`]).
+    if limits.wavetable {
+        return Ok((
+            frames,
+            is_cut.then(|| Kept::Frames(frames as u64, is_known.then_some(in_file))),
+        ));
+    }
     let Some(length) = limits.frame_length else {
         let seconds = |frames: u64| frames as f64 / f64::from(facts.sample_rate);
         let of = is_known.then(|| seconds(in_file));
@@ -508,6 +576,35 @@ fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(u
     Ok((whole * length_in, is_cut.then_some(Kept::Frames(whole as u64, of))))
 }
 
+/// The frame length that a wavetable slot reads `frames` samples in, or
+/// `None` for a slot that is not one. A chosen file takes the default for its
+/// length, and a file a patch names the length it states, or the slot's own.
+///
+/// # Errors
+///
+/// [`LoadError::FrameLength`] for a stated length that cannot be read.
+fn table_length(frames: usize, limits: &BufferSpec, stated: Stated) -> Result<Option<u32>, LoadError> {
+    if !limits.wavetable {
+        return Ok(None);
+    }
+    // One cycle has at least 2 samples, so a file of 1 is shorter than one
+    // frame of any length, whatever it states.
+    if frames < 2 {
+        return Err(LoadError::ShorterThanFrame(2));
+    }
+    let length = match stated {
+        Stated::Chosen => wavetable_default_length(frames),
+        Stated::Named(length) => length.or(limits.frame_length).unwrap_or(WAVETABLE_FRAME),
+    };
+    match wavetable_length_problem(frames, length) {
+        None => Ok(Some(length)),
+        Some(_) => Err(LoadError::FrameLength {
+            length,
+            longer: frames < length as usize,
+        }),
+    }
+}
+
 /// The most frames that the room left in memory for originals can take. It errs high
 /// by a frame, or for a slot of frames by up to one of those, so a file that fits is
 /// never counted short and one that does not is never cut to fit.
@@ -516,16 +613,25 @@ fn frames_with_room(facts: &Facts, load: &Load<'_>) -> u64 {
     let memory = load.room.originals / (channels * size_of::<f32>() as u64);
     let frames = memory.saturating_add(1);
     // A slot keeps whole frames: past the room means a whole frame past it.
-    load.limits.frame_length.map_or(frames, |length| {
+    // A wavetable keeps its audio whole, and its levels are counted with the
+    // room, so this errs high for it.
+    let frame_length = load.limits.frame_length.filter(|_| !load.limits.wavetable);
+    frame_length.map_or(frames, |length| {
         let length = u64::from(length.max(1));
         frames.div_ceil(length).saturating_mul(length)
     })
 }
 
 /// Checks that the patch has room for this much audio.
-fn check_room(frames: usize, channels: usize, facts: &Facts, load: &Load<'_>) -> Result<(), LoadError> {
+fn check_room(
+    frames: usize,
+    channels: usize,
+    table_length: Option<u32>,
+    facts: &Facts,
+    load: &Load<'_>,
+) -> Result<(), LoadError> {
     let rate = facts.sample_rate as f32;
-    let takes = PlaceAudio::of_kept(0, frames, channels, rate, &load.limits, load.sample_rate);
+    let takes = PlaceAudio::of_kept(0, frames, channels, rate, table_length, &load.limits, load.sample_rate);
     let Amounts {
         originals, converted, ..
     } = load.room;

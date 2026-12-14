@@ -387,7 +387,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         WidgetKind::Knob => format!("Knob: {}", param(w.bind())),
         WidgetKind::Fader { .. } => format!("Fader: {}", param(w.bind())),
         WidgetKind::Number => format!("Number: {}", param(w.bind())),
-        WidgetKind::XyPad { y } => format!("XY pad: {}, {}", param(w.bind()), param(y)),
+        WidgetKind::XyPad { y, .. } => format!("XY pad: {}, {}", param(w.bind()), param(y)),
         WidgetKind::Range { high, .. } => format!("Range: {} to {}", param(w.bind()), param(high)),
         WidgetKind::Toggle => format!("Toggle: {}", param(w.bind())),
         WidgetKind::Radio => {
@@ -406,6 +406,12 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             param(w.bind()),
             param(hold),
             param(mode)
+        ),
+        // The keys: one octave, the octave it plays, and the holds that are
+        // never saved (panel-widgets.md, Keys).
+        WidgetKind::Keys { octave } => format!(
+            "Keys: one octave, C to B, at {}; each key holds one of 12 parameters that are never saved",
+            param(octave)
         ),
         WidgetKind::Light => {
             let light = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(

@@ -1,8 +1,17 @@
 //! The gate set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
-use loom_core::param;
+use loom_core::{input, param};
 use loom_modules::gate;
+
+/// Why Markov's line differs after a huge input: the step is real.
+const MARKOV_STEPS: &str = "A huge clock, phase, or reset is a real step or a real start again, so Markov takes a pick from its stream early and its line runs on from another note for good: the note it is on is memory, as a sequencer's step is. With Learn on, a huge gate on Played is a real rising edge too, and the huge pitch it reads is not learned, so what it learned differs as well. Its pitch stays in its register.";
+
+/// The gate set's part of [`super::EXCEPTIONS`].
+pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
+    (input!(gate::MARKOV, "phase"), MARKOV_STEPS),
+    (input!(gate::MARKOV, "reset"), MARKOV_STEPS),
+];
 
 /// The gate set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
@@ -15,7 +24,13 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: gate::MARKOV.id,
         inputs: Inputs::Busy,
-        setting: Some((param!(gate::MARKOV, "learn"), 1.0)),
-        reason: "With Learn on and a busy line on Pitch and Played, a huge gate on Played is a real rising edge. The huge pitch it reads is not learned, so the busy line's note at that edge is missed, so what it learned differs from the clean render for good: it is memory, as a note source keeps a note read at a rise. Its pitch stays within 10 octaves of middle C.",
+        setting: None,
+        reason: MARKOV_STEPS,
+    },
+    AllInputException {
+        module: gate::MARKOV.id,
+        inputs: Inputs::DefaultPlaying,
+        setting: None,
+        reason: MARKOV_STEPS,
     },
 ];

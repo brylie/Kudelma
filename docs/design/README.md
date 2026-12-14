@@ -115,6 +115,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Panic](panic.md) | None (builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) and [ADR-0019](../adr/0019-output-safety-stage.md)) | Agreed, M1 |
 | [Patch library](patch-library.md) | [ADR-0084](../adr/0084-the-patch-library-is-served-as-static-files-from-the-project-site.md), [ADR-0085](../adr/0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) | Agreed, M4 |
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M4 |
+| [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Polyphony and voice allocation](polyphony.md) | [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), refining [ADR-0020](../adr/0020-inferred-channel-count.md); [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | Agreed, M2; the M3 sources are followed as checks only |
 | [Port and parameter text](port-and-parameter-text.md) | [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) | Implemented, M1 |
 | [Port ranges](port-ranges.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Tier 1 Agreed (M1), Tiers 2 and 3 Agreed (M3.5) |

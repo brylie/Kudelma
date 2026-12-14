@@ -11,6 +11,7 @@ mod distort;
 mod dynamics;
 mod env;
 mod eq;
+mod field;
 mod filter;
 mod fx;
 mod gate;
@@ -18,6 +19,7 @@ mod lfo;
 mod logic;
 mod note;
 mod osc;
+mod pattern;
 mod phase;
 mod phys;
 mod pitch;
@@ -34,8 +36,10 @@ const EXCEPTIONS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     distort::EXCEPTIONS,
     dynamics::EXCEPTIONS,
     env::EXCEPTIONS,
+    field::EXCEPTIONS,
     filter::EXCEPTIONS,
     fx::EXCEPTIONS,
+    gate::EXCEPTIONS,
     lfo::EXCEPTIONS,
     logic::EXCEPTIONS,
     note::EXCEPTIONS,
@@ -114,11 +118,13 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     dynamics::ALL_INPUT_EXCEPTIONS,
     env::ALL_INPUT_EXCEPTIONS,
     eq::ALL_INPUT_EXCEPTIONS,
+    field::ALL_INPUT_EXCEPTIONS,
     filter::ALL_INPUT_EXCEPTIONS,
     fx::ALL_INPUT_EXCEPTIONS,
     gate::ALL_INPUT_EXCEPTIONS,
     logic::ALL_INPUT_EXCEPTIONS,
     osc::ALL_INPUT_EXCEPTIONS,
+    pattern::ALL_INPUT_EXCEPTIONS,
     phase::ALL_INPUT_EXCEPTIONS,
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,

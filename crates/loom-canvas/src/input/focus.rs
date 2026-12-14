@@ -62,6 +62,10 @@ pub(super) enum FocusMode {
     /// The keyboard is inside a step grid, on one cell (panel-widgets.md,
     /// Step grid, Keyboard).
     Grid(GridFocus),
+    /// The roving key of a Keys widget, from C (panel-widgets.md, Keys).
+    /// The widget has no inside mode: this is set on a press or an arrow,
+    /// and browsing a Keys widget means its key last used.
+    Keys(u8),
     /// The keyboard or a press picked a point or a segment of a curve
     /// (panel-widgets.md, Curve, Keyboard).
     Curve(CurveFocus),
@@ -191,6 +195,25 @@ impl FocusState {
             && matches!(c.mode, FocusMode::Browse | FocusMode::Face(_))
         {
             c.mode = face.map_or(FocusMode::Browse, FocusMode::Face);
+        }
+    }
+
+    /// The roving key of the focused Keys widget, if a press or an arrow
+    /// set one.
+    pub(super) fn piano_key(&self) -> Option<u8> {
+        match self.mode() {
+            Some(FocusMode::Keys(key)) => Some(*key),
+            _ => None,
+        }
+    }
+
+    /// Puts the roving key of the focused Keys widget on `key`. Nothing
+    /// changes with no focus, or with a list or field open.
+    pub(super) fn set_piano_key(&mut self, key: u8) {
+        if let Self::Control(c) = self
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Keys(_))
+        {
+            c.mode = FocusMode::Keys(key);
         }
     }
 
@@ -425,6 +448,7 @@ impl CanvasModel<'_> {
                     && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
                     && self.grid_drawn(focused.module, focused.widget, cell.lane) > 0
             }
+            FocusMode::Keys(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys)),
             // A part stays selected while its curve shows on the selected
             // tile with data: one moved past the end moves below.
             FocusMode::Curve(_) => {

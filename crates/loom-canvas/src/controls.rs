@@ -110,6 +110,99 @@ pub struct WidgetValue {
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
+    /// The Keys widget: which keys are held and latched, and its C's name.
+    /// `None` for every other widget.
+    pub keys: Option<KeysValue>,
+    /// True while a readout shows its words for no value yet, such as "No
+    /// notes yet", in place of a value: drawn dim (panel-widgets.md,
+    /// Readout).
+    pub empty: bool,
+}
+
+/// What a Keys widget shows (panel-widgets.md, Keys).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct KeysValue {
+    /// A bit per key, C in bit 0: high while the key is held, latched or not.
+    pub held: u16,
+    /// A bit per key: high while the key is latched.
+    pub latched: u16,
+    /// The name of the C the keys start on, such as "C4".
+    pub c_name: String,
+    /// The octave number the keys play in: 4 for C4 to B4.
+    pub octave: i32,
+    /// The octave number each held key sounds in, taken at its press, so a
+    /// key held across an octave change keeps its name.
+    pub sounding: [i8; crate::keys::KEYS],
+}
+
+impl KeysValue {
+    /// True while key `key` is held.
+    pub fn is_held(&self, key: usize) -> bool {
+        self.held & (1 << key) != 0
+    }
+
+    /// True while key `key` is held in another octave than the keys play
+    /// now, as after Up with a key latched: its fill is dimmed
+    /// (panel-widgets.md, Keys).
+    pub fn is_away(&self, key: usize) -> bool {
+        self.is_held(key) && i32::from(self.sounding[key.min(crate::keys::KEYS - 1)]) != self.octave
+    }
+
+    /// True while key `key` is latched.
+    pub fn is_latched(&self, key: usize) -> bool {
+        self.latched & (1 << key) != 0
+    }
+
+    /// The range the keys play, as a screen reader says it: "C4 to B4".
+    pub fn range_words(&self) -> String {
+        format!("C{0} to B{0}", self.octave)
+    }
+
+    /// Key `key` as a screen reader says it, with its state: "C4", "C sharp
+    /// 4, held", "C4, latched" (panel-widgets.md, Keys). A held key says the
+    /// octave it sounds in, which an octave change since its press leaves.
+    pub fn key_words(&self, key: usize) -> String {
+        const NAMES: [&str; crate::keys::KEYS] = [
+            "C",
+            "C sharp",
+            "D",
+            "D sharp",
+            "E",
+            "F",
+            "F sharp",
+            "G",
+            "G sharp",
+            "A",
+            "A sharp",
+            "B",
+        ];
+        let name = NAMES[key.min(crate::keys::KEYS - 1)];
+        let octave = if self.is_held(key) {
+            i32::from(self.sounding[key.min(crate::keys::KEYS - 1)])
+        } else {
+            self.octave
+        };
+        let note = if name.len() > 1 {
+            format!("{name} {octave}")
+        } else {
+            format!("{name}{octave}")
+        };
+        if self.is_latched(key) {
+            format!("{note}, latched")
+        } else if self.is_held(key) {
+            format!("{note}, held")
+        } else {
+            note
+        }
+    }
+
+    /// How many keys are held, latched or not, as words: "2 keys held".
+    pub fn held_words(&self) -> String {
+        match self.held.count_ones() {
+            1 => "1 key held".to_string(),
+            count => format!("{count} keys held"),
+        }
+    }
 }
 
 /// The end of a control's travel its value is past.
@@ -779,7 +872,7 @@ impl ControlGeometry {
                             ));
                         }
                     }
-                    WidgetViewKind::XyPad { .. } => {
+                    WidgetViewKind::XyPad { corners, .. } => {
                         let area = xy_area(rect, style);
                         let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
@@ -796,6 +889,16 @@ impl ControlGeometry {
                             style.surfaces.control_edge,
                             style.canvas.controls.body_edge,
                         ));
+                        // A tick in each corner that names an output, so
+                        // the corner is its label (panel-widgets.md, XY pad).
+                        if corners.is_some() {
+                            let line = style.canvas.controls.corner_tick_line;
+                            for corner in 0..4 {
+                                for arm in corner_tick(area, corner, line, style) {
+                                    shapes.push(Shape::new(arm, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                                }
+                            }
+                        }
                         let marks = [
                             (ControlPart::Main, modulation),
                             (
@@ -1245,6 +1348,10 @@ impl ControlGeometry {
                     // (`data_view.rs`).
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
+                    WidgetViewKind::Keys => {
+                        let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
+                        shapes.extend(keys_shapes(rect, keys, style));
+                    }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
                         let bands: Vec<[f32; 2]> = face
@@ -1667,6 +1774,43 @@ pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
     style.meter(zone)
 }
 
+/// The keys of a Keys widget: white keys first, then the black keys over
+/// them, each held key in the amber of its own kind, and a dot at the foot
+/// of each latched key (panel-widgets.md, Keys). The gaps are the tile's
+/// colour showing between the keys, so a key has no edge.
+fn keys_shapes(rect: Rect, keys: Option<&crate::KeysValue>, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let surfaces = &style.surfaces;
+    let order = (0..crate::keys::KEYS)
+        .filter(|&key| !crate::keys::is_black(key))
+        .chain((0..crate::keys::KEYS).filter(|&key| crate::keys::is_black(key)));
+    let mut shapes = Vec::with_capacity(crate::keys::KEYS + 2);
+    for key in order {
+        let black = crate::keys::is_black(key);
+        let held = keys.is_some_and(|k| k.is_held(key));
+        let away = keys.is_some_and(|k| k.is_away(key));
+        let fill = match (black, held, away) {
+            (false, false, _) => surfaces.key_white,
+            (true, false, _) => surfaces.key_black,
+            (false, true, false) => surfaces.key_held_white,
+            (true, true, false) => surfaces.key_held_black,
+            (false, true, true) => surfaces.key_away_white,
+            (true, true, true) => surfaces.key_away_black,
+        };
+        let body = crate::keys::key_rect(rect, key, style);
+        shapes.push(Shape::new(body, controls.key_radius, fill, fill, 0.0));
+        if keys.is_some_and(|k| k.is_latched(key)) {
+            // Against the held fill: the light of a white key on a dark
+            // amber, the dark of a black key on a bright one.
+            let dot = if black { surfaces.key_black } else { surfaces.key_white };
+            let size = controls.key_dot;
+            let centre = Point::new(body.center_x(), body.y + body.height - size * 1.5);
+            shapes.push(circle(centre, size * 0.5, dot, dot, 0.0));
+        }
+    }
+    shapes
+}
+
 /// The keyboard focus ring of a control, and its corner radius: around the
 /// control itself, never its caption, so a value shown there stays clear
 /// (panels.md, Interaction).
@@ -1723,6 +1867,9 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
             )
         }
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
+        // Round the whole keyboard; the focused key has its own ring and
+        // bar inside (panel-widgets.md, Keys).
+        WidgetViewKind::Keys => (rect.expand(plain.gap), plain.radius),
         // The options, below the caption row.
         WidgetViewKind::Radio { .. } => (
             Rect::new(
@@ -2175,6 +2322,34 @@ pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: Contr
 
 /// An XY pad's square: above the caption row, with room at the left and at
 /// the bottom for the modulation bars.
+/// The two arms of the L-shaped tick in corner `corner` of an XY pad's
+/// `area`, top left, top right, bottom left, then bottom right: a line
+/// `line` wide along each edge, from the corner inward (panel-widgets.md,
+/// XY pad).
+pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect; 2] {
+    let (length, inset) = (
+        style.canvas.controls.corner_tick,
+        style.canvas.controls.corner_tick_inset,
+    );
+    let left = area.x + inset;
+    let right = area.x + area.width - inset;
+    let top = area.y + inset;
+    let bottom = area.y + area.height - inset;
+    let (x, y) = match corner {
+        0 => (left, top),
+        1 => (right - line, top),
+        2 => (left, bottom - line),
+        _ => (right - line, bottom - line),
+    };
+    // Each arm runs from the corner's own point into the pad.
+    let across_x = if corner.is_multiple_of(2) { x } else { right - length };
+    let down_y = if corner < 2 { y } else { bottom - length };
+    [
+        Rect::new(Point::new(across_x, y), Size::new(length, line)),
+        Rect::new(Point::new(x, down_y), Size::new(line, length)),
+    ]
+}
+
 pub fn xy_area(rect: Rect, style: &Style) -> Rect {
     let away = style.canvas.controls.xy_bar_away + style.canvas.controls.xy_bar;
     let inset = style.canvas.controls.xy_inset;

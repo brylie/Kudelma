@@ -179,8 +179,10 @@ fn a_load_is_one_step() {
 /// A wavetable's row counts frames of its own length, not the slot's.
 #[test]
 fn a_wavetable_row_counts_its_own_frames() {
-    let (mut app, module) = app_with_module();
-    let slot = data_index!(test_modules::DATA, "wavetable");
+    let (mut app, _) = app_with_module();
+    let module = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
+    app.commit();
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
     let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(1_024));
     app.session
         .controller
@@ -188,6 +190,28 @@ fn a_wavetable_row_counts_its_own_frames() {
         .unwrap();
     let rows = rows(&mut app, module);
     assert!(rows.contains(&("4 frames, mono".to_string(), false)), "{rows:?}");
+}
+
+/// A table put in a wavetable slot has its levels built off the UI thread,
+/// and then plays them; a slot at its default plays Basic, which the app built
+/// for it (`docs/design/wavetables.md`, rules 13, 14, and 22).
+#[test]
+fn a_new_table_has_its_levels_built() {
+    let (mut app, _) = app_with_module();
+    let module = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
+    app.commit();
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.session.controller.levels_to_build().is_empty(), "Basic plays");
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
+    let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(2_048));
+    app.session
+        .controller
+        .set_data(module, slot, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    assert_eq!(app.session.controller.levels_to_build().len(), 1);
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.session.controller.levels_to_build().is_empty(), "the table plays");
+    assert!(app.session.audio.job.is_none() && app.session.audio.unbuilt.is_empty());
 }
 
 /// What was changed on the way in is said: a cut, a mix to mono, and samples
@@ -706,7 +730,7 @@ fn a_refused_file_is_tried_once() {
     let arrived = Arrived {
         session: app.session.id,
         job,
-        result: Ok(empty),
+        result: Ok(Done::loaded(empty)),
     };
     let next = held_work(&mut app, AppMessage::AudioData(Message::Arrived(Box::new(arrived))));
     assert!(next.is_empty(), "it is not tried again");

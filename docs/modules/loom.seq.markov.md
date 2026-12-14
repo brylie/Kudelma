@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Learns which note follows which from a line you play, then plays a line that keeps those moves in the same proportions but never quite repeats. What it learns is not saved yet: closing or reopening the patch, or Panic, clears it.
+Plays a line in the patch scale that moves the way melodies do, each note picked from a style of melody (Folk, Hymn, Song, or Wide) and from what you teach it with Learn. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on.
 
 | | |
 |---|---|
@@ -17,17 +17,17 @@ Learns which note follows which from a line you play, then plays a line that kee
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Steps steps. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge plays one step, in Clock mode while the phase input has no cable. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to the first note it learned, at the next step. It does not forget. |
-| **Pitch** (`pitch`) | pitch | 0 | The notes to learn from, read as each one starts on Played. A note more than 10 octaves from middle C is not learned. |
-| **Played** (`played`) | gate | 0 | The gate of the notes to learn from. While Learn is on, each rising edge learns the note on Pitch. |
+| **Reset** (`reset`) | gate | 0 | A rising edge goes back to the first note at the next step. It does not forget what it learned. |
+| **Pitch** (`pitch`) | pitch | 0 | The notes to learn from, read as each one starts on Played, moved by octaves into the register and snapped to its nearest note. A note more than 10 octaves from middle C is not learned. |
+| **Played** (`played`) | gate | 0 | The gate of the notes to learn from. While Learn is on, each rising edge learns the note on Pitch. With no cable there is nothing to learn, and the style plays. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Pitch** (`pitch`) | pitch | bipolar | The note it plays, held between steps. 0 until its first note. |
-| **Gate** (`gate`) | gate | unipolar | Rises on each step and falls after the length. Low until it has learned a note. |
-| **Trigger** (`trigger`) | gate | unipolar | Fires once on each step. Silent until it has learned a note. |
+| **Pitch** (`pitch`) | pitch | bipolar | The note it plays, held between steps. 0 until its first step. |
+| **Gate** (`gate`) | gate | unipolar | Rises on each step and falls after the length. Low while the register has no note. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires once on each step that plays a note. |
 
 ## Parameters
 
@@ -35,36 +35,47 @@ Learns which note follows which from a line you play, then plays a line that kee
 |---|---|---|---|
 | **Source** (`source`) | Phase or Clock | Phase | Phase: the steps come from the phase. Clock: each clock plays one step, while the phase input has no cable. |
 | **Steps** (`steps`) | 1 to 32, whole numbers | 8 | How many steps one phase cycle plays: 8 in a bar plays eighth notes in 4/4. |
+| **Style** (`style`) | Folk, Hymn, Song, Wide, or Even | Folk | How the line moves, from published statistics of melodies. Folk: mostly steps, in a narrow range. Hymn: the smallest steps, the narrowest range. Song: steps with more room. Wide: larger leaps over a wide range. Even: every note alike, to hear what the others add. |
+| **Lowest** (`lowest`) | -36 to 36 st, whole numbers | 0 st | The lowest note it plays, in semitones from middle C. |
+| **Span** (`span`) | 1 to 48 st, whole numbers | 24 st | How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32. |
 | **Learn** (`learn`) | Off or On | Off | On: each note played on Pitch and Played adds one move from the note before. Turning it on starts a new take, so no move joins two takes. |
-| **Clear** (`clear`) | 0 to 1, whole numbers, not saved | 0 | Forgets every note and move it learned, once per press. Never saved. |
+| **Weight** (`weight`) | 0 to 64, whole numbers | 16 | How many learned moves the style counts as. At 16, sixteen learned moves out of a note weigh as much as the style. At 0, a note with learned moves plays only those. |
+| **Clear** (`clear`) | 0 to 1, whole numbers, not saved | 0 | Forgets every move it learned, once per press, and the style plays on. Never saved. |
 | **Length** (`length`) | 0.01 to 1 (shown as 1% to 100%) | 50% | How much of each step the gate is high, read as the step starts. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the line it plays from what it learned. The same seed and the same moves give the same line. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the line. The same seed, style, and moves give the same line. |
+| **Scale** (`scale`) | Patch or Own | Patch | Patch: the notes follow the patch's scale. Own: this module's own notes, over the patch tuning, with every note on until you edit them. |
 
 ## Panel
 
-12 by 10 grid units.
+12 by 15 grid units.
 
+- Select: **Style** (`style`)
 - Select: **Source** (`source`)
+- Number: **Seed** (`seed`)
 - Number: **Steps** (`steps`)
-- Toggle: **Learn** (`learn`)
+- Knob: **Lowest** (`lowest`)
+- Knob: **Span** (`span`)
 - Knob: **Length** (`length`)
+- Toggle: **Learn** (`learn`)
+- Number: **Weight** (`weight`)
 - Button: **Clear** (`clear`) (momentary)
-- Readout: **Notes** (`notes`): How many notes and moves it has learned, up to 16 notes. Not saved yet: closing or reopening the patch, or Panic, clears it.
-- Readout: **Saved** (`saved`): Whether it has learned anything that is not saved. What it learns lives only while the patch is open: closing or reopening the patch, or Panic, clears it.
+- Readout: **Degree** (`degree`): The degree of the scale it is playing, counted from 1 at the root; 0 before the first step.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## Notes
 
-**Teach it.** Cable a line's pitch to **Pitch** and its gate to **Played**, then turn **Learn** on. Each note adds one move from the note before. Turn Learn off to keep what it has, or press **Clear** to forget it. Turning Learn on again starts a new take, so the last note of one take never leads into the first of the next.
+**It plays at once.** With nothing cabled it plays a line in the patch scale from its first step, in the style you pick: Folk moves mostly by step in a narrow range, Wide leaps more, and Even plays every note of the register alike. **Lowest** and **Span** set the register, at most 32 notes.
 
-**What it learned is not saved yet.** It lives while the patch is open, and an edit elsewhere in the patch keeps it. Closing the patch, reopening it, or **Panic** clears it. Saving it comes later.
+**Teach it.** Cable a line's pitch to **Pitch** and its gate to **Played**, then turn **Learn** on. Each note adds one move from the note before. A note outside the register is moved by octaves into it and learned as the nearest scale note. **Weight** says how many learned moves the style counts as. Turn Learn off to keep what it has, or press **Clear** to go back to the style alone. Turning Learn on again starts a new take, so the last note of one take never leads into the first of the next.
 
-**Silent until it learns.** Before its first note it sends no gate and no trigger, and Pitch is 0.
+**What it learned is not saved yet.** It lives while the patch is open, and an edit elsewhere in the patch keeps it. Closing the patch, reopening it, or **Panic** forgets it, and the style plays on. Saving it comes later.
 
-**Notes, not scale steps.** It plays back the exact notes it heard, to the cent, so a line taught in a key stays in it. It holds up to 16 notes; a 17th new note is not learned, and the readout starts with "Full:".
+**Scale degrees.** It learns moves by place in the register, so a key change carries them with it. When the number of notes in the register changes, the learned moves are set aside, and the readout says so; they come back when the number matches again.
 
-Open `examples/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table.
+**Voices.** On a polyphonic cable each voice has its own copy, which learns its own voice.
+
+Open `examples/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table and the styles.
 
 A random line in the patch scale teaches Markov, and Markov plays a sine pluck from what it learned:
 

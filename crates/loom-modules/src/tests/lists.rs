@@ -13,6 +13,7 @@ mod distort;
 mod dynamics;
 mod env;
 mod eq;
+mod field;
 mod filter;
 mod fx;
 mod gate;
@@ -25,6 +26,7 @@ mod midi;
 mod mix;
 mod note;
 mod osc;
+mod pattern;
 mod phase;
 mod phys;
 mod pitch;
@@ -42,11 +44,13 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY
 const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     display::INSPECTOR_ONLY,
+    field::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
     note::INSPECTOR_ONLY,
     osc::INSPECTOR_ONLY,
+    pattern::INSPECTOR_ONLY,
     phase::INSPECTOR_ONLY,
     phys::INSPECTOR_ONLY,
     pitch::INSPECTOR_ONLY,
@@ -80,6 +84,7 @@ const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     mix::NON_KNOB,
     note::NON_KNOB,
     osc::NON_KNOB,
+    pattern::NON_KNOB,
     phase::NON_KNOB,
     pitch::NON_KNOB,
     rand::NON_KNOB,
@@ -129,6 +134,7 @@ const MULTIPLES_PARTS: &[&[ParamKey]] = &[
     dynamics::MULTIPLES,
     env::MULTIPLES,
     eq::MULTIPLES,
+    pattern::MULTIPLES,
     phys::MULTIPLES,
     // keep-sorted end
 ];
@@ -187,6 +193,7 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 /// The sets' parts of [`STREAMS`], one line each.
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
+    field::STREAMS,
     gate::STREAMS,
     logic::STREAMS,
     note::STREAMS,

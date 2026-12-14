@@ -93,6 +93,9 @@ enum Inputs {
     Default,
     /// A busy signal on every input only.
     Busy,
+    /// Port defaults with the transport playing only: a module whose own
+    /// steps run only while it plays.
+    DefaultPlaying,
 }
 
 /// One run of [`check_all_at_once`]: a module, its inputs, and the one choice
@@ -186,6 +189,7 @@ impl AllInputException {
                 Inputs::Any => true,
                 Inputs::Default => !run.busy,
                 Inputs::Busy => run.busy,
+                Inputs::DefaultPlaying => !run.busy && run.running,
             }
             && self.setting.is_none_or(|(name, value)| run.value_of(name) == value)
     }

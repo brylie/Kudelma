@@ -196,6 +196,36 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("made.ghost_on_tile", Floor::Mark),
         ],
     ),
+    // A key is a mark on the tile, and the two kinds of key on each other.
+    // A held key is read against the key it fills (panel-widgets.md, Keys).
+    colour(
+        "surfaces.key_white",
+        Use::Mark,
+        &[("surfaces.tile", Floor::Mark), ("surfaces.key_black", Floor::Mark)],
+    ),
+    colour("surfaces.key_black", Use::Mark, &[("surfaces.key_white", Floor::Mark)]),
+    colour(
+        "surfaces.key_held_white",
+        Use::Mark,
+        &[("surfaces.key_white", Floor::Mark)],
+    ),
+    colour(
+        "surfaces.key_held_black",
+        Use::Mark,
+        &[("surfaces.key_black", Floor::Mark)],
+    ),
+    // A held key in another octave: dimmed, still read against its key,
+    // with the white key's dot and C name on it.
+    colour(
+        "surfaces.key_away_white",
+        Use::Mark,
+        &[("surfaces.key_white", Floor::Text)],
+    ),
+    colour(
+        "surfaces.key_away_black",
+        Use::Mark,
+        &[("surfaces.key_black", Floor::Mark)],
+    ),
     // Text on a tile, and a curve widget's line and dots, which lie on
     // the tile's colour in the curve's box: the text floor there covers
     // them (panel-widgets.md, Curve, On a tile).
@@ -217,6 +247,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
             // A still snapshot's age, inside a display's frame.
             ("surfaces.canvas", Floor::Text),
             ("surfaces.control_body", Floor::Mark),
+            // An XY pad's corner ticks (panel-widgets.md, XY pad).
+            ("surfaces.knob_body", Floor::Mark),
         ],
     ),
     colour("canvas.title_bar", Use::Decoration, NONE),
