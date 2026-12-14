@@ -167,6 +167,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
     (&[&chaos::ATTRACTOR], &["step"]),
+    (&[&chaos::ITERATED_MAP], &["step"]),
 ];
 
 /// The modules with meters, and what each meter binds (panels.md).

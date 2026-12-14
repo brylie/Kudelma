@@ -465,6 +465,7 @@ fn every_dsp_module_has_a_reference_test() {
         &phase::COUPLED,
         &rand::FRACTAL_NOISE,
         &chaos::ATTRACTOR,
+        &chaos::ITERATED_MAP,
         &phys::BOUNCE,
         &phys::BROWNIAN,
         &time::DELAY,

@@ -18,7 +18,9 @@ use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext};
 use loom_modules::sample;
 
 const RATE: f32 = 48_000.0;
-const FRAMES: usize = 4_800;
+/// One second, so a module that steps once per cycle of its own phase moves
+/// at its default rate (Iterated Map steps at 2 Hz).
+const FRAMES: usize = 48_000;
 
 /// Every registered DSP module with an input that defaults to its own phase,
 /// and the index of that input.
@@ -39,7 +41,7 @@ fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
 /// The first output of `descriptor` over [`FRAMES`] frames, with `phase_in`
 /// on a cable of zeros when `cabled`.
 fn render(descriptor: &'static ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
-    let zeros = [0.0; FRAMES];
+    let zeros = vec![0.0; FRAMES];
     let cables: &[(usize, &[f32])] = if cabled { &[(phase_in, &zeros)] } else { &[] };
     render_with(descriptor, cables)
 }
@@ -120,8 +122,8 @@ fn every_pm_input_is_input_2_and_moves_the_wave() {
         .filter(|d| d.role.factory().is_some() && d.input_index(PHASE_MOD).is_some())
         .collect();
     assert!(modules.len() >= 4, "the four oscillators take phase_mod");
-    let zeros = [0.0; FRAMES];
-    let quarter = [0.25; FRAMES];
+    let zeros = vec![0.0; FRAMES];
+    let quarter = vec![0.25; FRAMES];
     let mut failed = Vec::new();
     for descriptor in modules {
         let pm = descriptor.input_index(PHASE_MOD).unwrap_or_default();

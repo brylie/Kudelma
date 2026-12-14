@@ -3,7 +3,7 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Attractor, Bounce, Brownian, Fractal Noise, and Coupled Phases.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Attractor, Bounce, Brownian, Fractal Noise, Coupled Phases, and Iterated Map.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
@@ -167,10 +167,38 @@ Rules:
 6. **Bound:** Lorenz's speed is bounded on its attractor, and the `Stepper` holds at the last good state if a step would leave the finite numbers. Settings that are not finite move nothing.
 7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
 
+## Iterated map (MT-MOD-11)
+
+`loom.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Phase | Phase in | Its own phase at Rate | The map takes one step each time the phase wraps, as Attractor's Hénon does. A cable replaces the own phase. |
+| Reset | Gate in | The transport's reset | A rising edge puts the value back at Start. |
+| Out | Out, 0 to 1 | | The value after the last step. It holds between steps. |
+| Previous | Out, 0 to 1 | | The value before the last step. With Out it is one point of the return map, `x(n+1)` against `x(n)`. |
+| Step | Trigger out | | Fires at each step. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Rate (`rate`) | 0.01 to 20 Hz, logarithmic | 2 Hz | The own phase's rate. Ignored while Phase has a cable. |
+| Chaos (`chaos`) | 0 to 1, shown as a percent | 1 | `r = 2.8 + 1.2 × Chaos`. Below `r = 3` (about 17%) the value settles on `1 − 1/r`. From 3 it cycles through 2 values, from `1 + sqrt(6)` ≈ 3.449 (54%) through 4, from about 3.544 (62%) through 8, and from about 3.5699 (64%) it is chaotic (M. J. Feigenbaum, 1978). At 100%, `r = 4` covers the whole range. *Why not from 0:* below `r = 1` the map dies to 0, which is no use as a source. |
+| Start (`start`) | 0 to 1 | 0.5 | Where Reset puts the value. `systems::logistic` keeps it 2^-32 off 0 and 1, where the map would stay for ever. |
+
+Rules:
+
+1. **Exact arithmetic only** (`*` and `-`), so every machine gives the same bits (rule 1). Its reference render compares at tolerance 0.
+2. **A Chaos change takes effect at the next step**, as in Attractor.
+3. **One phase reader.** Iterated Map and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
+4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
+5. **Panel** (9 by 11): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
+6. **Face:** none yet.
+
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Attractor, Bounce, Fractal Noise, and Coupled Phases compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `fractal_noise`, `coupled_phases`). Attractor, Bounce, Fractal Noise, Coupled Phases, and Iterated Map compare at tolerance 0.
 - [x] Attractor's Lorenz settles on its still point at ρ = 14 and visits both lobes at 28, with each Step at a maximum of z; Hénon settles at `a = 0.2`, cycles with period 2 at 0.8, and stays on its attractor at 1.4; a phase cable drives it and a held phase stops it (`systems::attractor` tests; `chaos` tests).
+- [x] Iterated Map settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
@@ -180,7 +208,7 @@ Rules:
 
 ## Out of scope
 
-- The modules of #995 and #996 not listed here (Pendulum, Iterated map, Voronoi field, Escape-time fractal), which follow in their own changes with their own sections.
+- The modules of #995 and #996 not listed here (Pendulum, Voronoi field, Escape-time fractal), which follow in their own changes with their own sections.
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
 - The catalogue's "Proposed" parts: a cooling Brownian mode.

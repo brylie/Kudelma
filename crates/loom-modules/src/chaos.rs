@@ -10,6 +10,7 @@ use loom_core::{
 };
 use loom_dsp::phase::Phasor;
 use loom_dsp::systems::attractor::{Attractor as Systems, LORENZ_STEP, Point};
+use loom_dsp::systems::iterated_map::IteratedMap as Map;
 
 /// Lorenz steps per cycle of the phase: 128 steps of 1/128 is one unit of
 /// Lorenz's time, about one turn round a lobe.
@@ -20,8 +21,69 @@ const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
 /// up (living-systems.md, Attractor, rule 5).
 const TRAIL_CYCLES: u16 = 16;
 
+/// How many steps Iterated Map's return map shows: enough for a cycle of 8
+/// to come round four times, and for chaos to trace the parabola.
+const RETURN_MAP_CYCLES: u16 = 32;
+
 /// The System choice for Hénon's map.
 const HENON: u32 = 1;
+
+/// Where a phase is and how far it moved since the last frame, from a
+/// cable or from an own phase at a rate. Shared by the set's modules, so
+/// they read a phase the same way (living-systems.md, Iterated map, rule 3).
+#[derive(Clone)]
+struct PhaseReader {
+    own: Phasor,
+    /// The phase last read, to measure how far it moved.
+    last: f64,
+}
+
+/// How a phase moved in one frame.
+struct Moved {
+    /// How far it moved forward, from 0 to just under 1, counting a wrap.
+    by: f64,
+    /// Whether it passed 1 and started again.
+    wrapped: bool,
+}
+
+impl PhaseReader {
+    /// At phase 0.
+    fn new() -> Self {
+        Self {
+            own: Phasor::new(),
+            last: 0.0,
+        }
+    }
+
+    /// Back at phase 0.
+    fn reset(&mut self) {
+        self.own.reset();
+        self.last = 0.0;
+    }
+
+    /// Reads one frame: the cable's phase if there is one, otherwise the own
+    /// phase advanced at `hz`. A fall of more than half a cycle is a wrap.
+    /// A value that is not finite holds the phase where it was.
+    fn read(&mut self, cable: Option<f32>, hz: f32, sample_rate: f32) -> Moved {
+        let now = match cable {
+            Some(p) => {
+                let p = f64::from(p);
+                if p.is_finite() { p - p.floor() } else { self.last }
+            }
+            None => {
+                self.own.advance(Phasor::step_for(hz.clamp(0.01, 20.0), sample_rate));
+                self.own.phase()
+            }
+        };
+        let mut by = now - self.last;
+        let wrapped = by < -0.5;
+        if wrapped {
+            by += 1.0;
+        }
+        self.last = now;
+        Moved { by, wrapped }
+    }
+}
 
 /// A coordinate port of Attractor's.
 const fn coordinate(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
@@ -173,9 +235,7 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct Attractor {
     systems: Systems,
-    own: Phasor,
-    /// The phase last read, to measure how far it moved.
-    last_phase: f64,
+    phase: PhaseReader,
     reset: EdgeDetector,
     system: f32,
     rate: f32,
@@ -195,8 +255,7 @@ impl Attractor {
     fn new(config: &ModuleConfig) -> Self {
         Self {
             systems: Systems::new(),
-            own: Phasor::new(),
-            last_phase: 0.0,
+            phase: PhaseReader::new(),
             reset: EdgeDetector::new(),
             system: ATTRACTOR.params[Self::SYSTEM].default,
             rate: ATTRACTOR.params[Self::RATE].default,
@@ -230,23 +289,10 @@ impl Module for Attractor {
         for i in 0..phase.len() {
             if self.reset.rising(reset[i]) {
                 self.systems.reset();
-                self.own.reset();
-                self.last_phase = 0.0;
+                self.phase.reset();
             }
-            let now = if cabled {
-                let p = f64::from(phase[i]);
-                if p.is_finite() { p - p.floor() } else { self.last_phase }
-            } else {
-                let hz = rate.at_or(i, self.rate).clamp(0.01, 20.0);
-                self.own.advance(Phasor::step_for(hz, self.sample_rate));
-                self.own.phase()
-            };
-            let mut moved = now - self.last_phase;
-            let wrapped = moved < -0.5;
-            if wrapped {
-                moved += 1.0;
-            }
-            self.last_phase = now;
+            let cable = cabled.then(|| phase[i]);
+            let Moved { by: moved, wrapped } = self.phase.read(cable, rate.at_or(i, self.rate), self.sample_rate);
             let chaos = f64::from(chaos.at_or(i, self.chaos));
             let henon = system.at_or(i, self.system).round() as u32 == HENON;
             let point = if henon {
@@ -286,8 +332,225 @@ impl Module for Attractor {
     /// At the start (live patching spec, rule 7).
     fn reset(&mut self) {
         self.systems.reset();
-        self.own.reset();
-        self.last_phase = 0.0;
+        self.phase.reset();
+        self.reset.reset();
+        self.stepped.clear();
+    }
+}
+
+/// `loom.pattern.iterated-map` (MT-MOD-11): the logistic map, one step per
+/// cycle of its phase. Chaos moves it from one settled value, through
+/// cycles of 2, 4, and 8, into chaos.
+pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.pattern.iterated-map",
+    version: 1,
+    name: "Iterated Map",
+    category: "Pattern",
+    family: loom_core::Family::Modulation,
+    description: "Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it \
+                  from one settled value, through cycles of 2, 4, and 8, into chaos.",
+    inputs: &[
+        PortSpec {
+            name: "phase",
+            label: "Phase",
+            signal: SignalType::Phase,
+            description: "The map takes one step each time the phase wraps. With no cable, it runs its own phase \
+                          at Rate. A cable replaces it.",
+            default: PortDefault::OwnPhase,
+            range: PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+        PortSpec {
+            name: "reset",
+            label: "Reset",
+            signal: SignalType::Gate,
+            description: "A rising edge puts the value back at Start, so the same run plays again. With no cable, \
+                          the transport's return to bar 1 resets it.",
+            default: PortDefault::TransportReset,
+            range: PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+    ],
+    outputs: &[
+        PortSpec {
+            name: "out",
+            label: "Out",
+            signal: SignalType::Modulation,
+            description: "The value after the last step, from 0 to 1. It holds between steps.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Span(0.0, 1.0),
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "previous",
+            label: "Previous",
+            signal: SignalType::Modulation,
+            description: "The value before the last step. Against Out it draws the map's return map: the parabola, \
+                          or the few points of a cycle.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Span(0.0, 1.0),
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "step",
+            label: "Step",
+            signal: SignalType::Gate,
+            description: "Fires at each step of the map.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+    ],
+    params: &[
+        ParamSpec {
+            name: "rate",
+            label: "Rate",
+            description: "The own phase's rate: one step per cycle. Ignored while a phase cable is connected.",
+            min: 0.01,
+            max: 20.0,
+            default: 2.0,
+            unit: "Hz",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic(),
+        ParamSpec {
+            name: "chaos",
+            label: "Chaos",
+            description: "The map's r, from 2.8 to 4. Below 17% the value settles; from there it cycles through 2, \
+                          4, and 8 values; from about 64% it is chaotic.",
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
+        ParamSpec {
+            name: "start",
+            label: "Start",
+            description: "Where Reset puts the value. Kept just off 0 and 1, where the map would stay for ever.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.5,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        },
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(IteratedMap::new(config))),
+    panel: Panel::new(
+        9,
+        11,
+        &[
+            // The return map, each value against the next (May 1976).
+            Widget::xy_scope(1, 0, "previous", "out")
+                .trail_cycles("rate", RETURN_MAP_CYCLES)
+                .unipolar()
+                .dots()
+                .captioned(""),
+            Widget::knob(0, 6, "rate"),
+            Widget::knob(3, 6, "chaos"),
+            Widget::knob(6, 6, "start"),
+            Widget::light(3, 9, "step"),
+        ],
+    ),
+    displays: &[DisplaySpec {
+        name: "step",
+        label: "Step",
+        description: "Flashes at each step of the map.",
+        kind: DisplayKind::Trigger,
+        range: DisplayRange::UNIT,
+        text: None,
+    }],
+    data: &[],
+    roles: &[],
+};
+
+/// State for `loom.pattern.iterated-map`.
+#[derive(Clone)]
+struct IteratedMap {
+    map: Map,
+    /// The value before the last step.
+    previous: f64,
+    phase: PhaseReader,
+    reset: EdgeDetector,
+    rate: f32,
+    chaos: f32,
+    start: f32,
+    sample_rate: f32,
+    /// Whether the map stepped since the light last read it.
+    stepped: TriggerFlag,
+}
+
+impl IteratedMap {
+    const PHASE: usize = input_index!(ITERATED_MAP, "phase");
+    const RATE: usize = param_index!(ITERATED_MAP, "rate");
+    const CHAOS: usize = param_index!(ITERATED_MAP, "chaos");
+    const START: usize = param_index!(ITERATED_MAP, "start");
+
+    /// At Start, with every parameter at its default.
+    fn new(config: &ModuleConfig) -> Self {
+        let start = ITERATED_MAP.params[Self::START].default;
+        Self {
+            map: Map::new(f64::from(start)),
+            previous: f64::from(start),
+            phase: PhaseReader::new(),
+            reset: EdgeDetector::new(),
+            rate: ITERATED_MAP.params[Self::RATE].default,
+            chaos: ITERATED_MAP.params[Self::CHAOS].default,
+            start,
+            sample_rate: config.sample_rate,
+            stepped: TriggerFlag::default(),
+        }
+    }
+}
+
+impl Module for IteratedMap {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let cabled = io.is_connected(Self::PHASE);
+        let (rate, chaos, start) = (io.param(Self::RATE), io.param(Self::CHAOS), io.param(Self::START));
+        let ([phase, reset], [out, previous, step]) = io.split::<2, 3>();
+        for i in 0..phase.len() {
+            if self.reset.rising(reset[i]) {
+                self.map.reset(f64::from(start.at_or(i, self.start)));
+                self.previous = self.map.value();
+                self.phase.reset();
+            }
+            let cable = cabled.then(|| phase[i]);
+            let moved = self.phase.read(cable, rate.at_or(i, self.rate), self.sample_rate);
+            if moved.wrapped {
+                self.previous = self.map.value();
+                self.map.step(f64::from(chaos.at_or(i, self.chaos)));
+            }
+            self.stepped.record(moved.wrapped);
+            out[i] = self.map.value() as f32;
+            previous[i] = self.previous as f32;
+            step[i] = trigger(moved.wrapped);
+        }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.stepped.take();
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::RATE => self.rate = value,
+            Self::CHAOS => self.chaos = value,
+            Self::START => self.start = value,
+            _ => {}
+        }
+    }
+
+    /// At Start (live patching spec, rule 7).
+    fn reset(&mut self) {
+        self.map.reset(f64::from(self.start));
+        self.previous = self.map.value();
+        self.phase.reset();
         self.reset.reset();
         self.stepped.clear();
     }
@@ -300,6 +563,7 @@ impl Module for Attractor {
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &ATTRACTOR,
+    &ITERATED_MAP,
 ];
 
 #[cfg(test)]
