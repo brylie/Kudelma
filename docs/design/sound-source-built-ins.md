@@ -68,9 +68,9 @@ Rules:
 
 ## FM operator (MT-SRC-07)
 
-A built-in abstraction: one operator for frequency modulation synthesis. A player builds an FM voice from two or more, cabling one operator's output into another's `phase_mod` input.
+A built-in abstraction: one operator for frequency modulation synthesis. A player builds an FM voice from two or more, cabling one operator's output into another's `phase mod` input.
 
-- **Ports:** inputs `pitch` (the note), `gate`, `velocity` (normal 1: full level unpatched, through the Velocity Amplifier's `level` normal, as on the [Synth voice](sub-patches.md#the-synth-voice-mt-src-08)), and `phase_mod` (in cycles, as the oscillators' [phase modulation](oscillators.md#phase-modulation) input); output `out`.
+- **Ports:** inputs `pitch` (the note), `gate`, `velocity` (normal 1: full level unpatched, through the Velocity Amplifier's `level` normal, as on the [Synth voice](sub-patches.md#the-synth-voice-mt-src-08)), and `phase mod` (in cycles, as the oscillators' [phase modulation](oscillators.md#phase-modulation) input); output `out`.
 - **Inside:**
 
 | Module | Kind | Values | Wiring |
@@ -79,7 +79,7 @@ A built-in abstraction: one operator for frequency modulation synthesis. A playe
 | Fine span | `loom.pitch.constant` | 1 st | out to Fine `in` |
 | Fine | `loom.level.factor-offset` | factor 0 | out to Pitch sum `b` |
 | Pitch sum | `loom.math.add` | | out to Osc `pitch` |
-| Osc | `loom.osc.sine` | | Patch input `phase_mod` into `phase_mod`; out to Amp `in` |
+| Osc | `loom.osc.sine` | | Patch input `phase mod` into `phase_mod`; out to Amp `in` |
 | Envelope | `loom.mod.envelope` | ADSR, attack 0.005 s, decay 0.3 s, sustain 0.7, release 0.3 s | Patch input `gate` into `gate`; out to Velocity `in` |
 | Velocity | `loom.level.amplifier` | gain 1 | Patch input `velocity` into `level`; out to Amp `level` |
 | Amp | `loom.level.amplifier` | gain 1 | out to Level `in` |
@@ -91,16 +91,16 @@ A built-in abstraction: one operator for frequency modulation synthesis. A playe
 Rules:
 
 1. **The frequency is the note times ratio over divide,** plus `fine`. Chowning's ratios are whole numbers or their quotients, such as 1/1 for brass and 5/7 (ratio 5, divide 7) for a bell, so Ratio and Divide move in whole steps, as Pitch Math's ratio does. `fine` detunes by up to a semitone either way, built as the Synth voice's fine tune is. *Why a detune:* a small offset makes the reflected side frequencies miss the upper ones, so the tone beats (Chowning 1973, p. 532).
-2. **With nothing in `phase_mod`, the operator is a sine** at that frequency, shaped by its envelope and level, so one operator plays on its own.
+2. **With nothing in `phase mod`, the operator is a sine** at that frequency, shaped by its envelope and level, so one operator plays on its own.
 3. **The modulation index is 2π times the modulator's output.** The sine's `phase_mod` is in cycles, so a modulator whose output peaks at `L` gives an index of `I = 2πL` radians at the carrier, and through the envelope `I(t) = 2π · level · envelope(t) · velocity`. The carrier and its side frequencies, `n` steps of the modulator's frequency away, have amplitudes `|J_n(I)|`, the Bessel functions of the first kind (Chowning 1973, eq. 1). *Why the modulator's envelope:* Chowning shapes the index with an envelope so that the spectrum changes through the note; here the modulator's own envelope does it.
 4. **Level runs from 0 to 4, linear.** Chowning's examples peak at an index of 2 (drum-like), 5 (brass), 10 (bell), and 25 (wood drum) (pp. 532–533). A Level of 1 is an index of about 6.3, so Level reaches 4, an index of about 25. Above 1 the output is louder than full scale, which is for a modulator only; a carrier stays at 1 or below. *Why linear and not decibels:* as a modulator, Level is the index, and the theory and the explainers read it linearly. *Why a Scale and not an Amplifier's gain:* the gain stops at 2.
-5. **Feedback** is a cable from `out` into the operator's own `phase_mod`. The graph breaks the loop with a one-sample delay ([live patching](live-patching.md)). Phase feedback stays tamer than pitch feedback but still turns to noise at a high level ([feedback FM](../learn/feedback-fm.md)). There is no feedback knob.
+5. **Feedback** is a cable from `out` into the operator's own `phase mod`. The graph breaks the loop with a one-sample delay ([live patching](live-patching.md)). Phase feedback stays tamer than pitch feedback but still turns to noise at a high level ([feedback FM](../learn/feedback-fm.md)). There is no feedback knob.
 
 The example patch, `fm-operator.ron`, is Chowning's brass-like tone (p. 532): a modulator into a carrier at 1/1, the modulator's Level 0.8, an index of about 5, with both envelopes alike, so the tone brightens as it grows louder. Each operator in it holds its own copy of the definition, as two inserted built-ins do.
 
 ### Acceptance criteria
 
-- [x] With nothing in `phase_mod`, the operator is a sine at the note, with no energy at the octave (`with_phase_mod_unpatched_it_is_a_sine_at_the_note`).
+- [x] With nothing in `phase mod`, the operator is a sine at the note, with no energy at the octave (`with_phase_mod_unpatched_it_is_a_sine_at_the_note`).
 - [x] Ratio over divide sets the frequency: 2/1 an octave up, 3/2 a fifth (`ratio_over_divide_sets_the_frequency`).
 - [x] A modulator at level `L` gives side frequencies of amplitude `|J_n(2πL)|` within 0.01, at indices 1 and 2, for `n` from 0 to 3, measured at c:m = 8/1 so that no reflected side frequency lands on a measured one (`side_frequencies_follow_the_bessel_functions`).
 - [x] The example's modulator level of 0.8 is Chowning's brass index of 5, and its carrier plays no louder than its level (`the_example_is_chownings_brass_index`).

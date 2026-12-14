@@ -22,7 +22,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("gate"), position: Some((0.0, 450.0))),
         PatchModule(id: 3, kind: "loom.struct.input@1", label: Some("velocity"), position: Some((0.0, 675.0))),
-        PatchModule(id: 4, kind: "loom.struct.input@1", label: Some("phase_mod"), position: Some((0.0, 225.0))),
+        PatchModule(id: 4, kind: "loom.struct.input@1", label: Some("phase mod"), position: Some((0.0, 225.0))),
         PatchModule(id: 5, kind: "loom.pitch.math@1", label: Some("Ratio"), position: Some((240.0, 0.0))),
         PatchModule(id: 6, kind: "loom.pitch.constant@1", label: Some("Fine span"), params: {"semitones": 1.0}, position: Some((240.0, 225.0))),
         PatchModule(id: 7, kind: "loom.level.factor-offset@1", label: Some("Fine"), params: {"factor": 0.0}, position: Some((540.0, 225.0))),

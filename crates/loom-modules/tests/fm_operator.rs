@@ -32,7 +32,7 @@ const MIDDLE_C: f32 = 261.625_58;
 fn example(modulated: bool, modulator: &[(&str, f32)], carrier: &[(&str, f32)]) -> Patch {
     let mut patch = common::load_patch(&patch_path("fm-operator.ron"));
     if !modulated {
-        patch.cables.retain(|c| c.to != (3, "phase_mod".to_string()));
+        patch.cables.retain(|c| c.to != (3, "phase mod".to_string()));
     }
     for (id, values) in [(2, modulator), (3, carrier)] {
         let tile = patch
