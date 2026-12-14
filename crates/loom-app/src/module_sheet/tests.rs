@@ -1008,6 +1008,7 @@ fn each_case_holds_what_it_names() {
         hover: None,
         held: None,
         zoom: None,
+        companions: &[],
     };
     assert!(
         bogus(cases::Case {
@@ -1061,6 +1062,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             hover: None,
             held: Some(("in", value)),
             zoom: None,
+            companions: &[],
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");
@@ -1084,4 +1086,27 @@ fn a_case_names_its_handle_by_a_parameter() {
     assert_eq!(svf.handle_of("cutoff"), Some((widget, 0)));
     assert_eq!(svf.handle_of("resonance"), Some((widget, 0)));
     assert_eq!(svf.handle_of("nothing"), None);
+}
+
+/// The link cases put the pictured module in the state their labels name:
+/// a companion of its name joins it, and a Send placed first keeps the
+/// name (routing.md, Send and receive, rule 10).
+#[test]
+fn the_link_cases_show_their_states() {
+    use loom_core::LinkState;
+    let state = |module: &'static loom_core::ModuleDescriptor, label: &str| {
+        let case = cases::of(module)
+            .iter()
+            .find(|case| case.label.starts_with(label))
+            .expect("the case");
+        let app = open(with_case(module, case).expect("the case builds"), ReducedMotion::Off).expect("the patch opens");
+        app.session
+            .controller
+            .graph()
+            .link_state(loom_core::ModuleId(module_view::MODULE))
+    };
+    let (send, receive) = (&loom_modules::route::SEND, &loom_modules::route::RECEIVE);
+    assert_eq!(state(send, "Joined"), Some(LinkState::Send { receives: 2 }));
+    assert_eq!(state(send, "Another Send"), Some(LinkState::SendTaken));
+    assert_eq!(state(receive, "Joined"), Some(LinkState::Joined));
 }

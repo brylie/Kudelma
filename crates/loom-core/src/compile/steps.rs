@@ -171,7 +171,7 @@ impl Plan {
             return;
         }
         match role {
-            ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } => {
+            ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } | ModuleRole::Link { .. } => {
                 self.steps.push(StepSpec::Module(v))
             }
             ModuleRole::UnitDelay => {
@@ -201,7 +201,10 @@ impl Plan {
         let mut members = BTreeSet::new();
         for &v in scc {
             match layout.nodes[v].descriptor.role {
-                ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } => {
+                ModuleRole::Dsp(_)
+                | ModuleRole::Transport { .. }
+                | ModuleRole::Scale { .. }
+                | ModuleRole::Link { .. } => {
                     members.insert(v);
                 }
                 ModuleRole::UnitDelay => {

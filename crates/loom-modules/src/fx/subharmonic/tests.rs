@@ -67,6 +67,7 @@ fn the_spoken_line() {
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        link: None,
     };
     assert_eq!(spoken_line(&read), "Subharmonic, divide by 2, sub 55 Hz. Mix 50%.");
 }

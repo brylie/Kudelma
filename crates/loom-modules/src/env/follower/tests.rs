@@ -247,6 +247,7 @@ fn the_display_and_spoken_line_follow_the_gate() {
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        link: None,
     });
     assert!(line.starts_with("Envelope follower. Peak, attack "), "{line}");
     assert!(line.ends_with(". Gate open."), "{line}");

@@ -33,7 +33,8 @@ pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveSnap, CurveWidget, GridLane, GridSpec, LABEL_UNITS,
-    MAX_ACROSS, MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
+    MAX_ACROSS, MAX_SELECT_VALUES, Panel, PanelRead, PanelStatus, PanelText, StatusLine, Widget, WidgetKind,
+    control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,
@@ -91,13 +92,36 @@ pub enum ModuleRole {
     /// Must have exactly two inputs and no outputs, and no parameters or
     /// display values.
     AudioOutput,
+    /// One end of a named link, a Send or a Receive (ADR-0083). The control
+    /// thread joins the two ends as a cable before it compiles the graph, so
+    /// neither runs while joined. An unjoined Receive runs, and outputs 0.
+    /// Its first data slot is a text slot that holds the link's name.
+    Link {
+        /// Creates the module, for a Receive that runs unjoined.
+        create: ModuleFactory,
+        /// Which end it is.
+        end: LinkEnd,
+    },
+}
+
+/// Which end of a named link a module is (ADR-0083).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkEnd {
+    /// Takes a signal at its one input, and has no outputs.
+    Send,
+    /// Gives the signal of the Send of its name at its one output, and has
+    /// no inputs.
+    Receive,
 }
 
 impl ModuleRole {
     /// The factory for a role implemented by a module instance.
     pub const fn factory(self) -> Option<ModuleFactory> {
         match self {
-            Self::Dsp(create) | Self::Transport { create, .. } | Self::Scale { create, .. } => Some(create),
+            Self::Dsp(create)
+            | Self::Transport { create, .. }
+            | Self::Scale { create, .. }
+            | Self::Link { create, .. } => Some(create),
             Self::UnitDelay | Self::AudioOutput => None,
         }
     }
@@ -106,6 +130,14 @@ impl ModuleRole {
     pub const fn transport_run_input(self) -> Option<usize> {
         match self {
             Self::Transport { run_input, .. } => Some(run_input),
+            _ => None,
+        }
+    }
+
+    /// Which end of a named link this is, for a Send or a Receive.
+    pub const fn link(self) -> Option<LinkEnd> {
+        match self {
+            Self::Link { end, .. } => Some(end),
             _ => None,
         }
     }
@@ -138,6 +170,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
             ModuleRole::AudioOutput => f.write_str("AudioOutput"),
+            ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
         }
     }
 }

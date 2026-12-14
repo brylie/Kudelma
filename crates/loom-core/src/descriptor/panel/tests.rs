@@ -914,7 +914,11 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             vertical: false,
         },
         WidgetKind::Light,
-        WidgetKind::Readout { width: 3, text: None },
+        WidgetKind::Readout {
+            width: 3,
+            text: None,
+            status: None,
+        },
         WidgetKind::Meter,
         WidgetKind::Scope,
         WidgetKind::LevelHistory,

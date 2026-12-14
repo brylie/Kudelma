@@ -381,6 +381,7 @@ fn the_readout_shows_the_row() {
         displays: &displays,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        link: None,
     };
     assert_eq!(row_text(&read), "1100 0001 0000 0000");
 }

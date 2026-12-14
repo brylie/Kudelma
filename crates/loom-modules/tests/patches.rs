@@ -453,6 +453,7 @@ fn the_note_readout_example_names_the_played_note() {
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     // The saved Show as values: Note is 1, Pitch in Hz 2, Peak dB 3.

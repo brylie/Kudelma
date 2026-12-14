@@ -275,7 +275,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
                 },
-                WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+                WidgetKind::Readout { width, status, .. } => WidgetViewKind::Readout {
+                    width,
+                    status: status.is_some(),
+                },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
                 },
@@ -364,6 +367,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         HoverText::new(p.label, p.description, p.name).titled(p.label),
                     )
                 })
+            } else if let Some(slot) = d.data.iter().find(|s| s.name == w.bind()) {
+                // A readout of a data slot, such as a Send's name, takes the
+                // slot's label and description (panel-widgets.md, Readout).
+                (slot.label, HoverText::new(slot.label, slot.description, slot.name))
             } else {
                 let display = d.displays.iter().find(|v| v.name == w.bind());
                 display.map_or((w.bind(), HoverText::default()), |v| {
@@ -1509,16 +1516,24 @@ pub fn display_value(
 ) -> WidgetValue {
     let (d, w) = (display.node.descriptor, &display.widget);
     let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
-    if let WidgetKind::Readout { text: Some(text), .. } = w.kind {
-        // A readout's own text (panel-widgets.md, Readout).
+    if let WidgetKind::Readout {
+        text: Some(text),
+        status,
+        ..
+    } = w.kind
+    {
+        // A readout's own text, and its status line (panel-widgets.md,
+        // Readout).
+        let place = (display.module, display.node);
+        let stored_texts = texts.get(&display.module.0);
+        let line = status
+            .map(|status| panel_text(controller, place, status, stored_texts))
+            .unwrap_or_default();
         return WidgetValue {
             position: stored,
-            text: panel_text(
-                controller,
-                (display.module, display.node),
-                text,
-                texts.get(&display.module.0),
-            ),
+            text: panel_text(controller, place, text, stored_texts),
+            status: line.text,
+            status_warning: line.warning,
             ..WidgetValue::default()
         };
     }
@@ -1616,12 +1631,12 @@ fn meter_reading(
 /// parameters, and the tempo and time signature. It reads no display value
 /// from the engine, so the text changes only when `stored` does. A trigger
 /// reads 0, because reading one takes it.
-pub(crate) fn panel_text(
+pub(crate) fn panel_text<T>(
     controller: &Controller,
     (module, node): (ModuleId, &loom_core::Node),
-    text: loom_core::PanelText,
+    text: fn(&loom_core::PanelRead<'_>) -> T,
     stored: Option<&[f32; loom_core::MAX_DISPLAYS]>,
-) -> String {
+) -> T {
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
     let tempo = tempo_now(controller);
@@ -1636,6 +1651,7 @@ pub(crate) fn panel_text(
         tempo: tempo.bpm,
         quarters_per_bar: tempo.quarters_per_bar,
         inputs_cabled,
+        link: graph.link_state(module),
     })
 }
 

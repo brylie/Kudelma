@@ -808,6 +808,7 @@ impl App {
         self.sync_modes();
         let session = &mut self.session;
         session.hierarchy.refresh_surfaces(session.controller.graph());
+        session.hierarchy.set_link_scopes(&mut session.controller);
         self.keep_run_state();
         // Probes follow the graph: a removed module loses its probes.
         self.sync_live();

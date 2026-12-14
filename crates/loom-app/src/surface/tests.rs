@@ -914,8 +914,15 @@ fn a_drawn_widget_is_as_large_as_its_place() {
     for (kind, view) in [
         (WidgetKind::Light, WidgetViewKind::Light),
         (
-            WidgetKind::Readout { width: 3, text: None },
-            WidgetViewKind::Readout { width: 3 },
+            WidgetKind::Readout {
+                width: 3,
+                text: None,
+                status: None,
+            },
+            WidgetViewKind::Readout {
+                width: 3,
+                status: false,
+            },
         ),
         (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
         (

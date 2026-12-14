@@ -42,6 +42,7 @@ fn spoken(descriptor: &ModuleDescriptor, displays: &[f32], params: &[f32]) -> St
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        link: None,
     })
 }
 

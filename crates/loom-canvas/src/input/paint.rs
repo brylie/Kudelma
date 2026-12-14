@@ -778,6 +778,30 @@ impl CanvasModel<'_> {
                         ));
                         return;
                     }
+                    // A readout's status line: a problem in the warning
+                    // text style, a confirmation in muted text.
+                    TextKind::Status(widget) => {
+                        let (status, warning) = values
+                            .get(module.id, widget)
+                            .map_or(("", false), |v| (v.status.as_str(), v.status_warning));
+                        if !status.is_empty() {
+                            let shown = crate::scene::fit_label(status, item.width, crate::tile_text::LABEL_SIZE);
+                            painter.text(&one_line(
+                                &shown,
+                                label_px,
+                                item.width * zoom,
+                                item.align,
+                                to_screen(item.anchor),
+                                if warning {
+                                    self.style.roles.warning_text
+                                } else {
+                                    self.style.surfaces.text_dim
+                                },
+                                clip,
+                            ));
+                        }
+                        return;
+                    }
                     // The chosen segment is filled with the value colour,
                     // so its name is dark (visual-system.md, contrast).
                     TextKind::Option(widget, option)

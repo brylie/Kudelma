@@ -400,7 +400,11 @@ impl Widget {
     /// it is written.
     pub const fn readout(x: u8, y: u8, width: u8, display: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Readout { width, text: None },
+            kind: WidgetKind::Readout {
+                width,
+                text: None,
+                status: None,
+            },
             x,
             y,
             bind: display,
@@ -420,6 +424,7 @@ impl Widget {
             kind: WidgetKind::Readout {
                 width,
                 text: Some(text),
+                status: None,
             },
             x,
             y,
@@ -428,6 +433,26 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+        }
+    }
+
+    /// The readout with a status line under its box: a problem in the
+    /// warning text style, such as a Receive's "No Send with this name", or
+    /// a confirmation in muted text, such as a Send's "2 Receives"
+    /// (panel-widgets.md, Readout). An empty line draws nothing. Its row is
+    /// kept either way, so the tile never changes size. Another kind of
+    /// widget is returned as it is.
+    pub const fn with_status(self, status: PanelStatus) -> Self {
+        match self.kind {
+            WidgetKind::Readout { width, text, .. } => Self {
+                kind: WidgetKind::Readout {
+                    width,
+                    text,
+                    status: Some(status),
+                },
+                ..self
+            },
+            _ => self,
         }
     }
 
@@ -630,6 +655,38 @@ impl Widget {
 /// thread, never in audio processing.
 pub type PanelText = fn(&PanelRead<'_>) -> String;
 
+/// What a readout's status line says, and in which tone
+/// ([`Widget::with_status`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StatusLine {
+    /// The words, or "" for an empty line.
+    pub text: String,
+    /// True for a problem, drawn in the warning text style; false for a
+    /// confirmation, drawn in muted text.
+    pub warning: bool,
+}
+
+impl StatusLine {
+    /// A problem, such as "No Send with this name".
+    pub fn warning(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            warning: true,
+        }
+    }
+
+    /// A confirmation, such as "2 Receives".
+    pub fn note(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            warning: false,
+        }
+    }
+}
+
+/// Forms a readout's status line from the same reading as its text.
+pub type PanelStatus = fn(&PanelRead<'_>) -> StatusLine;
+
 /// What a [`PanelText`] reads.
 #[derive(Debug, Clone, Copy)]
 pub struct PanelRead<'a> {
@@ -649,6 +706,10 @@ pub struct PanelRead<'a> {
     /// The module's data, one value per data slot in the descriptor's order,
     /// such as the Expression's formula. Empty where the reader has none.
     pub data: &'a [crate::SlotData],
+    /// What a Send or a Receive is joined to (ADR-0083), which only the
+    /// graph knows. `None` for another module, or where the reader has no
+    /// graph.
+    pub link: Option<crate::LinkState>,
 }
 
 impl PanelRead<'_> {
@@ -693,6 +754,9 @@ pub enum WidgetKind {
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
+        /// A status line under the box, or `None` for no such row
+        /// ([`Widget::with_status`]).
+        status: Option<PanelStatus>,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -846,7 +910,7 @@ impl WidgetKind {
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
             Self::Number => (5, 2),
-            Self::Readout { width, .. } => (width, 2),
+            Self::Readout { width, status, .. } => (width, if status.is_some() { 3 } else { 2 }),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
@@ -898,7 +962,14 @@ impl PartialEq for WidgetKind {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
             (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
+            (
+                Self::Readout {
+                    width: a, status: sa, ..
+                },
+                Self::Readout {
+                    width: b, status: sb, ..
+                },
+            ) => a == b && sa.is_some() == sb.is_some(),
             (Self::Knob, Self::Knob)
             | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
@@ -1076,6 +1147,13 @@ impl ModuleDescriptor {
     pub fn param_takes_modulation(&self, spec: &ParamSpec) -> bool {
         let mut bound = self.panel.widgets.iter().filter(|w| w.binds(spec.name)).peekable();
         spec.takes_modulation() && (bound.peek().is_none() || bound.any(|w| control_takes_modulation(&w.kind, spec)))
+    }
+
+    /// Whether `widget` is a readout with its own text bound to a data slot,
+    /// such as a link's name (panel-widgets.md, Readout). Its text is formed
+    /// again at each refresh, so it needs no display value to follow.
+    pub fn reads_data(&self, widget: &Widget) -> bool {
+        matches!(widget.kind, WidgetKind::Readout { text: Some(_), .. }) && self.data_index(widget.bind).is_some()
     }
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
@@ -1461,12 +1539,17 @@ impl ModuleDescriptor {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
-            } else if let WidgetKind::Readout { width, text } = widget.kind {
-                let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
-                    return Err(name("a readout needs a display value"));
-                };
+            } else if let WidgetKind::Readout { width, text, status } = widget.kind {
+                // A status line is the module's own words about its text.
+                if status.is_some() && text.is_none() {
+                    return Err(name("a readout's status line needs the readout's own text"));
+                }
+                let display = self.displays.iter().find(|display| display.name == widget.bind);
+                if display.is_none() && !self.reads_data(widget) {
+                    return Err(name("a readout needs a display value, or its own text and a data slot"));
+                }
                 // Reading a trigger takes it, so only the watcher may.
-                if display.kind == DisplayKind::Trigger {
+                if display.is_some_and(|display| display.kind == DisplayKind::Trigger) {
                     return Err(name("a readout cannot show a trigger, because reading one takes it"));
                 }
                 // Text a module forms itself may join several values, so it

@@ -94,6 +94,7 @@ fn text(displays: &[f32], count: f32) -> String {
         params: &[count],
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        link: None,
     })
 }
 

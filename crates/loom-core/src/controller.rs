@@ -364,7 +364,8 @@ impl Controller {
     /// side)`. The commit starts and stops these; [`Controller::slots_needed`]
     /// counts the first.
     fn copy_plan(&self) -> CopyPlan {
-        let widths = width::infer(&self.graph);
+        // Widths follow the cables the compiler sees, links joined (ADR-0083).
+        let widths = width::infer(&crate::link::wired(&self.graph));
         let mut plan = CopyPlan::default();
         for (&id, node) in &self.graph.nodes {
             if node.descriptor.role.factory().is_none() {
@@ -436,6 +437,11 @@ impl Controller {
         // What the graph holds per mapping. With a screen edit on its way,
         // every control change so far is older than the graph's value.
         let synced = self.midi.synced(&self.graph);
+        // The graph with its named links joined as cables: what the
+        // compiler, the fades, and the widths see (ADR-0083). Made after
+        // the copies above, which it holds.
+        let wired = crate::link::wired(&self.graph);
+        let (probes, pairs) = crate::link::watched(&self.graph, self.probes.as_map(), self.probes.pairs());
         // Swap fades that leave with this edit and had finished: a cable
         // moved off one onto its new part switches (rule 9).
         let reader = self.display_reader();
@@ -445,7 +451,7 @@ impl Controller {
             .as_ref()
             .map(|wiring| {
                 wiring
-                    .leaving_fades(&self.graph)
+                    .leaving_fades(&wired)
                     .into_iter()
                     .filter(|&(_, source)| reader.read(source) >= 0.5)
                     .map(|(id, _)| id)
@@ -454,8 +460,8 @@ impl Controller {
             .unwrap_or_default();
         let generation = self.cable_fades.generation + 1;
         let (mut schedule, mut report, wiring) = compile_with_fades(
-            &self.graph,
-            (self.probes.as_map(), self.probes.pairs(), &synced),
+            &wired,
+            (&probes, &pairs, &synced),
             self.config.sample_rate,
             self.config.max_block,
             Fades {
