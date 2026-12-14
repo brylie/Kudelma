@@ -448,29 +448,22 @@ fn blocks(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
 /// (`docs/design/wavetables.md`, The LFO's Wavetable shape).
 #[test]
 fn the_lfo_is_block_size_invariant_with_its_shape_modulated() {
-    use loom_modules::lfo;
-    use test_modules::LFO_WAVETABLE;
-    let table = data_index!(LFO_WAVETABLE, "table");
+    use loom_modules::lfo::{self, LFO};
+    let table = data_index!(LFO, "table");
     let run = |block: usize| {
         let mut parts = engine(EngineConfig::default());
         let c = &mut parts.controller;
-        let wave = c.add_module(&LFO_WAVETABLE).unwrap();
+        let wave = c.add_module(&LFO).unwrap();
         let modulator = c.add_module(&lfo::LFO).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         c.set(modulator, param!(lfo::LFO, "rate"), 23.0).unwrap();
-        c.set(wave, param!(LFO_WAVETABLE, "rate"), 40.0).unwrap();
-        c.set(wave, param!(LFO_WAVETABLE, "shape"), 4.0).unwrap();
-        c.set(wave, param!(LFO_WAVETABLE, "position"), 0.37).unwrap();
-        c.assign(
-            modulator,
-            output!(lfo::LFO, "out"),
-            wave,
-            param!(LFO_WAVETABLE, "shape"),
-            0.5,
-        )
-        .unwrap();
+        c.set(wave, param!(LFO, "rate"), 40.0).unwrap();
+        c.set(wave, param!(LFO, "shape"), 4.0).unwrap();
+        c.set(wave, param!(LFO, "position"), 0.37).unwrap();
+        c.assign(modulator, output!(lfo::LFO, "out"), wave, param!(LFO, "shape"), 0.5)
+            .unwrap();
         c.set_data(wave, table, SlotData::Builtin(Builtin::Harmonics)).unwrap();
-        c.connect_ports(wave, output!(LFO_WAVETABLE, "out90"), out, input!(io::AUDIO_OUT, "in"))
+        c.connect_ports(wave, output!(LFO, "out90"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
         c.commit().unwrap();
         c.build_levels_now().unwrap();

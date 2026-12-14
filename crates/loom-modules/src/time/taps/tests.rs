@@ -79,6 +79,7 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        data: &[],
     };
     assert_eq!(line_words(&read), "Delay Line. 200 ms.");
     let FaceDraw::Taps { axis, beats, .. } = LINE_FACE.draws else {
@@ -180,6 +181,7 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            data: &[],
         })
     };
     assert_eq!(
@@ -242,6 +244,7 @@ fn a_held_time_is_said_held_in_the_words() {
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            data: &[],
         })
     };
     let mut line: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();

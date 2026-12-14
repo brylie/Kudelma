@@ -376,6 +376,7 @@ fn the_readout_shows_the_row() {
     let displays = [0b0000_0000_1000_0011 as f32, 0.0];
     let read = loom_core::PanelRead {
         inputs_cabled: 0,
+        data: &[],
         params: &params,
         displays: &displays,
         tempo: 120.0,

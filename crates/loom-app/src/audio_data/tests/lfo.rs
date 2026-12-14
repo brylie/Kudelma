@@ -1,17 +1,17 @@
-//! The LFO's Wavetable shape in the app, on `test.lfo.wavetable`: its Table
-//! row and Position show on that shape only, and its table counts on every
-//! shape (`docs/design/wavetables.md`, What shows when, and the Refusals on
-//! the LFO).
+//! The LFO's Wavetable shape in the app: its Table row and Position show on
+//! that shape only, its table counts on every shape, and its slot takes no
+//! file (`docs/design/wavetables.md`, What shows when, and the Refusals on
+//! the LFO; `docs/design/module-data.md`, Built-in tables only).
 
 use super::*;
 use loom_core::{data_index, param_index};
-use test_modules::LFO_WAVETABLE;
+use loom_modules::lfo::LFO;
 
-/// An app with one Wavetable LFO at `shape`, selected, and no history.
+/// An app with one LFO at `shape`, selected, and no history.
 fn app_with_lfo(shape: f32) -> (App, ModuleId) {
     let (mut app, _) = app_with_module();
-    let module = app.session.controller.add_module(&LFO_WAVETABLE).unwrap();
-    let index = param_index!(LFO_WAVETABLE, "shape");
+    let module = app.session.controller.add_module(&LFO).unwrap();
+    let index = param_index!(LFO, "shape");
     app.session.controller.set_param(module, index, shape).unwrap();
     app.commit();
     let _ = app.send(AppMessage::Tick);
@@ -20,7 +20,7 @@ fn app_with_lfo(shape: f32) -> (App, ModuleId) {
     (app, module)
 }
 
-/// Whether the inspector shows the Wavetable LFO's Table row.
+/// Whether the inspector shows the LFO's Table row.
 fn table_shown(app: &App, module: ModuleId) -> bool {
     let panel = crate::inspector::ids::panel(module.0);
     let id = crate::inspector::ids::table_list(&panel, "table");
@@ -38,7 +38,7 @@ fn the_table_row_shows_on_the_wavetable_shape_only() {
     }
     let (app, module) = app_with_lfo(5.0);
     assert!(table_shown(&app, module));
-    let slot = data_index!(LFO_WAVETABLE, "table");
+    let slot = data_index!(LFO, "table");
     let data = app
         .session
         .controller
@@ -58,10 +58,10 @@ fn a_hidden_table_still_counts() {
     let (mut app, _) = app_with_module();
     hold_at_most(&mut app, 100 << 10);
     let modules = app.session.controller.graph().nodes().count();
-    app.add_module(&LFO_WAVETABLE, loom_ui_core::Point::new(0.0, 0.0));
+    app.add_module(&LFO, loom_ui_core::Point::new(0.0, 0.0));
     assert_eq!(
         app.alerts.status(),
-        "Cannot add Test Wavetable LFO: its built-in wavetable needs about 10 MB, and the patch's audio would need more than 1 GB of memory"
+        "Cannot add LFO: its built-in wavetable needs about 10 MB, and the patch's audio would need more than 1 GB of memory"
     );
     assert_eq!(app.session.controller.graph().nodes().count(), modules, "nothing added");
 }
@@ -88,4 +88,34 @@ fn the_focus_moves_to_the_shape_list() {
     ui.send(crate::Message::Undo);
     ui.redraw();
     assert_eq!(focused(&mut ui), Some(shape));
+}
+
+/// Load audio file on a slot of built-in tables only says why, and opens no
+/// file dialog (module-data.md, Built-in tables only).
+#[test]
+fn load_audio_file_says_the_slot_takes_built_in_tables_only() {
+    let slots = [
+        (&LFO, data_index!(LFO, "table")),
+        (
+            &loom_modules::osc::WAVETABLE,
+            data_index!(loom_modules::osc::WAVETABLE, "table"),
+        ),
+    ];
+    for (descriptor, index) in slots {
+        let (mut app, _) = app_with_module();
+        let module = app.session.controller.add_module(descriptor).unwrap();
+        app.commit();
+        let _ = app.send(AppMessage::AudioData(Message::Choose {
+            module: module.0,
+            index,
+        }));
+        assert_eq!(
+            app.alerts.status(),
+            format!(
+                "{} \"Table\" plays built-in tables only, until audio files can state their rights. Choose one in its Table list.",
+                descriptor.name
+            )
+        );
+        assert!(app.waiting.is_none(), "no file dialog");
+    }
 }

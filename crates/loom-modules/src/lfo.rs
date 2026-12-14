@@ -3,18 +3,16 @@
 //! Spec: `docs/design/p1-modules.md`, LFO, and `docs/design/wavetables.md`,
 //! The LFO's Wavetable shape.
 //!
-//! [`LFO_WAVETABLE`] is the LFO with that shape, a `table` slot, and a
-//! `position` knob. It is one of the test modules until each audio file can
-//! state its rights (module-data.md, Status), as `loom.osc.wavetable` is.
-//! Both run the one `Lfo`.
+//! The `table` slot holds built-in tables only, until each audio file can
+//! state its rights (module-data.md, Built-in tables only).
 
 use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
-    BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index,
-    input_index, param_index,
+    BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, data_index, input_index, param_index,
 };
-use loom_core::{FillsRole, roles};
+use loom_core::{Builtin, FillsRole, PanelRead, roles};
 use loom_dsp::oscillator::SlowWave;
 use loom_dsp::phase::Phasor;
 use loom_dsp::wavetable::reader::Reader;
@@ -28,7 +26,8 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
     name: "LFO",
     category: "Modulation source",
     family: loom_core::Family::Modulation,
-    description: "A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode.",
+    description: "A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a cable in the phase input drives it in either mode. \
+                  Its Wavetable shape reads a table from its list, with Position choosing the frame.",
     inputs: INPUTS,
     outputs: OUTPUTS,
     params: &[
@@ -38,15 +37,43 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         SHAPE_PARAM,
         AMOUNT_PARAM,
         OFFSET_PARAM,
+        POSITION_PARAM,
     ],
-    role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config, false))),
+    role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
     panel: Panel::new(15, 10, WIDGETS),
-    displays: &[],
-    data: &[],
+    displays: &[DisplaySpec {
+        name: "read_position",
+        label: "Read position",
+        description: "The frame of the table read now, from 0 to 1, with modulation, on the Wavetable shape.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 1.0,
+            unit: "",
+            format: loom_core::DisplayFormat::Number { decimals: 2 },
+        },
+        text: None,
+    }],
+    data: &[DataSlotSpec {
+        name: "table",
+        label: "Table",
+        description: "The wavetable the Wavetable shape reads: a built-in table, Basic by default.",
+        kind: DataKind::Buffer(BufferSpec {
+            channels: 1,
+            max_seconds: 1.0,
+            frame_length: Some(loom_core::WAVETABLE_FRAME),
+            wavetable: true,
+            files: false,
+        }),
+        saved: true,
+        default: DataDefault::Builtin(loom_core::Builtin::Basic),
+        shown_when: None,
+    }
+    .shown_when("shape", &[WAVETABLE_SHAPE])],
     roles: &[FillsRole::of(&roles::MODULATOR)],
 };
 
-/// The inputs of both LFOs.
+/// The inputs.
 const INPUTS: &[PortSpec] = &[
     PortSpec {
         name: "phase",
@@ -70,7 +97,7 @@ const INPUTS: &[PortSpec] = &[
     },
 ];
 
-/// The outputs of both LFOs.
+/// The outputs.
 const OUTPUTS: &[PortSpec] = &[
     PortSpec {
         name: "out",
@@ -164,19 +191,19 @@ const CYCLES_PARAM: ParamSpec = ParamSpec {
 .integer()
 .shown_when("sync", &[1]);
 
-/// `shape`: the wave, of five.
+/// `shape`: the wave, of six.
 const SHAPE_PARAM: ParamSpec = ParamSpec {
     name: "shape",
     label: "Shape",
-    description: "The wave: sine, triangle, ramp up, ramp down, or square.",
+    description: "The wave: sine, triangle, ramp up, ramp down, square, or the table, read at Position.",
     min: 0.0,
-    max: 4.0,
+    max: 5.0,
     default: 0.0,
     unit: "",
     options: ParamOptions::DEFAULT,
 }
 .integer()
-.choices(&["Sine", "Triangle", "Ramp up", "Ramp down", "Square"]);
+.choices(&["Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Wavetable"]);
 
 /// `amount`: how much of the wave the outputs give.
 const AMOUNT_PARAM: ParamSpec = ParamSpec {
@@ -204,14 +231,6 @@ const OFFSET_PARAM: ParamSpec = ParamSpec {
 }
 .smooth(0.005);
 
-/// `shape` with the sixth choice, Wavetable.
-const SHAPE_WAVETABLE_PARAM: ParamSpec = ParamSpec {
-    description: "The wave: sine, triangle, ramp up, ramp down, square, or the table, read at Position.",
-    max: 5.0,
-    ..SHAPE_PARAM
-}
-.choices(&["Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Wavetable"]);
-
 /// The shape of the LFO that reads its table.
 const WAVETABLE_SHAPE: u32 = 5;
 
@@ -229,51 +248,15 @@ const POSITION_PARAM: ParamSpec = ParamSpec {
 .smooth(0.005)
 .shown_when("shape", &[WAVETABLE_SHAPE]);
 
-/// The LFO with the Wavetable shape (wavetables.md, The LFO's Wavetable
-/// shape): `loom.mod.lfo` with one more shape, a `position` knob, and a
-/// `table` slot, all after the LFO's own, so the indices they share agree.
-/// A test module until each audio file can state its rights.
-pub static LFO_WAVETABLE: ModuleDescriptor = ModuleDescriptor {
-    id: "test.lfo.wavetable",
-    name: "Test Wavetable LFO",
-    description: "A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode. \
-                  The Wavetable shape reads a table, with Position choosing the frame.",
-    params: &[
-        SYNC_PARAM,
-        RATE_PARAM,
-        CYCLES_PARAM,
-        SHAPE_WAVETABLE_PARAM,
-        AMOUNT_PARAM,
-        OFFSET_PARAM,
-        POSITION_PARAM,
-    ],
-    role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config, true))),
-    panel: Panel::new(15, 10, WAVETABLE_WIDGETS),
-    data: &[DataSlotSpec {
-        name: "table",
-        label: "Table",
-        description: "The wavetable the Wavetable shape reads. With nothing loaded, it is the built-in table Basic.",
-        kind: DataKind::Buffer(BufferSpec {
-            channels: 1,
-            max_seconds: 1.0,
-            frame_length: Some(loom_core::WAVETABLE_FRAME),
-            wavetable: true,
-        }),
-        saved: true,
-        default: DataDefault::Builtin(loom_core::Builtin::Basic),
-        shown_when: None,
-    }
-    .shown_when("shape", &[WAVETABLE_SHAPE])],
-    ..LFO
-};
-
-/// The panel of `test.lfo.wavetable`: the LFO's, with row 7 spaced to fit
-/// Position beside Offset. Position shows on the Wavetable shape only, and
-/// the Wave preview on the other shapes, as it cannot draw the table: the
-/// frames view (#288) takes its place there. Where Position goes on the
-/// LFO's own panel waits for the module designer.
-const WAVETABLE_WIDGETS: &[Widget] = &[
+/// The panel. The Wave preview shows on shapes 0 to 4. On the Wavetable
+/// shape, which it cannot draw, a readout of the same size names the table
+/// and the frames Position mixes, so the tile keeps its size; the frames view
+/// (#288) takes that place later. Position shows on the Wavetable shape only.
+const WIDGETS: &[Widget] = &[
     Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)).shown_when("shape", &[0, 1, 2, 3, 4]),
+    Widget::readout_text(0, 0, 15, "read_position", table_text)
+        .tall(5)
+        .shown_when("shape", &[WAVETABLE_SHAPE]),
     Widget::select(1, 5, "sync"),
     Widget::select(8, 5, "shape"),
     Widget::knob(0, 7, "amount"),
@@ -284,18 +267,6 @@ const WAVETABLE_WIDGETS: &[Widget] = &[
     Widget::knob(12, 7, "position"),
 ];
 
-/// The panel of `loom.mod.lfo`.
-const WIDGETS: &[Widget] = &[
-    Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)),
-    Widget::select(1, 5, "sync"),
-    Widget::select(8, 5, "shape"),
-    Widget::knob(1, 7, "amount"),
-    // One of these shows, by the sync mode (ADR-0030).
-    Widget::knob(6, 7, "rate"),
-    Widget::number(5, 7, "cycles"),
-    Widget::knob(11, 7, "offset"),
-];
-
 /// One cycle of the wave the outputs give, with Amount and Offset, for the
 /// read-only tile preview. The box holds −1 to 1, so a part past ±1 is drawn
 /// at its edge.
@@ -304,6 +275,30 @@ fn lfo_preview(params: &[f32], x: f32) -> f32 {
     let shape = at(Lfo::SHAPE).round() as u8;
     let wave = Lfo::wave(shape, f64::from(loom_dsp::phase::wrap(x)));
     ((at(Lfo::AMOUNT) * wave + at(Lfo::OFFSET) + 1.0) * 0.5).clamp(0.0, 1.0)
+}
+
+/// The readout in the preview's place on the Wavetable shape: the table, and
+/// the two frames Position mixes, by name for Basic and by number for the
+/// others: `Basic · triangle → ramp`, `Harmonics · 24 → 25`. On a frame it
+/// names that one alone.
+fn table_text(read: &PanelRead<'_>) -> String {
+    let table = match read.data.get(Lfo::TABLE) {
+        Some(loom_core::SlotData::Builtin(table)) => *table,
+        _ => Builtin::Basic,
+    };
+    let at = read.displays.first().copied().unwrap_or(0.0).clamp(0.0, 1.0);
+    let last = table.frames() - 1;
+    let place = f64::from(at) * last as f64;
+    let (from, to) = (place.floor() as usize, (place.ceil() as usize).min(last));
+    let frame = |j: usize| match table {
+        Builtin::Basic => ["sine", "triangle", "ramp", "square"][j].to_string(),
+        _ => (j + 1).to_string(),
+    };
+    if from == to {
+        format!("{} · {}", table.name(), frame(from))
+    } else {
+        format!("{} · {} → {}", table.name(), frame(from), frame(to))
+    }
 }
 
 #[cfg(test)]
@@ -331,9 +326,6 @@ struct Lfo {
     /// Rising edges on `reset`, read on every frame in every mode, so a
     /// gate held across a switch to Free mode does not restart the wave.
     reset: EdgeDetector,
-    /// The highest shape: 5 with the Wavetable shape, else 4. A modulated
-    /// shape above it plays it.
-    top_shape: u8,
     /// One reader of the table for each wave output, each with its own
     /// level pick and ramp (wavetables.md, rule 14).
     readers: [Reader; 4],
@@ -342,6 +334,10 @@ struct Lfo {
     /// Whether the last frame read the table. The readers start again on the
     /// frame the shape becomes Wavetable.
     reading: bool,
+    /// The position read last, from 0 to 1, with modulation: the
+    /// `read_position` display value. It is apart from the `position` knob's
+    /// name, so a panel finds each by its own name.
+    read: f32,
 }
 
 impl Lfo {
@@ -352,16 +348,16 @@ impl Lfo {
     const AMOUNT: usize = param_index!(LFO, "amount");
     const OFFSET: usize = param_index!(LFO, "offset");
     const PHASE_IN: usize = input_index!(LFO, "phase");
-    const POSITION: usize = param_index!(LFO_WAVETABLE, "position");
-    const TABLE: usize = data_index!(LFO_WAVETABLE, "table");
+    const POSITION: usize = param_index!(LFO, "position");
+    const TABLE: usize = data_index!(LFO, "table");
     /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
     /// `out180`, and `out270`.
     const OFFSETS: [f64; 4] = [0.0, 0.25, 0.5, 0.75];
 
-    /// An LFO, with the Wavetable shape when `wavetable` is true.
-    fn new(config: &ModuleConfig, wavetable: bool) -> Self {
+    /// An LFO at its defaults.
+    fn new(config: &ModuleConfig) -> Self {
         let rate = &LFO.params[Self::RATE];
-        let position = &LFO_WAVETABLE.params[Self::POSITION];
+        let position = &LFO.params[Self::POSITION];
         Self {
             sample_rate: f64::from(config.sample_rate),
             synced: false,
@@ -377,10 +373,10 @@ impl Lfo {
             offset: Self::smoothed(Self::OFFSET, config),
             phasor: Phasor::new(),
             reset: EdgeDetector::new(),
-            top_shape: if wavetable { WAVETABLE_SHAPE as u8 } else { 4 },
             readers: std::array::from_fn(|_| Reader::new(config.sample_rate)),
             position: Smoothed::new(position.default, config.sample_rate, position.options.smooth_seconds),
             reading: false,
+            read: position.default,
         }
     }
 
@@ -421,9 +417,8 @@ impl Module for Lfo {
         // A cable in `phase` drives the LFO in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged.
         let cabled = !io.uses_default(Self::PHASE_IN);
-        let wavetable = self.top_shape == WAVETABLE_SHAPE as u8;
-        let position_mod = wavetable.then(|| io.param(Self::POSITION));
-        let table = if wavetable { io.wavetable(Self::TABLE) } else { None };
+        let position_mod = io.param(Self::POSITION);
+        let table = io.wavetable(Self::TABLE);
         let ([phase_in, reset_in], [out, out90, out180, out270, phase_out]) = io.split::<2, 5>();
         for i in 0..out.len() {
             let reset = self.reset.rising(reset_in[i]);
@@ -433,7 +428,7 @@ impl Module for Lfo {
             let cycles = cycles_mod.map_or(i, self.cycles, |v| f64::from(v.round().max(1.0)));
             let shape = shape_mod
                 .map_or(i, self.shape, |v| v.round().max(0.0) as u8)
-                .min(self.top_shape);
+                .min(WAVETABLE_SHAPE as u8);
             let gliding = self.rate.tick();
             let base = if self.rate.current() == self.rate.target() {
                 self.rate_hz
@@ -473,7 +468,13 @@ impl Module for Lfo {
             }
             self.reading = reads;
             let waves: [f32; 4] = if reads {
-                let position = position_mod.as_ref().map_or(base, |m| m.at_or(i, base));
+                let position = position_mod.at_or(i, base);
+                // The reader reads a position that is not a number as 0.
+                self.read = if position.is_nan() {
+                    0.0
+                } else {
+                    position.clamp(0.0, 1.0)
+                };
                 let mut at = 0;
                 Self::OFFSETS.map(|quarter| {
                     let ahead = p + quarter;
@@ -535,6 +536,12 @@ impl Module for Lfo {
         self.position.reset(self.position.target());
         self.readers.iter_mut().for_each(Reader::reset);
         self.reading = false;
+        self.read = self.position.target().clamp(0.0, 1.0);
+    }
+
+    /// The position read now, from 0 to 1, with modulation.
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.read;
     }
 }
 

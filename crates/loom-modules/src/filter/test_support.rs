@@ -77,6 +77,7 @@ pub(crate) fn spoken(text: fn(&PanelRead<'_>) -> String, params: &[f32]) -> Stri
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        data: &[],
     })
 }
 

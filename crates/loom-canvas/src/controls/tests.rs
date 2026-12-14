@@ -126,7 +126,7 @@ fn the_exposed_mark_is_over_its_widget() {
     for kind in [
         WidgetViewKind::Knob { steps: 0 },
         WidgetViewKind::Light,
-        WidgetViewKind::Readout { width: 3 },
+        WidgetViewKind::Readout { width: 3, height: 2 },
         WidgetViewKind::Scope {
             signal: loom_style::SignalRole::Audio,
         },

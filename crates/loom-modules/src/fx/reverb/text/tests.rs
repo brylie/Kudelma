@@ -18,6 +18,7 @@ fn line(params: &[f32]) -> String {
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        data: &[],
     })
 }
 

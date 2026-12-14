@@ -510,6 +510,9 @@ impl Buffer {
         if self.played.frames == 0 {
             return Some("the audio is empty");
         }
+        if !limits.files {
+            return Some("the slot plays built-in tables only");
+        }
         if limits.wavetable {
             return self.wavetable_misfit(limits);
         }
