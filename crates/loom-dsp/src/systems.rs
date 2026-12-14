@@ -5,4 +5,9 @@
 
 pub mod bounce;
 pub mod brownian;
+pub mod flow;
+pub mod grid;
+pub mod henon;
+pub mod logistic;
+pub mod lorenz;
 pub mod pulse_coupled;
