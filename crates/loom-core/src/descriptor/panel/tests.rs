@@ -310,6 +310,118 @@ fn a_button_binds_only_its_own_parameter() {
     assert_eq!(button.params().collect::<Vec<_>>(), ["gate"]);
 }
 
+/// The display values the ring and strip tests read: a step count and a
+/// trigger.
+static STEP_DISPLAYS: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "step",
+        label: "Step",
+        description: "The step playing, from 1.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 64.0,
+            unit: "",
+            format: crate::DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    },
+    DisplaySpec {
+        name: "hit",
+        label: "Hit",
+        description: "A trigger.",
+        kind: DisplayKind::Trigger,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
+
+/// A whole-number length and a free amount, for the ring tests.
+static RING_PARAMS: [ParamSpec; 2] = [param("steps", 1.0, 64.0, 16.0, "").integer(), GAIN];
+
+/// A ring needs a display value that counts (not a trigger) and a
+/// whole-number length parameter, and it is a 2 × 2 display, not a control
+/// (panel-widgets.md, Ring).
+#[test]
+fn a_ring_needs_a_counted_step_and_a_whole_number_length() {
+    static GOOD: [Widget; 1] = [Widget::ring(0, 0, "step", "steps")];
+    static TRIGGER: [Widget; 1] = [Widget::ring(0, 0, "hit", "steps")];
+    static FREE: [Widget; 1] = [Widget::ring(0, 0, "step", "gain")];
+    static NONE: [Widget; 1] = [Widget::ring(0, 0, "step", "nothing")];
+    let descriptor = |widgets| ModuleDescriptor {
+        displays: &STEP_DISPLAYS,
+        params: &RING_PARAMS,
+        panel: Panel::new(4, 4, widgets),
+        ..NAMED
+    };
+    assert!(descriptor(&GOOD).check_panel().is_ok());
+    assert!(!GOOD[0].is_control(), "a ring is a display");
+    assert_eq!(GOOD[0].kind.size(0), (2, 2));
+    for widgets in [&TRIGGER[..], &FREE[..], &NONE[..]] {
+        let error = descriptor(widgets).check_panel().unwrap_err();
+        assert!(error.contains("a ring needs"), "{error}");
+    }
+}
+
+/// A readout's strip draws a place from 0 to 1, so the registry refuses it
+/// on a display value of another range (panel-widgets.md, Readout, Strip).
+#[test]
+fn a_readout_strip_needs_a_display_from_0_to_1() {
+    static UNIT: [DisplaySpec; 1] = [DisplaySpec {
+        name: "place",
+        label: "Place",
+        description: "A place in a cycle.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }];
+    static ON_UNIT: [Widget; 1] = [Widget::readout(0, 0, 6, "place").strip()];
+    static ON_STEP: [Widget; 1] = [Widget::readout(0, 0, 6, "step").strip()];
+    let with = |displays, widgets| ModuleDescriptor {
+        displays,
+        panel: Panel::new(6, 2, widgets),
+        ..NAMED
+    };
+    assert!(with(&UNIT, &ON_UNIT).check_panel().is_ok());
+    let error = with(&STEP_DISPLAYS, &ON_STEP).check_panel().unwrap_err();
+    assert!(error.contains("strip"), "{error}");
+    // Only a readout takes a strip.
+    assert_eq!(Widget::knob(0, 0, "gain").strip().kind, WidgetKind::Knob);
+}
+
+/// Only a number or a select list stands level with a grid's cells
+/// (panels.md, Level with a grid's rows).
+#[test]
+fn only_a_number_or_a_select_list_stands_level_with_cells() {
+    static NUMBER: [Widget; 1] = [Widget::number(0, 0, "gain").level_with_cells()];
+    static KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain").level_with_cells()];
+    let with = |widgets, width| ModuleDescriptor {
+        panel: Panel::new(width, 3, widgets),
+        ..NAMED
+    };
+    assert!(with(&NUMBER, 5).check_panel().is_ok());
+    let error = with(&KNOB, 3).check_panel().unwrap_err();
+    assert!(error.contains("level with a grid's cells"), "{error}");
+}
+
+/// A panel beside the ports needs more outputs than inputs, so the output
+/// column has rows the inputs do not (panels.md, Beside the ports).
+#[test]
+fn a_panel_beside_the_ports_needs_more_outputs_than_inputs() {
+    static GAIN_KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain")];
+    static ONE: [PortSpec; 1] = [NAMED.inputs[0]];
+    let panel = Panel::new(3, 3, &GAIN_KNOB).beside_ports();
+    let even = ModuleDescriptor { panel, ..NAMED };
+    let error = even.check_panel().unwrap_err();
+    assert!(error.contains("more outputs than inputs"), "{error}");
+    let more = ModuleDescriptor {
+        inputs: &ONE,
+        panel,
+        ..NAMED
+    };
+    assert!(more.check_panel().is_ok());
+}
+
 /// The registry refuses a readout with no display value, on a trigger, or of
 /// another width, and names the widget.
 #[test]
@@ -910,6 +1022,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::XyPad { .. }
             | WidgetKind::Range { .. } => true,
             WidgetKind::Light
+            | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
             | WidgetKind::Meter
             | WidgetKind::Scope
@@ -960,6 +1073,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             text: None,
             empty: None,
             status: None,
+            strip: false,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,

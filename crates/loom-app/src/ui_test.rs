@@ -1526,6 +1526,8 @@ pub(crate) fn key_released(key: Key, modifiers: Modifiers) -> UiEvent {
 #[cfg(test)]
 mod arrow_tests;
 #[cfg(test)]
+mod lanes_face_tests;
+#[cfg(test)]
 mod step_button_tests;
 #[cfg(test)]
 mod tests;

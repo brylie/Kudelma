@@ -1101,7 +1101,7 @@ impl ControlGeometry {
                         }
                     }
                     // A surface that reads as a display, not an editable box.
-                    WidgetViewKind::Readout { status, .. } => {
+                    WidgetViewKind::Readout { status, strip, .. } => {
                         shapes.push(Shape::new(
                             readout_box(rect, *status, style),
                             style.canvas.controls.display_radius,
@@ -1109,6 +1109,9 @@ impl ControlGeometry {
                             style.surfaces.tile_edge,
                             style.canvas.controls.edge,
                         ));
+                        if *strip {
+                            shapes.extend(readout_strip(rect, position, style));
+                        }
                     }
                     WidgetViewKind::Select { .. } => {
                         let box_rect = select_box(rect, style);
@@ -1138,6 +1141,9 @@ impl ControlGeometry {
                             style.surfaces.tile_edge,
                             style.canvas.controls.light_edge,
                         ));
+                    }
+                    WidgetViewKind::Ring { steps } => {
+                        shapes.extend(ring_shapes(rect, *steps, position, style, &mut arcs));
                     }
                     WidgetViewKind::Button => {
                         let on = position >= 0.5;
@@ -1655,6 +1661,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
         // Displays have no parameter, so no assignments.
         (
             WidgetViewKind::Light
+            | WidgetViewKind::Ring { .. }
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
             | WidgetViewKind::Scope { .. }
@@ -1890,6 +1897,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         ),
         // Displays and notes never take focus.
         WidgetViewKind::Light
+        | WidgetViewKind::Ring { .. }
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
         | WidgetViewKind::Scope { .. }
@@ -2499,6 +2507,65 @@ impl StepButton {
 
 /// A number's step buttons in its box `rect`: the − square at the box's
 /// left end and the + square at its right, each as tall as the box
+/// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,
+/// as a bar in the phase colour along the inside of the box's bottom edge,
+/// from the left. At 0 it draws nothing, so a cycle with no place to show
+/// (its module writes 0) shows no bar.
+pub fn readout_strip(rect: Rect, place: f32, style: &Style) -> Option<Shape> {
+    let place = if place.is_finite() { place.clamp(0.0, 1.0) } else { 0.0 };
+    if place <= 0.0 {
+        return None;
+    }
+    let inner = number_box(rect, style).expand(-style.canvas.controls.edge);
+    let height = style.canvas.controls.readout_strip;
+    Some(Shape::new(
+        Rect::new(
+            Point::new(inner.x, inner.y + inner.height - height),
+            Size::new(inner.width * place, height),
+        ),
+        0.0,
+        style.roles.phase,
+        Color::TRANSPARENT,
+        0.0,
+    ))
+}
+
+/// A ring widget's marks in `rect` (panel-widgets.md, Ring): the track in
+/// the edge colour, the part of the cycle played in the phase colour, from
+/// the top clockwise, and the hand at the step playing, `step` counted from
+/// 1 out of `steps`. Step 0 plays nothing and draws the track alone. The
+/// circles go to `arcs`; the hand is returned.
+pub fn ring_shapes(rect: Rect, steps: u16, step: f32, style: &Style, arcs: &mut Vec<ArcShape>) -> Option<Shape> {
+    let [radius, width] = style.canvas.controls.cycle_ring;
+    let centre = rect.center();
+    let tau = std::f32::consts::TAU;
+    arcs.push(ArcShape::new(
+        centre,
+        radius,
+        width,
+        0.0,
+        tau,
+        style.surfaces.control_edge,
+    ));
+    if step < 1.0 || steps == 0 {
+        return None;
+    }
+    let place = ((step.round() - 1.0) / f32::from(steps)).clamp(0.0, 1.0);
+    if place > 0.0 {
+        arcs.push(ArcShape::new(
+            centre,
+            radius,
+            width,
+            0.0,
+            tau * place,
+            style.roles.phase,
+        ));
+    }
+    let hand = crate::face::phase_ring::polar(centre, radius, place);
+    let inner = crate::face::phase_ring::polar(centre, radius * 0.35, place);
+    Some(crate::face::phase_ring::segment(inner, hand, width, style.faces.now))
+}
+
 /// (panel-widgets.md, Number).
 pub fn step_buttons(rect: Rect, style: &Style) -> [(StepButton, Rect); 2] {
     let boxed = number_box(rect, style);

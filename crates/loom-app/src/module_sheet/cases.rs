@@ -51,6 +51,9 @@ pub(super) struct Case {
     pub(super) zoom: Option<f32>,
     /// Other modules in the patch, drawn in no cell.
     pub(super) companions: &'static [Companion],
+    /// True to play the case as the Driven cell is played, with its
+    /// sources cabled in, so a moving picture shows.
+    pub(super) driven: bool,
 }
 
 impl Case {
@@ -66,12 +69,19 @@ impl Case {
             held: None,
             zoom: None,
             companions: &[],
+            driven: false,
         }
     }
 
     /// The case with these other modules in its patch.
     const fn with(mut self, companions: &'static [Companion]) -> Self {
         self.companions = companions;
+        self
+    }
+
+    /// The case played as the Driven cell is, its sources cabled in.
+    const fn driven(mut self) -> Self {
+        self.driven = true;
         self
     }
 
@@ -115,7 +125,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, lfo, route, time};
+use loom_modules::{display, dynamics, eq, fx, lfo, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -297,8 +307,25 @@ const SEND: &[Case] = &[
 /// The Receive's case: joined. Its plain cells show it with no Send.
 const RECEIVE: &[Case] = &[Case::of("Joined: a Send of its name", &[]).with(ONE_SEND)];
 
+/// The Multi-Lane Sequencer's cases: rows of different lengths at half
+/// rate, played, so the rings and the grid show the rows drifting apart
+/// (p2-modules.md, Multi-lane sequencer).
+const LANES: &[Case] = &[Case::of(
+    "Driven, rows of 16, 5, 7 and 12 steps at ×½",
+    &[
+        ("steps2", Number(5.0)),
+        ("steps3", Number(7.0)),
+        ("steps4", Number(12.0)),
+        ("rate1", Choice("×½")),
+        ("rate2", Choice("×½")),
+        ("rate3", Choice("×½")),
+        ("rate4", Choice("×½")),
+    ],
+)
+.driven()];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 9] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 10] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -308,6 +335,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 9] = [
     (&lfo::LFO, LFO),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
+    (&seq::LANES, LANES),
 ];
 
 /// The cases of this module, in sheet order.

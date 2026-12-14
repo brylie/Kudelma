@@ -37,6 +37,12 @@ pub struct Panel {
     /// grid of controls (panel-widgets.md, Label). Set with
     /// [`Panel::labels`].
     pub labels: &'static [LabelSpec],
+    /// True when the panel starts under the input rows, in the room left
+    /// of the output column, rather than under every port row: for a
+    /// module whose outputs outnumber its inputs, so its tile has no empty
+    /// block beside the outputs. Ports never move (panels.md, Beside the
+    /// ports). Set with [`Panel::beside_ports`].
+    pub beside_ports: bool,
 }
 
 /// Static text on a module's panel: one line, in the caption's size, that
@@ -73,12 +79,21 @@ impl Panel {
             widgets,
             spoken: None,
             labels: &[],
+            beside_ports: false,
         }
     }
 
     /// The same panel, with static text on it.
     pub const fn labels(mut self, labels: &'static [LabelSpec]) -> Self {
         self.labels = labels;
+        self
+    }
+
+    /// The same panel, started under the input rows beside the output
+    /// column (panels.md, Beside the ports). The registry refuses it on a
+    /// module whose outputs do not outnumber its inputs.
+    pub const fn beside_ports(mut self) -> Self {
+        self.beside_ports = true;
         self
     }
 
@@ -98,6 +113,7 @@ impl PartialEq for Panel {
             && self.widgets == other.widgets
             && self.labels == other.labels
             && self.spoken.is_some() == other.spoken.is_some()
+            && self.beside_ports == other.beside_ports
     }
 }
 
@@ -132,6 +148,11 @@ pub struct Widget {
     /// Whether it is as tall as the knobs beside it, `KNOB_ROWS` rows,
     /// and not its kind's own height. Set with [`Widget::beside_knobs`].
     pub beside_knobs: bool,
+    /// Whether its box stands level with a step grid's row of cells: half a
+    /// grid unit higher than its place, with its caption, if any, a heading
+    /// over a column of them (panels.md, Level with a grid's rows). Set
+    /// with [`Widget::level_with_cells`].
+    pub level: bool,
 }
 
 /// The shortest window an XY scope's trail shows, in seconds: the default
@@ -189,6 +210,16 @@ impl Widget {
         if let WidgetKind::Number { .. } = self.kind {
             self.kind = WidgetKind::Number { buttons: true };
         }
+        self
+    }
+
+    /// This number or select list, level with a step grid's row of cells:
+    /// it stands half a grid unit higher, so its box is centred on the
+    /// row's cells. Its caption, if any, heads the column of such boxes,
+    /// and its accessible name stays its parameter's label (panels.md,
+    /// Level with a grid's rows). The registry refuses it on another kind.
+    pub const fn level_with_cells(mut self) -> Self {
+        self.level = true;
         self
     }
 
@@ -273,6 +304,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -298,6 +330,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -396,6 +429,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -412,6 +446,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -431,6 +466,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -458,6 +494,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -472,6 +509,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -486,6 +524,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -501,6 +540,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -515,6 +555,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -530,6 +571,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -544,6 +586,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -561,6 +604,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -576,6 +620,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -590,6 +635,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -604,6 +650,24 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
+        }
+    }
+
+    /// A ring of the cycle that display value `display` counts, from 1,
+    /// out of the length that whole-number parameter `steps` sets
+    /// (panel-widgets.md, Ring).
+    pub const fn ring(x: u8, y: u8, display: &'static str, steps: &'static str) -> Self {
+        Self {
+            kind: WidgetKind::Ring { steps },
+            x,
+            y,
+            bind: display,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+            level: false,
         }
     }
 
@@ -618,6 +682,7 @@ impl Widget {
                 text: None,
                 empty: None,
                 status: None,
+                strip: false,
             },
             x,
             y,
@@ -626,6 +691,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -641,6 +707,7 @@ impl Widget {
                 text: Some(text),
                 empty: None,
                 status: None,
+                strip: false,
             },
             x,
             y,
@@ -649,6 +716,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -688,6 +756,7 @@ impl Widget {
                 height,
                 text,
                 empty,
+                strip,
                 ..
             } => Self {
                 kind: WidgetKind::Readout {
@@ -696,11 +765,23 @@ impl Widget {
                     text,
                     empty,
                     status: Some(status),
+                    strip,
                 },
                 ..self
             },
             _ => self,
         }
+    }
+
+    /// A readout that also draws its display value, 0 to 1, as a strip
+    /// along the bottom of its box: where a cycle is now (panel-widgets.md,
+    /// Readout, Strip). Any other widget is returned as it is.
+    #[must_use]
+    pub const fn strip(mut self) -> Self {
+        if let WidgetKind::Readout { ref mut strip, .. } = self.kind {
+            *strip = true;
+        }
+        self
     }
 
     /// A level meter on output `output`, fed by a port probe.
@@ -714,6 +795,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -729,6 +811,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -759,6 +842,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -791,6 +875,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -809,6 +894,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -825,6 +911,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -843,6 +930,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -891,6 +979,7 @@ impl Widget {
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
                 | WidgetKind::Light
+                | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
                 | WidgetKind::Scope
@@ -1018,9 +1107,17 @@ pub enum WidgetKind {
     },
     /// A display value as brightness, clamped to 0 to 1.
     Light,
+    /// A small ring of a cycle: a display value that counts the step
+    /// playing from 1, drawn as a part of the circle out of the length
+    /// that parameter `steps` sets (panel-widgets.md, Ring).
+    Ring {
+        /// The whole-number parameter that sets the cycle's length.
+        steps: &'static str,
+    },
     /// A display value as text.
     Readout {
-        /// Width in panel grid units: 3, or 6 for longer text.
+        /// Width in panel grid units: 3, or 6 for longer text; 12 or more
+        /// with its own text.
         width: u8,
         /// Height in panel grid units: 2, or more for a readout that fills a
         /// well, set with [`Widget::tall`]. The text is centred in the box.
@@ -1035,6 +1132,9 @@ pub enum WidgetKind {
         /// A status line under the box, or `None` for no such row
         /// ([`Widget::with_status`]).
         status: Option<PanelStatus>,
+        /// True to draw the display value, 0 to 1, as a strip along the
+        /// box's bottom edge.
+        strip: bool,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -1227,6 +1327,7 @@ impl WidgetKind {
             Self::Grid { spec } => spec.size(),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
+            Self::Ring { .. } => (2, 2),
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
@@ -1274,16 +1375,19 @@ impl PartialEq for WidgetKind {
                     width: a,
                     height: ah,
                     status: sa,
+                    strip: xa,
                     ..
                 },
                 Self::Readout {
                     width: b,
                     height: bh,
                     status: sb,
+                    strip: xb,
                     ..
                 },
-            ) => a == b && ah == bh && sa.is_some() == sb.is_some(),
+            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb,
             (Self::Number { buttons: a }, Self::Number { buttons: b }) => a == b,
+            (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
             | (Self::Radio, Self::Radio)
@@ -1355,6 +1459,7 @@ impl PartialEq for WidgetKind {
                 | Self::Select
                 | Self::Segmented { .. }
                 | Self::Light
+                | Self::Ring { .. }
                 | Self::Readout { .. }
                 | Self::Meter
                 | Self::Scope
@@ -1773,6 +1878,12 @@ impl ModuleDescriptor {
             }
         }
         let panel = &self.panel;
+        // Beside the ports, the panel starts under the inputs, so it gains
+        // room only while the outputs outnumber them (panels.md, Beside
+        // the ports).
+        if panel.beside_ports && self.outputs.len() <= self.inputs.len() {
+            return Err("a panel beside the ports needs more outputs than inputs".to_string());
+        }
         for (i, widget) in panel.widgets.iter().enumerate() {
             let name = |problem: &str| match widget.kind {
                 // A face binds no name, and its kind's debug text holds the
@@ -1787,6 +1898,9 @@ impl ModuleDescriptor {
                 }
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
+            if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
+                return Err(name("only a number or a select list stands level with a grid's cells"));
+            }
             if let Some(when) = widget.shown_when {
                 if widget.is_control() {
                     return Err(name("a control follows its parameter's condition, not its own"));
@@ -1911,6 +2025,7 @@ impl ModuleDescriptor {
                 height,
                 text,
                 status,
+                strip,
                 ..
             } = widget.kind
             {
@@ -1936,6 +2051,10 @@ impl ModuleDescriptor {
                     return Err(name(
                         "a readout is 3 or 6 grid units wide, or 12 or more with its own text",
                     ));
+                }
+                // A strip draws a place from 0 to 1.
+                if strip && !display.is_some_and(|display| display.range == crate::DisplayRange::UNIT) {
+                    return Err(name("a readout's strip needs a display value from 0 to 1"));
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
@@ -1992,6 +2111,21 @@ impl ModuleDescriptor {
                     .any(|output| !self.outputs.iter().any(|port| port.name == *output))
             {
                 return Err(name("each corner of an XY pad names one of the module's outputs"));
+            }
+            // A ring counts steps from 1 out of a whole-number length, and a
+            // trigger counts nothing (panel-widgets.md, Ring).
+            if let WidgetKind::Ring { steps } = widget.kind {
+                let counts = self
+                    .display_index(widget.bind)
+                    .is_some_and(|index| self.displays[index].kind != crate::DisplayKind::Trigger);
+                let whole = self
+                    .param_index(steps)
+                    .is_some_and(|index| self.params[index].options.integer);
+                if !counts || !whole {
+                    return Err(name(
+                        "a ring needs a display value that is not a trigger and a whole-number length parameter",
+                    ));
+                }
             }
             // A step is one, so only a whole-number parameter has buttons.
             if widget.kind == (WidgetKind::Number { buttons: true })

@@ -40,6 +40,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     }
 }
 
@@ -50,6 +51,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
 fn a_meter_does_not_grow_over_a_widget() {
     let widget = |kind, x, y| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x,
         y,
@@ -150,6 +152,7 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
                 unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
             },
             knob(0, 8),
         ],
@@ -195,6 +198,7 @@ fn growable_tiles_use_saved_dimensions() {
                 unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
             },
         ],
         ..PanelView::default()
@@ -279,6 +283,7 @@ fn controls_take_the_press_and_lights_do_not() {
                 unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
             },
         ],
         ..PanelView::default()
@@ -540,6 +545,7 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
         height,
         widgets: vec![WidgetView {
             takes_modulation: crate::scene::tests::takes_modulation(&kind),
+            level: false,
             kind,
             x: 0,
             y: 0,
@@ -624,6 +630,7 @@ fn a_widget_below_any_trace_display_moves_down() {
             unused: None,
             given_size: None,
             takes_modulation: true,
+            level: false,
         });
         tile.size = Some((40, 40));
         let display = tile.widget_bounds(0).unwrap();
@@ -649,6 +656,7 @@ fn stacked_displays_never_cover_each_other() {
         unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
     });
     tile.size = Some((40, 60));
     let upper = tile.widget_bounds(0).unwrap();
@@ -663,6 +671,7 @@ fn stacked_displays_never_cover_each_other() {
 fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x,
         y,
@@ -935,6 +944,7 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     });
     let before = tile.widget_bounds(1).unwrap().y;
     tile.size = Some((40, 40));
@@ -1138,6 +1148,7 @@ fn a_designed_panel_does_not_grow() {
             unused: None,
             given_size: Some((14, 7)),
             takes_modulation: false,
+            level: false,
         }],
         labels: vec![LabelView {
             x: 2,
@@ -1157,6 +1168,7 @@ fn a_designed_panel_does_not_grow() {
             widgets: 1..1,
         }],
         designed: true,
+        beside_ports: false,
     };
     let initial = m.bounds();
     m.size = Some((60, 60));
@@ -1232,6 +1244,7 @@ pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
 fn a_drop_follows_what_the_app_set() {
     let widget = |kind| WidgetView {
         takes_modulation: takes_modulation(&kind),
+        level: false,
         kind,
         x: 0,
         y: 0,
@@ -1251,4 +1264,73 @@ fn a_drop_follows_what_the_app_set() {
     assert!(!light.accepts_modulation());
     light.takes_modulation = true;
     assert!(light.accepts_modulation());
+}
+
+/// A module of one input and six outputs whose 10 × 4 panel stands beside
+/// the ports, with a knob at its right edge.
+fn beside_ports() -> ModuleView {
+    let mut m = module(1, 0.0, 0.0);
+    m.inputs = vec![port("in")];
+    m.outputs = (1..=6).map(|n| port(&format!("{n} gate"))).collect();
+    m.panel = PanelView {
+        width: 10,
+        height: 4,
+        widgets: vec![knob(0, 0), knob(7, 0)],
+        beside_ports: true,
+        ..PanelView::default()
+    };
+    m
+}
+
+/// Beside the ports, the panel starts under the inputs alone, and the tile
+/// is the panel and one label column wide (panels.md, Beside the ports).
+#[test]
+fn a_panel_beside_the_ports_starts_under_the_inputs() {
+    let m = beside_ports();
+    assert_eq!(m.width(), f32::from(10 + BESIDE_COLUMNS) * GRID);
+    assert_eq!(m.panel_origin(), Point::new(0.0, HEADER + ROW + PANEL_TOP));
+    // As tall as the taller of the output column and the inputs and panel.
+    let least = HEADER + (6.0 * ROW).max(ROW + PANEL_TOP + 4.0 * GRID) + PADDING;
+    assert_eq!(m.height(), (least / GRID).ceil() * GRID);
+    // The outputs keep their rows down the right edge.
+    assert_eq!(m.output_position(0).x, m.width());
+    assert_eq!(m.output_position(5).y, m.output_position(0).y + 5.0 * ROW);
+}
+
+/// No widget meets the output column, so every output row and its label
+/// stay whole, and a press finds the port on its row and the knob on the
+/// knob (panels.md, Beside the ports).
+#[test]
+fn no_widget_meets_the_output_column() {
+    let m = beside_ports();
+    let column = m.width() - m.output_column();
+    for index in 0..m.panel.widgets.len() {
+        let bounds = m.widget_bounds(index).unwrap();
+        assert!(bounds.x + bounds.width <= column, "widget {index} at {bounds:?}");
+        for output in 0..m.outputs.len() {
+            let row = m.port_row(true, output);
+            assert!(!row.intersects(bounds), "widget {index} meets output {output}");
+        }
+    }
+    let knob = m.widget_bounds(1).unwrap().center();
+    let output = m.output_position(2);
+    let scene = Scene::new(vec![m], Vec::new());
+    assert_eq!(scene.hit(knob, PORT_HIT_RADIUS), Hit::Widget { module: 1, widget: 1 });
+    assert_eq!(
+        scene.hit(output, PORT_HIT_RADIUS),
+        Hit::Port(PortRef {
+            module: 1,
+            output: true,
+            index: 2
+        })
+    );
+}
+
+/// A tile with no panel beside the ports keeps its old size: the opt-in
+/// changes only the panels that ask for it.
+#[test]
+fn the_tile_size_is_unchanged_without_the_opt_in() {
+    let size = (10, 4);
+    assert_eq!(tile_size_of(1, 6, size, false), tile_size(1, 6, size.0, size.1));
+    assert!(tile_size_of(1, 6, size, true).height < tile_size_of(1, 6, size, false).height);
 }

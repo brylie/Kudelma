@@ -26,6 +26,7 @@ pub(in crate::input) fn scene() -> Scene {
         unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
     };
     let curve = CurveView {
         size: (12, 8),

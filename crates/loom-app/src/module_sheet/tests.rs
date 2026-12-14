@@ -1013,6 +1013,7 @@ fn each_case_holds_what_it_names() {
         held: None,
         zoom: None,
         companions: &[],
+        driven: false,
     };
     assert!(
         bogus(cases::Case {
@@ -1067,6 +1068,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             held: Some(("in", value)),
             zoom: None,
             companions: &[],
+            driven: false,
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");

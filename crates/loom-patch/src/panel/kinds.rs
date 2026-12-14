@@ -108,6 +108,7 @@ impl ItemFacts {
                         text: Some(text),
                         empty: None,
                         status: None,
+                        strip: false,
                     };
                 }
                 facts.trigger = item.kind == ItemKind::Display
@@ -153,6 +154,7 @@ impl ItemFacts {
                     text: None,
                     empty: None,
                     status: None,
+                    strip: false,
                 },
             },
             PanelKind::Meter => WidgetKind::Meter,

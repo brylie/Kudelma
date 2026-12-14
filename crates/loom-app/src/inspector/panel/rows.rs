@@ -522,8 +522,8 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 }
 
 /// The label line: the label, with the description and the patch name in
-/// hover text, the Expose buttons, the "not used" note, and the value
-/// field or the value as text.
+/// hover text, and the value field or the value as text; under it the
+/// "not used" note, wrapping, and the Expose buttons.
 fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> Element {
     let hover = match &p.name {
         Some(name) => format!("{}\n{name}", p.description),
@@ -531,9 +531,6 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
     };
     let mut line = vec![self::label(label, hover, p.exposure.is_some(), p.drag_tip, looks)];
     line.push(Element::space(Length::FILL, Length::Shrink));
-    if let Some(unused) = &p.unused {
-        line.push(Element::text(unused.clone(), style::SMALL_TEXT).colour(looks.quiet));
-    }
     line.push(match &p.field {
         Some(field) => value_field(label, field, &p.value, looks),
         None => Element::text(p.value.clone(), style::BODY_TEXT)
@@ -547,11 +544,21 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
         .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL);
+    // The "not used" note goes on its own line under it, wrapping to the
+    // pane's width: a long reason, such as "Not used while a phase cable
+    // is connected", never runs past the pane's edge.
+    let note = p.unused.as_ref().map(|unused| {
+        Element::text(unused.clone(), style::SMALL_TEXT)
+            .colour(looks.quiet)
+            .wrap()
+            .width(Length::FILL)
+    });
     // A sub-patch's Expose or Unexpose buttons go on their own line under it.
-    let Some(buttons) = expose_line(own, p.exposure.as_ref(), looks) else {
+    let buttons = expose_line(own, p.exposure.as_ref(), looks);
+    if note.is_none() && buttons.is_none() {
         return line;
-    };
-    Element::column([line, buttons])
+    }
+    Element::column(std::iter::once(line).chain(note).chain(buttons))
         .spacing(style::SPACE_TIGHT)
         .width(Length::FILL)
 }

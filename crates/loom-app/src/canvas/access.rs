@@ -747,6 +747,11 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             return Access::label(format!("{}: {}. {}", detail.name, widget.text, widget.status));
         }
         WidgetViewKind::Readout { .. } => return Access::label(format!("{}: {}", detail.name, widget.text)),
+        // A ring is a picture of its cycle, whose value says the step out
+        // of the length: "step 5 of 12" (panel-widgets.md, Ring).
+        WidgetViewKind::Ring { .. } => {
+            return Access::new(Role::Image, detail.name.clone()).value(Value::Text(widget.text.clone()));
+        }
         WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope => {
             if widget.trace.is_some_and(|trace| trace.invalid) {
                 let mark = loom_canvas::Trace::INVALID_LABEL;

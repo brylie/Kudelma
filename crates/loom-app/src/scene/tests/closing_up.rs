@@ -88,6 +88,7 @@ fn hiding_a_whole_row_shortens_the_panel() {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     };
     let mut panel = PanelView {
         width: 6,
@@ -117,6 +118,7 @@ fn a_row_closes_up_keeping_its_spacing() {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     };
     // A row of four knobs 1 unit apart, and one of three touching.
     let mut panel = PanelView {
@@ -156,6 +158,7 @@ fn a_number_beside_knobs_closes_up_with_them() {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     };
     let knob = |x| widget(WidgetViewKind::Knob { steps: 0 }, x, 2);
     let number = widget(
@@ -196,6 +199,7 @@ fn a_shared_place_keeps_the_rows_spacing() {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     };
     // Change and Interval share the place at 5.
     let mut panel = PanelView {

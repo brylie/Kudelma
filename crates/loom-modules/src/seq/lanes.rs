@@ -197,39 +197,41 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
             PortRange::Span(0.0, 1.0),
         ),
     ],
+    // Grouped by row, in reading order: the labels' numbers carry the
+    // grouping (p2-modules.md, Multi-lane sequencer, Panel).
     outputs: &[
-        output("gate1", "Gate 1", "High for Gate length of each step row 1 plays.", SignalType::Gate),
-        output("gate2", "Gate 2", "High for Gate length of each step row 2 plays.", SignalType::Gate),
-        output("gate3", "Gate 3", "High for Gate length of each step row 3 plays.", SignalType::Gate),
-        output("gate4", "Gate 4", "High for Gate length of each step row 4 plays.", SignalType::Gate),
+        output("gate1", "1 gate", "High for Gate length of each step row 1 plays.", SignalType::Gate),
         output(
             "value1",
-            "Value 1",
+            "1 value",
             "Row 1's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
+        output("accent1", "1 accent", "High as gate 1 is, on accented steps only.", SignalType::Gate),
+        output("gate2", "2 gate", "High for Gate length of each step row 2 plays.", SignalType::Gate),
         output(
             "value2",
-            "Value 2",
+            "2 value",
             "Row 2's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
+        output("accent2", "2 accent", "High as gate 2 is, on accented steps only.", SignalType::Gate),
+        output("gate3", "3 gate", "High for Gate length of each step row 3 plays.", SignalType::Gate),
         output(
             "value3",
-            "Value 3",
+            "3 value",
             "Row 3's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
+        output("accent3", "3 accent", "High as gate 3 is, on accented steps only.", SignalType::Gate),
+        output("gate4", "4 gate", "High for Gate length of each step row 4 plays.", SignalType::Gate),
         output(
             "value4",
-            "Value 4",
+            "4 value",
             "Row 4's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
-        output("accent1", "Accent 1", "High as gate 1 is, on accented steps only.", SignalType::Gate),
-        output("accent2", "Accent 2", "High as gate 2 is, on accented steps only.", SignalType::Gate),
-        output("accent3", "Accent 3", "High as gate 3 is, on accented steps only.", SignalType::Gate),
-        output("accent4", "Accent 4", "High as gate 4 is, on accented steps only.", SignalType::Gate),
+        output("accent4", "4 accent", "High as gate 4 is, on accented steps only.", SignalType::Gate),
     ],
     params: &[
         whole(
@@ -290,28 +292,39 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks which steps play by chance. The same seed plays the same way each time."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Lanes::new())),
-    // A first panel: the step grid with each lane's length and rate beside
-    // it. The face with the lane rings and the line-up readout comes with
-    // the step buttons (p2-modules.md, Multi-lane sequencer, Panel).
+    // Beside the outputs, grouped by row: each row's ring, its lane of
+    // the grid, its length and its rate, with the line-up readout under
+    // the grid (p2-modules.md, Multi-lane sequencer, Panel).
     panel: Panel::new(
-        50,
-        20,
+        51,
+        17,
         &[
-            Widget::select(15, 1, "read"),
-            Widget::number(22, 1, "division").wide(6),
-            Widget::grid_show(29, 1, "pattern"),
-            Widget::grid(1, 4, "pattern", &PATTERN_GRID),
-            Widget::number(36, 4, "steps1").step_buttons(),
-            Widget::select(43, 4, "rate1"),
-            Widget::number(36, 6, "steps2").step_buttons(),
-            Widget::select(43, 6, "rate2"),
-            Widget::number(36, 8, "steps3").step_buttons(),
-            Widget::select(43, 8, "rate3"),
-            Widget::number(36, 10, "steps4").step_buttons(),
-            Widget::select(43, 10, "rate4"),
-            Widget::knob(23, 16, "length"),
+            Widget::select(16, 0, "read"),
+            Widget::number(23, 0, "division").wide(6),
+            Widget::grid_show(30, 0, "pattern"),
+            Widget::ring(1, 3, "step1", "steps1").captioned("Row 1 cycle"),
+            Widget::ring(1, 5, "step2", "steps2").captioned("Row 2 cycle"),
+            Widget::ring(1, 7, "step3", "steps3").captioned("Row 3 cycle"),
+            Widget::ring(1, 9, "step4", "steps4").captioned("Row 4 cycle"),
+            Widget::grid(3, 2, "pattern", &PATTERN_GRID),
+            // Each row's length and rate stand level with its cells, under
+            // one heading per column; each keeps its own name, "Steps 2".
+            Widget::number(38, 3, "steps1").step_buttons().level_with_cells().captioned("Steps"),
+            Widget::select(45, 3, "rate1").level_with_cells().captioned("Rate"),
+            Widget::number(38, 5, "steps2").step_buttons().level_with_cells().captioned(""),
+            Widget::select(45, 5, "rate2").level_with_cells().captioned(""),
+            Widget::number(38, 7, "steps3").step_buttons().level_with_cells().captioned(""),
+            Widget::select(45, 7, "rate3").level_with_cells().captioned(""),
+            Widget::number(38, 9, "steps4").step_buttons().level_with_cells().captioned(""),
+            Widget::select(45, 9, "rate4").level_with_cells().captioned(""),
+            Widget::readout_text(13, 14, 14, "cycle_length", text::line_up_text).captioned("Line-up"),
+            Widget::readout_text(28, 14, 6, "cycle", text::place_text)
+                .captioned("Now")
+                .strip(),
+            Widget::knob(35, 14, "length"),
         ],
-    ),
+    )
+    .beside_ports(),
     displays: &[
         step_display("step1", "Step 1"),
         step_display("step2", "Step 2"),
@@ -592,8 +605,8 @@ impl Lanes {
         let twelfths = Self::cycle_twelfths(steps, rates);
         let length = match position {
             Position::Select(_) => 0.0,
-            Position::Clock(_) => twelfths as f64 / 12.0,
-            Position::Cycles { .. } => twelfths as f64 / (12.0 * f64::from(division)),
+            Position::Clock(_) => text::length_in(text::Unit::Clocks, twelfths, division),
+            Position::Cycles { .. } => text::length_in(text::Unit::Bars, twelfths, division),
         };
         if length > MOST_CYCLE || matches!(position, Position::Select(_)) {
             self.cycle_length = 0.0;
@@ -769,6 +782,8 @@ impl Module for Lanes {
         values[Self::CYCLE_LENGTH_DISPLAY] = self.cycle_length;
     }
 }
+
+mod text;
 
 #[cfg(test)]
 mod tests;

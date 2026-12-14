@@ -498,7 +498,11 @@ impl crate::App {
                 // A chord list names the step it edits (p2-modules.md, The
                 // chord picker).
                 name
-            } else if !view.label.is_empty() {
+            } else if !view.label.is_empty() && !view.level {
+                // A caption names its control, except on a box level with a
+                // grid's cells, whose caption heads a column: that box is
+                // named by its parameter, below (panels.md, Level with a
+                // grid's rows).
                 view.label.clone()
             } else if let Some(keys) = self
                 .session
@@ -510,7 +514,10 @@ impl crate::App {
                 // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
                 let module = node.map_or("Keys", |node| node.descriptor.name);
                 format!("{module}, {}", keys.range_words())
-            } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
+            } else if matches!(
+                view.kind,
+                loom_canvas::WidgetViewKind::Grid(_) | loom_canvas::WidgetViewKind::Ring { .. }
+            ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID.
                 view.hover.title.clone()

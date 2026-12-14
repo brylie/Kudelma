@@ -606,6 +606,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         | WidgetViewKind::XyPad { .. } => rect.y + rect.height - GRID * 0.5,
         WidgetViewKind::Shape { .. } => rect.y + rect.height - GRID * 0.5,
         WidgetViewKind::Toggle | WidgetViewKind::Light => light_centre(rect, style).y + GRID,
+        // A ring has no caption of its own: the row beside it names it.
+        WidgetViewKind::Ring { .. } => rect.y + rect.height - GRID * 0.5,
         // On the face of the button.
         WidgetViewKind::Button => rect.center_y(),
         WidgetViewKind::Radio { .. } => rect.y + GRID * 0.5,

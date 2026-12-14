@@ -117,6 +117,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         arrow_step: 2.5,
         knob_arrow: [7.0, 1.4],
         step_sign: [8.0, 1.75],
+        cycle_ring: [11.0, 2.5],
+        readout_strip: 3.0,
         arrow_inset: 11.0,
         light: 6.0,
         light_edge: 1.0,

@@ -91,11 +91,16 @@ fn surface_widget(
     let kind = match kind {
         WidgetKind::Light => WidgetViewKind::Light,
         WidgetKind::Readout {
-            width, height, status, ..
+            width,
+            height,
+            status,
+            strip,
+            ..
         } => WidgetViewKind::Readout {
             width,
             height,
             status: status.is_some(),
+            strip,
         },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),
@@ -142,6 +147,7 @@ fn surface_widget(
         unused,
         given_size: None,
         takes_modulation,
+        level: false,
     }
 }
 
@@ -227,6 +233,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         labels,
         frames,
         designed: true,
+        beside_ports: false,
     }
 }
 

@@ -285,11 +285,16 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     clips: d.meter_display(w).is_none(),
                 },
                 WidgetKind::Readout {
-                    width, height, status, ..
+                    width,
+                    height,
+                    status,
+                    strip,
+                    ..
                 } => WidgetViewKind::Readout {
                     width,
                     height,
                     status: status.is_some(),
+                    strip,
                 },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
@@ -314,6 +319,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec, d.outputs)))
                 }
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
+                // A ring's length is its parameter's value now.
+                WidgetKind::Ring { steps } => WidgetViewKind::Ring {
+                    steps: d
+                        .param_index(steps)
+                        .and_then(|index| values.get(index))
+                        .map_or(0, |&value| value.round().clamp(0.0, f32::from(u16::MAX)) as u16),
+                },
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 kind if w.is_control() => {
@@ -355,6 +367,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
+            } else if let WidgetKind::Ring { .. } = w.kind {
+                // A ring draws no caption, as the row beside it names it;
+                // its caption names its node and titles its hover text
+                // (panel-widgets.md, Ring).
+                let display = d.displays.iter().find(|v| v.name == w.bind());
+                let name = w.caption.or(display.map(|v| v.label)).unwrap_or("");
+                let about = display.map_or("", |v| v.description);
+                ("", HoverText::new(name, about, w.bind()).titled(name))
             } else if let Some(face) = w.face_spec() {
                 // A face says how to use what only the pointer can do there,
                 // and its keyboard twin: Divide's double-click
@@ -408,7 +428,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // A widget can caption itself, such as "1" under a mixer
                 // strip; the hover text keeps the full label. A meter's peak
                 // hold readout takes its caption's row.
-                label: if w.kind == WidgetKind::Meter && d.meter_display(w).is_none() {
+                // A ring's caption names its node, not drawn.
+                label: if (w.kind == WidgetKind::Meter && d.meter_display(w).is_none())
+                    || matches!(w.kind, WidgetKind::Ring { .. })
+                {
                     String::new()
                 } else {
                     w.caption.unwrap_or(label).to_string()
@@ -420,6 +443,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 unused: None,
                 given_size: (w.width.is_some() || w.beside_knobs).then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
+                level: w.level,
             }
         })
         .collect();
@@ -454,6 +478,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         height: d.panel.height,
         widgets,
         labels,
+        beside_ports: d.panel.beside_ports,
         ..PanelView::default()
     }
 }
@@ -1578,6 +1603,25 @@ pub fn display_value(
     let (d, w) = (display.node.descriptor, &display.widget);
     let kept = shown.get(&display.key).copied();
     let (stored, peak, right) = kept.unwrap_or_default();
+    // A ring's value is the step playing, from 1, and it says it out of
+    // the length (panel-widgets.md, Ring).
+    if let WidgetKind::Ring { steps } = w.kind {
+        let length = d
+            .param_index(steps)
+            .and_then(|index| display.node.params.get(index))
+            .map_or(0, |&value| value.round().max(0.0) as u32);
+        let step = stored.round().max(0.0) as u32;
+        let text = if step == 0 {
+            "not playing".to_owned()
+        } else {
+            format!("step {step} of {length}")
+        };
+        return WidgetValue {
+            position: stored,
+            text,
+            ..WidgetValue::default()
+        };
+    }
     // A readout with words for no value yet says them until a value
     // arrives, as a value that is not a number or none kept at all
     // (panel-widgets.md, Readout).
@@ -2507,6 +2551,7 @@ pub fn build_with_clock(
                                 .map(|(row, line)| WidgetView {
                                     kind: WidgetViewKind::Note { width: 10 },
                                     takes_modulation: false,
+                                    level: false,
                                     x: 0,
                                     y: row as u8,
                                     label: (*line).to_string(),
