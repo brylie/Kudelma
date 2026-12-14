@@ -230,7 +230,7 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 - [x] Segment envelope: a loop cycles while the gate is high, wins over a hold, fires `end` only after the release, and a lone or backward loop is not read (`a_loop_cycles_until_the_gate_falls`, `a_loop_wins_over_a_hold`, `a_lone_or_backward_loop_is_not_read`).
 - [x] Segment envelope: the output is the same at block sizes 1, 7, and 512, and Notes sets the length at the tempo (`block_size_changes_nothing`, `notes_set_the_length_at_the_tempo`).
 - [x] Segment envelope: a default with markers sets them, and the registry refuses markers the slot does not declare (`loom-core`: `a_marked_default_sets_its_markers`, `curve_slots_need_sensible_limits`).
-- [ ] Segment envelope: editing the curve on the panel ([#281](https://github.com/brylie/LoomDSP/issues/281)).
+- [x] Segment envelope: editing the curve on the panel (`the_segment_envelope_s_panel_curve_is_editable`).
 - [x] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (`a_c_major_triad_counts_three_and_lights_c_e_g`).
 - [x] Note values: the readout and the spoken line name no notes, one note, and all 12 with sharps (`the_words_name_the_notes`).
 - [x] Note values: a note in 19-note equal temperament lights the nearest name (`a_note_in_another_tuning_lights_the_nearest_name`).
@@ -252,7 +252,6 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 - A curve on the Function generator's slew (rule 7).
 - One gate per pitch class of a tuning that is not 12 notes (rule 4).
 - Reading a curve by value (MT-MOD-02's second way), where an input from 0 to 1 is held at its ends, not wrapped, so a velocity of 1 reads the curve's end. Curve reads by phase only, and takes no parameter to switch. *Why:* a held input read as `x` is a transfer curve, which is a shaper's job, not a modulation source's (decided by the navigator for #952, 2026-12-14).
-- Editing the Segment envelope's curve on its panel, which comes with the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)).
 - A Segment envelope that maps its curve's axes into seconds and levels of its own: `x` reads through `length` and `y` from 0 to 1 (panel widgets, open point on a curve's units).
 - The Parameter sequencer (MT-SEQ-02), moved to M4 beside Scene ([#1004](https://github.com/brylie/LoomDSP/issues/1004)): setting groups of values in other modules is the mechanism Scene needs.
 
