@@ -3,7 +3,7 @@
 Modules that change notes on their way to a synth, and modules a player plays or reads to check a setup: pitch math, note filters, random variation, and the shared rules they follow.
 
 - **Kind:** living specification.
-- **Status:** Implemented: the shared rules, the rules for sources, the shared halves of a note source, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, and Note repeat. Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
+- **Status:** Implemented: the shared rules, the rules for sources, the shared halves of a note source, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, Note repeat, XY pad, Key state, and Note monitor. Agreed with the M3 navigator on 2026-12-08, and the players and monitors on 2026-12-13 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
 - **Decision behind it:** [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes are per-voice signals), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals).
 - **Use case and requirements:** UC2 (live play), UC10 (sequence chords and note clips). FR-LIB-13, FR-VOICE-02 to FR-VOICE-04.
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).
@@ -78,7 +78,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 |---|---|
 | Inputs | `pitch` (pitch, default 0), `gate` (gate, default 0), `velocity` (modulation, 0 to 1, default 1). All `Downmix`. |
 | Outputs | `gate` (gate): the notes in range. `rest` (gate): the notes out of range. |
-| Parameters | `lowest_note`, `highest_note`: −60 to 67 semitones from middle C, unit `st`, defaults −60 and 67 (MIDI notes 0 to 127). `lowest_velocity`, `highest_velocity`: 0 to 1, shown as a percent, defaults 0 and 1. |
+| Parameters | `lowest_note`, `highest_note`: −60 to 67 semitones from middle C, unit `st`, defaults −60 and 67 (MIDI notes 0 to 127). Both read as note names, C-1 to G9 ([parameter text](port-and-parameter-text.md#rules), rule 7). `lowest_velocity`, `highest_velocity`: 0 to 1, shown as a percent, defaults 0 and 1. |
 | Panel | A range widget for the notes, captioned "Notes", and one for the velocities, captioned "Velocity", one above the other. 6 × 4. |
 
 - **A note is in range** when its pitch, in semitones from middle C (pitch × 120), is from `lowest_note` to `highest_note`, and its velocity is from `lowest_velocity` to `highest_velocity`, both ends included. Where a low end is above its high end (modulation can do it), the lower value is the low end ([range widget](panel-widgets.md#range)). Both note ends have a slack of 1e-4 semitone, because a note's `f32` pitch can land a hair outside its own semitone (note 63 reads 62.999996), and without it a range of one note could miss that note.
@@ -227,6 +227,69 @@ Every source that reads a note bundle shares two pieces of `crates/loom-modules/
 
 Voice assigner uses both, and its reference renders are unchanged by the move.
 
+## Players and monitors
+
+Modules a player plays by hand, or reads to check what a MIDI device sends. XY pad and the Keyboard are controls on the tile; Key state and Note monitor read the MIDI input, as MIDI Note does ([polyphony](polyphony.md)) does, and listen to one channel or all (`channel`: 0 every channel, 1 to 16 one).
+
+## XY pad (MT-UI-03)
+
+`loom.control.xy-pad`, named XY Pad: a point on a square. Its X and Y, and four corner levels that blend at a steady loudness.
+
+| | |
+|---|---|
+| Inputs | none. |
+| Outputs | `x`, `y` (modulation, 0 to 1). `top_left`, `top_right`, `bottom_left`, `bottom_right` (modulation, 0 to 1). |
+| Parameters | `x`, `y`: 0 to 1, default 0.5, 5 ms glide. Both take modulation and MIDI learn, one per axis. |
+| Panel | The [XY pad](panel-widgets.md#xy-pad) widget, captioned "Point", given the tile's full width of 11 and square ([A given size](panels.md#a-given-size)). 11 × 11. The pad is the instrument, so it is as large as the tile allows. The six outputs stand above it, as every tile's ports stand above its panel. |
+
+- **`x` and `y` outputs** are the glided parameters, so a cable or a modulation assignment from them moves as the point does. 0 is the left and the bottom edge.
+- **The corner levels** are the equal-power blend over the square: `bottom_left = √((1 − x)(1 − y))`, `bottom_right = √(x(1 − y))`, `top_left = √((1 − x)y)`, `top_right = √(xy)`, with `x` and `y` clamped to 0 to 1 first. The squares of the four sum to 1 at every point, so four sources each scaled by one corner keep a steady power as the point moves. At a corner that corner is 1 and the others 0; at the centre each is 0.5. *Why the square root:* it is the equal-power (constant-power) pan law in each axis (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996, the chapter on sound spatialisation), and the product of two equal-power pairs is again equal-power.
+- **One job** (ADR-0081): there is no one-axis crossfader view. A crossfade between two sources is [Crossfade](p1-modules.md#mixing-and-shaping-mt-mix-01-mt-mix-02-mt-level-02-mt-level-03-mt-level-05); along the bottom edge the pad's `bottom_left` and `bottom_right` are an equal-power pair.
+- **Spoken line:** "XY Pad, Point, X 0.50, Y 0.50".
+- **Words:** module "A point on a square: its X and Y, and four corner levels that blend at a steady loudness." `top_left` "Loudest with the point in the top left corner. The four corners always blend to the same power."
+
+*Not a duplicate:* Macro is one value; XY scope draws two signals and takes no input from the player.
+
+## Key state (MT-IO-08)
+
+`loom.io.key-state`, named Key State: whether one key is held on the MIDI input, whether any is, and how many are.
+
+| | |
+|---|---|
+| Inputs | none. It reads the MIDI input. |
+| Outputs | `held` (gate): the chosen key is held. `any` (gate): at least one key is held. `count` (modulation, 0 to 128): how many keys are held. |
+| Parameters | `key`: whole −60 to 67 semitones from middle C, unit `st`, default 0 (MIDI notes 0 to 127, as on [Note filter](#note-filter-mt-note-07)), read as a note name, "C4". `channel`: whole 0 to 16, default 0, read as "All" at 0 ([parameter text](port-and-parameter-text.md#rules), rules 7 and 8). |
+| Panel | Numbers for `key` and `channel` in a row; lights for `held` and `any` and a readout of the count in a row below, one grid row lower so the readout's caption clears the boxes above. 12 × 5. |
+
+- **A key is held** from its note-on to its note-off. A note-on of velocity 0 is a note-off. A key is counted once per MIDI input, channel, and number, as MIDI Note tells notes apart, so a second note-on for a key already held changes nothing, and one note-off releases it. Messages on a channel `channel` does not accept are ignored. The sustain pedal holds no key.
+- **Every key counts,** however many voices a synth has: `count` reaches 128 on one channel of one input, and more across channels and inputs. *Why:* the count is of keys, not voices.
+- **Messages land on their frame,** as on [Controller input](p1-modules.md#controller-input-mt-io-04): every message at or before a frame is read before that frame is written, so the outputs are the same at any block size.
+- **`channel` changes** count again from the keys held now on the channels it accepts. **`reset`** releases every key. A MIDI device that goes away sends the note-offs for what it held ([device changes](device-changes.md)), so its keys are released too.
+- **Displays:** `held` and `any` (Level, 0 or 1, for the lights), `count` (Level, 0 to 128, a whole number).
+- **Spoken line:** "Key State, Key C4, Channel all, held, 3 keys".
+- **Words:** module "Reports whether one key is held on the MIDI input, whether any key is, and how many are." `count` "How many keys are held, on the channels it listens to."
+
+*Not a duplicate:* Note values counts the voices of a note cable, up to 16, and knows no key number.
+
+## Note monitor (MT-VIEW-04)
+
+`loom.display.note-monitor`, named Note Monitor: the last note and the last controller the MIDI input sent, to check a setup.
+
+| | |
+|---|---|
+| Inputs, outputs | none. It reads the MIDI input. |
+| Parameters | `channel`: whole 0 to 16, default 0, read as "All" at 0. |
+| Displays | `note` (the last note-on's pitch, 0.1 per octave from middle C, shown as a note name such as "C4"), `velocity` (its velocity, 0 to 127), `controller` (the last controller: 0 to 127 a controller number, 128 pitch bend, 129 channel pressure), `value` (its value: 0 to 127, or −8,192 to 8,191 for pitch bend). All Level. |
+| Panel | A row with a readout of the note and one of its velocity, and a row with a readout of the controller and one of its value, one grid row lower so its captions clear the boxes above. 12 × 5. `channel` in the inspector. |
+
+- **Before the first message** each line reads "--" (the display value is NaN), so a player sees nothing has arrived yet.
+- **The controller line** reads "CC 74" for a controller, "Pitch bend" or "Pressure" for the others. Each message replaces the last; a note-off changes nothing. *Why bend and pressure here:* a player checking a keyboard moves its wheels and presses its keys, and wants to see that they arrive.
+- **No light, no list, and no channel line.** A module has at most four display values, and the four lines use them. *Why:* a list of past messages needs a widget the baseline does not have ([panel widgets](panel-widgets.md#out-of-scope)).
+- **Spoken line:** "Note Monitor, Note C4, Velocity 100, CC 74, Value 64".
+- **Words:** module "Shows the last note and the last controller the MIDI input sent, to check a setup."
+
+*Not a duplicate:* Number display shows a signal; this reads MIDI before any module.
+
 ## Acceptance criteria
 
 - [x] Pitch math: 2 scale steps in C major move E4 to G4, and E4 bent 20 cents up to G4 plus 20 cents. 0 steps leaves any pitch unchanged to the last bit (`two_scale_steps_move_e_to_g_and_keep_a_bend`, `no_moves_leave_the_pitch_unchanged_to_the_bit`).
@@ -259,6 +322,11 @@ Voice assigner uses both, and its reference renders are unchanged by the move.
 - [x] Strum: equal pitches keep input voice order under Up and Down (`equal_pitches_keep_voice_order_both_ways`). Note repeat: a copy steals a voice with a one-sample low (rule 2; `a_copy_steals_with_a_one_sample_low`).
 - [x] Sources never allocate with many keys and full lists: a 16-key Arpeggiator over four octaves, 16-note strums, a full Note repeat list, and a full Note hold list (`note_sources_never_allocate_with_full_lists` in `no_alloc.rs`). Each recovers from huge inputs once clean notes follow (`every_note_source_recovers_after_clean_notes` in `extreme.rs`), and a voice past the first drops a huge note once a clean one takes it again (`a_note_source_reusing_a_voice_drops_its_huge_note`).
 - [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_set::note_filter`, `reference::pitch_set::pitch_math`, `reference::note_set::note_variation`, `reference::note_set::note_hold`, `reference::note_set::strum`, `reference::note_set::arpeggiator`, `reference::note_set::note_repeat`; `docs/modules/`; the sheets were drawn and looked at for review).
+
+- [x] XY pad: the squares of the four corners sum to 1 on an 11 × 11 grid, each corner is 1 at its own corner and all are 0.5 at the centre; a moved point glides over about 5 ms (`the_corners_keep_a_steady_power`, `the_point_glides` in `players.rs`).
+- [x] Key state: a key is held from note-on to note-off, a repeated note-on counts once, velocity 0 is a note-off, messages land on their frame at block sizes 1, 77, and 300, `channel` filters and recounts at once, `reset` releases (`key_state_follows_note_on_and_off`, `key_state_is_block_size_invariant`, `key_state_listens_to_its_channel`, `key_state_watches_its_key`).
+- [x] Note monitor: "--" before any message, then the last note, controller, pitch bend, or pressure; a note-off changes nothing; `channel` filters; `reset` forgets (`note_monitor_shows_the_last_note_and_controller`, `note_monitor_listens_to_its_channel`).
+- [x] XY pad and Key state have reference renders (`reference::ui_set::xy_pad`, `reference::midi_set::key_state`). Note monitor has no outputs, so it has no render. All three have help pages, module sheets, and their catalogue status.
 
 ## Out of scope
 
