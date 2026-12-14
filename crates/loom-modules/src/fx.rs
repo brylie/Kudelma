@@ -6,6 +6,7 @@
 mod blend;
 pub mod delay;
 pub mod modulated_delay;
+pub mod phaser;
 pub mod reverb;
 pub mod ring;
 pub mod subharmonic;
@@ -51,6 +52,7 @@ pub(crate) const TONE_WORDS: loom_core::Centred = loom_core::Centred {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &delay::DELAY,
     &modulated_delay::MODULATED_DELAY,
+    &phaser::PHASER,
     &reverb::REVERB,
     &ring::RING,
     &subharmonic::SUBHARMONIC,

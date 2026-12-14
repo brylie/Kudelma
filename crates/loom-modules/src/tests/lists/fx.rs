@@ -15,6 +15,9 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(fx::modulated_delay::MODULATED_DELAY, "mode"),
     param!(fx::modulated_delay::MODULATED_DELAY, "rate_mode"),
     param!(fx::modulated_delay::MODULATED_DELAY, "note"),
+    param!(fx::phaser::PHASER, "stages"),
+    param!(fx::phaser::PHASER, "rate_mode"),
+    param!(fx::phaser::PHASER, "note"),
 ];
 
 /// The fx set's part of [`super::TIMES_FROM_0`].

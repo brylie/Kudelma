@@ -408,7 +408,7 @@ fn a_run_says_what_is_silent() {
 fn a_loaded_patch_has_its_wavetables_built() {
     let temp = TempDir::new("cli-wavetable");
     let path = temp.path().join("table.ron");
-    let module = r#"(id: 1, kind: "test.data@1", data: {"wavetable": Buffer(builtin: "pulse_width")})"#;
+    let module = r#"(id: 1, kind: "test.wavetable@1", data: {"wavetable": Buffer(builtin: "pulse_width")})"#;
     std::fs::write(&path, format!("Patch(version: 1, modules: [{module}])")).unwrap();
     let mut registry = loom_modules::registry();
     let modules = Arc::get_mut(&mut registry).unwrap();

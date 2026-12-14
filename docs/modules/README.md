@@ -36,6 +36,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Low-Pass Gate](loom.filter.low-pass-gate.md) | `loom.filter.low-pass-gate` | Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck. |
 | [Modulated Delay](loom.fx.modulated-delay.md) | `loom.fx.modulated-delay` | A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, flanger, vibrato, and doubling. |
 | [One-Pole](loom.filter.one-pole.md) | `loom.filter.one-pole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [Phaser](loom.fx.phaser.md) | `loom.fx.phaser` | Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches move up and down through it. |
 | [Reverb](loom.fx.reverb.md) | `loom.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
 | [Ring Modulator](loom.fx.ring.md) | `loom.fx.ring` | Multiplies the input by a second signal, from tremolo to metallic ring tones. |
 | [SVF](loom.filter.multimode.md) | `loom.filter.multimode` | A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
@@ -57,6 +58,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Note Values](loom.mod.note-values.md) | `loom.mod.note-values` | Reads every voice of a chord: how many keys are held, and a gate for each note name they are on. |
 | [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
+| [Segment Envelope](loom.mod.segment-envelope.md) | `loom.mod.segment-envelope` | A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high. |
 | [Slope Detector](loom.mod.slope.md) | `loom.mod.slope` | Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves. |
 
 ## Time and rhythm

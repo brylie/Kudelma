@@ -8,8 +8,8 @@
 
 use super::limits::{Amounts, Limits};
 use super::look::{FileFacts, Seen};
-use super::{LoadError, frames_to_read};
-use loom_core::{Buffer, BufferSpec};
+use super::{LoadError, Stated, frames_to_read, table_length};
+use loom_core::{Buffer, BufferSpec, Builtin, builtin_level_samples, wavetable_level_samples};
 use loom_patch::data::DataPlace;
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
@@ -30,21 +30,34 @@ pub struct PlaceAudio {
 
 impl PlaceAudio {
     /// Of `frames` frames in `channels` channels at `rate` that a slot with these
-    /// limits keeps of a file of `file` bytes, for an engine at `engine_rate`.
+    /// limits keeps of a file of `file` bytes, for an engine at `engine_rate`. A
+    /// wavetable in frames of `table_length` counts its levels with its original
+    /// (`docs/design/wavetables.md`, rule 26).
     pub(super) fn of_kept(
         file: u64,
         frames: usize,
         channels: usize,
         rate: f32,
+        table_length: Option<u32>,
         limits: &BufferSpec,
         engine_rate: f32,
     ) -> Self {
         let frame = channels as u64 * SAMPLE;
         let made = Buffer::converted_frames(frames, rate, limits, engine_rate).unwrap_or(0);
+        let levels = table_length.map_or(0, |length| wavetable_level_samples(frames, length) as u64);
         Self {
             file,
-            original: (frames as u64).saturating_mul(frame),
+            original: (frames as u64).saturating_add(levels).saturating_mul(frame),
             converted: (made as u64).saturating_mul(frame),
+        }
+    }
+
+    /// Of a built-in table: its levels, with no file (`docs/design/wavetables.md`,
+    /// rule 27).
+    pub fn of_builtin(table: Builtin) -> Self {
+        Self {
+            original: builtin_level_samples(table) as u64 * SAMPLE,
+            ..Self::default()
         }
     }
 
@@ -61,31 +74,34 @@ impl PlaceAudio {
     /// Of audio in memory, in a slot with these limits, with a file of `file` bytes.
     pub fn of_buffer(buffer: &Buffer, file: u64, limits: &BufferSpec, engine_rate: f32) -> Self {
         let source = buffer.source();
+        let table_length = limits.wavetable.then(|| buffer.frame_length().or(limits.frame_length));
         Self::of_kept(
             file,
             source.frames(),
             source.channels(),
             source.sample_rate(),
+            table_length.flatten(),
             limits,
             engine_rate,
         )
     }
 
-    /// Of a file in a slot with these limits. A file that the slot cannot read
-    /// counts its size, and nothing else. So does one that only an unknown slot
-    /// names.
-    pub fn of_file(seen: &Seen, limits: Option<&BufferSpec>, engine_rate: f32) -> Self {
+    /// Of a file in a slot with these limits, which states `frame_length` for it.
+    /// A file that the slot cannot read counts its size, and nothing else. So does
+    /// one that only an unknown slot names.
+    pub fn of_file(seen: &Seen, frame_length: Option<u32>, limits: Option<&BufferSpec>, engine_rate: f32) -> Self {
         let bare = |file| Self {
             file,
             ..Self::default()
         };
         match (seen, limits) {
-            (Seen::Audio(facts), Some(limits)) => match Keeps::of(facts, limits) {
+            (Seen::Audio(facts), Some(limits)) => match Keeps::of(facts, frame_length, limits) {
                 Ok(keeps) => Self::of_kept(
                     facts.size,
                     keeps.frames,
                     keeps.channels,
                     facts.rate as f32,
+                    keeps.table_length,
                     limits,
                     engine_rate,
                 ),
@@ -101,15 +117,19 @@ impl PlaceAudio {
 struct Keeps {
     frames: usize,
     channels: usize,
+    /// The frame length of a wavetable.
+    table_length: Option<u32>,
 }
 
 impl Keeps {
-    /// Of a file with these facts in a slot with these limits.
-    fn of(facts: &FileFacts, limits: &BufferSpec) -> Result<Self, LoadError> {
+    /// Of a file with these facts in a slot with these limits, for which a patch
+    /// states `frame_length`.
+    fn of(facts: &FileFacts, frame_length: Option<u32>, limits: &BufferSpec) -> Result<Self, LoadError> {
         let (frames, _) = frames_to_read(&facts.as_facts(), facts.frames, limits)?;
         Ok(Self {
             frames,
             channels: usize::from(facts.channels).min(limits.channels),
+            table_length: table_length(frames, limits, Stated::Named(frame_length))?,
         })
     }
 }
@@ -132,6 +152,9 @@ pub enum Sound {
     File(PathBuf),
     /// Audio in memory, by its identity.
     Memory(usize),
+    /// A built-in table, which counts once however many places play it, and is
+    /// no place of its own (`docs/design/wavetables.md`, rule 27).
+    Builtin(Builtin),
 }
 
 /// A place with audio.
@@ -167,10 +190,20 @@ impl Count {
         places.sort_by(|one, other| (!one.plays, &one.place).cmp(&(!other.plays, &other.place)));
         let mut count = Self::default();
         let mut sounds = HashSet::new();
+        let mut builtins = HashSet::new();
         for Place {
             place, sound, audio, ..
         } in places
         {
+            if let Sound::Builtin(table) = sound {
+                if builtins.insert(table) {
+                    count.amounts = count.amounts.plus(Amounts {
+                        places: 0,
+                        ..audio.amounts()
+                    });
+                }
+                continue;
+            }
             let has_room = count.amounts.converted.saturating_add(audio.converted) <= limits.converted;
             if !has_room {
                 count.silent.insert(place);

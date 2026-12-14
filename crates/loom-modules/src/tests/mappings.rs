@@ -1,7 +1,7 @@
 //! Checks over every built-in module's parameter ranges, mappings, and units.
 
 use super::*;
-use crate::{distort, env, filter, io, level, mix, osc};
+use crate::{distort, env, filter, fx, io, level, mix, osc};
 use loom_core::{param, param_index};
 
 /// Amplifier gain and Audio In gain are level trims, so a player reads
@@ -121,12 +121,16 @@ fn logarithmic_parameters_map_to_a_millionth() {
 }
 
 /// A parameter in octaves is a whole number, since the modules round it
-/// (module audit A-22, oscillators.md). The Filter Bank's Spacing is the
-/// one exception: a distance between bands, not a transposition, so it is
-/// continuous (filters.md, Filter Bank).
+/// (module audit A-22, oscillators.md). Distances are the exceptions, since
+/// they are not transpositions and so are continuous: the Filter Bank's
+/// Spacing between bands (filters.md, Filter Bank), and the Phaser's Depth,
+/// the width of its sweep (phaser.md).
 #[test]
 fn octaves_are_whole_numbers() {
-    let distances = [param!(filter::bank::BANK, "spacing")];
+    let distances = [
+        param!(filter::bank::BANK, "spacing"),
+        param!(fx::phaser::PHASER, "depth"),
+    ];
     for descriptor in crate::ALL {
         for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
             if listed(&distances, descriptor, param.name) {

@@ -34,6 +34,7 @@ ID `loom.role.effect` · Version 1
 - [Dynamics](loom.fx.dynamics.md)
 - [EQ](loom.filter.eq.md)
 - [Modulated Delay](loom.fx.modulated-delay.md)
+- [Phaser](loom.fx.phaser.md)
 - [Reverb](loom.fx.reverb.md)
 - [Ring Modulator](loom.fx.ring.md)
 - [Subharmonic](loom.fx.subharmonic.md)

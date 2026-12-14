@@ -594,3 +594,5 @@ fn only_a_file_kept_whole_has_a_digest() {
     assert!(!digest(2_050, Some(2_048)));
     assert!(digest(2_050, None));
 }
+
+mod wavetable;
