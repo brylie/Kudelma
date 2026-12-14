@@ -286,6 +286,7 @@ impl Hierarchy {
         let kinds = LiveKinds::new(self, graph);
         let items = named_facts(&kinds, level, self.surface_items(level));
         let new = Exposed {
+            hover: None,
             name: String::new(),
             module: member,
             item: item.clone(),

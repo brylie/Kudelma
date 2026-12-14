@@ -285,6 +285,7 @@ fn a_slot_exposes_no_displays() {
     // filter with a meter.
     let key = hierarchy.instances[&path].key.clone();
     hierarchy.definitions.get_mut(&key).unwrap().exposed.push(Exposed {
+        hover: None,
         name: "Filter out".into(),
         module: 3,
         item: ItemRef::output("low_pass"),
