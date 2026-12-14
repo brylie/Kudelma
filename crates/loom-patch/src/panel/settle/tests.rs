@@ -11,6 +11,7 @@ fn file(items: &[(&str, &ModuleDescriptor, ItemRef)], panel: &str) -> Patch {
         let id = index as u32 + 1;
         definition.modules.push(PatchModule::new(id, kind.kind()));
         definition.exposed.push(Exposed {
+            hover: None,
             name: (*name).to_string(),
             module: id,
             item: item.clone(),
@@ -281,6 +282,7 @@ fn the_front_panel_settles_too() {
     let mut patch = Patch::new("P");
     patch.modules.push(PatchModule::new(1, filter::SVF.kind()));
     patch.exposed.push(Exposed {
+        hover: None,
         name: "Cutoff".into(),
         module: 1,
         item: ItemRef::param("cutoff"),

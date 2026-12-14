@@ -113,6 +113,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("glass-chords" | "polysynth" | "polysynth-large") => (DEFAULT_FRAMES, &CHORD),
         // 0.8 s includes several chances to fire the envelope.
         Some("broken-pulse") => (38_400, &[]),
+        // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and
+        // four hats.
+        Some("drum-voice") => (48_000, &[]),
         // 0.5 s holds the chord as the tremolo turns a quarter of a cycle.
         Some("lfo-phase-spread") => (24_000, &SLOW_CHORD),
         // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
@@ -295,15 +298,12 @@ const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
 /// (file, module path, factor range, offset range). The path is the
-/// module's id, after the ids of the sub-patch instances that hold it. An
-/// empty path stands for every Scale in the file, found by its kind: the
-/// registry writes `all-modules.ron`, and its ids move as modules are added.
+/// module's id, after the ids of the sub-patch instances that hold it.
 /// Written by hand from the migration (ADR-0072), so a saved range that
 /// goes missing, or a value that opens on a wider range, fails.
 const SCALE_RANGES: &[ScaleRow] = &[
     ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
     ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
-    ("examples/dev/all-modules.ron", &[], ONE, ONE),
     ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
@@ -335,7 +335,15 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/polysynth-large.ron", &[91], ONE, ONE),
     ("examples/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
     ("examples/patches/polysynth.ron", &[6], TENTH, ONE),
+    ("examples/patches/string-model.ron", &[5, 16], ONE, ONE),
     ("examples/patches/subtractive.ron", &[6], ONE, ONE),
+    ("examples/patches/drum-voice.ron", &[5, 6], ONE, ONE),
+    ("examples/patches/drum-voice.ron", &[6, 6], ONE, ONE),
+    ("examples/patches/drum-voice.ron", &[7, 6], ONE, ONE),
+    ("examples/patches/fm-operator.ron", &[2, 7], ONE, ONE),
+    ("examples/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
+    ("examples/patches/fm-operator.ron", &[3, 7], ONE, ONE),
+    ("examples/patches/fm-operator.ron", &[3, 13], FIVE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
     ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
@@ -353,7 +361,10 @@ fn every_example_scale_loads_on_its_intended_range() {
     let dev = std::fs::read_dir(root.join("examples/dev"))
         .expect("examples/dev")
         .map(|entry| entry.expect("a folder entry").path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"));
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        // Written on demand from the registry and ignored by Git, so it is
+        // there only on machines that wrote it.
+        .filter(|path| !path.ends_with("all-modules.ron"));
     let library = root.join("crates/loom-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();
@@ -386,7 +397,7 @@ fn every_example_scale_loads_on_its_intended_range() {
             let at = format!("{file} module {module_path}");
             let row = SCALE_RANGES
                 .iter()
-                .find(|(f, p, ..)| *f == file && (p.is_empty() || *p == module_path.0.as_slice()))
+                .find(|(f, p, ..)| *f == file && *p == module_path.0.as_slice())
                 .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(loom_core::ParamRange::new(min, max));
             assert_eq!(node.range(factor), range(row.2), "{at}: factor");
