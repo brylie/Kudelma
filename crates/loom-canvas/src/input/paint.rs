@@ -789,17 +789,23 @@ impl CanvasModel<'_> {
                         },
                         text.label_weight,
                     ),
-                    // A box's live text, cut with "…" and never wrapped.
+                    // A box's live text, cut with "…" and never wrapped. A
+                    // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
                         let shown = crate::scene::fit_label(shown, item.width, crate::tile_text::LABEL_SIZE);
+                        let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,
                             label_px,
                             item.width * zoom,
                             item.align,
                             to_screen(item.anchor),
-                            self.style.surfaces.text,
+                            if empty {
+                                self.style.surfaces.text_dim
+                            } else {
+                                self.style.surfaces.text
+                            },
                             clip,
                         ));
                         return;
@@ -831,6 +837,39 @@ impl CanvasModel<'_> {
                             item.align,
                             to_screen(item.anchor),
                             self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                        return;
+                    }
+                    // The keys have no caption: the C key carries its note
+                    // name at its foot, dark on the white key and light
+                    // while it is held. At the middle zoom step it is
+                    // dropped (panel-widgets.md, Keys).
+                    TextKind::Caption(widget)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::Keys)
+                        ) =>
+                    {
+                        let keys = values.get(module.id, widget).and_then(|v| v.keys.as_ref());
+                        let (Some(keys), Some(rect), Detail::Full) = (keys, module.widget_bounds(widget), step) else {
+                            return;
+                        };
+                        let c = crate::keys::key_rect(rect, 0, self.style);
+                        let colour = if keys.is_held(0) {
+                            self.style.surfaces.key_white
+                        } else {
+                            self.style.surfaces.key_black
+                        };
+                        let small = self.style.type_scale.small * zoom;
+                        let foot = Point::new(c.center_x(), c.y + c.height - small);
+                        painter.text(&one_line(
+                            &keys.c_name,
+                            small,
+                            c.width * zoom,
+                            Align::Center,
+                            to_screen(foot),
+                            colour,
                             clip,
                         ));
                         return;

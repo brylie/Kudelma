@@ -41,6 +41,8 @@ mod gpu;
 mod grid_attribute;
 mod hover;
 mod input;
+mod keys;
+pub use keys::{KEYS, key_rect};
 mod reaction;
 mod record;
 mod scene;
@@ -52,8 +54,8 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    Beyond, GridPlaying, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, focus_ring,
-    knob_range_ring, modulation_dot_centre, preview_distance, segment_centre, xy_area, xy_edge_point,
+    Beyond, GridPlaying, KeysValue, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point,
+    focus_ring, knob_range_ring, modulation_dot_centre, preview_distance, segment_centre, xy_area, xy_edge_point,
 };
 pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
@@ -86,10 +88,10 @@ pub use input::{
     BOTH_HINT, BOTH_KEYS_HINT, BrowserPlacement, CHORD_HINT, CURVE_BEND_STEP, CURVE_POINT_STEP, CanvasEvent,
     CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart,
     CurveEdit, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
-    FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, LearnView,
-    ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, PanelEdit,
-    PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, Steps,
-    Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text,
+    FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, KEYS_LEARN_HINT,
+    LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT,
+    PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+    Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text,
     cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip,
     panel_room,
 };

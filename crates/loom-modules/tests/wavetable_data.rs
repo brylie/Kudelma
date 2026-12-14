@@ -26,20 +26,20 @@ fn engine(config: EngineConfig) -> EngineParts {
     )
 }
 
-/// The index of `test.data`'s wavetable slot.
+/// The index of `test.wavetable`'s wavetable slot.
 fn slot() -> usize {
-    data_index!(test_modules::DATA, "wavetable")
+    data_index!(test_modules::WAVETABLE, "wavetable")
 }
 
 /// Where each reader reads, as phase and as frame: a quarter cycle into a
 /// quarter of the table, where Basic and Harmonics differ and neither is 0.
 const POSITION: f32 = 0.25;
 
-/// `test.data`'s `table` into the audio output, read at [`POSITION`],
+/// `test.wavetable`'s `table` into the audio output, read at [`POSITION`],
 /// committed, with the levels of its built-in table built.
 fn add_reader(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let reader = c.add_module(&test_modules::WAVETABLE).unwrap();
     let position = c.add_module(&math::CONSTANT).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
@@ -47,12 +47,12 @@ fn add_reader(parts: &mut EngineParts) -> ModuleId {
         position,
         output!(math::CONSTANT, "out"),
         reader,
-        input!(test_modules::DATA, "position"),
+        input!(test_modules::WAVETABLE, "position"),
     )
     .unwrap();
     c.connect_ports(
         reader,
-        output!(test_modules::DATA, "table"),
+        output!(test_modules::WAVETABLE, "table"),
         out,
         input!(io::AUDIO_OUT, "in"),
     )
@@ -274,7 +274,7 @@ fn a_builtin_table_is_asked_for_until_it_plays() {
         join,
         output!(mix::JOIN, "out"),
         reader,
-        input!(test_modules::DATA, "position"),
+        input!(test_modules::WAVETABLE, "position"),
     )
     .unwrap();
     c.commit().unwrap();
@@ -311,21 +311,21 @@ fn a_table_with_its_levels_is_refused() {
 #[test]
 fn the_harness_builds_the_levels() {
     let harness = || {
-        loom_test::Harness::new(&test_modules::DATA).frames(SETTLE).input(
-            input!(test_modules::DATA, "position"),
+        loom_test::Harness::new(&test_modules::WAVETABLE).frames(SETTLE).input(
+            input!(test_modules::WAVETABLE, "position"),
             loom_test::Signal::constant(POSITION),
         )
     };
     let basic = harness().render();
     let harmonics = harness()
         .data(
-            data!(test_modules::DATA, "wavetable"),
+            data!(test_modules::WAVETABLE, "wavetable"),
             SlotData::Builtin(Builtin::Harmonics),
         )
         .render();
     let (basic, harmonics) = (
-        basic.output(output!(test_modules::DATA, "table"))[0],
-        harmonics.output(output!(test_modules::DATA, "table"))[0],
+        basic.output(output!(test_modules::WAVETABLE, "table"))[0],
+        harmonics.output(output!(test_modules::WAVETABLE, "table"))[0],
     );
     assert!(
         basic.abs() > 0.1 && (harmonics - basic).abs() > 0.1,
@@ -343,7 +343,7 @@ fn the_harness_builds_the_levels() {
 fn a_copy_plays_what_its_module_plays_before_any_build() {
     let mut parts = engine(EngineConfig::default());
     let c = &mut parts.controller;
-    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let reader = c.add_module(&test_modules::WAVETABLE).unwrap();
     let position = c.add_module(&math::CONSTANT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
@@ -366,12 +366,12 @@ fn a_copy_plays_what_its_module_plays_before_any_build() {
         join,
         output!(mix::JOIN, "out"),
         reader,
-        input!(test_modules::DATA, "position"),
+        input!(test_modules::WAVETABLE, "position"),
     )
     .unwrap();
     c.connect_ports(
         reader,
-        output!(test_modules::DATA, "table"),
+        output!(test_modules::WAVETABLE, "table"),
         out,
         input!(io::AUDIO_OUT, "in"),
     )

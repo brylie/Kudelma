@@ -18,6 +18,7 @@ mod lfo;
 mod logic;
 mod note;
 mod osc;
+mod pattern;
 mod phase;
 mod phys;
 mod pitch;
@@ -120,6 +121,7 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     gate::ALL_INPUT_EXCEPTIONS,
     logic::ALL_INPUT_EXCEPTIONS,
     osc::ALL_INPUT_EXCEPTIONS,
+    pattern::ALL_INPUT_EXCEPTIONS,
     phase::ALL_INPUT_EXCEPTIONS,
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,

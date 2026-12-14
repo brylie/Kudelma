@@ -173,3 +173,29 @@ fn a_control_moved_right_keeps_its_node_and_its_place_in_tab_order() {
     }
     assert_eq!(tab_sequence(&mut ui, module), before);
 }
+
+/// Before any note or controller arrives, Note Monitor's readouts say so
+/// in words, drawn dim, with each row's second box blank, and a screen
+/// reader hears the words where "--" would be "dash dash"
+/// (panel-widgets.md, Readout; note-effects.md, Note monitor).
+#[test]
+fn a_readout_says_its_words_before_a_value_arrives() {
+    let monitor = &loom_modules::display::NOTE_MONITOR;
+    let patch = crate::module_view::hollow(monitor);
+    let app = crate::module_sheet::open(patch, crate::preferences::ReducedMotion::Off).expect("Note Monitor opens");
+    let mut ui = Ui::with_app(app);
+    let _ = ui.redraw();
+    let value = |ui: &Ui, widget: usize| ui.app().session.values.get(1, widget).cloned().unwrap_or_default();
+    let note = value(&ui, 0);
+    assert_eq!(
+        (note.text.as_str(), note.empty),
+        (loom_modules::display::NONE_YET, true)
+    );
+    assert_eq!((value(&ui, 1).text.as_str(), value(&ui, 1).empty), ("", true));
+    let controller = value(&ui, 2);
+    assert_eq!(
+        (controller.text.as_str(), controller.empty),
+        (loom_modules::display::NONE_YET, true)
+    );
+    assert_eq!(value(&ui, 3).text, "");
+}

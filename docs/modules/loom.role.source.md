@@ -30,6 +30,7 @@ ID `loom.role.source` · Version 1
 
 ## Modules that fill this role
 
+- [Additive](loom.osc.additive.md)
 - [Noise](loom.osc.noise.md)
 - [Pulse](loom.osc.pulse.md)
 - [Saw](loom.osc.saw.md)

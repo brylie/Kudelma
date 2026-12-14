@@ -158,6 +158,8 @@ struct FocusKey {
     handle: Option<usize>,
     /// The cell the keys are on inside a focused step grid.
     cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keys are on inside a focused Keys widget.
+    piano: Option<u8>,
     /// The part selected inside a focused curve.
     curve: Option<loom_canvas::FocusedCurve>,
     port: Option<loom_canvas::PortRef>,
@@ -205,6 +207,7 @@ impl CanvasElement {
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
             cell: app.a11y.cell,
+            piano: app.a11y.piano,
             curve: app.a11y.curve,
             port: app.session.outline.focus_port,
             edited: self.edited_part(app),
@@ -912,6 +915,7 @@ impl App {
             .focus_request(focus_key, focus)
             .focus_handle(self.a11y.focus_handle)
             .focus_cell(self.a11y.focus_cell)
+            .focus_piano(self.a11y.focus_piano)
             .focus_curve(self.a11y.focus_curve)
             .focus_typing(self.a11y.focus_typing)
             .edit_group(self.edit_group_in(view))

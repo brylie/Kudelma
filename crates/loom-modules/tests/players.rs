@@ -220,8 +220,8 @@ fn monitor(m: &mut dyn Module, events: &[MidiEvent]) -> Vec<f32> {
     displays(m, &display::NOTE_MONITOR)
 }
 
-/// Before anything arrives every line reads "--"; then the last note and
-/// the last controller, bend, or pressure.
+/// Before anything arrives each row says it has had nothing yet; then the
+/// last note and the last controller, bend, or pressure.
 #[test]
 fn note_monitor_shows_the_last_note_and_controller() {
     let mut m = module(&display::NOTE_MONITOR, &[]);
@@ -229,7 +229,7 @@ fn note_monitor_shows_the_last_note_and_controller() {
     assert!(shown.iter().all(|v| v.is_nan()), "nothing yet");
     assert_eq!(
         spoken(&display::NOTE_MONITOR, &shown, &[0.0]),
-        "Note Monitor, Note --, Velocity --, --, Value --"
+        "Note Monitor, No notes yet, No controllers yet"
     );
     let shown = monitor(
         m.as_mut(),
@@ -269,4 +269,69 @@ fn note_monitor_listens_to_its_channel() {
     assert!(shown[0].is_nan(), "channel 1 is not heard");
     let shown = monitor(m.as_mut(), &[MidiEvent::note_on(0, 2, 60, 100)]);
     assert_eq!(shown[0], 0.0, "channel 3: C4 is pitch 0");
+}
+
+/// Key State's count readout sits on Any's line and says the count as "3
+/// held" (note-effects.md, Key state).
+#[test]
+fn key_state_says_how_many_are_held() {
+    let descriptor = &midi::KEY_STATE;
+    let widget = descriptor
+        .panel
+        .widgets
+        .iter()
+        .find(|w| w.bind() == "count")
+        .expect("the count readout");
+    let loom_core::WidgetKind::Readout { text: Some(text), .. } = widget.kind else {
+        panic!("the count says its own words");
+    };
+    let read = |count: f32| {
+        let mut displays = vec![0.0; descriptor.displays.len()];
+        displays[descriptor
+            .displays
+            .iter()
+            .position(|d| d.name == "count")
+            .expect("count")] = count;
+        let params: Vec<f32> = descriptor.params.iter().map(|p| p.default).collect();
+        text(&PanelRead {
+            displays: &displays,
+            params: &params,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+        })
+    };
+    assert_eq!(read(3.0), "3 held");
+    assert_eq!(read(0.0), "0 held");
+}
+
+/// The XY Pad marks each corner output with a tick, and the registry
+/// refuses a pad whose corner names no output (panel-widgets.md, XY pad).
+#[test]
+fn the_xy_pad_s_corners_name_its_outputs() {
+    let pad = ui::XY_PAD.panel.widgets[0];
+    let loom_core::WidgetKind::XyPad {
+        corners: Some(corners), ..
+    } = pad.kind
+    else {
+        panic!("the pad marks its corners");
+    };
+    assert_eq!(corners, ["top_left", "top_right", "bottom_left", "bottom_right"]);
+    assert!(ui::XY_PAD.check_panel().is_ok());
+    static WRONG: ModuleDescriptor = ModuleDescriptor {
+        panel: loom_core::Panel::new(
+            11,
+            11,
+            &[loom_core::Widget::xy_pad(0, 0, "x", "y", "Point").wide(11).corners([
+                "top_left",
+                "top_right",
+                "bottom_left",
+                "nowhere",
+            ])],
+        ),
+        ..ui::XY_PAD
+    };
+    let wrong = &WRONG;
+    let problem = wrong.check_panel().expect_err("a corner that names no output");
+    assert!(problem.contains("corner"), "{problem}");
 }

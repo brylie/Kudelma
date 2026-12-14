@@ -1,15 +1,15 @@
 # Sound Source Built-ins Specification
 
-How the built-in sound sources made from existing modules work: the String model, the FM operator, and the Drum voice.
+How the built-in sound sources made from existing modules work: the String model, the FM operator, the Drum voice, the Cross-modulated pair, and the Endless glissando.
 
 - **Kind:** living specification.
 - **Status:** Implemented, M3. Agreed with the navigator on Brylie's handover of 2026-12-13, from the plan for [#1006](https://github.com/brylie/LoomDSP/issues/1006) (2026-12-14). The FM operator and the Drum voice agreed with the navigator on the plan for [#1002](https://github.com/brylie/LoomDSP/issues/1002) (2026-12-14).
 - **Decision behind it:** none of its own. A built-in is an ordinary sub-patch shipped with the app ([built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)). The Comb Filter's feedback jack follows [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md).
-- **Use case and requirements:** FR-LIB-15. Catalogue entries [MT-SRC-07, MT-SRC-09, and MT-SRC-10](../product/module-catalogue/sound-sources.md).
-- **Background:** [Plucked strings](../learn/plucked-strings.md). [Phase modulation](../learn/phase-modulation.md) and [feedback FM](../learn/feedback-fm.md) for the FM operator. The [Comb Filter](filters.md#comb-filter-mt-filter-05) and the [Low-Pass Gate](filters.md#low-pass-gate-mt-filter-06), which it is made of.
+- **Use case and requirements:** FR-LIB-15. Catalogue entries [MT-SRC-07, MT-SRC-09, and MT-SRC-10 to MT-SRC-12](../product/module-catalogue/sound-sources.md).
+- **Background:** [Plucked strings](../learn/plucked-strings.md). The [Comb Filter](filters.md#comb-filter-mt-filter-05) and the [Low-Pass Gate](filters.md#low-pass-gate-mt-filter-06), which the String model is made of. [Phase modulation and FM](../learn/phase-modulation.md) for the FM operator and the pair, and [feedback FM](../learn/feedback-fm.md) for the FM operator. [Endless pitch](../learn/endless-pitch.md) for the glissando.
 - **Prior art:** plucked-string synthesis from a delay loop is a textbook method, named after its authors. Frequency modulation synthesis is Chowning's published method (1973). We use the published theory and our own names.
 - **Issues:** [#1006](https://github.com/brylie/LoomDSP/issues/1006), [#1002](https://github.com/brylie/LoomDSP/issues/1002).
-- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `examples/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`. `crates/loom-app/library/FM operator.ron`, with its twin in `examples/patches/fm-operator.ron`; behaviour tests in `crates/loom-modules/tests/fm_operator.rs`. `crates/loom-app/library/Drum voice.ron`, with its twin in `examples/patches/drum-voice.ron`; behaviour tests in `crates/loom-modules/tests/drum_voice.rs`.
+- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `examples/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`. `crates/loom-app/library/FM operator.ron`, with its twin in `examples/patches/fm-operator.ron`; behaviour tests in `crates/loom-modules/tests/fm_operator.rs`. `crates/loom-app/library/Drum voice.ron`, with its twin in `examples/patches/drum-voice.ron`; behaviour tests in `crates/loom-modules/tests/drum_voice.rs`. `Cross-modulated pair.ron`, with its twin `examples/patches/cross-modulated-pair.ron`; behaviour tests in `crates/loom-modules/tests/cross_modulated_pair.rs`. `Endless glissando.ron`, with its twin `examples/patches/endless-glissando.ron`; behaviour tests in `crates/loom-modules/tests/endless_glissando.rs`.
 
 ## Goal
 
@@ -65,7 +65,6 @@ Rules:
 - [x] With no note the output is silent (`with_no_note_it_is_silent`).
 - [x] The Comb Filter's feedback jack adds a share (`the_feedback_jack_adds_a_share`).
 - [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
-
 ## FM operator (MT-SRC-07)
 
 A built-in abstraction: one operator for frequency modulation synthesis. A player builds an FM voice from two or more, cabling one operator's output into another's `phase mod` input.
@@ -159,24 +158,115 @@ The example patch, `drum-voice.ron`, plays a kick, the snare recipe, and the hat
 - [x] Noise at 0 adds nothing, and at 0.6 it adds noise (`the_noise_layer_adds_noise`).
 - [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
 
+## Cross-modulated pair (MT-SRC-12)
+
+A built-in abstraction: two sines, A and B, that change each other by frequency modulation each way, ring modulation, and hard sync.
+
+- **Ports:** input `pitch` (the note, 0.1 per octave); output `out` (mono). It has no gate: it sounds while it runs, and an envelope after it shapes each note.
+- **Inside:**
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Phase A | `loom.phase.generator` | | Patch input `pitch` into `pitch`; `phase` to A `phase` and Sync phase `a` |
+| A | `loom.osc.sine` | | out to A to B `a` and Ring of A `a` |
+| B | `loom.osc.sine` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring product `a` |
+| One | `loom.math.constant` | 1 | out to Sync `in` |
+| Sync | `loom.route.mute` | off, fades 0 | out to Sync on |
+| Sync on | `loom.level.factor-offset` | factor -1, offset 1 | out to Sync phase `b` |
+| Sync phase | `loom.math.multiply` | | out to B `sync` |
+| FM A to B | `loom.math.constant` | 0 | out to A to B `b` |
+| A to B | `loom.math.multiply` | | out to B `phase_mod` |
+| FM B to A | `loom.math.constant` | 0 | out to B to A `b` |
+| B to A | `loom.math.multiply` | | out to A `phase_mod` |
+| Ring | `loom.math.constant` | 0 | out to Ring of A `b` and Ring less `b` |
+| Ring of A | `loom.math.multiply` | | out to Ring less `a` |
+| Ring less | `loom.math.subtract` | | out to Ring gain |
+| Ring gain | `loom.level.factor-offset` | factor 1, offset 1 | out to Ring product `b` |
+| Ring product | `loom.math.multiply` | | out to Patch output `out` |
+
+- **Surface, in order:** `Ratio` (B's tune, -24 to 36 st), `FM A to B` (0 to 1), `FM B to A` (0 to 1), `Ring` (Ring's value, 0 to 1), `Sync` (the Mute's switch, Off or On). Each has its own hover text.
+- **Panel** (designed, 17 by 9 units): Ratio, Ring, and the Sync switch in the first row; FM A to B and FM B to A in the second, centred. Every control but Ratio reads 0 to 100% or Off and On.
+
+Rules:
+
+1. **B is A plus Ratio.** Both read the patch input `pitch`; B's Tune adds Ratio in semitones, continuous. Shift's fine step gives a precise ratio, such as 19 for an octave and a fifth. *Why semitones and not whole-number ratios:* a semitone knob plays both the clean ratios (12, 19, 24) and the detuned ones between, and it reads like every oscillator's Tune.
+2. **FM is phase modulation.** FM A to B scales A's output into B's `phase_mod` jack, in cycles: at 100% A moves where B's wave is read by one whole cycle each way, an index of 2π. FM B to A does the same from B to A. Sidebands appear at B ± k × A (Chowning). Phase modulation keeps each oscillator's pitch as it modulates ([Phase modulation and FM](../learn/phase-modulation.md)).
+3. **Each can modulate the other.** With both FM amounts up, A and B form a loop. The compiler runs it one sample at a time, with a one-sample delay where it closes (ADR-0002). The sound grows noisy as both rise, which is the point of the pair; it stays finite, as both waves are sines from -1 to 1.
+4. **Ring multiplies.** The output is B × (1 − Ring + Ring × A). Ring 0 is B alone, the middle amplitude modulation, and 1 ring modulation, B × A, where only the sum and difference frequencies of A and B sound (sin a × sin b = ½(cos(a − b) − cos(a + b))). *Why arithmetic and not the Ring Modulator:* its Mix reads in its own words, not as a share, and it has no jack for a Constant to drive. The sum is the same blend.
+5. **Sync restarts B with A.** On, A's phase goes into B's `sync` jack, so B starts its cycle again each time A wraps. The pair then sounds at A's pitch, and Ratio changes its tone, not its pitch. Off, the product is 0, which never wraps, so B runs free. *Why a Mute:* its switch is the panel's widget for a setting that stays on or off, as Reverse and Loop are. A Mute on a constant 1 gives 1 while off and 0 while on, and Sync on turns that into 1 − x, so the switch reads On while B is synced. Its fades are 0, so the switch acts at once.
+6. **Both are sines.** *Why no Wave select:* no module offers a band-limited wave choice that a sub-patch could expose. Each oscillator is its own module with its own wave. A sub-patch can expose a module's own choice, but no module picks between other modules by name. Sync on a sine already gives a bright, edged wave.
+
+### Acceptance criteria
+
+- [x] With everything off, the pair is B alone at the note plus Ratio (`plain_it_is_b_at_the_ratio`).
+- [x] Full Ring leaves only the sum and difference of A and B (`ring_leaves_the_sum_and_difference`).
+- [x] FM A to B adds sidebands at B ± A (`fm_a_to_b_adds_sidebands`).
+- [x] FM both ways stays finite and changes the sound (`fm_b_to_a_feeds_back`).
+- [x] Sync makes B repeat with each cycle of A (`sync_locks_b_to_a`).
+- [x] The example patch matches its reference render, and the built-in file matches the example.
+
+## Endless glissando (MT-SRC-11)
+
+A built-in abstraction: a Shepard-Risset tone. Eight sines an octave apart glide together, and each fades in at the bottom of the span and out at the top, so the whole seems to rise, or fall, forever.
+
+- **Ports:** inputs `phase` (the glide's phase, 0 to 1; normal: Glide's own phase) and `pitch` (adds to Lowest, 0.1 per octave, normal 0); output `out` (mono). It sounds while it runs.
+- **Inside:**
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Glide | `loom.mod.lfo` | Free, rate 0.02 Hz | Patch input `phase` into `phase`; `phase` to Reversed and Direction `in1` |
+| Reversed | `loom.phase.reverse` | | `phase` to Direction `in2` |
+| One | `loom.math.constant` | 1 | out to Down `in` |
+| Down | `loom.route.mute` | off, fades 0 | out to Direction select |
+| Direction select | `loom.level.factor-offset` | factor -0.5, offset 0.5 | out to Direction `select` |
+| Direction | `loom.route.selector` | Select, count 2, fade 0 | out to Partials `glide` |
+| Lowest | `loom.pitch.constant` | -48 st | out to Base `b` |
+| Base | `loom.math.add` | | Patch input `pitch` into `a`; out to Partials `pitch` |
+| Partials | sub-patch `partial`, Stack, 8 copies | spread on Place 0.21875 | out to Level |
+| Level | `loom.level.amplifier` | gain 0.5 | out to Patch output `out` |
+
+- **Inside Partials** (each copy): Place (`loom.phase.shift`, offset 0.5, exposed as `Place` on 0 to 1) moves the glide phase; Octaves (`loom.level.factor-offset`, factor 0.8) turns it into pitch above Base (Partial pitch, `loom.math.add`) for a sine (Partial); Window (`loom.mod.lfo`, driven by Place's phase, amount -0.5, offset 0.5) gives the level on `out90`; Partial level (`loom.level.amplifier`) multiplies the sine by it.
+- **Surface, in order:** `Lowest` (-48 to 0 st), `Rate` (0.01 to 0.25 Hz), `Down` (Off or On), `Level` (0 to 2). Each but Level has its own hover text.
+- **Panel** (designed, 17 by 9 units): knobs Lowest, Rate, and Level in the first row; the Down switch under Rate.
+
+Rules:
+
+1. **K = 8 partials an octave apart.** Copy `k` sits at the place `p_k = wrap(x + o_k)`, where `x` is the glide phase and the offsets `o_k` are 1/8 apart. Its pitch is Base + 0.8 × `p_k`, so the eight span eight octaves, and the lowest sits at Lowest. At the default, -48 st (C0, about 16 Hz), they span about 16 Hz to 4 kHz, the audible range where a sine is heard as pitch. *Why eight:* fewer leave gaps that the ear follows as separate glides; more reach above 4 kHz, where a sine adds little to the pitch (Shepard).
+2. **The window is fixed.** A partial's level is `0.5 - 0.5 cos(2π p_k)`: zero at the bottom and top of the span, full in the middle, the same bell over log frequency for every partial (Shepard, Risset). So a partial fades in as it enters and out as it leaves, and the ear never hears one arrive or go. Eight raised cosines 1/8 apart sum to a constant, so the loudness holds as the tone glides.
+3. **The offsets come from a stack.** Partials is one partial run as 8 copies (ADR-0040), with an even spread on Place. The spread moves a value by an offset from -1 to 1 in the parameter's own range, here Place's -1 to 1, so an amount of 7/32 puts the copies from 0.0625 to 0.9375, 1/8 apart. *Why a stack and not eight lanes:* one partial is the job, done eight times (ADR-0081); a player can open it and change the count, and the spread keeps the copies even.
+4. **Rate is the glide's speed.** Glide runs free at Rate. Each partial moves eight octaves a cycle, so the tone moves 8 × Rate octaves a second: 0.02 Hz is about 6 seconds an octave.
+5. **Down reverses the glide.** Direction picks Glide's phase or its reverse; the Down switch is a Mute on a constant 1, turned into a select of 0 or 0.5. *Why a switch:* the setting stays on or off, as Reverse and Loop do. Turning it moves each partial to the mirror of its place, a jump the window keeps quiet at the ends but not in the middle.
+6. **Phase drives it.** The `phase` input feeds Glide's own `phase` jack. Unpatched, the flattener leaves that jack unconnected, so Glide runs its own phase at Rate (ADR-0043). A cable from a Transport, an LFO, or any phase sets the glide instead, and Rate does nothing then; a cable held still holds the tone at one place.
+
+### Acceptance criteria
+
+- [x] The partials are an octave apart (`the_partials_are_an_octave_apart`).
+- [x] They glide up by 2^0.4 in 0.2 s at Rate 0.25 Hz (`the_partials_glide_up`), and down with Down on (`down_makes_them_glide_down`).
+- [x] The level holds within 3 dB over an octave of glide (`the_level_holds_as_it_glides`).
+- [x] A cable into `phase` drives the glide; one held still holds the tone (`a_cable_into_phase_drives_the_glide`).
+- [x] The example patch matches its reference render, and the built-in file matches the example.
+
 ## Out of scope
 
 - A bowed string with friction (Smith, *Physical Audio Signal Processing*, "Bowed strings"): no module models the bow's stick and slip.
 - A tube in place of the string, which the catalogue marks proposed.
-- Decay as a time (rule 2).
+- Decay as a time (String model, rule 2).
 - Fine tuning by an all-pass in the loop: the Comb Filter's fractional delay already tunes the loop exactly.
 - A stereo string.
 - An index floor: Chowning's instrument moves the index between two values, `I1` and `I2`, and his woodwind tones start high and fall. The operator's index runs from 0 at the envelope's foot to its Level at the peak. A player who wants a floor adds an offset to the modulator's output.
 - An operator at a fixed frequency, not following the note.
-- A feedback knob (rule 5).
+- A feedback knob on the FM operator (its rule 5).
 - Drum voice: a choice of drum by name (kick, snare, hat) on one control. The recipes are settings and slot swaps.
 - Drum voice: a sample as the exciter. A sample reader fills the Sound source role, but no built-in ships audio.
+- A Spread knob on the Endless glissando for the octaves it covers: it has eight partials an octave apart (its rule 1).
+- A Wave select on the Cross-modulated pair (its rule 6), and outputs for A and B on their own: the pair has one Out.
 
 ## Sources
 
-
 - J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *Journal of the Audio Engineering Society* 21(7), 1973, pp. 526–534: the spectrum as Bessel functions of the index (eq. 1, Fig. 2), the dynamic index (Fig. 10), and the brass, bell, drum, and wood drum parameters (pp. 532–533).
-
 - K. Karplus and A. Strong, "Digital Synthesis of Plucked-String Timbres", *Computer Music Journal* 7(2), 1983: noise into a delay loop of one period with an averaging low-pass.
 - D. A. Jaffe and J. O. Smith, "Extensions of the Karplus-Strong Plucked-String Algorithm", *Computer Music Journal* 7(2), 1983: the pick-position comb, the dynamics filter, and how decay changes with pitch.
 - J. O. Smith, *Physical Audio Signal Processing*, W3K, 2010, "The Karplus-Strong Algorithm" and "Bowed strings" (the latter only to say what is out of scope).
+- R. N. Shepard, "Circularity in Judgments of Relative Pitch", *Journal of the Acoustical Society of America* 36(12), 1964: partials an octave apart under a fixed bell over log frequency.
+- J.-C. Risset, "Pitch Control and Pitch Paradoxes Demonstrated with Computer-Synthesized Sounds", *JASA* 46(1A), 1969: the continuous glide.
+- The Cross-modulated pair is otherwise our own derivation from the modules it uses, as [#1006](https://github.com/brylie/LoomDSP/issues/1006) asks; the ring product is the product-to-sum identity.

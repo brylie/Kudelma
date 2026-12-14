@@ -407,6 +407,84 @@
         }
       }
     },
+    "key_white": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.8275, 0.8431, 0.8706], "alpha": 1.0000, "hex": "#d3d7de" },
+      "$description": "A white key of the Keys widget: light, so the keys read as a piano's (panel-widgets.md, Keys).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 9.41 }, { "surface": "surfaces.key_black", "floor": "mark 3:1", "contrast": 9.98 }],
+          "nearest_role": { "role": "roles.audio", "delta_e": 10.2, "vision": "protanopia" }
+        }
+      }
+    },
+    "key_black": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1647, 0.1922], "alpha": 1.0000, "hex": "#262a31" },
+      "$description": "A black key of the Keys widget.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_white", "floor": "mark 3:1", "contrast": 9.98 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 35.3, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "key_held_white": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4863, 0.3059, 0.0235], "alpha": 1.0000, "hex": "#7c4e06" },
+      "$description": "A held white key: the amber of an on toggle, dark, so it stands out from the light key.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_white", "floor": "mark 3:1", "contrast": 4.93 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 20.7, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "key_held_black": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "A held black key: the amber of an on toggle, light, so it stands out from the dark key.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_black", "floor": "mark 3:1", "contrast": 7.11 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "key_away_white": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4157, 0.3529, 0.2667], "alpha": 1.0000, "hex": "#6a5a44" },
+      "$description": "A held white key whose note sounds in another octave than the keys play now: the held amber, dimmed (panel-widgets.md, Keys).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_white", "floor": "text 4.5:1", "contrast": 4.60 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 9.1, "vision": "protanopia" }
+        }
+      }
+    },
+    "key_away_black": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.6588, 0.5843, 0.4353], "alpha": 1.0000, "hex": "#a8956f" },
+      "$description": "A held black key whose note sounds in another octave.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.key_black", "floor": "mark 3:1", "contrast": 4.93 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 14.5, "vision": "deuteranopia" }
+        }
+      }
+    },
     "text": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
@@ -428,7 +506,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -2062,6 +2140,143 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"
+          }
+        }
+      },
+      "key_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The gap of the tile's colour between two keys of the Keys widget (panel-widgets.md, Keys).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "key_black": {
+        "$description": "A black key's width and height: a 24 px target.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 24, "unit": "px" },
+          "$description": "A black key's width and height: a 24 px target.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 45, "unit": "px" },
+          "$description": "A black key's width and height: a 24 px target.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "key_radius": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The corner radius of a key.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "key_bar_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The gap between the keys and the focus bar on the tile under them.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "key_bar": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The focus bar under the focused key.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "key_ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The ring inset inside the focused key.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "key_ring_inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far inside the focused key its ring is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "key_dot": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The dot at a latched key's foot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "corner_tick": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The length of each arm of an XY pad's L-shaped corner tick (panel-widgets.md, XY pad).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "corner_tick_inset": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "How far inside the pad's corner its tick is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "corner_tick_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A corner tick's line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "corner_tick_bold": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A corner tick's line while its output's port row has the pointer or the focus.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },
