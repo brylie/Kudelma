@@ -1,4 +1,4 @@
-//! Physics modules: simulated bodies that fall, bounce, and wander
+//! Physics modules: simulated bodies that fall, bounce, swing, and wander
 //! (docs/design/living-systems.md). The algorithms are in
 //! `loom_dsp::systems`; these modules add ports, parameters, and guards.
 
@@ -11,6 +11,8 @@ use loom_core::{
 };
 use loom_dsp::systems::bounce::Bounce as Ball;
 use loom_dsp::systems::brownian::{Brownian as Particle, Settings};
+use loom_dsp::systems::flow::Stepper;
+use loom_dsp::systems::pendulum::{self, DoublePendulum, STEPS_PER_SWING};
 
 /// The shortest arc Bounce takes, in seconds. A shorter one would be a
 /// buzz, so the ball rests instead (living-systems.md, Bounce).
@@ -181,6 +183,199 @@ impl Module for Bounce {
         self.ball.reset();
         self.drop.reset();
         self.landed.clear();
+    }
+}
+
+/// A port of Pendulum's: one of its two angles as a phase.
+const fn angle_port(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+    PortSpec {
+        name,
+        label,
+        signal: SignalType::Phase,
+        description,
+        default: PortDefault::Value(0.5),
+        range: PortRange::Span(0.0, 1.0),
+        channels: Channels::PerChannel,
+    }
+}
+
+/// A port of Pendulum's: one of the tip's two coordinates.
+const fn tip_port(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+    PortSpec {
+        name,
+        label,
+        signal: SignalType::Modulation,
+        description,
+        default: PortDefault::Value(0.0),
+        range: PortRange::Span(-1.0, 1.0),
+        channels: Channels::PerChannel,
+    }
+}
+
+/// `loom.phys.pendulum` (MT-MOD-07): a double pendulum. Released low it
+/// swings almost regularly; released high it tumbles, and never repeats.
+pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.phys.pendulum",
+    version: 1,
+    name: "Pendulum",
+    category: "Physics",
+    family: loom_core::Family::Modulation,
+    description: "Two arms hinged end to end, swinging under gravity. Released low they swing almost regularly; \
+                  released high they tumble and never repeat.",
+    inputs: &[PortSpec {
+        name: "release",
+        label: "Release",
+        signal: SignalType::Gate,
+        description: "A rising edge lifts both arms by the Lift and lets go, even mid-swing. With no cable, \
+                      starting the transport releases them.",
+        default: PortDefault::Playing,
+        range: PortRange::Signal,
+        channels: Channels::Downmix,
+    }],
+    outputs: &[
+        angle_port(
+            "angle1",
+            "Angle 1",
+            "The inner arm's angle as a phase: 0.5 hangs straight down, and 0 and 1 meet at the top.",
+        ),
+        angle_port(
+            "angle2",
+            "Angle 2",
+            "The outer arm's angle as a phase: 0.5 hangs straight down, and 0 and 1 meet at the top.",
+        ),
+        tip_port(
+            "x",
+            "X",
+            "Where the tip is across, from -1 at the left to 1 at the right.",
+        ),
+        tip_port(
+            "y",
+            "Y",
+            "How high the tip is, from -1 hanging straight down to 1 straight up.",
+        ),
+    ],
+    params: &[
+        ParamSpec {
+            name: "rate",
+            label: "Rate",
+            description: "How many small, slow swings it makes per second. A tumble takes its own time on top.",
+            min: 0.01,
+            max: 10.0,
+            default: 0.5,
+            unit: "Hz",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic(),
+        ParamSpec {
+            name: "lift",
+            label: "Lift",
+            description: "How high the arms are lifted before they are let go, as a share of a half turn. Low swings almost regularly; high \
+                          tumbles. At 100% they start straight up and tip off at once.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.75,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
+        ParamSpec {
+            name: "friction",
+            label: "Friction",
+            description: "How fast the swing dies away. At 0 it swings for ever; at 100% a small swing loses \
+                          98% of its size each swing.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Pendulum::new(config))),
+    panel: Panel::new(
+        9,
+        9,
+        &[
+            Widget::xy_scope(1, 0, "x", "y").captioned(""),
+            Widget::knob(0, 6, "rate"),
+            Widget::knob(3, 6, "lift"),
+            Widget::knob(6, 6, "friction"),
+        ],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// State for `loom.phys.pendulum`.
+#[derive(Clone)]
+struct Pendulum {
+    swing: Stepper<4>,
+    release: EdgeDetector,
+    rate: f32,
+    lift: f32,
+    friction: f32,
+    sample_rate: f32,
+}
+
+impl Pendulum {
+    const RATE: usize = param_index!(PENDULUM, "rate");
+    const LIFT: usize = param_index!(PENDULUM, "lift");
+    const FRICTION: usize = param_index!(PENDULUM, "friction");
+
+    /// Hanging at rest, with every parameter at its default.
+    fn new(config: &ModuleConfig) -> Self {
+        Self {
+            swing: Stepper::new([0.0; 4]),
+            release: EdgeDetector::new(),
+            rate: PENDULUM.params[Self::RATE].default,
+            lift: PENDULUM.params[Self::LIFT].default,
+            friction: PENDULUM.params[Self::FRICTION].default,
+            sample_rate: config.sample_rate,
+        }
+    }
+}
+
+impl Module for Pendulum {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (rate, lift, friction) = (io.param(Self::RATE), io.param(Self::LIFT), io.param(Self::FRICTION));
+        let ([release], [angle1, angle2, x, y]) = io.split::<1, 4>();
+        let per_frame = STEPS_PER_SWING / f64::from(self.sample_rate);
+        for i in 0..release.len() {
+            if self.release.rising(release[i]) {
+                let lift = f64::from(lift.at_or(i, self.lift));
+                self.swing = Stepper::new(pendulum::release(lift));
+            }
+            let rate = f64::from(rate.at_or(i, self.rate)).clamp(0.01, 10.0);
+            let friction = f64::from(friction.at_or(i, self.friction)).clamp(0.0, 1.0);
+            let flow = DoublePendulum { friction };
+            let state = self.swing.advance(&flow, pendulum::STEP, rate * per_frame);
+            let (tip_x, tip_y) = pendulum::tip(&state);
+            angle1[i] = pendulum::phase(state[0]) as f32;
+            angle2[i] = pendulum::phase(state[1]) as f32;
+            x[i] = tip_x as f32;
+            y[i] = tip_y as f32;
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::RATE => self.rate = value,
+            Self::LIFT => self.lift = value,
+            Self::FRICTION => self.friction = value,
+            _ => {}
+        }
+    }
+
+    /// Hanging at rest (live patching spec, rule 7).
+    fn reset(&mut self) {
+        self.swing = Stepper::new([0.0; 4]);
+        self.release.reset();
     }
 }
 
@@ -375,6 +570,7 @@ impl Module for Brownian {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &BOUNCE,
     &BROWNIAN,
+    &PENDULUM,
 ];
 
 #[cfg(test)]

@@ -3,11 +3,11 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, Coupled Phases, Voronoi Field, and Escape-Time Fractal.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Pendulum, Fractal Noise, Coupled Phases, Voronoi Field, and Escape-Time Fractal.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
-- **Background:** [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
+- **Background:** [chaos and sensitivity](../learn/chaos-and-sensitivity.md), [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; exact sine and cosine in `crates/loom-dsp/src/exact.rs`; modules in `crates/loom-modules/src/phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -168,6 +168,36 @@ Rules:
 7. **Exact:** only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, so the reference compares at tolerance 0.
 8. **Face:** none yet. It takes the State space archetype, with the cells and the probe, when that is built.
 
+## Pendulum (MT-MOD-07)
+
+`loom.phys.pendulum`, Physics. Two equal arms hinged end to end, swinging under gravity. Lifted a little, they swing almost regularly; lifted high, they tumble over the top and never repeat. Two releases a hair apart soon part ways ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
+
+**Theory (first principles, from the Lagrangian; the method is in H. Goldstein, C. Poole, and J. Safko, *Classical Mechanics*, 3rd ed., 2002, chapter 1).** With unit arms and masses, angles `a1` and `a2` from straight down, and `d = a1 - a2`, the accelerations solve `2 a1'' + cos(d) a2'' = -sin(d) w2^2 - 2 g sin(a1)` and `cos(d) a1'' + a2'' = sin(d) w1^2 - g sin(a2)`. Their determinant, `1 + sin^2(d)`, is never below 1, so they always solve. Small swings have two shapes with `w^2 = g (2 -+ sqrt 2)`; `g` is set so the slow one lasts one unit of system time. Friction subtracts `8 F w` from each acceleration, where `F` is the Friction setting, so every small swing fades by `e^(-4 F)` each slow swing. The `Stepper` runs it at 256 steps a slow swing (rule 10).
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Release | Gate in | The play gate | A rising edge lifts both arms by Lift and lets go, even mid-swing. |
+| Angle 1 | Phase out | | The inner arm's angle: 0.5 hangs straight down, and 0 and 1 meet at the top. |
+| Angle 2 | Phase out | | The outer arm's angle, the same way. |
+| X | Out, -1 to 1 | | The tip across: the mean of the two arms' sines. |
+| Y | Out, -1 to 1 | | The tip's height: -1 hanging straight down, 1 straight up. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Rate (`rate`) | 0.01 to 10 Hz, logarithmic | 0.5 Hz | Slow small swings per second. A larger swing takes longer, as a real one does. |
+| Lift (`lift`) | 0 to 1, shown as a percent | 0.75 | How high both arms start, as a share of a half turn: 0 hangs, 50% holds them level, 100% holds them straight up. |
+| Friction (`friction`) | 0 to 1, shown as a percent | 0 | 0 swings for ever; at 100% a small swing loses 98% of its size each swing. |
+
+Rules:
+
+1. **The play gate releases it,** and before a release it hangs at rest. *Why:* as Bounce, pressing play starts it with no cable.
+2. **Sine and cosine are exact** (`loom_dsp::exact`): a reduction by `π/2` in three parts (W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980, chapter 8) and Taylor series, from `+`, `-`, `*`, `/`, and `floor` only. Its reference renders compare at tolerance 0, and golden bits pin it. *Why:* the platform's `sin` and `cos` may differ in their last bit between machines, and chaos grows that into two different sounds (rule 1).
+3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
+4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
+5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
+6. **The panel** is 9 by 9: an XY scope of the tip (X and Y) at the top, with no caption, and Rate, Lift, and Friction in a row below. *Why:* the tip's path is the pendulum's character, and the scope already freezes to a still snapshot under reduced motion.
+7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+
 ## Escape-Time Fractal (MT-MOD-12)
 
 `loom.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
@@ -203,8 +233,9 @@ Rules:
 
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
+- [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
@@ -215,7 +246,7 @@ Rules:
 
 ## Out of scope
 
-- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map), which follow in their own changes with their own sections.
+- The modules of #995 and #996 not listed here (Attractor, Iterated map), which follow in their own changes with their own sections.
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
 - The catalogue's "Proposed" parts: a cooling Brownian mode.

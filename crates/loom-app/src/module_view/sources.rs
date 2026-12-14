@@ -169,6 +169,9 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
         // A short fall, so the ball rests (about 0.39 s) and End fires
         // within the run.
         &[("fall", 0.05)]
+    } else if descriptor.id == phys::PENDULUM.id {
+        // A fast swing from high up, so the tip tumbles within the run.
+        &[("rate", 2.0), ("lift", 0.9)]
     } else {
         &[]
     }
@@ -184,9 +187,13 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// work that does nothing (buffer-reader.md, Words). Bounce's drop restarts
 /// the fall as a reset does, and a clock on it would drop the ball again
 /// before it lands, so it keeps its normal: the Transport starting drops it once.
+/// Pendulum's release is the same: the Transport starting lets the arms go
+/// once, and they swing.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
+    } else if descriptor.id == phys::PENDULUM.id {
+        input.name != "release"
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == sample::READER.id {

@@ -12,5 +12,6 @@ pub mod grid;
 pub mod henon;
 pub mod logistic;
 pub mod lorenz;
+pub mod pendulum;
 pub mod pulse_coupled;
 pub mod voronoi;

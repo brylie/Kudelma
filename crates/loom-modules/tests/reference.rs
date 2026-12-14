@@ -513,6 +513,7 @@ fn every_dsp_module_has_a_reference_test() {
         &pattern::ESCAPE_TIME,
         &phys::BROWNIAN,
         &field::VORONOI,
+        &phys::PENDULUM,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,
