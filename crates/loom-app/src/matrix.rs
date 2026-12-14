@@ -345,7 +345,7 @@ fn source_picks(
         }
         let local = hierarchy.path_of(tile).last();
         for (_, port) in hierarchy.instance_ports(tile).1 {
-            let label = names.structural_endpoint(level, tile, &port);
+            let label = names.structural_endpoint(level, tile, &crate::chord_words::capitalised(&port));
             let Some((module, port)) = hierarchy.source_behind(graph, level, &(local, port)) else {
                 continue;
             };

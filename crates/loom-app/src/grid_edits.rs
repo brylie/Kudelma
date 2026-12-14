@@ -37,7 +37,7 @@ pub(crate) const NOT_MADE: &str = "The last pattern change was not made. The aud
 /// so a refusal of one frame does not flash it.
 pub(crate) const LIVE_BUSY_AFTER: Duration = Duration::from_millis(250);
 
-/// The pattern slot a press edits, and its newest value.
+/// The pattern or curve slot a press edits, and its newest value.
 #[derive(Debug, Clone)]
 pub(crate) struct Unsent {
     /// The module whose slot it is: the slot's part, for a grid drawn on a
@@ -45,9 +45,9 @@ pub(crate) struct Unsent {
     pub(crate) module: ModuleId,
     /// The slot's index.
     pub(crate) slot: usize,
-    /// The newest pattern, as the grid draws it: the slot's default when
-    /// the value is the slot at its default.
-    pub(crate) pattern: Arc<Pattern>,
+    /// The newest pattern or curve, as its widget draws it: the slot's
+    /// default when the value is the slot at its default.
+    pub(crate) drawn: SlotData,
     /// What is sent: the pattern, or after Escape the slot as the press
     /// found it.
     pub(crate) value: SlotData,
@@ -62,11 +62,16 @@ pub(crate) struct Unsent {
 impl Unsent {
     /// The edited pattern `pattern` of `module`'s slot `slot`.
     pub(crate) fn edit(module: ModuleId, slot: usize, pattern: Arc<Pattern>) -> Self {
+        Self::of(module, slot, SlotData::Pattern(pattern))
+    }
+
+    /// The edited pattern or curve `data` of `module`'s slot `slot`.
+    pub(crate) fn of(module: ModuleId, slot: usize, data: SlotData) -> Self {
         Self {
             module,
             slot,
-            value: SlotData::Pattern(pattern.clone()),
-            pattern,
+            value: data.clone(),
+            drawn: data,
             raw: None,
             refused: None,
         }
@@ -113,21 +118,40 @@ impl GridSend {
         self.unsent.as_ref()?.refused.map(|(before, _)| before)
     }
 
-    /// The newest pattern, of whichever slot, while the engine does not
-    /// have it: what its grid draws.
+    /// The newest pattern or curve, of whichever slot, while the engine
+    /// does not have it: what its widget draws.
     pub(crate) fn newest_any(&self) -> crate::data_widgets::Newest<'_> {
         self.unsent
             .as_ref()
-            .map(|unsent| (unsent.module, unsent.slot, &unsent.pattern))
+            .map(|unsent| (unsent.module, unsent.slot, &unsent.drawn))
     }
 
     /// The newest pattern of `module`'s slot `slot`, if one is not in the
     /// engine yet: what the grid draws.
     pub(crate) fn newest(&self, module: ModuleId, slot: usize) -> Option<&Arc<Pattern>> {
-        self.unsent
+        match &self
+            .unsent
             .as_ref()
-            .filter(|unsent| unsent.module == module && unsent.slot == slot)
-            .map(|unsent| &unsent.pattern)
+            .filter(|unsent| unsent.module == module && unsent.slot == slot)?
+            .drawn
+        {
+            SlotData::Pattern(pattern) => Some(pattern),
+            _ => None,
+        }
+    }
+
+    /// The newest curve of `module`'s slot `slot`, if one is not in the
+    /// engine yet: what the curve draws.
+    pub(crate) fn newest_curve(&self, module: ModuleId, slot: usize) -> Option<&Arc<loom_core::Curve>> {
+        match &self
+            .unsent
+            .as_ref()
+            .filter(|unsent| unsent.module == module && unsent.slot == slot)?
+            .drawn
+        {
+            SlotData::Curve(curve) => Some(curve),
+            _ => None,
+        }
     }
 }
 
@@ -312,6 +336,19 @@ impl App {
         Some((pattern, default))
     }
 
+    /// What `module`'s slot `slot` plays at its default: what Escape puts
+    /// back when the press found the slot holding nothing.
+    fn slot_default(&self, module: ModuleId, slot: usize) -> Option<SlotData> {
+        let node = self.session.controller.graph().node(module)?;
+        Some(match SlotData::played_default(&node.descriptor.data[slot]) {
+            SlotData::Empty => match node.descriptor.data[slot].kind {
+                DataKind::Curve(_) => SlotData::Curve(Arc::new(loom_core::Curve::straight())),
+                _ => SlotData::Pattern(Arc::new(Pattern::empty())),
+            },
+            data => data,
+        })
+    }
+
     /// Applies an event to the step grid's click group: ends or opens the
     /// gesture as the group says, then keeps the group's new state. A step
     /// ends only after its last value is sent, so the step records it.
@@ -333,10 +370,18 @@ impl App {
     /// A press on a step grid's cell: its step starts, or joins the
     /// click before it.
     pub(crate) fn grid_press(&mut self, cell: GridCell, again: bool) {
+        let slot = self.grid_slot(cell.tile, cell.widget);
+        self.press_slot(cell, again, slot);
+    }
+
+    /// A press on the data widget at `cell`, which edits `found`, the
+    /// module and the slot: its step starts, or joins the click before it,
+    /// and the slot as the press finds it is kept, for Escape.
+    pub(crate) fn press_slot(&mut self, cell: GridCell, again: bool, found: Option<(ModuleId, usize)>) {
         // An arrow key still held in another view has a step of its own.
         self.arrow_event(crate::edits::ArrowEvent::End);
         self.click_event(ClickEvent::Press { cell, again });
-        let Some((module, slot)) = self.grid_slot(cell.tile, cell.widget) else {
+        let Some((module, slot)) = found else {
             return;
         };
         let node = self.session.controller.graph().node(module);
@@ -404,24 +449,32 @@ impl App {
         if let Some((pattern, default)) = self.grid_pattern(module, slot)
             && let Some(next) = edited(&pattern, &default, edit, shows)
         {
-            let refused = self.session.grid.unsent.as_ref().and_then(|unsent| unsent.refused);
-            self.set_unsent(Some(Unsent {
-                refused,
-                ..Unsent::edit(module, slot, Arc::new(next))
-            }));
-            if moving {
-                if !self.session.grid.frame_asked {
-                    self.session.grid.frame_asked = true;
-                    self.effect(loom_ui::Effects::after_draw(crate::Message::SendGrid));
-                }
-            } else {
-                self.send_grid();
-            }
+            self.put_unsent(module, slot, SlotData::Pattern(Arc::new(next)), moving);
         }
         if bare {
             let waiting = self.session.grid.waiting();
             self.click_event(ClickEvent::Release { hold: None, waiting });
             self.refresh_engine_busy();
+        }
+    }
+
+    /// Makes `data` the newest value of `module`'s slot `slot`, which its
+    /// widget draws at once, and sends it: after the next frame for a move
+    /// of a drag, at once for anything else. A refusal the value before it
+    /// met stays, so the wait is timed from the first.
+    pub(crate) fn put_unsent(&mut self, module: ModuleId, slot: usize, data: SlotData, moving: bool) {
+        let refused = self.session.grid.unsent.as_ref().and_then(|unsent| unsent.refused);
+        self.set_unsent(Some(Unsent {
+            refused,
+            ..Unsent::of(module, slot, data)
+        }));
+        if moving {
+            if !self.session.grid.frame_asked {
+                self.session.grid.frame_asked = true;
+                self.effect(loom_ui::Effects::after_draw(crate::Message::SendGrid));
+            }
+        } else {
+            self.send_grid();
         }
     }
 
@@ -468,15 +521,15 @@ impl App {
                 node.data(start.slot) == Some(&start.data) && node.raw_data.get(name) == start.raw.as_ref()
             });
             // Nothing reached the patch, so nothing goes back.
-            if !unchanged && let Some((_, default)) = self.grid_pattern(start.module, start.slot) {
-                let pattern = match &start.data {
-                    SlotData::Pattern(pattern) => pattern.clone(),
+            if !unchanged && let Some(default) = self.slot_default(start.module, start.slot) {
+                let drawn = match &start.data {
+                    data @ (SlotData::Pattern(_) | SlotData::Curve(_)) => data.clone(),
                     _ => default,
                 };
                 self.set_unsent(Some(Unsent {
                     module: start.module,
                     slot: start.slot,
-                    pattern,
+                    drawn,
                     value: start.data,
                     raw: start.raw,
                     refused,

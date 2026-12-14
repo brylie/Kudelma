@@ -54,3 +54,20 @@ fn controller_in_bend() {
         .param(param!(midi::CONTROLLER_IN, "smoothing"), 0.0)
         .check(reference!("controller_in_bend"));
 }
+
+/// Reference render for `loom.io.key-state`: two keys overlap on two
+/// channels while it watches E4, so `held`, `any`, and `count` each move on
+/// their own frames.
+#[test]
+fn key_state() {
+    Harness::new(&midi::KEY_STATE)
+        .seconds(0.05)
+        .midi([
+            MidiEvent::note_on(100, 0, 60, 100),
+            MidiEvent::note_on(500, 1, 64, 100),
+            MidiEvent::note_off(1_000, 0, 60),
+            MidiEvent::note_off(1_500, 1, 64),
+        ])
+        .param(param!(midi::KEY_STATE, "key"), 4.0)
+        .check(reference!("key_state"));
+}
