@@ -445,6 +445,7 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
             Widget::xy_scope(1, 0, "previous", "out")
                 .trail_cycles("rate", RETURN_MAP_CYCLES)
                 .unipolar()
+                .dots()
                 .captioned(""),
             Widget::knob(0, 6, "rate"),
             Widget::knob(3, 6, "chaos"),

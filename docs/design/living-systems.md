@@ -191,7 +191,7 @@ Rules:
 2. **A Chaos change takes effect at the next step**, as in Attractor.
 3. **One phase reader.** Iterated Map and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
 4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
-5. **Panel** (9 by 11): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. The scope draws a line through its points, so successive steps are joined by chords.
+5. **Panel** (9 by 11): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
 6. **Face:** none yet.
 
 ## Acceptance criteria
