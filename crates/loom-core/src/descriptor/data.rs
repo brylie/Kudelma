@@ -116,6 +116,11 @@ pub struct DataSlotSpec {
     /// What the slot holds in a new module. A slot that still has it is not
     /// written to the patch.
     pub default: DataDefault,
+    /// The choices of a parameter under which the slot is shown, as
+    /// [`crate::ParamOptions::shown_when`] is for a parameter (ADR-0030). Set
+    /// with [`DataSlotSpec::shown_when`]. A hidden slot keeps what it holds,
+    /// and its audio still counts.
+    pub shown_when: Option<crate::ShownWhen>,
 }
 
 /// Most markers a curve slot can declare.
@@ -205,6 +210,13 @@ pub enum DataDefault {
 }
 
 impl DataSlotSpec {
+    /// Shows the slot only while parameter `param` is one of `choices`
+    /// (ADR-0030).
+    pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
+        self.shown_when = Some(crate::ShownWhen { param, choices });
+        self
+    }
+
     /// The limits of the audio the slot holds, when it holds audio.
     pub fn buffer(&self) -> Option<&BufferSpec> {
         match &self.kind {

@@ -55,6 +55,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
         }),
         saved: true,
         default: DataDefault::Builtin(loom_core::Builtin::Basic),
+        shown_when: None,
     }],
     roles: &[],
 };

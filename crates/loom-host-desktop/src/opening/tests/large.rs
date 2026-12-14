@@ -41,6 +41,7 @@ const LONG_SLOT: DataSlotSpec = DataSlotSpec {
     }),
     saved: true,
     default: DataDefault::Empty,
+    shown_when: None,
 };
 
 /// The module behind [`LONG`].

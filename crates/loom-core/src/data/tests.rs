@@ -15,6 +15,7 @@ fn slot(frame_length: Option<u32>) -> DataSlotSpec {
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }
 }
 

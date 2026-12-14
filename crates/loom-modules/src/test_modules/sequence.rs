@@ -262,6 +262,7 @@ const fn slot(name: &'static str, kind: DataKind, default: DataDefault) -> DataS
         kind,
         saved: true,
         default,
+        shown_when: None,
     }
 }
 

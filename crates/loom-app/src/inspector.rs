@@ -1221,6 +1221,24 @@ impl App {
             .collect()
     }
 
+    /// The value of the parameter row whose choices show or hide the
+    /// selected module's data slot that holds `focused`, or `None` when no
+    /// mode shows it. A parameter's row is never hidden in the inspector,
+    /// only marked as not used, so only a slot's row can go.
+    fn mode_hiding(&self, focused: &UiId) -> Option<UiId> {
+        let mut selected = self.session.selection.iter();
+        let (Some(&tile), None) = (selected.next(), selected.next()) else {
+            return None;
+        };
+        let descriptor = self.session.controller.graph().node(ModuleId(tile))?.descriptor;
+        let data = ids::part(&ids::panel(tile), "data");
+        let mode = descriptor.data.iter().find_map(|slot| {
+            let when = slot.shown_when?;
+            focused.is_under(&data.clone().with(slot.name)).then_some(when.param)
+        })?;
+        Some(ids::part(&ids::row(tile, ids::Kind::Param, mode), "value"))
+    }
+
     /// Runs `change`, and gives the focus a place when `change` takes the
     /// inspector's part that had it away. For a surface row it is the
     /// Unexpose button of the next row, else of the one before. With no row
@@ -1249,6 +1267,13 @@ impl App {
         // Table list (wavetables.md, Accessibility).
         if let Some(table) = ids::table_beside(&focused).filter(|table| has(self, table)) {
             self.effect(loom_ui::Effects::focus(table));
+            return;
+        }
+        // A slot that its module's mode hides gives the focus to the mode's
+        // list, as the LFO's Table row gives it to Shape (wavetables.md,
+        // Accessibility).
+        if let Some(mode) = self.mode_hiding(&focused).filter(|mode| has(self, mode)) {
+            self.effect(loom_ui::Effects::focus(mode));
             return;
         }
         let place = before.iter().position(|row| focused.is_under(row));
@@ -1697,12 +1722,14 @@ impl App {
     }
 
     /// The audio slots of a module. A slot that is never saved is the
-    /// module's own, and has no row.
+    /// module's own, and has no row, and a slot that its module's mode does
+    /// not use is hidden (ADR-0030), as the LFO's table is on shapes 0 to 4.
     fn buffer_rows(&self, node: &loom_core::Node, id: ModuleId) -> Vec<BufferRow> {
         let slots = node.descriptor.data.iter().enumerate();
         let rate = self.session.controller.config().sample_rate;
         slots
             .filter(|(_, spec)| spec.saved)
+            .filter(|&(index, _)| node.descriptor.is_slot_shown(index, &node.params))
             .filter_map(|(index, spec)| {
                 let data = node.data(index)?;
                 let limits = spec.buffer()?;

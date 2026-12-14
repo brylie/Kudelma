@@ -16,6 +16,7 @@ const fn pattern(name: &'static str, lanes: &'static [LaneKind], steps: usize) -
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }
 }
 
@@ -33,6 +34,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
 ];
 

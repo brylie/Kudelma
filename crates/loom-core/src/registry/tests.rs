@@ -1456,6 +1456,7 @@ const fn buffer(
         }),
         saved: true,
         default: crate::DataDefault::Empty,
+        shown_when: None,
     }
 }
 
@@ -1851,6 +1852,7 @@ const fn wavetable(channels: usize, frame_length: Option<u32>, default: crate::D
         }),
         saved: true,
         default,
+        shown_when: None,
     }
 }
 

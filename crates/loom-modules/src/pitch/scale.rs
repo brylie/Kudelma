@@ -233,6 +233,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             }),
             saved: true,
             default: DataDefault::Gates(&EVERY_LANE),
+            shown_when: None,
         },
         DataSlotSpec {
             name: "tuning",
@@ -241,6 +242,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             kind: DataKind::Tuning,
             saved: true,
             default: DataDefault::Empty,
+            shown_when: None,
         },
     ],
     roles: &[],

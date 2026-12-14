@@ -110,6 +110,7 @@ fn data_slots_are_checked_for_text() {
             }),
             saved: true,
             default: crate::DataDefault::Empty,
+            shown_when: None,
         }],
         ..DOCUMENTED
     };
