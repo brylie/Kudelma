@@ -104,3 +104,88 @@ fn low_chaos_settles() {
         tail[9_999]
     );
 }
+
+/// Iterated Map with these parameters set and reset.
+fn make_map(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
+    let ModuleRole::Dsp(create) = ITERATED_MAP.role else {
+        unreachable!()
+    };
+    let mut m = create(&ModuleConfig {
+        sample_rate: RATE,
+        max_block: 64,
+    });
+    for &(key, value) in params {
+        m.set_param(key.index(), value);
+    }
+    m.reset();
+    m
+}
+
+/// Renders Iterated Map for `frames` frames in blocks of `block`, with the
+/// phase unpatched or on `phase` when given, and no reset.
+fn render_map(m: &mut dyn Module, phase: Option<&[f32]>, frames: usize, block: usize) -> [Vec<f32>; 2] {
+    let mut outs: [Vec<f32>; 2] = core::array::from_fn(|_| vec![0.0; frames]);
+    let zeros = vec![0.0; frames];
+    let phase_in = phase.unwrap_or(&zeros);
+    for start in (0..frames).step_by(block) {
+        let end = (start + block).min(frames);
+        let mut slices: Vec<&mut [f32]> = outs.iter_mut().map(|o| &mut o[start..end]).collect();
+        run(
+            m,
+            RATE,
+            &[&phase_in[start..end], &zeros[start..end]],
+            &[phase.is_some(), false],
+            &mut slices,
+            &[],
+        );
+    }
+    outs
+}
+
+/// At 10 Hz for one second the map steps ten times, Step fires with each
+/// step, and Out holds between steps.
+#[test]
+fn the_map_steps_once_per_cycle_and_holds() {
+    let mut m = make_map(&[(param!(ITERATED_MAP, "rate"), 10.0)]);
+    let [out, step] = render_map(m.as_mut(), None, 48_000, 64);
+    let steps = step.iter().filter(|&&v| output_high(v)).count();
+    assert!((9..=10).contains(&steps), "{steps}");
+    let changes = out.windows(2).filter(|w| w[0] != w[1]).count();
+    assert!(changes <= steps, "{changes} changes for {steps} steps");
+    assert!(out.iter().all(|v| (0.0..=1.0).contains(v)));
+}
+
+/// At Chaos 0 the value settles on 1 − 1/2.8 (living-systems.md, Iterated
+/// map).
+#[test]
+fn chaos_0_settles() {
+    let mut m = make_map(&[
+        (param!(ITERATED_MAP, "rate"), 20.0),
+        (param!(ITERATED_MAP, "chaos"), 0.0),
+    ]);
+    let [out, _] = render_map(m.as_mut(), None, 48_000 * 5, 64);
+    let last = f64::from(*out.last().unwrap());
+    assert!((last - (1.0 - 1.0 / 2.8)).abs() < 1e-4, "{last}");
+}
+
+/// A phase cable steps the map at each wrap: a saw at 100 Hz for 0.1 s is
+/// ten steps.
+#[test]
+fn a_phase_cable_steps_it() {
+    let frames = 4_800;
+    let phase: Vec<f32> = (0..frames).map(|i| (i as f32 * 100.0 / RATE).fract()).collect();
+    let mut m = make_map(&[]);
+    let [_, step] = render_map(m.as_mut(), Some(&phase), frames, 64);
+    assert_eq!(step.iter().filter(|&&v| output_high(v)).count(), 9);
+}
+
+/// The same output for any block size (hard rule 2).
+#[test]
+fn iterated_map_is_block_size_invariant() {
+    let mut a = make_map(&[(param!(ITERATED_MAP, "rate"), 20.0)]);
+    let mut b = make_map(&[(param!(ITERATED_MAP, "rate"), 20.0)]);
+    assert_eq!(
+        render_map(a.as_mut(), None, 9_600, 1),
+        render_map(b.as_mut(), None, 9_600, 64)
+    );
+}

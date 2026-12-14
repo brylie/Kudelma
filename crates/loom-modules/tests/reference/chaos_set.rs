@@ -26,3 +26,14 @@ fn attractor_henon() {
         .tolerance(0.0)
         .check(reference!("attractor_henon"));
 }
+
+/// Reference render for `loom.pattern.iterated-map` at full Chaos: twenty
+/// steps of the logistic map at r = 4.
+#[test]
+fn iterated_map() {
+    Harness::new(&chaos::ITERATED_MAP)
+        .seconds(1.0)
+        .param(param!(chaos::ITERATED_MAP, "rate"), 20.0)
+        .tolerance(0.0)
+        .check(reference!("iterated_map"));
+}
