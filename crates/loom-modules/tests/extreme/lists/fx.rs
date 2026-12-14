@@ -36,4 +36,10 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         setting: Some((param!(fx::reverb::REVERB, "mode"), 3.0)),
         reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In Room, Hall, and Plate the lines reach the same value within the settling time, and the late output's signs cancel it.",
     },
+    AllInputException {
+        module: fx::phaser::PHASER.id,
+        inputs: Inputs::Any,
+        setting: Some((param!(fx::phaser::PHASER, "stages"), 5.0)),
+        reason: "At 12 stages the feedback loop is long: at the 800 Hz centre each stage delays low tones by about 0.4 ms, so one pass round the loop takes about 230 frames, and at the default 50% feedback the guarded 1e15 input falls by half each pass. It needs about 14,600 frames to fall below the check's limit, past the 12,000 the check waits. At 10 stages and fewer the loop is short enough, and those runs recover.",
+    },
 ];
