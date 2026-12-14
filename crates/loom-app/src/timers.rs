@@ -381,11 +381,17 @@ impl App {
             at,
             message: Message::ReadingDone,
         });
+        // A build is said once it has run a while (wavetables.md, Words).
+        let build = self.build_deadline().map(|at| loom_ui::Deadline {
+            at,
+            message: Message::AudioData(crate::audio_data::Message::BuildDue),
+        });
         // The first of those due at once wins.
         let due = [
             self.recovery_deadline(),
             timer,
             reading,
+            build,
             self.check_deadline(),
             self.quit_deadline(),
         ];

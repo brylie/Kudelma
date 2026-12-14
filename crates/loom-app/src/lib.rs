@@ -1002,6 +1002,7 @@ impl Message {
             Self::Key(_)
             | Self::AudioData(audio_data::Message::Choose { .. })
             | Self::AudioData(audio_data::Message::Table { .. })
+            | Self::AudioData(audio_data::Message::BuildDue)
             | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
             | Self::MidiGhosts

@@ -132,6 +132,9 @@ impl App {
         let samples = buffer.source().frames();
         let length = length_of(buffer, limits);
         let frames = frames_text(wavetable_frames(samples, length));
+        if self.build_failure(module, index).is_some() {
+            return Some(format!("Could not build {frames}"));
+        }
         if self.session.controller.levels_wait(module, index) {
             return Some(format!("Building {frames}"));
         }
@@ -199,9 +202,12 @@ impl App {
         }
         let name = self.module_name(module);
         self.session.step_name = Some(format!("change table of {name}"));
-        if let Err(error) = self.set_module_data(module, index, SlotData::Builtin(table)) {
-            self.session.step_name = None;
-            self.alerts.warn(error.to_string());
+        match self.set_module_data(module, index, SlotData::Builtin(table)) {
+            Ok(()) => self.wait_for_build(module, index, None),
+            Err(error) => {
+                self.session.step_name = None;
+                self.alerts.warn(error.to_string());
+            }
         }
     }
 
@@ -227,9 +233,12 @@ impl App {
         let value = SlotData::Buffer(Arc::new(buffer.with_frame_length(Some(length))));
         let name = self.module_name(module);
         self.session.step_name = Some(format!("change frame length of {name}"));
-        if let Err(error) = self.set_module_data(module, index, value) {
-            self.session.step_name = None;
-            self.alerts.warn(error.to_string());
+        match self.set_module_data(module, index, value) {
+            Ok(()) => self.wait_for_build(module, index, None),
+            Err(error) => {
+                self.session.step_name = None;
+                self.alerts.warn(error.to_string());
+            }
         }
     }
 }

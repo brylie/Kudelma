@@ -6,7 +6,7 @@ use super::*;
 use loom_core::{Builtin, data_index};
 
 /// An app with one `test.wavetable`, its levels built, and no history.
-fn app_with_table() -> (App, ModuleId, usize) {
+pub(super) fn app_with_table() -> (App, ModuleId, usize) {
     let (mut app, _) = app_with_module();
     let module = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
     app.commit();
@@ -16,26 +16,26 @@ fn app_with_table() -> (App, ModuleId, usize) {
 }
 
 /// What slot `index` of `module` holds.
-fn held(app: &App, module: ModuleId, index: usize) -> SlotData {
+pub(super) fn held(app: &App, module: ModuleId, index: usize) -> SlotData {
     let graph = app.session.controller.graph();
     graph.node(module).and_then(|node| node.data(index)).cloned().unwrap()
 }
 
 /// The words and the lists of the slot.
-fn row(app: &App, module: ModuleId, index: usize) -> (String, crate::audio_data::TableRow) {
+pub(super) fn row(app: &App, module: ModuleId, index: usize) -> (String, crate::audio_data::TableRow) {
     let data = held(app, module, index);
     let words = app.table_words(module, index, &data).unwrap();
     (words, app.table_row(module, index, &data).unwrap())
 }
 
 /// Sends a choice in the Table list.
-fn choose_table(app: &mut App, module: ModuleId, index: usize, choice: usize) {
+pub(super) fn choose_table(app: &mut App, module: ModuleId, index: usize, choice: usize) {
     let module = module.0;
     let _ = app.send(AppMessage::AudioData(Message::Table { module, index, choice }));
 }
 
 /// Sends a choice in the Frame length list.
-fn choose_length(app: &mut App, module: ModuleId, index: usize, length: u32) {
+pub(super) fn choose_length(app: &mut App, module: ModuleId, index: usize, length: u32) {
     let module = module.0;
     let _ = app.send(AppMessage::AudioData(Message::FrameLength { module, index, length }));
 }
@@ -292,4 +292,28 @@ fn a_load_says_its_frames() {
         load(&mut app, module, slot, &path);
         assert_eq!(app.alerts.status(), said);
     }
+}
+
+/// A file the patch names that is not in memory keeps the words of any audio
+/// slot, such as `Missing: a-6-table.1.flac`, and the Table list reads From
+/// file, with no Frame length list (`docs/design/wavetables.md`, Words).
+#[test]
+fn a_file_not_in_memory_keeps_its_words() {
+    let (mut app, module, slot) = app_with_table();
+    let file = SlotData::File(Arc::new(loom_core::AudioFile {
+        file: "Song.audio/a-6-table.1.flac".to_string(),
+        frame_length: None,
+        slices: Vec::new(),
+        scale: loom_core::Scale::ONE,
+        base: None,
+    }));
+    app.session.controller.set_data(module, slot, file.clone()).unwrap();
+    assert_eq!(
+        app.table_words(module, slot, &file),
+        None,
+        "the row says what any audio slot says"
+    );
+    let table = app.table_row(module, slot, &file).unwrap();
+    assert_eq!(table.choices[table.selected], "From file");
+    assert!(table.lengths.is_none());
 }

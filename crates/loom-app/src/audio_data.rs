@@ -47,6 +47,10 @@ pub(crate) enum Message {
         /// The place of the choice in the list.
         choice: usize,
     },
+    /// A build has waited long enough to be said
+    /// (`docs/design/wavetables.md`, Words). It does nothing itself: the
+    /// words are said after every message.
+    BuildDue,
     /// A choice in the Frame length list of wavetable slot `index` of
     /// `module` (`docs/design/wavetables.md`, Frame length).
     FrameLength {
@@ -259,9 +263,12 @@ pub(crate) struct Audio {
     opened: bool,
     /// What to say once everything the patch names was tried.
     notes: Vec<String>,
-    /// Tables whose levels could not be built. They keep playing what they
-    /// played, and are not built again while the patch holds them.
-    unbuilt: Vec<TableKey>,
+    /// Tables whose levels could not be built, with why. They keep playing
+    /// what they played, and are not built again while the patch holds them.
+    unbuilt: Vec<(TableKey, String)>,
+    /// The builds the player waits on, to be said (`docs/design/wavetables.md`,
+    /// Words).
+    builds: Vec<levels::Build>,
     /// The state of the patch when the last look found nothing to do.
     seen: Option<(u64, u64, u64)>,
     /// The state of the undo history and the patch's audio when the history's
@@ -531,6 +538,7 @@ impl App {
         match message {
             Message::Choose { module, index } => self.choose_audio(ModuleId(module), index),
             Message::Table { module, index, choice } => self.choose_table(ModuleId(module), index, choice),
+            Message::BuildDue => {}
             Message::FrameLength { module, index, length } => {
                 self.choose_frame_length(ModuleId(module), index, length);
             }
@@ -630,6 +638,7 @@ impl App {
             return;
         }
         self.next_audio();
+        self.say_builds();
         self.keep_audio_amount();
         self.session.audio.store.encoded().tidy();
         self.limit_undo_audio(self.session.audio.undo_limit);
@@ -1262,7 +1271,10 @@ impl App {
         };
         if limits.wavetable {
             let text = table::loaded_words(&name::quoted(&file), spec.label, loaded, limits);
-            self.say_chosen(&text, !loaded.changes.texts().is_empty());
+            let warning = !loaded.changes.texts().is_empty();
+            // Said once its levels play: until then the status bar says
+            // Loading (wavetables.md, Words).
+            self.wait_for_build(chosen.module, chosen.index, Some((text, warning)));
             return Ok(());
         }
         let mut parts = Vec::new();
