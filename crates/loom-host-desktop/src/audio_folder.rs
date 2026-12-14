@@ -14,7 +14,7 @@ use crate::audio_file::{
 };
 use crate::durable;
 use crate::patch_file::PatchFileError;
-use loom_core::{Buffer, BufferSpec, Controller, Registry, Samples};
+use loom_core::{Buffer, BufferSpec, Builtin, Controller, Registry, Samples};
 use loom_patch::data::{DataPlace, PatchData, name};
 use loom_patch::{Hierarchy, Layout, Patch, PatchModule};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -468,15 +468,27 @@ impl AudioStore {
         }
     }
 
-    /// All the places of `patch` with audio.
+    /// All the places of `patch` with audio, and the built-in tables it plays
+    /// ([`Tables`]).
     pub fn places(&self, mut patch: Patch, registry: &Registry, rate: f32) -> Vec<Place> {
         let mut places = Vec::new();
+        let mut tables = Tables::default();
+        let modules = patch
+            .modules
+            .iter()
+            .chain(patch.subpatches.values().flat_map(|sub| &sub.modules));
+        for module in modules {
+            tables.of_kind(registry, &module.kind);
+        }
         if patch.has_data() {
             patch.each_data(|place, module, entry| {
                 let kind = place.held.as_deref().unwrap_or(&module.kind);
-                places.extend(self.place(place, entry, audio_limits(registry, kind, &place.slot), rate));
+                let limits = audio_limits(registry, kind, &place.slot);
+                tables.of_entry(entry, limits);
+                places.extend(self.place(place, entry, limits, rate));
             });
         }
+        places.extend(tables.places());
         places
     }
 
@@ -1295,6 +1307,64 @@ impl Saving<'_> {
 pub fn audio_limits(registry: &Registry, kind: &str, slot: &str) -> Option<&'static BufferSpec> {
     let known = registry.resolve(kind).ok()?;
     known.data.get(known.data_index(slot)?)?.buffer()
+}
+
+/// The built-in tables a patch plays, each counted once (`docs/design/wavetables.md`,
+/// rule 27). Basic counts once the patch has any wavetable slot, as an empty one
+/// plays it.
+#[derive(Debug, Default)]
+pub struct Tables(Vec<Builtin>);
+
+impl Tables {
+    /// Notes a module of `kind`: Basic, when it has a wavetable slot.
+    // edge: a saved kind (ADR-0080).
+    #[allow(clippy::disallowed_methods)]
+    pub fn of_kind(&mut self, registry: &Registry, kind: &str) {
+        let Ok(known) = registry.resolve(kind) else { return };
+        if known
+            .data
+            .iter()
+            .any(|slot| slot.buffer().is_some_and(|limits| limits.wavetable))
+        {
+            self.add(Builtin::Basic);
+        }
+    }
+
+    /// Notes an entry in a slot with `limits`: Basic for any wavetable slot, and
+    /// the table that it names.
+    pub fn of_entry(&mut self, entry: &PatchData, limits: Option<&BufferSpec>) {
+        if !limits.is_some_and(|limits| limits.wavetable) {
+            return;
+        }
+        self.add(Builtin::Basic);
+        if let PatchData::Builtin { table, .. } = entry {
+            self.add(*table);
+        }
+    }
+
+    /// Notes `table`, which some wavetable slot plays.
+    pub fn add(&mut self, table: Builtin) {
+        if !self.0.contains(&table) {
+            self.0.push(table);
+        }
+    }
+
+    /// A place for each table. They are no place of the patch: each has a place
+    /// of its own, which no slot has, so that taking a slot's place out of a count
+    /// never takes a table that other slots play.
+    pub fn places(&self) -> impl Iterator<Item = Place> + '_ {
+        self.0.iter().map(|&table| Place {
+            place: DataPlace {
+                definition: None,
+                module: u32::MAX,
+                held: None,
+                slot: format!("builtin:{}", table.id()),
+            },
+            sound: Sound::Builtin(table),
+            audio: PlaceAudio::of_builtin(table),
+            plays: true,
+        })
+    }
 }
 
 /// Deletes the files in `folder` that are in `owned`, have a name this app

@@ -152,7 +152,7 @@ fn a_refused_conversion_is_tried_once() {
     let arrived = Arrived {
         session: app.session.id,
         job,
-        result: Ok(empty),
+        result: Ok(Done::loaded(empty)),
     };
     let next = held_work(&mut app, AppMessage::AudioData(Message::Arrived(Box::new(arrived))));
     assert!(next.is_empty(), "it is not tried again");

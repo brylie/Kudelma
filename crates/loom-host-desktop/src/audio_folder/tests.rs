@@ -1619,3 +1619,26 @@ fn a_held_file_is_not_copied_through_a_link() {
         assert_ne!(written, bytes);
     }
 }
+
+/// A patch that opens counts each built-in table it plays once: Basic for any
+/// wavetable slot, and Harmonics once for two places, and no file and no
+/// place. A patch with no wavetable slot counts none (`docs/design/wavetables.md`,
+/// rule 27).
+#[test]
+fn an_opened_patch_counts_its_builtin_tables_once() {
+    let store = AudioStore::default();
+    let count = |modules: &str| {
+        let patch = Patch::from_ron(&format!("Patch(version: 1, modules: [{modules}])")).unwrap();
+        Count::of(store.places(patch, &registry(), 48_000.0), &Limits::PATCH).amounts
+    };
+    let harmonics = r#"data: {"wavetable": Buffer(builtin: "harmonics")}"#;
+    let two = count(&format!(
+        r#"(id: 1, kind: "test.wavetable@1", {harmonics}), (id: 2, kind: "test.wavetable@1", {harmonics}), (id: 3, kind: "test.wavetable@1")"#
+    ));
+    let mb = |bytes: u64| bytes as f64 / 1e6;
+    assert!((mb(two.originals) - (6.3 + 0.4)).abs() < 0.05, "{}", mb(two.originals));
+    assert_eq!((two.files, two.places), (0, 0));
+    let basic = count(r#"(id: 1, kind: "test.wavetable@1")"#);
+    assert!((mb(basic.originals) - 0.4).abs() < 0.05, "{}", mb(basic.originals));
+    assert_eq!(count(r#"(id: 1, kind: "test.data@1")"#).originals, 0);
+}
