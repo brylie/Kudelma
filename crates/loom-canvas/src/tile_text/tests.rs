@@ -15,6 +15,7 @@ fn port(label: &str) -> PortView {
 fn widget(kind: WidgetViewKind, x: u8, y: u8, label: &str) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x,
         y,

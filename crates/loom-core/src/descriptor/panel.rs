@@ -114,6 +114,11 @@ pub struct Widget {
     /// Whether it is as tall as the knobs beside it, `KNOB_ROWS` rows,
     /// and not its kind's own height. Set with [`Widget::beside_knobs`].
     pub beside_knobs: bool,
+    /// Whether its box stands level with a step grid's row of cells: half a
+    /// grid unit higher than its place, with its caption, if any, a heading
+    /// over a column of them (panels.md, Level with a grid's rows). Set
+    /// with [`Widget::level_with_cells`].
+    pub level: bool,
 }
 
 /// How many rows a knob takes, and a toggle or a light beside knobs.
@@ -136,6 +141,16 @@ impl Widget {
         if let WidgetKind::Number { .. } = self.kind {
             self.kind = WidgetKind::Number { buttons: true };
         }
+        self
+    }
+
+    /// This number or select list, level with a step grid's row of cells:
+    /// it stands half a grid unit higher, so its box is centred on the
+    /// row's cells. Its caption, if any, heads the column of such boxes,
+    /// and its accessible name stays its parameter's label (panels.md,
+    /// Level with a grid's rows). The registry refuses it on another kind.
+    pub const fn level_with_cells(mut self) -> Self {
+        self.level = true;
         self
     }
 
@@ -210,6 +225,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -225,6 +241,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -241,6 +258,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -257,6 +275,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -273,6 +292,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -287,6 +307,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -301,6 +322,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -316,6 +338,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -330,6 +353,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -345,6 +369,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -359,6 +384,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -376,6 +402,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -391,6 +418,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -405,6 +433,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -419,6 +448,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -435,6 +465,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -455,6 +486,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -476,6 +508,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -505,6 +538,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -520,6 +554,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -550,6 +585,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -582,6 +618,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -598,6 +635,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -616,6 +654,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -1435,6 +1474,9 @@ impl ModuleDescriptor {
                 }
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
+            if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
+                return Err(name("only a number or a select list stands level with a grid's cells"));
+            }
             if let Some(when) = widget.shown_when {
                 if widget.is_control() {
                     return Err(name("a control follows its parameter's condition, not its own"));

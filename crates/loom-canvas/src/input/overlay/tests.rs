@@ -51,6 +51,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
 fn widget(kind: WidgetViewKind) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x: 0,
         y: 0,

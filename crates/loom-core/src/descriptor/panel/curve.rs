@@ -70,6 +70,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 }

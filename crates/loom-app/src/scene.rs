@@ -407,6 +407,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 unused: None,
                 given_size: (w.width.is_some() || w.beside_knobs).then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
+                level: w.level,
             }
         })
         .collect();
@@ -2397,6 +2398,7 @@ pub fn build_with_clock(
                                 .map(|(row, line)| WidgetView {
                                     kind: WidgetViewKind::Note { width: 10 },
                                     takes_modulation: false,
+                                    level: false,
                                     x: 0,
                                     y: row as u8,
                                     label: (*line).to_string(),

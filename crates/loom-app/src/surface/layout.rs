@@ -136,6 +136,7 @@ fn surface_widget(
         unused,
         given_size: None,
         takes_modulation,
+        level: false,
     }
 }
 

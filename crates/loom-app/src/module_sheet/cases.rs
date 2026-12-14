@@ -37,6 +37,9 @@ pub(super) struct Case {
     pub(super) held: Option<(&'static str, f32)>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
+    /// True to play the case as the Driven cell is played, with its
+    /// sources cabled in, so a moving picture shows.
+    pub(super) driven: bool,
 }
 
 impl Case {
@@ -51,7 +54,14 @@ impl Case {
             hover: None,
             held: None,
             zoom: None,
+            driven: false,
         }
+    }
+
+    /// The case played as the Driven cell is, its sources cabled in.
+    const fn driven(mut self) -> Self {
+        self.driven = true;
+        self
     }
 
     /// The case with `input` held at `value`.
@@ -94,7 +104,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, lfo, time};
+use loom_modules::{display, dynamics, eq, fx, lfo, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -249,8 +259,25 @@ const EQ: &[Case] = &[
     ),
 ];
 
+/// The Multi-Lane Sequencer's cases: rows of different lengths at half
+/// rate, played, so the rings and the grid show the rows drifting apart
+/// (p2-modules.md, Multi-lane sequencer).
+const LANES: &[Case] = &[Case::of(
+    "Driven, rows of 16, 5, 7 and 12 steps at ×½",
+    &[
+        ("steps2", Number(5.0)),
+        ("steps3", Number(7.0)),
+        ("steps4", Number(12.0)),
+        ("rate1", Choice("×½")),
+        ("rate2", Choice("×½")),
+        ("rate3", Choice("×½")),
+        ("rate4", Choice("×½")),
+    ],
+)
+.driven()];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 8] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -258,6 +285,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&lfo::LFO, LFO),
+    (&seq::LANES, LANES),
 ];
 
 /// The cases of this module, in sheet order.

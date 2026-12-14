@@ -67,6 +67,63 @@ fn the_face_stands_beside_the_outputs() {
     assert_eq!(labels, ["1 gate", "1 value", "1 accent", "2 gate"]);
 }
 
+/// Each row's Steps and Rate boxes stand level with its cells, under one
+/// heading per column, and each keeps its own name (panels.md, Level with
+/// a grid's rows).
+#[test]
+fn each_rows_length_and_rate_stand_level_with_its_cells() {
+    let (mut ui, id) = sequencer([16.0; 4]);
+    let tile = ui.app().session.scene.module(id.0).expect("the tile");
+    let index = |name: &str| {
+        seq::LANES
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.binds(name))
+            .expect("the control")
+    };
+    let grid = seq::LANES
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("pattern"))
+        .expect("the grid");
+    let rect = tile.widget_bounds(grid).expect("the grid is placed");
+    let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[grid].kind else {
+        panic!("the grid");
+    };
+    let place = loom_canvas::GridPlace::new(loom_ui_core::Point::new(rect.x, rect.y), 0);
+    for (lane, (steps, rate)) in [
+        ("steps1", "rate1"),
+        ("steps2", "rate2"),
+        ("steps3", "rate3"),
+        ("steps4", "rate4"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let cell = view.cell_rect(place, lane, 0).center().y;
+        for name in [steps, rate] {
+            let bounds = tile.widget_bounds(index(name)).expect("placed");
+            // The box fills the widget's lower unit.
+            let box_centre = bounds.y + bounds.height * 0.75;
+            assert!(
+                (box_centre - cell).abs() <= 2.0,
+                "{name}: box at {box_centre}, cells at {cell}"
+            );
+        }
+    }
+    let labels: Vec<_> = ["steps1", "rate1", "steps2", "rate2"]
+        .iter()
+        .map(|name| tile.panel.widgets[index(name)].label.clone())
+        .collect();
+    assert_eq!(labels, ["Steps", "Rate", "", ""]);
+    let tree = ui.a11y_tree();
+    for name in ["Steps 1", "Steps 2", "Rate 1", "Rate 4"] {
+        let _ = tree.node(name);
+    }
+}
+
 /// Each row's ring is an image named for its row whose value says the step
 /// playing out of the row's length, read from the running module: four
 /// shared steps in, a row of 12 is on step 5 of 12. A new length shows at

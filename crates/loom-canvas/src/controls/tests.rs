@@ -25,6 +25,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
 fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
     let widget = |(kind, x)| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x,
         y: 0,
@@ -473,6 +474,7 @@ fn the_peak_line_is_never_below_the_bar() {
                     unused: None,
                     given_size: None,
                     takes_modulation: false,
+                    level: false,
                 }],
                 ..PanelView::default()
             },
@@ -534,6 +536,7 @@ fn stereo_meter_draws_two_tracks() {
                     unused: None,
                     given_size: None,
                     takes_modulation: false,
+                    level: false,
                 }],
                 ..PanelView::default()
             },
@@ -595,6 +598,7 @@ fn a_result_preview_is_one_joined_line() {
             unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
         }],
         ..PanelView::default()
     };
@@ -659,6 +663,7 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
         }],
         ..PanelView::default()
     };
@@ -1416,6 +1421,7 @@ fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
             unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
         }],
         ..PanelView::default()
     };

@@ -389,6 +389,21 @@ fn a_readout_strip_needs_a_display_from_0_to_1() {
     assert_eq!(Widget::knob(0, 0, "gain").strip().kind, WidgetKind::Knob);
 }
 
+/// Only a number or a select list stands level with a grid's cells
+/// (panels.md, Level with a grid's rows).
+#[test]
+fn only_a_number_or_a_select_list_stands_level_with_cells() {
+    static NUMBER: [Widget; 1] = [Widget::number(0, 0, "gain").level_with_cells()];
+    static KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain").level_with_cells()];
+    let with = |widgets, width| ModuleDescriptor {
+        panel: Panel::new(width, 3, widgets),
+        ..NAMED
+    };
+    assert!(with(&NUMBER, 5).check_panel().is_ok());
+    let error = with(&KNOB, 3).check_panel().unwrap_err();
+    assert!(error.contains("level with a grid's cells"), "{error}");
+}
+
 /// A panel beside the ports needs more outputs than inputs, so the output
 /// column has rows the inputs do not (panels.md, Beside the ports).
 #[test]

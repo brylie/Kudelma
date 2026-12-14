@@ -418,6 +418,10 @@ pub struct WidgetView {
     /// The canvas also asks [`Scene::is_live_control`], which refuses a drop
     /// on a schedule edit's control on its own.
     pub takes_modulation: bool,
+    /// True for a number or a select list that stands level with a step
+    /// grid's row of cells: half a grid unit higher than its place, so its
+    /// box is centred on the row (panels.md, Level with a grid's rows).
+    pub level: bool,
 }
 
 /// A shape preview's height in grid units.
@@ -911,7 +915,7 @@ impl ModuleView {
         Some(Rect::new(
             Point::new(
                 origin.x + f32::from(widget.x) * GRID + push.x,
-                origin.y + f32::from(widget.y) * GRID + push.y,
+                origin.y + f32::from(widget.y) * GRID + push.y - if widget.level { GRID * 0.5 } else { 0.0 },
             ),
             Size::new(f32::from(w) * GRID + extra.width, f32::from(h) * GRID + extra.height),
         ))

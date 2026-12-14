@@ -307,14 +307,16 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
             Widget::ring(1, 7, "step3", "steps3").captioned("Row 3 cycle"),
             Widget::ring(1, 9, "step4", "steps4").captioned("Row 4 cycle"),
             Widget::grid(3, 2, "pattern", &PATTERN_GRID),
-            Widget::number(38, 2, "steps1").step_buttons(),
-            Widget::select(45, 2, "rate1"),
-            Widget::number(38, 4, "steps2").step_buttons(),
-            Widget::select(45, 4, "rate2"),
-            Widget::number(38, 6, "steps3").step_buttons(),
-            Widget::select(45, 6, "rate3"),
-            Widget::number(38, 8, "steps4").step_buttons(),
-            Widget::select(45, 8, "rate4"),
+            // Each row's length and rate stand level with its cells, under
+            // one heading per column; each keeps its own name, "Steps 2".
+            Widget::number(38, 3, "steps1").step_buttons().level_with_cells().captioned("Steps"),
+            Widget::select(45, 3, "rate1").level_with_cells().captioned("Rate"),
+            Widget::number(38, 5, "steps2").step_buttons().level_with_cells().captioned(""),
+            Widget::select(45, 5, "rate2").level_with_cells().captioned(""),
+            Widget::number(38, 7, "steps3").step_buttons().level_with_cells().captioned(""),
+            Widget::select(45, 7, "rate3").level_with_cells().captioned(""),
+            Widget::number(38, 9, "steps4").step_buttons().level_with_cells().captioned(""),
+            Widget::select(45, 9, "rate4").level_with_cells().captioned(""),
             Widget::readout_text(14, 14, 14, "cycle_length", text::line_up_text).captioned("Line-up"),
             Widget::readout_text(29, 14, 6, "cycle", text::place_text)
                 .captioned("Now")

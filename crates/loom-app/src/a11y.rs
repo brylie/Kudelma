@@ -455,7 +455,11 @@ impl crate::App {
                 // A chord list names the step it edits (p2-modules.md, The
                 // chord picker).
                 name
-            } else if !view.label.is_empty() {
+            } else if !view.label.is_empty() && !view.level {
+                // A caption names its control, except on a box level with a
+                // grid's cells, whose caption heads a column: that box is
+                // named by its parameter, below (panels.md, Level with a
+                // grid's rows).
                 view.label.clone()
             } else if matches!(
                 view.kind,

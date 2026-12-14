@@ -303,7 +303,10 @@ fn bounds_before_637(tile: &ModuleView, index: usize) -> Option<loom_ui_core::Re
     Some(Rect::new(
         Point::new(
             origin.x + f32::from(widget.x) * GRID,
-            origin.y + f32::from(widget.y) * GRID + if pushed { extra.height } else { 0.0 },
+            origin.y + f32::from(widget.y) * GRID + if pushed { extra.height } else { 0.0 }
+                // A box level with a grid's cells stands half a unit higher
+                // (panels.md, Level with a grid's rows), as before #637.
+                - if widget.level { GRID * 0.5 } else { 0.0 },
         ),
         Size::new(f32::from(w) * GRID + grow.width, f32::from(h) * GRID + grow.height),
     ))

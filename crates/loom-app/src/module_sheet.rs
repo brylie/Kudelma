@@ -760,7 +760,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() {
+            let patch = if case.assigned.is_some() || case.driven {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -959,7 +959,20 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
         };
         values.push((index, value));
     }
-    let mut patch = with_values(module, &values);
+    let mut patch = if case.driven {
+        let mut patch = module_view::driven(module);
+        let own = patch
+            .modules
+            .iter_mut()
+            .find(|m| m.id == module_view::MODULE)
+            .ok_or_else(|| unknown("no module in its driven patch"))?;
+        for &(index, value) in &values {
+            own.params.insert(module.params[index].name.to_owned(), value);
+        }
+        patch
+    } else {
+        with_values(module, &values)
+    };
     if let Some(tempo) = case.tempo {
         let transport = patch
             .modules
