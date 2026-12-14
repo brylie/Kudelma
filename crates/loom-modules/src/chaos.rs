@@ -207,8 +207,10 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
                 .trail_cycles("rate", TRAIL_CYCLES)
                 .captioned("")
                 .shown_when("system", &[0]),
+            // Hénon's map is a set of points, not a path: dots.
             Widget::xy_scope(1, 0, "x", "y")
                 .trail_cycles("rate", TRAIL_CYCLES)
+                .dots()
                 .captioned("")
                 .shown_when("system", &[HENON]),
             Widget::select(1, 6, "system"),

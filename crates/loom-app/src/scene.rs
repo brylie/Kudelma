@@ -1872,6 +1872,8 @@ pub struct XyOutput {
     /// The value at the middle of the frame: 0, or 0.5 for a unipolar
     /// scope.
     pub centre: f32,
+    /// True to draw each point as a dot, not a line through them.
+    pub dots: bool,
     pub rotate: bool,
 }
 
@@ -1886,7 +1888,13 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
         let param = |key: ParamKey, default: f32| key_value(node, key).unwrap_or(default);
         let module = ModuleId(id);
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            let WidgetKind::XyScope { y, trail, unipolar } = w.kind else {
+            let WidgetKind::XyScope {
+                y,
+                trail,
+                unipolar,
+                dots,
+            } = w.kind
+            else {
                 continue;
             };
             let port = |name: &str| d.outputs.iter().position(|p| p.name == name);
@@ -1916,6 +1924,7 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                     XY_RANGES[choice.min(XY_RANGES.len() - 1)]
                 },
                 centre: if unipolar { 0.5 } else { 0.0 },
+                dots,
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
             });
         }

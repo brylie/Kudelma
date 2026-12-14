@@ -151,6 +151,8 @@ pub struct XyWant {
     /// True to turn the trace by 45 degrees.
     /// The value at the middle of the frame.
     pub centre: f32,
+    /// True to draw each point as a dot.
+    pub dots: bool,
     pub rotate: bool,
 }
 
@@ -326,13 +328,16 @@ impl Watcher {
             .xy
             .iter()
             .filter_map(|(probe, want)| {
-                let trace = self.xy.get(probe)?.trace_centred(
-                    want.settings.frames,
-                    want.settings.range,
-                    want.settings.centre,
-                    want.settings.rotate,
-                    watch.full_traces,
-                );
+                let trace = loom_canvas::Trace {
+                    dots: want.settings.dots,
+                    ..self.xy.get(probe)?.trace_centred(
+                        want.settings.frames,
+                        want.settings.range,
+                        want.settings.centre,
+                        want.settings.rotate,
+                        watch.full_traces,
+                    )
+                };
                 let shown = self.shown_xy.get(probe);
                 let mark_changed = shown.is_some_and(|last| last.invalid) != trace.invalid;
                 let points = shown.map_or(&[][..], |last| last.points.as_slice());
@@ -467,7 +472,10 @@ impl Watcher {
                 let s = want.settings;
                 (
                     probe,
-                    xy.trace_centred(s.frames, s.range, s.centre, s.rotate, watch.full_traces),
+                    loom_canvas::Trace {
+                        dots: s.dots,
+                        ..xy.trace_centred(s.frames, s.range, s.centre, s.rotate, watch.full_traces)
+                    },
                 )
             })
             .collect();

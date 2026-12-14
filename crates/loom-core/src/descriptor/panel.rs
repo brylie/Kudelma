@@ -210,6 +210,7 @@ impl Widget {
                 y: y_output,
                 trail: None,
                 unipolar: false,
+                dots: false,
             },
             x,
             y,
@@ -231,13 +232,14 @@ impl Widget {
     ///
     /// At compile time, on a widget that is not an XY scope.
     pub const fn trail_cycles(mut self, rate: &'static str, cycles: u16) -> Self {
-        let WidgetKind::XyScope { y, unipolar, .. } = self.kind else {
+        let WidgetKind::XyScope { y, unipolar, dots, .. } = self.kind else {
             panic!("only an XY scope has a trail");
         };
         self.kind = WidgetKind::XyScope {
             y,
             trail: Some(XyTrail { rate, cycles }),
             unipolar,
+            dots,
         };
         self
     }
@@ -250,13 +252,35 @@ impl Widget {
     ///
     /// At compile time, on a widget that is not an XY scope.
     pub const fn unipolar(mut self) -> Self {
-        let WidgetKind::XyScope { y, trail, .. } = self.kind else {
+        let WidgetKind::XyScope { y, trail, dots, .. } = self.kind else {
             panic!("only an XY scope frames 0 to 1");
         };
         self.kind = WidgetKind::XyScope {
             y,
             trail,
             unipolar: true,
+            dots,
+        };
+        self
+    }
+
+    /// This XY scope, drawing each point as a dot and not joining them with
+    /// a line: for a map, whose points are a set and not a path, so a line
+    /// between them would show a shape that is not in the system
+    /// (panel-widgets.md, XY scope, Dots).
+    ///
+    /// # Panics
+    ///
+    /// At compile time, on a widget that is not an XY scope.
+    pub const fn dots(mut self) -> Self {
+        let WidgetKind::XyScope { y, trail, unipolar, .. } = self.kind else {
+            panic!("only an XY scope draws dots");
+        };
+        self.kind = WidgetKind::XyScope {
+            y,
+            trail,
+            unipolar,
+            dots: true,
         };
         self
     }
@@ -791,6 +815,9 @@ pub enum WidgetKind {
         /// Whether it frames 0 to 1 on both axes, not -1 to 1. Set with
         /// [`Widget::unipolar`].
         unipolar: bool,
+        /// Whether it draws each point as a dot, not a line through them.
+        /// Set with [`Widget::dots`].
+        dots: bool,
     },
     /// Read-only shape sampled from the module's parameters on the UI thread.
     Shape {
@@ -992,13 +1019,15 @@ impl PartialEq for WidgetKind {
                     y: a,
                     trail: ta,
                     unipolar: ua,
+                    dots: da,
                 },
                 Self::XyScope {
                     y: b,
                     trail: tb,
                     unipolar: ub,
+                    dots: db,
                 },
-            ) => a == b && ta == tb && ua == ub,
+            ) => a == b && ta == tb && ua == ub && da == db,
             (Self::Segmented { width: a }, Self::Segmented { width: b }) => a == b,
             // Kinds compare their visible form. Function addresses are not
             // stable identities for a shape sampler across codegen units.
