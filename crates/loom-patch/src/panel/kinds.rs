@@ -104,6 +104,7 @@ impl ItemFacts {
                     // the time (delay-effect.md, When the face is built).
                     facts.own = WidgetKind::Readout {
                         width: TEXT_READOUT_WIDTH,
+                        height: 2,
                         text: Some(text),
                         empty: None,
                         status: None,
@@ -143,6 +144,7 @@ impl ItemFacts {
                 WidgetKind::Readout { .. } => self.own,
                 _ => WidgetKind::Readout {
                     width: 3,
+                    height: 2,
                     text: None,
                     empty: None,
                     status: None,

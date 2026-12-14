@@ -4,7 +4,8 @@
 
 use crate::App;
 use loom_core::{BufferSpec, Builtin, ModuleId, SlotData, wavetable_frames, wavetable_length_choices};
-use loom_host_desktop::audio_file::{Loaded, count_text};
+use loom_host_desktop::audio_file::{Count, Loaded, Sound, count_text, memory_text};
+use loom_host_desktop::audio_folder::Tables;
 use loom_patch::data::name;
 use serde::Serialize;
 use std::sync::Arc;
@@ -93,6 +94,12 @@ pub(crate) fn loaded_words(file: &str, label: &str, loaded: &Loaded, limits: &Bu
     text
 }
 
+/// The bytes of the levels of `buffer` in a slot with `limits`.
+pub(crate) fn levels_bytes(buffer: &loom_core::Buffer, limits: &BufferSpec) -> u64 {
+    let levels = loom_core::wavetable_level_samples(buffer.source().frames(), length_of(buffer, limits));
+    levels as u64 * std::mem::size_of::<f32>() as u64
+}
+
 /// The frame length that `buffer` plays in, in a slot with `limits`.
 fn length_of(buffer: &loom_core::Buffer, limits: &BufferSpec) -> u32 {
     buffer
@@ -124,6 +131,13 @@ impl App {
         let spec = node.descriptor.data.get(index)?;
         let limits = spec.buffer().filter(|limits| limits.wavetable)?;
         if let Some(table) = builtin_of(data, spec) {
+            if let Some(unknown) = self.unknown_table(module, index) {
+                return Some(format!(
+                    "Unknown table {}: plays {}",
+                    name::quoted(&unknown),
+                    table.name()
+                ));
+            }
             return Some(format!("{}, {}", table.name(), frames_text(table.frames())));
         }
         let SlotData::Buffer(buffer) = data else {
@@ -180,10 +194,46 @@ impl App {
         })
     }
 
+    /// The name of the built-in table that wavetable slot `index` of
+    /// `module` names and this version does not know, kept as text.
+    pub(crate) fn unknown_table(&self, module: ModuleId, index: usize) -> Option<String> {
+        let node = self.session.controller.graph().node(module)?;
+        let spec = node.descriptor.data.get(index)?;
+        loom_patch::data::unknown_table(node.raw_data.get(spec.name)?)
+    }
+
+    /// What to say of each wavetable slot of the patch that names a table
+    /// this version does not know, once it opens:
+    /// `Wavetable "Table": this version does not know the table "wobble". It
+    /// plays Basic, and saving keeps the name.`
+    pub(crate) fn unknown_table_notes(&self) -> Vec<String> {
+        let graph = self.session.controller.graph();
+        let mut notes = Vec::new();
+        for (id, node) in graph.nodes() {
+            for (index, spec) in node.descriptor.data.iter().enumerate() {
+                let Some(unknown) = self.unknown_table(id, index) else {
+                    continue;
+                };
+                let Some(data) = node.data(index) else { continue };
+                let plays = builtin_of(data, spec).unwrap_or(Builtin::Basic);
+                notes.push(format!(
+                    "{} {}: this version does not know the table {}. It plays {}, and saving keeps the name.",
+                    self.module_name(id),
+                    name::quoted(spec.label),
+                    name::quoted(&unknown),
+                    plays.name()
+                ));
+            }
+        }
+        notes
+    }
+
     /// A choice in the Table list of slot `index` of `module`: a built-in
     /// table replaces what the slot holds, with no question, as one undo
     /// step, **change table of Wavetable**. Choosing From file, or the table
-    /// it holds, changes nothing.
+    /// it holds, changes nothing, unless the slot names a table this version
+    /// does not know: the choice then replaces that name, so the warning
+    /// goes.
     pub(crate) fn choose_table(&mut self, module: ModuleId, index: usize, choice: usize) {
         let Some(&table) = Builtin::ALL.get(choice) else {
             return;
@@ -197,12 +247,22 @@ impl App {
         let Some(spec) = node.descriptor.data.get(index) else {
             return;
         };
-        if builtin_of(data, spec) == Some(table) {
+        let name_kept = self.unknown_table(module, index).is_some();
+        if builtin_of(data, spec) == Some(table) && !name_kept {
+            return;
+        }
+        let slot_name = spec.name;
+        if let Some(why) = self.table_refusal(module, index, &SlotData::Builtin(table)) {
+            self.alerts.warn(format!("Cannot change table: {why}"));
             return;
         }
         let name = self.module_name(module);
         self.session.step_name = Some(format!("change table of {name}"));
-        match self.set_module_data(module, index, SlotData::Builtin(table)) {
+        let set = match name_kept {
+            true => self.set_forgetting_raw(module, index, slot_name, SlotData::Builtin(table)),
+            false => self.set_module_data(module, index, SlotData::Builtin(table)),
+        };
+        match set {
             Ok(()) => self.wait_for_build(module, index, None),
             Err(error) => {
                 self.session.step_name = None;
@@ -231,6 +291,10 @@ impl App {
             return;
         }
         let value = SlotData::Buffer(Arc::new(buffer.with_frame_length(Some(length))));
+        if let Some(why) = self.table_refusal(module, index, &value) {
+            self.alerts.warn(format!("Cannot change frame length: {why}"));
+            return;
+        }
         let name = self.module_name(module);
         self.session.step_name = Some(format!("change frame length of {name}"));
         match self.set_module_data(module, index, value) {
@@ -240,5 +304,80 @@ impl App {
                 self.alerts.warn(error.to_string());
             }
         }
+    }
+
+    /// Why wavetable slot `index` of `module` has no room to hold `value`, if
+    /// it has none: its levels would take the patch past a limit. The slot's
+    /// own place is counted as it would be, and a built-in table that some
+    /// place plays already adds nothing (`docs/design/wavetables.md`, rules
+    /// 27 and 28).
+    fn table_refusal(&self, module: ModuleId, index: usize, value: &SlotData) -> Option<String> {
+        let session = &self.session;
+        let controller = &session.controller;
+        let spec = controller.graph().node(module)?.descriptor.data.get(index)?;
+        let limits = spec.buffer()?;
+        let place = session.hierarchy.data_place(module, spec.name)?;
+        let rate = controller.config().sample_rate;
+        let store = &session.audio.store;
+        let mut places = store.places(self.current_patch(), controller.registry(), rate);
+        let now = Count::of(places.clone(), &store.limits);
+        places.retain(|other| other.place != place);
+        let (needs, levels) = match value {
+            SlotData::Buffer(buffer) => {
+                let length = length_of(buffer, limits);
+                places.push(store.place_of(&place, buffer, limits, spec.saved, rate));
+                (
+                    "its levels need",
+                    loom_core::wavetable_level_samples(buffer.source().frames(), length),
+                )
+            }
+            SlotData::Builtin(table) => {
+                if !places.iter().any(|other| other.sound == Sound::Builtin(*table)) {
+                    let mut tables = Tables::default();
+                    tables.add(*table);
+                    places.extend(tables.places());
+                }
+                ("its built-in wavetable needs", loom_core::builtin_level_samples(*table))
+            }
+            _ => return None,
+        };
+        let then = Count::of(places, &store.limits);
+        let limit = then.amounts.past_more(&now.amounts, &store.limits)?;
+        let bytes = levels as u64 * std::mem::size_of::<f32>() as u64;
+        Some(format!("{needs} about {}, and {limit}", memory_text(bytes)))
+    }
+
+    /// [`App::set_module_data`], and in the same step lets go of the text
+    /// that slot `name` of `module` and its copies keep.
+    fn set_forgetting_raw(
+        &mut self,
+        module: ModuleId,
+        index: usize,
+        name: &str,
+        value: SlotData,
+    ) -> Result<(), loom_core::LoomError> {
+        let copies = self.session.hierarchy.copies_of(module);
+        let ids: Vec<ModuleId> = std::iter::once(module)
+            .chain(copies.iter().map(|&(id, _)| id))
+            .collect();
+        let changes = ids.iter().map(|&id| (id, index, value.clone())).collect();
+        let mut sent = Ok(());
+        self.edit(|app| {
+            let controller = &mut app.session.controller;
+            for &id in &ids {
+                let Some(node) = controller.graph().node(id) else {
+                    continue;
+                };
+                let mut raw = node.raw_data.clone();
+                if raw.remove(name).is_some()
+                    && let Err(error) = controller.set_raw_data(id, raw)
+                {
+                    sent = Err(error);
+                    return;
+                }
+            }
+            sent = controller.set_data_all(changes);
+        });
+        sent
     }
 }

@@ -441,6 +441,24 @@ fn data_that_cannot_be_shown_is_told() {
     );
 }
 
+/// A file named in a slot of built-in tables only is not read: the player is
+/// told why, the slot plays its built-in table, and saving keeps the entry
+/// (module-data.md, Built-in tables only).
+#[test]
+fn a_file_in_a_slot_of_built_in_tables_is_kept_and_told() {
+    let entry = "\"table\": Buffer(file: \"a.audio/pad.flac\")";
+    let text = format!("Patch(version: 1, modules: [(id: 4, kind: \"loom.osc.wavetable@1\", data: {{{entry}}})])");
+    let mut patch = Patch::from_ron(&text).unwrap();
+    let issues = patch.fit_data(&registry());
+    assert_eq!(
+        issues[0].to_string(),
+        "Wavetable \"Table\": this version loads no audio file here until audio files can state their rights. \
+         It plays its built-in table, and saving keeps the file's name"
+    );
+    let kept = through_the_graph(&patch);
+    assert!(kept.to_ron().unwrap().contains(entry), "{}", kept.to_ron().unwrap());
+}
+
 /// One message says the first three and how many more there are. What was cut
 /// comes first. A module is called by the label it was given.
 #[test]

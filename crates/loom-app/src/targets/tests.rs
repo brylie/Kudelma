@@ -300,6 +300,7 @@ fn every_display_kind_has_its_word() {
         (
             WidgetKind::Readout {
                 width: 3,
+                height: 2,
                 text: None,
                 empty: None,
                 status: None,

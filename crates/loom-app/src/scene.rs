@@ -284,8 +284,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
                 },
-                WidgetKind::Readout { width, status, .. } => WidgetViewKind::Readout {
+                WidgetKind::Readout {
+                    width, height, status, ..
+                } => WidgetViewKind::Readout {
                     width,
+                    height,
                     status: status.is_some(),
                 },
                 WidgetKind::Scope => WidgetViewKind::Scope {

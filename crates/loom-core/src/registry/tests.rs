@@ -1456,9 +1456,11 @@ const fn buffer(
             max_seconds,
             frame_length,
             wavetable: false,
+            files: true,
         }),
         saved: true,
         default: crate::DataDefault::Empty,
+        shown_when: None,
     }
 }
 
@@ -1704,6 +1706,7 @@ fn a_buffer_slot_says_how_many_frames_it_holds() {
         max_seconds,
         frame_length,
         wavetable: false,
+        files: true,
     };
     assert_eq!(spec(1.5, None).max_frames(48_000.0), 72_000);
     assert_eq!(spec(1.5, Some(2048)).max_frames(48_000.0), 256 * 2048);
@@ -1897,15 +1900,18 @@ const fn wavetable(channels: usize, frame_length: Option<u32>, default: crate::D
             max_seconds: 1.0,
             frame_length,
             wavetable: true,
+            files: true,
         }),
         saved: true,
         default,
+        shown_when: None,
     }
 }
 
 /// Criterion "The registry" (wavetables.md): a built-in default needs the
 /// `wavetable` option, and the option needs a mono slot with a frame length of
-/// 256, 512, 1,024, 2,048, or 4,096.
+/// 256, 512, 1,024, 2,048, or 4,096. A slot of no files needs the option too
+/// (module-data.md, Built-in tables only).
 #[test]
 fn the_registry_checks_the_wavetable_option() {
     use crate::{Builtin, DataDefault};
@@ -1934,6 +1940,20 @@ fn the_registry_checks_the_wavetable_option() {
             Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples")
         );
     }
+    static NO_FILES: &[crate::DataSlotSpec] = &[crate::DataSlotSpec {
+        kind: crate::DataKind::Buffer(crate::BufferSpec {
+            channels: 1,
+            max_seconds: 1.0,
+            frame_length: None,
+            wavetable: false,
+            files: false,
+        }),
+        ..buffer("a", 1, 1.0, None)
+    }];
+    assert_eq!(
+        refused(NO_FILES).as_deref(),
+        Some("a buffer slot without files holds built-in tables, so it needs the wavetable option")
+    );
 }
 
 /// A wavetable slot holds 256 frames of 4,096 whatever its frame length and
@@ -1946,6 +1966,7 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
         max_seconds: 1.0,
         frame_length: Some(256),
         wavetable: true,
+        files: true,
     };
     assert_eq!(table.max_frames(48_000.0), crate::MAX_WAVETABLE_SAMPLES);
     assert_eq!(table.max_frames(44_100.0), 1_048_576);
@@ -1953,6 +1974,7 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
     assert_eq!(table.kept_frames(2_000_000, 48_000.0), 1_048_576);
     let frames = crate::BufferSpec {
         wavetable: false,
+        files: true,
         ..table
     };
     assert_eq!(frames.kept_frames(3_000, 48_000.0), 2_816);

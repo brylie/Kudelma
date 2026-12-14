@@ -72,7 +72,7 @@ Why traits: many module types differ only in an option that many other types als
 
 | ID | Trait | What it adds |
 |---|---|---|
-| TR-01 | Shape source | A choice of wave shape: the basic shapes, a blend of them, a wavetable, or a drawn curve. Proposed: window shapes, for grains and fades. |
+| TR-01 | Shape source | A choice of wave shape: the basic shapes, a blend of them, a wavetable, or a drawn curve. A drawn curve on an LFO is a Curve reader (MT-MOD-02) that reads the LFO's phase. Proposed: window shapes, for grains and fades, and a drawn curve on the Oscillator, which needs it made into a band-limited table first. |
 | TR-02 | Timebase | How rate or time is set: in hertz or seconds, in musical divisions locked to the transport, or by an external phase input. |
 | TR-03 | Retrigger | What restarts the module: nothing (free running), each new note, a gate, or the transport. |
 | TR-04 | Spread | A different value of any chosen parameter for each copy in a stack, each voice, or each side of a stereo pair. |

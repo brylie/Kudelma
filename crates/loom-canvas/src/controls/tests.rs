@@ -128,6 +128,7 @@ fn the_exposed_mark_is_over_its_widget() {
         WidgetViewKind::Light,
         WidgetViewKind::Readout {
             width: 3,
+            height: 2,
             status: false,
         },
         WidgetViewKind::Scope {

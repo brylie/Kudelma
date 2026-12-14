@@ -360,3 +360,43 @@ fn the_frame_length_list_offers_what_holds_a_frame() {
     assert_eq!(choices(3), [3]);
     assert!(choices(1).is_empty());
 }
+
+/// [`COUNTED`] with a slot that shows in Oldest and Quietest, as `unison`
+/// does, and a slot that always shows.
+static COUNTED_SLOTS: ModuleDescriptor = ModuleDescriptor {
+    id: "test.counted_slots",
+    data: &[
+        crate::DataSlotSpec {
+            name: "notes",
+            label: "Notes",
+            description: "A test slot.",
+            kind: crate::DataKind::Notes,
+            saved: true,
+            default: crate::DataDefault::Empty,
+            shown_when: None,
+        }
+        .shown_when("mode", &[0, 1]),
+        crate::DataSlotSpec {
+            name: "always",
+            label: "Always",
+            description: "A test slot.",
+            kind: crate::DataKind::Notes,
+            saved: true,
+            default: crate::DataDefault::Empty,
+            shown_when: None,
+        },
+    ],
+    ..COUNTED
+};
+
+/// A slot hides by the effective choice, as a parameter does, and a slot
+/// with no condition, or an index past the slots, is shown.
+#[test]
+fn a_slot_hides_by_the_effective_choice() {
+    for values in [[8.0, 0.0, 1.0], [8.0, 2.0, 1.0], [1.0, 2.0, 1.0], [1.0, 0.0, 1.0]] {
+        let shown = COUNTED.is_shown(COUNTED_UNISON, &values);
+        assert_eq!(COUNTED_SLOTS.is_slot_shown(0, &values), shown, "{values:?}");
+        assert!(COUNTED_SLOTS.is_slot_shown(1, &values));
+        assert!(COUNTED_SLOTS.is_slot_shown(9, &values));
+    }
+}

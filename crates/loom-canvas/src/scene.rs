@@ -239,6 +239,9 @@ pub enum WidgetViewKind {
     Readout {
         /// Width in panel grid units.
         width: u8,
+        /// Height of the box in panel grid units: 2, or more for a tall
+        /// readout.
+        height: u8,
         /// True with a status line under the box, which takes a row of its
         /// own (panel-widgets.md, Readout).
         status: bool,
@@ -440,7 +443,7 @@ impl WidgetView {
             WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 2),
             WidgetViewKind::XyPad { .. } => (6, 6),
             WidgetViewKind::Number { .. } => (5, 2),
-            WidgetViewKind::Readout { width, status } => (*width, if *status { 3 } else { 2 }),
+            WidgetViewKind::Readout { width, height, status } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),

@@ -916,12 +916,14 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         (
             WidgetKind::Readout {
                 width: 3,
+                height: 2,
                 text: None,
                 empty: None,
                 status: None,
             },
             WidgetViewKind::Readout {
                 width: 3,
+                height: 2,
                 status: false,
             },
         ),

@@ -401,6 +401,7 @@ fn every_dsp_module_has_a_reference_test() {
         &osc::PULSE,
         &osc::TRIANGLE,
         &osc::NOISE,
+        &osc::WAVETABLE,
         &osc::SWEEP,
         &osc::MODAL,
         &osc::ADDITIVE,

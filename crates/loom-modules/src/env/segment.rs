@@ -167,6 +167,7 @@ pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         }),
         saved: true,
         default: DataDefault::MarkedCurve(&DEFAULT_SHAPE, &DEFAULT_MARKERS),
+        shown_when: None,
     }],
     roles: &[],
 };

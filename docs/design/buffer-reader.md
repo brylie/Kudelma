@@ -232,7 +232,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
     - **Opening** a patch with unkept audio leaves the slot empty, says so in the row, on the tile, and in the status bar (Words), and keeps the markers and the width.
 
     *Why:* a player may use a sound they may not share; the patch can still be shared, without it, and the name lets them find the file again.
-18. **Rights.** The reader needs each audio file to state its own title, author, licence, and source, which [module data](module-data.md) does not hold yet (A4b). Until it does, no module a player can add has an audio slot (`no_shipped_module_has_an_audio_slot` stays), so the reader is registered with the test modules (`--test-modules`) and offered to players only once A4b lands. *Why:* a patch's licence never covers the audio in it, and a player must see what they may do with a sound before they share it.
+18. **Rights.** The reader needs each audio file to state its own title, author, licence, and source, which [module data](module-data.md) does not hold yet (A4b). Until it does, no module a player can add takes an audio file (`no_shipped_module_takes_an_audio_file` stays, and the shipped wavetable slots hold [built-in tables only](module-data.md#built-in-tables-only)), so the reader is registered with the test modules (`--test-modules`) and offered to players only once A4b lands. *Why:* a patch's licence never covers the audio in it, and a player must see what they may do with a sound before they share it.
 19. **Before a patch with audio opens,** the app looks at its files and refuses one past a limit, before the old patch goes ([before a patch opens](module-data.md#before-a-patch-opens)). Nothing about this is new for the reader.
 
 ### Tests

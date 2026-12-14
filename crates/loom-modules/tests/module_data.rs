@@ -9,19 +9,64 @@ use loom_modules::{io, mix, register_all, test_modules};
 use loom_test::{Harness, Signal};
 use std::sync::Arc;
 
-/// No module a player can add has an audio slot, for two reasons. A save encodes
-/// new audio on the UI thread, and whole files are checked there too, until audio
-/// is encoded as it loads and checked off that thread (A4a-3). And a patch has no
-/// place for the rights to a player's file until each file states its author,
-/// licence, and source (A4b). The later of the two, A4b, removes this test.
+/// A module a player can add has no audio slot that takes a file: each of
+/// its audio slots is a wavetable slot of built-in tables only, until each
+/// audio file can state its author, licence, and source (A4b), and a save
+/// encodes audio off the UI thread (A4a-3). A4b removes this test
+/// (module-data.md, Built-in tables only).
 #[test]
-fn no_shipped_module_has_an_audio_slot() {
+fn no_shipped_module_takes_an_audio_file() {
     for descriptor in loom_modules::registry().iter() {
-        let audio = descriptor
-            .data
-            .iter()
-            .any(|slot| matches!(slot.kind, DataKind::Buffer(_)));
-        assert!(!audio, "{} has an audio slot", descriptor.id);
+        for slot in descriptor.data {
+            if let DataKind::Buffer(limits) = slot.kind {
+                assert!(
+                    limits.wavetable && !limits.files,
+                    "{} \"{}\" takes an audio file",
+                    descriptor.id,
+                    slot.name
+                );
+            }
+        }
+    }
+}
+
+/// A shipped wavetable slot refuses audio, as a file read into memory and
+/// as a file named for loading, and keeps playing its built-in table. A
+/// built-in table goes in (module-data.md, Built-in tables only).
+#[test]
+fn a_shipped_wavetable_slot_refuses_a_file() {
+    let mut parts = engine(EngineConfig::default());
+    let c = &mut parts.controller;
+    let slots = [
+        (
+            &loom_modules::osc::WAVETABLE,
+            loom_core::data_index!(loom_modules::osc::WAVETABLE, "table"),
+        ),
+        (
+            &loom_modules::lfo::LFO,
+            loom_core::data_index!(loom_modules::lfo::LFO, "table"),
+        ),
+    ];
+    for (descriptor, slot) in slots {
+        let module = c.add_module(descriptor).unwrap();
+        let audio = Arc::new(Buffer::new(vec![vec![0.5; 2_048]], 48_000.0));
+        let refused = c.set_data(module, slot, SlotData::Buffer(audio)).unwrap_err();
+        assert!(
+            refused.to_string().contains("the slot plays built-in tables only"),
+            "{refused}"
+        );
+        let file = SlotData::File(Arc::new(loom_core::AudioFile {
+            file: "tables/pad.flac".into(),
+            frame_length: Some(2_048),
+            slices: Vec::new(),
+            scale: loom_core::Scale::default(),
+            base: None,
+        }));
+        assert!(c.set_data(module, slot, file).is_err());
+        let held = c.graph().node(module).unwrap().data(slot).cloned();
+        assert!(matches!(held, Some(SlotData::Empty)), "{held:?}");
+        c.set_data(module, slot, SlotData::Builtin(loom_core::Builtin::Harmonics))
+            .unwrap();
     }
 }
 

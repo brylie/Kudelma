@@ -16,6 +16,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
     DataSlotSpec {
         name: "pattern",
@@ -28,6 +29,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
 ];
 
@@ -199,6 +201,7 @@ fn a_bad_curve_slot_is_the_slot_checks_to_name() {
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }];
     static PANEL: [Widget; 1] = [Widget::curve(0, 0, "bad", &SMALLEST)];
     let module = ModuleDescriptor {

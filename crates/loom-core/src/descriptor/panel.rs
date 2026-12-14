@@ -458,6 +458,7 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
+                height: 2,
                 text: None,
                 empty: None,
                 status: None,
@@ -480,6 +481,7 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
+                height: 2,
                 text: Some(text),
                 empty: None,
                 status: None,
@@ -506,6 +508,17 @@ impl Widget {
         self
     }
 
+    /// The same readout, `rows` grid rows tall, with its text centred in
+    /// the box, such as one that fills the well of a preview
+    /// (panel-widgets.md, Readout). The registry refuses fewer than 2 rows.
+    /// Any other widget is returned as it is.
+    pub const fn tall(mut self, rows: u8) -> Self {
+        if let WidgetKind::Readout { ref mut height, .. } = self.kind {
+            *height = rows;
+        }
+        self
+    }
+
     /// The readout with a status line under its box: a problem in the
     /// warning text style, such as a Receive's "No Send with this name", or
     /// a confirmation in muted text, such as a Send's "2 Receives"
@@ -514,9 +527,16 @@ impl Widget {
     /// widget is returned as it is.
     pub const fn with_status(self, status: PanelStatus) -> Self {
         match self.kind {
-            WidgetKind::Readout { width, text, empty, .. } => Self {
+            WidgetKind::Readout {
+                width,
+                height,
+                text,
+                empty,
+                ..
+            } => Self {
                 kind: WidgetKind::Readout {
                     width,
+                    height,
                     text,
                     empty,
                     status: Some(status),
@@ -841,6 +861,9 @@ pub enum WidgetKind {
     Readout {
         /// Width in panel grid units: 3, or 6 for longer text.
         width: u8,
+        /// Height in panel grid units: 2, or more for a readout that fills a
+        /// well, set with [`Widget::tall`]. The text is centred in the box.
+        height: u8,
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
@@ -1016,7 +1039,9 @@ impl WidgetKind {
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
             Self::Number => (5, 2),
-            Self::Readout { width, status, .. } => (width, if status.is_some() { 3 } else { 2 }),
+            Self::Readout {
+                width, height, status, ..
+            } => (width, height + if status.is_some() { 1 } else { 0 }),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
@@ -1071,12 +1096,18 @@ impl PartialEq for WidgetKind {
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
             (
                 Self::Readout {
-                    width: a, status: sa, ..
+                    width: a,
+                    height: ah,
+                    status: sa,
+                    ..
                 },
                 Self::Readout {
-                    width: b, status: sb, ..
+                    width: b,
+                    height: bh,
+                    status: sb,
+                    ..
                 },
-            ) => a == b && sa.is_some() == sb.is_some(),
+            ) => a == b && ah == bh && sa.is_some() == sb.is_some(),
             (Self::Knob, Self::Knob)
             | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
@@ -1686,9 +1717,16 @@ impl ModuleDescriptor {
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
             } else if let WidgetKind::Readout {
-                width, text, status, ..
+                width,
+                height,
+                text,
+                status,
+                ..
             } = widget.kind
             {
+                if height < 2 {
+                    return Err(name("a readout is at least 2 grid rows tall"));
+                }
                 // A status line is the module's own words about its text.
                 if status.is_some() && text.is_none() {
                     return Err(name("a readout's status line needs the readout's own text"));
@@ -1703,9 +1741,11 @@ impl ModuleDescriptor {
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
-                let wide = text.is_some() && width == 12;
+                let wide = text.is_some() && width >= 12;
                 if width != 3 && width != 6 && !wide {
-                    return Err(name("a readout is 3 or 6 grid units wide, or 12 with its own text"));
+                    return Err(name(
+                        "a readout is 3 or 6 grid units wide, or 12 or more with its own text",
+                    ));
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).

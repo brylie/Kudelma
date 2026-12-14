@@ -7,6 +7,7 @@ fn limits(channels: usize, frame_length: Option<u32>) -> BufferSpec {
         max_seconds: 1.0,
         frame_length,
         wavetable: false,
+        files: true,
     }
 }
 
@@ -316,6 +317,7 @@ fn wavetable(frame_length: u32) -> BufferSpec {
     BufferSpec {
         frame_length: Some(frame_length),
         wavetable: true,
+        files: true,
         ..limits(1, None)
     }
 }

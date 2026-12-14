@@ -2725,6 +2725,12 @@ impl App {
             self.alerts.warn(why.to_string());
             return;
         }
+        // Its built-in wavetables, counted before it is added
+        // (wavetables.md, rule 28).
+        if let Some(why) = self.module_past(descriptor) {
+            self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
+            return;
+        }
         // Inside a sub-patch, a Patch input or output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;

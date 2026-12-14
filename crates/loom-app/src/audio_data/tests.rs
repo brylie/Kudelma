@@ -3,6 +3,7 @@ mod builds;
 mod clipboard;
 mod drawn;
 mod encoded;
+mod lfo;
 mod messages;
 mod one_count;
 mod rate;
@@ -510,6 +511,7 @@ fn the_inspector_row_loads_audio() {
                 max_seconds: 1.0,
                 frame_length: None,
                 wavetable: false,
+                files: true,
             },
             memory: 0,
         },

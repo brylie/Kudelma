@@ -304,6 +304,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             }),
             saved: true,
             default: DataDefault::Empty,
+            shown_when: None,
         },
         own_scale_slot(
             "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",

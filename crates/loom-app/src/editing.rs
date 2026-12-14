@@ -3,7 +3,7 @@
 
 use crate::{App, Message, RightTab, alerts, browser, clipboard, undo};
 use loom_core::{LoomError, ModuleId};
-use loom_host_desktop::audio_file::{Amounts, Place};
+use loom_host_desktop::audio_file::Place;
 use loom_ui_core::{Point, UiId};
 use std::collections::BTreeSet;
 
@@ -1099,10 +1099,8 @@ impl App {
     /// Why the patch has no room for `adds` more bytes of module data that this version
     /// does not know, and for this audio, if it has none.
     pub(crate) fn added_refusal(&self, adds: usize, audio: &[Place]) -> Option<String> {
-        let amounts = audio.iter().map(|place| place.audio.amounts());
-        let audio = || self.added_audio_past(amounts.fold(Amounts::default(), Amounts::plus));
         let data = self.data_refusal(adds).map(str::to_string);
-        data.or_else(|| audio().map(|limit| limit.to_string()))
+        data.or_else(|| self.places_past(audio))
     }
 
     /// Adds a group as one step and selects it, or changes nothing and says

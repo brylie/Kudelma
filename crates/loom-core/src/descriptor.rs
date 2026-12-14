@@ -401,7 +401,19 @@ impl ModuleDescriptor {
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
-        let Some(when) = self.params.get(index).and_then(|p| p.options.shown_when) else {
+        self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+    }
+
+    /// True when data slot `index` shows its row and its controls for these
+    /// values (ADR-0030), as [`ModuleDescriptor::is_shown`] is for a
+    /// parameter. A hidden slot still holds its data, and its audio counts.
+    pub fn is_slot_shown(&self, index: usize, values: &[f32]) -> bool {
+        self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
+    }
+
+    /// True when `when` holds for these values, or there is no `when`.
+    fn holds(&self, when: Option<ShownWhen>, values: &[f32]) -> bool {
+        let Some(when) = when else {
             return true;
         };
         let Some(mode) = self.param_index(when.param) else {

@@ -557,8 +557,19 @@ impl App {
     /// **Load audio file**: asks which. A slot that is loading says so again.
     fn choose_audio(&mut self, module: ModuleId, index: usize) {
         let node = self.session.controller.graph().node(module);
-        let has_slot = node.is_some_and(|node| index < node.descriptor.data.len());
-        if !has_slot {
+        let Some(spec) = node.and_then(|node| node.descriptor.data.get(index)) else {
+            return;
+        };
+        if spec.buffer().is_some_and(|limits| !limits.files) {
+            // Before the dialog: the slot takes no file at all (module-data.md,
+            // Built-in tables only).
+            let text = format!(
+                "{} {} plays built-in tables only, until audio files can state their rights. Choose one in its {} list.",
+                self.module_name(module),
+                name::quoted(spec.label),
+                spec.label,
+            );
+            self.alerts.warn(text);
             return;
         }
         if let Some(chosen) = self.session.audio.chosen_for(module, index) {
@@ -1252,10 +1263,24 @@ impl App {
         }
         let file = chosen.name();
         let fits = |loaded| self.fits_now(loaded, chosen);
-        let loaded = match result.and_then(fits) {
+        let checked = result
+            .map_err(|error| (error, None))
+            .and_then(|loaded| fits(loaded).map_err(|error| (error, Some(loaded))));
+        let loaded = match checked {
             Ok(loaded) => loaded,
-            Err(error) => {
-                self.say_chosen(&format!("Could not load {}: {error}", name::quoted(&file)), true);
+            Err((error, loaded)) => {
+                // A table's levels are what memory refuses, so the words name
+                // them (wavetables.md, Words).
+                let spec = &chosen.descriptor.data[chosen.index];
+                let why = match (loaded, spec.buffer(), error) {
+                    (Some(loaded), Some(limits), LoadError::NoRoom(Limit::Memory)) if limits.wavetable => {
+                        LoadError::NoRoomForLevels {
+                            levels: table::levels_bytes(&loaded.buffer, limits),
+                        }
+                    }
+                    (.., error) => error,
+                };
+                self.say_chosen(&format!("Could not load {}: {why}", name::quoted(&file)), true);
                 return Ok(());
             }
         };
@@ -1378,6 +1403,11 @@ impl App {
     /// audio was converted.
     fn audio_is_in(&mut self) {
         let rate = self.session.controller.config().sample_rate;
+        // A table this version does not know is said once, as the patch opens.
+        if self.session.audio.opening {
+            let unknown = self.unknown_table_notes();
+            self.session.audio.notes.extend(unknown);
+        }
         let audio = &mut self.session.audio;
         audio.opening = false;
         let notes = std::mem::take(&mut audio.notes);
@@ -1570,6 +1600,7 @@ pub(crate) fn load_now(loaded: &mut crate::Loaded) {
 
 mod levels;
 mod table;
+mod tables_added;
 pub(crate) use table::TableRow;
 #[cfg(test)]
 pub(crate) mod tests;

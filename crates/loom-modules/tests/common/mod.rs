@@ -159,11 +159,10 @@ pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
 }
 
 /// The modules that wait in the test modules until each audio file can
-/// state its rights: the Buffer Reader (buffer-reader.md, rule 18), the
-/// Slice Map beside it (sampling.md, rule 8), and the Wavetable oscillator,
-/// whose table slot takes a file too. The shared walks add them by their
-/// IDs, so the walks still reach them (buffer-reader.md, rule 22).
-pub const WAITING: [&ModuleDescriptor; 3] = [&sample::READER, &sample::SLICES, &loom_modules::osc::WAVETABLE];
+/// state its rights: the Buffer Reader (buffer-reader.md, rule 18),
+/// and the Slice Map beside it (sampling.md, rule 8). The shared walks add
+/// them by their IDs, so the walks still reach them (buffer-reader.md, rule 22).
+pub const WAITING: [&ModuleDescriptor; 2] = [&sample::READER, &sample::SLICES];
 
 /// The modules the shared walks reach: the DSP modules in [`ALL`], and the
 /// [`WAITING`] ones. Feed each with [`fed`].

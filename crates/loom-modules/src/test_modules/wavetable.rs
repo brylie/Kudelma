@@ -52,9 +52,11 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
             max_seconds: 1.0,
             frame_length: Some(2_048),
             wavetable: true,
+            files: true,
         }),
         saved: true,
         default: DataDefault::Builtin(loom_core::Builtin::Basic),
+        shown_when: None,
     }],
     roles: &[],
 };

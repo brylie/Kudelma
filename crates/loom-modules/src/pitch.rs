@@ -64,6 +64,7 @@ pub(crate) const fn own_scale_slot(description: &'static str) -> DataSlotSpec {
         }),
         saved: true,
         default: DataDefault::Gates(&OWN_DEFAULT),
+        shown_when: None,
     }
 }
 

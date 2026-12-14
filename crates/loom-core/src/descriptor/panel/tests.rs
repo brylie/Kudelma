@@ -339,19 +339,27 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
     // 12 units is only for a readout whose module forms its text.
     static WIDE: [Widget; 1] = [Widget::readout(0, 0, 12, "level")];
     static WIDE_TEXT: [Widget; 1] = [Widget::readout_text(0, 0, 12, "level", |_| String::new())];
+    // A readout with its own text may fill a well, 15 wide and 5 tall.
+    static WELL: [Widget; 1] = [Widget::readout_text(0, 0, 15, "level", |_| String::new()).tall(5)];
+    static FLAT: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(0)];
+    static ONE_ROW: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(1)];
     let descriptor = |widgets| ModuleDescriptor {
         displays: &LEVEL,
-        panel: Panel::new(12, 4, widgets),
+        panel: Panel::new(15, 5, widgets),
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
     assert!(descriptor(&WIDE_TEXT).check_panel().is_ok());
+    assert!(descriptor(&WELL).check_panel().is_ok());
+    assert_eq!(WELL[0].kind.size(0), (15, 5), "the text box fills the well");
     assert!(!GOOD[0].is_control(), "a readout is a display");
     for (widgets, why) in [
         (&MISSING[..], "needs a display value"),
         (&TRIGGER[..], "cannot show a trigger"),
         (&WIDTH[..], "3 or 6"),
-        (&WIDE[..], "or 12 with its own text"),
+        (&WIDE[..], "or 12 or more with its own text"),
+        (&FLAT[..], "at least 2 grid rows tall"),
+        (&ONE_ROW[..], "at least 2 grid rows tall"),
     ] {
         let error = descriptor(widgets).check_panel().unwrap_err();
         assert!(error.contains(why) && error.contains("Readout"), "{error}");
@@ -917,6 +925,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         WidgetKind::Light,
         WidgetKind::Readout {
             width: 3,
+            height: 2,
             text: None,
             empty: None,
             status: None,
