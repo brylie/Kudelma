@@ -172,6 +172,8 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Changing melody",
             "Fade",
             "String model",
+            "Cross-modulated pair",
+            "Endless glissando",
             "FM operator",
             "Drum voice",
             "Envelope filter",
@@ -182,8 +184,8 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
     );
 }
 
-/// No tile overlaps another, at the top of each example or inside its
-/// built-in, and no caption on the built-in's surface is cut with "…", so
+/// Each example loads with its built-in's panel as written, no tile overlaps
+/// another, at the top of each example or inside its built-in, and no caption on the built-in's surface is cut with "…", so
 /// a player who opens one meets a tidy patch (sub-patches.md, Built-in
 /// abstractions).
 #[test]
@@ -203,6 +205,13 @@ fn builtins_have_no_overlap_and_no_cut_caption() {
             patch: Some(example(builtin)),
             ..crate::tests::app_args()
         });
+        // A panel the app had to put right on load marks the patch changed
+        // (panels.md, Saved format): a built-in's panel loads as written.
+        assert!(
+            app.session.edits.history.is_saved(),
+            "{}: its panel was put right on load",
+            builtin.stem
+        );
         let snapshot = app.ui_snapshot();
         no_overlap(&snapshot.tiles, builtin.stem);
         let instance = snapshot

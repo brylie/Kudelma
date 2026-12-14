@@ -264,8 +264,17 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .iter()
         .map(|w| {
             let kind = match w.kind {
-                WidgetKind::XyPad { y } => WidgetViewKind::XyPad {
+                WidgetKind::XyPad { y, corners } => WidgetViewKind::XyPad {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, y)]),
+                    corners: corners.map(|names| {
+                        // The registry checked each names an output.
+                        names.map(|name| {
+                            d.outputs
+                                .iter()
+                                .position(|port| port.name == name)
+                                .unwrap_or(usize::MAX)
+                        })
+                    }),
                 },
                 WidgetKind::Range { high, vertical } => WidgetViewKind::Range {
                     vertical,
@@ -298,6 +307,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Curve { spec } => WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec))),
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
+                WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -310,6 +320,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 param.map_or((w.bind(), HoverText::default()), |p| {
                     (p.label, HoverText::new(p.label, p.description, p.name))
                 })
+            } else if matches!(w.kind, WidgetKind::Keys { .. }) {
+                // No caption and no hover text: the name on the C key says
+                // where the keys are (panel-widgets.md, Keys).
+                ("", HoverText::default())
             } else if let WidgetKind::Shape { label, .. } = w.kind {
                 let output = d.outputs.iter().find(|p| p.name == w.bind());
                 output.map_or((label, HoverText::default()), |p| {
@@ -1508,7 +1522,21 @@ pub fn display_value(
     holds: &ClipHolds,
 ) -> WidgetValue {
     let (d, w) = (display.node.descriptor, &display.widget);
-    let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
+    let kept = shown.get(&display.key).copied();
+    let (stored, peak, right) = kept.unwrap_or_default();
+    // A readout with words for no value yet says them until a value
+    // arrives, as a value that is not a number or none kept at all
+    // (panel-widgets.md, Readout).
+    if let WidgetKind::Readout { empty: Some(words), .. } = w.kind
+        && kept.is_none_or(|(value, ..)| !value.is_finite())
+    {
+        return WidgetValue {
+            position: stored,
+            text: words.to_string(),
+            empty: true,
+            ..WidgetValue::default()
+        };
+    }
     if let WidgetKind::Readout { text: Some(text), .. } = w.kind {
         // A readout's own text (panel-widgets.md, Readout).
         return WidgetValue {

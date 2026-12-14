@@ -193,3 +193,30 @@ fn a_backward_cable_wrap_fires_done() {
         "a cable that starts on 0 fires"
     );
 }
+
+/// `Tick.hz` is the frequency the wave plays: past its limit, the held one,
+/// in every stage, and below it the frequency itself.
+#[test]
+fn the_tick_reports_the_frequency_it_plays() {
+    let held = RATE * MAX_STEP;
+    let mut sweep = Sweep::new();
+    let tick = sweep.tick(30_000.0, 30_000.0, Curve::Linear, Repeat::Once, 0.5, RATE);
+    assert_eq!(tick.hz, held, "running");
+    let tick = sweep.tick(30_000.0, 30_000.0, Curve::Linear, Repeat::Once, 0.5, RATE);
+    assert_eq!(tick.hz, held, "the last running frame");
+    let tick = sweep.tick(30_000.0, 30_000.0, Curve::Linear, Repeat::Once, 0.5, RATE);
+    assert_eq!(tick.hz, held, "finishing");
+    for _ in 0..4 {
+        sweep.tick(30_000.0, 30_000.0, Curve::Linear, Repeat::Once, 0.5, RATE);
+    }
+    let tick = sweep.tick(30_000.0, 30_000.0, Curve::Linear, Repeat::Once, 0.5, RATE);
+    assert_eq!(tick.value, 0.0, "silent by now");
+    assert_eq!(tick.hz, held, "silent");
+    assert_eq!(
+        Sweep::new().tick_at(30_000.0, 30_000.0, Curve::Linear, 0.3, RATE).hz,
+        held,
+        "on a cable"
+    );
+    let tick = Sweep::new().tick(440.0, 440.0, Curve::Linear, Repeat::Loop, 0.001, RATE);
+    assert_eq!(tick.hz, 440.0, "below the limit");
+}

@@ -1118,9 +1118,9 @@ fn a_dropped_wavetable_keeps_its_frame_length() {
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
-    let table = app.session.controller.add_module(&test_modules::DATA).unwrap();
+    let table = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
     app.commit();
-    let slot = data_index!(test_modules::DATA, "wavetable");
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
     let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(1_024));
     app.session
         .controller

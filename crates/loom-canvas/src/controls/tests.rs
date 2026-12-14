@@ -1045,7 +1045,10 @@ fn the_declared_share_is_the_step_taken() {
             steps: 0,
             key_step: 0.25,
         },
-        WidgetViewKind::XyPad { parts: two_parts() },
+        WidgetViewKind::XyPad {
+            parts: two_parts(),
+            corners: None,
+        },
     ];
     for kind in kinds {
         let share = arrow_share(&kind).unwrap();
@@ -1077,7 +1080,10 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
 /// other handle. Its band moves both and keeps the width.
 #[test]
 fn an_arrow_step_on_a_control_with_two_values() {
-    let pad = WidgetViewKind::XyPad { parts: two_parts() };
+    let pad = WidgetViewKind::XyPad {
+        parts: two_parts(),
+        corners: None,
+    };
     let (x, y) = arrow_step(&pad, ControlPart::Second, 0.2, 0.4, true, false).unwrap();
     assert_eq!(x, 0.2);
     assert!((y - 0.41).abs() < 1e-6);
@@ -1212,7 +1218,13 @@ fn no_handle_is_white_and_each_edge_reads() {
             },
             3,
         ),
-        (WidgetViewKind::XyPad { parts: two_parts() }, 6),
+        (
+            WidgetViewKind::XyPad {
+                parts: two_parts(),
+                corners: None,
+            },
+            6,
+        ),
     ]);
     let mut values = PanelValues::new();
     for index in 0..3 {
@@ -1733,4 +1745,35 @@ fn a_select_on_an_empty_slot_draws_no_down_mark() {
             .len()
     };
     assert!(shapes(&inert) < shapes(&live));
+}
+
+/// Each corner tick is an L of two arms inside the pad, meeting at its own
+/// corner, the inset in from both edges (panel-widgets.md, XY pad).
+#[test]
+fn each_corner_tick_meets_at_its_own_corner() {
+    let style = loom_style::DARK;
+    let area = Rect::new(Point::new(10.0, 20.0), Size::new(100.0, 100.0));
+    let (inset, length, line) = (
+        style.canvas.controls.corner_tick_inset,
+        style.canvas.controls.corner_tick,
+        style.canvas.controls.corner_tick_line,
+    );
+    let corners = [
+        Point::new(area.x + inset, area.y + inset),
+        Point::new(area.x + area.width - inset, area.y + inset),
+        Point::new(area.x + inset, area.y + area.height - inset),
+        Point::new(area.x + area.width - inset, area.y + area.height - inset),
+    ];
+    for (corner, at) in corners.into_iter().enumerate() {
+        let [across, down] = crate::controls::corner_tick(area, corner, line, &style);
+        assert_eq!((across.width, across.height), (length, line), "corner {corner}");
+        assert_eq!((down.width, down.height), (line, length), "corner {corner}");
+        for arm in [across, down] {
+            let near_x = (arm.x - at.x).abs() < 1e-3 || (arm.x + arm.width - at.x).abs() < 1e-3;
+            let near_y = (arm.y - at.y).abs() < 1e-3 || (arm.y + arm.height - at.y).abs() < 1e-3;
+            assert!(near_x && near_y, "corner {corner}: {arm:?} starts at {at:?}");
+            assert!(arm.x >= area.x && arm.x + arm.width <= area.x + area.width);
+            assert!(arm.y >= area.y && arm.y + arm.height <= area.y + area.height);
+        }
+    }
 }

@@ -241,6 +241,7 @@ impl Sheet {
         let plain = sheet.add(module_view::hollow(module), frames)?;
         sheet.add_steps(plain);
         sheet.add_poses(plain, frames)?;
+        sheet.add_keys(frames)?;
         sheet.add_values(frames)?;
         sheet.add_cases(frames)?;
         sheet.add_small_faces(plain);
@@ -726,6 +727,37 @@ impl Sheet {
         }
     }
 
+    /// A Keys widget with keys held and one latched an octave below, and
+    /// the keyboard on it: the held fills on a white and a black key, the
+    /// latched key's dimmed fill and dot, the C name while C is held, and
+    /// the focused key's ring and bar
+    /// (panel-widgets.md, Keys).
+    fn add_keys(&mut self, frames: usize) -> Result<(), String> {
+        let Some(widget) = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Keys { .. }))
+        else {
+            return Ok(());
+        };
+        let patch = self.add(module_view::hollow(self.module), frames)?;
+        let app = &mut self.patches[patch];
+        let view = crate::canvas::View::Canvas;
+        // G latched in the octave below, so it shows dimmed.
+        app.latch_key(view, MODULE, widget, 7);
+        if let Some((module, _, octave)) = app.keys_target(MODULE, widget) {
+            app.set_param(module.0, octave, 1.0);
+        }
+        app.press_key(view, MODULE, widget, 0);
+        app.press_key(view, MODULE, widget, 3);
+        app.run_engine(frames.min(STILL));
+        self.cells.push(
+            Cell::new("G latched at C4, then up: C5 and D sharp held, focused", patch).posed(Pose {
+                selected: true,
+                widget: Some(widget),
+                ..Pose::default()
+            }),
+        );
+        Ok(())
+    }
+
     /// How a cell starts, and its place: its camera, and what has the keys
     /// and the pointer. It selects the module when the pose says so.
     fn still(&mut self, cell: &Cell) -> (Still, Rect) {
@@ -902,7 +934,7 @@ fn room(zoom: f32) -> f32 {
 
 /// Opens a patch as `--dump-ui` does, with this motion whatever the system
 /// says.
-fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
+pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.

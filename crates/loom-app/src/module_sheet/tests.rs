@@ -557,9 +557,11 @@ fn the_number_of_cells_follows_the_modes() {
         );
         // A choice that shows a display the default hides has a driven cell.
         let shown = shown_choices(module).len();
+        // A Keys widget has a cell with keys held and latched.
+        let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
         assert_eq!(
             sheet.cells.len(),
-            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown - left_out,
+            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
             "{}",
             module.id
         );

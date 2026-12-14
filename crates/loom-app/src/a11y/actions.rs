@@ -225,6 +225,13 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
+        (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {
+            vec![CanvasEvent::KeyLatch {
+                module,
+                widget: index,
+                key: key as u8,
+            }]
+        }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Button) => {
             vec![CanvasEvent::ButtonPressed { module, widget: index }]
         }
@@ -453,6 +460,15 @@ pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -
 pub(crate) fn focus_cell(ids: &WidgetIds, id: &UiId) -> Option<(usize, usize)> {
     match ids.find_piece(id)? {
         (_, _, Piece::Cell { lane, step }) => Some((lane, step)),
+        _ => None,
+    }
+}
+
+/// The key of a Keys widget a screen reader's Focus on `id` puts the
+/// keyboard on, from C, or `None` for any other node.
+pub(crate) fn focus_piano(ids: &WidgetIds, id: &UiId) -> Option<u8> {
+    match ids.find_piece(id)? {
+        (_, _, Piece::Key(key)) => u8::try_from(key).ok(),
         _ => None,
     }
 }

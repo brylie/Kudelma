@@ -174,7 +174,7 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 - [x] Synced, with a moving `phase_mod`, each module gives the same output at block sizes 1, 77, and 512.
 - [x] With a phase cable in, a `sync` cable changes no bit.
 - [x] A falling master gives the same wave as a rising one wrapping at the same moments, within 1e-3.
-- [x] Each module synced to 1,100 Hz at 2.7 times that keeps under 6 % of a naive synced wave's alias power. Measured on 2026-12-13: Sine 2.9 %, Saw 3.5 %, Triangle 3.3 %, Pulse at width 0.3 4.5 %.
+- [x] Each module synced to 1,100 Hz at 2.7 times that keeps under 6 % of a naive synced wave's alias power. Measured on 2026-12-13: Sine 2.9 %, Saw 3.5 %, Triangle 3.3 %, Pulse at width 0.3 4.5 %. The Additive ([sound sources](sound-sources.md#additive-oscillator-mt-src-03)) keeps under 12 %, measured at 9.6 % with its 16 default partials and 2.9 % with one, as Sine: the correction covers a jump and a change of slope, and partials up to the top of the band also bend sharply at a restart, which it does not reach.
 - [x] Patching `sync` mid-note makes no step larger than the synced wave's own restarts, at block sizes 1, 77, and 512, and pulling it makes no step larger than twice the free wave's.
 - [x] A huge value on `sync` is a real wrap: the extreme-input test checks `sync` stays bounded, with that reason.
 - [x] Reference renders of all four synced to 220 Hz while their own pitch glides match at block sizes 1, 77, and 512 (`tests/reference/*_synced.wav`).

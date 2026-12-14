@@ -770,10 +770,11 @@ pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
             Widget::number(0, 0, "key").wide(6),
             Widget::number(6, 0, "channel").wide(6),
             // The second row stands one grid row lower, so the readout's
-            // caption clears the numbers' boxes.
+            // caption clears the numbers' boxes. The count sits on Any's
+            // line and says "3 held": it is how many keys light Any.
             Widget::light(0, 3, "held"),
             Widget::light(3, 3, "any"),
-            Widget::readout(6, 3, 6, "count"),
+            Widget::readout_text(6, 3, 6, "count", count_held),
         ],
     )
     .spoken(key_state_spoken),
@@ -801,6 +802,16 @@ pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
 /// A MIDI note number as a name with its octave, "C4" for 60.
 pub(crate) fn note_name(note: i32) -> String {
     loom_core::note_text((note - 60) as f32 / 120.0)
+}
+
+/// Key State's count as its readout says it: "3 held".
+fn count_held(read: &PanelRead<'_>) -> String {
+    let count = read
+        .displays
+        .get(KeyState::COUNT_DISPLAY)
+        .copied()
+        .filter(|v| v.is_finite());
+    format!("{} held", count.unwrap_or(0.0).round() as u32)
 }
 
 /// "all" for 0, else the channel number.

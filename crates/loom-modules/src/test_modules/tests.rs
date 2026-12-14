@@ -36,7 +36,10 @@ fn the_panel_has_every_widget_kind() {
     assert!(kinds.contains(&WidgetKind::Meter));
     assert!(kinds.contains(&WidgetKind::Scope));
     assert!(kinds.contains(&WidgetKind::Select));
-    assert!(kinds.contains(&WidgetKind::XyPad { y: "pad_y" }));
+    assert!(kinds.contains(&WidgetKind::XyPad {
+        y: "pad_y",
+        corners: None
+    }));
     assert!(kinds.contains(&WidgetKind::Range {
         high: "span_high",
         vertical: false,
