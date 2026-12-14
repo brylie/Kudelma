@@ -57,7 +57,7 @@ How a player collapses part of a patch into one module with its own ports and pa
 
 1. Every cable from outside the selection into it becomes one **Patch input** inside, and one input port on the tile. Several inner inputs fed from the same outside output share one Patch input.
 2. Every cable from the selection to outside becomes one **Patch output** inside, and one output port. One inner output feeding several outside inputs uses one Patch output.
-3. A port takes the inner port's label, made unique with a number if needed ("in", "in 2").
+3. A port takes the inner port's label, made unique with a number if needed ("in", "in 2"). That name is the port's ID: the file and every cable keep it as written. The tile, its hover text, the inspector, the modulation matrix, and a screen reader show it with a capital first letter ("In", "In 2"), as every module's port label is. *Why:* the IDs stay what the file says, and a sub-patch's ports read like any module's.
 4. A modulation assignment from outside to a parameter inside exposes that parameter, and the assignment targets the exposed parameter on the tile. An assignment from inside to outside gets a Patch output for its source, and targets from the tile's new port. *Why:* assignments never cross a level (modulation rule 10).
 5. MIDI mappings, probes, and data move with their modules.
 6. The Transport and the Scale and Tuning module stay outside, even when selected (rule 8). They count as outside the selection, so their cables become ports by points 1 and 2. If only they are selected, collapse does nothing and the status bar says why.
@@ -136,7 +136,7 @@ Exposing follows [Panels: exposed controls](panels.md#exposed-controls-in-a-sub-
 
 ### Built-in abstractions (Agreed 2026-11-14)
 
-The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700). The built-ins are the Synth voice and the Effect chain (below), the [Chord sequencer](p2-modules.md#the-chord-sequencer-mt-seq-07), and [Euclidean rings](logic-and-gate-tools.md#euclidean-rings-mt-gate-04).
+The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700). The built-ins are the Synth voice and the Effect chain (below), the [Chord sequencer](p2-modules.md#the-chord-sequencer-mt-seq-07), [Euclidean rings](logic-and-gate-tools.md#euclidean-rings-mt-gate-04), the [Vibrato](modulation-sources.md#vibrato-mt-mod-04), [Scale melody and Changing melody](generators.md#scale-melody-and-changing-melody-mt-seq-04), the [Fade](arrangement.md#fade-mt-arr-06), and the [Envelope filter](effect-built-ins.md#envelope-filter-mt-fx-15).
 
 - **They ship as patch files bundled with the app** (`crates/loom-app/library/`, embedded in the binary). They are not copied into the player's library folder. *Why:* copying would write to the player's Documents folder, leave stale copies after an update, and bring back a built-in the player deleted. *Why files and not code:* a built-in is an ordinary patch, the same thing Save to library writes.
 - **The module browser lists them first** in an empty search, with the mark `Built in`. Each row's text is its name, and the area under the list shows its one-sentence description, with the detail `Built in, inserted as a copy`. A row has no menu. Search finds a built-in by its name, `sub-patch`, and `built in` ([module browser](module-browser.md)).
@@ -705,6 +705,7 @@ Points settled while building slice 6 (2026-11-09), beyond what the proposal put
 - Saving a sub-patch with a mode to the library, a sub-patch with a mode filling a role, one surface control across members, and pausing unselected members: follow-ups of slice 6.
 - Follow-ups of [#700](https://github.com/brylie/LoomDSP/issues/700): swapping a nested slot from the outer tile's menu ([#765](https://github.com/brylie/LoomDSP/issues/765)); and a stack filling the roles its inside fills, so the Synth voice can declare Voice ([#766](https://github.com/brylie/LoomDSP/issues/766)).
 - Sharing the library online (M4, FR-SHARE).
+- A built-in that switches between paths by a named choice. A built-in can expose a module's own choice, but no module picks a path by name: the Selector picks by a number, and Select mode gives each member its own inside, so the members cannot share one surface control. So Tremolo, Harmonic tremolo, and Auto-pan are three built-ins ([effect built-ins](effect-built-ins.md#tremolo-harmonic-tremolo-and-auto-pan-mt-fx-03)). Higher-order panels ([#1168](https://github.com/brylie/LoomDSP/issues/1168)) are where this is solved.
 
 ## Open points
 

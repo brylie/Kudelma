@@ -183,26 +183,38 @@ static WIDGETS: [Widget; 7] = [
     Widget::curve(19, 37, "shape", &PHASE_CURVE),
 ];
 
-/// The curve of `curve`, read over time.
-static TIME_CURVE: CurveWidget = CurveWidget::new(17, 8, "time", "level");
+/// The curve of `curve`, read over time, with its live position at the
+/// display value `read`.
+static TIME_CURVE: CurveWidget = CurveWidget::new(17, 8, "time", "level").position("read");
 
 /// The curve of `shape`, a cycle read by phase.
 static PHASE_CURVE: CurveWidget = CurveWidget::new(17, 8, "phase", "level");
 
-/// The display values of [`SEQUENCE`]: the step `pattern` plays.
-static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
-    name: "pattern",
-    label: "Playing step",
-    description: "The step the first lane of the pattern plays, counted from 1; 0 before the first.",
-    kind: DisplayKind::Level,
-    range: DisplayRange {
-        min: 0.0,
-        max: STEPS as f32,
-        unit: "",
-        format: DisplayFormat::Number { decimals: 0 },
+/// The display values of [`SEQUENCE`]: the step `pattern` plays, and where
+/// `read` reads the curves.
+static DISPLAYS: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "pattern",
+        label: "Playing step",
+        description: "The step the first lane of the pattern plays, counted from 1; 0 before the first.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: STEPS as f32,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
     },
-    text: None,
-}];
+    DisplaySpec {
+        name: "read",
+        label: "Read at",
+        description: "Where the curves are read, from 0 to 1.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
 
 /// The grid of `pattern`. The first lane's name is longer than its column,
 /// so it is cut, and it plays the step of the display value `pattern`.
@@ -275,6 +287,8 @@ struct Sequence {
     /// The step the last frame read, for the display value `pattern`:
     /// `None` before the first frame.
     step: Option<usize>,
+    /// Where the last frame read the curves, for the display value `read`.
+    read: f32,
 }
 
 impl Sequence {
@@ -300,6 +314,7 @@ impl Module for Sequence {
         for frame in 0..io.frames() {
             let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
             io.output(Self::OUT)[frame] = curve.value_at(position) + shape.value_at(position) + hold;
+            self.read = position;
 
             let step = ((position * STEPS as f32) as usize).min(STEPS - 1);
             let one = |lane| {
@@ -346,11 +361,13 @@ impl Module for Sequence {
         // Counted from 1, so 0 says nothing plays yet (panel-widgets.md,
         // Step grid, Playing step).
         values[0] = self.step.map_or(0.0, |step| (step + 1) as f32);
+        values[1] = self.read;
     }
 
     fn reset(&mut self) {
         self.player.reset();
         self.step = None;
+        self.read = 0.0;
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -359,6 +376,7 @@ impl Module for Sequence {
         };
         self.player.clone_from(&other.player);
         self.step = other.step;
+        self.read = other.read;
         true
     }
 }

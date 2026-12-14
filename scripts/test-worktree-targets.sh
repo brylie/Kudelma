@@ -150,4 +150,23 @@ if [ "$(id -u)" != 0 ]; then
     grep -Fq 'Cannot read the target root' "$scratch/unreadable.txt"
 fi
 
+
+# The wrapper refuses a crate under its checkout's .claude/worktrees/: that
+# worktree borrowed the checkout's Cargo config. The message names the
+# worktree and the setup command with the checkout's target root. A crate of
+# the checkout itself, and a registry crate, compile (here: run `true`).
+guard="$scratch/guard checkout"
+mkdir -p "$guard/scripts" "$guard/.cargo" "$guard/.claude/worktrees/borrowed/crates/x"
+cp "$scripts_dir/rustc-wrapper.sh" "$guard/scripts/"
+printf '[build]\ntarget-dir = "%s/0123456789abcdef"\n' "$targets" > "$guard/.cargo/config.toml"
+if out=$(LOOM_SCCACHE= PATH=/usr/bin:/bin CARGO_MANIFEST_DIR="$guard/.claude/worktrees/borrowed/crates/x" \
+    sh "$guard/scripts/rustc-wrapper.sh" true 2>&1); then
+    echo 'the wrapper compiled a crate of a worktree that borrowed the config' >&2
+    exit 1
+fi
+printf '%s\n' "$out" | grep -Fq "$guard/.claude/worktrees/borrowed"
+printf '%s\n' "$out" | grep -Fq "scripts/setup-worktree-target.sh \"$targets\""
+printf '%s\n' "$out" | grep -Fq 'mise trust && mise install'
+LOOM_SCCACHE= PATH=/usr/bin:/bin CARGO_MANIFEST_DIR="$guard/crates/x" sh "$guard/scripts/rustc-wrapper.sh" true
+LOOM_SCCACHE= PATH=/usr/bin:/bin CARGO_MANIFEST_DIR="$HOME/.cargo/registry/src/x" sh "$guard/scripts/rustc-wrapper.sh" true
 printf 'worktree target tests passed\n'

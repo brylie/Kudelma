@@ -23,6 +23,8 @@ A patch should be able to breathe on its own: a ball that bounces faster and set
 6. **Angles come out as phases** (0 to 1), and **events come out as triggers.**
 7. **Outputs are in fixed spans,** never scaled by the system's state, so a patch's ranges do not move as the system wanders.
 8. **Algorithms live in `loom-dsp`** (ADR-0035). The modules add ports, parameter mapping, and guards.
+9. **A chaotic system's rate is on a grid** (agreed with the navigator, 2026-12-13, for [#1005](https://github.com/brylie/LoomDSP/issues/1005) and [#995](https://github.com/brylie/LoomDSP/issues/995)). A pitch that sets how fast a chaotic system runs is rounded to a whole number of 1/1024 semitones, and that number becomes hertz by whole octaves, which are exact, times a product of fixed constants (`systems::grid`). It uses no `exp2` or `powf`. Their reference renders compare at tolerance 0. *Why:* chaos grows any difference, so a rate that differs in its last bit between two machines, as `exp2` may, gives two different sounds after a while. Only `+`, `-`, `*`, and `/` round the same everywhere (rule 1). 1/1024 of a semitone is far below what an ear hears.
+10. **A continuous system runs in fixed system-time steps** (`systems::flow`). The `Stepper` takes whole classical Runge-Kutta steps of one size (W. H. Press et al., *Numerical Recipes*, 3rd ed., 2007, section 17.1), and reads the path between the last two with a straight line, at most 64 steps a frame. *Why:* the path through the system is then the same at every sample rate and every speed, and only how fast it is read changes. A step per frame would make 44.1 and 48 kHz take different paths.
 
 ## Bounce (MT-MOD-05)
 
