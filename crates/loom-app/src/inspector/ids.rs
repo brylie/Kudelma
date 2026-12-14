@@ -93,6 +93,30 @@ pub(crate) fn load_audio(panel: &UiId, name: &str) -> UiId {
     part(panel, "data").with(name).with("load")
 }
 
+/// The UI ID of the Table list of the wavetable slot `name`.
+pub(crate) fn table_list(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("table")
+}
+
+/// The UI ID of the Frame length list of the wavetable slot `name`.
+pub(crate) fn frame_length_list(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("frame_length")
+}
+
+/// The Table list beside the Frame length list `id`, or `None` when `id` is
+/// no Frame length list.
+pub(crate) fn table_beside(id: &UiId) -> Option<UiId> {
+    let (last, rest) = id.keys().split_last()?;
+    if *last != loom_ui_core::IdKey::from("frame_length") {
+        return None;
+    }
+    let (first, rest) = rest.split_first()?;
+    let slot = rest
+        .iter()
+        .fold(UiId::panel(first.clone()), |id, key| id.with(key.clone()));
+    Some(slot.with("table"))
+}
+
 /// The UI ID of the **Import Scala file** button of the tuning slot `name`.
 pub(crate) fn import_tuning(panel: &UiId, name: &str) -> UiId {
     part(panel, "data").with(name).with("import")

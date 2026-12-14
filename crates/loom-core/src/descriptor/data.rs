@@ -56,6 +56,19 @@ pub fn wavetable_default_length(samples: usize) -> u32 {
     }
 }
 
+/// The frame lengths the Frame length list offers for a file of `samples`
+/// samples, in its order: One cycle, as `samples` itself, for 2 to 65,536
+/// samples, then each of 256 to 4,096 that holds at least one frame and is
+/// not the whole length, which One cycle already is
+/// (`docs/design/wavetables.md`, Frame length).
+pub fn wavetable_length_choices(samples: usize) -> Vec<u32> {
+    let one_cycle = (2..=65_536).contains(&samples).then_some(samples as u32);
+    let lengths = WAVETABLE_FRAME_LENGTHS
+        .into_iter()
+        .filter(|&length| (length as usize) < samples);
+    one_cycle.into_iter().chain(lengths).collect()
+}
+
 /// How many frames of `length` a table of `samples` samples plays: the whole
 /// ones that fit, up to [`MAX_TABLE_FRAMES`].
 pub fn wavetable_frames(samples: usize, length: u32) -> usize {

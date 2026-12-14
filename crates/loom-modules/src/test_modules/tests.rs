@@ -10,8 +10,9 @@ fn every_test_module_registers() {
     for descriptor in ALL {
         // The Buffer Reader waits here under its own ID until each audio
         // file can state its rights (buffer-reader.md, rule 18), and the
-        // Slice Map waits beside it (sampling.md, rule 8).
-        let waiting = [sample::READER.id, sample::SLICES.id].contains(&descriptor.id);
+        // Slice Map waits beside it (sampling.md, rule 8), as does the
+        // Wavetable oscillator, whose table slot takes a file too.
+        let waiting = [sample::READER.id, sample::SLICES.id, crate::osc::WAVETABLE.id].contains(&descriptor.id);
         assert!(descriptor.id.starts_with("test.") || waiting, "{}", descriptor.id);
     }
 }

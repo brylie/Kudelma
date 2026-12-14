@@ -5,9 +5,9 @@
 //! run its own phase while the input has no cable. A module that declares
 //! it and forgets the branch reads a constant 0 and plays silence, while its
 //! help page still says "own phase". The list comes from the registry, so a
-//! new module is checked without anyone adding it here. The Buffer Reader is
-//! added by its ID while it is a test module, with the shared test audio
-//! (buffer-reader.md, rule 22). It runs its own `Phasor` (rule 3, a departure
+//! new module is checked without anyone adding it here. The Buffer Reader and
+//! the Wavetable oscillator are added by their IDs while they are test
+//! modules, with the shared test audio and Basic (buffer-reader.md, rule 22). It runs its own `Phasor` (rule 3, a departure
 //! from ADR-0042 item 2), so it is checked for an own phase that moves and a
 //! cable that replaces it, and no check here matches it to a Phase module.
 
@@ -25,7 +25,7 @@ const FRAMES: usize = 4_800;
 fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
     loom_modules::registry()
         .iter()
-        .chain(std::iter::once(&sample::READER))
+        .chain([&sample::READER, &loom_modules::osc::WAVETABLE])
         .filter(|d| d.role.factory().is_some())
         .filter_map(|d| {
             d.inputs

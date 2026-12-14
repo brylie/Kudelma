@@ -345,3 +345,18 @@ fn the_levels_count_for_the_frames_played() {
         loom_dsp::wavetable::levels::ALL_SAMPLES
     );
 }
+
+/// The Frame length list offers One cycle and each length that holds a frame
+/// and is not the whole file (`docs/design/wavetables.md`, the defaults and
+/// the list).
+#[test]
+fn the_frame_length_list_offers_what_holds_a_frame() {
+    use crate::wavetable_length_choices as choices;
+    assert_eq!(choices(1_500), [1_500, 256, 512, 1_024]);
+    assert_eq!(choices(1_024), [1_024, 256, 512]);
+    assert_eq!(choices(2_048), [2_048, 256, 512, 1_024]);
+    assert_eq!(choices(64 * 1_024), [65_536, 256, 512, 1_024, 2_048, 4_096]);
+    assert_eq!(choices(65_537), [256, 512, 1_024, 2_048, 4_096]);
+    assert_eq!(choices(3), [3]);
+    assert!(choices(1).is_empty());
+}

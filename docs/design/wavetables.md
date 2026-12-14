@@ -3,14 +3,14 @@
 How a wavetable is held, made ready, and read without aliasing, by the Wavetable oscillator and by the LFO's Wavetable shape.
 
 - **Kind:** living specification.
-- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14), and in loom-core and loom-patch the `wavetable` option, its registry checks, the frame length on `Buffer`, `misfit`, `SlotData::Builtin`, the patch format, and in `Controller` the levels each place plays, built apart and swapped in (rules 13, 14, and 16, the engine side). `loom render` and the module harness build every table's levels before they play (rule 15). The app builds each table's levels off the UI thread while the old table plays (rules 13 and 14), builds them all before it plays in a run with no window (rule 15), and makes Basic when it starts (rule 22). The desktop loader keeps a table's original whole, gives a chosen file the default frame length, and reads the length a patch states, refusing one that cannot be read. The one count holds a loaded table's levels (rule 26) and each built-in table once (rule 27), the same when a patch opens and while it is open. The Building messages, the Frame length list, and the refusals of edits (rule 28) are not built yet. Every criterion left unticked is not built yet.
+- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14), and in loom-core and loom-patch the `wavetable` option, its registry checks, the frame length on `Buffer`, `misfit`, `SlotData::Builtin`, the patch format, and in `Controller` the levels each place plays, built apart and swapped in (rules 13, 14, and 16, the engine side). `loom render` and the module harness build every table's levels before they play (rule 15). The app builds each table's levels off the UI thread while the old table plays (rules 13 and 14), builds them all before it plays in a run with no window (rule 15), and makes Basic when it starts (rule 22). The desktop loader keeps a table's original whole, gives a chosen file the default frame length, and reads the length a patch states, refusing one that cannot be read. The one count holds a loaded table's levels (rule 26) and each built-in table once (rule 27), the same when a patch opens and while it is open. The Wavetable oscillator is built and registered with the test modules, until each audio file can state its rights; its panel shows no wave until the frames view ([#288](https://github.com/brylie/LoomDSP/issues/288), M4) is built. The inspector shows a table's words, its Table list, and its Frame length list, and a load says its frames. The Building and Built messages, and a failed build's words, are built. The refusals of edits (rule 28), the row and warning of an unknown built-in table, and the LFO's Wavetable shape are not built yet. Every criterion left unticked is not built yet.
 - **Decision behind it:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (band-limited levels built at load). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
 - **Use case and requirements:** FR-LIB-02 (the wavetable reader), FR-LIB-04 (the LFO), FR-LIB-19 (module data). Catalogue entries [MT-SRC-01 and MT-MOD-01](../product/module-catalogue.md), the "wavetable" choice of trait TR-01 (shape source).
 - **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
 - **Background:** [Wavetables](../learn/wavetables.md) explains what a wavetable is, why reading one fast aliases, and how levels stop it. [Phase and cycles](../learn/phase-and-cycles.md) explains the phase. The measurements behind the numbers here are in the research snapshot [Wavetable aliasing](../research/2026-12-wavetable-aliasing.md).
 - **Prior art:** many hardware and software synthesizers read single cycles from a table and move a position through several of them. Tables of 256 frames of 2,048 samples are a common size in today's tools. We take that convention, not any tool's design, names, or tables.
 - **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01). The frames view is [#288](https://github.com/brylie/LoomDSP/issues/288).
-- **Code:** the FFT and the direct DFT are `crates/loom-dsp/src/fft.rs`; the levels, the built-in tables' frames, and the reader are `crates/loom-dsp/src/wavetable/`, with the cubic in `crates/loom-dsp/src/interpolate.rs`. Not built: the module in `crates/loom-modules/src/osc.rs`, beside the other oscillators; the LFO shape in `lfo.rs`.
+- **Code:** the FFT and the direct DFT are `crates/loom-dsp/src/fft.rs`; the levels, the built-in tables' frames, and the reader are `crates/loom-dsp/src/wavetable/`, with the cubic in `crates/loom-dsp/src/interpolate.rs`. The oscillator is `crates/loom-modules/src/osc/wavetable.rs`, beside the other oscillators. Not built: the LFO shape in `lfo.rs`.
 
 ## Goal
 
@@ -22,7 +22,10 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 
 ### The Wavetable oscillator
 
-`loom.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside Sine, Saw, Pulse, and Triangle. It has their ports, their knobs, and their rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `phase_mod` input that moves where the table is read, and the Sound source role.
+`loom.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside Sine, Saw, Pulse, and Triangle. It has their knobs and their rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `phase_mod` input that moves where the table is read, and the Sound source role.
+
+- **No `sync` input.** It has the other oscillators' ports except hard sync's. A Phase Reset module ahead of the `phase` input restarts the wave on a trigger instead. *Why:* hard sync smooths the jump at each restart by the shape of the wave ([hard sync](oscillators.md#hard-sync)), and a loaded table has no known shape. A restart from a phase is a phase's job, which Phase Reset already does.
+- **A test module for now.** Its `table` slot takes an audio file, so it is registered with the test modules (`--test-modules`) until each audio file can state its rights, as the [Buffer Reader](buffer-reader.md) is ([module data](module-data.md), Status). Its help page and its place in the module list wait for that too.
 
 | | Name | Signal | With no cable | What it does |
 |---|---|---|---|---|
@@ -41,8 +44,8 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 |---|---|---|---|
 | `table` | Table | buffer, mono, a wavetable | The wavetable. With nothing loaded, it plays the built-in table **Basic**. |
 
-- **The panel** shows the Waveform widget with its frames ([#288](https://github.com/brylie/LoomDSP/issues/288)), bound to `table` with `position` as its marker, then Tune, Octave, and Position.
-- **A display value,** `position`, gives the frame that is read now, from 0 to 1, with modulation. The frames view draws it as the thin line on its strip.
+- **The panel** shows Tune, Octave, and Position. The Waveform widget with its frames ([#288](https://github.com/brylie/LoomDSP/issues/288)), bound to `table` with `position` as its marker, joins them above when #288 is built; until then the panel shows no wave. *Why not the shape preview:* the preview samples a function of the parameters, and cannot read a slot's table.
+- **A display value,** `position`, labelled Read position, gives the frame that is read now, from 0 to 1, with modulation. The frames view draws it as the thin line on its strip, once [#288](https://github.com/brylie/LoomDSP/issues/288) is built.
 - **`position` is smoothed over 5 ms,** the default for a parameter ([P1 modules](p1-modules.md), rule 3). The time is set with `ParamSpec::smooth`, so modulation is added unsmoothed ([modulation](modulation.md), rule 7). The module implements `param_glide` for it, so the first assignment on `position` does not step.
 
 ### The LFO's Wavetable shape
@@ -102,6 +105,7 @@ The Table row's words, which are also the slot node's value for a screen reader:
 | A built-in table | `Harmonics, 64 frames` |
 | A file | `64 frames of 2,048, mono` |
 | A file whose levels are being built | `Building 64 frames` |
+| A file whose levels could not be built | `Could not build 64 frames`. The table it played before plays on |
 | A file being read | `Loading`, as for [any slot](module-data.md#loading-audio-into-a-slot) |
 | A file that is missing, cannot be read, or has no room in memory | `Missing: a-6-table.1.flac`, `Could not read: a-6-table.1.flac` with its reason, or `Not loaded: a-6-table.1.flac`, as for any slot. Reasons are such as `its frame length, 1,024, is longer than the file` and `its frame length, 300, is not one that this version reads`. The slot plays its default, Basic |
 | A built-in table this build does not know | `Unknown table "wobble": plays Basic` |
@@ -116,15 +120,19 @@ The Table row's words, which are also the slot node's value for a screen reader:
 | When | The status bar says | As |
 |---|---|---|
 | A file was loaded | `Loaded "pad.wav" into "Table": 32 frames of 2,048. Change Frame length if it sounds wrong.` With One cycle: `Loaded "cycle.wav" into "Table": One cycle: 1 frame of 600. Change Frame length if it sounds wrong.` | Spoken info |
-| A file was loaded, and its end is not a whole frame | The same, then ` The last 952 samples are not played.` | Spoken info |
-| A loaded file is longer than 1,048,576 samples | The cut among the load's changes, in frames of the table's length, the file's last one counted when it is not whole: `kept the first 512 frames of 624` for frames of 2,048 | Spoken info |
+| A file was loaded, and its end is not a whole frame | The same, then ` The last 952 samples are not played.` It is said only when what is left is shorter than one frame. A file with more frames than a table holds plays its first ones, and the cut says so | Spoken info |
+| A loaded file is longer than 1,048,576 samples | The cut among the load's changes, in frames of the table's length, the file's last one counted when it is not whole: `kept the first 512 frames of 624` for frames of 2,048. The frames and their length still come first, as in any load: `256 frames of 4,096, kept the first 256 frames of 258`. *Why:* the cut counts frames, and only the head says how long they are | Spoken info |
 | A loaded file has 1 sample | `Could not load "click.wav": it is shorter than one frame of 2 samples.` | Warning |
 | A build after a change of frame length or of table takes more than 250 ms | `Building "Table"`, then `Built "Table"` | Spoken info |
+| A build fails, as when there is not enough memory | `Could not build "Table": there is not enough memory. It plays the table it played before.` | Warning |
 | A stated frame length cannot be read | `Could not read "Song.audio/a-6-table.1.flac": its frame length, 1,024, is longer than the file. "Table" plays Basic.` | Warning |
 | A table would pass the memory limit | For a change to 256 frames of 1,024, whose levels take 25.3 MB: `Cannot change frame length: its levels need about 30 MB, and the patch's audio would need more than 1 GB of memory`. Each way in has its own start, such as `Could not load "pad.wav":` or `Cannot change table:`. The first LFO of a patch counts Basic's 0.4 MB, also on a sine: `Cannot add LFO: its built-in wavetable needs about 10 MB, and the patch's audio would need more than 1 GB of memory` | Warning |
+| The pointer rests on the Table list | `Table: the frames this slot plays. A built-in table replaces a loaded file.` | Hover text |
+| The pointer rests on the Frame length list | `Frame length: the samples in one cycle of the file. A wrong length plays at the wrong pitch.` | Hover text |
 | A patch names an unknown built-in table | `Wavetable "Table": this version does not know the table "wobble". It plays Basic, and saving keeps the name.` | Warning |
 
 - **A load** has no build message of its own. Its row says `Loading` while the file is read, then `Building 64 frames` while the levels are built. The status bar says `Loading "pad.wav"` through both, then the Loaded message.
+- **Only the player's own changes speak:** a choice in the Table list or the Frame length list, and a load. A build that an undo, a redo, a paste, or opening a patch starts says nothing, as the step's own words are what the player waits on. A build shared by two places is said by the label of the place that was changed.
 - **A build stopped** by New, Open, or Quit says nothing, as the patch it served is gone. **A build that another edit replaces** says nothing either: `Built` follows only the latest build.
 - **The count of frames** reads `1 frame` for one, and `frames` for more. The load message names the frame length as the Frame length list shows it, so a file of exactly 2,048 samples loads as `One cycle: 1 frame of 2,048`.
 - **Status messages about the slot name it by its label,** as the load does: `"Table"`. Undo steps keep the convention of [undo](undo.md), named after the module: **change table of Wavetable**, which on an LFO reads **change table of LFO**.
@@ -291,10 +299,11 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **The top band:** from a step of 1/1,400, every harmonic up to 0.26 of the sample rate plays within 1.5 dB of its level in the frame. A dense sweep of the step checks it.
 - [x] **A pitch sweep** has no jump: at every change of level pair, the weight reaches 1 on the last level of one pair exactly where the next pair starts at 0, so both sides play the same mix. A test checks the weight on both sides of each change.
 - [x] **Read back bit for bit:** a frame of 2,048, at position 0 and at position 1, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
-- [ ] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `phase_mod` at audio rate, with `position` modulated at audio rate, during a table's ramp, and for the LFO's Wavetable shape (`loom-test` harness).
-- [ ] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`).
-- [ ] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
-- [ ] **`param_glide`:** the first assignment on `position` does not step (`tests/param_glide.rs`).
+- [x] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `phase_mod` at audio rate, with a step of `position` (`loom-test` harness), and with `position` modulated at audio rate and during a table's ramp (`tests/wavetable_data.rs`, in an engine).
+- [ ] **Block sizes** likewise for the LFO's Wavetable shape.
+- [x] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`: the oscillator in the shared walk, and on eight voices through three swaps and their ramps).
+- [x] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
+- [x] **`param_glide`:** the first assignment on `position` does not step (`tests/param_glide.rs`).
 - [x] **The guards:** a step of 0, and a phase that is not a number, play level 0; a phase of 1.25 reads as 0.25; a step of 0.3 plays level 18 alone; the first sample after `reset` reads level 0; a position of 1 reads the last frame alone.
 
 ### Levels and tables
@@ -309,7 +318,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 ### Frame length and memory
 
 - [ ] **The original is kept whole:** a file of 3,000 samples loads as One cycle. Choosing 256 then gives 11 frames, and One cycle again gives the whole 3,000 samples. A file of 256 × 4,096 samples loads as 256 frames of 2,048, which play its first half, and choosing 4,096 gives 256 frames of 4,096. Both save and reopen with every sample.
-- [ ] **The defaults and the list:** a file of 1,500 samples loads as One cycle, and its list offers One cycle, 256, 512, and 1,024. A file of 1,024 samples offers One cycle, 256, and 512, not 1,024. A file of 64 × 1,024 samples loads as 32 frames of 2,048. Choosing 1,024 gives 64 frames, as one undo step, and the patch writes `frame_length: Some(1024)`.
+- [x] **The defaults and the list:** a file of 1,500 samples loads as One cycle, and its list offers One cycle, 256, 512, and 1,024. A file of 1,024 samples offers One cycle, 256, and 512, not 1,024. A file of 64 × 1,024 samples loads as 32 frames of 2,048. Choosing 1,024 gives 64 frames, as one undo step, and the patch writes `frame_length: Some(1024)`.
 - [ ] **Stated lengths:** for a file of 3,000 samples, 300 and 8,192 cannot be read, and neither can 4,096, which is longer than the file. 3,000 is read as One cycle. A file that cannot be read plays Basic, with the warning.
 - [ ] **Memory:** a table of 256 frames of 2,048 counts 2.1 MB for its original and 23.2 MB for its levels. One of 256 frames of 1,024 counts 1.05 MB and 25.3 MB. Harmonics counts 6.3 MB once, for two places.
 - [ ] **Refusals:** past the memory limit, a load, a change of frame length, a Table choice, and a paste of a module that plays Harmonics are refused with the words above, and change nothing. A patch with one LFO on shape 0 counts Basic, 0.4 MB.
@@ -321,21 +330,21 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **`misfit` in a wavetable slot** takes a file of 3,000 samples at 256, and refuses empty audio, stereo audio, 1,048,577 samples, 200 samples at 256, and a frame length of 300 or 8,192. It takes 3,000 samples in frames of 3,000, One cycle. A slot in frames without the option still refuses 3,000 samples at 256.
 - [ ] **Undo memory:** after Table choices that replace ten full tables loaded from files, the history holds their originals and no levels, and stays within its 256 MB. Undo builds the levels again, with the old table playing meanwhile.
 - [ ] **The row's words** are as in the table above, for each state, and each is the slot node's value for a screen reader.
-- [ ] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.
-- [ ] **The words:** a load names the chosen length and the samples not played, and a file of 2,048 samples says `One cycle: 1 frame of 2,048`; a build of 250 ms or less says nothing; a longer build says its two messages; a build that a second change of frame length replaces says nothing, and only the second says `Built "Table"`; each failure is a warning.
+- [x] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.
+- [x] **The words:** a load names the chosen length and the samples not played, and a file of 2,048 samples says `One cycle: 1 frame of 2,048`; a build of 250 ms or less says nothing; a longer build says its two messages; a build that a second change of frame length replaces says nothing, and only the second says `Built "Table"`; each failure is a warning.
 - [ ] **The LFO:** shape 5 shows Position, the frames view, and the Table row, and the other shapes hide them. `out90` reads a quarter cycle ahead. Synced to the bar phase, it follows the transport.
 
 ### Accessibility
 
 Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contrast, which the floors test checks.
 
-- [ ] The Table list is a combo box named `Table`, whose value is `Basic` in an empty slot and `From file` with a file loaded. The Frame length list is a combo box named `Frame length`, whose value is `2,048 samples` for a table of 32 frames of 2,048 and `One cycle` for a file of 600 samples. Each works by keyboard alone.
-- [ ] The frames view reads `Table, 64 frames of 2,048, position 0.37, frame 24 of 64` from the base position, and a moving read position changes nothing that is announced.
-- [ ] The Position knob and the marker are one parameter node.
-- [ ] With reduced motion on, the position line steps every 250 ms.
-- [ ] A build or a failure is announced as the Words table says; a change of the row's words is not.
+- [x] The Table list is a combo box named `Table`, whose value is `Basic` in an empty slot and `From file` with a file loaded. The Frame length list is a combo box named `Frame length`, whose value is `2,048 samples` for a table of 32 frames of 2,048 and `One cycle` for a file of 600 samples. Each works by keyboard alone.
+- [ ] The frames view reads `Table, 64 frames of 2,048, position 0.37, frame 24 of 64` from the base position, and a moving read position changes nothing that is announced. Waits for [#288](https://github.com/brylie/LoomDSP/issues/288).
+- [ ] The Position knob and the marker are one parameter node. Waits for #288.
+- [ ] With reduced motion on, the position line steps every 250 ms. Waits for #288.
+- [x] A build or a failure is announced as the Words table says; a change of the row's words is not.
 - [ ] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while Position has focus, focus is on the Shape list.
-- [ ] The position line is a style token, and meets 3:1 against the strip in the floors test.
+- [ ] The position line is a style token, and meets 3:1 against the strip in the floors test. Waits for #288.
 
 ## Out of scope
 

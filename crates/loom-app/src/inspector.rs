@@ -417,6 +417,9 @@ pub struct BufferRow {
     /// True while audio the player picked loads: the button then does
     /// nothing.
     pub loading: bool,
+    /// The Table and Frame length lists of a wavetable slot
+    /// (`docs/design/wavetables.md`, In the inspector).
+    pub table: Option<crate::audio_data::TableRow>,
 }
 
 /// One tuning slot of a module: what it holds, **Import Scala file**, and
@@ -1317,6 +1320,12 @@ impl App {
         if has(self, &focused) {
             return;
         }
+        // A wavetable's Frame length list that goes leaves the focus on its
+        // Table list (wavetables.md, Accessibility).
+        if let Some(table) = ids::table_beside(&focused).filter(|table| has(self, table)) {
+            self.effect(loom_ui::Effects::focus(table));
+            return;
+        }
         let place = before.iter().position(|row| focused.is_under(row));
         let near = place.and_then(|place| {
             let after = self.own_rows();
@@ -1786,6 +1795,11 @@ impl App {
                 let limits = spec.buffer()?;
                 let (text, loading) = self.session.audio.row(id, index, data, limits, rate);
                 let text = with_left_channel(text, node.descriptor, data, row_plays(loading, data, limits, rate));
+                // A table's own words, once nothing is loading into it.
+                let text = match loading {
+                    false => self.table_words(id, index, data).unwrap_or(text),
+                    true => text,
+                };
                 Some(BufferRow {
                     index,
                     name: spec.name,
@@ -1793,6 +1807,7 @@ impl App {
                     description: spec.description,
                     text,
                     loading,
+                    table: self.table_row(id, index, data),
                 })
             })
             .collect()
