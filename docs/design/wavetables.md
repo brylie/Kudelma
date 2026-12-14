@@ -45,7 +45,7 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 | `table` | Table | buffer, mono, a wavetable | The wavetable. With nothing loaded, it plays the built-in table **Basic**. |
 
 - **The panel** shows Tune, Octave, and Position. The Waveform widget with its frames ([#288](https://github.com/brylie/LoomDSP/issues/288)), bound to `table` with `position` as its marker, joins them above when #288 is built; until then the panel shows no wave. *Why not the shape preview:* the preview samples a function of the parameters, and cannot read a slot's table.
-- **A display value,** `position`, gives the frame that is read now, from 0 to 1, with modulation. The frames view draws it as the thin line on its strip, once [#288](https://github.com/brylie/LoomDSP/issues/288) is built.
+- **A display value,** `position`, labelled Read position, gives the frame that is read now, from 0 to 1, with modulation. The frames view draws it as the thin line on its strip, once [#288](https://github.com/brylie/LoomDSP/issues/288) is built.
 - **`position` is smoothed over 5 ms,** the default for a parameter ([P1 modules](p1-modules.md), rule 3). The time is set with `ParamSpec::smooth`, so modulation is added unsmoothed ([modulation](modulation.md), rule 7). The module implements `param_glide` for it, so the first assignment on `position` does not step.
 
 ### The LFO's Wavetable shape
@@ -296,7 +296,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **Read back bit for bit:** a frame of 2,048, at position 0 and at position 1, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
 - [x] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `phase_mod` at audio rate, with a step of `position` (`loom-test` harness), and with `position` modulated at audio rate and during a table's ramp (`tests/wavetable_data.rs`, in an engine).
 - [ ] **Block sizes** likewise for the LFO's Wavetable shape.
-- [x] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`: the oscillator in the shared walk, and the swap through the reader it uses).
+- [x] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`: the oscillator in the shared walk, and on eight voices through three swaps and their ramps).
 - [x] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
 - [x] **`param_glide`:** the first assignment on `position` does not step (`tests/param_glide.rs`).
 - [x] **The guards:** a step of 0, and a phase that is not a number, play level 0; a phase of 1.25 reads as 0.25; a step of 0.3 plays level 18 alone; the first sample after `reset` reads level 0; a position of 1 reads the last frame alone.

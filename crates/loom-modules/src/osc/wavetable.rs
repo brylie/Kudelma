@@ -72,7 +72,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
     ),
     displays: &[DisplaySpec {
         name: "position",
-        label: "Position",
+        label: "Read position",
         description: "The frame read now, from 0 to 1, with modulation.",
         kind: DisplayKind::Level,
         range: DisplayRange {
