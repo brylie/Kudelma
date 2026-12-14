@@ -40,7 +40,13 @@ else
         # A time limit can stop an install mid-unpack; finish what it left,
         # or the next attempt fails on "dpkg was interrupted".
         sudo timeout "$limit" dpkg --configure -a || true
-        if update && install "$@"; then
+        # A failed update still refreshes the lists it could reach. One
+        # third-party list the runner image adds (packages.microsoft.com)
+        # once answered 403 and failed the whole update, though the Ubuntu
+        # lists the packages come from were fine. So install anyway; the
+        # install itself fails if a package is really missing.
+        update || echo "ci-apt-install: apt-get update reported errors; installing anyway"
+        if install "$@"; then
             status=0
             break
         fi
