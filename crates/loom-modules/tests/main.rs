@@ -72,6 +72,7 @@ mod slots;
 mod spike_recovery;
 mod stereo_mixer;
 mod stereo_tools;
+mod string_model;
 mod strum;
 mod subpatches;
 mod sync;

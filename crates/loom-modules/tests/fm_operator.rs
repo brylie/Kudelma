@@ -118,7 +118,7 @@ fn ratio_over_divide_sets_the_frequency() {
 
 /// Chowning's spectrum: a modulator at level L into a carrier gives the
 /// index I = 2πL, and the carrier and the side frequencies n steps away on
-/// either side have amplitude |J_n(I)| (Chowning 1973, eq. 1 and Fig. 3).
+/// either side have amplitude |J_n(I)| (Chowning 1973, eq. 1 and Fig. 2).
 /// The carrier is at 8 times the note and the modulator at the note, so no
 /// lower side frequency reflects through 0 Hz onto a measured one, as it
 /// would at c:m = 1/1.

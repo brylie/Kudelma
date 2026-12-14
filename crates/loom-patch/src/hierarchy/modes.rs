@@ -425,6 +425,7 @@ impl Hierarchy {
             .exposed
             .iter()
             .map(|e| Exposed {
+                hover: e.hover.clone(),
                 name: e.name.clone(),
                 module: member_lid,
                 item: e.outward(),
@@ -489,6 +490,7 @@ impl Hierarchy {
             .filter_map(|e| {
                 let through = inner.exposed.iter().find(|i| i.is_outward(&e.item))?;
                 Some(Exposed {
+                    hover: e.hover.clone().or_else(|| through.hover.clone()),
                     name: e.name.clone(),
                     module: through.module,
                     item: through.item.clone(),

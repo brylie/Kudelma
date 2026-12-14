@@ -332,6 +332,7 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/polysynth-large.ron", &[91], ONE, ONE),
     ("examples/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
     ("examples/patches/polysynth.ron", &[6], TENTH, ONE),
+    ("examples/patches/string-model.ron", &[5, 16], ONE, ONE),
     ("examples/patches/subtractive.ron", &[6], ONE, ONE),
     ("examples/patches/fm-operator.ron", &[2, 7], ONE, ONE),
     ("examples/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
