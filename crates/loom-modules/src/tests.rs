@@ -232,6 +232,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     // keep-sorted start
     "a",
     "add",
+    "any",
     "as",
     "auto",
     "b",
@@ -270,6 +271,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "in",
     "jump",
     "keep",
+    "key",
     "knee",
     "law",
     "left",

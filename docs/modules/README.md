@@ -162,15 +162,18 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Audio In](loom.io.audio-in.md) | `loom.io.audio-in` | Brings a pair of channels from the selected audio input into the patch. |
 | [Audio Out](loom.io.audio-out.md) | `loom.io.audio-out` | Sends a mono or stereo signal to the audio output. |
 | [Button](loom.control.button.md) | `loom.control.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
+| [Key State](loom.io.key-state.md) | `loom.io.key-state` | Reports whether one key is held on the MIDI input, whether any key is, and how many are. |
 | [Level Meter](loom.display.meter.md) | `loom.display.meter` | Shows the peak and RMS level of its input. Passes the input through unchanged. |
 | [MIDI Controller](loom.io.midi-controller.md) | `loom.io.midi-controller` | Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Controllers and aftertouch go from 0 to 1, bend from -1 to 1. |
 | [MIDI Note](loom.io.midi-note.md) | `loom.io.midi-note` | Allocates MIDI notes to voices, with pitch bend, pressure, and timbre. |
 | [Macro](loom.control.macro.md) | `loom.control.macro` | One knob whose value is a signal. Assign it to many parameters, so one knob shapes a whole sound. |
+| [Note Monitor](loom.display.note-monitor.md) | `loom.display.note-monitor` | Shows the last note and the last controller the MIDI input sent, to check a setup. |
 | [Number](loom.display.number.md) | `loom.display.number` | A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. Passes the input through unchanged. |
 | [Patch Input](loom.struct.input.md) | `loom.struct.input` | An input port of a sub-patch. Inside a sub-patch, cables into the port continue from here; at the top level it outputs silence. |
 | [Patch Output](loom.struct.output.md) | `loom.struct.output` | An output port of a sub-patch. Inside a sub-patch, the cable into it continues out of the port; at the top level it does nothing. |
 | [Scope](loom.display.scope.md) | `loom.display.scope` | Shows its input over time. Passes the input through unchanged. |
 | [Spectrum](loom.display.spectrum.md) | `loom.display.spectrum` | Shows the frequency content of its input. Passes the input through unchanged. |
+| [XY Pad](loom.control.xy-pad.md) | `loom.control.xy-pad` | A point on a square: its X and Y, and four corner levels that blend at a steady loudness. |
 | [XY Scope](loom.display.xy.md) | `loom.display.xy` | Shows one signal against another. Passes both inputs through unchanged. |
 
 ## Slot roles

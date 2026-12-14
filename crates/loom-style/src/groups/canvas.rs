@@ -454,6 +454,20 @@ crate::group! {
         /// to show: closer, they would merge into a bar, so the line shows
         /// alone.
         curve_point_room: Size,
+        /// The side of the square round a curve's point that takes a press
+        /// on it, in world units: the 24 px target of WCAG 2.2 SC 2.5.8 at
+        /// 100% zoom (panel-widgets.md, Curve, Pointer).
+        curve_point_target: Size,
+        /// The width of a curve's live position line, in world units, in
+        /// `faces.now` (panel-widgets.md, Curve, Live position).
+        curve_now_width: Stroke,
+        /// The side of the ring where a curve's live position meets its
+        /// line, in world units: wider than a point's dot, so the two never
+        /// read alike.
+        curve_now_dot: Size,
+        /// How far from a curve's line, either side, a press takes the
+        /// segment there, in world units.
+        curve_line_target: Size,
         /// The least height of the filled bar in a cell whose gate is on, in
         /// a lane of gates and values: an on gate with no value still shows
         /// a filled shape, not only a frame of another colour (SC 1.4.1).
