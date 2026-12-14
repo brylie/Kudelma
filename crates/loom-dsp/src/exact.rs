@@ -5,7 +5,8 @@
 //! bit between machines. A logarithmic parameter's modulated value goes
 //! through `2^x` (`ParamMapper::denormalize`), as does every pitch turned
 //! into Hz and every level in dB turned into a gain, and a chaotic module grows a
-//! last-bit difference into a different sound (living-systems.md, rule 1).
+//! last-bit difference into a different sound (modulation.md, Parameter
+//! mapping, "The power of 2 is exact").
 //! This one is the same everywhere.
 //!
 //! **Method** (first principles). `x = n + f` with `n` whole and `f` in
