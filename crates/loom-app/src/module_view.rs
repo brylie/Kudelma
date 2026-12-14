@@ -172,10 +172,12 @@ impl App {
         }
     }
 
-    /// Sends a module the MIDI message it reads, if it reads MIDI.
+    /// Sends a module the MIDI messages it reads, if it reads MIDI.
     pub(crate) fn play_midi_to(&self, descriptor: &ModuleDescriptor) {
-        if let (Some(event), Some(midi)) = (sources::midi(descriptor), &self.rig.midi.input) {
-            loom_host_desktop::send_midi(midi, event);
+        if let Some(midi) = &self.rig.midi.input {
+            for event in sources::midi(descriptor) {
+                loom_host_desktop::send_midi(midi, event);
+            }
         }
     }
 }

@@ -21,7 +21,7 @@ mod pickers;
 mod playing;
 pub(crate) use curves::curve_view;
 pub(crate) use pickers::{picker_view, picker_words};
-pub(crate) use playing::fill_playing;
+pub(crate) use playing::{fill_playing, fill_positions};
 
 #[cfg(test)]
 mod tests;
@@ -89,16 +89,26 @@ fn shown_pattern(node: &Node, index: usize, newest: Option<&Arc<Pattern>>) -> Op
     }
 }
 
-/// The newest pattern of one slot, while the engine does not have it: the
-/// module, the slot, and the pattern.
-pub(crate) type Newest<'a> = Option<(loom_core::ModuleId, usize, &'a Arc<Pattern>)>;
+/// The newest pattern or curve of one slot, while the engine does not have
+/// it: the module, the slot, and the data.
+pub(crate) type Newest<'a> = Option<(loom_core::ModuleId, usize, &'a SlotData)>;
 
 /// The newest pattern for slot `index` of module `module`, if `newest` is
-/// of that slot.
+/// a pattern of that slot.
 fn newest_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Arc<Pattern>> {
-    newest
-        .filter(|&(id, slot, _)| id.0 == module && slot == index)
-        .map(|(_, _, pattern)| pattern)
+    match newest.filter(|&(id, slot, _)| id.0 == module && slot == index)? {
+        (_, _, SlotData::Pattern(pattern)) => Some(pattern),
+        _ => None,
+    }
+}
+
+/// The newest curve for slot `index` of module `module`, if `newest` is a
+/// curve of that slot.
+fn newest_curve_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Arc<loom_core::Curve>> {
+    match newest.filter(|&(id, slot, _)| id.0 == module && slot == index)? {
+        (_, _, SlotData::Curve(curve)) => Some(curve),
+        _ => None,
+    }
 }
 
 /// The pattern a step grid shows, its slot's lane kinds, each
@@ -470,7 +480,9 @@ impl DataWidgets {
                 if let loom_core::WidgetKind::Curve { .. } = widget.kind {
                     let key = (crate::surface::drawn_tile(hierarchy, id.0), index);
                     seen.insert(key);
-                    let source = curves::CurveSource::of(id.0, node, widget);
+                    let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
+                    let newest = slot.and_then(|slot| newest_curve_of(newest, id.0, slot));
+                    let source = curves::CurveSource::of(id.0, node, widget, newest);
                     if self.curve_sources.get(&key) != Some(&source) {
                         self.builds += 1;
                         let data = curves::shown(node, widget, &source);

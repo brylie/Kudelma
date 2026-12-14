@@ -105,8 +105,8 @@ pub const KNOB_ROWS: u8 = 3;
 
 impl Widget {
     /// This widget, `width` grid units wide: a number, a select list, or a
-    /// vertical fader as wide as what it lines up with (panels.md, A given
-    /// size).
+    /// vertical fader as wide as what it lines up with, or an XY pad as wide
+    /// as its tile, which then stays square (panels.md, A given size).
     pub const fn wide(mut self, width: u8) -> Self {
         self.width = Some(width);
         self
@@ -1104,7 +1104,11 @@ impl ModuleDescriptor {
         // scrollbar, as tall as a lane, so its arrows are a 24 px target.
         let bar = if self.grid_scrolls(widget) { BAR_UNITS } else { 0 };
         let height = height.saturating_add(bar);
-        (widget.width.unwrap_or(width), height)
+        // An XY pad given a width stays square: it is as tall as it is wide.
+        match (widget.kind, widget.width) {
+            (WidgetKind::XyPad { .. }, Some(given)) => (given, given),
+            _ => (widget.width.unwrap_or(width), height),
+        }
     }
 
     /// True when `widget` shows for these parameter values: a control while
@@ -1512,9 +1516,10 @@ impl ModuleDescriptor {
                         | WidgetKind::Select
                         | WidgetKind::ChordField { .. }
                         | WidgetKind::Fader { vertical: true }
+                        | WidgetKind::XyPad { .. }
                 ) {
                     return Err(name(
-                        "only a number, a select list, or a vertical fader can be given a width",
+                        "only a number, a select list, a vertical fader, or an XY pad can be given a width",
                     ));
                 }
                 if width < widget.kind.size(0).0 {
