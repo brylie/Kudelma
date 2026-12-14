@@ -136,7 +136,7 @@ Exposing follows [Panels: exposed controls](panels.md#exposed-controls-in-a-sub-
 
 ### Built-in abstractions (Agreed 2026-11-14)
 
-The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700). The built-ins are the Synth voice and the Effect chain (below), the [Chord sequencer](p2-modules.md#the-chord-sequencer-mt-seq-07), [Euclidean rings](logic-and-gate-tools.md#euclidean-rings-mt-gate-04), and the [String model](sound-source-built-ins.md#string-model-mt-src-10).
+The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700). The built-ins are the Synth voice and the Effect chain (below), the [Chord sequencer](p2-modules.md#the-chord-sequencer-mt-seq-07), [Euclidean rings](logic-and-gate-tools.md#euclidean-rings-mt-gate-04), the [String model](sound-source-built-ins.md#string-model-mt-src-10), and the [Cross-modulated pair](sound-source-built-ins.md#cross-modulated-pair-mt-src-12).
 
 - **They ship as patch files bundled with the app** (`crates/loom-app/library/`, embedded in the binary). They are not copied into the player's library folder. *Why:* copying would write to the player's Documents folder, leave stale copies after an update, and bring back a built-in the player deleted. *Why files and not code:* a built-in is an ordinary patch, the same thing Save to library writes.
 - **The module browser lists them first** in an empty search, with the mark `Built in`. Each row's text is its name, and the area under the list shows its one-sentence description, with the detail `Built in, inserted as a copy`. A row has no menu. Search finds a built-in by its name, `sub-patch`, and `built in` ([module browser](module-browser.md)).

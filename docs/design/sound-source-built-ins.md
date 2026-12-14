@@ -1,19 +1,19 @@
 # Sound Source Built-ins Specification
 
-How the built-in sound sources made from existing modules work: the String model.
+How the built-in sound sources made from existing modules work: the String model and the Cross-modulated pair.
 
 - **Kind:** living specification.
 - **Status:** Implemented, M3. Agreed with the navigator on Brylie's handover of 2026-12-13, from the plan for [#1006](https://github.com/brylie/LoomDSP/issues/1006) (2026-12-14).
 - **Decision behind it:** none of its own. A built-in is an ordinary sub-patch shipped with the app ([built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)). The Comb Filter's feedback jack follows [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md).
-- **Use case and requirements:** FR-LIB-15. Catalogue entry [MT-SRC-10](../product/module-catalogue/sound-sources.md).
-- **Background:** [Plucked strings](../learn/plucked-strings.md). The [Comb Filter](filters.md#comb-filter-mt-filter-05) and the [Low-Pass Gate](filters.md#low-pass-gate-mt-filter-06), which it is made of.
+- **Use case and requirements:** FR-LIB-15. Catalogue entries [MT-SRC-10 and MT-SRC-12](../product/module-catalogue/sound-sources.md).
+- **Background:** [Plucked strings](../learn/plucked-strings.md). The [Comb Filter](filters.md#comb-filter-mt-filter-05) and the [Low-Pass Gate](filters.md#low-pass-gate-mt-filter-06), which the String model is made of. [Phase modulation and FM](../learn/phase-modulation.md) for the pair.
 - **Prior art:** plucked-string synthesis from a delay loop is a textbook method, named after its authors. We use the published theory and our own names.
 - **Issues:** [#1006](https://github.com/brylie/LoomDSP/issues/1006).
-- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `examples/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`.
+- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `examples/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. `Cross-modulated pair.ron`, with its twin `examples/patches/cross-modulated-pair.ron`; behaviour tests in `crates/loom-modules/tests/cross_modulated_pair.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`.
 
 ## Goal
 
-A player plucks a string with each note, without patching the loop by hand. They make it ring longer or shorter, darker or brighter, plucked near the middle or near the end, and hold it sounding. Opening it shows how a string is made.
+A player plucks a string with each note, without patching the loop by hand. They make it ring longer or shorter, darker or brighter, plucked near the middle or near the end, and hold it sounding. They make two oscillators change each other's tone with one tile. Opening a built-in shows how it is made.
 
 ## String model (MT-SRC-10)
 
@@ -66,16 +66,60 @@ Rules:
 - [x] The Comb Filter's feedback jack adds a share (`the_feedback_jack_adds_a_share`).
 - [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
 
+## Cross-modulated pair (MT-SRC-12)
+
+A built-in abstraction: two sines, A and B, that change each other by frequency modulation each way, ring modulation, and hard sync.
+
+- **Ports:** input `pitch` (the note, 0.1 per octave); output `out` (mono). It has no gate: it sounds while it runs, and an envelope after it shapes each note.
+- **Inside:**
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Phase A | `loom.phase.generator` | | Patch input `pitch` into `pitch`; `phase` to A `phase` and Sync phase `a` |
+| A | `loom.osc.sine` | | out to A to B `a` and Ring `modulator` |
+| B | `loom.osc.sine` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring `in` |
+| Sync | `loom.control.button` | Toggle, off | `gate` to Sync phase `b` |
+| Sync phase | `loom.math.multiply` | | out to B `sync` |
+| FM A to B | `loom.math.constant` | 0 | out to A to B `b` |
+| A to B | `loom.math.multiply` | | out to B `phase_mod` |
+| FM B to A | `loom.math.constant` | 0 | out to B to A `b` |
+| B to A | `loom.math.multiply` | | out to A `phase_mod` |
+| Ring | `loom.fx.ring` | mix 0 | out to Patch output `out` |
+
+- **Surface, in order:** `Ratio` (B's tune, -24 to 36 st), `FM A to B` (0 to 1), `FM B to A` (0 to 1), `Ring` (Ring's mix, Dry to Ring), `Sync` (the button, Off or On). Each has its own hover text.
+- **Panel** (designed, 17 by 9 units): Ratio, Ring, and the Sync toggle in the first row; FM A to B and FM B to A in the second, centred.
+
+Rules:
+
+1. **B is A plus Ratio.** Both read the patch input `pitch`; B's Tune adds Ratio in semitones, continuous. Shift's fine step gives a precise ratio, such as 19 for an octave and a fifth. *Why semitones and not whole-number ratios:* a semitone knob plays both the clean ratios (12, 19, 24) and the detuned ones between, and it reads like every oscillator's Tune.
+2. **FM is phase modulation.** FM A to B scales A's output into B's `phase_mod` jack, in cycles: at 100% A moves where B's wave is read by one whole cycle each way, an index of 2π. FM B to A does the same from B to A. Sidebands appear at B ± k × A (Chowning). Phase modulation keeps each oscillator's pitch as it modulates ([Phase modulation and FM](../learn/phase-modulation.md)).
+3. **Each can modulate the other.** With both FM amounts up, A and B form a loop. The compiler runs it one sample at a time, with a one-sample delay where it closes (ADR-0002). The sound grows noisy as both rise, which is the point of the pair; it stays finite, as both waves are sines from -1 to 1.
+4. **Ring multiplies.** The Ring Modulator takes B as its input and A as its modulator. Ring 0 is B alone, the middle amplitude modulation, and 1 ring modulation, where only the sum and difference frequencies of A and B sound (sin a × sin b = ½(cos(a − b) − cos(a + b))).
+5. **Sync restarts B with A.** On, A's phase goes into B's `sync` jack, so B starts its cycle again each time A wraps. The pair then sounds at A's pitch, and Ratio changes its tone, not its pitch. Off, the button's gate is 0 and the product is 0, which never wraps, so B runs free. *Why a button:* its On is a named Off or On choice the panel shows as a toggle, and no module that passes a signal has one that reads On for "passes".
+6. **Both are sines.** *Why no Wave select:* no module offers a band-limited wave choice that a sub-patch could expose. Each oscillator is its own module with its own wave. A sub-patch can expose a module's own choice, but no module picks between other modules by name. Sync on a sine already gives a bright, edged wave.
+
+### Acceptance criteria
+
+- [x] With everything off, the pair is B alone at the note plus Ratio (`plain_it_is_b_at_the_ratio`).
+- [x] Full Ring leaves only the sum and difference of A and B (`ring_leaves_the_sum_and_difference`).
+- [x] FM A to B adds sidebands at B ± A (`fm_a_to_b_adds_sidebands`).
+- [x] FM both ways stays finite and changes the sound (`fm_b_to_a_feeds_back`).
+- [x] Sync makes B repeat with each cycle of A (`sync_locks_b_to_a`).
+- [x] The example patch matches its reference render, and the built-in file matches the example.
+
 ## Out of scope
 
 - A bowed string with friction (Smith, *Physical Audio Signal Processing*, "Bowed strings"): no module models the bow's stick and slip.
 - A tube in place of the string, which the catalogue marks proposed.
-- Decay as a time (rule 2).
+- Decay as a time (String model, rule 2).
 - Fine tuning by an all-pass in the loop: the Comb Filter's fractional delay already tunes the loop exactly.
 - A stereo string.
+- A Wave select on the Cross-modulated pair (its rule 6), and outputs for A and B on their own: the pair has one Out.
 
 ## Sources
 
 - K. Karplus and A. Strong, "Digital Synthesis of Plucked-String Timbres", *Computer Music Journal* 7(2), 1983: noise into a delay loop of one period with an averaging low-pass.
 - D. A. Jaffe and J. O. Smith, "Extensions of the Karplus-Strong Plucked-String Algorithm", *Computer Music Journal* 7(2), 1983: the pick-position comb, the dynamics filter, and how decay changes with pitch.
 - J. O. Smith, *Physical Audio Signal Processing*, W3K, 2010, "The Karplus-Strong Algorithm" and "Bowed strings" (the latter only to say what is out of scope).
+- J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *Journal of the Audio Engineering Society* 21(7), 1973: the sidebands at the carrier plus and minus multiples of the modulator.
+- The Cross-modulated pair is otherwise our own derivation from the modules it uses, as [#1006](https://github.com/brylie/LoomDSP/issues/1006) asks; the ring product is the product-to-sum identity.

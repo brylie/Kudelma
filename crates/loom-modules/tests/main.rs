@@ -18,6 +18,7 @@ mod chord;
 mod clock_logic;
 mod control_modules;
 mod copy_state;
+mod cross_modulated_pair;
 mod delay_effect;
 mod dynamics_eq_crossover;
 mod effect_chain;

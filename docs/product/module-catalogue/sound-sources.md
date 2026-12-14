@@ -15,4 +15,4 @@ Part of the [module catalogue](../module-catalogue.md), which says how to read a
 | MT-SRC-09 | Drum voice (abstraction) | One template for kick, snare, hat, and percussion: slots for an exciter (oscillator, noise, or sample), a shaper, a filter, and an envelope. | | M3 | New | Planned |
 | MT-SRC-10 | String model (abstraction) | A plucked or bowed string from a tuned delay line, a filter, and feedback. Proposed: a tube in place of the string. | | M3 | New | Built (built-in `String model`, [spec](../../design/sound-source-built-ins.md#string-model-mt-src-10)) |
 | MT-SRC-11 | Endless glissando (abstraction) | A tone that seems to rise or fall forever, from octave-spaced partials with level shaped by position. | | M3 | New | Planned |
-| MT-SRC-12 | Cross-modulated pair (abstraction) | Two oscillators that sync, frequency-modulate, and ring-modulate each other. | | M3 | New | Planned |
+| MT-SRC-12 | Cross-modulated pair (abstraction) | Two oscillators that sync, frequency-modulate, and ring-modulate each other. | | M3 | New | Built (built-in `Cross-modulated pair`, [spec](../../design/sound-source-built-ins.md#cross-modulated-pair-mt-src-12)) |

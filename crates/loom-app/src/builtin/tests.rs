@@ -171,7 +171,8 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
             "Scale melody",
             "Changing melody",
             "Fade",
-            "String model"
+            "String model",
+            "Cross-modulated pair"
         ]
     );
 }
