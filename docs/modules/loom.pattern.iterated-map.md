@@ -23,6 +23,7 @@ Applies the logistic map once per cycle of its phase and holds each new value. C
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | modulation | unipolar | The value after the last step, from 0 to 1. It holds between steps. |
+| **Previous** (`previous`) | modulation | unipolar | The value before the last step. Against Out it draws the map's return map: the parabola, or the few points of a cycle. |
 | **Step** (`step`) | gate | unipolar | Fires at each step of the map. |
 
 ## Parameters
@@ -35,8 +36,9 @@ Applies the logistic map once per cycle of its phase and holds each new value. C
 
 ## Panel
 
-9 by 5 grid units.
+9 by 11 grid units.
 
+- XY scope: **Previous** (`previous`) across, **Out** (`out`) up
 - Knob: **Rate** (`rate`)
 - Knob: **Chaos** (`chaos`)
 - Knob: **Start** (`start`)
@@ -49,6 +51,8 @@ Applies the logistic map once per cycle of its phase and holds each new value. C
 One line of arithmetic, applied again and again, can settle, repeat, or never repeat. Each time its phase wraps, Iterated Map applies the logistic map to its value and holds the result on **Out** until the next step. **Step** fires with each new value.
 
 **Chaos** is the only control that changes the character. At 0% the value settles on one number, 1 − 1/r with r = 2.8, about 0.64, and stays. Raise Chaos past about 17% (r = 3) and the value splits into a cycle of 2: a two-note riff. Past about 54% it splits again into 4, then 8, then, from about 64%, it never repeats. At 100% it wanders over the whole range from 0 to 1. Between the cycles and chaos there are narrow windows where a cycle comes back, such as a cycle of 3 near 86% (r = 3.83).
+
+**Previous** is the value before the last step. The scope plots each value against the next: the return map. Every point lies on one hump-shaped curve, a settled value is a single point, and a cycle of 4 is four points the trace goes round.
 
 **Start** is where **Reset** puts the value. With no cable, the transport's return to bar 1 resets it, so the same run plays from the top every time. With **Phase** unpatched, the map steps at **Rate**. Patch a clock's beat phase in to step it once per beat.
 

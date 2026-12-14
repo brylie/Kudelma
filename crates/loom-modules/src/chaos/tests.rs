@@ -123,8 +123,8 @@ fn make_map(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
 
 /// Renders Iterated Map for `frames` frames in blocks of `block`, with the
 /// phase unpatched or on `phase` when given, and no reset.
-fn render_map(m: &mut dyn Module, phase: Option<&[f32]>, frames: usize, block: usize) -> [Vec<f32>; 2] {
-    let mut outs: [Vec<f32>; 2] = core::array::from_fn(|_| vec![0.0; frames]);
+fn render_map(m: &mut dyn Module, phase: Option<&[f32]>, frames: usize, block: usize) -> [Vec<f32>; 3] {
+    let mut outs: [Vec<f32>; 3] = core::array::from_fn(|_| vec![0.0; frames]);
     let zeros = vec![0.0; frames];
     let phase_in = phase.unwrap_or(&zeros);
     for start in (0..frames).step_by(block) {
@@ -147,7 +147,7 @@ fn render_map(m: &mut dyn Module, phase: Option<&[f32]>, frames: usize, block: u
 #[test]
 fn the_map_steps_once_per_cycle_and_holds() {
     let mut m = make_map(&[(param!(ITERATED_MAP, "rate"), 10.0)]);
-    let [out, step] = render_map(m.as_mut(), None, 48_000, 64);
+    let [out, _, step] = render_map(m.as_mut(), None, 48_000, 64);
     let steps = step.iter().filter(|&&v| output_high(v)).count();
     assert!((9..=10).contains(&steps), "{steps}");
     let changes = out.windows(2).filter(|w| w[0] != w[1]).count();
@@ -163,7 +163,7 @@ fn chaos_0_settles() {
         (param!(ITERATED_MAP, "rate"), 20.0),
         (param!(ITERATED_MAP, "chaos"), 0.0),
     ]);
-    let [out, _] = render_map(m.as_mut(), None, 48_000 * 5, 64);
+    let [out, _, _] = render_map(m.as_mut(), None, 48_000 * 5, 64);
     let last = f64::from(*out.last().unwrap());
     assert!((last - (1.0 - 1.0 / 2.8)).abs() < 1e-4, "{last}");
 }
@@ -175,7 +175,7 @@ fn a_phase_cable_steps_it() {
     let frames = 4_800;
     let phase: Vec<f32> = (0..frames).map(|i| (i as f32 * 100.0 / RATE).fract()).collect();
     let mut m = make_map(&[]);
-    let [_, step] = render_map(m.as_mut(), Some(&phase), frames, 64);
+    let [_, _, step] = render_map(m.as_mut(), Some(&phase), frames, 64);
     assert_eq!(step.iter().filter(|&&v| output_high(v)).count(), 9);
 }
 
@@ -188,4 +188,19 @@ fn iterated_map_is_block_size_invariant() {
         render_map(a.as_mut(), None, 9_600, 1),
         render_map(b.as_mut(), None, 9_600, 64)
     );
+}
+
+/// Previous holds the value before the last step, so each pair lies on the
+/// parabola `out = r previous (1 - previous)`: the return map (May 1976).
+#[test]
+fn previous_and_out_lie_on_the_parabola() {
+    let mut m = make_map(&[(param!(ITERATED_MAP, "rate"), 20.0)]);
+    let [out, previous, _] = render_map(m.as_mut(), None, 48_000, 64);
+    let mut checked = 0;
+    for (&next, &before) in out.iter().zip(&previous).skip(4_800) {
+        let expected = 4.0 * f64::from(before) * (1.0 - f64::from(before));
+        assert!((f64::from(next) - expected).abs() < 1e-5, "{before} -> {next}");
+        checked += 1;
+    }
+    assert!(checked > 0);
 }

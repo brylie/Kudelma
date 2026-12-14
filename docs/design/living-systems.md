@@ -176,6 +176,7 @@ Rules:
 | Phase | Phase in | Its own phase at Rate | The map takes one step each time the phase wraps, as Attractor's Hénon does. A cable replaces the own phase. |
 | Reset | Gate in | The transport's reset | A rising edge puts the value back at Start. |
 | Out | Out, 0 to 1 | | The value after the last step. It holds between steps. |
+| Previous | Out, 0 to 1 | | The value before the last step. With Out it is one point of the return map, `x(n+1)` against `x(n)`. |
 | Step | Trigger out | | Fires at each step. |
 
 | Parameter | Range | Default | Notes |
@@ -189,8 +190,8 @@ Rules:
 1. **Exact arithmetic only** (`*` and `-`), so every machine gives the same bits (rule 1). Its reference render compares at tolerance 0.
 2. **A Chaos change takes effect at the next step**, as in Attractor.
 3. **One phase reader.** Iterated Map and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
-4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out.
-5. **Panel** (9 by 5): Rate, Chaos, and Start knobs, then a Step light, every row centred. A trace of Out is not on it: a module's scope shows 20 ms, and the value holds for half a second at the default Rate.
+4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
+5. **Panel** (9 by 11): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. The scope draws a line through its points, so successive steps are joined by chords.
 6. **Face:** none yet.
 
 ## Acceptance criteria

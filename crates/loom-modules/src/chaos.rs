@@ -21,6 +21,10 @@ const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
 /// up (living-systems.md, Attractor, rule 5).
 const TRAIL_CYCLES: u16 = 16;
 
+/// How many steps Iterated Map's return map shows: enough for a cycle of 8
+/// to come round four times, and for chaos to trace the parabola.
+const RETURN_MAP_CYCLES: u16 = 32;
+
 /// The System choice for Hénon's map.
 const HENON: u32 = 1;
 
@@ -376,6 +380,16 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
+            name: "previous",
+            label: "Previous",
+            signal: SignalType::Modulation,
+            description: "The value before the last step. Against Out it draws the map's return map: the parabola, \
+                          or the few points of a cycle.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Span(0.0, 1.0),
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
             name: "step",
             label: "Step",
             signal: SignalType::Gate,
@@ -423,12 +437,17 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(IteratedMap::new(config))),
     panel: Panel::new(
         9,
-        5,
+        11,
         &[
-            Widget::knob(0, 0, "rate"),
-            Widget::knob(3, 0, "chaos"),
-            Widget::knob(6, 0, "start"),
-            Widget::light(3, 3, "step"),
+            // The return map, each value against the next (May 1976).
+            Widget::xy_scope(1, 0, "previous", "out")
+                .trail_cycles("rate", RETURN_MAP_CYCLES)
+                .unipolar()
+                .captioned(""),
+            Widget::knob(0, 6, "rate"),
+            Widget::knob(3, 6, "chaos"),
+            Widget::knob(6, 6, "start"),
+            Widget::light(3, 9, "step"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -447,6 +466,8 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct IteratedMap {
     map: Map,
+    /// The value before the last step.
+    previous: f64,
     phase: PhaseReader,
     reset: EdgeDetector,
     rate: f32,
@@ -468,6 +489,7 @@ impl IteratedMap {
         let start = ITERATED_MAP.params[Self::START].default;
         Self {
             map: Map::new(f64::from(start)),
+            previous: f64::from(start),
             phase: PhaseReader::new(),
             reset: EdgeDetector::new(),
             rate: ITERATED_MAP.params[Self::RATE].default,
@@ -488,19 +510,22 @@ impl Module for IteratedMap {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let cabled = io.is_connected(Self::PHASE);
         let (rate, chaos, start) = (io.param(Self::RATE), io.param(Self::CHAOS), io.param(Self::START));
-        let ([phase, reset], [out, step]) = io.split::<2, 2>();
+        let ([phase, reset], [out, previous, step]) = io.split::<2, 3>();
         for i in 0..phase.len() {
             if self.reset.rising(reset[i]) {
                 self.map.reset(f64::from(start.at_or(i, self.start)));
+                self.previous = self.map.value();
                 self.phase.reset();
             }
             let cable = cabled.then(|| phase[i]);
             let moved = self.phase.read(cable, rate.at_or(i, self.rate), self.sample_rate);
             if moved.wrapped {
+                self.previous = self.map.value();
                 self.map.step(f64::from(chaos.at_or(i, self.chaos)));
             }
             self.stepped.record(moved.wrapped);
             out[i] = self.map.value() as f32;
+            previous[i] = self.previous as f32;
             step[i] = trigger(moved.wrapped);
         }
     }
@@ -521,6 +546,7 @@ impl Module for IteratedMap {
     /// At Start (live patching spec, rule 7).
     fn reset(&mut self) {
         self.map.reset(f64::from(self.start));
+        self.previous = self.map.value();
         self.phase.reset();
         self.reset.reset();
         self.stepped.clear();
