@@ -33,6 +33,7 @@ const _: () = {
     is_send::<filter::eq::Section>();
     is_send::<filter::ladder::Ladder>();
     is_send::<filter::one_pole::OnePole>();
+    is_send::<filter::phaser::Phaser>();
     is_send::<filter::svf::Svf>();
     is_send::<limiter::Limiter>();
     is_send::<loudness::LevelMatch>();

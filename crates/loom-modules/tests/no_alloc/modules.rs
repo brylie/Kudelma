@@ -570,7 +570,7 @@ fn wavetable_levels_never_allocate() {
     loom_modules::test_modules::register(&mut registry).unwrap();
     let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
     let c = &mut parts.controller;
-    let reader = c.add_module(&test_modules::DATA).unwrap();
+    let reader = c.add_module(&test_modules::WAVETABLE).unwrap();
     let voices = c.add_module(&test_modules::VOICES).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
@@ -578,19 +578,19 @@ fn wavetable_levels_never_allocate() {
         voices,
         output!(test_modules::VOICES, "out"),
         reader,
-        input!(test_modules::DATA, "position"),
+        input!(test_modules::WAVETABLE, "position"),
     )
     .unwrap();
     c.connect_ports(
         reader,
-        output!(test_modules::DATA, "table"),
+        output!(test_modules::WAVETABLE, "table"),
         out,
         input!(io::AUDIO_OUT, "in"),
     )
     .unwrap();
     c.commit().unwrap();
     c.build_levels_now().unwrap();
-    let slot = data_index!(test_modules::DATA, "wavetable");
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     let mut run = |parts: &mut loom_core::EngineParts| {

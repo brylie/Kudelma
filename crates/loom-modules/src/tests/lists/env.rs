@@ -13,6 +13,8 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(env::FUNCTION_GENERATOR, "fall_note"),
     param!(env::FUNCTION_GENERATOR, "after"),
     param!(env::FUNCTION_GENERATOR, "loop"),
+    param!(env::SEGMENT_ENVELOPE, "time_mode"),
+    param!(env::SEGMENT_ENVELOPE, "length_note"),
 ];
 
 /// The env set's part of [`super::TIMES_FROM_0`].

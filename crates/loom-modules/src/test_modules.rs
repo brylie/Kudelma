@@ -35,10 +35,12 @@ use loom_rt::Smoothed;
 mod follow;
 mod modulator;
 mod sequence;
+mod wavetable;
 use crate::{math, sample};
 pub use follow::FOLLOW;
 pub use modulator::MODULATOR;
 pub use sequence::SEQUENCE;
+pub use wavetable::WAVETABLE;
 
 /// Every test module.
 pub static ALL: &[&ModuleDescriptor] = &[
@@ -51,6 +53,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &VOICES,
     &SHAPE,
     &DATA,
+    &WAVETABLE,
     &SEQUENCE,
     &FOLLOW,
     &MODULATOR,
@@ -642,13 +645,10 @@ mod tests;
 /// | `audio` | mono or stereo audio, up to 2 seconds |
 /// | `table` | mono frames of 4 samples |
 /// | `scratch` | mono audio, up to 1 second, never saved |
-/// | `wavetable` | a wavetable of frames of 2,048, Basic by default |
 ///
 /// `position`, from 0 to 1, picks a frame, and `out` is the sum of that frame
-/// in each slot but `wavetable`. A copy on the right channel reads the audio's
-/// right channel. A slot at its default adds silence. `table` is `wavetable`
-/// at phase `position` and at position `position`, at level 0, or silence
-/// while the slot plays nothing.
+/// in each slot. A copy on the right channel reads the audio's right channel.
+/// A slot at its default adds silence. Its wavetable is [`WAVETABLE`].
 pub static DATA: ModuleDescriptor = ModuleDescriptor {
     id: "test.data",
     version: 1,
@@ -665,26 +665,15 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         range: loom_core::PortRange::Span(0.0, 1.0),
         channels: Channels::PerChannel,
     }],
-    outputs: &[
-        PortSpec {
-            name: "out",
-            label: "Out",
-            description: "The audio at the position.",
-            signal: SignalType::Audio,
-            default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
-            channels: Channels::PerChannel,
-        },
-        PortSpec {
-            name: "table",
-            label: "Table",
-            description: "The wavetable at the position, as phase and as frame.",
-            signal: SignalType::Audio,
-            default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
-            channels: Channels::PerChannel,
-        },
-    ],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        description: "The audio at the position.",
+        signal: SignalType::Audio,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(DataReader)),
     panel: Panel::EMPTY,
@@ -693,19 +682,6 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         buffer_slot("audio", 2, 2.0, None, true),
         buffer_slot("table", 1, 2.0, Some(4), true),
         buffer_slot("scratch", 1, 1.0, None, false),
-        DataSlotSpec {
-            name: "wavetable",
-            label: "wavetable",
-            description: "A wavetable for a test.",
-            kind: DataKind::Buffer(BufferSpec {
-                channels: 1,
-                max_seconds: 1.0,
-                frame_length: Some(2_048),
-                wavetable: true,
-            }),
-            saved: true,
-            default: DataDefault::Builtin(loom_core::Builtin::Basic),
-        },
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -740,8 +716,6 @@ struct DataReader;
 impl DataReader {
     const POSITION_IN: usize = input_index!(DATA, "position");
     const OUT: usize = output_index!(DATA, "out");
-    const TABLE_OUT: usize = output_index!(DATA, "table");
-    const WAVETABLE: usize = data_index!(DATA, "wavetable");
     const SLOTS: [usize; 3] = [
         data_index!(DATA, "audio"),
         data_index!(DATA, "table"),
@@ -763,11 +737,6 @@ impl Module for DataReader {
                 }
             }
             io.output(Self::OUT)[frame] = sum;
-            // A fresh reader reads a held phase at level 0, exactly.
-            let table = io.wavetable(Self::WAVETABLE).map_or(0.0, |table| {
-                loom_dsp::wavetable::reader::Reader::new(ctx.sample_rate).tick(&table, position, position)
-            });
-            io.output(Self::TABLE_OUT)[frame] = table;
         }
     }
 }
