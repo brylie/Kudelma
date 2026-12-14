@@ -113,6 +113,7 @@ fn a_definition_fits_a_role_by_port_and_exposed_names() {
 
     let mut wrong_unit = comb.clone();
     wrong_unit.exposed[0] = Exposed {
+        hover: None,
         name: "cutoff".into(),
         module: 2,
         item: ItemRef::param("time"),
@@ -217,6 +218,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
         to: (1, "in".into()),
     });
     outer.exposed.push(Exposed {
+        hover: None,
         name: "cutoff".into(),
         module: 1,
         item: ItemRef::param("cutoff"),

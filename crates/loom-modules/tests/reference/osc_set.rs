@@ -204,3 +204,15 @@ fn oscillators_synced() {
             .check(name);
     }
 }
+
+/// Reference render for `loom.osc.sweep`: two short exponential sweeps
+/// from 50 Hz to 5 kHz, looping, so the render covers the jump back to Start.
+#[test]
+fn sweep() {
+    Harness::new(&osc::SWEEP)
+        .seconds(0.1)
+        .param(param!(osc::SWEEP, "start"), 50.0)
+        .param(param!(osc::SWEEP, "end"), 5_000.0)
+        .param(param!(osc::SWEEP, "time"), 0.05)
+        .check(reference!("sweep"));
+}
