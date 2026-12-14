@@ -30,8 +30,8 @@ Passes notes inside a pitch and velocity range on one gate, and the rest on anot
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Lowest note** (`lowest_note`) | -60 to 67 st | -60 st | The lowest note that passes, in semitones from middle C. |
-| **Highest note** (`highest_note`) | -60 to 67 st | 67 st | The highest note that passes, in semitones from middle C. |
+| **Lowest note** (`lowest_note`) | -60 to 67 (shown as C-1 to G9) | C-1 | The lowest note that passes, in semitones from middle C. |
+| **Highest note** (`highest_note`) | -60 to 67 (shown as C-1 to G9) | G9 | The highest note that passes, in semitones from middle C. |
 | **Lowest velocity** (`lowest_velocity`) | 0 to 1 (shown as 0% to 100%) | 0% | The softest velocity that passes. |
 | **Highest velocity** (`highest_velocity`) | 0 to 1 (shown as 0% to 100%) | 100% | The loudest velocity that passes. |
 
