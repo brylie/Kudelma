@@ -65,13 +65,13 @@ fn no_light_sits_above_a_knob() {
 
 /// Built-in tiles use knobs for single continuous values. A read-only shape
 /// or a named choice does not change that input grammar. Only the controls
-/// with a task for another widget differ: tempo, mixer levels, a crossfade, and
-/// two ends of a range (panel-widgets.md, Which modules use which widget).
+/// with a task for another widget differ: tempo, mixer levels, a crossfade, the
+/// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
 // edge: reads names from each descriptor's own panel and face data (ADR-0080).
 #[allow(clippy::disallowed_methods)]
 fn continuous_panel_controls_are_knobs() {
-    use loom_modules::{mix, note, rand, transport};
+    use loom_modules::{mix, note, rand, transport, ui};
     let tasks = [
         param!(transport::TRANSPORT, "tempo"),
         param!(mix::MIXER, "level1"),
@@ -87,6 +87,7 @@ fn continuous_panel_controls_are_knobs() {
         param!(level::CLAMP, "low"),
         param!(note::FILTER, "lowest_note"),
         param!(note::FILTER, "lowest_velocity"),
+        param!(ui::XY_PAD, "x"),
     ];
     let task = |descriptor: &loom_core::ModuleDescriptor, name: &str| {
         tasks.iter().any(|key| key.is_of(descriptor) && key.name() == name)
