@@ -4,7 +4,7 @@
 //!
 //! - **Lorenz** (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) runs
 //!   in fixed steps of [`LORENZ_STEP`] system time with the
-//!   [`Stepper`](super::flow::Stepper) (rule 10). Chaos sets ρ from 14, where
+//!   [`Stepper`] (rule 10). Chaos sets ρ from 14, where
 //!   every path settles on one of two still points, to Lorenz's 28, where it
 //!   never settles; the change happens near 24.74 (S. H. Strogatz,
 //!   *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 9). Its step
