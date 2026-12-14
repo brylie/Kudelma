@@ -17,6 +17,9 @@ pub(super) const QUIET: &[(OutputKey, &str)] = &[
 /// The midi set's part of [`super::STEADY`].
 pub(super) const STEADY: &[(OutputKey, &str)] = &[
     (output!(midi::CONTROLLER_IN, "out"), "one control change, held"),
+    (output!(midi::KEY_STATE, "any"), "one note, held"),
+    (output!(midi::KEY_STATE, "count"), "one note, held"),
+    (output!(midi::KEY_STATE, "held"), "one note, held"),
     (output!(midi::NOTE_IN, "gate"), "one note, held"),
     (output!(midi::NOTE_IN, "pitch"), "one note, held"),
     (output!(midi::NOTE_IN, "velocity"), "one note, held"),

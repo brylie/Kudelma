@@ -23,12 +23,17 @@ const MOST_SPLITS: u32 = 10;
 /// (panel-widgets.md, Curve, Screen reader).
 const LISTED: usize = 8;
 
+/// How many steps a snapped point takes across and up a curve
+/// (panel-widgets.md, Curve, Snap: 16 divisions by default).
+const SNAP: u16 = 16;
+
 /// The canvas view of a curve widget with `spec`.
 pub(crate) fn curve_view(spec: &CurveWidget) -> CurveView {
     CurveView {
         size: spec.size(),
         x_word: spec.x_word.to_owned(),
         y_word: spec.y_word.to_owned(),
+        snap: SNAP,
     }
 }
 
@@ -88,8 +93,10 @@ pub(crate) fn curve_data(curve: &Curve, x_word: &str, y_word: &str) -> CurveData
             split(curve, [point.x, point.y], [next.x, next.y], MOST_SPLITS, &mut line);
         }
     }
+    let bends = points.iter().map(|p| p.bend).collect();
     let points: Vec<[f32; 2]> = points.iter().map(|p| [p.x, p.y]).collect();
     CurveData {
+        bends,
         words: curve_words(x_word, y_word, &points),
         points,
         line,
@@ -158,11 +165,12 @@ pub(super) struct CurveSource {
 
 impl CurveSource {
     /// What the curve widget `widget` of `node`, module `module`, comes
-    /// from now.
-    pub(super) fn of(module: u32, node: &Node, widget: &Widget) -> Self {
+    /// from now: `newest`, an edit the engine does not have yet, which the
+    /// curve shows at once, or the slot's own curve.
+    pub(super) fn of(module: u32, node: &Node, widget: &Widget, newest: Option<&Arc<Curve>>) -> Self {
         Self {
             module,
-            curve: slot_curve(node, widget),
+            curve: newest.cloned().or_else(|| slot_curve(node, widget)),
         }
     }
 }
