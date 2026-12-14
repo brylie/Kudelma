@@ -1793,6 +1793,7 @@ impl App {
                     let settings = monitor::XyWant {
                         frames: (scope.time * rate).round().max(1.0) as usize,
                         range: scope.range,
+                        centre: scope.centre,
                         rotate: scope.rotate,
                     };
                     Some((

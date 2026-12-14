@@ -736,6 +736,7 @@ fn xy_watch() -> WatchList {
                 settings: XyWant {
                     frames: 480,
                     range: 1.0,
+                    centre: 0.0,
                     rotate: false,
                 },
                 drawn: Some(DrawnSize::new(120.0, 120.0)),

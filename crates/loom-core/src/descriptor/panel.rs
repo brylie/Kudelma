@@ -100,6 +100,37 @@ pub struct Widget {
     pub beside_knobs: bool,
 }
 
+/// The shortest window an XY scope's trail shows, in seconds: the default
+/// window, so a fast rate never shows less than a scope with no trail.
+pub const XY_SHORTEST_TRAIL: f32 = 0.02;
+
+/// The longest window an XY scope's trail shows, in seconds, so a very slow
+/// rate cannot ask for minutes (panel-widgets.md, XY scope).
+pub const XY_LONGEST_TRAIL: f32 = 60.0;
+
+/// An XY scope's window as a count of cycles of a rate parameter
+/// ([`Widget::trail_cycles`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct XyTrail {
+    /// The parameter that holds the rate, in Hz.
+    pub rate: &'static str,
+    /// How many cycles of it the window holds.
+    pub cycles: u16,
+}
+
+impl XyTrail {
+    /// The window in seconds at `hz`, held from [`XY_SHORTEST_TRAIL`] to
+    /// [`XY_LONGEST_TRAIL`]. A rate that is not a positive number gives the
+    /// longest window.
+    pub fn seconds(self, hz: f32) -> f32 {
+        let seconds = f32::from(self.cycles) / hz;
+        if seconds.is_nan() || hz <= 0.0 {
+            return XY_LONGEST_TRAIL;
+        }
+        seconds.clamp(XY_SHORTEST_TRAIL, XY_LONGEST_TRAIL)
+    }
+}
+
 /// How many rows a knob takes, and a toggle or a light beside knobs.
 pub const KNOB_ROWS: u8 = 3;
 
@@ -175,7 +206,11 @@ impl Widget {
     /// one paired probe (panel-widgets.md, XY scope).
     pub const fn xy_scope(x: u8, y: u8, x_output: &'static str, y_output: &'static str) -> Self {
         Self {
-            kind: WidgetKind::XyScope { y: y_output },
+            kind: WidgetKind::XyScope {
+                y: y_output,
+                trail: None,
+                unipolar: false,
+            },
             x,
             y,
             bind: x_output,
@@ -184,6 +219,46 @@ impl Widget {
             width: None,
             beside_knobs: false,
         }
+    }
+
+    /// This XY scope, showing the last `cycles` cycles at the rate in
+    /// parameter `rate` (in Hz) in place of the default 20 ms, held from
+    /// [`XY_SHORTEST_TRAIL`] to [`XY_LONGEST_TRAIL`] seconds. For a module
+    /// whose picture builds up over many cycles, such as a strange attractor
+    /// (panel-widgets.md, XY scope, A module's own window).
+    ///
+    /// # Panics
+    ///
+    /// At compile time, on a widget that is not an XY scope.
+    pub const fn trail_cycles(mut self, rate: &'static str, cycles: u16) -> Self {
+        let WidgetKind::XyScope { y, unipolar, .. } = self.kind else {
+            panic!("only an XY scope has a trail");
+        };
+        self.kind = WidgetKind::XyScope {
+            y,
+            trail: Some(XyTrail { rate, cycles }),
+            unipolar,
+        };
+        self
+    }
+
+    /// This XY scope, framing 0 to 1 on both axes in place of -1 to 1, for
+    /// two outputs that never go below 0, such as a map's value before and
+    /// after a step (panel-widgets.md, XY scope, A module's own window).
+    ///
+    /// # Panics
+    ///
+    /// At compile time, on a widget that is not an XY scope.
+    pub const fn unipolar(mut self) -> Self {
+        let WidgetKind::XyScope { y, trail, .. } = self.kind else {
+            panic!("only an XY scope frames 0 to 1");
+        };
+        self.kind = WidgetKind::XyScope {
+            y,
+            trail,
+            unipolar: true,
+        };
+        self
     }
 
     /// A spectrum on output `output`: its frequency content, from a scope
@@ -710,6 +785,12 @@ pub enum WidgetKind {
     XyScope {
         /// The output drawn up.
         y: &'static str,
+        /// How long a history it shows, when not the default 20 ms. Set
+        /// with [`Widget::trail_cycles`].
+        trail: Option<XyTrail>,
+        /// Whether it frames 0 to 1 on both axes, not -1 to 1. Set with
+        /// [`Widget::unipolar`].
+        unipolar: bool,
     },
     /// Read-only shape sampled from the module's parameters on the UI thread.
     Shape {
@@ -906,7 +987,18 @@ impl PartialEq for WidgetKind {
             | (Self::Scope, Self::Scope)
             | (Self::LevelHistory, Self::LevelHistory)
             | (Self::Spectrum, Self::Spectrum) => true,
-            (Self::XyScope { y: a }, Self::XyScope { y: b }) => a == b,
+            (
+                Self::XyScope {
+                    y: a,
+                    trail: ta,
+                    unipolar: ua,
+                },
+                Self::XyScope {
+                    y: b,
+                    trail: tb,
+                    unipolar: ub,
+                },
+            ) => a == b && ta == tb && ua == ub,
             (Self::Segmented { width: a }, Self::Segmented { width: b }) => a == b,
             // Kinds compare their visible form. Function addresses are not
             // stable identities for a shape sampler across codegen units.
@@ -1474,7 +1566,7 @@ impl ModuleDescriptor {
                 if !self.outputs.iter().any(|port| port.name == widget.bind) {
                     return Err(name("no such output"));
                 }
-                if let WidgetKind::XyScope { y } = widget.kind
+                if let WidgetKind::XyScope { y, .. } = widget.kind
                     && (y == widget.bind || !self.outputs.iter().any(|port| port.name == y))
                 {
                     return Err(name("an XY scope binds two different outputs of its own module"));

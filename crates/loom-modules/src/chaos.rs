@@ -15,6 +15,11 @@ use loom_dsp::systems::attractor::{Attractor as Systems, LORENZ_STEP, Point};
 /// Lorenz's time, about one turn round a lobe.
 const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
 
+/// How many cycles of the phase the scope shows: about 16 turns round
+/// Lorenz's lobes, or 16 of Hénon's steps, enough for the shape to build
+/// up (living-systems.md, Attractor, rule 5).
+const TRAIL_CYCLES: u16 = 16;
+
 /// The System choice for Hénon's map.
 const HENON: u32 = 1;
 
@@ -137,9 +142,11 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
         11,
         &[
             Widget::xy_scope(1, 0, "x", "z")
+                .trail_cycles("rate", TRAIL_CYCLES)
                 .captioned("")
                 .shown_when("system", &[0]),
             Widget::xy_scope(1, 0, "x", "y")
+                .trail_cycles("rate", TRAIL_CYCLES)
                 .captioned("")
                 .shown_when("system", &[HENON]),
             Widget::select(1, 6, "system"),
