@@ -311,6 +311,8 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/chord-sequencer.ron", &[6], TENTH, ONE),
     ("examples/patches/cross-modulated-pair.ron", &[5, 14], ONE, ONE),
     ("examples/patches/cross-modulated-pair.ron", &[5, 17], ONE, ONE),
+    ("examples/patches/endless-glissando.ron", &[5, 7], ONE, ONE),
+    ("examples/patches/endless-glissando.ron", &[5, 10, 4], ONE, ONE),
     ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
     ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
     ("examples/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
@@ -384,9 +386,14 @@ fn every_example_scale_loads_on_its_intended_range() {
             }
             let module_path = ids.path_of(id).expect("every module has a path");
             let at = format!("{file} module {module_path}");
+            // A copy in a stack loads as copy 0 does, so it takes copy 0's
+            // row (sub-patches.md, Copies in the editor).
+            let copy0 = module_path
+                .without_copies()
+                .map_or_else(|| module_path.clone(), |(path, _)| path);
             let row = SCALE_RANGES
                 .iter()
-                .find(|(f, p, ..)| *f == file && (p.is_empty() || *p == module_path.0.as_slice()))
+                .find(|(f, p, ..)| *f == file && (p.is_empty() || *p == copy0.0.as_slice()))
                 .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(loom_core::ParamRange::new(min, max));
             assert_eq!(node.range(factor), range(row.2), "{at}: factor");

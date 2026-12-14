@@ -22,6 +22,7 @@ mod cross_modulated_pair;
 mod delay_effect;
 mod dynamics_eq_crossover;
 mod effect_chain;
+mod endless_glissando;
 mod engine;
 mod euclidean_rings;
 mod extreme;
