@@ -264,6 +264,7 @@ impl CanvasModel<'_> {
                 crate::input::CurvePart::Segment(_) => Cursor::ResizeVertical,
                 crate::input::CurvePart::Space if !self.is_panel() => Cursor::Grab,
                 crate::input::CurvePart::Space => Cursor::default(),
+                crate::input::CurvePart::Expand => Cursor::Pointer,
             },
             Some(Hit::Widget { module, widget }) => match self.widget_kind(module, widget) {
                 Some(WidgetViewKind::XyPad { .. }) => Cursor::Crosshair,

@@ -317,7 +317,10 @@ impl CanvasModel<'_> {
                     // so a request made while waiting still lands.
                     state.focus_key.get_or_insert(focus_key);
                 } else if self.focus_policy.interactive
-                    && state.focus_key.replace(focus_key).is_some_and(|key| key != focus_key)
+                    && state
+                        .focus_key
+                        .replace(focus_key)
+                        .map_or(std::mem::take(&mut state.takes_standing_focus), |key| key != focus_key)
                 {
                     match focus_control {
                         Some((module, widget)) => {
@@ -450,7 +453,12 @@ impl CanvasModel<'_> {
             // A panel alone takes a paste and does nothing with it, so the
             // key never goes on to the patch's canvas. Every other key is
             // left for the window.
-            Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if self.is_panel() => {
+            // A panel alone has no tile menu, except a larger view's menu of
+            // the point or cell its keys are on (panel-widgets.md, Larger
+            // view), which the arm below opens.
+            Event::Key(KeyEvent::Pressed { key, modifiers, .. })
+                if self.is_panel() && !(self.larger && key.opens_menu(*modifiers)) =>
+            {
                 if modifiers.shortcut() && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case(&'v')) {
                     out.take();
                 }
@@ -978,6 +986,9 @@ impl CanvasModel<'_> {
                         }
                         ChoiceClick::CurveAdd(module, widget, x) => {
                             self.click_curve_space(state, (module, widget, x), screen, now, out);
+                        }
+                        ChoiceClick::OpenLarger(module, widget) => {
+                            self.emit(out, CanvasEvent::OpenLarger { module, widget });
                         }
                     },
                     Interaction::Holding { module, widget } => {
@@ -1583,6 +1594,11 @@ impl CanvasModel<'_> {
                 let (_, layout, data) = self.curve_parts(module, widget)?;
                 Some((point, layout.to_world(*data.points.get(point)?)))
             });
+        // A larger view has one widget and no tile: only a point's or a
+        // cell's menu opens there.
+        if self.larger && cell.is_none() && point.is_none() {
+            return false;
+        }
         let corner = state.camera.to_screen(
             cell.map(|(_, rect)| rect.position())
                 .or(point.map(|(_, at)| at))

@@ -62,14 +62,24 @@ pub(crate) fn canvas_nodes(
             Size::new(world.width, world.height),
         ))
     };
+    // The tile a larger view shows is covered by it, and its widgets'
+    // nodes are the larger view's.
+    let covered = |id: u32| snapshot.larger.as_ref().is_some_and(|larger| larger.tile.id == id);
     if shown == View::Pane {
         // The pane's one tile has no node: its widgets sit in the pane.
-        if let Some(pane) = &snapshot.pane {
+        if let Some(pane) = snapshot.pane.as_ref().filter(|pane| !covered(pane.tile.id)) {
             panel_nodes(&pane.tile, false, typed, list, ids, &window, nodes);
         }
         return;
     }
-    for tile in &snapshot.tiles {
+    if shown == View::Larger {
+        // Nor has the larger view's: its one widget sits in the dialog.
+        if let Some(larger) = &snapshot.larger {
+            panel_nodes(&larger.tile, false, typed, list, ids, &window, nodes);
+        }
+        return;
+    }
+    for tile in snapshot.tiles.iter().filter(|tile| !covered(tile.id)) {
         let tile_rect = window(tile.bounds);
         // The family word is in the name, since the header's icon is
         // decorative: "SVF, Filters and effects" (visual-system.md, Family
@@ -651,8 +661,14 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // A curve is a picture named by its slot, its summary and points
         // read in its axis words as its description (panel-widgets.md,
         // Curve, Screen reader).
-        WidgetViewKind::Curve(_) => {
-            return Access::new(Role::Group, detail.name.clone()).description(widget.text.clone());
+        // One that opens a larger view says how the keys open it.
+        WidgetViewKind::Curve(view) => {
+            let text = if view.expands {
+                format!("{} {LARGER_KEYS}", widget.text)
+            } else {
+                widget.text.clone()
+            };
+            return Access::new(Role::Group, detail.name.clone()).description(text);
         }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
@@ -843,6 +859,17 @@ pub(crate) fn curve_said() -> [String; 3] {
     ]
 }
 
+/// The name of a curve's expand mark, as a screen reader says it.
+pub(crate) const LARGER_NAME: &str = "Larger view";
+
+/// What a curve that opens a larger view adds to its description: the
+/// keys that open it.
+const LARGER_KEYS: &str = if cfg!(target_os = "macos") {
+    "Cmd+Return opens a larger view."
+} else {
+    "Ctrl+Enter opens a larger view."
+};
+
 /// Adds a curve's sliders inside its group: for each point one of its
 /// place across and one of its height, read in the curve's axis words
 /// ("Point 2 time", "Point 2 level"), and for each segment one of its
@@ -945,6 +972,26 @@ fn curve_nodes(
         let part = loom_canvas::CurvePart::Segment(segment);
         let piece = Piece::CurveSegment(segment);
         let built = add(nodes, &piece_id(id, kind, piece), grab(access, part), around(middle));
+        if focusable {
+            built.focusable();
+        }
+    }
+    // The expand mark, a button that opens the larger view, after the
+    // curve's points and segments.
+    let target = layout.expand_target(style.canvas.controls.curve_expand_target);
+    if let Some(target) = target.filter(|_| view.expands) {
+        let access = Access::new(Role::Button, LARGER_NAME.to_string()).action(Action::Click);
+        let built = add(
+            nodes,
+            &piece_id(id, kind, Piece::CurveExpand),
+            access,
+            window(WorldRect {
+                x: target.x,
+                y: target.y,
+                width: target.width,
+                height: target.height,
+            }),
+        );
         if focusable {
             built.focusable();
         }
@@ -1385,7 +1432,7 @@ fn add_list(
     // the canvas it is in the tile, also when a slot's part is what `id` is
     // under: a part has no node of its own.
     let holder = match View::of(id) {
-        Some(View::Pane) => Vec::new(),
+        Some(View::Pane | View::Larger) => Vec::new(),
         _ => inside(&tile_id(designed.tile.id)),
     };
     built.held_in(holder);
@@ -1441,7 +1488,8 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Cell { .. }
         | Piece::Bar
         | Piece::CurvePoint { .. }
-        | Piece::CurveSegment(_) => Access::label(detail.name.clone()),
+        | Piece::CurveSegment(_)
+        | Piece::CurveExpand => Access::label(detail.name.clone()),
         Piece::Second => {
             let second = widget.second.as_ref();
             let position = second.map_or(0.0, |second| second.position);
@@ -1468,7 +1516,8 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::Cell { .. }
         | Piece::Bar
         | Piece::CurvePoint { .. }
-        | Piece::CurveSegment(_) => None,
+        | Piece::CurveSegment(_)
+        | Piece::CurveExpand => None,
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,

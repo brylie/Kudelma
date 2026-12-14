@@ -200,6 +200,85 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Paints a curve's quarter values and its axis words, on a curve that
+    /// draws its quarter grid (the larger view): the values across in its
+    /// caption row, the values up right-aligned left of its box, the word
+    /// across centred under the values, and the word up over the box's left
+    /// end, the words in sentence case, all in the dim text colour (panel-widgets.md, Larger view).
+    fn paint_axis_text(
+        &self,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        use crate::curve_view::{AXIS_UNITS, QUARTER_WORDS, QUARTERS};
+        let gap = crate::tile_text::GAP;
+        let dim = self.style.surfaces.text_dim;
+        for (index, widget) in module.panel.widgets.iter().enumerate() {
+            let WidgetViewKind::Curve(view) = &widget.kind else {
+                continue;
+            };
+            if widget.hidden || !view.quarters {
+                continue;
+            }
+            let (Some((_, layout, _)), Some(rect)) = (self.curve_parts(module.id, index), module.widget_bounds(index))
+            else {
+                continue;
+            };
+            let plot = layout.plot();
+            let caption = rect.y + rect.height - GRID * 0.5;
+            let room = GRID * f32::from(AXIS_UNITS) - gap;
+            for (&q, word) in QUARTERS.iter().zip(QUARTER_WORDS) {
+                let across = Point::new(layout.to_world([q, 0.0]).x, caption);
+                painter.text(&one_line(
+                    word,
+                    label_px,
+                    room * zoom,
+                    Align::Center,
+                    to_screen(across),
+                    dim,
+                    clip,
+                ));
+                // Clear of the widget's focus ring, which stands outside it.
+                let up = Point::new(rect.x - GRID * 0.5, layout.to_world([0.0, q]).y);
+                painter.text(&one_line(
+                    word,
+                    label_px,
+                    room * zoom,
+                    Align::Right,
+                    to_screen(up),
+                    dim,
+                    clip,
+                ));
+            }
+            let under = Point::new(plot.center_x(), rect.y + rect.height + GRID);
+            let width = plot.width * zoom;
+            // The words are labels here, so in sentence case ("Phase"); a
+            // screen reader's sentences keep them lowercase.
+            let label = |word: &str| {
+                let mut chars = word.chars();
+                chars.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(chars).collect::<String>()
+                })
+            };
+            let (across, up) = (label(&view.x_word), label(&view.y_word));
+            painter.text(&one_line(
+                &across,
+                label_px,
+                width,
+                Align::Center,
+                to_screen(under),
+                dim,
+                clip,
+            ));
+            let over = Point::new(plot.x, rect.y - GRID);
+            painter.text(&one_line(&up, label_px, width, Align::Left, to_screen(over), dim, clip));
+        }
+    }
+
     /// Paints each chord cell's text in view, centred on the cell in tile
     /// colour, dark on the filled cell: the chord's symbol where it fits
     /// the room every cell shares, else its root alone where it fits,
@@ -860,6 +939,7 @@ impl CanvasModel<'_> {
             if step == Detail::Full {
                 self.paint_chord_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_flag_text(module, zoom, label_px, clip, &to_screen, painter);
+                self.paint_axis_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
                 self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
             }

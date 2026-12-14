@@ -53,6 +53,7 @@ impl App {
         self.patches_panel(view);
         self.preferences_panel(view);
         self.chooser_panel(view);
+        self.larger_panel(view);
         self.help_panel(view);
         self.question_panel(view);
         self.menu_panel(view);
@@ -152,6 +153,7 @@ impl App {
     pub(crate) fn our_stops(&self) -> Vec<UiId> {
         let mut stops = self.question_stops();
         stops.extend(self.help_stops());
+        stops.extend(self.larger_stops());
         stops.extend(self.chooser_stops());
         stops.extend(self.browser_stops());
         stops.extend(self.patches_stops());
@@ -198,6 +200,11 @@ impl App {
             return self
                 .help_next_stop(Some(from), back)
                 .map_or(TabStep::Leave, TabStep::To);
+        }
+        // Tab from the larger view's Close goes back to its widget, the
+        // dialog's other stop (the WAI-ARIA modal dialog pattern).
+        if let Some(step) = self.larger_tab(from) {
+            return step;
         }
         // The browser's search field is its dialog's only stop, so Tab and
         // Shift+Tab stay on it (module-browser.md, Focus and Tab; the

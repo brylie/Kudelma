@@ -3,9 +3,9 @@
 //! Spec: `docs/design/modulation-sources.md`, Curve.
 
 use loom_core::{
-    Channels, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange,
-    DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, data_index, input_index, output_index,
+    Channels, CurvePoint, CurveSnap, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayKind,
+    DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, data_index, input_index, output_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::phase::wrap;
@@ -63,6 +63,7 @@ static WIDGETS: [Widget; 1] = [Widget::curve(1, 0, "curve", &PLAYED)];
 /// The curve widget of [`CURVE`].
 static PLAYED: CurveWidget = CurveWidget::new(17, 9, "phase", "level")
     .position("position")
+    .snap(CurveSnap::Beats)
     .signal_of("out");
 
 /// The display value of [`CURVE`]: where the curve is read.

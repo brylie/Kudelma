@@ -218,6 +218,10 @@ pub struct CanvasModel<'a> {
     /// The zoom a panel scene is shown at, which only the host sets
     /// (panels.md, The Panel pane).
     panel_zoom: f32,
+    /// True for a larger view: its curves and step grids draw no corner
+    /// mark, and Ctrl+Enter on one opens nothing (panel-widgets.md, Larger
+    /// view). See [`CanvasModel::in_larger_view`].
+    larger: bool,
     /// What a panel shows of its items, and whether it is edited
     /// (panels.md, Edit).
     panel_edit: Option<&'a PanelEdit>,
@@ -281,6 +285,7 @@ pub struct DrawKey {
     display_scale: f32,
     reduced_motion: bool,
     panel_zoom: f32,
+    larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
 }
@@ -597,6 +602,7 @@ impl<'a> CanvasModel<'a> {
             display_scale: 1.0,
             reduced_motion: false,
             panel_zoom: 1.0,
+            larger: false,
             panel_edit: None,
             expose_tip: None,
             expose_check: None,
@@ -653,6 +659,7 @@ impl<'a> CanvasModel<'a> {
             display_scale,
             reduced_motion,
             panel_zoom,
+            larger,
             panel_edit,
             expose_tip,
             expose_check: _,
@@ -689,6 +696,7 @@ impl<'a> CanvasModel<'a> {
             display_scale: *display_scale,
             reduced_motion: *reduced_motion,
             panel_zoom: *panel_zoom,
+            larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
         }
@@ -1105,6 +1113,19 @@ impl<'a> CanvasModel<'a> {
     pub fn panel_zoom(mut self, zoom: f32) -> Self {
         self.panel_zoom = zoom;
         self
+    }
+
+    /// Marks the view as a larger view of one widget (panel-widgets.md,
+    /// Larger view): its widget draws no corner mark, and Ctrl+Enter on it
+    /// opens nothing.
+    pub fn in_larger_view(mut self) -> Self {
+        self.larger = true;
+        self
+    }
+
+    /// True for a larger view. See [`Self::in_larger_view`].
+    pub fn is_larger_view(&self) -> bool {
+        self.larger
     }
 
     /// True while motion is reduced.
@@ -1635,6 +1656,9 @@ enum ChoiceClick {
     /// A press on a curve's empty space, at `x` across the curve, which
     /// adds a point there on release (panel-widgets.md, Curve, Pointer).
     CurveAdd(u32, usize, f32),
+    /// A press on a curve's expand mark, which opens its larger view on
+    /// release (panel-widgets.md, Larger view).
+    OpenLarger(u32, usize),
 }
 
 /// The choice list that is open above the canvas, for the focused control.
@@ -1735,6 +1759,11 @@ pub struct CanvasInput {
     browser_key: Option<u64>,
     /// The focus request key last seen.
     focus_key: Option<u64>,
+    /// True for a view that opened for one control: the focus request
+    /// standing when it first looks is applied, where any other view only
+    /// notes it, as one made before it was there. See
+    /// [`CanvasInput::taking_the_standing_focus`].
+    takes_standing_focus: bool,
     /// The selection as of the last redraw, to notice one that changed
     /// from outside the canvas.
     selection_seen: Option<Vec<u32>>,
@@ -1789,6 +1818,14 @@ pub struct Moment {
 }
 
 impl CanvasInput {
+    /// A canvas for a view that opens for one control, such as a larger
+    /// view of a curve: the focus request standing when it first looks is
+    /// applied, as the one it opened for (panel-widgets.md, Larger view).
+    pub fn taking_the_standing_focus(mut self) -> Self {
+        self.takes_standing_focus = true;
+        self
+    }
+
     /// Handles one event and says what it led to.
     pub fn handle(&mut self, model: &CanvasModel<'_>, event: &Event, moment: Moment) -> Reaction {
         self.run(model, Some(event), moment)

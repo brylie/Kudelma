@@ -62,7 +62,7 @@ pub(super) fn search(app: &mut App, call: Call, target: String, then: AfterSearc
     if !app.window_now.window {
         return;
     }
-    let found = app.found_now();
+    let found = Box::new(app.found_now());
     app.post(Message::Located {
         call,
         target,

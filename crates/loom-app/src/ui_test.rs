@@ -1333,7 +1333,8 @@ impl Ui {
             element.input().typed_field(&self.app().view_model(view), bounds)
         };
         let typed = typed(View::Canvas, canvas.bounds).or_else(|| typed(View::Pane, pane?.bounds));
-        crate::places::Places::live(Some(canvas), pane, typed)
+        let larger = self.view(View::Larger);
+        crate::places::Places::live(Some(canvas), pane, larger, typed)
     }
 
     /// The centre of a module's output port, by its stable name.

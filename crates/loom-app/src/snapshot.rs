@@ -111,6 +111,8 @@ pub struct UiSnapshot {
     pub cables: Vec<Cable>,
     /// The Panel pane, while it is open.
     pub pane: Option<PaneShown>,
+    /// The larger view of a curve or a step grid, while it is open.
+    pub larger: Option<LargerShown>,
     pub inspector: Inspector,
     /// The open module help view, if any.
     pub help: Option<crate::help::Model>,
@@ -158,6 +160,19 @@ pub struct PaneShown {
     pub tile: Tile,
     /// What Edit shows, while it is on.
     pub edit: Option<EditShown>,
+}
+
+/// The larger view of a curve or a step grid (panel-widgets.md, Larger
+/// view).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LargerShown {
+    /// Its title and accessible name: `Curve: LFO shape`.
+    pub title: String,
+    /// The widget's index in its module's panel.
+    pub widget: usize,
+    /// Its tile, with only the widget shown. Its bounds are in its own world
+    /// units, which are not the canvas's.
+    pub tile: Tile,
 }
 
 /// What Edit shows of the panel (panels.md, Edit).
@@ -1072,6 +1087,7 @@ impl App {
             tiles,
             cables,
             pane: self.pane_open.then(|| self.pane_shown()).flatten(),
+            larger: self.larger_shown(),
             inspector: self.inspector_model(),
             help: self.overlays.help.as_ref().map(|help| help.model.clone()),
             recent: self.overlays.recent_rows().cloned(),
