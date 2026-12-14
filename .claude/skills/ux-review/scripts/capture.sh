@@ -20,6 +20,9 @@ app() {
     cargo run --release -q -p loom-app -- "$@"
 }
 
+# The all-modules patch is not committed: write it from the registry first.
+mise run all-modules-patch >/dev/null
+
 # Zoom 1, because below about 0.83 labels draw as grey bars, and a review would
 # judge those instead of the words. The size comes from the patch, because a
 # fixed one would silently cut off the rows that new modules add.

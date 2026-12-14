@@ -34,3 +34,7 @@ rustc-ice-*.txt
 
 # Python bytecode, from running the research scripts
 __pycache__/
+
+# Written from the registry by `mise run all-modules-patch`, never committed
+# (tests build it in memory), so module pull requests do not conflict on it.
+/examples/dev/all-modules.ron

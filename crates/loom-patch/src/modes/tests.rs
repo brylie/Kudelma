@@ -132,6 +132,7 @@ fn mode_problems_are_named() {
             SubPatch {
                 mode: Mode::Select,
                 exposed: vec![Exposed {
+                    hover: None,
                     name: MEMBER_PARAM.to_string(),
                     module: 1,
                     item: ItemRef::param("x"),
@@ -176,6 +177,7 @@ fn mode_problems_are_named() {
                 mode: Mode::Stack,
                 spread: [("Level".to_string(), 0.5)].into(),
                 exposed: vec![Exposed {
+                    hover: None,
                     name: "Level".into(),
                     module: 1,
                     item: ItemRef::display("level"),
@@ -190,6 +192,7 @@ fn mode_problems_are_named() {
                 mode: Mode::Stack,
                 spread: [("cutoff".to_string(), 1.5)].into(),
                 exposed: vec![Exposed {
+                    hover: None,
                     name: "cutoff".into(),
                     module: 1,
                     item: ItemRef::param("cutoff"),
