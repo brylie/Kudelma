@@ -19,7 +19,10 @@ use crate::midi_map::{
 use crate::module::{Module, PortIo, ProcessContext};
 use crate::panic::{PanicState, PanicTrigger, TriggerWatch};
 use crate::safety::{OutputSafety, SafetyStage};
-use crate::telemetry::{MeterReading, PAIR_CHUNK, PairChunk, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure};
+use crate::state_probe::StateSink;
+use crate::telemetry::{
+    MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure,
+};
 use crate::transport::{
     MidiClock, TRANSPORT_GRID, TimeSignature, Transport, TransportRequest, TransportSettings, clamp_tempo,
 };
@@ -866,6 +869,16 @@ impl Engine {
                     // The new schedule has not run yet, so a second swap
                     // before the next block has no last values to read.
                     self.last_frames = 0;
+                    // A state probe keeps counting its points across the
+                    // swap, so a reader sees no gap that is not one. Both
+                    // lists are sorted by probe ID.
+                    let mut old = self.schedule.states.iter().peekable();
+                    for state in &mut schedule.states {
+                        while old.next_if(|o| o.id < state.id).is_some() {}
+                        if let Some(o) = old.next_if(|o| o.id == state.id) {
+                            state.next = o.next;
+                        }
+                    }
                     let slots = &self.slots;
                     schedule.take_smooth_state_from(&self.schedule, |slot, param| {
                         slots[slot].as_ref().and_then(|module| module.param_glide(param))
@@ -1109,6 +1122,7 @@ impl Engine {
                 let mut chunk = PairChunk {
                     probe: pair.id,
                     frame: self.frame + start as u64,
+                    kind: PairKind::Ports,
                     len: len as u32,
                     values: [0.0; PAIR_CHUNK * 2],
                 };
@@ -1123,6 +1137,68 @@ impl Engine {
                 if self.telemetry.pairs.push(chunk).is_err() {
                     self.stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
                 }
+            }
+        }
+        self.send_states();
+    }
+
+    /// Asks each module a state probe watches for its new points, and sends
+    /// them in pair chunks of kind [`PairKind::State`]. A chunk the queue
+    /// has no room for is dropped and counted, and its points are still
+    /// numbered, so the reader sees the gap (`docs/design/telemetry.md`, State
+    /// probes).
+    fn send_states(&mut self) {
+        let frame = self.frame;
+        for state in &mut self.schedule.states {
+            let Some(module) = self.slots[state.slot as usize].as_mut() else {
+                continue;
+            };
+            let id = state.id;
+            let mut chunk = PairChunk {
+                probe: id,
+                frame,
+                kind: PairKind::State { first: state.next },
+                len: 0,
+                values: [0.0; PAIR_CHUNK * 2],
+            };
+            let telemetry = &mut self.telemetry;
+            let stats = &self.stats;
+            let next = &mut state.next;
+            let mut send = |chunk: &mut PairChunk| {
+                if chunk.len == 0 {
+                    return;
+                }
+                if telemetry.pairs.push(*chunk).is_err() {
+                    stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
+                }
+                chunk.len = 0;
+            };
+            let (trailing, lost) = {
+                let mut point = |p: [f32; 2], skipped: u64| {
+                    if skipped > 0 {
+                        // A gap: what came before it goes in its own chunk.
+                        send(&mut chunk);
+                        *next += skipped;
+                        chunk.kind = PairKind::State { first: *next };
+                    }
+                    let len = chunk.len as usize;
+                    chunk.values[len * 2] = p[0];
+                    chunk.values[len * 2 + 1] = p[1];
+                    chunk.len += 1;
+                    *next += 1;
+                    if chunk.len as usize == PAIR_CHUNK {
+                        send(&mut chunk);
+                        chunk.kind = PairKind::State { first: *next };
+                    }
+                };
+                let mut sink = StateSink::new(&mut point);
+                module.state_points(&mut sink);
+                (sink.trailing_lost(), sink.lost_count())
+            };
+            *next += trailing;
+            send(&mut chunk);
+            if lost > 0 {
+                stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
             }
         }
     }

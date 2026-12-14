@@ -449,6 +449,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             };
             format!("{display}: {output}")
         }
+        WidgetKind::XyScope { state: true, .. } => "XY scope: the system's own state".to_string(),
         WidgetKind::XyScope { y, .. } => {
             let output = |bound: &str| {
                 d.outputs

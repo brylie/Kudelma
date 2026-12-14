@@ -211,10 +211,36 @@ impl Widget {
                 trail: None,
                 unipolar: false,
                 dots: false,
+                state: false,
             },
             x,
             y,
             bind: x_output,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
+    /// An XY scope of the module's own state, not of its outputs: the points
+    /// its [`Module::state_points`](crate::Module::state_points) gives, from
+    /// a state probe. It binds no output, so it draws the system before
+    /// anything that shapes the sound, such as band limiting or a DC
+    /// blocker. Its window is the last 2048 points, at most 60 s old
+    /// (panel-widgets.md, XY scope, A module's state).
+    pub const fn xy_state(x: u8, y: u8) -> Self {
+        Self {
+            kind: WidgetKind::XyScope {
+                y: "",
+                trail: None,
+                unipolar: false,
+                dots: false,
+                state: true,
+            },
+            x,
+            y,
+            bind: "",
             caption: None,
             shown_when: None,
             width: None,
@@ -232,7 +258,14 @@ impl Widget {
     ///
     /// At compile time, on a widget that is not an XY scope.
     pub const fn trail_cycles(mut self, rate: &'static str, cycles: u16) -> Self {
-        let WidgetKind::XyScope { y, unipolar, dots, .. } = self.kind else {
+        let WidgetKind::XyScope {
+            y,
+            unipolar,
+            dots,
+            state,
+            ..
+        } = self.kind
+        else {
             panic!("only an XY scope has a trail");
         };
         self.kind = WidgetKind::XyScope {
@@ -240,6 +273,7 @@ impl Widget {
             trail: Some(XyTrail { rate, cycles }),
             unipolar,
             dots,
+            state,
         };
         self
     }
@@ -252,7 +286,10 @@ impl Widget {
     ///
     /// At compile time, on a widget that is not an XY scope.
     pub const fn unipolar(mut self) -> Self {
-        let WidgetKind::XyScope { y, trail, dots, .. } = self.kind else {
+        let WidgetKind::XyScope {
+            y, trail, dots, state, ..
+        } = self.kind
+        else {
             panic!("only an XY scope frames 0 to 1");
         };
         self.kind = WidgetKind::XyScope {
@@ -260,6 +297,7 @@ impl Widget {
             trail,
             unipolar: true,
             dots,
+            state,
         };
         self
     }
@@ -273,7 +311,14 @@ impl Widget {
     ///
     /// At compile time, on a widget that is not an XY scope.
     pub const fn dots(mut self) -> Self {
-        let WidgetKind::XyScope { y, trail, unipolar, .. } = self.kind else {
+        let WidgetKind::XyScope {
+            y,
+            trail,
+            unipolar,
+            state,
+            ..
+        } = self.kind
+        else {
             panic!("only an XY scope draws dots");
         };
         self.kind = WidgetKind::XyScope {
@@ -281,6 +326,7 @@ impl Widget {
             trail,
             unipolar,
             dots: true,
+            state,
         };
         self
     }
@@ -818,6 +864,9 @@ pub enum WidgetKind {
         /// Whether it draws each point as a dot, not a line through them.
         /// Set with [`Widget::dots`].
         dots: bool,
+        /// Whether it draws the module's own state, not two outputs. Set by
+        /// [`Widget::xy_state`]; then it binds no output.
+        state: bool,
     },
     /// Read-only shape sampled from the module's parameters on the UI thread.
     Shape {
@@ -1020,14 +1069,16 @@ impl PartialEq for WidgetKind {
                     trail: ta,
                     unipolar: ua,
                     dots: da,
+                    state: sa,
                 },
                 Self::XyScope {
                     y: b,
                     trail: tb,
                     unipolar: ub,
                     dots: db,
+                    state: sb,
                 },
-            ) => a == b && ta == tb && ua == ub && da == db,
+            ) => a == b && ta == tb && ua == ub && da == db && sa == sb,
             (Self::Segmented { width: a }, Self::Segmented { width: b }) => a == b,
             // Kinds compare their visible form. Function addresses are not
             // stable identities for a shape sampler across codegen units.
@@ -1591,6 +1642,17 @@ impl ModuleDescriptor {
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
+            } else if let WidgetKind::XyScope {
+                state: true, y, trail, ..
+            } = widget.kind
+            {
+                // A scope of the module's state binds no output, so it never
+                // reads ports and state both (panel-widgets.md, XY scope).
+                if !widget.bind.is_empty() || !y.is_empty() || trail.is_some() {
+                    return Err(name(
+                        "an XY scope of a module's state binds no output and keeps its own window",
+                    ));
+                }
             } else if widget.shows_output() || matches!(widget.kind, WidgetKind::Shape { .. }) {
                 if !self.outputs.iter().any(|port| port.name == widget.bind) {
                     return Err(name("no such output"));

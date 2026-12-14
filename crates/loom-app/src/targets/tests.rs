@@ -308,6 +308,7 @@ fn every_display_kind_has_its_word() {
                 trail: None,
                 unipolar: false,
                 dots: false,
+                state: false,
             },
             "xy_scope",
         ),

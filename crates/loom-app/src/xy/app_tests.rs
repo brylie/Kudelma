@@ -91,6 +91,7 @@ fn an_invalid_xy_window_is_visible_and_described() {
     let mut chunk = loom_core::PairChunk {
         probe,
         frame: 0,
+        kind: loom_core::PairKind::Ports,
         len: 1,
         values: [0.0; loom_core::PAIR_CHUNK * 2],
     };
