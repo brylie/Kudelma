@@ -2190,9 +2190,13 @@ pub fn build_with_clock(
             })
             .map_or(SignalType::Modulation, |spec| spec.signal)
     };
+    // A sub-patch port is named by its ID, which a file and a cable keep as
+    // written; the tile, its hover text, and a screen reader show it with a
+    // capital first letter, as every module's port label is (sub-patches.md,
+    // Ports, rule 3).
     let tile_port = |name: &str, signal: SignalType, description: &str| PortView {
-        label: name.to_string(),
-        hover: HoverText::new(name, description, name),
+        label: crate::chord_words::capitalised(name),
+        hover: HoverText::new(&crate::chord_words::capitalised(name), description, name),
         signal: signal_role(signal),
         shape: signal_shape(signal),
         badge: 0,

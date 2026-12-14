@@ -14,7 +14,7 @@ Phases are numbered M0 to M4, to match the GitHub milestones, with two short pha
 | M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
 | M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
 | M3.5 | Studio and polish | Studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
-| M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules |
+| M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules, and higher-order tools built on the module foundation |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
 Why this order:
@@ -22,7 +22,7 @@ Why this order:
 1. The engine and its real-time rules are the hardest part to change later, so they come first.
 2. Live performance is the main purpose of the app. MIDI controller support starts in M1, not after export.
 3. Living systems (M3) are what LoomDSP is for: patches that play, evolve, and arrange themselves on stage.
-4. Sharing comes next (M4), following VCV Rack: people swap patches and modules, and the ecosystem grows around the core.
+4. Sharing comes next (M4), following VCV Rack: people swap patches and modules, and the ecosystem grows around the core. Higher-order tools come in M4 too, because they stand on the single-purpose modules that M3 finishes ([product principle 17](vision.md#product-principles)).
 5. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
 6. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
 
@@ -220,9 +220,12 @@ Exit criteria:
 
 ## M4. Sharing and ecosystem
 
-**Goal:** people share living systems and extend LoomDSP, as with VCV Rack.
+**Goal:** people share living systems and extend LoomDSP, as with VCV Rack, and LoomDSP gains higher-order tools: instruments and processors that join many capabilities behind one designed panel.
+
+**Principle: everyone's modular environment.** Every tool is free for everyone. Higher-order tools are built on the single-purpose modules, and a player can often open one to see how it works. We learn what a kind of tool does by trying it and describing its purpose in plain terms, then design our own from that and from published theory, never from another tool's code, text, layout, or presets ([product principle 17](vision.md#product-principles), ADR-0018).
 
 Scope:
+- Higher-order tools and the designed panels they need ([#1167](https://github.com/brylie/LoomDSP/issues/1167), [#1168](https://github.com/brylie/LoomDSP/issues/1168)), chosen and broken down from the design board ([#1169](https://github.com/brylie/LoomDSP/issues/1169)).
 - Self-contained patch files with embedded assets (FR-SHARE-01, FR-FILE-06).
 - Missing-module handling for shared patches (FR-SHARE-02).
 - Patch library browser backed by a public git repository, filtered by author, tag, and licence (FR-SHARE-04, FR-SHARE-07).
