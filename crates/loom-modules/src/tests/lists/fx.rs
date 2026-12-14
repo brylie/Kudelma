@@ -5,6 +5,9 @@ use crate::fx;
 use loom_core::{ParamKey, display, param};
 /// The fx set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(fx::buffer_repeat::BUFFER_REPEAT, "time_mode"),
+    param!(fx::buffer_repeat::BUFFER_REPEAT, "note"),
+    param!(fx::buffer_repeat::BUFFER_REPEAT, "reverse"),
     param!(fx::delay::DELAY, "mode"),
     param!(fx::delay::DELAY, "time_mode"),
     param!(fx::delay::DELAY, "note"),

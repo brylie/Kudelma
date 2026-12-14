@@ -21,6 +21,10 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("clock/quantise.rs", &[("QUANTISE", &clock::QUANTISE)]),
     ("env/function.rs", &[("FUNCTION_GENERATOR", &env::FUNCTION_GENERATOR)]),
     ("env/segment.rs", &[("SEGMENT_ENVELOPE", &env::SEGMENT_ENVELOPE)]),
+    (
+        "fx/buffer_repeat.rs",
+        &[("BUFFER_REPEAT", &fx::buffer_repeat::BUFFER_REPEAT)],
+    ),
     ("fx/delay.rs", &[("DELAY", &fx::delay::DELAY)]),
     (
         "fx/modulated_delay.rs",
