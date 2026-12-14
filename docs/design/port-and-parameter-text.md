@@ -187,6 +187,8 @@ For the parameters of modules a player can add, the label says what the control 
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
 5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `loom check` fails, instead of loading a wrong number in silence.
 6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
+7. **A note is saved in semitones from middle C and reads as its name.** `.reads_as_note()` shows 0 as "C4" and 4 as "E4", and a value between two notes with its cents, "E4 +30¢". A typed name sets the value: "E4", "c#3", "Db3", "C-1". A typed number is semitones. Key state's Key and Note filter's two ends read this way. *Why:* a player watching a key thinks "E4", not "+4 st", and the saved number stays the one pitch maths uses (navigator, #1171 review).
+8. **A value of 0 that means something other than a number reads as a word.** `.reads_zero_as("All")` shows a MIDI channel of 0, which listens to every channel, as "All", and a typed "All" sets 0. Every other value reads as a number. Every MIDI channel parameter reads this way. *Why:* "0" is no channel, and a player should not have to read the description to learn it listens to all.
 
 ### Keys
 
@@ -206,6 +208,7 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 - [x] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry). Implemented: `saved_values_follow_their_unit`.
 - [x] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test). Implemented: `a_percent_reads_the_value_times_100`.
 - [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.
+- [x] A note value reads "C4" at 0 and "E4" at 4, takes a typed name or number, and gives its saved range first; a MIDI channel reads "All" at 0 and takes a typed "All" (test). Implemented: `a_note_value_reads_and_is_typed_as_a_name`, `a_word_for_zero_reads_and_is_typed`, `note_values_and_zero_words_are_checked`.
 - [x] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test). Implemented: `an_old_key_or_an_old_version_does_not_load_as_the_new_one`.
 
 ## Out of scope

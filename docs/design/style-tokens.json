@@ -2281,6 +2281,47 @@
           }
         }
       },
+      "curve_point_target": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of the square round a curve's point that takes a press on it, in world units: the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom (panel-widgets.md, Curve, Pointer).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_now_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a curve's live position line, in world units, in `faces.now` (panel-widgets.md, Curve, Live position).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "curve_now_dot": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The side of the ring where a curve's live position meets its line, in world units: wider than a point's dot, so the two never read alike.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_line_target": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How far from a curve's line, either side, a press takes the segment there, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "cell_strip": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },

@@ -33,3 +33,16 @@ fn macro_value() {
             .all(|&value| value == 0.6)
     );
 }
+
+/// Reference render for `loom.control.xy-pad`: the point at X 0.25, Y 0.75,
+/// so all six outputs differ; with no glide from its first frame.
+#[test]
+fn xy_pad() {
+    let render = Harness::new(&ui::XY_PAD)
+        .seconds(0.02)
+        .param(param!(ui::XY_PAD, "x"), 0.25)
+        .param(param!(ui::XY_PAD, "y"), 0.75)
+        .check(reference!("xy_pad"));
+    let top_left = render.output(output!(ui::XY_PAD, "top_left"));
+    assert!(top_left.iter().all(|&v| (v - 0.75).abs() < 1e-6), "sqrt(0.75 x 0.75)");
+}
