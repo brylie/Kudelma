@@ -1,15 +1,15 @@
 # Sound Source Built-ins Specification
 
-How the built-in sound sources made from existing modules work: the String model and the FM operator.
+How the built-in sound sources made from existing modules work: the String model, the FM operator, and the Drum voice.
 
 - **Kind:** living specification.
-- **Status:** Implemented, M3. Agreed with the navigator on Brylie's handover of 2026-12-13, from the plan for [#1006](https://github.com/brylie/LoomDSP/issues/1006) (2026-12-14). The FM operator agreed with the navigator on the plan for [#1002](https://github.com/brylie/LoomDSP/issues/1002) (2026-12-14).
+- **Status:** Implemented, M3. Agreed with the navigator on Brylie's handover of 2026-12-13, from the plan for [#1006](https://github.com/brylie/LoomDSP/issues/1006) (2026-12-14). The FM operator and the Drum voice agreed with the navigator on the plan for [#1002](https://github.com/brylie/LoomDSP/issues/1002) (2026-12-14).
 - **Decision behind it:** none of its own. A built-in is an ordinary sub-patch shipped with the app ([built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)). The Comb Filter's feedback jack follows [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md).
-- **Use case and requirements:** FR-LIB-15. Catalogue entries [MT-SRC-07 and MT-SRC-10](../product/module-catalogue/sound-sources.md).
+- **Use case and requirements:** FR-LIB-15. Catalogue entries [MT-SRC-07, MT-SRC-09, and MT-SRC-10](../product/module-catalogue/sound-sources.md).
 - **Background:** [Plucked strings](../learn/plucked-strings.md). [Phase modulation](../learn/phase-modulation.md) and [feedback FM](../learn/feedback-fm.md) for the FM operator. The [Comb Filter](filters.md#comb-filter-mt-filter-05) and the [Low-Pass Gate](filters.md#low-pass-gate-mt-filter-06), which it is made of.
 - **Prior art:** plucked-string synthesis from a delay loop is a textbook method, named after its authors. Frequency modulation synthesis is Chowning's published method (1973). We use the published theory and our own names.
 - **Issues:** [#1006](https://github.com/brylie/LoomDSP/issues/1006), [#1002](https://github.com/brylie/LoomDSP/issues/1002).
-- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `examples/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`. `crates/loom-app/library/FM operator.ron`, with its twin in `examples/patches/fm-operator.ron`; behaviour tests in `crates/loom-modules/tests/fm_operator.rs`.
+- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `examples/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`. `crates/loom-app/library/FM operator.ron`, with its twin in `examples/patches/fm-operator.ron`; behaviour tests in `crates/loom-modules/tests/fm_operator.rs`. `crates/loom-app/library/Drum voice.ron`, with its twin in `examples/patches/drum-voice.ron`; behaviour tests in `crates/loom-modules/tests/drum_voice.rs`.
 
 ## Goal
 
@@ -106,6 +106,59 @@ The example patch, `fm-operator.ron`, is Chowning's brass-like tone (p. 532): a 
 - [x] The example's modulator level of 0.8 is Chowning's brass index of 5, and its carrier plays no louder than its level (`the_example_is_chownings_brass_index`).
 - [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
 
+## Drum voice (MT-SRC-09)
+
+A built-in abstraction: one template for a kick, snare, hat, or other percussion. Each rising gate strikes it. It is our own derivation from first principles, built from modules LoomDSP has: a sine whose pitch falls fast after the hit for the body, a noise layer for the snap, a shaper, a filter, and an amplitude decay. The phase restart follows ADR-0012 (rule 3). The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
+
+- **Ports:** inputs `pitch` (the note), `gate` (each rising edge strikes), and `velocity` (normal 1, as on the Synth voice); output `out`. These are the Voice role's names.
+- **Inside:**
+
+| Module | Kind | Part and values | Wiring |
+|---|---|---|---|
+| Sweep envelope | `loom.mod.envelope` | AD, attack 0.5 ms, decay 50 ms, curve 0.6 | Patch input `gate` into `gate`; out to Sweep span |
+| Sweep span | `loom.level.factor-offset` | factor 0.3 | out to Pitch sum `b` |
+| Pitch sum | `loom.math.add` | | Patch input `pitch` into `a`; out to Phase `pitch` |
+| Phase | `loom.phase.generator` | octave −2 | Patch input `gate` into `reset`; `phase` to Exciter `phase` |
+| Exciter | Sound source slot | Sine | out to Body mix `a` |
+| Noise | `loom.osc.noise` | white | out to Noise level |
+| Noise level | `loom.level.amplifier` | gain 0 | out to Body mix `b` |
+| Body mix | `loom.math.add` | | out to Amp `in` |
+| Amp envelope | Envelope slot | Envelope, AD, attack 1 ms, decay 0.4 s, curve 0.6 | Patch input `gate` into `gate`; out to Velocity `in` |
+| Velocity | `loom.level.amplifier` | gain 1 | Patch input `velocity` into `level`; out to Amp `level` |
+| Amp | `loom.level.amplifier` | gain 1 | out to Shaper `in` |
+| Shaper | Shaper slot | Drive, Warm, drive 0.2, low cut 20 Hz | out to Filter `in` |
+| Filter | Filter slot | SVF, cutoff 8 kHz, resonance 0 | out to Level `in` |
+| Level | `loom.level.amplifier` | gain 0.5 | out to Patch output `out` |
+
+- **Surface, in order:** `tune` (the Phase's tune, −24 to 24 st), `sweep` (Sweep span's factor, 0 to 0.5), `sweep time` (the Sweep envelope's decay, 1 ms to 0.5 s), `noise` (Noise level's gain, 0 to 1), `drive` (the Shaper slot's drive), `cutoff` and `res` (the Filter slot's cutoff and resonance), `decay` (the Amp envelope slot's decay, 1 ms to 2 s), and `level` (Level's gain, 0 to 1). Tune, sweep, sweep time, and noise have their own hover text. The slot parameters are role parameters, so their controls follow the slot across swaps ([slots](sub-patches.md#slots)).
+- **Panel** (designed, 29 by 8 units, the first row at the panel's top row): knobs Tune, Sweep, Sweep time, Noise, and Drive in the first row, the body of the hit; Cutoff, Resonance, Decay, and Level in the second, its colour and length.
+
+Rules:
+
+1. **The defaults are a kick:** a sine two octaves below the note (middle C plays C2, about 65 Hz), starting three octaves higher at the hit and falling to its pitch over about 50 ms, then dying away over 0.4 s.
+2. **The sweep is linear in pitch,** so the frequency falls exponentially, the usual shape of a synthesized kick's pitch drop. At the hit the body sits `10 × sweep` octaves above its pitch.
+3. **Every strike starts the same.** The gate resets the Phase, so the body's wave starts at 0 on each hit and every kick has the same attack. *Why:* a free-running oscillator starts each hit at a different point in its wave, so hits would differ in their first cycle, the part that makes a drum's click. The body follows a phase that the strike restarts, the phase-driven way of building ([ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)). Noise ignores the phase, as it should.
+4. **The envelope shapes the hit before the shaper and filter,** so the drive follows the hit's level, dirtier at the hit and cleaner as it dies, and nothing rings in the filter between hits.
+5. **Noise is a layer of its own,** beside the exciter, because the usual snare is a tonal body plus noise. With one exciter a snare would be noise alone.
+6. **Tune moves nothing when the Exciter holds Noise:** Noise has no pitch. Tune keeps its value for when a pitched part comes back.
+
+Recipes, from the defaults:
+
+- **Snare:** tune 17 (about 175 Hz), sweep 0.1, sweep time 20 ms, noise 0.6, cutoff 6 kHz, decay 0.15 s.
+- **Hat:** swap the Exciter to Noise and the Filter to Slope, response High-pass, cutoff 7 kHz; sweep 0, decay 50 ms.
+- **Tom:** tune up by 7 to 12, sweep 0.15, decay 0.3 s.
+
+The example patch, `drum-voice.ron`, plays a kick, the snare recipe, and the hat recipe on Euclidean gates: the kick on beats 1 and 3, the snare on 2 and 4, and the hat on each eighth. Each voice holds its own copy of the definition; the hat's copy has its slots swapped.
+
+### Acceptance criteria
+
+- [x] Nothing sounds before the first strike (`it_is_silent_before_the_first_strike`).
+- [x] The pitch falls from the hit to the body, two octaves below the note, within 4 Hz (`the_pitch_falls_from_the_hit_to_the_body`).
+- [x] By 0.45 s the default kick is 60 dB down (`it_dies_away_after_its_decay`).
+- [x] Two strikes are the same wave within 0.001; without the phase reset they differ by more than 0.5 (`every_strike_starts_the_same`).
+- [x] Noise at 0 adds nothing, and at 0.6 it adds noise (`the_noise_layer_adds_noise`).
+- [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
+
 ## Out of scope
 
 - A bowed string with friction (Smith, *Physical Audio Signal Processing*, "Bowed strings"): no module models the bow's stick and slip.
@@ -116,8 +169,11 @@ The example patch, `fm-operator.ron`, is Chowning's brass-like tone (p. 532): a 
 - An index floor: Chowning's instrument moves the index between two values, `I1` and `I2`, and his woodwind tones start high and fall. The operator's index runs from 0 at the envelope's foot to its Level at the peak. A player who wants a floor adds an offset to the modulator's output.
 - An operator at a fixed frequency, not following the note.
 - A feedback knob (rule 5).
+- Drum voice: a choice of drum by name (kick, snare, hat) on one control. The recipes are settings and slot swaps.
+- Drum voice: a sample as the exciter. A sample reader fills the Sound source role, but no built-in ships audio.
 
 ## Sources
+
 
 - J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *Journal of the Audio Engineering Society* 21(7), 1973, pp. 526–534: the spectrum as Bessel functions of the index (eq. 1, Fig. 2), the dynamic index (Fig. 10), and the brass, bell, drum, and wood drum parameters (pp. 532–533).
 
