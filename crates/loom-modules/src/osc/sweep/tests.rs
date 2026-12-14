@@ -134,3 +134,27 @@ fn a_non_finite_setting_is_ignored() {
     assert!(out.iter().all(|v| v.is_finite()));
     assert!((pitch_out[0] - pitch::from_hz(20.0)).abs() < 1e-5);
 }
+
+/// The gate is read while a Phase cable plays, so a gate that falls then
+/// and rises after the cable goes still restarts the sweep.
+#[test]
+fn a_gate_edge_after_the_phase_cable_goes_restarts() {
+    let mut m = make(&[(param!(SWEEP, "time"), 1.0)]);
+    let mut out = [vec![0.0f32; 64], vec![0.0; 64], vec![0.0; 64]];
+    let mut block = |m: &mut dyn Module, gate: f32, cable: bool| -> f32 {
+        let gate_in = [gate; 64];
+        let phase_in = [0.25f32; 64];
+        let mut slices: Vec<&mut [f32]> = out.iter_mut().map(|o| &mut o[..]).collect();
+        run(m, RATE, &[&gate_in, &phase_in], &[true, cable], &mut slices, &[]);
+        out[2][63]
+    };
+    block(m.as_mut(), 1.0, false);
+    let pitch_before = block(m.as_mut(), 1.0, false);
+    block(m.as_mut(), 1.0, true);
+    block(m.as_mut(), 0.0, true);
+    let pitch_after = block(m.as_mut(), 1.0, false);
+    assert!(
+        pitch_after < pitch_before,
+        "the rise restarted the sweep: {pitch_after} after {pitch_before}"
+    );
+}

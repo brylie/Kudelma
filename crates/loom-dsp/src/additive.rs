@@ -330,7 +330,9 @@ impl Bank {
                 live = k + 1;
             }
             let extra = (ratio - (k + 1) as f64) * step;
-            if extra != 0.0 {
+            // A step so large that `extra` overflows would leave a NaN
+            // offset behind, so such a step moves no offset.
+            if extra != 0.0 && extra.is_finite() {
                 let x = self.now.offset[k] + extra;
                 self.now.offset[k] = x - x.floor();
             }

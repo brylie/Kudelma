@@ -127,6 +127,26 @@ fn the_seed_picks_the_drift() {
     assert_eq!(tone(3.0, 0.0), tone(4.0, 0.0));
 }
 
+/// A seed is rounded and held to 1 to 65535 on every path, and a value
+/// that is not a number keeps the last good seed.
+#[test]
+fn a_seed_out_of_range_is_held_and_nan_keeps_the_last() {
+    assert_eq!(seed_from(70_000.0, 5), 65_535);
+    assert_eq!(seed_from(2.4, 5), 2);
+    assert_eq!(seed_from(-3.0, 5), 1);
+    assert_eq!(seed_from(f32::NAN, 5), 5);
+    assert_eq!(seed_from(f32::INFINITY, 5), 5);
+    let tone = |seeds: &[f32]| {
+        let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0)]);
+        for &seed in seeds {
+            m.set_param(param!(ADDITIVE, "seed").index(), seed);
+        }
+        render(m.as_mut(), 4_800, 128, None, None)
+    };
+    assert_eq!(tone(&[70_000.0]), tone(&[65_535.0]));
+    assert_eq!(tone(&[3.0, f32::NAN]), tone(&[3.0]));
+}
+
 /// Odd only, it has no energy at the second harmonic: half a cycle on, the
 /// wave is its own negative.
 #[test]

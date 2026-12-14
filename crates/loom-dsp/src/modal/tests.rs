@@ -142,6 +142,55 @@ fn a_sine_at_the_mode_comes_out_at_its_level() {
     }
 }
 
+/// A low mode with a short decay, where `2(1 − r)` alone would leave the
+/// gain 9 dB short, still passes a sine at its frequency at its level.
+#[test]
+fn a_sine_at_a_low_mode_comes_out_at_its_level() {
+    for decay in [0.01, 5.0] {
+        let mut bank = Bank::new();
+        bank.set(
+            Settings {
+                hz: 20.0,
+                decay,
+                ..one_mode()
+            },
+            RATE,
+        );
+        let frames = 48_000 * 30;
+        let mut tail = 0.0f64;
+        for i in 0..frames {
+            let x = (2.0 * PI * 20.0 * i as f64 / RATE).sin();
+            let y = bank.tick(x, false);
+            if i > frames - 9_600 {
+                tail = tail.max(y.abs());
+            }
+        }
+        let db = 20.0 * tail.log10();
+        assert!(db.abs() < 0.1, "decay {decay}: {db} dB");
+    }
+}
+
+/// A Position outside 0 to 0.5 is refused with the rest of the settings.
+#[test]
+fn a_position_out_of_range_is_refused() {
+    let mut bank = Bank::new();
+    bank.set(one_mode(), RATE);
+    let before = struck(one_mode(), 64);
+    bank.set(
+        Settings {
+            hz: 880.0,
+            position: 0.75,
+            ..one_mode()
+        },
+        RATE,
+    );
+    let after: Vec<f64> = {
+        bank.clear();
+        (0..64).map(|i| bank.tick(0.0, i == 0)).collect()
+    };
+    assert_eq!(before, after, "neither Position nor the new pitch came in");
+}
+
 /// A mode at or above 0.45 of the rate is silent.
 #[test]
 fn modes_above_the_limit_are_silent() {

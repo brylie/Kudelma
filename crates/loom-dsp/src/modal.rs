@@ -341,7 +341,7 @@ impl Bank {
             && settings.decay.is_finite()
             && settings.decay > 0.0
             && (0.0..=1.0).contains(&settings.damping)
-            && settings.position.is_finite()
+            && (0.0..=0.5).contains(&settings.position)
             && (1..=MOST_MODES).contains(&settings.modes)
             && rate.is_finite()
             && rate > 0.0;
@@ -382,7 +382,11 @@ impl Bank {
             self.a1[k] = 2.0 * r * theta.cos();
             self.a2[k] = r * r;
             self.b[k] = theta.sin();
-            self.input[k] = 2.0 * (1.0 - r);
+            // The resonator's gain at θ is sin θ / ((1 − r) |1 − r e^(−2jθ)|),
+            // so `input` is its inverse. At a high mode and a long decay
+            // it is close to 2(1 − r); at a low mode with a short decay
+            // the exact form keeps the gain at 1.
+            self.input[k] = (1.0 - r) * (1.0 - 2.0 * r * (2.0 * theta).cos() + r * r).sqrt() / theta.sin();
         }
         self.live = live;
         self.settings = Some(settings);

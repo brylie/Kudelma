@@ -50,7 +50,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
             name: "slope",
             label: "Slope",
             description: "How fast the partials fall: each is 1 over its number to this power. 0 is flat, 1 a \
-                          saw's spectrum, 2 a triangle's.",
+                          saw's spectrum, 2 with odd partials only a triangle's.",
             min: 0.0,
             max: 3.0,
             default: 1.0,
@@ -120,6 +120,16 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
+
+/// The seed for `value`: rounded and held to 1 to 65535, the Seed knob's
+/// range. A value that is not a number keeps `last`.
+fn seed_from(value: f32, last: u32) -> u32 {
+    if value.is_finite() {
+        value.round().clamp(1.0, 65_535.0) as u32
+    } else {
+        last
+    }
+}
 
 /// Additive's streams: one lane, the drift's seed word.
 pub(crate) const STREAMS: crate::rand::Streams = crate::rand::Streams::of(&ADDITIVE, 1);
@@ -246,7 +256,7 @@ impl Module for Additive {
                 &mut self.phase,
                 out,
                 |i| {
-                    let next = seed.map_or(i, base, |v| v.round().max(1.0) as u32);
+                    let next = seed.map_or(i, base, |v| seed_from(v, base));
                     if next != *active {
                         *active = next;
                         bank.restart(STREAMS.word(next, channel, 0));
@@ -261,7 +271,7 @@ impl Module for Additive {
             return;
         }
         for (i, out) in out.iter_mut().enumerate() {
-            let next = seed.map_or(i, self.seed, |v| v.round().max(1.0) as u32);
+            let next = seed.map_or(i, self.seed, |v| seed_from(v, self.seed));
             if next != self.active {
                 self.active = next;
                 self.restart(next);
@@ -294,7 +304,7 @@ impl Module for Additive {
             return;
         }
         if index == Self::SEED {
-            self.seed = value.round().clamp(1.0, 65_535.0) as u32;
+            self.seed = seed_from(value, self.seed);
             self.active = self.seed;
             self.restart(self.seed);
             return;

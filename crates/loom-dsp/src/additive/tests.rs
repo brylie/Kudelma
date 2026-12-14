@@ -249,6 +249,23 @@ fn wild_settings_are_refused() {
     assert!(bank.partials().at(0.25).is_finite());
 }
 
+/// A step so huge that a stretched partial's share overflows leaves no NaN
+/// behind: after it, an ordinary step plays a finite tone again.
+#[test]
+fn an_overflowing_step_leaves_the_offsets_finite() {
+    let mut bank = Bank::new(RATE, 1);
+    bank.set(Settings {
+        partials: MOST_PARTIALS,
+        stretch: 1.0,
+        drift: 0.0,
+        ..Settings::DEFAULT
+    });
+    bank.advance(f64::MAX);
+    bank.advance(100.0 / RATE);
+    assert!(bank.partials().offset.iter().all(|x| x.is_finite()));
+    assert!(bank.partials().at(0.25).is_finite());
+}
+
 /// A copy of the bank plays on exactly as the original.
 #[test]
 fn a_copy_carries_on() {
