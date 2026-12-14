@@ -350,6 +350,7 @@ pub(super) fn takes(event: &CanvasEvent) -> bool {
             | CanvasEvent::GridRelease { .. }
             | CanvasEvent::GridCancel { .. }
             | CanvasEvent::ButtonReleased { .. }
+            | CanvasEvent::KeyUp { .. }
             | CanvasEvent::EditGroupEnd
             | CanvasEvent::EditGroupDue { .. }
             | CanvasEvent::ArrowReleased { .. }

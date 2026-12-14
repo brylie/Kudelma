@@ -7,7 +7,7 @@ use super::MODULE;
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use loom_modules::{
     clock::{CLOCK, START_RESET},
-    display,
+    display, gate,
     lfo::LFO,
     math, midi,
     note::CHORD,
@@ -37,6 +37,7 @@ const PITCH_REACH: f32 = 0.1;
 /// What the first slow source's rate adds to its input's number, in Hz. The
 /// rates then have no common period in a short run.
 const RATE_OFFSET: f32 = 0.3;
+
 /// The octave of the first wave a Scope shows.
 const FIRST_OCTAVE: f32 = -1.0;
 /// The value a driven Macro has.
@@ -156,6 +157,10 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == SCALE.id {
         // Four scales on different roots, so each step moves every output.
         &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
+    } else if descriptor.id == gate::MARKOV.id {
+        // A seed whose line is off the root when the run ends, so the
+        // readout shows a degree that moved.
+        &[("seed", 2.0)]
     } else if descriptor.id == midi::KEY_STATE.id {
         // The key the test note plays, in semitones from middle C, so Held
         // goes high as well as Any and Count.

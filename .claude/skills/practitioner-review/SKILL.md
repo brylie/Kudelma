@@ -1,6 +1,6 @@
 ---
 name: practitioner-review
-description: Run a practitioner review of LoomDSP on a lens card a person has agreed. Builds the card's challenge patches as LoomDSP RON patches, checks, renders, and measures them with the command-line tool, answers every card question yes, no, or "yes, but" with evidence, keeps a stuck log sorted into the card's five kinds, drives the first build live in the app one voice at a time, and checks whether the help pages, explainers, and example patches teach the practice. Writes a dated research snapshot per challenge, and lands small fixes in the same pull request. Use whenever the user runs /practitioner-review, or asks to "run the lens card", "build the challenge patches", "do a practitioner review", "can someone who makes X make it in LoomDSP", "test the modules against a real practice", or to repeat the generative pilot for another practice, even if they don't say "practitioner". Accepts a lens card path and the steps to run. Not for writing the practitioner snapshot or the lens card (a person does that, with references/making-a-lens.md), for one module's design (review-modules), or for the app's look and feel on its own (ux-review).
+description: Run a practitioner review of LoomDSP on a lens card a person has agreed. Builds the card's challenge patches as LoomDSP RON patches, checks, renders, and measures them with the command-line tool, answers every card question yes, no, or "yes, but" with evidence, keeps a stuck log sorted into the card's six kinds, drives the first build live in the app one voice at a time, and checks whether the help pages, explainers, and example patches teach the practice. Writes a dated research snapshot per challenge, and lands small fixes in the same pull request. Use whenever the user runs /practitioner-review, or asks to "run the lens card", "build the challenge patches", "do a practitioner review", "can someone who makes X make it in LoomDSP", "test the modules against a real practice", or to repeat the generative pilot for another practice, even if they don't say "practitioner". Accepts a lens card path and the steps to run. Not for writing the practitioner snapshot or the lens card (a person does that, with references/making-a-lens.md), for one module's design (review-modules), or for the app's look and feel on its own (ux-review).
 argument-hint: "LENS_CARD [--steps patches,live,teach]"
 ---
 
@@ -79,7 +79,7 @@ A listening judgement (is the reverb smooth enough, does the bed breathe) is nev
 
 ### Stuck log
 
-Every time the build needed more than you expected, or did something you did not expect, log it. Sort each item into one of the card's five kinds:
+Every time the build needed more than you expected, or did something you did not expect, log it. Sort each item into one of the card's six kinds:
 
 | Kind | It means |
 |---|---|
@@ -88,8 +88,9 @@ Every time the build needed more than you expected, or did something you did not
 | Awkward combination | The job needs several modules, or a non-obvious route, where the practice needs one step |
 | Unpatched input surprise | An input with no cable does something other than what a player expects (ADR-0043) |
 | Polyphony surprise | Voices, channels, or a poly cable behave unexpectedly |
+| State and persistence | What the instrument keeps or forgets across Panic, reopening, undo, and swaps, and what a player can save |
 
-An item that fits none of the five (a missing patch-level feature, a hard-to-find route, a tool warning) goes under "Other", with one line on what kind it is. Never force it into a kind that does not fit, so new kinds can show up. If several items land in "Other", say so in the report: the card's kinds may need a sixth, and that is a question for Brylie, not for this run.
+An item that fits none of the six (a missing patch-level feature, a hard-to-find route, a tool warning) goes under "Other", with one line on what kind it is. Never force it into a kind that does not fit, so new kinds can show up. If several items land in "Other", say so in the report: the card's kinds may need another, and that is a question for Brylie, not for this run.
 
 For each item give: a number, a short title, the question it blocks, the kind, what happened, and the evidence. Then sort it:
 

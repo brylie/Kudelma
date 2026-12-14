@@ -4,7 +4,12 @@ use crate::gate;
 use loom_core::{ParamKey, param};
 
 /// The gate set's part of [`super::INSPECTOR_ONLY`].
-pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(gate::AUTOMATON, "seed"), param!(gate::MARKOV, "seed")];
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
+    param!(gate::AUTOMATON, "seed"),
+    // Its scale setting is in the inspector, as Pitch Math's is
+    // (generators.md, Markov, Panel).
+    param!(gate::MARKOV, "scale"),
+];
 
 /// The gate set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
@@ -18,6 +23,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(gate::AUTOMATON, "start"),
     param!(gate::MARKOV, "source"),
     param!(gate::MARKOV, "learn"),
+    param!(gate::MARKOV, "style"),
 ];
 
 /// The gate set's part of [`super::TIMES_FROM_0`].

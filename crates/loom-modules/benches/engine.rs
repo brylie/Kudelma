@@ -908,6 +908,57 @@ fn dynamics(c: &mut Criterion) {
     group.finish();
 }
 
+/// One Additive with `partials` partials, the rest at their defaults, to
+/// the audio output; `synced`, a Phase module at its default rate on
+/// `sync`, so hard sync plays.
+fn additive_alone(partials: f32, synced: bool) -> EngineParts {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    let additive = c.add_module(&osc::ADDITIVE).unwrap();
+    c.set(additive, param!(osc::ADDITIVE, "partials"), partials).unwrap();
+    if synced {
+        let master = c.add_module(&phase::PHASE).unwrap();
+        c.set(master, param!(phase::PHASE, "octave"), -1.0).unwrap();
+        c.connect_ports(
+            master,
+            output!(phase::PHASE, "phase"),
+            additive,
+            input!(osc::ADDITIVE, "sync"),
+        )
+        .unwrap();
+    }
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        additive,
+        output!(osc::ADDITIVE, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
+    c.commit().unwrap();
+    parts
+}
+
+/// Benchmarks one Additive at its default 16 partials and at its most, 64,
+/// free and synced, so its cost stays near what sound-sources.md states.
+fn additive(c: &mut Criterion) {
+    let mut left = vec![0.0f32; BLOCK];
+    let mut right = vec![0.0f32; BLOCK];
+    let mut group = c.benchmark_group("additive");
+    group.throughput(Throughput::Elements(BLOCK as u64));
+    for (partials, synced) in [(16.0, false), (64.0, false), (16.0, true), (64.0, true)] {
+        let mut parts = additive_alone(partials, synced);
+        let label = if synced { "synced" } else { "free" };
+        group.bench_function(format!("{partials} partials, {label}"), |b| {
+            b.iter(|| {
+                parts.engine.process(&mut left, &mut right);
+                black_box(&left);
+            })
+        });
+    }
+    group.finish();
+}
+
 /// One voice definition, `key`: a phase into a saw into an SVF.
 fn voice(key: &str) -> String {
     format!(
@@ -1056,6 +1107,7 @@ criterion_group!(
     modulation,
     cases,
     dynamics,
+    additive,
     modes,
     quality
 );

@@ -293,3 +293,55 @@ fn a_span_by_choice_names_its_choice() {
     );
     assert_eq!(BY_MODE.range_text_at_defaults(BY_MODE.params.len()), None);
 }
+
+/// The default frame length of a loaded file: One cycle below 2,048 samples,
+/// and for a file that is not whole frames of 2,048 up to 65,536 samples;
+/// 2,048 otherwise (`docs/design/wavetables.md`, Frame length).
+#[test]
+fn a_loaded_file_takes_the_default_frame_length() {
+    assert_eq!(wavetable_default_length(600), 600);
+    assert_eq!(wavetable_default_length(1_500), 1_500);
+    assert_eq!(wavetable_default_length(3_000), 3_000);
+    assert_eq!(wavetable_default_length(2_048), 2_048);
+    assert_eq!(wavetable_default_length(64 * 1_024), 2_048);
+    assert_eq!(wavetable_default_length(65_536 + 1), 2_048);
+    assert_eq!(wavetable_default_length(256 * 4_096), 2_048);
+}
+
+/// A stated length is one of the five, or the whole file from 2 to 65,536
+/// samples, and never longer than the file (`docs/design/wavetables.md`, In
+/// the patch file).
+#[test]
+fn a_stated_frame_length_is_read_only_when_it_holds() {
+    for good in [256, 512, 1_024, 2_048, 3_000] {
+        assert_eq!(wavetable_length_problem(3_000, good), None, "{good}");
+    }
+    for bad in [0, 1, 300, 2_999, 8_192] {
+        assert!(wavetable_length_problem(3_000, bad).is_some(), "{bad}");
+    }
+    assert_eq!(
+        wavetable_length_problem(3_000, 4_096),
+        Some("the audio is shorter than one frame")
+    );
+    assert_eq!(wavetable_length_problem(2, 2), None);
+    assert!(wavetable_length_problem(1, 1).is_some());
+    assert!(wavetable_length_problem(65_537, 65_537).is_some());
+}
+
+/// The levels take 11.06 frames of 2,048 for each frame of 2,048, and 12.06
+/// for any other length, for the whole frames played, up to 256
+/// (`docs/design/wavetables.md`, rule 26).
+#[test]
+fn the_levels_count_for_the_frames_played() {
+    let mb = |samples: usize| (samples * 4) as f64 / 1e6;
+    let full = wavetable_level_samples(256 * 2_048, 2_048);
+    assert!((mb(full) - 23.2).abs() < 0.05, "{}", mb(full));
+    let narrow = wavetable_level_samples(256 * 1_024, 1_024);
+    assert!((mb(narrow) - 25.3).abs() < 0.05, "{}", mb(narrow));
+    assert_eq!(wavetable_frames(256 * 4_096, 2_048), 256, "at most 256 frames");
+    assert_eq!(wavetable_frames(3_000, 256), 11);
+    assert_eq!(
+        wavetable_level_samples(600, 600),
+        loom_dsp::wavetable::levels::ALL_SAMPLES
+    );
+}

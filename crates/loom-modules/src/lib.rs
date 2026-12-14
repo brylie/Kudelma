@@ -34,6 +34,7 @@ pub mod mix;
 pub mod note;
 pub mod osc;
 mod own_phase;
+pub mod pattern;
 pub mod phase;
 pub mod phys;
 pub mod pitch;
@@ -76,6 +77,7 @@ pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     mix::MODULES,
     note::MODULES,
     osc::MODULES,
+    pattern::MODULES,
     phase::MODULES,
     phys::MODULES,
     pitch::MODULES,

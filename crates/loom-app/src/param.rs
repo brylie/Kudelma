@@ -226,10 +226,16 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
         return spec.whole_text(one, (value * 10.0).round() / 10.0);
     }
     let digits = digits(spec, value);
+    let number = format!("{value:.digits$}");
+    // A value just below 0 rounds to 0, never "-0".
+    let number = match number.strip_prefix('-') {
+        Some(rest) if rest.parse::<f64>().is_ok_and(|n| n == 0.0) => rest.to_string(),
+        _ => number,
+    };
     if spec.unit.is_empty() {
-        format!("{value:.digits$}")
+        number
     } else {
-        format!("{value:.digits$} {}", spec.unit)
+        format!("{number} {}", spec.unit)
     }
 }
 

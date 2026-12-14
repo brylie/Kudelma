@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, osc,
-    phase, phys, pitch, rand, route, transport, ui, voice,
+    pattern, phase, phys, pitch, rand, route, transport, ui, voice,
 };
 use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
 use loom_core::{ModuleDescriptor, ParamKey, param};
@@ -44,6 +44,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(gate::AUTOMATON, "steps"),
             param!(gate::AUTOMATON, "rule"),
             param!(gate::MARKOV, "steps"),
+            param!(gate::MARKOV, "weight"),
+            param!(gate::MARKOV, "seed"),
             param!(midi::CONTROLLER_IN, "controller"),
             param!(midi::CONTROLLER_IN, "channel"),
             param!(midi::KEY_STATE, "key"),
@@ -51,6 +53,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(lfo::LFO, "cycles"),
             param!(rand::FRACTAL_NOISE, "layers"),
             param!(field::VORONOI, "seeds"),
+            param!(pattern::ESCAPE_TIME, "limit"),
             param!(route::SELECTOR, "count"),
             param!(route::DISTRIBUTOR, "count"),
             param!(logic::VALUE_STACK, "size"),
@@ -71,6 +74,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(phase::SPAN, "bars"),
             param!(voice::SPLIT, "first"),
             param!(fx::delay::DELAY, "taps"),
+            param!(osc::MODAL, "modes"),
+            param!(osc::ADDITIVE, "partials"),
             param!(filter::bank::BANK, "bands"),
             param!(fx::subharmonic::SUBHARMONIC, "division"),
             param!(pitch::MATH, "scale_steps"),
@@ -90,6 +95,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::REPEAT, "repeats"),
             param!(note::REPEAT, "scale_steps"),
             param!(note::REPEAT, "voices"),
+            param!(ui::KEYBOARD, "octave"),
         ],
         Number,
     ),
@@ -107,7 +113,13 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         Fader { vertical: true },
     ),
     (&[param!(mix::CROSSFADE, "mix")], Fader { vertical: false }),
-    (&[param!(ui::XY_PAD, "x"), param!(ui::XY_PAD, "y")], XyPad { y: "y" }),
+    (
+        &[param!(ui::XY_PAD, "x"), param!(ui::XY_PAD, "y")],
+        XyPad {
+            y: "y",
+            corners: Some(["top_left", "top_right", "bottom_left", "bottom_right"]),
+        },
+    ),
     (
         &[
             param!(rand::RANDOM, "low"),
@@ -168,6 +180,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
     (&[&field::VORONOI], &["cross"]),
+    (&[&pattern::ESCAPE_TIME], &["escape"]),
     (&[&osc::SWEEP], &["swept"]),
 ];
 

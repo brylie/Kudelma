@@ -19,6 +19,7 @@ mod lfo;
 mod logic;
 mod note;
 mod osc;
+mod pattern;
 mod phase;
 mod phys;
 mod pitch;
@@ -38,6 +39,7 @@ const EXCEPTIONS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     field::EXCEPTIONS,
     filter::EXCEPTIONS,
     fx::EXCEPTIONS,
+    gate::EXCEPTIONS,
     lfo::EXCEPTIONS,
     logic::EXCEPTIONS,
     note::EXCEPTIONS,
@@ -122,6 +124,7 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     gate::ALL_INPUT_EXCEPTIONS,
     logic::ALL_INPUT_EXCEPTIONS,
     osc::ALL_INPUT_EXCEPTIONS,
+    pattern::ALL_INPUT_EXCEPTIONS,
     phase::ALL_INPUT_EXCEPTIONS,
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,
