@@ -221,7 +221,7 @@ pub mod pitch {
     /// Converts a pitch value to Hz.
     #[inline]
     pub fn to_hz(pitch: f32) -> f32 {
-        REFERENCE_HZ * (pitch / PER_OCTAVE).exp2()
+        REFERENCE_HZ * loom_dsp::exact::exp2(pitch / PER_OCTAVE)
     }
 
     /// Converts Hz to a pitch value.

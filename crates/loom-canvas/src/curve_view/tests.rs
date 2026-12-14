@@ -23,6 +23,7 @@ fn data(top: f32) -> CurveData {
         line: vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
         bends: vec![0.0; 4],
         words: String::new(),
+        flags: Vec::new(),
     }
 }
 
@@ -122,6 +123,7 @@ fn close_points_draw_their_line_alone() {
         line: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
         bends: vec![0.0; 64],
         words: String::new(),
+        flags: Vec::new(),
     };
     let small = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let picture = curve_picture(&many, &CurveLayout::new(small, &DARK), &DARK);
@@ -180,13 +182,13 @@ fn a_curve_builds_only_when_its_data_changes() {
     assert_eq!(frame.data.as_ref().map(|d| d.lines.len()), Some(4));
 }
 
-/// A curve is no control and takes no modulation, the keyboard passes it
-/// by while it has nothing to edit, and it is the size its panel gives it.
+/// A curve is no control and takes no modulation, but the keyboard stops
+/// on it, since its keys edit it, and it is the size its panel gives it.
 #[test]
-fn a_curve_is_no_focus_stop_and_no_control() {
+fn a_curve_is_a_focus_stop_and_no_control() {
     let widget = &tile(1, 0.0).panel.widgets[0];
     assert!(!widget.is_control());
-    assert!(!widget.is_focus_stop());
+    assert!(widget.is_focus_stop());
     assert_eq!(widget.size(), (9, 6));
 }
 
@@ -202,6 +204,7 @@ fn a_curve_s_hover_text_says_its_words() {
         0,
         CurveData {
             words: "4 points, time 0.00 to 1.00".into(),
+            flags: Vec::new(),
             ..data(1.0)
         },
     );
@@ -217,4 +220,126 @@ fn a_curve_s_hover_text_says_its_words() {
         .hover_content(&CanvasInput::default(), crate::hover::HoverTarget::Control(1, 0))
         .expect("a curve has hover text");
     assert_eq!(value, None);
+}
+
+/// `data(1.0)` with these flags, each `(point, shape)`, counted as markers
+/// in order.
+fn flagged(flags: &[(usize, FlagShape)]) -> CurveData {
+    CurveData {
+        flags: (flags.iter().enumerate())
+            .map(|(marker, &(point, shape))| CurveFlag {
+                marker,
+                label: format!("Marker {marker}"),
+                point,
+                shape,
+            })
+            .collect(),
+        ..data(1.0)
+    }
+}
+
+/// The layout every flag test uses.
+fn flag_layout() -> CurveLayout {
+    CurveLayout::new(
+        Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID)),
+        &DARK,
+    )
+}
+
+/// A flag's foot stands `curve_flag_stem` above its point on a stem; a span's
+/// start is right of the stem and its end left of it, so the two share one
+/// stem back to back, and a square is right of it.
+#[test]
+fn flags_stand_on_stems_back_to_back() {
+    let layout = flag_layout();
+    let controls = &DARK.canvas.controls;
+    let data = flagged(&[(1, FlagShape::Starts), (1, FlagShape::Ends), (0, FlagShape::Point)]);
+    let places = flag_places(&data, &layout, &DARK);
+    let at = layout.to_world([0.5, 0.4]);
+    let foot = places[0].flag.y + places[0].flag.height;
+    assert!(
+        (foot - (at.y - controls.curve_flag_stem)).abs() < 1e-4,
+        "its foot a stem above"
+    );
+    assert!((places[0].stem.center_x() - at.x).abs() < 1e-4);
+    assert_eq!(
+        (places[0].flag.x, places[0].left),
+        (at.x, false),
+        "a start right of its stem"
+    );
+    assert_eq!(places[1].flag.x + places[1].flag.width, at.x, "an end left of it");
+    assert!(places[1].left);
+    assert_eq!(places[0].stem, places[1].stem, "one stem");
+    let first = layout.to_world([0.0, 0.0]);
+    assert_eq!(
+        (places[2].flag.x, places[2].left),
+        (first.x, false),
+        "a square right of its stem"
+    );
+}
+
+/// At the box's edges a flag moves to stay inside it: one on a point at
+/// the top hangs below it, clear of the dot, one with no room on its side
+/// goes to the other side, and a second flag on a side stands further out.
+#[test]
+fn flags_stay_inside_the_box() {
+    let layout = flag_layout();
+    let plot = layout.plot();
+    let controls = &DARK.canvas.controls;
+    let data = flagged(&[
+        (2, FlagShape::Point),
+        (3, FlagShape::Starts),
+        (3, FlagShape::Point),
+        (0, FlagShape::Ends),
+    ]);
+    let places = flag_places(&data, &layout, &DARK);
+    let top = layout.to_world([0.5, 1.0]);
+    assert!(places[0].flag.y > top.y, "below a point at the top");
+    assert!(
+        places[0].flag.y + places[0].flag.height - top.y >= controls.curve_flag_stem - 1e-4,
+        "a stem's length away from the dot"
+    );
+    let last = layout.to_world([1.0, 0.0]);
+    assert!(places[1].left, "a start on the last point goes left");
+    assert_eq!(places[1].flag.x + places[1].flag.width, last.x);
+    assert!(places[2].left, "so does a square");
+    assert!(
+        (places[2].flag.y - (places[1].flag.y - controls.curve_flag[1])).abs() < 1e-4,
+        "one flag higher than the first on its side"
+    );
+    let first = layout.to_world([0.0, 0.0]);
+    assert!(!places[3].left, "an end on the first point goes right");
+    assert_eq!(places[3].flag.x, first.x);
+    for place in &places {
+        let flag = place.flag;
+        assert!(flag.x >= plot.x && flag.y >= plot.y, "{flag:?}");
+        assert!(
+            flag.x + flag.width <= plot.x + plot.width && flag.y + flag.height <= plot.y + plot.height,
+            "{flag:?}"
+        );
+    }
+}
+
+/// A flag whose point the curve lacks has no place, and the others keep
+/// their own flag's index.
+#[test]
+fn a_flag_off_the_curve_has_no_place() {
+    let places = flag_places(
+        &flagged(&[(9, FlagShape::Point), (1, FlagShape::Point)]),
+        &flag_layout(),
+        &DARK,
+    );
+    assert_eq!(places.iter().map(|place| place.index).collect::<Vec<_>>(), vec![1]);
+}
+
+/// Each flag adds its stem and its flag to the picture: a square is one
+/// shape, a pennant a few strips.
+#[test]
+fn a_picture_draws_each_flag() {
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
+    let layout = CurveLayout::new(rect, &DARK);
+    let plain = curve_picture(&data(1.0), &layout, &DARK).shapes.len();
+    let data = flagged(&[(0, FlagShape::Point), (1, FlagShape::Starts), (1, FlagShape::Ends)]);
+    let flagged = curve_picture(&data, &layout, &DARK).shapes.len();
+    assert!(flagged >= plain + 3 * 2, "{plain} then {flagged}");
 }
