@@ -98,11 +98,11 @@ fn the_top_level_shows_the_sub_patch_as_one_tile() {
     assert_eq!(voice.id, 2);
     assert_eq!(
         voice.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch"]
+        ["Pitch"]
     );
     assert_eq!(
         voice.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["out"]
+        ["Out"]
     );
     assert!(!titles(&app).iter().any(|t| t == "Sine"));
     assert_eq!(snapshot.cables.len(), 2, "note to Voice, Voice to the output");
@@ -228,8 +228,8 @@ fn the_inspector_shows_a_sub_patch_and_a_port() {
         Inspector::SubPatch(rows) => {
             assert_eq!(rows.id, 2);
             assert_eq!(rows.name, "Voice");
-            assert_eq!(rows.inputs, ["pitch"]);
-            assert_eq!(rows.outputs, ["out"]);
+            assert_eq!(rows.inputs, ["Pitch"]);
+            assert_eq!(rows.outputs, ["Out"]);
         }
         other => panic!("{other:?}"),
     }
@@ -426,9 +426,19 @@ fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
         .unwrap();
     assert_eq!(
         tile.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch", "in"]
+        ["Pitch", "In"]
     );
     let definition = &app.current_patch().subpatches["voice"];
+    // The tile shows a capital first letter; the file keeps the IDs as
+    // written (sub-patches.md, Ports, rule 3).
+    let mut ids: Vec<&str> = definition
+        .modules
+        .iter()
+        .filter(|m| m.kind == loom_patch::INPUT_KIND)
+        .filter_map(|m| m.label.as_deref())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["in", "pitch"]);
     assert_eq!(
         definition
             .modules
