@@ -128,6 +128,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         larger_width: 640.0,
         larger_height: 360.0,
         larger_title: 36.0,
+        larger_readout: 28.0,
         larger_zoom: 1.5,
         question_width: 460.0,
         chooser_width: 560.0,
@@ -174,6 +175,6 @@ pub(crate) const CHROME: Chrome = Chrome {
     dialog: Dialog {
         margin: 30.0,
         help_padding: 20.0,
-        larger_padding: 16.0,
+        larger_padding: 24.0,
     },
 };

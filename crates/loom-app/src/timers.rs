@@ -168,6 +168,7 @@ impl Timer {
             | Message::Pane(_)
             | Message::Larger(_)
             | Message::CloseLarger
+            | Message::OpenLarger { .. }
             | Message::LargerWidget
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)

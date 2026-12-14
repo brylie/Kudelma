@@ -630,6 +630,19 @@ impl Custom<App> for CanvasElement {
             (app.a11y.curve, app.a11y.curve_level).hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
+            // Whether a panel covers the widgets' nodes, and which tile the
+            // larger view takes from the canvas (a11y.rs, `a11y_widget_ids`).
+            matches!(
+                app.input_owner(),
+                crate::input_owner::InputOwner::Canvas | crate::input_owner::InputOwner::Larger
+            )
+            .hash(&mut hash);
+            app.session
+                .larger
+                .shown
+                .as_ref()
+                .map(|shown| (shown.module, shown.widget))
+                .hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
             let camera = self.input.view(Rect::default()).camera;
             (

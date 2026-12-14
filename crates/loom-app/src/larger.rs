@@ -79,14 +79,18 @@ pub(crate) struct Shown {
     pub(crate) module: u32,
     /// The widget's index in the module's panel widgets.
     pub(crate) widget: usize,
-    /// The dialog's title and accessible name: "Curve: LFO shape".
+    /// The dialog's title and accessible name: the module's name and the
+    /// widget's caption, "LFO: Shape", or the name once when they match.
     pub(crate) title: String,
 }
 
-/// What the dialog draws: its title and size, and its looks.
+/// What the dialog draws: its title and size, its readout, and its looks.
 #[derive(PartialEq)]
 struct Model {
     title: String,
+    /// The selected point's or segment's words, as a screen reader says
+    /// them, or nothing.
+    readout: String,
     size: Size,
     scrim: Color,
     fill: Color,
@@ -95,6 +99,18 @@ struct Model {
 }
 
 impl App {
+    /// True if widget `widget` of tile `module` opens a larger view: a shown
+    /// curve or step grid in a view other than the larger view itself.
+    pub(crate) fn opens_larger(&self, module: u32, widget: usize) -> bool {
+        let from = self.view_of_tile(module);
+        from != View::Larger
+            && self
+                .view_tile(from, module)
+                .and_then(|tile| tile.panel.widgets.get(widget))
+                .and_then(larger_word)
+                .is_some()
+    }
+
     /// Opens the larger view of `widget` on `module`, as `from` draws it,
     /// and gives its widget the keys. Does nothing for a widget that has
     /// no larger view, or while another panel is open.
@@ -105,10 +121,15 @@ impl App {
         let Some(tile) = self.view_tile(from, module) else {
             return;
         };
-        let Some(word) = tile.panel.widgets.get(widget).and_then(larger_word) else {
+        let Some(view) = tile
+            .panel
+            .widgets
+            .get(widget)
+            .filter(|view| larger_word(view).is_some())
+        else {
             return;
         };
-        let title = format!("{word}: {}", tile.title);
+        let title = larger_title(&tile.title, &view.label);
         // What the opener holds ends first, as its widget is covered.
         self.release_view(from);
         self.session.larger.shown = Some(Shown {
@@ -238,7 +259,8 @@ impl App {
         let size = self.larger_size();
         let unit = loom_canvas::GRID * style::LARGER_ZOOM;
         let width = size.width - 2.0 * style::LARGER_PADDING;
-        let height = size.height - 2.0 * style::LARGER_PADDING - style::LARGER_TITLE_HEIGHT;
+        let height =
+            size.height - 2.0 * style::LARGER_PADDING - style::LARGER_TITLE_HEIGHT - style::LARGER_READOUT_HEIGHT;
         let fit = |room: f32| (room / unit).floor().clamp(4.0, f32::from(u8::MAX)) as u8;
         // The panel's own margin around its widgets takes one unit a side.
         (fit(width).saturating_sub(2), fit(height).saturating_sub(2))
@@ -253,6 +275,7 @@ impl App {
         let dialog = style::DIALOG;
         let model = Model {
             title: shown.title.clone(),
+            readout: self.larger_readout(shown),
             size: self.larger_size(),
             scrim: style::SCRIM,
             fill: dialog.fill,
@@ -261,6 +284,45 @@ impl App {
         };
         view.panel_with(backdrop_panel(), Layer::Overlays, model.scrim, backdrop);
         view.panel_with(larger_id(), Layer::Overlays, model, build);
+    }
+
+    /// What the readout under the widget says: the selected point of the
+    /// curve, "Point 3 of 7, time 0.25, level 0.80", or segment, "Segment 2
+    /// of 6, bend 0.30", in the words a screen reader says for it, while
+    /// the curve has the keys. Nothing otherwise.
+    fn larger_readout(&self, shown: &Shown) -> String {
+        let focused = self.a11y.focus_in(View::Larger) == Some((shown.module, shown.widget));
+        let (Some(part), true) = (self.a11y.curve.map(|curve| curve.part), focused) else {
+            return String::new();
+        };
+        let view = self
+            .session
+            .larger
+            .scene
+            .module(shown.module)
+            .and_then(|tile| tile.panel.widgets.get(shown.widget));
+        let (Some(WidgetViewKind::Curve(view)), Some(data)) = (
+            view.map(|view| &view.kind),
+            self.session.data_widgets.views().curve(shown.module, shown.widget),
+        ) else {
+            return String::new();
+        };
+        let count = data.points.len();
+        match part {
+            loom_canvas::CurvePart::Point(point) => data.points.get(point).map_or_else(String::new, |&at| {
+                capitalised(&crate::data_widgets::point_words(
+                    point,
+                    count,
+                    &view.x_word,
+                    &view.y_word,
+                    at,
+                ))
+            }),
+            loom_canvas::CurvePart::Segment(segment) => data.bends.get(segment).map_or_else(String::new, |bend| {
+                format!("Segment {} of {}, bend {bend:.2}", segment + 1, count.saturating_sub(1))
+            }),
+            _ => String::new(),
+        }
     }
 
     /// The message for a click on a part of the dialog: Close and the
@@ -376,8 +438,29 @@ fn larger_word(view: &loom_canvas::WidgetView) -> Option<&'static str> {
     }
 }
 
+/// The dialog's title: the module's name `name` and the widget's caption
+/// `caption`, "LFO: Shape", or the name alone when the two match or the
+/// widget has no caption.
+fn larger_title(name: &str, caption: &str) -> String {
+    if caption.is_empty() || caption.eq_ignore_ascii_case(name) {
+        name.to_owned()
+    } else {
+        format!("{name}: {caption}")
+    }
+}
+
+/// `words` with its first letter in upper case.
+fn capitalised(words: &str) -> String {
+    let mut chars = words.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+}
+
 /// The larger view's scene: `tile` alone, with only `widget` shown, at the
-/// panel's corner and `units` in size. Every other widget stays in the
+/// panel's corner and `units` in size. A curve leaves room left of it and
+/// a row above and below for its values and axis words, and has no caption,
+/// as the title names it. Every other widget stays in the
 /// panel, hidden, so the widget keeps its index. `None` when the widget
 /// has no larger view.
 fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8)) -> Option<Scene> {
@@ -389,6 +472,17 @@ fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8)) -> Option<Sce
             view.y = 1;
             view.given_size = Some(units);
             view.exposed = false;
+            // The view is already the larger one: its curve draws no mark
+            // that would open it again, and its quarter grid and values.
+            if let loom_canvas::WidgetViewKind::Curve(curve) = &mut view.kind {
+                curve.expands = false;
+                curve.quarters = true;
+                let axis = loom_canvas::AXIS_UNITS;
+                view.x = 1 + axis;
+                view.y = 3;
+                view.given_size = Some((units.0.saturating_sub(axis), units.1.saturating_sub(5)));
+                view.label.clear();
+            }
         } else {
             view.hidden = true;
         }
@@ -412,10 +506,10 @@ fn backdrop(scrim: &Color) -> Element {
 }
 
 /// The dialog, centred over the backdrop: its title and Close, then its
-/// body, the canvas element of [`View::Larger`].
+/// body, the canvas element of [`View::Larger`], then its readout.
 fn build(model: &Model) -> Element {
     let title = Element::row([
-        Element::text(model.title.clone(), style::TITLE_TEXT).colour(model.text),
+        Element::text(model.title.clone(), style::HEADING_TEXT).colour(model.text),
         Element::space(Length::FILL, Length::Shrink),
         close_button(),
     ])
@@ -429,7 +523,14 @@ fn build(model: &Model) -> Element {
         .focus_target()
         .key("body")
         .access(Access::new(Role::Group, model.title.clone()));
-    let dialog = Element::column([title, body])
+    let readout = Element::text(model.readout.clone(), style::CONTROL_TEXT)
+        .colour(model.text)
+        .key("readout");
+    let readout = Element::row([readout])
+        .align_y(Align::Center)
+        .height(Length::Fixed(style::LARGER_READOUT_HEIGHT))
+        .width(Length::FILL);
+    let dialog = Element::column([title, body, readout])
         .padding(style::LARGER_PADDING)
         .width(Length::Fixed(model.size.width))
         .height(Length::Fixed(model.size.height))

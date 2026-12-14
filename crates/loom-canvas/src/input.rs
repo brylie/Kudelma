@@ -1656,6 +1656,9 @@ enum ChoiceClick {
     /// A press on a curve's empty space, at `x` across the curve, which
     /// adds a point there on release (panel-widgets.md, Curve, Pointer).
     CurveAdd(u32, usize, f32),
+    /// A press on a curve's expand mark, which opens its larger view on
+    /// release (panel-widgets.md, Larger view).
+    OpenLarger(u32, usize),
 }
 
 /// The choice list that is open above the canvas, for the focused control.

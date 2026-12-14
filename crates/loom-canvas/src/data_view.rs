@@ -711,6 +711,8 @@ type Kept = (PictureKey, Arc<[Shape]>);
 struct CurveKey {
     data: Arc<CurveData>,
     signal: Option<loom_style::SignalRole>,
+    expands: bool,
+    quarters: bool,
     rect: [f32; 4],
     style: u64,
 }
@@ -719,6 +721,8 @@ impl PartialEq for CurveKey {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.data, &other.data)
             && self.signal == other.signal
+            && self.expands == other.expands
+            && self.quarters == other.quarters
             && self.rect == other.rect
             && self.style == other.style
     }
@@ -785,14 +789,15 @@ impl DataGeometry {
                     let key = CurveKey {
                         data: data.clone(),
                         signal: view.signal,
+                        expands: view.expands,
+                        quarters: view.quarters,
                         rect: [rect.x, rect.y, rect.width, rect.height],
                         style: style_key,
                     };
                     let picture = match kept_curves.get(&(module.id, index)) {
                         Some((old, picture)) if *old == key => picture.clone(),
                         _ => {
-                            let picture =
-                                Arc::new(curve_picture(data, view.signal, &CurveLayout::new(rect, style), style));
+                            let picture = Arc::new(curve_picture(data, view, &CurveLayout::new(rect, style), style));
                             built += picture.len();
                             kept_curves.insert((module.id, index), (key, picture.clone()));
                             picture

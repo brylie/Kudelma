@@ -156,6 +156,11 @@ pub(crate) const RESET_CELL: &str = "Reset to default";
 /// it.
 pub(crate) const SET_CELL: &str = "Set value…";
 
+/// The item that opens a curve's or a step grid's larger view, the way a
+/// keyboard with no function keys reaches it from Alt+Enter (panel-widgets.md,
+/// Larger view).
+pub(crate) const OPEN_LARGER: &str = "Open larger view";
+
 impl App {
     /// The open menu, if one is open.
     pub(crate) fn menu_model(&self) -> Option<MenuModel> {
@@ -263,6 +268,19 @@ impl App {
                             message: Some(message),
                         }),
                 );
+            }
+            // On a curve or a step grid outside the larger view, the item
+            // that opens it (panel-widgets.md, Larger view).
+            if let Some(widget) = widget.filter(|&widget| self.opens_larger(module, widget)) {
+                items.push(MenuItem {
+                    id: id.clone().with("open_larger"),
+                    label: OPEN_LARGER.to_string(),
+                    description: None,
+                    key: None,
+                    checked: None,
+                    parted: false,
+                    message: Some(Message::OpenLarger { tile: module, widget }),
+                });
             }
             let first = items.len();
             items.extend(

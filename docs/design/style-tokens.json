@@ -2281,6 +2281,37 @@
           }
         }
       },
+      "curve_expand": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The side of the expand mark that opens a curve's larger view, at the right end of its caption row, in world units, in `surfaces.text_dim` (panel-widgets.md, Larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_expand_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the expand mark's strokes, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "curve_expand_target": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of the square round the expand mark that takes a press: the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "curve_now_width": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
@@ -4322,6 +4353,66 @@
           }
         }
       },
+      "larger_share": {
+        "$type": "number",
+        "$value": 0.8,
+        "$description": "The share of the window the larger view of a curve or a step grid takes, each way (panel-widgets.md, Larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "larger_width": {
+        "$type": "dimension",
+        "$value": { "value": 640, "unit": "px" },
+        "$description": "The larger view's least width, while the window has the room.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_height": {
+        "$type": "dimension",
+        "$value": { "value": 360, "unit": "px" },
+        "$description": "The larger view's least height, while the window has the room.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_title": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "The larger view's title bar: its title and Close.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_readout": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The larger view's readout row under its widget: the selected point's words.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_zoom": {
+        "$type": "number",
+        "$value": 1.5,
+        "$description": "The zoom the larger view draws its widget at, so its points and lines are larger than on a tile at 100%.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
       "question_width": {
         "$type": "dimension",
         "$value": { "value": 460, "unit": "px" },
@@ -4715,6 +4806,16 @@
         "$type": "dimension",
         "$value": { "value": 20, "unit": "px" },
         "$description": "Inside help's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "larger_padding": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "Inside the larger view of a curve or a step grid (panel-widgets.md, Larger view).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"

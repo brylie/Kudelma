@@ -33,6 +33,8 @@ pub(in crate::input) fn scene() -> Scene {
         y_word: "level".into(),
         snap: [4, 4],
         signal: None,
+        expands: true,
+        quarters: false,
     };
     let tile = ModuleView {
         size: None,

@@ -82,7 +82,10 @@ fn ctrl_enter_on_a_curve_opens_its_larger_view() {
     let shown = ui.app().session.larger.shown.clone().expect("the larger view is open");
     assert_eq!((shown.module, shown.widget), SHAPE);
     assert_eq!(shown.from, View::Canvas);
-    assert!(shown.title.starts_with("Curve: "), "{}", shown.title);
+    // The module's name, then the curve's caption.
+    let tile = ui.app().session.scene.module(SHAPE.0).expect("the tile");
+    let caption = &tile.panel.widgets[SHAPE.1].label;
+    assert_eq!(shown.title, format!("{}: {caption}", tile.title));
     assert_eq!(ui.app().input_owner(), InputOwner::Larger);
     assert_eq!(ui.app().a11y.focus_in(View::Larger), Some(SHAPE));
     assert!(ui.app().view_has_focus(View::Larger));
@@ -284,4 +287,182 @@ fn a_reader_meets_the_curve_inside_the_dialog() {
     let id = focused.ui_id().expect("a focused node").clone();
     assert!(id.is_under(&body_id()) && id != body_id(), "{id:?}");
     assert_eq!(focused.role(), Role::Slider);
+}
+
+/// The menu's item that opens the larger view, on tile 1's menu.
+fn open_larger_item() -> UiId {
+    crate::menus::tile_id(1).with("open_larger")
+}
+
+/// True if the open menu has the item that opens the larger view.
+fn menu_offers_larger(ui: &Ui) -> bool {
+    ui.app()
+        .menu_model()
+        .is_some_and(|menu| menu.items.iter().any(|item| item.label == crate::menus::OPEN_LARGER))
+}
+
+/// With no function keys: Alt+Enter on the focused curve opens its menu,
+/// whose "Open larger view" opens the view with the keys in it.
+#[test]
+fn the_curve_s_menu_opens_the_larger_view() {
+    let mut ui = on_the_shape();
+    let _ = ui.tap(Key::Enter, Modifiers::ALT);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().input_owner(), InputOwner::TileMenu);
+    assert!(menu_offers_larger(&ui));
+    ui.a11y_action(&open_larger_item(), Action::Click);
+    let _ = ui.redraw();
+    let _ = ui.wake_after(std::time::Duration::from_millis(1));
+    assert!(is_open(&ui));
+    assert_eq!(ui.app().input_owner(), InputOwner::Larger);
+    assert_eq!(ui.app().a11y.focus_in(View::Larger), Some(SHAPE));
+}
+
+/// Inside the larger view, a point's menu does not offer the view again.
+#[test]
+fn the_menu_inside_offers_no_larger_view() {
+    let mut ui = opened();
+    tap(&mut ui, Key::Enter);
+    let _ = ui.tap(Key::Enter, Modifiers::ALT);
+    let _ = ui.redraw();
+    assert!(ui.app().menu_model().is_some());
+    assert!(!menu_offers_larger(&ui));
+}
+
+/// A step grid opens a larger view too, named as a curve's is.
+#[test]
+fn a_step_grid_opens_as_a_pattern() {
+    let mut ui = sequence(Pattern::empty());
+    let grid = ui
+        .app()
+        .session
+        .scene
+        .module(1)
+        .and_then(|tile| {
+            tile.panel
+                .widgets
+                .iter()
+                .position(|view| matches!(view.kind, WidgetViewKind::Grid(_)))
+        })
+        .expect("test.sequence has a step grid");
+    ui.send(Message::OpenLarger { tile: 1, widget: grid });
+    let _ = ui.redraw();
+    let shown = ui.app().session.larger.shown.as_ref().expect("the view is open");
+    let tile = ui.app().session.scene.module(1).expect("the tile");
+    assert_eq!(
+        shown.title,
+        super::larger_title(&tile.title, &tile.panel.widgets[grid].label)
+    );
+    assert_eq!(ui.app().input_owner(), InputOwner::Larger);
+}
+
+/// A click on the curve's expand mark opens the larger view, whose own
+/// curve draws no mark.
+#[test]
+fn a_click_on_the_expand_mark_opens_it() {
+    let mut ui = sequence(Pattern::empty());
+    // Room for the whole tall tile, so its curve's mark is in the window.
+    ui.resize(1600.0, 1400.0);
+    ui.centre_on(1);
+    let (module, widget) = SHAPE;
+    let mark = {
+        let app = ui.app();
+        let tile = app.session.scene.module(module).expect("the tile is on the canvas");
+        let rect = tile.widget_bounds(widget).expect("the curve has bounds");
+        loom_canvas::CurveLayout::new(rect, &loom_style::DARK)
+            .expand()
+            .expect("a tile's curve has a mark")
+            .center()
+    };
+    let at = ui.canvas().to_window(mark);
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.redraw();
+    let _ = ui.wake_after(std::time::Duration::from_millis(1));
+    assert!(is_open(&ui));
+    assert_eq!(ui.app().input_owner(), InputOwner::Larger);
+    let inside = ui
+        .app()
+        .session
+        .larger
+        .scene
+        .module(module)
+        .expect("the larger view's tile");
+    match &inside.panel.widgets[widget].kind {
+        WidgetViewKind::Curve(curve) => assert!(!curve.expands),
+        _ => panic!("the larger view shows the curve"),
+    }
+}
+
+/// A screen reader meets the expand mark as a "Larger view" button inside
+/// the curve's group, and its Click opens the view. The curve's
+/// description says the keys that open it.
+#[test]
+fn a_reader_opens_the_larger_view_by_its_button() {
+    let mut ui = sequence(Pattern::empty());
+    let button = shape().with("expand");
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&button);
+    assert_eq!(node.role(), Role::Button);
+    assert_eq!(node.name(), Some(crate::canvas::access::LARGER_NAME));
+    let group = tree.node_by_id(&shape());
+    assert!(
+        group
+            .description()
+            .is_some_and(|text| text.ends_with("opens a larger view."))
+    );
+    ui.a11y_action(&button, Action::Click);
+    let _ = ui.redraw();
+    let _ = ui.wake_after(std::time::Duration::from_millis(1));
+    assert!(is_open(&ui));
+}
+
+/// The title is the module's name and the widget's caption, or the name
+/// once when they match or there is no caption.
+#[test]
+fn the_title_names_the_module_and_the_caption_once() {
+    assert_eq!(super::larger_title("LFO", "Shape"), "LFO: Shape");
+    assert_eq!(super::larger_title("Curve", "Curve"), "Curve");
+    assert_eq!(super::larger_title("Curve", "curve"), "Curve");
+    assert_eq!(super::larger_title("Curve", ""), "Curve");
+}
+
+/// The readout under the curve says the selected point as a screen reader
+/// says it, then a selected segment's bend, and nothing with no part
+/// selected.
+#[test]
+fn the_readout_says_the_selected_part() {
+    let mut ui = opened();
+    let readout = |ui: &Ui| {
+        let shown = ui.app().session.larger.shown.as_ref().expect("open");
+        ui.app().larger_readout(shown)
+    };
+    assert_eq!(readout(&ui), "");
+    tap(&mut ui, Key::Enter);
+    let said = readout(&ui);
+    assert!(said.starts_with("Point 1 of "), "{said}");
+    let tree = ui.a11y_tree();
+    let focused = tree.focused();
+    let value = focused.value().map(str::to_owned).unwrap_or_default();
+    assert!(said.contains(&value) || value.is_empty(), "{said} / {value}");
+    tap(&mut ui, Key::Right);
+    let said = readout(&ui);
+    assert!(said.starts_with("Segment 1 of ") && said.contains("bend"), "{said}");
+}
+
+/// In the larger view the curve draws its quarter grid and has room for
+/// its values: it sits right of them, under the row of its word up, and
+/// has no caption.
+#[test]
+fn the_larger_curve_has_its_quarters_and_room_for_its_values() {
+    let ui = opened();
+    let tile = ui.app().session.larger.scene.module(SHAPE.0).expect("the tile");
+    let view = &tile.panel.widgets[SHAPE.1];
+    match &view.kind {
+        WidgetViewKind::Curve(curve) => assert!(curve.quarters && !curve.expands),
+        _ => panic!("the curve"),
+    }
+    assert_eq!((view.x, view.y), (1 + loom_canvas::AXIS_UNITS, 3));
+    assert!(view.label.is_empty());
 }

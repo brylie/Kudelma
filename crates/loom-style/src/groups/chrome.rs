@@ -138,6 +138,9 @@ crate::group! {
         larger_height: Size,
         /// The larger view's title bar: its title and Close.
         larger_title: Size,
+        /// The larger view's readout row under its widget: the selected
+        /// point's words.
+        larger_readout: Size,
         /// The zoom the larger view draws its widget at, so its points and
         /// lines are larger than on a tile at 100%.
         larger_zoom: Ratio,

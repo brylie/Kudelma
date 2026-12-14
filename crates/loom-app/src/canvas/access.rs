@@ -661,8 +661,14 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // A curve is a picture named by its slot, its summary and points
         // read in its axis words as its description (panel-widgets.md,
         // Curve, Screen reader).
-        WidgetViewKind::Curve(_) => {
-            return Access::new(Role::Group, detail.name.clone()).description(widget.text.clone());
+        // One that opens a larger view says how the keys open it.
+        WidgetViewKind::Curve(view) => {
+            let text = if view.expands {
+                format!("{} {LARGER_KEYS}", widget.text)
+            } else {
+                widget.text.clone()
+            };
+            return Access::new(Role::Group, detail.name.clone()).description(text);
         }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
@@ -853,6 +859,17 @@ pub(crate) fn curve_said() -> [String; 3] {
     ]
 }
 
+/// The name of a curve's expand mark, as a screen reader says it.
+pub(crate) const LARGER_NAME: &str = "Larger view";
+
+/// What a curve that opens a larger view adds to its description: the
+/// keys that open it.
+const LARGER_KEYS: &str = if cfg!(target_os = "macos") {
+    "Cmd+Return opens a larger view."
+} else {
+    "Ctrl+Enter opens a larger view."
+};
+
 /// Adds a curve's sliders inside its group: for each point one of its
 /// place across and one of its height, read in the curve's axis words
 /// ("Point 2 time", "Point 2 level"), and for each segment one of its
@@ -955,6 +972,26 @@ fn curve_nodes(
         let part = loom_canvas::CurvePart::Segment(segment);
         let piece = Piece::CurveSegment(segment);
         let built = add(nodes, &piece_id(id, kind, piece), grab(access, part), around(middle));
+        if focusable {
+            built.focusable();
+        }
+    }
+    // The expand mark, a button that opens the larger view, after the
+    // curve's points and segments.
+    let target = layout.expand_target(style.canvas.controls.curve_expand_target);
+    if let Some(target) = target.filter(|_| view.expands) {
+        let access = Access::new(Role::Button, LARGER_NAME.to_string()).action(Action::Click);
+        let built = add(
+            nodes,
+            &piece_id(id, kind, Piece::CurveExpand),
+            access,
+            window(WorldRect {
+                x: target.x,
+                y: target.y,
+                width: target.width,
+                height: target.height,
+            }),
+        );
         if focusable {
             built.focusable();
         }
@@ -1451,7 +1488,8 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Cell { .. }
         | Piece::Bar
         | Piece::CurvePoint { .. }
-        | Piece::CurveSegment(_) => Access::label(detail.name.clone()),
+        | Piece::CurveSegment(_)
+        | Piece::CurveExpand => Access::label(detail.name.clone()),
         Piece::Second => {
             let second = widget.second.as_ref();
             let position = second.map_or(0.0, |second| second.position);
@@ -1478,7 +1516,8 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::Cell { .. }
         | Piece::Bar
         | Piece::CurvePoint { .. }
-        | Piece::CurveSegment(_) => None,
+        | Piece::CurveSegment(_)
+        | Piece::CurveExpand => None,
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,

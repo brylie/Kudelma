@@ -110,6 +110,9 @@ pub const LARGER_MIN: loom_ui_core::Size =
 /// The larger view's title bar: its title and Close.
 pub const LARGER_TITLE_HEIGHT: f32 = DARK.chrome.panels.larger_title;
 
+/// The larger view's readout row under its widget.
+pub const LARGER_READOUT_HEIGHT: f32 = DARK.chrome.panels.larger_readout;
+
 /// The zoom the larger view draws its widget at.
 pub const LARGER_ZOOM: f32 = DARK.chrome.panels.larger_zoom;
 

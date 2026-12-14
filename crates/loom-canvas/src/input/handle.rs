@@ -987,6 +987,9 @@ impl CanvasModel<'_> {
                         ChoiceClick::CurveAdd(module, widget, x) => {
                             self.click_curve_space(state, (module, widget, x), screen, now, out);
                         }
+                        ChoiceClick::OpenLarger(module, widget) => {
+                            self.emit(out, CanvasEvent::OpenLarger { module, widget });
+                        }
                     },
                     Interaction::Holding { module, widget } => {
                         if !Self::key_holds_button(state, module, widget) {

@@ -410,6 +410,12 @@ enum Message {
     Larger(CanvasEvent),
     /// Close the larger view: Close, a press outside it, or Escape.
     CloseLarger,
+    /// Open a curve's or a step grid's larger view from its menu: the tile
+    /// and the widget's index.
+    OpenLarger {
+        tile: u32,
+        widget: usize,
+    },
     /// Tab from the larger view's Close: back to its widget.
     LargerWidget,
     /// A drag of an inspector row's label: on Start, the row's Expose
@@ -1023,6 +1029,7 @@ impl Message {
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::CloseLarger
+            | Self::OpenLarger { .. }
             | Self::LargerWidget
             | Self::HelpExample
             | Self::HelpLink(_)
@@ -2991,6 +2998,10 @@ impl App {
             Message::Pane(event) => self.pane_event(event),
             Message::Larger(event) => self.larger_event(event),
             Message::CloseLarger => self.close_larger(),
+            Message::OpenLarger { tile, widget } => {
+                self.overlays.close_tile_menu();
+                self.open_larger(self.view_of_tile(tile), tile, widget);
+            }
             Message::LargerWidget => self.focus_larger_widget(),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),

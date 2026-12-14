@@ -113,6 +113,7 @@ impl Message {
             | Self::Pane(_)
             | Self::Larger(_)
             | Self::CloseLarger
+            | Self::OpenLarger { .. }
             | Self::LargerWidget
             | Self::RowDrag(..)
             | Self::Key(_)
