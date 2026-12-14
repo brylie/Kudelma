@@ -458,3 +458,19 @@ fn a_built_in_table_adds_nothing_to_the_amount_line() {
     assert_eq!(app.audio_amount(), basic);
     assert!(basic.1.starts_with("0 MB of "), "{}", basic.1);
 }
+
+/// The warning names the slot by its label, not its ID: on the Wavetable
+/// oscillator, whose slot `table` reads `Table`.
+#[test]
+fn the_unknown_table_warning_names_the_slot_by_its_label() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.osc.wavetable@1", data: {"table": Buffer(builtin: "wobble")})])"#;
+    let mut app = crate::tests::app_with_text(text);
+    let _ = app.send(AppMessage::Tick);
+    assert!(
+        app.alerts.status().ends_with(
+            "Wavetable \"Table\": this version does not know the table \"wobble\". It plays Basic, and saving keeps the name."
+        ),
+        "{}",
+        app.alerts.status()
+    );
+}
