@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A tone from a chaotic system at the pitch: two maps, Lorenz's flow, or a wave whose corners walk at random. Chaos takes it from steady, through octaves below, into noise around the note.
+A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise.
 
 | | |
 |---|---|

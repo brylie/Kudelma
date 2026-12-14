@@ -575,8 +575,8 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
     name: "Chaotic Source",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A tone from a chaotic system at the pitch: two maps, Lorenz's flow, or a wave whose corners \
-                  walk at random. Chaos takes it from steady, through octaves below, into noise around the note.",
+    description: "A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. \
+                  Chaos takes it from steady, through lower octaves, into noise.",
     inputs: &[
         PITCH_PORT,
         PHASE_PORT,

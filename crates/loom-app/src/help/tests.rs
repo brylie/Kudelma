@@ -843,13 +843,19 @@ fn the_longest_description_keeps_its_id() {
     let canvas = ui.canvas();
     ui.move_to(Point::new(canvas.bounds.x + 8.0, canvas.bounds.y + 8.0));
     ui.tap(Key::Character('a'), Modifiers::NONE);
-    ui.send(Message::Browser(crate::browser::Message::Query(longest.id.into())));
+    // By name, so the search field does not hold the ID's own text.
+    ui.send(Message::Browser(crate::browser::Message::Query(longest.name.into())));
     ui.redraw();
     let first = ui.app().overlays.browser().unwrap().highlighted().unwrap();
     assert_eq!(first.id, longest.id);
+    let about = ui.text(first.description).expect("the description");
+    let id = ui
+        .text(first.id)
+        .unwrap_or_else(|| panic!("the ID under {} characters", longest.description.len()));
+    // The ID line sits under the description, inside the about area.
+    assert!(id.y >= about.y + about.height, "the ID under the description");
     assert!(
-        ui.text(first.id).is_some(),
-        "the ID under {} characters",
-        longest.description.len()
+        id.y + id.height <= about.y + crate::style::PANELS.browser_description + 0.5,
+        "the ID inside the about area"
     );
 }
