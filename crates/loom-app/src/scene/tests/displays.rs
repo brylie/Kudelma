@@ -247,7 +247,10 @@ fn an_xy_scope_reads_its_parameters_and_says_its_inputs() {
     assert_eq!(shown.len(), 1);
     assert_eq!((shown[0].range, shown[0].rotate), (1.0, false));
     assert!((shown[0].time - 0.02).abs() < 1e-6);
-    assert_eq!(shown[0].y_input, Some(c.input(xy, input!(display::XY, "y")).unwrap()));
+    let crate::live::XySource::Ports { y_input, .. } = shown[0].source else {
+        panic!("the Probe's XY scope reads two outputs");
+    };
+    assert_eq!(y_input, Some(c.input(xy, input!(display::XY, "y")).unwrap()));
     c.set(xy, param!(display::XY, "range"), 2.0).unwrap();
     c.set(xy, param!(display::XY, "rotate"), 1.0).unwrap();
     let shown = xy_outputs(c, &[xy.0]);
@@ -405,4 +408,24 @@ fn a_curve_over_a_bar_snaps_to_its_beats() {
         )
         .unwrap();
     assert_eq!(snap(&parts.controller), [12, 16]);
+}
+
+/// Of two XY scopes that take turns on one module, only the one shown asks
+/// for a probe, so the hidden one's settings never reach the drawing: the
+/// Chaotic Source draws its maps as dots and its flows as lines.
+#[test]
+fn only_the_shown_xy_scope_asks_for_a_probe() {
+    use loom_modules::chaos::CHAOTIC_SOURCE;
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let source = c.add_module(&CHAOTIC_SOURCE).unwrap();
+    c.commit().unwrap();
+    let shown = xy_outputs(c, &[source.0]);
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].dots, "Logistic: dots");
+    assert_eq!(shown[0].source, crate::live::XySource::State(source));
+    c.set(source, param!(CHAOTIC_SOURCE, "system"), 2.0).unwrap();
+    let shown = xy_outputs(c, &[source.0]);
+    assert_eq!(shown.len(), 1);
+    assert!(!shown[0].dots, "Lorenz: a line");
 }

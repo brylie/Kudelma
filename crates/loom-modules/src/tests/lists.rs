@@ -44,6 +44,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY
 /// The sets' parts of [`INSPECTOR_ONLY`], one line each.
 const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    chaos::INSPECTOR_ONLY,
     display::INSPECTOR_ONLY,
     field::INSPECTOR_ONLY,
     fx::INSPECTOR_ONLY,
@@ -196,6 +197,7 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 /// The sets' parts of [`STREAMS`], one line each.
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
+    chaos::STREAMS,
     field::STREAMS,
     fx::STREAMS,
     gate::STREAMS,

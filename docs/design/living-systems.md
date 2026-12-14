@@ -288,6 +288,10 @@ Rules:
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
 8. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built, in the scope's place.
 
+## At audio rate
+
+The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, Hénon, and Lorenz from this page, with a stochastic wave, as a sound source. It keeps their arithmetic and their spans, and changes their Chaos ranges so no setting is a still point.
+
 ## Acceptance criteria
 
 - [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.

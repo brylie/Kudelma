@@ -336,6 +336,14 @@ impl PhaseIn<'_> {
         self.syncing
     }
 
+    /// The `sync` input at frame `i`, for a module that restarts more than
+    /// its phase on a wrap, such as the Chaotic source's system. 0 for a
+    /// module with no `sync` input.
+    #[inline]
+    pub(crate) fn sync_at(&self, i: usize) -> f32 {
+        self.sync.get(i).copied().unwrap_or(0.0)
+    }
+
     /// The phase the wave reads at frame `i`: the own phase or the
     /// cable's, moved by `phase_mod` as Phase Shift with its knob at 0 would move
     /// it. The own phase only moves while it is used, so it holds while a
@@ -365,15 +373,25 @@ impl PhaseIn<'_> {
 /// phase. Read any other parameter from `io` before calling this.
 #[inline]
 pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseIn<'a>, &'a mut [f32]) {
+    let (phase_in, [out]) = split_outputs::<1>(io, ports);
+    (phase_in, out)
+}
+
+/// [`split`] for a module with `N` outputs, all of them returned.
+#[inline]
+pub(crate) fn split_outputs<'a, const N: usize>(
+    io: &'a mut PortIo<'_>,
+    ports: OwnPhasePorts,
+) -> (PhaseIn<'a>, [&'a mut [f32]; N]) {
     let own = io.uses_default(ports.phase_in);
     let syncing = own && ports.sync_in.is_some_and(|sync| !io.uses_default(sync));
     let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
-    let ([pitch, cable, pm, sync], [out]) = if ports.sync_in.is_some() {
-        io.split::<4, 1>()
+    let ([pitch, cable, pm, sync], outs) = if ports.sync_in.is_some() {
+        io.split::<4, N>()
     } else {
         // No sync input: an empty one, never read, as `syncing` stays false.
-        let ([pitch, cable, pm], out) = io.split::<3, 1>();
-        ([pitch, cable, pm, &[][..]], out)
+        let ([pitch, cable, pm], outs) = io.split::<3, N>();
+        ([pitch, cable, pm, &[][..]], outs)
     };
     let still = pm.iter().all(|&v| v == 0.0);
     (
@@ -388,7 +406,7 @@ pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseI
             tune,
             octave,
         },
-        out,
+        outs,
     )
 }
 

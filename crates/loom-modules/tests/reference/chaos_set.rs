@@ -37,3 +37,24 @@ fn iterated_map() {
         .tolerance(0.0)
         .check(reference!("iterated_map"));
 }
+
+/// Reference render for `loom.osc.chaotic` in each system at middle C, the
+/// default pitch, with Chaos at 90%. Every step is exact arithmetic or exact
+/// sine and cosine, and the pitch of 0 gives exactly middle C, so every
+/// platform gives the same bits (oscillators.md, Chaotic source).
+#[test]
+fn chaotic_source() {
+    for (system, name) in [
+        (0.0, reference!("chaotic_source_logistic")),
+        (1.0, reference!("chaotic_source_henon")),
+        (2.0, reference!("chaotic_source_lorenz")),
+        (3.0, reference!("chaotic_source_stochastic")),
+    ] {
+        Harness::new(&chaos::CHAOTIC_SOURCE)
+            .seconds(0.25)
+            .param(param!(chaos::CHAOTIC_SOURCE, "system"), system)
+            .param(param!(chaos::CHAOTIC_SOURCE, "chaos"), 0.9)
+            .tolerance(0.0)
+            .check(name);
+    }
+}

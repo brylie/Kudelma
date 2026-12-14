@@ -436,6 +436,28 @@ fn an_xy_scope_needs_two_outputs_of_its_module() {
     }
 }
 
+/// A scope of the module's state binds no output, and keeps its own window,
+/// so one scope never reads ports and state both (panel-widgets.md, XY
+/// scope, A module's state).
+#[test]
+fn a_state_scope_binds_no_output() {
+    static STATE: [Widget; 1] = [Widget::xy_state(0, 0).dots()];
+    static WITH_TRAIL: [Widget; 1] = [Widget::xy_state(0, 0).trail_cycles("rate", 4)];
+    static WITH_OUTPUT: [Widget; 1] = [Widget {
+        bind: "out",
+        ..Widget::xy_state(0, 0)
+    }];
+    let descriptor = |widgets| ModuleDescriptor {
+        panel: Panel::new(6, 6, widgets),
+        ..NAMED
+    };
+    assert!(descriptor(&STATE).check_panel().is_ok());
+    for bad in [&WITH_TRAIL, &WITH_OUTPUT] {
+        let problem = descriptor(bad).check_panel().unwrap_err();
+        assert!(problem.contains("binds no output"), "{problem}");
+    }
+}
+
 /// Each widget builder sets its kind, place, and names. The registry only
 /// calls them in `const` panels, which run at compile time, so this test is
 /// where they run as code.
@@ -475,7 +497,8 @@ fn widget_builders_set_kind_place_and_names() {
             y: "r",
             trail: None,
             unipolar: false,
-            dots: false
+            dots: false,
+            state: false
         }
     ));
     assert!(matches!(
@@ -944,6 +967,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             trail: None,
             unipolar: false,
             dots: false,
+            state: false,
         },
         WidgetKind::Shape {
             width: 6,
@@ -1289,7 +1313,8 @@ fn an_xy_trail_is_held_in_its_window() {
             y: "y",
             trail: Some(trail),
             unipolar: false,
-            dots: false
+            dots: false,
+            state: false
         }
     );
 }

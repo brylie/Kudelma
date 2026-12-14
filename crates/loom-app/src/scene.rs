@@ -370,6 +370,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::Taps { .. } => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
+            } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
+                // A scope of the module's state has no output to take its
+                // words from, and no caption, as a framed display has none
+                // (panel-widgets.md, XY scope, A module's state).
+                ("", HoverText::new("State", STATE_SCOPE_HOVER, "").titled("State"))
             } else if w.shows_output() && d.meter_display(w).is_none() {
                 // A display's text is its output's: two texts for one signal
                 // could disagree. A display drawn in a frame has no caption:
@@ -1820,6 +1825,9 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
             .find(|display| display.name == w.bind())
             .map_or_else(String::new, |display| display.range.text(position));
     }
+    if let WidgetKind::XyScope { state: true, .. } = w.kind {
+        return "XY scope of the system's state".to_string();
+    }
     if let WidgetKind::XyScope { y, .. } = w.kind {
         // What a screen reader says: the two inputs that feed it.
         let label = |output: &str| {
@@ -1945,12 +1953,8 @@ const XY_RANGES: [f32; 3] = [0.1, 1.0, 10.0];
 pub struct XyOutput {
     /// Module ID and widget index.
     pub widget: (u32, usize),
-    /// The output drawn across.
-    pub x: OutputRef,
-    /// The output drawn up.
-    pub y: OutputRef,
-    /// The input that feeds `y`, if the module has one at its port.
-    pub y_input: Option<loom_core::InputRef>,
+    /// What it draws: two outputs, or the module's state.
+    pub source: crate::live::XySource,
     /// Seconds of history.
     pub time: f32,
     /// The value at each edge of the frame.
@@ -1963,6 +1967,10 @@ pub struct XyOutput {
     pub dots: bool,
     pub rotate: bool,
 }
+
+/// The hover text of an XY scope of a module's state.
+const STATE_SCOPE_HOVER: &str =
+    "The system's own state, before the sound is shaped: a dot for each step of a map, a line through a flow.";
 
 /// The XY scopes on these modules (panel-widgets.md, XY scope).
 pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
@@ -1980,20 +1988,35 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 trail,
                 unipolar,
                 dots,
+                state,
             } = w.kind
             else {
                 continue;
             };
-            let port = |name: &str| d.outputs.iter().position(|p| p.name == name);
-            let (Some(x_port), Some(y_port)) = (port(w.bind()), port(y)) else {
+            // A hidden scope asks for nothing. Two scopes on one module that
+            // take turns, such as dots for a map and a line for a flow, may
+            // read the same probe, and the hidden one's settings must not
+            // win (panel-widgets.md, XY scope).
+            if !d.is_widget_shown(w, &node.params) {
                 continue;
-            };
+            }
             let choice = param(param!(display::XY, "range"), 1.0).round().max(0.0) as usize;
+            let source = if state {
+                crate::live::XySource::State(module)
+            } else {
+                let port = |name: &str| d.outputs.iter().position(|p| p.name == name);
+                let (Some(x_port), Some(y_port)) = (port(w.bind()), port(y)) else {
+                    continue;
+                };
+                crate::live::XySource::Ports {
+                    x: OutputRef { module, port: x_port },
+                    y: OutputRef { module, port: y_port },
+                    y_input: (y_port < d.inputs.len()).then_some(loom_core::InputRef { module, port: y_port }),
+                }
+            };
             scopes.push(XyOutput {
                 widget: (id, index),
-                x: OutputRef { module, port: x_port },
-                y: OutputRef { module, port: y_port },
-                y_input: (y_port < d.inputs.len()).then_some(loom_core::InputRef { module, port: y_port }),
+                source,
                 time: match trail {
                     // A module's own window follows its rate (panel-widgets.md,
                     // XY scope, A module's own window).
@@ -2001,6 +2024,10 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                         .param_index(trail.rate)
                         .and_then(|index| node.params.get(index).copied())
                         .map_or(loom_core::XY_LONGEST_TRAIL, |hz| trail.seconds(hz)),
+                    // A state scope keeps its last points by count, none older
+                    // than the longest trail (panel-widgets.md, XY scope, A
+                    // module's state).
+                    None if state => loom_core::XY_LONGEST_TRAIL,
                     None => param(param!(display::XY, "window"), 0.02),
                 },
                 // A unipolar scope frames 0 to 1: half a unit either side of

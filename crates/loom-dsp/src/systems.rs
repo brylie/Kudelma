@@ -7,6 +7,7 @@
 pub mod attractor;
 pub mod bounce;
 pub mod brownian;
+pub mod chaotic_source;
 pub mod escape_time;
 pub mod flow;
 pub mod grid;
@@ -16,4 +17,5 @@ pub mod logistic;
 pub mod lorenz;
 pub mod pendulum;
 pub mod pulse_coupled;
+pub mod stochastic;
 pub mod voronoi;

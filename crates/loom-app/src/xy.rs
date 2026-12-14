@@ -2,7 +2,7 @@
 //! the points the canvas draws (`docs/design/panel-widgets.md`, XY scope, and
 //! `docs/learn/reading-an-xy-scope.md`).
 
-use loom_core::PairChunk;
+use loom_core::{PairChunk, PairKind};
 use std::collections::VecDeque;
 
 /// The most points one trace draws.
@@ -42,6 +42,12 @@ pub struct XyTrace {
     window: u64,
     /// Engine frame of the next expected pair.
     next: Option<u64>,
+    /// A state probe's last points, at most [`MAX_POINTS`], each with the
+    /// engine frame of the block that made it, oldest first
+    /// (panel-widgets.md, XY scope, A module's state).
+    state: VecDeque<(u64, [f32; 2])>,
+    /// The number of the state point expected next.
+    next_point: Option<u64>,
 }
 
 impl XyTrace {
@@ -55,6 +61,8 @@ impl XyTrace {
             stride: 0,
             window: 0,
             next: None,
+            state: VecDeque::with_capacity(MAX_POINTS),
+            next_point: None,
         }
     }
 
@@ -82,6 +90,10 @@ impl XyTrace {
     /// Adds a chunk. If chunks were lost in between, the old pairs are dropped:
     /// a line across the gap would show a shape that is not in the signal.
     pub fn push(&mut self, chunk: &PairChunk) {
+        if let PairKind::State { first } = chunk.kind {
+            self.push_state(chunk, first);
+            return;
+        }
         if self.next.is_some_and(|next| next != chunk.frame) {
             self.pairs.clear();
             self.long.clear();
@@ -132,6 +144,9 @@ impl XyTrace {
         rotate: bool,
         full: bool,
     ) -> loom_canvas::Trace {
+        if self.next_point.is_some() {
+            return self.state_trace(frames as u64, range, centre, rotate, full);
+        }
         if self.stride > 0 && frames as u64 > self.capacity as u64 {
             return self.long_trace(frames as u64, range, centre, rotate, full);
         }
@@ -179,6 +194,48 @@ impl XyTrace {
 }
 
 impl XyTrace {
+    /// Adds a state chunk: its points by count, the newest [`MAX_POINTS`]
+    /// kept. A gap in the points' numbers clears the trace, as a lost chunk
+    /// does for pairs.
+    fn push_state(&mut self, chunk: &PairChunk, first: u64) {
+        if self.next_point.is_some_and(|next| next != first) {
+            self.state.clear();
+        }
+        self.next_point = Some(first + u64::from(chunk.len));
+        for pair in chunk.pairs() {
+            if self.state.len() == MAX_POINTS {
+                self.state.pop_front();
+            }
+            self.state.push_back((chunk.frame, pair));
+        }
+    }
+
+    /// [`XyTrace::trace_centred`] for a state probe: every kept point made in
+    /// the last `frames` frames, counted back from the newest point's block.
+    fn state_trace(&self, frames: u64, range: f32, centre: f32, rotate: bool, full: bool) -> loom_canvas::Trace {
+        let newest = self.state.back().map_or(0, |(frame, _)| *frame);
+        let start = newest.saturating_sub(frames);
+        let drawable = |pair: &[f32; 2]| !pair[0].is_nan() && !pair[1].is_nan();
+        let window = || self.state.iter().filter(|(frame, _)| *frame >= start);
+        if window().next().is_some() && window().all(|(_, pair)| !drawable(pair)) {
+            return loom_canvas::Trace {
+                invalid: true,
+                ..Default::default()
+            };
+        }
+        let recent = || window().filter(|(_, pair)| drawable(pair));
+        let draw = |&(_, pair): &(u64, [f32; 2])| point(pair, range, centre, rotate);
+        let points = if full {
+            recent().map(draw).collect()
+        } else {
+            recent().next_back().map(draw).into_iter().collect()
+        };
+        loom_canvas::Trace {
+            points,
+            ..loom_canvas::Trace::default()
+        }
+    }
+
     /// [`XyTrace::trace_centred`] for a window longer than the short store: the long
     /// store's pairs in the window, at most [`MAX_POINTS`] of the newest.
     fn long_trace(&self, frames: u64, range: f32, centre: f32, rotate: bool, full: bool) -> loom_canvas::Trace {

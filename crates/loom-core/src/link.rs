@@ -112,10 +112,15 @@ pub(crate) fn watched(
     let pairs = pairs
         .iter()
         .map(|(&id, &pair)| {
-            let pair = PairProbe {
-                x: output(pair.x),
-                y: output(pair.y),
-                ..pair
+            let pair = match pair {
+                PairProbe::Ports { x, y, y_input } => PairProbe::Ports {
+                    x: output(x),
+                    y: output(y),
+                    y_input,
+                },
+                // A state probe reads a module, not an output, so a link
+                // leaves it as it is.
+                state @ PairProbe::State(_) => state,
             };
             (id, pair)
         })
