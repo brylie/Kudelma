@@ -1,0 +1,83 @@
+use super::*;
+
+/// The three parts of `π/2` sum to it: their total, rounded, is the
+/// nearest `f64` to `π/2`, and the first two parts have at most 33
+/// significant bits, so `k` times either is exact.
+#[test]
+fn the_parts_of_half_pi_are_exact_splits() {
+    assert_eq!(HALF_PI_1 + HALF_PI_2 + HALF_PI_3, core::f64::consts::FRAC_PI_2);
+    for part in [HALF_PI_1, HALF_PI_2] {
+        let bits = part.to_bits() & ((1 << 52) - 1);
+        assert_eq!(bits & ((1 << 20) - 1), 0, "{part:e} has more than 33 bits");
+    }
+}
+
+/// Values worked by hand: the quarter turns.
+#[test]
+fn quarter_turns() {
+    use core::f64::consts::{FRAC_PI_2, PI};
+    assert_eq!(sin_cos(0.0), (0.0, 1.0));
+    let (s, c) = sin_cos(FRAC_PI_2);
+    assert_eq!(s, 1.0);
+    assert!(c.abs() < 1e-16);
+    let (s, c) = sin_cos(PI);
+    assert!(
+        s.abs() < 1e-15 && s > 0.0,
+        "sin of the f64 nearest π is about 1.2e-16, got {s:e}"
+    );
+    assert_eq!(c, -1.0);
+    let (s, _) = sin_cos(-FRAC_PI_2);
+    assert_eq!(s, -1.0);
+}
+
+/// Within a few ulp of the platform's functions over many turns, both
+/// signs. The platform's own functions differ between machines in the last
+/// bit, so the bound is loose.
+#[test]
+fn close_to_the_platform() {
+    let mut worst: f64 = 0.0;
+    for i in -200_000..=200_000 {
+        let x = f64::from(i) * 0.000_731;
+        let (s, c) = sin_cos(x);
+        worst = worst.max((s - x.sin()).abs()).max((c - x.cos()).abs());
+    }
+    assert!(worst < 4.5e-16, "worst {worst:e}");
+}
+
+/// `sin^2 + cos^2` is 1 within rounding, far from 0 too.
+#[test]
+fn the_identity_holds_for_large_angles() {
+    for x in [1e3, 12_345.678, 1e5, 987_654.321, -1e6] {
+        let (s, c) = sin_cos(x);
+        assert!((s * s + c * c - 1.0).abs() < 1e-15, "{x}");
+        assert!((s - x.sin()).abs() < 1e-12, "{x}: {s} against {}", x.sin());
+    }
+}
+
+/// The same bits on every machine: these were taken from this code's own
+/// output, and CI checks them on another platform.
+#[test]
+fn golden_bits() {
+    let cases: [(f64, u64, u64); 7] = [
+        (0.5, 0x3fde_aee8_744b_05f0, 0x3fec_1528_065b_7d50),
+        (1.0, 0x3fea_ed54_8f09_0cee, 0x3fe1_4a28_0fb5_068c),
+        (-2.5, 0xbfe3_26af_0dcf_cab0, 0xbfe9_a2f7_ef85_8b7d),
+        (3.0, 0x3fc2_1038_6db6_d55b, 0xbfef_ae04_be85_e5d2),
+        (10.0, 0xbfe1_689e_f5f3_4f53, 0xbfea_d9ac_890c_6b1f),
+        (100.25, 0xbfd1_bf00_980d_c35d, 0x3fee_bec7_2ba6_b0ec),
+        (-1_234.567_8, 0xbfb3_fa00_084e_e3dd, 0xbfef_e705_3dc3_1387),
+    ];
+    for (x, s, c) in cases {
+        let (got_s, got_c) = sin_cos(x);
+        assert_eq!((got_s.to_bits(), got_c.to_bits()), (s, c), "{x}");
+    }
+}
+
+/// A value that is not finite gives NaNs.
+#[test]
+fn non_finite_gives_nan() {
+    for x in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let (s, c) = sin_cos(x);
+        assert!(s.is_nan() && c.is_nan());
+    }
+}

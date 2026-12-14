@@ -112,6 +112,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] =
 /// The sets' parts of [`ALL_INPUT_EXCEPTIONS`], one line each.
 const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     // keep-sorted start
+    chaos::ALL_INPUT_EXCEPTIONS,
     distort::ALL_INPUT_EXCEPTIONS,
     dynamics::ALL_INPUT_EXCEPTIONS,
     env::ALL_INPUT_EXCEPTIONS,

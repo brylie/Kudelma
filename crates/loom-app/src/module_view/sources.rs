@@ -187,11 +187,16 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// Attractor's and Iterated Map's phases keep their normal too: their own
 /// phase at Rate moves them steadily, where a driven phase would jump back
 /// and forth.
+/// The Chaotic Source keeps its own phase and leaves Sync unpatched: a slow
+/// LFO on its phase would crawl the system at a few hertz, which its DC
+/// blocker takes away, and a sync cable would restart it at each wrap.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
     } else if descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id {
         !matches!(input.name, "phase" | "reset")
+    } else if descriptor.id == chaos::CHAOTIC_SOURCE.id {
+        !matches!(input.name, "phase" | "sync")
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == sample::READER.id {

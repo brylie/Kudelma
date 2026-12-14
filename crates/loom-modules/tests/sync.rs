@@ -47,6 +47,12 @@ fn sync_modules() -> Vec<(&'static ModuleDescriptor, Shape)> {
     let modules: Vec<_> = loom_modules::registry()
         .iter()
         .filter(|d| d.role.factory().is_some() && d.input_index("sync").is_some())
+        // The Chaotic source's sync restarts a chaotic system, not one of
+        // these shapes, so there is no naive wave to measure it against. Its
+        // own tests check the rules that hold for it: no change from a cable
+        // that never wraps, a falling master, block sizes, and a phase cable
+        // turning sync off (oscillators.md, Chaotic source).
+        .filter(|d| d.id != loom_modules::chaos::CHAOTIC_SOURCE.id)
         .map(|d| {
             let shapes = [
                 (&osc::SINE, Shape::Sine),

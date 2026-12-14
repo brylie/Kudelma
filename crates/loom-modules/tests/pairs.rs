@@ -243,3 +243,59 @@ fn a_pair_refuses_a_wrong_input() {
     assert!(c.add_probe_pair(x, y, Some(own)).is_ok());
     assert_eq!(c.probes().count(), 0, "a pair is not a port probe");
 }
+
+/// Plays the Chaotic Source's default for `frames` frames in blocks of 77,
+/// with a scope probe on Out and, if `state`, a state probe. Gives Out's
+/// samples and the state points.
+fn chaotic_source(state: bool, frames: usize) -> (Vec<f32>, Vec<[f32; 2]>) {
+    let mut parts = loom_core::create_engine(
+        loom_modules::registry(),
+        EngineConfig {
+            scope_capacity: 16_384,
+            ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+        },
+    );
+    let c = &mut parts.controller;
+    let source = c.add_module(&loom_modules::chaos::CHAOTIC_SOURCE).unwrap();
+    let out = c
+        .output(source, output!(loom_modules::chaos::CHAOTIC_SOURCE, "out"))
+        .unwrap();
+    c.add_probe(out, ProbeKind::Scope).unwrap();
+    if state {
+        c.add_state_probe(source).unwrap();
+    }
+    c.commit().unwrap();
+    let (mut samples, mut points) = (Vec::new(), Vec::new());
+    play(&mut parts, frames, |telemetry| {
+        for chunk in telemetry.scope() {
+            samples.extend_from_slice(chunk.samples());
+        }
+        for chunk in telemetry.pairs() {
+            assert!(matches!(chunk.kind, loom_core::PairKind::State { .. }));
+            points.extend(chunk.pairs());
+        }
+    });
+    (samples, points)
+}
+
+/// The Chaotic Source's scope reads the system, not its shaped outputs: at
+/// the default the logistic map is in its cycle of 2, so the state is two
+/// points, where the band-limited, DC-blocked outputs would draw a line
+/// (oscillators.md, Chaotic source). Reading it changes no bit of the sound.
+#[test]
+fn the_chaotic_source_scope_reads_its_state() {
+    let (plain, none) = chaotic_source(false, 9_625);
+    assert!(none.is_empty());
+    let (probed, points) = chaotic_source(true, 9_625);
+    assert_eq!(probed, plain, "a state probe changes no bit");
+    // About two steps a cycle of middle C over 0.2 s.
+    assert!((100..=110).contains(&points.len()), "{}", points.len());
+    // Two dots: the map still settles by about 1e-7 a step, far under a
+    // pixel, so the points fall in two clusters.
+    let (a, b) = (points[20], points[21]);
+    assert!((a[0] - b[0]).abs() > 0.5, "the two values of the cycle");
+    let near = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).abs() < 1e-4 && (p[1] - q[1]).abs() < 1e-4;
+    assert!(points[20..].iter().all(|&p| near(p, a) || near(p, b)));
+    // The return map: each point's y is the other's x.
+    assert!((a[1] - b[0]).abs() < 1e-4);
+}

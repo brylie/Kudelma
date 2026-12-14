@@ -30,6 +30,12 @@ const HEADING_HEIGHT: f32 = crate::style::PANELS.browser_heading;
 const ROWS: usize = 10;
 /// Height of the area for the highlighted module's description.
 const DESCRIPTION_HEIGHT: f32 = crate::style::PANELS.browser_description;
+/// Height of the description inside that area: what the ID line under it
+/// and the space between leave. The description clips to it, so the ID
+/// always shows, whatever font wraps the description.
+const ABOUT_TEXT_HEIGHT: f32 = DESCRIPTION_HEIGHT
+    - crate::style::SMALL_TEXT.size * crate::style::SMALL_TEXT.line_height
+    - crate::style::SPACE_TIGHT;
 /// The room inside the panel, around its parts.
 const PADDING: f32 = crate::style::SPACE_ROW;
 /// The room between the panel's parts.

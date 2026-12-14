@@ -6,6 +6,7 @@
 pub mod attractor;
 pub mod bounce;
 pub mod brownian;
+pub mod chaotic_source;
 pub mod flow;
 pub mod grid;
 pub mod henon;
@@ -13,3 +14,4 @@ pub mod iterated_map;
 pub mod logistic;
 pub mod lorenz;
 pub mod pulse_coupled;
+pub mod stochastic;
