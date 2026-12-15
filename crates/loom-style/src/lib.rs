@@ -81,6 +81,14 @@ pub const DARK: Style = Style {
     icons: dark::ICONS,
 };
 
+/// [`DARK`] at one address for the whole program. *Why:* each `&DARK` may be
+/// a copy of its own, so only this one lets a reader see by its address that
+/// a style is the dark one, without reading every token.
+pub fn dark() -> &'static Style {
+    static SHARED: Style = DARK;
+    &SHARED
+}
+
 impl Style {
     /// The icon named `name`: a family's (`loom_core::Family::icon`), the
     /// sub-patch's, or a triangle's. `None` for a name with no drawing.
