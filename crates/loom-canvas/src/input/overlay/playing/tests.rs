@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::data_view::{GridCell, GridLaneView, LaneForm};
+use loom_style::DARK;
 
 /// A grid of `lanes` gate lanes, `across` steps wide, each drawing
 /// `drawn` steps of a slot of `steps`.
@@ -55,7 +56,7 @@ fn band(shape: &Shape) -> bool {
 /// to `first`: the outlines and markers, without their bands.
 fn marks_of(view: &GridView, data: &GridData, first: usize, playing: GridPlaying) -> Vec<Shape> {
     let place = GridPlace::new(Point::new(0.0, 0.0), first);
-    let mut shapes = shapes(view, data, place, &playing, 1.0, &loom_style::DARK);
+    let mut shapes = shapes(view, data, place, &playing, 1.0, &loom_style::DARK).shapes;
     shapes.retain(|shape| !band(shape));
     shapes
 }
@@ -197,7 +198,7 @@ fn the_outline_keeps_its_width_on_screen() {
     let place = GridPlace::new(Point::new(0.0, 0.0), 0);
     let controls = &loom_style::DARK.canvas.controls;
     for px in [1.0, 0.5] {
-        let drawn = shapes(&view, &data, place, &playing, px, &loom_style::DARK);
+        let drawn = shapes(&view, &data, place, &playing, px, &loom_style::DARK).shapes;
         let (outline, inside) = (&drawn[0], &drawn[1]);
         assert_eq!(outline.border_width(), controls.playing_width * px);
         assert!(band(inside), "{px}");
@@ -206,46 +207,34 @@ fn the_outline_keeps_its_width_on_screen() {
     }
 }
 
-/// On a ring each lane marks its own step: an outline on the cell and a
-/// filled dot just outside it, on the line from the centre through the
-/// cell, so two lanes on different steps each show theirs. One display for
-/// every lane outlines each ring's cell, not a column.
+/// On a ring each lane marks its own step: the outline inside the cell's
+/// edge and a strip outside it, so two lanes on different steps each show
+/// theirs. One display for every lane marks each ring's cell, not a column.
 #[test]
-fn each_ring_marks_its_step_with_a_dot_outside_it() {
+fn each_ring_marks_its_step_with_a_strip_outside_it() {
     let (rows, data) = grid(2, 8, 8, 8);
     let view = GridView {
         layout: crate::GridLayout::Ring,
         ..rows
     };
     let place = GridPlace::new(Point::ORIGIN, 0);
-    let centre = view.ring_centre(Point::ORIGIN);
-    for (steps, column) in [(vec![Some(2), Some(5)], false), (vec![Some(3), Some(3)], true)] {
-        let shapes = marks_of(
-            &view,
-            &data,
-            0,
-            GridPlaying {
-                steps: steps.clone(),
-                column,
-            },
-        );
-        let (dots, outlines): (Vec<_>, Vec<_>) = shapes.iter().partition(|shape| filled(shape));
-        assert_eq!(dots.len(), 2, "a dot for each lane");
-        assert_eq!(outlines.len(), 2, "an outline on each lane's cell");
-        for (lane, step) in steps.iter().enumerate() {
-            let cell = view.cell_rect(place, lane, step.unwrap());
-            assert!(
-                outlines.iter().any(|shape| rect_of(shape) == cell),
-                "lane {lane}'s outline"
-            );
-            let dot = rect_of(&dots[lane]).center();
-            let (out, from) = (cell.center() - centre, dot - centre);
-            let across = out.x * from.y - out.y * from.x;
-            assert!(across.abs() < 1e-2, "lane {lane}'s dot on the line through its cell");
-            assert!(
-                from.x.hypot(from.y) > out.x.hypot(out.y) + cell.width / 2.0,
-                "outside its cell"
-            );
+    for (steps, column) in [([2, 5], false), ([3, 3], true)] {
+        let playing = GridPlaying {
+            steps: steps.map(Some).to_vec(),
+            column,
+        };
+        let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+        assert!(marks.shapes.is_empty());
+        let mut expected = Vec::new();
+        // Marks come by step, then by lane.
+        for (lane, step) in steps.into_iter().enumerate() {
+            let cell = view.sector(Point::ORIGIN, lane, step, DARK.canvas.controls.cell_inset);
+            let arcs = ring::playing(cell, 1.0, &DARK);
+            let colour = cell.fill(DARK.roles.light_on).colour();
+            assert_eq!(arcs.last().unwrap().colour(), colour, "the strip");
+            expected.extend(arcs);
         }
+        let bytes = |arcs: &[ArcShape]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
+        assert_eq!(bytes(&marks.arcs), bytes(&expected), "{steps:?}");
     }
 }

@@ -558,6 +558,11 @@ crate::group! {
         playing_marker_height: Size,
         /// The room between the marker and the top of its column.
         playing_marker_gap: Size,
+        /// The pointer that marks step 1 in the middle of a ring grid: its
+        /// width and its depth (panel-widgets.md, Step grid, Layouts).
+        ring_pointer: [Size; 2],
+        /// The room between that pointer and the innermost ring.
+        ring_pointer_gap: Size,
     }
 }
 

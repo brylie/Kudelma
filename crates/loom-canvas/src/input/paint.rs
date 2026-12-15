@@ -923,6 +923,16 @@ impl CanvasModel<'_> {
                     {
                         (label_px, self.style.surfaces.canvas, Weight::Regular)
                     }
+                    // A ring's lane names stand inside its cells, so they are
+                    // dimmer than the cells round them.
+                    TextKind::Option(widget, _)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::Grid(view)) if view.layout == crate::GridLayout::Ring
+                        ) =>
+                    {
+                        (label_px, self.style.surfaces.text_dim, Weight::Regular)
+                    }
                     TextKind::Option(..) => (label_px, self.style.surfaces.text, Weight::Regular),
                     // A grid with chord lists and nothing in its lane asks
                     // for a root in its caption row while the scrollbar

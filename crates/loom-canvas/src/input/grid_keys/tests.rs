@@ -714,7 +714,8 @@ fn the_cell_ring_touches_only_tile() {
                 step: 1,
                 grab,
             };
-            let [band, ring] = canvas.cell_focus(TILE, GRID_WIDGET, cell, px).unwrap();
+            let marks = canvas.cell_focus(TILE, GRID_WIDGET, cell, px).unwrap();
+            let (band, ring) = (&marks.shapes[0], &marks.shapes[1]);
             let bound = view.cell_rect(origin, VALUE, 1);
             let width = style.canvas.part_focus_ring_width * px * if grab { 2.0 } else { 1.0 };
             assert_eq!(ring.rect(), [bound.x, bound.y, bound.width, bound.height]);
@@ -1170,9 +1171,9 @@ fn a_cell_s_field_stays_in_learn_mode_and_closes_when_its_cell_goes() {
     assert_eq!((field(&state), on(&state)), (None, None));
 }
 
-/// A focused cell that is also the playing cell keeps its focus ring: the
-/// focus ring draws after the playing outline, on the same cell, and the
-/// two differ in colour and width.
+/// A focused cell that is also the playing cell shows both: the focus ring
+/// starts where the playing outline and its band end, so neither covers the
+/// other, and the two differ in colour and width.
 #[test]
 fn a_focused_cell_that_plays_keeps_its_focus_ring() {
     let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
@@ -1194,18 +1195,18 @@ fn a_focused_cell_that_plays_keeps_its_focus_ring() {
     let overlay = canvas.overlay(&state, &LinesCache::default());
     let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
     let cell = view.cell_rect(origin, GATE, 0);
-    let on_cell = |shape: &&Shape| shape.rect() == [cell.x, cell.y, cell.width, cell.height];
+    let on_rect = |shape: &Shape, r: Rect| shape.rect() == [r.x, r.y, r.width, r.height];
+    let inside = cell.expand(-(style.canvas.controls.playing_width + style.canvas.controls.edge));
     let playing = overlay
         .shapes
         .iter()
-        .position(|s| on_cell(&s) && s.border() == colour(style.roles.light_on))
+        .position(|s| on_rect(s, cell) && s.border() == colour(style.roles.light_on))
         .expect("the playing outline");
     let focus = overlay
         .shapes
         .iter()
-        .position(|s| on_cell(&s) && s.border() == colour(style.canvas.part_focus_ring))
+        .position(|s| on_rect(s, inside) && s.border() == colour(style.canvas.part_focus_ring))
         .expect("the focus ring");
-    assert!(focus > playing, "the focus ring draws over the playing outline");
     assert!(
         overlay.shapes[playing].border_width() > overlay.shapes[focus].border_width(),
         "a wider stroke than the focus ring's"
@@ -1255,4 +1256,62 @@ fn rows_and_rings_give_the_same_cell_for_the_same_keys() {
         Some((VALUE, 1, false)),
         "Down lands on a shorter lane's last cell"
     );
+}
+
+/// A cell both focused and playing shows both marks, on rows and on a ring:
+/// the playing step's outline and band at the cell's edge, then the focus
+/// ring and its band, none over another. An empty cell's frame is drawn
+/// again inside them, and a cell that holds something has none.
+#[test]
+fn focus_nests_inside_the_playing_mark() {
+    let (views, selected) = (views(FULL), BTreeSet::from([TILE]));
+    let (px, grab) = (1.0, false);
+    for layout in [crate::GridLayout::Rows, crate::GridLayout::Ring] {
+        let scene = scene_laid(false, layout);
+        let mut values = PanelValues::default();
+        values.set_grid_playing(
+            TILE,
+            GRID_WIDGET,
+            Some(crate::GridPlaying {
+                steps: vec![Some(1), None, None, None],
+                column: false,
+            }),
+        );
+        let still = CanvasModel::new(&scene, &selected).data(&views);
+        let plays = CanvasModel::new(&scene, &selected).data(&views).values(&values);
+        let style = plays.style;
+        let controls = &style.canvas.controls;
+        let mark = controls.playing_width + controls.edge;
+        let focus = |canvas: &CanvasModel<'_>, step| {
+            let cell = GridFocus { lane: GATE, step, grab };
+            canvas.cell_focus(TILE, GRID_WIDGET, cell, px).unwrap()
+        };
+        let (view, place, _) = plays.grid_parts(TILE, GRID_WIDGET).unwrap();
+        if layout == crate::GridLayout::Rows {
+            let bound = view.cell_rect(place, GATE, 1);
+            let inside = bound.expand(-mark);
+            assert_eq!(
+                focus(&still, 1).shapes[1].rect(),
+                [bound.x, bound.y, bound.width, bound.height]
+            );
+            assert_eq!(
+                focus(&plays, 1).shapes[1].rect(),
+                [inside.x, inside.y, inside.width, inside.height]
+            );
+            assert_eq!(focus(&plays, 1).shapes.len(), 3, "an off gate's frame again");
+            assert_eq!(focus(&plays, 0).shapes.len(), 2, "an on gate has its fill");
+        } else {
+            let cell = view.sector(place.origin, GATE, 1, controls.cell_inset);
+            let width = style.canvas.part_focus_ring_width;
+            let colour = style.canvas.part_focus_ring;
+            let bytes = |arcs: &[crate::gpu::Arc]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
+            assert_eq!(bytes(&focus(&still, 1).arcs[4..8]), bytes(&cell.frame(width, colour)));
+            assert_eq!(
+                bytes(&focus(&plays, 1).arcs[4..8]),
+                bytes(&cell.trim(mark).frame(width, colour))
+            );
+            assert_eq!(focus(&plays, 1).arcs.len(), 12, "an off gate's frame again");
+            assert_eq!(focus(&plays, 0).arcs.len(), 8, "an on gate has its fill");
+        }
+    }
 }

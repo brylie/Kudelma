@@ -105,6 +105,6 @@ fn the_canvas_sizes_a_ring_as_the_registry_does() {
         let loom_core::WidgetKind::Grid { spec } = d.panel.widgets[0].kind else {
             unreachable!()
         };
-        assert_eq!(widget.ring_units(lane), spec.ring_units(lane));
+        assert_eq!(widget.ring_inner(lane), spec.ring_inner(lane));
     }
 }

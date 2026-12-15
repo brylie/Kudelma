@@ -2786,6 +2786,39 @@
             "kind": "size"
           }
         }
+      },
+      "ring_pointer": {
+        "$description": "The pointer that marks step 1 in the middle of a ring grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The pointer that marks step 1 in the middle of a ring grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The pointer that marks step 1 in the middle of a ring grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "ring_pointer_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between that pointer and the innermost ring.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "clock_mark": {

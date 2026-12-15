@@ -8,7 +8,7 @@
 
 use crate::GridAttribute;
 use crate::curve_view::{CurveData, CurveLayout, CurvePicture, curve_picture};
-use crate::gpu::BuildKey;
+use crate::gpu::{Arc as ArcShape, BuildKey};
 use crate::scene::{GRID, Scene, WidgetViewKind, next_generation};
 use crate::stats::{Counter, count};
 use crate::trace::Segment;
@@ -19,6 +19,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+pub(crate) mod ring;
 #[cfg(test)]
 mod tests;
 
@@ -155,53 +156,6 @@ impl GridView {
         }
     }
 
-    /// Grid units from a ring grid's centre to the middle of its innermost
-    /// ring: enough round for `across` cells, and never less than a cell,
-    /// as loom-core's `GridSpec::inner_ring_units` says.
-    fn inner_ring_units(&self) -> u8 {
-        let need = (u32::from(self.across) * u32::from(CELL_UNITS) * 1000).div_ceil(6283);
-        u8::try_from(need.max(u32::from(CELL_UNITS))).unwrap_or(u8::MAX)
-    }
-
-    /// Grid units from a ring grid's centre to the middle of lane `lane`'s
-    /// ring: the first lane outermost, the rings a cell and a unit apart, so
-    /// each ring's playing dot sits clear of the ring outside it.
-    pub fn ring_units(&self, lane: usize) -> u8 {
-        let outside = self.lanes.len().saturating_sub(1).saturating_sub(lane);
-        let outside = u8::try_from(outside).unwrap_or(u8::MAX);
-        self.inner_ring_units()
-            .saturating_add((CELL_UNITS + 1).saturating_mul(outside))
-    }
-
-    /// Half the side of a ring grid's square, in grid units: the first ring,
-    /// half a cell past it, and a unit for the playing step's dot.
-    fn ring_half_units(&self) -> u8 {
-        self.ring_units(0).saturating_add(CELL_UNITS / 2).saturating_add(1)
-    }
-
-    /// The centre of a ring grid whose top left corner is at `origin`.
-    pub fn ring_centre(&self, origin: Point) -> Point {
-        let half = f32::from(self.ring_half_units()) * GRID;
-        Point::new(origin.x + half, origin.y + half)
-    }
-
-    /// The square round lane `lane`'s ring, on a ring grid whose top left
-    /// corner is at `origin`: its cells' outer edges.
-    pub fn ring_rect(&self, origin: Point, lane: usize) -> Rect {
-        let centre = self.ring_centre(origin);
-        let reach = (f32::from(self.ring_units(lane)) + f32::from(CELL_UNITS) / 2.0) * GRID;
-        Rect::new(
-            Point::new(centre.x - reach, centre.y - reach),
-            Size::new(2.0 * reach, 2.0 * reach),
-        )
-    }
-
-    /// The angle of step `step` on a ring, in radians clockwise from the
-    /// top: the steps share the circle evenly.
-    fn ring_angle(&self, step: usize) -> f32 {
-        std::f32::consts::TAU * step as f32 / f32::from(self.across.max(1))
-    }
-
     /// Width and height in grid units: the column of lane names, two a step
     /// and a lane, a row above for the playing step's marker, one below for
     /// a scrollbar, and the caption's row under a grid of one lane.
@@ -217,9 +171,12 @@ impl GridView {
         (self.label_units() + CELL_UNITS * self.across, height)
     }
 
-    /// The room for a lane's name in the column, in canvas units: none on a
-    /// grid with no column.
+    /// The room for a lane's name, in canvas units, in the column or in the
+    /// middle of the rings: none on a grid of one lane.
     pub fn name_width(&self) -> f32 {
+        if self.layout == GridLayout::Ring && self.lanes.len() > 1 {
+            return f32::from(LABEL_UNITS) * GRID;
+        }
         (f32::from(self.label_units()) * GRID - crate::tile_text::GAP).max(0.0)
     }
 
@@ -229,9 +186,15 @@ impl GridView {
         crate::fit_label(&self.lanes[lane].label, self.name_width(), crate::tile_text::LABEL_SIZE)
     }
 
-    /// The box of lane `lane`'s name in the column of lane names, on a grid
-    /// whose top left corner is at `origin`.
+    /// The box of lane `lane`'s name on a grid whose top left corner is at
+    /// `origin`: in the column of lane names, or on a ring, in the stack in
+    /// the middle, the outermost ring's name first, a grid unit each.
     pub fn name_rect(&self, origin: Point, lane: usize) -> Rect {
+        if self.layout == GridLayout::Ring {
+            let (centre, width) = (self.ring_centre(origin), self.name_width());
+            let top = centre.y + (lane as f32 - self.lanes.len() as f32 * 0.5) * GRID;
+            return Rect::new(Point::new(centre.x - width * 0.5, top), Size::new(width, GRID));
+        }
         let side = f32::from(CELL_UNITS) * GRID;
         let top = self.lane_origin(origin, lane).y;
         Rect::new(
@@ -241,7 +204,7 @@ impl GridView {
     }
 
     /// The lane whose name is at `point`, on a grid whose top left corner is
-    /// at `origin`. `None` off the column, and on a grid with no column.
+    /// at `origin`. `None` off the names, and on a grid of one lane.
     pub fn name_at(&self, origin: Point, point: Point) -> Option<usize> {
         (0..self.lanes.len()).find(|&lane| {
             let rect = self.name_rect(origin, lane);
@@ -261,19 +224,14 @@ impl GridView {
 
     /// The square of step `step` in lane `lane`, the cell and its inset, on a
     /// grid at `place`. A step out of view is placed where it would be, left
-    /// of the first column or right of the last.
+    /// of the first column or right of the last. On a ring, the upright box
+    /// round the cell's sector: what a screen reader is told, and where a
+    /// hover text or a field goes.
     pub fn cell_rect(&self, place: GridPlace, lane: usize, step: usize) -> Rect {
-        let side = f32::from(CELL_UNITS) * GRID;
         if self.layout == GridLayout::Ring {
-            // Clockwise from the top: x by the sine, y up by the cosine.
-            let (centre, angle) = (self.ring_centre(place.origin), self.ring_angle(step));
-            let radius = f32::from(self.ring_units(lane)) * GRID;
-            let middle = Point::new(centre.x + radius * angle.sin(), centre.y - radius * angle.cos());
-            return Rect::new(
-                Point::new(middle.x - side / 2.0, middle.y - side / 2.0),
-                Size::new(side, side),
-            );
+            return self.sector(place.origin, lane, step, 0.0).bounds();
         }
+        let side = f32::from(CELL_UNITS) * GRID;
         let start = self.lane_origin(place.origin, lane);
         let column = step as f32 - place.first as f32;
         Rect::new(Point::new(start.x + column * side, start.y), Size::new(side, side))
@@ -311,11 +269,10 @@ impl GridView {
     /// drawn steps, where no cell is drawn.
     pub fn cell_at(&self, place: GridPlace, data: &GridData, point: Point) -> Option<(usize, usize)> {
         if self.layout == GridLayout::Ring {
-            return (0..self.lanes.len()).find_map(|lane| {
-                self.in_view(place, data, lane)
-                    .find(|&step| self.cell_rect(place, lane, step).contains(point))
-                    .map(|step| (lane, step))
-            });
+            // A press anywhere in a step's share of its ring takes it.
+            let lane = self.ring_lane(place.origin, point)?;
+            let step = self.ring_step(place.origin, point);
+            return self.in_view(place, data, lane).contains(&step).then_some((lane, step));
         }
         let side = f32::from(CELL_UNITS) * GRID;
         let start = self.lane_origin(place.origin, 0);
@@ -339,7 +296,7 @@ impl GridView {
     /// every cell it draws, and while the line is out of view
     /// (panel-widgets.md, Step grid, Length mark).
     pub fn mark_rect(&self, place: GridPlace, data: &GridData, lane: usize, inset: f32) -> Option<Rect> {
-        // A ring shows its length by its dimmed cells alone.
+        // A ring shows its length by its thin cells alone.
         if self.layout == GridLayout::Ring {
             return None;
         }
@@ -373,15 +330,8 @@ impl GridView {
         let view = self.in_view(place, data, lane);
         let last = view.end.checked_sub(1).filter(|&last| last >= view.start)?;
         if self.layout == GridLayout::Ring {
-            // The nearest step by its angle round the centre, clockwise from
-            // the top, wherever the pointer is from the centre.
-            let centre = self.ring_centre(place.origin);
-            let turn = (point.x - centre.x)
-                .atan2(centre.y - point.y)
-                .rem_euclid(std::f32::consts::TAU);
-            let across = f32::from(self.across.max(1));
-            let step = (turn / std::f32::consts::TAU * across).round() as usize % usize::from(self.across.max(1));
-            return Some(step.min(last));
+            // The nearest step by its angle, wherever the pointer is.
+            return Some(self.ring_step(place.origin, point).min(last));
         }
         let along = ((point.x - self.lane_origin(place.origin, lane).x) / side).floor();
         Some(if along < 0.0 {
@@ -657,6 +607,19 @@ impl GridCell {
         }
     }
 
+    /// True when a cell of a lane of `form` draws nothing but its frame and
+    /// perhaps its tick in the view `shows`.
+    pub(crate) fn is_empty(&self, form: LaneForm, shows: GridAttribute) -> bool {
+        let gate = matches!(form, LaneForm::Gates | LaneForm::Both) && self.on;
+        match (form, shows) {
+            (LaneForm::Chords, _) => false,
+            (LaneForm::Gates, GridAttribute::Value) => !gate,
+            (_, GridAttribute::Value) => !gate && self.value <= 0.0,
+            (LaneForm::Values, _) => false,
+            _ => !gate && self.shows_default(shows),
+        }
+    }
+
     /// True when the step holds an attribute other than its default that
     /// the view `shows` does not draw: what the tick marks.
     pub fn hides_attributes(&self, shows: GridAttribute) -> bool {
@@ -669,7 +632,7 @@ impl GridCell {
 
 /// What a step grid shows now: for each lane, its drawn steps and how many
 /// of them play. A lane plays as many steps as its length parameter's base
-/// value; the cells past it are drawn dimmed and keep their data
+/// value; the cells past it are drawn dimmed, or thin on a ring, and keep their data
 /// (panel-widgets.md, Step grid, Cells).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GridData {
@@ -847,8 +810,16 @@ impl PartialEq for PictureKey {
     }
 }
 
+/// One grid's picture.
+#[derive(Debug, Default)]
+struct GridPicture {
+    shapes: Vec<Shape>,
+    /// A ring's cells, drawn over the shapes.
+    arcs: Vec<ArcShape>,
+}
+
 /// A grid's picture, and what it was built from.
-type Kept = (PictureKey, Arc<[Shape]>);
+type Kept = (PictureKey, Arc<GridPicture>);
 
 /// What one curve's picture was built from: its data, by its allocation,
 /// its place, and the style.
@@ -890,6 +861,8 @@ pub(crate) struct DataGeometry {
     pub key: BuildKey,
     /// The cells of every grid, and each curve's box.
     pub shapes: Vec<Shape>,
+    /// The cells of every ring grid, drawn over the shapes.
+    pub arcs: Vec<ArcShape>,
     /// Each curve's line, drawn over the shapes.
     pub lines: Vec<Segment>,
     /// Each curve's points and flags, drawn over the lines.
@@ -915,6 +888,7 @@ impl DataGeometry {
         let mut kept_curves = pictures.curves.borrow_mut();
         let mut seen = HashSet::new();
         let mut shapes = Vec::new();
+        let mut arcs = Vec::new();
         let mut lines = Vec::new();
         let mut over = Vec::new();
         let mut built = 0;
@@ -972,13 +946,14 @@ impl DataGeometry {
                     Some((old, picture)) if *old == key => picture.clone(),
                     _ => {
                         let place = GridPlace::new(rect.position(), first);
-                        let picture: Arc<[Shape]> = grid_picture(view, data, place, style).into();
-                        built += picture.len();
+                        let picture = Arc::new(grid_picture(view, data, place, style));
+                        built += picture.shapes.len() + picture.arcs.len();
                         kept.insert((module.id, index), (key, picture.clone()));
                         picture
                     }
                 };
-                shapes.extend_from_slice(&picture);
+                shapes.extend_from_slice(&picture.shapes);
+                arcs.extend_from_slice(&picture.arcs);
                 seen.insert((module.id, index));
             }
         }
@@ -987,6 +962,7 @@ impl DataGeometry {
         Self {
             key: BuildKey::default(),
             shapes,
+            arcs,
             lines,
             over,
             built,
@@ -1001,8 +977,14 @@ impl DataGeometry {
 /// and its outline drawn again on top in `control_edge`, since it is still
 /// a control (panel-widgets.md, Step grid, Cells). Then its scrollbar,
 /// while it has somewhere to scroll.
-fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<Shape> {
+fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> GridPicture {
     count(Counter::DataBuilds);
+    if view.layout == GridLayout::Ring {
+        return GridPicture {
+            shapes: ring::first_step(view, place.origin, style),
+            arcs: ring::cells(view, data, place, style),
+        };
+    }
     let controls = &style.canvas.controls;
     let inset = controls.cell_inset;
     let mut shapes = Vec::new();
@@ -1028,7 +1010,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
                     controls.cell_radius,
                     Color::TRANSPARENT,
                     edge,
-                    controls.edge,
+                    controls.body_edge,
                 ));
             }
         }
@@ -1044,7 +1026,10 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         }
     }
     shapes.extend(bar_shapes(view, data, place, style));
-    shapes
+    GridPicture {
+        shapes,
+        arcs: Vec::new(),
+    }
 }
 
 /// A step grid's scrollbar, while it has somewhere to scroll: the track's
@@ -1111,7 +1096,7 @@ fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect
         controls.cell_radius,
         controls.edge,
     );
-    let mut shapes = vec![Shape::new(inner, radius, Color::TRANSPARENT, edge, width)];
+    let mut shapes = vec![Shape::new(inner, radius, Color::TRANSPARENT, edge, controls.body_edge)];
     if off && cell.shows_default(shows) {
         return shapes;
     }
@@ -1156,8 +1141,8 @@ fn tick_shapes(inner: Rect, style: &Style) -> [Shape; 2] {
     let band_side = side + 2.0 * controls.edge;
     let band = Rect::new(
         Point::new(
-            inner.x + inner.width - controls.edge - band_side,
-            inner.y + controls.edge,
+            inner.x + inner.width - controls.body_edge - band_side,
+            inner.y + controls.body_edge,
         ),
         Size::new(band_side, band_side),
     );
@@ -1177,7 +1162,7 @@ fn tick_shapes(inner: Rect, style: &Style) -> [Shape; 2] {
 fn chord_shapes(mark: &ChordMark, inner: Rect, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
     let (value, edge) = (style.roles.value, style.surfaces.control_edge);
-    let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.edge);
+    let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.body_edge);
     let centre = inner.center();
     let line = |width: f32, height: f32| {
         let rect = Rect::new(
@@ -1203,7 +1188,7 @@ fn held_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Ve
     let controls = &style.canvas.controls;
     let value = style.roles.value;
     let edge = style.surfaces.control_edge;
-    let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.edge);
+    let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.body_edge);
     // A bar is never taller than its cell, whatever the style asks.
     let bar = |fill: Color, border: Color, least: f32| {
         let height = (inner.height * cell.value.clamp(0.0, 1.0)).max(least).min(inner.height);

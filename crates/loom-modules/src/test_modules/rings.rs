@@ -12,7 +12,7 @@ const STEPS: usize = 16;
 /// `position`, from 0 to 1, picks a step. `out` is the gates there as one
 /// number: 1 for the first lane, 2 for the second, and 4 for the third.
 /// The second lane plays `length` steps, so the rest of its ring is
-/// dimmed. The display value `first` is the step the first lane plays,
+/// thin. The display value `first` is the step the first lane plays,
 /// and `second` the second lane's, each counted from 1, so the two rings
 /// mark different steps once the second lane has wrapped.
 pub static RINGS: ModuleDescriptor = ModuleDescriptor {
@@ -57,7 +57,7 @@ pub static RINGS: ModuleDescriptor = ModuleDescriptor {
             steps: None,
         })
     }),
-    panel: Panel::new(30, 33, &WIDGETS),
+    panel: Panel::new(24, 27, &WIDGETS),
     displays: &DISPLAYS,
     data: &[DataSlotSpec {
         name: "pattern",
@@ -80,7 +80,7 @@ pub static RINGS: ModuleDescriptor = ModuleDescriptor {
 /// under them.
 static WIDGETS: [Widget; 2] = [
     Widget::grid(1, 1, "pattern", &RING_GRID),
-    Widget::knob(13, 30, "length"),
+    Widget::knob(10, 24, "length"),
 ];
 
 /// The rings of `pattern`: the first lane outermost.

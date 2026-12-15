@@ -61,10 +61,33 @@ impl ChordField {
     }
 }
 
+/// Canvas units in a grid unit, for a ring's sizes, which no whole number
+/// of grid units gives. At 100% zoom a canvas unit is a pixel.
+const UNIT: u32 = 15;
+
+/// How deep a ring's cells are, in canvas units: the 24 px target of WCAG
+/// 2.2, SC 2.5.8.
+const RING_CELL_DEPTH: u32 = 24;
+
+/// Between one ring's cells and the next ring's, in canvas units: twice the
+/// gap between steps, so the eye joins the cells of a ring.
+const RING_GAP: u32 = 6;
+
+/// The length a cell takes round the innermost ring's inner edge, in canvas
+/// units: a 24 px target and the gap beside it.
+const RING_CELL_PITCH: u32 = 27;
+
+/// The least radius of the hole in the middle of a ring grid, in canvas
+/// units: it holds the names of [`MAX_RING_LANES`] lanes.
+const RING_HOLE: u32 = 45;
+
+/// From the first ring's cells to the grid's edge, in canvas units: the
+/// playing step's strip.
+const RING_MARGIN: u32 = 4;
+
 /// Most steps a ring draws round its circle. A ring shows its whole slot,
-/// so its `across` is its slot's steps, up to this. Past 24 cells a cell
-/// can fall under the 24 px target; the keys and the larger view are then
-/// the equivalent control (panel-widgets.md, Step grid, Size).
+/// so its `across` is its slot's steps, up to this. The circle grows with
+/// its steps, so every cell stays a 24 px target.
 pub const MAX_RING_STEPS: u8 = 32;
 
 /// Most lanes a step grid in the ring layout draws: rings inside each
@@ -110,7 +133,7 @@ pub struct GridLane {
     /// value: a modulated length moves no cells.
     pub length: Option<&'static str>,
     /// The display value that says which step of the lane plays, counted
-    /// from 0, if one does.
+    /// from 1, if one does. 0 says that none plays.
     pub playing: Option<&'static str>,
 }
 
@@ -156,7 +179,7 @@ impl GridSpec {
 
     /// Width in grid units of the column of lane names: [`LABEL_UNITS`]
     /// with more than one lane in rows, else none. A ring has no column:
-    /// its lanes' names are their hover text and their reader groups.
+    /// its lanes' names are stacked in the middle.
     pub const fn label_units(&self) -> u8 {
         if self.lanes.len() > 1 && matches!(self.layout, GridLayout::Rows) {
             LABEL_UNITS
@@ -165,33 +188,28 @@ impl GridSpec {
         }
     }
 
-    /// Grid units from a ring grid's centre to the middle of its innermost
-    /// ring: enough round for `across` cells of [`CELL_UNITS`], and never
-    /// less than a cell.
-    pub const fn inner_ring_units(across: u8) -> u8 {
-        // The circle's length, 2πr, holds `across` cells: r ≥ across × cell
+    /// From a ring grid's centre to the inner edge of lane `lane`'s cells,
+    /// in canvas units: the first lane outermost, the rings
+    /// `RING_GAP` apart. The innermost ring is long enough at its inner
+    /// edge for `across` cells of `RING_CELL_PITCH`, and leaves a hole of
+    /// at least `RING_HOLE` for the lanes' names.
+    pub const fn ring_inner(&self, lane: usize) -> u32 {
+        // The circle's length, 2πr, holds the cells: r ≥ across × pitch
         // ÷ 2π, in thousandths so the sum stays whole.
-        let need = (across as u32 * CELL_UNITS as u32 * 1000).div_ceil(6283);
-        if need < CELL_UNITS as u32 {
-            CELL_UNITS
-        } else {
-            need as u8
-        }
-    }
-
-    /// Grid units from a ring grid's centre to the middle of lane `lane`'s
-    /// ring: the first lane outermost, the rings a cell and a unit apart, so
-    /// each ring's playing dot sits clear of the ring outside it.
-    pub const fn ring_units(&self, lane: usize) -> u8 {
-        let outside = self.lanes.len().saturating_sub(1).saturating_sub(lane) as u8;
-        Self::inner_ring_units(self.across).saturating_add((CELL_UNITS + 1).saturating_mul(outside))
+        let need = (self.across as u32 * RING_CELL_PITCH * 1000).div_ceil(6283);
+        let innermost = if need < RING_HOLE { RING_HOLE } else { need };
+        let outside = self.lanes.len().saturating_sub(1).saturating_sub(lane) as u32;
+        innermost.saturating_add(outside.saturating_mul(RING_CELL_DEPTH + RING_GAP))
     }
 
     /// Half the side of a ring grid's square, in grid units: the first
-    /// ring, half a cell past it, and a unit for the playing step's dot on
-    /// its outer edge.
+    /// ring's cells, and the playing step's strip past them.
     pub const fn ring_half_units(&self) -> u8 {
-        self.ring_units(0).saturating_add(CELL_UNITS / 2).saturating_add(1)
+        let reach = self
+            .ring_inner(0)
+            .saturating_add(RING_CELL_DEPTH + RING_MARGIN)
+            .div_ceil(UNIT);
+        if reach > u8::MAX as u32 { u8::MAX } else { reach as u8 }
     }
 
     /// Rows under the cells for the caption: one on a grid of one lane,

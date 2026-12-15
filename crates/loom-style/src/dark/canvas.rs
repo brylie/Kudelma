@@ -214,6 +214,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         playing_marker_width: 15.0,
         playing_marker_height: 7.5,
         playing_marker_gap: 3.75,
+        ring_pointer: [8.0, 6.0],
+        ring_pointer_gap: 3.0,
     },
     tile: Tile {
         grid: 15.0,

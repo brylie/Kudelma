@@ -7,6 +7,7 @@
 //! step.
 
 use super::focus::GridFocus;
+use super::overlay::playing::Marks;
 use super::panel_input::KeyPress;
 use super::*;
 use crate::data_view::{GridCell, LaneForm};
@@ -366,26 +367,66 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The focused cell's ring, inside a step grid: its outer edge on the
-    /// cell's bound, `part_focus_ring_width` screen pixels wide and twice
-    /// that during a grab, with a band of tile colour one screen pixel wide
-    /// inside it, over the cell's frame. So the ring touches only tile
-    /// colour, on both sides, whatever the cell holds, and a grab shows by
-    /// width, not colour (panel-widgets.md, Step grid, Keyboard). `px` is
-    /// one screen pixel in world units. `None` before the grid has data.
-    pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<[Shape; 2]> {
-        let (view, origin, _) = self.grid_parts(module, widget)?;
-        let bound = view.cell_rect(origin, cell.lane, cell.step);
+    /// The focused cell's ring, inside a step grid: `part_focus_ring_width`
+    /// screen pixels wide and twice that during a grab, with a band of tile
+    /// colour one screen pixel wide inside it, over the cell's frame. So the
+    /// ring touches only tile colour, on both sides, whatever the cell
+    /// holds, and a grab shows by width, not colour. Its outer edge is the
+    /// cell's bound, or on a playing cell, the inner edge of the playing
+    /// step's mark, so both show. An empty cell's frame is drawn again
+    /// inside the band, so focus on it is a double line (panel-widgets.md,
+    /// Step grid, Keyboard). `px` is one screen pixel in world units. `None`
+    /// before the grid has data.
+    pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<Marks> {
+        let (view, place, data) = self.grid_parts(module, widget)?;
         let p = self.style;
         let controls = &p.canvas.controls;
         let width = p.canvas.part_focus_ring_width * px * if cell.grab { 2.0 } else { 1.0 };
-        let radius = controls.cell_radius + controls.cell_inset;
-        let inner = bound.expand(-width);
-        let tile = p.surfaces.tile;
-        Some([
-            super::overlay::marks::ring(inner, (radius - width).max(0.0), px, tile),
-            super::overlay::marks::ring(bound, radius, width, p.canvas.part_focus_ring),
-        ])
+        let (tile, colour, edge) = (p.surfaces.tile, p.canvas.part_focus_ring, p.surfaces.control_edge);
+        let within = if self.cell_plays(module, widget, cell.lane, cell.step) {
+            super::overlay::playing::depth(px, p)
+        } else {
+            0.0
+        };
+        let form = view.lanes.get(cell.lane)?.form;
+        let empty = data
+            .lanes
+            .get(cell.lane)
+            .and_then(|cells| cells.get(cell.step))
+            .is_some_and(|held| held.is_empty(form, data.shows));
+        let mut marks = Marks::default();
+        if view.layout == crate::GridLayout::Ring {
+            let bound = view
+                .sector(place.origin, cell.lane, cell.step, controls.cell_inset)
+                .trim(within);
+            marks.arcs.extend(bound.frame(width + px, tile));
+            marks.arcs.extend(bound.frame(width, colour));
+            // A cell past the length is a thin strip, which the ring leaves
+            // in view.
+            if empty && !data.past_length(cell.lane, cell.step) {
+                marks
+                    .arcs
+                    .extend(bound.trim(width + px).frame(controls.body_edge, edge));
+            }
+            return Some(marks);
+        }
+        let bound = view.cell_rect(place, cell.lane, cell.step).expand(-within);
+        let radius = (controls.cell_radius + controls.cell_inset - within).max(0.0);
+        let round = |by: f32| (radius - by).max(0.0);
+        marks.shapes = vec![
+            super::overlay::marks::ring(bound.expand(-width), round(width), px, tile),
+            super::overlay::marks::ring(bound, radius, width, colour),
+        ];
+        if empty {
+            let inside = width + px;
+            marks.shapes.push(super::overlay::marks::ring(
+                bound.expand(-inside),
+                round(inside),
+                controls.body_edge,
+                edge,
+            ));
+        }
+        Some(marks)
     }
 
     /// What the status line says for the focused cell, inside a step grid:

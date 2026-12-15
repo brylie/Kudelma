@@ -495,23 +495,28 @@ fn the_registry_refuses_each_bad_ring() {
     assert!(chords.check_panel().unwrap_err().contains("gate lanes only"));
 }
 
-/// A ring grid is a square round its rings, a unit past the first ring's
-/// cells for its playing dots, with no column of names and no scrollbar,
-/// and a caption row under it when it has one lane.
+/// A ring grid is a square round its rings and the playing step's strip,
+/// with no column of names and no scrollbar, and a caption row under it when
+/// it has one lane. Every cell is 24 px long at its inner edge, with the
+/// gap beside it, and the hole holds the names of four lanes.
 #[test]
 fn a_ring_grid_is_a_square_round_its_rings() {
     let lanes = |n: usize| -> &'static [GridLane] { Box::leak(vec![GridLane::new("Lane"); n].into_boxed_slice()) };
-    // 16 cells need a circle of 32 units: a radius of 6 rounded up.
-    assert_eq!(GridSpec::inner_ring_units(16), 6);
-    assert_eq!(GridSpec::inner_ring_units(1), CELL_UNITS, "never less than a cell");
-    let three = GridSpec::new(lanes(3), 16).ring();
-    assert_eq!(three.ring_units(2), 6, "the last lane innermost");
-    assert_eq!(three.ring_units(0), 6 + 2 * (CELL_UNITS + 1));
+    let ring = |n: usize, across: u8| GridSpec::new(lanes(n), across).ring();
+    for (across, one, three, four) in [(8, 10, 18, 22), (16, 14, 22, 26), (32, 24, 32, 36)] {
+        assert_eq!(ring(1, across).size(), (one, one + 1), "a caption row under one lane");
+        assert_eq!(ring(3, across).size(), (three, three));
+        assert_eq!(ring(4, across).size(), (four, four));
+    }
+    for across in 1..=MAX_RING_STEPS {
+        let spec = ring(4, across);
+        let round = std::f32::consts::TAU * spec.ring_inner(3) as f32;
+        assert!(round / f32::from(across) >= RING_CELL_PITCH as f32, "{across}");
+        assert!(spec.ring_inner(3) >= RING_HOLE);
+        assert_eq!(spec.ring_inner(0) - spec.ring_inner(1), RING_CELL_DEPTH + RING_GAP);
+    }
+    let three = ring(3, 16);
     assert_eq!(three.label_units(), 0);
-    let side = 2 * (three.ring_units(0) + CELL_UNITS / 2 + 1);
-    assert_eq!(three.size(), (side, side));
-    let one = GridSpec::new(lanes(1), 16).ring();
-    assert_eq!(one.size(), (16, 17), "a caption row under one lane");
     static SLOT: [DataSlotSpec; 1] = [pattern("gates", &[LaneKind::Gates; 3], 16)];
     let module = ring_module(&SLOT, "gates", three);
     assert!(!module.grid_scrolls(&module.panel.widgets[0]), "a ring never scrolls");
