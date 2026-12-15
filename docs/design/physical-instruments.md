@@ -39,16 +39,16 @@ A patch in the library plays a short piece with at least 24 instrument voices fr
 
 The numbers come from what the prototypes already reach, with room for what is missing. They are measured in the lab, at 48 kHz, on the reference machine of NFR-PERF-01.
 
-| Limit | Value | Today's prototypes |
+| Limit | Value | Today's sketches |
 |---|---|---|
-| Cost of one voice with its body | Under 0.3% of real time | 0.09% to 0.21% |
-| Cost of 64 voices | Under 16% of real time | 3% to 13% |
-| Memory of one voice | Under 64 KB | 1 to 17 KB |
+| Cost of one voice with its body | Under 0.3% of real time | 0.10% to 0.28% |
+| Cost of 64 voices | Under 16% of real time | 2% to 13%. The reed can read 16%, as its cost depends on where the build places its code. |
+| Memory of one voice | Under 64 KB | 1 to 18 KB |
 | Data one family adds to the program | Under 100 KB | None |
-| Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | 0.1 to 12 cents |
+| Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck and plucked: 0 to 4 cents. Bowed and blown: up to 12. |
 | Time a normal attack needs to speak | Under 100 ms from middle C up. Lower notes may take longer, as real ones do. | 0 to 640 ms |
-| Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. Six of nine reach the limit. |
-| Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Not measured |
+| Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. Of the sketches, only the brass reaches the limit. |
+| Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed and blown: within 12 cents, and up to 16 dB. |
 
 An instrument that needs more than this may still be worth it. Then its specification says why, and Brylie decides.
 

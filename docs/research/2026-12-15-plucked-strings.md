@@ -79,7 +79,7 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 
 **Named but not opened:** K. Karplus and A. Strong, 1983; D. A. Jaffe and J. O. Smith, 1983; S. A. Van Duyne and J. O. Smith, 1994; V. Välimäki and others, 1996; G. Weinreich, *JASA* 62(6), 1977. Our tests check the string against the theory directly: its pitch, its stretch, and its decay.
 
-**Patents.** The string's methods are from 1983 to 1996, and the pluck and the losses follow measurements. One search for patents on the stiffness filters found none, which is not clearance. The search did turn up US 6,011,213, on plucked-string synthesis. **Its page could not be opened, so its claims and its end date are not checked.** That must be done before a module ships.
+**Patents.** The string's methods are from 1983 to 1996, and the pluck and the losses follow measurements. One search for patents on the stiffness filters found none, which is not clearance. The search did turn up US 6,011,213, on plucked-string synthesis. It was filed on 1997-09-24, and Google Patents lists it as expired. That was read there on 2026-12-16. Its claims were read only as a summary.
 
 ## The koto and the kora
 
