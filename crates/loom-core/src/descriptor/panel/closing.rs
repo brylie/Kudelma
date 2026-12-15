@@ -33,6 +33,16 @@ pub fn closed_lines(count: u8, spans: &[PanelSpan]) -> Vec<u8> {
 }
 
 impl ModuleDescriptor {
+    /// Whether the module's tile can be resized at these parameter values:
+    /// its panel shows a display that can grow. Values that are missing
+    /// count as the defaults.
+    pub fn is_growable(&self, values: &[f32]) -> bool {
+        let widgets = self.panel.widgets.iter();
+        widgets
+            .filter(|w| w.kind.is_growable())
+            .any(|w| self.is_widget_shown(w, values))
+    }
+
     /// Width and height of the module's panel for these parameter values, in
     /// grid units: the declared size, less the columns only hidden displays
     /// used and, when a control is hidden, the rows only hidden widgets

@@ -4,12 +4,13 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+pub use loom_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `loom-style`, where code with no GPU can use it too.
 pub use loom_style::tile::{
     BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, tile_size, tile_size_of,
 };
-use loom_style::tile::{PANEL_TOP, content_height};
+use loom_style::tile::{PANEL_TOP, content_height, grown_size};
 use loom_style::{DARK, SignalRole};
 use loom_ui_core::{Point, Rect, Size, Vector};
 use std::collections::{HashMap, HashSet};
@@ -696,10 +697,7 @@ impl ModuleView {
     fn size(&self) -> Size {
         let minimum = self.minimum_size();
         match self.size.filter(|_| self.is_growable()) {
-            Some((w, h)) => Size::new(
-                (f32::from(w) * GRID).clamp(minimum.width, minimum.width.max(64.0 * GRID)),
-                (f32::from(h) * GRID).clamp(minimum.height, minimum.height.max(64.0 * GRID)),
-            ),
+            Some(saved) => grown_size(minimum, saved),
             None => minimum,
         }
     }
@@ -1814,48 +1812,6 @@ fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
     let closest = Point::new(a.x + ab.x * t, a.y + ab.y * t);
     let d = p - closest;
     d.x * d.x + d.y * d.y
-}
-
-/// A label cut to fit `width` world units at `size`, with "…" when it is
-/// too long. Used for port labels and panel captions.
-///
-/// Widths are estimated per character, not measured, so drawing never waits
-/// on text layout. Narrow letters such as "i" count for less, so a short
-/// word such as "Division" is not cut where an average width would cut it.
-pub fn fit_label(label: &str, width: f32, size: f32) -> std::borrow::Cow<'_, str> {
-    if text_width(label, size) <= width {
-        return std::borrow::Cow::Borrowed(label);
-    }
-    let room = width / size - glyph_width('…');
-    let mut used = 0.0;
-    let kept: String = label
-        .chars()
-        .take_while(|&c| {
-            used += glyph_width(c);
-            used <= room
-        })
-        .collect();
-    std::borrow::Cow::Owned(format!("{kept}…"))
-}
-
-/// Estimated width of `text` at font size `size`, in the same units as
-/// `size`. See [`fit_label`].
-pub fn text_width(text: &str, size: f32) -> f32 {
-    text.chars().map(glyph_width).sum::<f32>() * size
-}
-
-/// Rough width of a character in a proportional sans font, as a share of
-/// the font size. A little generous, so a label that fits by this count
-/// fits on screen.
-fn glyph_width(c: char) -> f32 {
-    match c {
-        'i' | 'j' | 'l' | 't' | 'f' | 'r' | 'I' | '.' | ',' | ':' | ';' | '\'' | '!' | '|' | ' ' => 0.28,
-        '…' | 'M' | 'W' => 1.0,
-        'm' => 0.82,
-        'w' => 0.72,
-        c if c.is_uppercase() => 0.66,
-        _ => 0.53,
-    }
 }
 
 /// Rounds a world point to the snap grid.

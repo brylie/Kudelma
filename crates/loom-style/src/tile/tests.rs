@@ -23,3 +23,13 @@ fn a_tile_fits_its_ports_and_its_panel() {
         assert_eq!(height % GRID, 0.0, "whole grid units");
     }
 }
+
+/// A resized tile has its saved size, but never less than its panel needs
+/// nor more than the most a tile grows to.
+#[test]
+fn a_resized_tile_stays_between_its_limits() {
+    let least = tile_size(1, 1, 9, 5);
+    assert_eq!(grown_size(least, (20, 24)), Size::new(20.0 * GRID, 24.0 * GRID));
+    assert_eq!(grown_size(least, (1, 1)), least);
+    assert_eq!(grown_size(least, (255, 255)), Size::new(64.0 * GRID, 64.0 * GRID));
+}

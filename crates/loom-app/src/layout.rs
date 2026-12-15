@@ -7,16 +7,13 @@ use loom_core::{Controller, LoomError, ModuleId, ModuleRole, Node, input, output
 use loom_modules::{display, filter, io, level, lfo, midi, osc, phase};
 use loom_patch::placement::{PlacedTile, Sources, Spacing, place};
 use loom_patch::{Direction, Hierarchy, ModulePath, Tile};
+use loom_style::tile::{COLUMN_GAP, ROW_GAP};
 use std::collections::BTreeMap;
 
-/// Horizontal gap between layout columns, for cables.
-const COLUMN_GAP: f32 = 4.0 * GRID;
-/// Vertical gap between tiles in a column.
-const GAP: f32 = 2.0 * GRID;
 /// The canvas's spacing, for [`place`].
 const SPACING: Spacing = Spacing {
     column_gap: COLUMN_GAP,
-    gap: GAP,
+    gap: ROW_GAP,
     min_width: TILE_WIDTH,
 };
 
@@ -209,7 +206,7 @@ pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (
     // for every column, wide enough for the widest, so no two overlap.
     let sizes = || graph.nodes().map(|(_, node)| size_of(node));
     let tallest = sizes().map(|size| size.height).fold(0.0, f32::max);
-    let row_height = tallest + GAP;
+    let row_height = tallest + ROW_GAP;
     let widest = sizes().map(|size| size.width).fold(TILE_WIDTH, f32::max);
     let column = widest + COLUMN_GAP;
     // The first two modules (output and note) sit on the left, and the

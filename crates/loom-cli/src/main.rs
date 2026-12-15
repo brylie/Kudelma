@@ -10,6 +10,7 @@ mod capture;
 mod help_pages;
 mod library;
 mod midi_port;
+mod picture;
 mod play;
 mod render;
 
@@ -68,6 +69,15 @@ enum Command {
     Check {
         #[command(flatten)]
         source: PatchArgs,
+    },
+    /// Draw a patch's modules and cables as an SVG picture, with a
+    /// description in words (docs/design/patch-library.md, The picture).
+    Picture {
+        #[command(flatten)]
+        source: PatchArgs,
+        /// Output SVG file.
+        #[arg(short, long)]
+        output: PathBuf,
     },
     /// Render a patch to a 32-bit float stereo WAV file.
     Render {
@@ -226,6 +236,7 @@ fn main() -> ExitCode {
             action: LibraryAction::Build { folder, output, built },
         } => library_build(&folder, &output, built),
         Command::Check { source } => check(&source),
+        Command::Picture { source, output } => picture::run(&source, &output),
         Command::Analyze(options) => return analyze::run(&options),
         Command::MidiPort(options) => return midi_port::run(&options),
         Command::Capture(options) => return capture::run(&options),

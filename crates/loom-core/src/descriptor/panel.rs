@@ -1302,6 +1302,15 @@ impl WidgetKind {
         self.is_mapped() || matches!(self, Self::Toggle | Self::Radio | Self::Select | Self::Segmented { .. })
     }
 
+    /// True for a display that takes a resized tile's extra size
+    /// (`docs/design/panels.md`, Resizable tiles).
+    pub const fn is_growable(&self) -> bool {
+        matches!(
+            self,
+            Self::Scope | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. } | Self::Meter
+        )
+    }
+
     /// Width and height in grid units, for a parameter with `choices` choice
     /// names. Radio buttons are two rows per choice name, so each option is
     /// at least a 24 px pointer target at 100% zoom (30 px)

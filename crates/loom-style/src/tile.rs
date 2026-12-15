@@ -60,6 +60,22 @@ pub fn tile_size_of(inputs: usize, outputs: usize, (width, height): (u8, u8), be
     Size::new(f32::from(units) * GRID, height)
 }
 
+/// The gap between two columns of placed tiles, for their cables
+/// (`docs/design/auto-placement.md`).
+pub const COLUMN_GAP: f32 = 4.0 * GRID;
+/// The gap between two placed tiles in a column.
+pub const ROW_GAP: f32 = 2.0 * GRID;
+
+/// The most grid units a resized tile has each way.
+const MOST_GROWN: f32 = 64.0;
+
+/// Size of a tile the player resized to `saved` grid units, which is never
+/// under its `least` size (`docs/design/panels.md`, Resizable tiles).
+pub fn grown_size(least: Size, (width, height): (u8, u8)) -> Size {
+    let side = |units: u8, least: f32| (f32::from(units) * GRID).clamp(least, least.max(MOST_GROWN * GRID));
+    Size::new(side(width, least.width), side(height, least.height))
+}
+
 /// The height a tile's parts take, before it rounds up to the grid: the
 /// header, the port rows, and the panel under them, or under the inputs
 /// alone beside the ports.

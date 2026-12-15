@@ -1,0 +1,225 @@
+use crate::drawing::wrap;
+use crate::*;
+use loom_core::EngineConfig;
+use loom_patch::{Patch, PreparedPatch};
+use loom_style::DARK;
+use loom_style::text::text_width;
+use loom_ui_core::{Point, Rect, Size};
+
+/// A patch text, ready to draw.
+fn prepared(text: &str) -> PreparedPatch {
+    let patch = Patch::from_ron(text).unwrap();
+    patch
+        .prepare(loom_modules::registry(), EngineConfig::default(), None)
+        .unwrap()
+}
+
+/// A library patch, ready to draw.
+fn library(stem: &str) -> PreparedPatch {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches");
+    prepared(&std::fs::read_to_string(format!("{folder}/{stem}.ron")).unwrap())
+}
+
+/// The picture's SVG at the site's size.
+fn picture(patch: &PreparedPatch) -> String {
+    let level = Level::new(patch);
+    let drawing = Drawing::new(&level, &DARK, Fit::SITE);
+    svg(&drawing, &DARK, &patch.patch.metadata.name, &describe(&level))
+}
+
+/// A level of tiles named `names` in a row, joined by `cables`.
+fn row(names: &[&str], cables: &[(u32, u32)]) -> Level {
+    let tiles = names.iter().enumerate().map(|(at, name)| LevelTile {
+        id: at as u32,
+        name: (*name).to_string(),
+        number: None,
+        icon: Some("sources"),
+        bounds: Rect::new(Point::new(at as f32 * 300.0, 0.0), Size::new(240.0, 160.0)),
+        sub_patch: false,
+    });
+    let links = cables.iter().map(|&(from, to)| Link {
+        from,
+        to,
+        kind: LinkKind::Cable { stereo: false },
+        signal: loom_style::SignalRole::Audio,
+    });
+    Level {
+        tiles: tiles.collect(),
+        links: links.collect(),
+    }
+}
+
+/// The description the specification gives for the feedback patch.
+#[test]
+fn the_words_follow_the_signal_and_say_what_feeds_back() {
+    let names = ["MIDI Note", "Add", "Sine", "Amplifier", "Audio Out", "Scale"];
+    let level = row(&names, &[(0, 1), (1, 2), (2, 5), (2, 3), (3, 4), (5, 1)]);
+    assert_eq!(
+        describe(&level),
+        "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
+    );
+}
+
+/// A loop that nothing feeds, a module that feeds itself, and a module with
+/// no cable are each said, and every pair once.
+#[test]
+fn the_words_cover_loops_and_loose_modules() {
+    let level = row(&["A", "B", "C", "D"], &[(0, 1), (1, 0), (2, 2)]);
+    assert_eq!(
+        describe(&level),
+        "4 modules. C feeds back to itself. A feeds back to itself through B. Not connected: D."
+    );
+    assert_eq!(describe(&row(&["A"], &[])), "1 module.");
+    assert_eq!(describe(&Level::default()), "0 modules.");
+}
+
+/// Modulation is said after the cables, with what is switched off, and
+/// sub-patches are counted apart.
+#[test]
+fn the_words_say_modulation_and_sub_patches() {
+    let mut level = row(&["LFO", "Filter", "Delay", "Voice"], &[(1, 2)]);
+    level.tiles[3].sub_patch = true;
+    for (to, enabled) in [(1, true), (2, true), (3, false)] {
+        level.links.push(Link {
+            from: 0,
+            to,
+            kind: LinkKind::Modulation { enabled },
+            signal: loom_style::SignalRole::Modulation,
+        });
+    }
+    assert_eq!(
+        describe(&level),
+        "3 modules and 1 sub-patch. Filter to Delay. LFO modulates Filter and Delay. \
+         LFO modulates Voice, but this is switched off."
+    );
+}
+
+/// The picture fits the width it is given until its least scale, where it
+/// gets wider instead, and a small patch is not made larger.
+#[test]
+fn the_scale_stays_between_its_limits() {
+    let width = |tiles: usize| {
+        let level = row(&vec!["Saw"; tiles], &[]);
+        Drawing::new(&level, &DARK, Fit::SITE).size.width
+    };
+    assert_eq!(width(2), 540.0 + 32.0);
+    assert!((width(6) - 928.0).abs() < 0.01, "{}", width(6));
+    assert!(width(40) > 928.0);
+}
+
+/// Names are never under 11 px, at any scale, and larger where the picture
+/// is.
+#[test]
+fn names_stay_readable() {
+    let size = |tiles: usize| Drawing::new(&row(&vec!["Saw"; tiles], &[]), &DARK, Fit::SITE).text_size;
+    assert_eq!(size(1), 13.0);
+    assert_eq!(size(40), 11.0);
+}
+
+/// A name wraps at its spaces, is cut where it does not fit, and always
+/// keeps its whole number.
+#[test]
+fn a_cut_name_keeps_its_number() {
+    let size = 11.0;
+    assert_eq!(wrap("Voice Assigner", None, 200.0, size, 3), ["Voice Assigner"]);
+    assert_eq!(wrap("Voice Assigner", None, 60.0, size, 3), ["Voice", "Assigner"]);
+    assert_eq!(wrap("Amplifier", Some(28), 55.0, size, 2), ["Amplifier", "28"]);
+    for width in [42.0, 50.0] {
+        let lines = wrap("Amplifier", Some(28), width, size, 1);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].starts_with('A') && lines[0].ends_with("… 28"), "{lines:?}");
+        assert!(text_width(&lines[0], size) <= width, "{lines:?}");
+    }
+    assert_eq!(wrap("", Some(28), 5.0, size, 1), ["28"]);
+    assert!(wrap("", None, 50.0, size, 3).is_empty());
+}
+
+/// A cable leaves the middle of the source's right edge and enters the
+/// middle of the target's left edge; stereo is thicker, and modulation is
+/// dashed while it is on and dotted while it is off.
+#[test]
+fn lines_show_direction_and_kind() {
+    let mut level = row(&["Saw", "Delay"], &[(0, 1)]);
+    let line = |level: &Level| Drawing::new(level, &DARK, Fit::SITE).lines.remove(0);
+    let mono = line(&level);
+    assert_eq!(
+        (mono.points[0], mono.points[3]),
+        (Point::new(256.0, 96.0), Point::new(316.0, 96.0))
+    );
+    assert_eq!(mono.dash, None);
+    level.links[0].kind = LinkKind::Cable { stereo: true };
+    assert!(line(&level).width > mono.width);
+    level.links[0].kind = LinkKind::Modulation { enabled: true };
+    let on = line(&level);
+    level.links[0].kind = LinkKind::Modulation { enabled: false };
+    let off = line(&level);
+    assert!(on.dash > off.dash && off.dash.is_some(), "{on:?} {off:?}");
+    assert_eq!(on.colour, DARK.roles.assignment);
+}
+
+/// The icon is left out of a tile with room for its name only.
+#[test]
+fn the_icon_gives_way_to_the_name() {
+    let mut level = row(&["Saw"], &[]);
+    let tile = |level: &Level| Drawing::new(level, &DARK, Fit::SITE).tiles.remove(0);
+    assert!(tile(&level).icon.is_some());
+    level.tiles[0].bounds.height = 30.0;
+    let small = tile(&level);
+    assert!(small.icon.is_none());
+    assert_eq!(small.lines.len(), 1);
+}
+
+/// The file has the patch's name as its title and the description in
+/// words, for a patch with saved positions and one without, and the same
+/// patch gives the same bytes.
+#[test]
+fn a_picture_has_a_title_and_words_and_is_stable() {
+    let patch = library("fm-feedback");
+    let mut bare = library("fm-feedback");
+    for module in &mut bare.patch.modules {
+        module.position = None;
+    }
+    for patch in [&patch, &bare] {
+        let file = picture(patch);
+        let name = &patch.patch.metadata.name;
+        assert!(file.contains(&format!("<title id=\"title\">{name}</title>")), "{file}");
+        assert!(file.contains("Sine feeds back to Add through Scale."), "{file}");
+        assert_eq!(file, picture(patch));
+    }
+    assert_eq!(picture(&patch), picture(&library("fm-feedback")));
+    let level = Level::new(&bare);
+    for (at, tile) in level.tiles.iter().enumerate() {
+        for other in &level.tiles[at + 1..] {
+            let (a, b) = (tile.bounds, other.bounds);
+            let apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+            assert!(apart, "{} covers {}", tile.name, other.name);
+        }
+    }
+}
+
+/// A name written by someone else stays text: it cannot add to the file.
+#[test]
+fn names_are_escaped() {
+    let level = row(&["<script>&\"\u{1}"], &[]);
+    let drawing = Drawing::new(&level, &DARK, Fit::SITE);
+    let file = svg(&drawing, &DARK, "</title><script>", "a & b");
+    assert!(!file.contains("<script"), "{file}");
+    assert!(!file.contains('\u{1}'), "{file}");
+    assert!(file.contains("&lt;/title&gt;") && file.contains("a &amp; b"), "{file}");
+}
+
+/// A module this build does not have still has a tile, with its label and no
+/// family's icon.
+#[test]
+fn an_unknown_module_has_a_tile() {
+    let patch = prepared(
+        r#"Patch(version: 1, modules: [
+            (id: 1, kind: "other.thing@1", label: Some("Mine")),
+            (id: 2, kind: "loom.io.audio-out@1"),
+        ], cables: [(from: (1, "out"), to: (2, "in"))])"#,
+    );
+    let level = Level::new(&patch);
+    assert_eq!(level.tiles[0].title(), "Mine");
+    assert_eq!(level.tiles[0].icon, None);
+    assert_eq!(level.links.len(), 1);
+}

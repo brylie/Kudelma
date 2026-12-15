@@ -2097,6 +2097,7 @@ dependencies = [
  "loom-host-desktop",
  "loom-modules",
  "loom-patch",
+ "loom-picture",
  "loom-style",
  "loom-test",
  "loom-theory",
@@ -2141,7 +2142,9 @@ dependencies = [
  "loom-host-desktop",
  "loom-modules",
  "loom-patch",
+ "loom-picture",
  "loom-rt",
+ "loom-style",
  "loom-test",
  "serde_json",
  "sha2",
@@ -2228,6 +2231,17 @@ dependencies = [
  "serde",
  "spdx",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "loom-picture"
+version = "0.1.0"
+dependencies = [
+ "loom-core",
+ "loom-modules",
+ "loom-patch",
+ "loom-style",
+ "loom-ui-core",
 ]
 
 [[package]]
