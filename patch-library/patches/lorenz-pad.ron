@@ -6,7 +6,7 @@
 // filter's cutoff and its Y moves the pad between left and right, so the
 // colour and the place change smoothly and never on a loop. They go
 // through a Matrix (MT-ROUTE-04) that turns one place every four bars, so
-// Z and then the others take their turn. The built-in Harmonic tremolo
+// X, Y, and Z take turns at both. The built-in Harmonic tremolo
 // swells the lows and highs in turn, a Phaser (MT-FX-02) sweeps inside the
 // sound, and a shimmer reverb lifts the tail by octaves.
 Patch(
@@ -94,8 +94,9 @@ Patch(
         // Lorenz's attractor, slow: X swings from lobe to lobe, Y follows it,
         // and Z rises once a turn. None of them repeats.
         PatchModule(id: 10, kind: "loom.pattern.attractor@1", params: {"rate": 0.08}, position: Some((480.0, 900.0))),
-        // The Matrix sends X to the filter and Y to the pan. Every four bars it
-        // turns one place, so another coordinate moves each.
+        // The Matrix turns one place at the first bar and then every four bars, so
+        // it starts with X (In 4) on the filter and Y (In 1) on the pan. Y feeds two
+        // inputs, so every turn gives both a new coordinate and neither stands still.
         PatchModule(id: 11, kind: "loom.route.matrix@1", position: Some((960.0, 900.0))),
         PatchModule(id: 12, kind: "loom.clock.divide@1", params: {"division": 4.0}, position: Some((480.0, 1400.0))),
         PatchModule(id: 13, kind: "loom.level.factor-offset@1", label: Some("Cutoff span"), params: {"factor": 0.15}, position: Some((1440.0, 900.0))),
@@ -114,9 +115,10 @@ Patch(
         PatchCable(from: (6, "low_pass"), to: (8, "in")),
         PatchCable(from: (7, "out"), to: (8, "level")),
         PatchCable(from: (8, "out"), to: (9, "in")),
-        PatchCable(from: (10, "x"), to: (11, "in1")),
-        PatchCable(from: (10, "y"), to: (11, "in2")),
-        PatchCable(from: (10, "z"), to: (11, "in3")),
+        PatchCable(from: (10, "y"), to: (11, "in1")),
+        PatchCable(from: (10, "z"), to: (11, "in2")),
+        PatchCable(from: (10, "y"), to: (11, "in3")),
+        PatchCable(from: (10, "x"), to: (11, "in4")),
         PatchCable(from: (1, "on_bar"), to: (12, "clock")),
         PatchCable(from: (12, "trigger"), to: (11, "rotate")),
         PatchCable(from: (11, "out1"), to: (13, "in")),
