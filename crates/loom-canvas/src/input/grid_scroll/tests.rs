@@ -47,6 +47,7 @@ fn scene() -> Scene {
         across: ACROSS as u8,
         steps: ACROSS as u8,
         larger: false,
+        notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: true,
         picker: false,

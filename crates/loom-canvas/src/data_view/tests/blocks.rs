@@ -12,6 +12,7 @@ fn on_a_tile(lanes: usize, steps: u8) -> GridView {
         across: steps.min(16),
         steps,
         larger: false,
+        notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: steps > 16,
         picker: false,

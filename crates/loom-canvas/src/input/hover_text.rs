@@ -500,11 +500,11 @@ impl CanvasModel<'_> {
                 } else if data.past_length(lane, step) {
                     format!(
                         "Step {}, past the length, {holds}. {}",
-                        step + 1,
+                        data.number(step),
                         crate::data_view::PAST_LENGTH
                     )
                 } else {
-                    format!("Step {} of {}, {holds}", step + 1, data.played(lane))
+                    format!("Step {} of {}, {holds}", data.number(step), data.played(lane))
                 };
                 Some((
                     &lane_view.label,

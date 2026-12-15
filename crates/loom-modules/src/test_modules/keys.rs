@@ -4,13 +4,13 @@
 use super::*;
 use loom_core::{GridLane, GridSpec, LaneKind, PatternSpec};
 
-/// Notes in [`KEYS`]'s set: the keys of one octave.
-const NOTES: usize = 12;
+/// Notes [`KEYS`]'s set can hold: the steps of the longest tuning.
+const NOTES: usize = loom_theory::MAX_CLASSES;
 
-/// `test.keys`: a set of notes, drawn as the keys of one octave, and at
-/// first C major.
+/// `test.keys`: a set of notes of the patch's tuning, drawn in the keys
+/// layout, and at first C major.
 ///
-/// `position`, from 0 to 1, picks a note. `out` is 1 while that note is in
+/// `position`, from 0 to 1, picks a note of the tuning. `out` is 1 while that note is in
 /// the set. The display value `note` is that note, counted from 1, so its
 /// key has the playing mark. `root` marks a key, and changes no sound.
 pub static KEYS: ModuleDescriptor = ModuleDescriptor {
@@ -101,11 +101,12 @@ impl Keys {
 }
 
 impl Module for Keys {
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let pattern = io.pattern(Self::SCALE);
+        let count = ctx.tuning().count();
         for frame in 0..io.frames() {
             let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
-            let note = ((position * NOTES as f32) as usize).min(NOTES - 1);
+            let note = ((position * count as f32) as usize).min(count - 1);
             io.output(Self::OUT)[frame] = f32::from(u8::from(pattern.step(0, note).on));
             self.note = Some(note);
         }

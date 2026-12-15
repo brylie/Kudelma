@@ -41,7 +41,7 @@ fn shown(controller: &Controller, module: ModuleId, slot: &str) -> GridData {
         controller.graph().node(module).unwrap(),
         widget,
         spec,
-        spec.across,
+        Cells::of(&SEQUENCE, widget, spec, 12),
         None,
     )
 }
@@ -61,7 +61,7 @@ fn c_major() -> Chord {
 #[test]
 fn a_grid_view_follows_its_slot() {
     let (_, widget, spec) = grid("pattern");
-    let view = grid_view(&SEQUENCE, widget, spec);
+    let view = grid_view(&SEQUENCE, widget, spec, 12);
     let lanes: Vec<_> = view.lanes.iter().map(|l| (l.label.as_str(), l.form)).collect();
     assert_eq!(
         lanes,
@@ -76,7 +76,7 @@ fn a_grid_view_follows_its_slot() {
     for slot in ["pattern", "scale"] {
         let (_, widget, spec) = grid(slot);
         assert_eq!(
-            grid_view(&SEQUENCE, widget, spec).size(),
+            grid_view(&SEQUENCE, widget, spec, 12).size(),
             SEQUENCE.widget_size(widget),
             "{slot}"
         );
@@ -184,7 +184,7 @@ fn two_modules_at_their_defaults_are_two_sources() {
         GridSource::of(
             module.0,
             controller.graph().node(module).unwrap(),
-            (widget, spec),
+            (widget, spec, Cells::of(&SEQUENCE, widget, spec, 12)),
             None,
             loom_canvas::GridAttribute::Value,
         )
@@ -364,7 +364,7 @@ fn every_grid(registry: &loom_core::Registry) -> Vec<(&'static str, GridView)> {
         .iter()
         .flat_map(|d| {
             d.panel.widgets.iter().filter_map(move |w| match w.kind {
-                loom_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec))),
+                loom_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec, 12))),
                 _ => None,
             })
         })

@@ -306,7 +306,7 @@ impl CanvasModel<'_> {
             }
             for step in 0..usize::from(view.across) {
                 painter.text(&one_line(
-                    &(step + 1).to_string(),
+                    &view.number(step).to_string(),
                     label_px,
                     room,
                     Align::Center,

@@ -408,7 +408,7 @@ impl CanvasModel<'_> {
         let within = if self.cell_plays(module, widget, cell.lane, cell.step) {
             // A playing key has its outline on its own edge, as a ring's
             // cell has, and a rows cell on its square's.
-            let inset = if view.layout == crate::GridLayout::Keys {
+            let inset = if matches!(view.layout, crate::GridLayout::Keys | crate::GridLayout::NoteRow) {
                 controls.cell_inset
             } else {
                 0.0

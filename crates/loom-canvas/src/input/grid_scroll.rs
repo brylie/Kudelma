@@ -228,8 +228,7 @@ impl CanvasModel<'_> {
     }
 
     /// Pans the larger view up or down the least that shows the keys' cell
-    /// whole, with its block's marker and number when it is in the first
-    /// lane: after a key or a focus request moved the keys to it, after any
+    /// whole, with its marks ([`crate::GridView::with_marks`]): after a key or a focus request moved the keys to it, after any
     /// key the grid took and any focus request, even on the same cell, and
     /// after the view changed size or zoom. So no key acts on a cell out of
     /// sight, and a smaller window hides no focused cell (WCAG 2.2, SC
@@ -255,9 +254,8 @@ impl CanvasModel<'_> {
         let Some((view, place, _)) = self.grid_parts(module, widget).filter(|(view, ..)| view.larger) else {
             return;
         };
-        let cell = view.cell_rect(place, lane, step);
-        let over = if lane == 0 { 2.0 * crate::scene::GRID } else { 0.0 };
-        let top = (cell.y - over - state.camera.origin.y) * state.camera.zoom;
+        let cell = view.with_marks(place, lane, step);
+        let top = (cell.y - state.camera.origin.y) * state.camera.zoom;
         let bottom = (cell.y + cell.height - state.camera.origin.y) * state.camera.zoom;
         // The room round the grid stays in view beside a cell at its edge.
         let room = self.style.canvas.panel_edit.larger_margin;

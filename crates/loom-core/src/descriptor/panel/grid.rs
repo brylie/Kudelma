@@ -90,7 +90,8 @@ const RING_MARGIN: u32 = 4;
 /// its steps, so every cell stays a 24 px target.
 pub const MAX_RING_STEPS: u8 = 32;
 
-/// Cells in the keys layout: the keys of one octave.
+/// Cells in the keys layout with a tuning of 12 steps: the keys of one
+/// octave.
 pub const KEYS: u8 = 12;
 
 /// Width and height in grid units of the keys layout, without its caption's
@@ -114,9 +115,10 @@ pub enum GridLayout {
     /// outermost. It draws gate lanes only, up to [`MAX_RING_LANES`] of them,
     /// and every step its slot holds, so it never scrolls.
     Ring,
-    /// One gate lane as a set of notes, one cell for each pitch class, set
-    /// out as the 12 keys of one octave of a piano. The first cell is
-    /// the tuning's reference pitch class, C.
+    /// One gate lane as a set of notes, one cell for each step of the
+    /// patch's tuning. With 12 steps the cells are set out as the keys of one
+    /// octave of a piano. With any other number they are one row, in the same
+    /// size. The first cell is the tuning's reference pitch class, C.
     Keys,
 }
 
@@ -391,6 +393,9 @@ impl ModuleDescriptor {
     /// high: its slot holds more steps than it draws across.
     pub fn grid_scrolls(&self, widget: &Widget) -> bool {
         match widget.kind {
+            // Its size holds a row's scrollbar already, and the tuning says
+            // whether there is one.
+            WidgetKind::Grid { spec } if spec.layout == GridLayout::Keys => false,
             WidgetKind::Grid { spec } => self
                 .grid_steps(widget)
                 .is_some_and(|steps| steps > usize::from(spec.across)),
@@ -458,8 +463,8 @@ impl ModuleDescriptor {
             if pattern.lanes.len() != 1 || pattern.lanes[0] != LaneKind::Gates {
                 return Err("a keys grid shows one gate lane: each key is in the set or out of it");
             }
-            if pattern.steps != usize::from(KEYS) || spec.across != KEYS {
-                return Err("a keys grid draws 12 cells, and its slot holds 12 steps");
+            if pattern.steps != loom_theory::MAX_CLASSES {
+                return Err("a keys grid's slot holds 64 steps, one for each step the longest tuning can have");
             }
             if pattern.attributes {
                 return Err("a keys grid has no step attributes: a note in a set has no chance, repeat, or accent");

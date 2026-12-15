@@ -314,7 +314,12 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .find(|port| port.name == w.bind())
                         .map(|port| signal_role(port.signal)),
                 },
-                WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
+                WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(
+                    d,
+                    w,
+                    spec,
+                    loom_core::ScaleTables::DEFAULT.tuning.count(),
+                ))),
                 WidgetKind::Curve { spec } => {
                     WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec, d.outputs)))
                 }
@@ -518,6 +523,16 @@ fn snap_to_the_bar(signature: loom_core::TimeSignature, d: &ModuleDescriptor, pa
     }
 }
 
+/// Lays out the keys grids on the panel of `d` for a tuning of `steps` steps
+/// (panel-widgets.md, Step grid, Layouts, Keys).
+fn lay_out_notes(steps: usize, d: &ModuleDescriptor, panel: &mut PanelView) {
+    for (w, view) in d.panel.widgets.iter().zip(&mut panel.widgets) {
+        if let (loom_core::WidgetKind::Grid { spec }, WidgetViewKind::Grid(grid)) = (&w.kind, &mut view.kind) {
+            **grid = crate::data_widgets::grid_view(d, w, spec, steps);
+        }
+    }
+}
+
 /// Gives the scopes on the panel of module `id` the signal they show.
 fn show_cabled_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, panel: &mut PanelView) {
     for (w, view) in d.panel.widgets.iter().zip(&mut panel.widgets) {
@@ -707,6 +722,9 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
         }
     }
     key.dedup();
+    // The steps of the patch's tuning, which lay out every keys grid. Read
+    // from the tables, as an imported file changes them with no parameter.
+    key.push((u32::MAX, 0, controller.graph().scale_tables().tuning.count() as i64));
     key
 }
 
@@ -2254,6 +2272,7 @@ pub fn build_with_clock(
 ) -> Scene {
     let graph = controller.graph();
     let signature = played_signature(controller);
+    let tuning_steps = graph.scale_tables().tuning.count();
     // Follows through slots and ports, kept for this build, so a long chain
     // of empty thru slots is walked once, not once per end on it.
     let behind = loom_patch::hierarchy::behind::Behind::new(hierarchy, graph);
@@ -2365,6 +2384,7 @@ pub fn build_with_clock(
                     let mut panel = panel_for(d, &node.params);
                     show_cabled_signal(graph, id, d, &mut panel);
                     snap_to_the_bar(signature, d, &mut panel);
+                    lay_out_notes(tuning_steps, d, &mut panel);
                     for (w, view) in d.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                         if clock_source.is_some()
                             && d.role.is_transport()
@@ -2564,6 +2584,7 @@ pub fn build_with_clock(
                         let mut panel = panel_for(node.descriptor, &node.params);
                         show_cabled_signal(graph, part, node.descriptor, &mut panel);
                         snap_to_the_bar(signature, node.descriptor, &mut panel);
+                        lay_out_notes(tuning_steps, node.descriptor, &mut panel);
                         crate::surface::mark_exposed(graph, hierarchy, part, node.descriptor, &mut panel);
                         panel
                     }

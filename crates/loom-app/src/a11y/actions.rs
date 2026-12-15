@@ -382,8 +382,8 @@ fn curve_events(
 
 /// The scroll a screen reader asks of a step grid's scrollbar: Increment
 /// and Decrement move one step, ScrollRight and ScrollLeft a page of the
-/// steps the grid draws across, and SetValue shows the step it names, from
-/// 1, first. Each stops at the grid's ends, and a scroll that moves nothing
+/// steps the grid draws across, and SetValue shows the step it names, by
+/// the grid's own numbers, first. Each stops at the grid's ends, and a scroll that moves nothing
 /// sends nothing (panel-widgets.md, Step grid, Screen reader).
 fn bar_events(
     module: u32,
@@ -400,9 +400,9 @@ fn bar_events(
         Action::Decrement => first.saturating_sub(1),
         Action::ScrollRight => first.saturating_add(page),
         Action::ScrollLeft => first.saturating_sub(page),
-        // NaN names no step; a number below 1 shows the first.
+        // NaN names no step; a number below the first step's shows the first.
         Action::SetValue => match request.number.filter(|number| !number.is_nan()) {
-            Some(number) => (number.round().max(1.0) - 1.0).min(most as f64) as usize,
+            Some(number) => (number.round() - cells.data.number(0) as f64).clamp(0.0, most as f64) as usize,
             None => return Vec::new(),
         },
         _ => return Vec::new(),

@@ -343,6 +343,18 @@ impl Graph {
             .map(|(&id, _)| id)
     }
 
+    /// The patch's tuning and scales, from the stored values of its
+    /// [`Self::scale_module`], or [`ScaleTables::DEFAULT`](crate::ScaleTables::DEFAULT)
+    /// when it has none. Builds them, so it is for the control thread.
+    pub fn scale_tables(&self) -> crate::ScaleTables {
+        let node = self.scale_module().and_then(|id| self.nodes.get(&id));
+        node.and_then(|node| {
+            let (_, build) = node.descriptor.role.scale()?;
+            Some(build(&node.params, &node.data))
+        })
+        .unwrap_or_default()
+    }
+
     /// The parameters that follow the mapping on `module`'s parameter
     /// `param`, or none.
     pub fn midi_followers(&self, module: ModuleId, param: usize) -> &[(ModuleId, usize)] {

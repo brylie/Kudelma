@@ -531,16 +531,16 @@ fn the_registry_refuses_each_bad_keys_grid() {
     const ATTRIBUTES: DataSlotSpec = DataSlotSpec {
         kind: DataKind::Pattern(crate::PatternSpec {
             lanes: &[LaneKind::Gates],
-            steps: 12,
+            steps: 64,
             attributes: true,
         }),
-        ..pattern("marked", &[LaneKind::Gates], 12)
+        ..pattern("marked", &[LaneKind::Gates], 64)
     };
     static SLOTS: [DataSlotSpec; 5] = [
-        pattern("notes", &[LaneKind::Gates], 12),
-        pattern("values", &[LaneKind::Values], 12),
-        pattern("two", &[LaneKind::Gates; 2], 12),
-        pattern("long", &[LaneKind::Gates], 16),
+        pattern("notes", &[LaneKind::Gates], 64),
+        pattern("values", &[LaneKind::Values], 64),
+        pattern("two", &[LaneKind::Gates; 2], 64),
+        pattern("short", &[LaneKind::Gates], 12),
         ATTRIBUTES,
     ];
     const ROOT: crate::ParamSpec = crate::ParamSpec {
@@ -548,7 +548,7 @@ fn the_registry_refuses_each_bad_keys_grid() {
         label: "Root",
         description: "The root.",
         min: 0.0,
-        max: 11.0,
+        max: 63.0,
         default: 0.0,
         unit: "",
         options: crate::ParamOptions::DEFAULT,
@@ -557,7 +557,7 @@ fn the_registry_refuses_each_bad_keys_grid() {
         ROOT.integer(),
         crate::ParamSpec {
             name: "past",
-            max: 12.0,
+            max: 64.0,
             ..ROOT
         }
         .integer(),
@@ -578,7 +578,7 @@ fn the_registry_refuses_each_bad_keys_grid() {
     let cases = [
         ("values", GridSpec::keys(&[NOTES]), "one gate lane"),
         ("two", GridSpec::keys(&[NOTES, NOTES]), "one gate lane"),
-        ("long", GridSpec::keys(&[NOTES]), "holds 12 steps"),
+        ("short", GridSpec::keys(&[NOTES]), "holds 64 steps"),
         ("marked", GridSpec::keys(&[NOTES]), "no step attributes"),
         ("notes", GridSpec::keys(one(NOTES.length("root"))), "no length"),
         (

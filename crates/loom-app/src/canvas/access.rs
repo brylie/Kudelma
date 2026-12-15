@@ -394,14 +394,15 @@ fn panel_nodes(
 
 /// A step grid cell's name: its lane, its step, and the lane's played
 /// length, "Pitch, step 3 of 16", or "Row 1, step 13, past the length" for
-/// a dimmed cell past it.
-fn cell_name(lane: &str, notes: Option<&loom_canvas::GridNotes>, step: usize, played: usize) -> String {
-    if let Some(note) = notes.and_then(|notes| notes.names.get(step)) {
-        format!("{lane}, {note}")
+/// a dimmed cell past it. A note has its name instead: "Scale, E flat".
+fn cell_name(label: &str, data: &loom_canvas::GridData, lane: usize, step: usize) -> String {
+    let (number, played) = (data.number(step), data.played(lane));
+    if let Some(note) = data.notes.as_ref().and_then(|notes| notes.names.get(step)) {
+        format!("{label}, {note}")
     } else if step >= played {
-        format!("{lane}, step {}, past the length", step + 1)
+        format!("{label}, step {number}, past the length")
     } else {
-        format!("{lane}, step {} of {played}", step + 1)
+        format!("{label}, step {number} of {played}")
     }
 }
 
@@ -432,10 +433,7 @@ pub(crate) fn cell_readout(view: &GridView, cells: &GridCells, lane: usize, step
             .and_then(|chords| chords.get(step)?.clone())
             .unwrap_or_else(|| "no chord".to_owned()),
     };
-    let mut words = vec![
-        cell_name(&lane_view.label, cells.data.notes.as_ref(), step, cells.played(lane)),
-        holds,
-    ];
+    let mut words = vec![cell_name(&lane_view.label, &cells.data, lane, step), holds];
     // The gate is said already, so each attribute is said as a value
     // lane's is, with no "gate off" after it.
     let attributes = [GridAttribute::Chance, GridAttribute::Repeat, GridAttribute::Accent];
@@ -1178,6 +1176,9 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
                 if on.is_empty() || on.len() > LISTED_STEPS {
                     return format!("{} of {drawn} notes on", on.len());
                 }
+                if notes.numbered {
+                    return format!("Notes on: steps {}", numbers(cells, &on));
+                }
                 let names: Vec<&str> = on
                     .iter()
                     .filter_map(|&note| Some(notes.names.get(note)?.as_str()))
@@ -1187,8 +1188,7 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
             if on.is_empty() || on.len() > LISTED_STEPS {
                 format!("{} of {drawn} steps on", on.len())
             } else {
-                let steps: Vec<String> = on.iter().map(|step| (step + 1).to_string()).collect();
-                format!("Steps on: {} of {drawn}", steps.join(", "))
+                format!("Steps on: {} of {drawn}", numbers(cells, &on))
             }
         }
         LaneForm::Values | LaneForm::Both => {
@@ -1209,6 +1209,12 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
             format!("Chords set on {set}, rests on {rests} of {drawn} steps")
         }
     }
+}
+
+/// The numbers of `steps` on the grid showing `cells`, in a list: "1, 5".
+fn numbers(cells: &GridCells, steps: &[usize]) -> String {
+    let numbers: Vec<String> = (steps.iter().map(|&step| cells.data.number(step).to_string())).collect();
+    numbers.join(", ")
 }
 
 /// A step grid's value as text, for the UI snapshot: each lane's name and
@@ -1234,7 +1240,15 @@ fn showing(cells: &GridCells, across: u8, lane: usize) -> Option<String> {
     Some(if shown.is_empty() {
         NO_STEPS_IN_VIEW.to_owned()
     } else {
-        format!("Showing steps {} to {} of {drawn}", shown.start + 1, shown.end)
+        let number = |step| cells.data.number(step);
+        let (first, last) = (number(shown.start), number(shown.end - 1));
+        if cells.data.notes.is_some() {
+            // "0 to 6 of 19" would sound as if the last step is 19.
+            let (low, high) = (number(0), number(drawn - 1));
+            format!("Showing steps {first} to {last}. The tuning has {drawn} steps, {low} to {high}")
+        } else {
+            format!("Showing steps {first} to {last} of {drawn}")
+        }
     })
 }
 
@@ -1245,8 +1259,13 @@ pub(crate) const NO_STEPS_IN_VIEW: &str = "No steps in view";
 /// lane, "Steps 17 to 32 of 64". Its slider's number is the first of them.
 pub(crate) fn bar_words(cells: &GridCells, across: u8) -> String {
     let extent = loom_canvas::GridView::extent(&cells.data);
-    let last = extent.min(cells.first + usize::from(across));
-    format!("Steps {} to {last} of {extent}", cells.first + 1)
+    let last = extent.min(cells.first + usize::from(across)).saturating_sub(1);
+    let (first, last) = (cells.data.number(cells.first), cells.data.number(last));
+    if cells.data.notes.is_some() {
+        format!("Steps {first} to {last}, {extent} in all")
+    } else {
+        format!("Steps {first} to {last} of {extent}")
+    }
 }
 
 /// The name of the scrollbar of the step grid named `grid`: "Rows steps".
@@ -1338,7 +1357,7 @@ impl GridNodes<'_> {
                 });
                 let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
                 if let Some(typed) = self.field.filter(|typed| typed.cell == Some((lane, step))) {
-                    let name = cell_name(&lane_view.label, self.cells.data.notes.as_ref(), step, played);
+                    let name = cell_name(&lane_view.label, &self.cells.data, lane, step);
                     add(
                         nodes,
                         &id.clone().with("field"),
@@ -1414,9 +1433,9 @@ impl GridNodes<'_> {
             });
         let access = Access::new(Role::Slider, bar_name(self.name))
             .value(Value::Number {
-                value: (self.cells.first + 1) as f64,
-                min: 1.0,
-                max: (most + 1) as f64,
+                value: self.cells.data.number(self.cells.first) as f64,
+                min: self.cells.data.number(0) as f64,
+                max: self.cells.data.number(most) as f64,
                 step: Some(1.0),
             })
             .description(sentences(&[bar_words(self.cells, self.view.across)]))
@@ -1435,7 +1454,7 @@ impl GridNodes<'_> {
     /// chord. A grabbed cell says so, with the keys that change it. In an
     /// attribute view the cell is its attribute ([`attribute_access`]).
     fn cell_access(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
-        let access = self.cell_node(lane, step, played, grab);
+        let access = self.cell_node(lane, step, grab);
         // A dimmed cell says that it does not play (panel-widgets.md, Step
         // grid, Cells).
         if step >= played {
@@ -1448,9 +1467,9 @@ impl GridNodes<'_> {
     }
 
     /// [`Self::cell_access`] without the note of a dimmed cell.
-    fn cell_node(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
+    fn cell_node(&self, lane: usize, step: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
-        let name = cell_name(&lane_view.label, self.cells.data.notes.as_ref(), step, played);
+        let name = cell_name(&lane_view.label, &self.cells.data, lane, step);
         let cell = self.cells.data.lanes[lane][step];
         let shows = self.cells.data.shows;
         if let Some(words) = shows.words(lane_view.form, cell) {

@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 pub(crate) mod keys;
 pub(crate) mod ring;
-pub use keys::{GridNotes, ROOT_WORD};
+pub use keys::{GridNotes, NOTES_ACROSS, NoteSet, ROOT_WORD, step_number};
 #[cfg(test)]
 mod tests;
 
@@ -119,6 +119,10 @@ pub enum GridLayout {
     /// One lane of 12 cells as the keys of one octave of a piano, in pitch
     /// order from C.
     Keys,
+    /// On a tile, one lane of any other number of notes: a row of up to
+    /// [`NOTES_ACROSS`] cells with its scrollbar, in the keys' size. Its
+    /// larger view is a ring or blocks.
+    NoteRow,
 }
 
 /// Steps in one block of a rows grid's larger view, which wraps a longer
@@ -159,7 +163,8 @@ pub struct GridView {
     pub picker: bool,
     /// Where the cells go: rows, or rings.
     pub layout: GridLayout,
-    /// Every step its slot holds, which its larger view draws.
+    /// Every step its slot holds, which its larger view draws: on a set of
+    /// notes, the steps of the tuning.
     pub steps: u8,
     /// Grid units of the column of lane names, on a rows grid of more than
     /// one lane: [`LABEL_UNITS`] on a tile, and as wide as its names need in
@@ -169,18 +174,33 @@ pub struct GridView {
     /// [`BLOCK_STEPS`], with a number over each step. On a tile, false: the
     /// grid has the expand mark that opens the larger view.
     pub larger: bool,
+    /// Whether its cells are the notes of a tuning, which count from 0, and
+    /// whether one of them can be the root.
+    pub notes: NoteSet,
 }
 
 impl GridView {
     /// This grid as its larger view draws it: every step of its slot, with
-    /// nothing to scroll sideways.
+    /// nothing to scroll sideways. A row of notes becomes a ring of up to
+    /// 32 notes, or blocks above that.
     pub fn enlarged(&self) -> Self {
+        let layout = match self.layout {
+            GridLayout::NoteRow if self.steps <= keys::RING_NOTES => GridLayout::Ring,
+            GridLayout::NoteRow => GridLayout::Rows,
+            layout => layout,
+        };
         Self {
             across: self.steps,
             scrolls: false,
             larger: true,
+            layout,
             ..self.clone()
         }
+    }
+
+    /// The number step `step` has on this grid, as [`step_number`] says.
+    pub fn number(&self, step: usize) -> usize {
+        step_number(step, self.notes != NoteSet::No)
     }
 
     /// This larger grid with its column of lane names widened to its longest
@@ -247,8 +267,14 @@ impl GridView {
         let side = f32::from(CELL_UNITS) * GRID;
         Some(Size::new(
             (f32::from(self.label_units()) + 1.0) * GRID + self.columns() as f32 * side,
-            self.blocks() as f32 * self.block_pitch() - BLOCK_GAP,
+            self.blocks() as f32 * self.block_pitch() - BLOCK_GAP + self.under_notes(),
         ))
+    }
+
+    /// The room under the last block for a note's marks, in canvas units.
+    /// The blocks over it have the next one's marker row there.
+    fn under_notes(&self) -> f32 {
+        if self.notes == NoteSet::No { 0.0 } else { GRID }
     }
 
     /// The room between a block's first lane and its marker row, in canvas
@@ -265,6 +291,30 @@ impl GridView {
         }
         let cell = self.cell_rect(GridPlace::new(origin, 0), 0, step);
         Point::new(cell.center_x(), cell.y - 0.5 * GRID)
+    }
+
+    /// Cell `(lane, step)` in the larger view with the marks that belong to
+    /// it: its number and its block's marker, or its number outside a ring,
+    /// on the first lane, and the room for a root's bar. What a key scrolls
+    /// into view.
+    pub(crate) fn with_marks(&self, place: GridPlace, lane: usize, step: usize) -> Rect {
+        let cell = self.cell_rect(place, lane, step);
+        let (mut top, mut bottom) = (cell.y, cell.y + cell.height);
+        match self.layout {
+            GridLayout::Ring if lane == 0 => {
+                let number = self.number_at(place.origin, step).y;
+                top = top.min(number - 0.5 * GRID);
+                bottom = bottom.max(number + 0.5 * GRID);
+            }
+            GridLayout::Rows => {
+                if lane == 0 {
+                    top -= 2.0 * GRID;
+                }
+                bottom += self.under_notes();
+            }
+            _ => {}
+        }
+        Rect::new(Point::new(cell.x, top), Size::new(cell.width, bottom - top))
     }
 
     /// The square of the expand mark, `mark` on a side, on a tile's grid at
@@ -317,7 +367,7 @@ impl GridView {
     /// and a lane, a row above for the playing step's marker, one below for
     /// a scrollbar, and the caption's row under a grid of one lane.
     pub fn size(&self) -> (u8, u8) {
-        if self.layout == GridLayout::Keys {
+        if matches!(self.layout, GridLayout::Keys | GridLayout::NoteRow) {
             let (width, height) = keys::KEYS_UNITS;
             return (width, height + 1);
         }
@@ -378,6 +428,9 @@ impl GridView {
     /// left corner at `origin`: right of the column of lane names, under the
     /// block's marker row.
     pub fn lane_origin(&self, origin: Point, lane: usize, block: usize) -> Point {
+        if self.layout == GridLayout::NoteRow {
+            return keys::row_origin(origin, self.across);
+        }
         let side = f32::from(CELL_UNITS) * GRID;
         Point::new(
             origin.x + self.names_edge() + f32::from(self.label_units()) * GRID,
@@ -550,7 +603,7 @@ impl GridView {
     /// grid, Scrolling).
     pub fn beside(&self, place: GridPlace, x: f32) -> i8 {
         // A ring and keys show every step, so they never scroll.
-        if self.layout != GridLayout::Rows {
+        if matches!(self.layout, GridLayout::Ring | GridLayout::Keys) {
             return 0;
         }
         let start = self.lane_origin(place.origin, 0, 0).x;
@@ -571,7 +624,11 @@ impl GridView {
             return None;
         }
         let side = f32::from(CELL_UNITS) * GRID;
-        let start = self.lane_origin(origin, self.lanes.len(), 0);
+        let start = if self.layout == GridLayout::NoteRow {
+            keys::row_bar(origin)
+        } else {
+            self.lane_origin(origin, self.lanes.len(), 0)
+        };
         Some(Rect::new(
             start,
             Size::new(f32::from(self.across) * side, f32::from(BAR_UNITS) * GRID),
@@ -865,6 +922,11 @@ pub struct GridData {
 }
 
 impl GridData {
+    /// The number step `step` has on this grid, as [`step_number`] says.
+    pub fn number(&self, step: usize) -> usize {
+        step_number(step, self.notes.is_some())
+    }
+
     /// How many cells lane `lane` draws: its played cells and the dimmed
     /// ones past its length. Keys, scrolling, presses, and the screen
     /// reader's cells reach every drawn cell.
@@ -1192,10 +1254,14 @@ impl DataGeometry {
 /// it has somewhere to scroll.
 fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> GridPicture {
     count(Counter::DataBuilds);
+    let root = data.notes.as_ref().and_then(|notes| notes.root);
+    let root = root.filter(|root| view.in_view(place, data, 0).contains(root));
     if view.layout == GridLayout::Ring {
+        let mut arcs = ring::cells(view, data, place, style);
+        arcs.extend(root.map(|root| ring::root_bar(view, place.origin, root, style)));
         return GridPicture {
             shapes: ring::first_step(view, place.origin, style),
-            arcs: ring::cells(view, data, place, style),
+            arcs,
             lines: Vec::new(),
         };
     }
@@ -1229,10 +1295,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         }
     }
     shapes.extend(bar_shapes(view, data, place, style));
-    let root = data.notes.as_ref().and_then(|notes| notes.root);
-    if let Some(root) = root.filter(|&root| view.layout == GridLayout::Keys && root < data.drawn(0)) {
-        shapes.push(keys::root_bar(view, place, root, style));
-    }
+    shapes.extend(root.map(|root| keys::root_bar(view, place, root, style)));
     GridPicture {
         shapes,
         arcs: Vec::new(),

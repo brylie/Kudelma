@@ -2,7 +2,7 @@
 //! (panel-widgets.md, Step grid, Layouts, Ring). A cell is a sector of its
 //! lane's ring, so every picture and mark here is made of arcs.
 
-use super::{GridAttribute, GridCell, GridData, GridPlace, GridView, least_bar};
+use super::{GridAttribute, GridCell, GridData, GridPlace, GridView, NoteSet, least_bar};
 use crate::gpu::Arc as ArcShape;
 use crate::scene::GRID;
 use loom_style::Style;
@@ -24,6 +24,9 @@ const HOLE: u32 = 45;
 const PITCH: u32 = 27;
 /// Past the first ring's cells to the grid's edge: the playing strip's room.
 const MARGIN: u32 = 4;
+/// The same on a ring that can show a root: the strip's room and the root's
+/// bar past it.
+const ROOT_MARGIN: u32 = 10;
 
 /// A part of a ring: between two radii round `centre`, from one angle to
 /// another, in radians clockwise from the top.
@@ -159,10 +162,19 @@ impl GridView {
         innermost + outside * (DEPTH + GAP)
     }
 
+    /// Past the first ring's cells to the grid's edge, in canvas units.
+    fn ring_margin(&self) -> u32 {
+        if self.notes == NoteSet::Rooted {
+            ROOT_MARGIN
+        } else {
+            MARGIN
+        }
+    }
+
     /// Half the side of a ring grid's square, in grid units: one more in
     /// the larger view, for the step numbers round the outermost ring.
     pub(super) fn ring_half_units(&self) -> u8 {
-        let reach = self.ring_inner(0) + DEPTH + MARGIN;
+        let reach = self.ring_inner(0) + DEPTH + self.ring_margin();
         let half = reach.div_ceil(GRID as u32) + u32::from(self.larger);
         u8::try_from(half).unwrap_or(u8::MAX)
     }
@@ -173,7 +185,7 @@ impl GridView {
     pub(super) fn ring_number(&self, origin: Point, step: usize) -> Point {
         let cell = self.sector(origin, 0, step, 0.0);
         let angle = cell.start + cell.sweep * 0.5;
-        let away = cell.outer + MARGIN as f32 + GRID * 0.5;
+        let away = cell.outer + self.ring_margin() as f32 + GRID * 0.5;
         Point::new(cell.centre.x + away * angle.sin(), cell.centre.y - away * angle.cos())
     }
 
@@ -358,6 +370,21 @@ pub(super) fn first_step(view: &GridView, origin: Point, style: &Style) -> Vec<S
         size,
         style,
     )
+}
+
+/// The root's bar, outside the cell `root` of the ring grid `view` at
+/// `origin`: past the playing strip, so it never moves when the root plays.
+pub(super) fn root_bar(view: &GridView, origin: Point, root: usize, style: &Style) -> ArcShape {
+    let controls = &style.canvas.controls;
+    let cell = view.sector(origin, 0, root, controls.cell_inset);
+    let [width, height] = controls.root_bar;
+    let inner = cell.outer + controls.root_bar_gap;
+    let bar = Sector {
+        inner,
+        outer: inner + height,
+        ..cell
+    };
+    bar.narrow(width).fill(style.surfaces.text_dim)
 }
 
 /// The playing step's mark on `cell`: a strip along its outer edge, then the

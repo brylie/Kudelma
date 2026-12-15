@@ -19,6 +19,7 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
         across,
         steps: steps as u8,
         larger: false,
+        notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: steps > usize::from(across),
         picker: false,
@@ -272,6 +273,7 @@ fn the_marker_stands_over_the_numbers_in_its_block() {
 fn a_playing_key_has_a_strip_on_its_outer_side() {
     let (mut view, data) = grid(1, 12, 12, 12);
     view.layout = crate::GridLayout::Keys;
+    view.notes = crate::NoteSet::Rooted;
     let place = GridPlace::new(Point::ORIGIN, 0);
     let controls = &DARK.canvas.controls;
     for (key, upper) in [(0, false), (1, true), (4, false), (10, true)] {
@@ -294,5 +296,35 @@ fn a_playing_key_has_a_strip_on_its_outer_side() {
             assert_eq!(bottom, drawn.y + drawn.height + controls.cell_strip);
             assert!(top < drawn.y + drawn.height, "joined to the outline");
         }
+    }
+}
+
+/// In blocks a playing note has the outline and the strip under its cell as
+/// on the tile, and no marker in the gap over it, where the root's bar of
+/// the note above stands.
+#[test]
+fn a_playing_note_in_blocks_has_a_strip_under_it() {
+    let (mut view, data) = grid(1, 53, 53, 53);
+    view.notes = crate::NoteSet::Rooted;
+    let view = view.enlarged();
+    assert_eq!(view.layout, crate::GridLayout::Rows);
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let controls = &DARK.canvas.controls;
+    for note in [4, 20, 52] {
+        let playing = GridPlaying {
+            steps: vec![Some(note)],
+            column: false,
+        };
+        let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+        let [line, _, strip] = &marks.shapes[..] else {
+            panic!("an outline, its band, and a strip: {}", marks.shapes.len());
+        };
+        let drawn = view.cell_rect(place, 0, note).expand(-controls.cell_inset);
+        assert_eq!(rect_of(line), drawn);
+        let strip = rect_of(strip);
+        assert_eq!(strip.y + strip.height, drawn.y + drawn.height + controls.cell_strip);
+        assert!(controls.cell_strip < controls.root_bar_gap, "clear of the root's bar");
+        let room = view.larger_size().expect("larger");
+        assert!(strip.y + strip.height <= room.height, "inside the grid");
     }
 }

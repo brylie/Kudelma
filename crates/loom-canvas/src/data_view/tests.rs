@@ -29,6 +29,7 @@ fn grid() -> GridView {
         across: 4,
         steps: 4,
         larger: false,
+        notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
@@ -1102,6 +1103,7 @@ fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
     let chords = GridView {
         steps: 8,
         larger: false,
+        notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         layout: Default::default(),
         lanes: vec![lane("Chord", LaneForm::Chords)],
@@ -1166,6 +1168,7 @@ fn rings() -> GridView {
         across: 8,
         steps: 8,
         larger: false,
+        notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,

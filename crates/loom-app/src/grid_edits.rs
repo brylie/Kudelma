@@ -284,20 +284,11 @@ impl App {
         if !self.session.data_widgets.scroll(tile, widget, first) {
             return;
         }
-        let Some((module, _)) = self.grid_slot(tile, widget) else {
-            return;
-        };
-        let across = self.session.controller.graph().node(module).and_then(|node| {
-            match node.descriptor.panel.widgets.get(widget)?.kind {
-                loom_core::WidgetKind::Grid { spec } => Some(usize::from(spec.across)),
-                _ => None,
-            }
-        });
-        let first = self.session.data_widgets.views().first(tile, widget);
+        let shown = self.session.data_widgets.in_view(tile, widget);
         let menu = self.overlays.tile_menu().map(|(at, _)| at) == Some(tile)
             && self.overlays.tile_menu_widget() == Some(widget);
-        if let (true, Some((_, step)), Some(across)) = (menu, self.overlays.tile_menu_cell(), across)
-            && !(first..first + across).contains(&step)
+        if let (true, Some((_, step))) = (menu, self.overlays.tile_menu_cell())
+            && !shown.contains(&step)
         {
             self.overlays.close_tile_menu();
         }

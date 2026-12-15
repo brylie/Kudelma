@@ -3,7 +3,7 @@
 //! over seven taller lower keys, and no key lies over another, so every key
 //! is a whole rectangle to see and to press.
 
-use super::{GridPlace, GridView};
+use super::{GridLayout, GridPlace, GridView};
 use crate::scene::GRID;
 use loom_style::Style;
 use loom_ui::paint::Shape;
@@ -15,6 +15,20 @@ const KEYS: u8 = 12;
 /// Width and height of the keys and the rows of marks over and under them,
 /// in grid units, as loom-core's `KEYS_UNITS`.
 pub(super) const KEYS_UNITS: (u8, u8) = (14, 7);
+
+/// Most notes a row on a tile shows at once: as many as fit across the
+/// keys' width.
+pub const NOTES_ACROSS: u8 = KEYS_UNITS.0 / super::CELL_UNITS;
+
+/// Most notes the larger view draws as a ring, as loom-core's
+/// `MAX_RING_STEPS`: more are in blocks.
+pub(super) const RING_NOTES: u8 = 32;
+
+/// The rows of a row of notes, in grid units from its top: its cells, then
+/// under them a row of marks, then its scrollbar at the bottom.
+const ROW_CELLS: u8 = 2;
+/// See [`ROW_CELLS`].
+const ROW_BAR: u8 = KEYS_UNITS.1 - super::BAR_UNITS;
 
 /// Each key's left edge, in grid units, and whether it is an upper key,
 /// in pitch order from C.
@@ -33,12 +47,35 @@ const PLACES: [(u8, bool); KEYS as usize] = [
     (12, false),
 ];
 
+/// Whether a grid's cells are the notes of a tuning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NoteSet {
+    /// They are steps, which count from 1.
+    #[default]
+    No,
+    /// They are notes, and none is a root.
+    Plain,
+    /// They are notes, and one can be the root, whose bar needs room.
+    Rooted,
+}
+
+/// The number a player meets for step `step`, counted from 0: from 1 on a
+/// grid of steps, and from 0 on one of `notes`, as the Root control counts.
+/// Every number drawn or said for a step comes from here (panel-widgets.md,
+/// Step grid, Layouts, Cell names).
+pub fn step_number(step: usize, notes: bool) -> usize {
+    step + usize::from(!notes)
+}
+
 /// The set of notes a keys grid shows: what its cells are called, and which
 /// one is the root.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GridNotes {
     /// Each cell's name in words, such as "E flat", from the first.
     pub names: Vec<String>,
+    /// True when the names are only numbers in words, so a list of notes
+    /// gives the numbers alone.
+    pub numbered: bool,
     /// The cell that is the root, which can be off, if the grid shows one.
     pub root: Option<usize>,
 }
@@ -48,14 +85,15 @@ pub const ROOT_WORD: &str = "root";
 
 /// True for a key of the upper row: its outer side is its top, and a lower
 /// key's is its bottom.
-pub(crate) fn is_upper(key: usize) -> bool {
+fn is_upper(key: usize) -> bool {
     PLACES.get(key).is_some_and(|(_, upper)| *upper)
 }
 
-/// A mark on the outer side of `key`, whose drawn rectangle is `drawn`:
-/// `size`, centred on the key and `gap` away from it.
-pub(crate) fn outside(key: usize, drawn: Rect, size: Size, gap: f32) -> Rect {
-    let y = if is_upper(key) {
+/// A mark on the outer side of the note `key` of `view`, whose drawn
+/// rectangle is `drawn`: `size`, centred on the note and `gap` away from it.
+/// Above an upper key, and below every other note.
+pub(crate) fn outside(view: &GridView, key: usize, drawn: Rect, size: Size, gap: f32) -> Rect {
+    let y = if view.layout == GridLayout::Keys && is_upper(key) {
         drawn.y - gap - size.height
     } else {
         drawn.y + drawn.height + gap
@@ -73,6 +111,22 @@ pub(super) fn key_rect(origin: Point, key: usize) -> Rect {
         Point::new(origin.x + f32::from(left) * GRID, origin.y + top * GRID),
         Size::new(2.0 * GRID, height * GRID),
     )
+}
+
+/// Where the cells of a row of `across` notes start, on a grid whose top
+/// left corner is at `origin`: in the middle of the keys' width, so a short
+/// tuning stands over its caption.
+pub(super) fn row_origin(origin: Point, across: u8) -> Point {
+    let width = across.min(NOTES_ACROSS) * super::CELL_UNITS;
+    Point::new(
+        origin.x + f32::from(KEYS_UNITS.0 - width) * 0.5 * GRID,
+        origin.y + f32::from(ROW_CELLS) * GRID,
+    )
+}
+
+/// Where the scrollbar of a row of notes starts, on a grid at `origin`.
+pub(super) fn row_bar(origin: Point) -> Point {
+    Point::new(origin.x, origin.y + f32::from(ROW_BAR) * GRID)
 }
 
 /// The key whose rectangle holds `point`.
@@ -100,14 +154,14 @@ pub(crate) fn passed(view: &GridView, place: GridPlace, from: Point, to: Point) 
     keys
 }
 
-/// The root's bar, on the outer side of the key `root`: a small bar in
+/// The root's bar, on the outer side of the note `root`: a small bar in
 /// `text_dim`, clear of the playing strip, so it never moves when the root
 /// plays.
 pub(super) fn root_bar(view: &GridView, place: GridPlace, root: usize, style: &Style) -> Shape {
     let controls = &style.canvas.controls;
     let drawn = view.cell_rect(place, 0, root).expand(-controls.cell_inset);
     let [width, height] = controls.root_bar;
-    let bar = outside(root, drawn, Size::new(width, height), controls.root_bar_gap);
+    let bar = outside(view, root, drawn, Size::new(width, height), controls.root_bar_gap);
     let colour = style.surfaces.text_dim;
     Shape::new(bar, 0.0, colour, colour, 0.0)
 }

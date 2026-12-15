@@ -17,7 +17,7 @@ use crate::grid_edits::Unsent;
 use loom_canvas::{AppList, WidgetValue};
 use loom_core::{
     Chord, ChordEntry, ChordField, ChordRoot, ChordShape, Controller, DataKey, DataKind, ModuleId, Node, NoteName,
-    ParamKey, Pattern, ScaleTables, SlotData, data, display, param,
+    ParamKey, Pattern, SlotData, data, display, param,
 };
 use loom_modules::{note, pitch};
 
@@ -353,15 +353,8 @@ pub(crate) fn picked(
 /// no Scale and Tuning module plays 12 equal steps, all of them in.
 pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId, active: f32) -> usize {
     let graph = controller.graph();
-    let patch = graph.scale_module().and_then(|id| {
-        let node = graph.node(id)?;
-        let (_, build) = node.descriptor.role.scale()?;
-        let data: Vec<SlotData> = (0..node.descriptor.data.len())
-            .map(|index| node.data(index).cloned().unwrap_or_default())
-            .collect();
-        Some((build(&node.params, &data), active))
-    });
-    let (tables, active) = patch.unwrap_or((ScaleTables::DEFAULT, 0.0));
+    let tables = graph.scale_tables();
+    let active = if graph.scale_module().is_some() { active } else { 0.0 };
     let count = tables.tuning.count();
     let Some(node) = graph.node(chord) else {
         return count;

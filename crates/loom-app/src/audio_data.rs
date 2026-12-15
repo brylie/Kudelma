@@ -532,6 +532,11 @@ impl App {
             .collect();
         let mut sent = Ok(());
         self.edit(|app| sent = app.session.controller.set_data_all(changes));
+        if sent.is_ok() {
+            // Any module's panel can show what the data says: a keys grid and
+            // a Chord's Root list both follow the patch's tuning.
+            self.refresh_values();
+        }
         sent
     }
 

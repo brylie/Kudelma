@@ -15,6 +15,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         across: 16,
         steps: 16,
         larger: false,
+        notes: loom_canvas::NoteSet::No,
         names: loom_canvas::LABEL_UNITS,
         scrolls: false,
         picker: false,

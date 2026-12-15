@@ -2,7 +2,8 @@
 //! on each lane's playing cell and a filled marker above it in the marker
 //! row, or one outline on the whole column when one display serves every
 //! lane. On a ring, each lane's cell has an outline and a strip along its
-//! outer edge. A playing step out of view marks the scrollbar's arrow at that end
+//! outer edge, and so does a note's on a grid of notes. A playing step out
+//! of view marks the scrollbar's arrow at that end
 //! instead, and never scrolls the grid (panel-widgets.md, Step grid,
 //! Playing step).
 
@@ -125,24 +126,23 @@ pub(crate) fn shapes(
             arcs: cells.flat_map(|cell| ring::playing(cell, px, style)).collect(),
         };
     }
-    if view.layout == crate::GridLayout::Keys {
-        // The outline on the key's own edge, and a strip joined to it on the
-        // outer side: a marker over the upper row would not say which key.
+    let notes = view.notes != crate::NoteSet::No;
+    if notes {
+        // The outline on the note's own edge, and a strip joined to it on the
+        // outer side, in every layout: a marker over the upper keys would not
+        // say which key, and one between two blocks would pair with the
+        // root's bar of the note above.
         shapes = (columns.iter())
             .flat_map(|(key, _)| {
                 let drawn = view.cell_rect(place, 0, *key).expand(-controls.cell_inset);
                 let size = Size::new(drawn.width, controls.cell_strip + width);
-                let strip = keys::outside(*key, drawn, size, -width);
+                let strip = keys::outside(view, *key, drawn, size, -width);
                 let [line, inside] = outline(drawn);
                 [line, inside, Shape::new(strip, 0.0, colour, Color::TRANSPARENT, 0.0)]
             })
             .collect();
-        return Marks {
-            shapes,
-            arcs: Vec::new(),
-        };
     }
-    for (step, lanes) in &columns {
+    for (step, lanes) in columns.iter().filter(|_| !notes) {
         let step = *step;
         let top = view.cell_rect(place, 0, step);
         if playing.column {
