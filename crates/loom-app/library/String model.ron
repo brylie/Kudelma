@@ -15,7 +15,7 @@
 // (Held), the noise also goes in beside the pluck, scaled by Sustain (a
 // share, through Sustain amount) and by 0.15 (Sustain level), so a held
 // note at full Sustain is about as loud as a pluck.
-// examples/patches/string-model.ron holds the same definition; a test
+// patch-library/patches/string-model.ron holds the same definition; a test
 // keeps the two equal.
 Patch(
     version: 1,

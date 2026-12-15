@@ -62,4 +62,4 @@ Patch(
 
 - [Feedback loops and the unit delay](../learn/feedback-loops.md)
 - [Why feedback FM turns to noise](../learn/feedback-fm.md)
-- [FM feedback patch](../../examples/patches/fm-feedback-delay1.ron)
+- [FM feedback patch](../../patch-library/patches/fm-feedback-delay1.ron)

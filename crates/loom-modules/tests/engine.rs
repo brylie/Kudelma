@@ -634,7 +634,7 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
     }
 }
 
-/// Checks that the assignments in `examples/patches/modulation.ron` change
+/// Checks that the assignments in `patch-library/patches/modulation.ron` change
 /// the sound: the same patch with its `modulation` list removed plays
 /// something different, and so does the patch with only the LFO or only
 /// the envelope assignment removed, so each one is heard on its own
@@ -677,7 +677,7 @@ fn modulation_patch_differs_from_the_same_patch_without_assignments() {
     }
 }
 
-/// Checks that `examples/patches/plucked-string.ron` rings at A3 (220 Hz).
+/// Checks that `patch-library/patches/plucked-string.ron` rings at A3 (220 Hz).
 #[test]
 fn plucked_string_patch_rings_at_a3() {
     // docs/design/delay.md, Worked example: `plucked-string.ron` is tuned to

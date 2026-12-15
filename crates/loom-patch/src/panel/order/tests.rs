@@ -309,8 +309,8 @@ fn two_labels_at_one_place_have_one_order() {
 #[test]
 fn the_example_panels_keep_their_orders() {
     let registry = loom_modules::registry();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    for file in ["patches/polysynth.ron", "dev/gallery-panel.ron"] {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for file in ["patch-library/patches/polysynth.ron", "examples/dev/gallery-panel.ron"] {
         let text = std::fs::read_to_string(root.join(file)).expect("the example");
         let mut patch: Patch = ron::from_str(&text).expect("it reads");
         let panels = |patch: &Patch| {

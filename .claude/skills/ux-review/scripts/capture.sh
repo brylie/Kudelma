@@ -12,7 +12,7 @@ fi
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
-patch=${2:-examples/patches/subtractive.ron}
+patch=${2:-patch-library/patches/subtractive.ron}
 module=${3:-4}
 
 cargo build --release -q -p loom-app

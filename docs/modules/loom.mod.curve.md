@@ -78,5 +78,5 @@ Patch(
 
 ## See also
 
-- [LFO Drawn Curve patch](../../examples/patches/lfo-drawn-curve.ron)
+- [LFO Drawn Curve patch](../../patch-library/patches/lfo-drawn-curve.ron)
 - [Phase Reset](loom.phase.reset.md)

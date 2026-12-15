@@ -152,10 +152,10 @@ impl From<&Input> for Input {
     }
 }
 
-/// The example patch `patch` from `examples/patches` in the repository.
+/// The example patch `patch` from `patch-library/patches` in the repository.
 pub(crate) fn example_path(patch: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(patch)
 }
 
@@ -244,7 +244,7 @@ fn example_copy_owned(patch: &str) -> (PathBuf, Option<PathBuf>) {
 }
 
 /// The app [`Ui::open`] runs, for a test that applies messages to it
-/// directly: a patch from `examples/patches`, with no audio. It opens a
+/// directly: a patch from `patch-library/patches`, with no audio. It opens a
 /// copy of the patch in a folder of its own ([`example_copy`]), so a test
 /// that saves writes the copy, never the example in the repository. A
 /// [`Ui`] removes its copy when it drops; a test that uses this app with
@@ -305,12 +305,12 @@ enum Text {
 }
 
 impl Ui {
-    /// Opens a patch from `examples/patches` the way `--dump-ui` does: no
+    /// Opens a patch from `patch-library/patches` the way `--dump-ui` does: no
     /// preferences file, audio, MIDI, or recovery folder. For the tests in
     /// `tests/`. A test that needs dialogs or fake devices stays in the crate.
     pub fn headless(patch: &str) -> Result<Self, String> {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../examples/patches")
+            .join("../../patch-library/patches")
             .join(patch);
         let args = <Args as clap::Parser>::parse_from([PathBuf::from("loom-app"), path]);
         Ok(Self::with_app(crate::snapshot::headless(&args)?))
@@ -445,7 +445,7 @@ impl Ui {
         serde_json::to_value(self.app().ui_snapshot()).expect("the snapshot is plain data")
     }
 
-    /// Opens a patch from `examples/patches` with no audio, as the app does
+    /// Opens a patch from `patch-library/patches` with no audio, as the app does
     /// in a window of [`WINDOW`] size, and draws the first frame.
     pub(crate) fn open(patch: &str) -> Self {
         let (path, copy) = example_copy_owned(patch);

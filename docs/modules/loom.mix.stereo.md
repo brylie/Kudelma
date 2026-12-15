@@ -72,7 +72,7 @@ A stereo input is balanced instead. A stereo source already has its own stereo i
 
 ## Example patch
 
-Places three drums across the stereo field: the kick centred and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../examples/patches/panned-drums.ron).
+Places three drums across the stereo field: the kick centred and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../patch-library/patches/panned-drums.ron).
 
 ```ron example
 // A drum loop placed across the stereo field by the Stereo Mixer.
@@ -93,6 +93,7 @@ Patch(
     metadata: Metadata(
         name: "Panned Drums",
         description: "A synthesised drum loop placed across the stereo field by the Stereo Mixer: the kick in the centre, the snare a little left, and the hat to the right.",
+        authors: ["LoomDSP contributors"],
         tags: ["drums", "stereo", "mixing"],
         license: "CC0-1.0",
     ),

@@ -14,7 +14,7 @@ A choice of ranges for wide controls, such as Scale's factor, so a player can ma
 
 Constant and Scale are general math modules. Their parameters go from -10 to 10, because a cable may carry anything from a tiny pitch offset to a full "10 V" signal (ADR-0007). One knob over that whole span is too coarse for most jobs.
 
-In `examples/patches/fm-feedback.ron`, a Scale's factor sets the feedback FM depth. The musical zone is about 0 to 0.1. The knob goes to 10, which is 100 octaves of pitch swing, and a small turn makes harsh noise ([#121](https://github.com/brylie/LoomDSP/issues/121)). The player wants to say "this knob goes from -0.1 to 0.1 here", and then turn it freely.
+In `patch-library/patches/fm-feedback.ron`, a Scale's factor sets the feedback FM depth. The musical zone is about 0 to 0.1. The knob goes to 10, which is 100 octaves of pitch swing, and a small turn makes harsh noise ([#121](https://github.com/brylie/LoomDSP/issues/121)). The player wants to say "this knob goes from -0.1 to 0.1 here", and then turn it freely.
 
 Eurorack modules do this with a range switch (for example an offset generator with a 5 V and a 10 V setting). VCV Rack and Bitwig Grid modules often let you choose an output or value range the same way.
 

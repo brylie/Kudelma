@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-13, on `main` at 1423acc35 (after #1166 and #1165 merged).
 - **Lens:** [Generative, voice by voice](2026-12-12-lens-generative-voice-by-voice.md), and the personas Ilmari, Tomas, Mira, Sanna, and Eero ([personas](../product/personas-and-use-cases.md)).
-- **Patch:** [markov-learner.ron](../../examples/patches/markov-learner.ron).
+- **Patch:** [markov-learner.ron](../../patch-library/patches/markov-learner.ron).
 
 This review compares three designs for Markov (MT-SEQ-10):
 

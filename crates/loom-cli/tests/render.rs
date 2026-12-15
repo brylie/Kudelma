@@ -7,7 +7,7 @@ use std::process::{Command, Output};
 /// Renders `subtractive.ron` with `notes` notes of 4 frames each, so two MIDI
 /// events fall in every 4 frames.
 fn render(output: &Path, notes: usize, block: usize) -> Output {
-    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     let mut command = Command::new(env!("CARGO_BIN_EXE_loom"));
     command.arg("render").arg(patch).arg("-o").arg(output);
     command.args(["--seconds", "0.1", "--sample-rate", "48000", "--note-length", "0.0001"]);

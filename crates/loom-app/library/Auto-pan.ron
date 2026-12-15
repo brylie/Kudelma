@@ -3,7 +3,7 @@
 // into the Pan module's pan jack, which places a mono sound with an equal
 // power law, so the sound keeps its loudness as it moves. The LFO's Amount
 // is the width: 1 sweeps from full left to full right.
-// examples/patches/auto-pan.ron holds the same definition; a test keeps
+// patch-library/patches/auto-pan.ron holds the same definition; a test keeps
 // the two equal.
 Patch(
     version: 1,

@@ -75,5 +75,5 @@ Patch(
 
 ## See also
 
-- [Subtractive patch](../../examples/patches/subtractive.ron)
+- [Subtractive patch](../../patch-library/patches/subtractive.ron)
 - [One-Pole](loom.filter.one-pole.md)

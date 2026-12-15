@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn subtractive() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")
 }
 
 /// The subtractive example with modulation, so it has badges, modulation

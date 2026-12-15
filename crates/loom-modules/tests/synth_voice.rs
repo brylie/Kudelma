@@ -1,7 +1,7 @@
 //! The built-in Synth voice (MT-SRC-08; sub-patches.md, Built-in
 //! abstractions): with its velocity input unpatched it plays at full
 //! velocity, because the Amp's `level` input reads its normal of 1
-//! (ADR-0043). The voice is the one in `examples/patches/synth-voice.ron`,
+//! (ADR-0043). The voice is the one in `patch-library/patches/synth-voice.ron`,
 //! which a test in `loom-app` keeps equal to the built-in file.
 
 use crate::common;

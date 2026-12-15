@@ -90,7 +90,7 @@ class ClassifyTests(unittest.TestCase):
             "mise.toml",
             "rust-toolchain.toml",
             ".config/nextest.toml",
-            "examples/patches/sine.ron",
+            "patch-library/patches/sine.ron",
             "docs/modules/loom.osc.sine.md",
             "docs/design/audio-codecs.md",
         ]:
@@ -156,9 +156,9 @@ class SelectTests(unittest.TestCase):
 
     def test_one_run_everything_file_wins(self):
         """The first run-everything file is named as the reason."""
-        sel = test_run.select(["crates/app/src/main.rs", "examples/patches/sine.ron"], self.members, self.deps, self.names, "b")
+        sel = test_run.select(["crates/app/src/main.rs", "patch-library/patches/sine.ron"], self.members, self.deps, self.names, "b")
         self.assertEqual(sel.kind, "all")
-        self.assertIn("examples/patches/sine.ron changed", sel.describe()[0])
+        self.assertIn("patch-library/patches/sine.ron changed", sel.describe()[0])
 
     def test_docs_only_runs_no_tests(self):
         """Only files no test reads: no Rust tests, and the output says so."""

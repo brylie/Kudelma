@@ -1,7 +1,7 @@
 //! The built-in Envelope filter (MT-FX-15; sub-patches.md, Built-in
 //! abstractions): a band-pass filter whose cutoff rises with the input's
 //! level and with a pedal. The Envelope filter is the one in
-//! `examples/patches/envelope-filter.ron`, which a test in `loom-app` keeps
+//! `patch-library/patches/envelope-filter.ron`, which a test in `loom-app` keeps
 //! equal to the built-in file.
 
 use crate::common;

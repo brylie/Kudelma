@@ -9,7 +9,7 @@
 // the drive follows the hit's level and nothing rings between hits; each
 // slot can be swapped, so a hat is the Exciter swapped to Noise and the
 // Filter to Slope's high-pass. With noise at 0 and the defaults, it is a kick.
-// examples/patches/drum-voice.ron holds the same definition; a test keeps
+// patch-library/patches/drum-voice.ron holds the same definition; a test keeps
 // the two equal.
 Patch(
     version: 1,

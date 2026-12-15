@@ -3,7 +3,7 @@
 // (docs/design/sub-patches.md, Built-in abstractions). Fine tune is a
 // factor on a span of one semitone (a Pitch Constant at 1 st), so a stack's
 // spread on it detunes the copies: a spread of 0.1 puts the outer copies
-// at ±20 cents. examples/patches/synth-voice.ron holds the same
+// at ±20 cents. patch-library/patches/synth-voice.ron holds the same
 // definition; a test keeps the two equal.
 Patch(
     version: 1,

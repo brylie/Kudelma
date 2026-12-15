@@ -124,4 +124,4 @@ Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](htt
 
 ## Open points
 
-None. In review of [#393](https://github.com/brylie/LoomDSP/issues/393), example patches were agreed to live in hand-written notes below the marker line as minimal inline RON snippets, keeping the generated part strictly descriptor-derived (Rule 1). Notes link to full patches in `examples/patches/` when available.
+None. In review of [#393](https://github.com/brylie/LoomDSP/issues/393), example patches were agreed to live in hand-written notes below the marker line as minimal inline RON snippets, keeping the generated part strictly descriptor-derived (Rule 1). Notes link to full patches in `patch-library/patches/` when available.

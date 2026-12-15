@@ -26,7 +26,7 @@ A review has five steps. A person does the first two; this skill runs steps 3 to
 
 Steps 1 and 2 need a person's judgement on sources, so nothing here automates them. If the user asks for a new lens, point them to [references/making-a-lens.md](references/making-a-lens.md) and [references/lens-card-template.md](references/lens-card-template.md), and stop.
 
-The pilot is the model for everything below: the lens card `docs/research/2026-12-12-lens-generative-voice-by-voice.md` and its first challenge, `docs/research/2026-12-12-practitioner-review-drifting-bed.md`, with `examples/patches/drifting-bed.ron`. Read both before you start.
+The pilot is the model for everything below: the lens card `docs/research/2026-12-12-lens-generative-voice-by-voice.md` and its first challenge, `docs/research/2026-12-12-practitioner-review-drifting-bed.md`, with `patch-library/patches/drifting-bed.ron`. Read both before you start.
 
 ## Scope
 
@@ -57,9 +57,9 @@ The card lists two or three challenges, each with the questions it answers. Buil
 ### Build
 
 1. Read the card's techniques for this challenge, and the questions it answers. Write down, before building, which module you expect to use for each technique. That list is what the stuck log is measured against.
-2. Write the patch as RON in `examples/patches/<challenge-name>.ron`, with LoomDSP modules only. The name describes the technique, never a person. Start the file with comments that say, row by row, what each voice is and why, and end them with tasks for the learner, as the pilot patch does. The patch is a teaching example, not only a test.
+2. Write the patch as RON in `patch-library/patches/<challenge-name>.ron`, with LoomDSP modules only. The name describes the technique, never a person. Start the file with comments that say, row by row, what each voice is and why, and end them with tasks for the learner, as the pilot patch does. The patch is a teaching example, not only a test.
 3. Lay tiles out by rows, one voice a row. Tile positions are in pixels and tile sizes in grid units plus a frame, so hand-written positions overlap easily. Open the patch with `--screenshot` to see it.
-4. Check it: `loom check examples/patches/<name>.ron`. A warning counts. An old module version loads with only a warning and then makes no sound in a render.
+4. Check it: `loom check patch-library/patches/<name>.ron`. A warning counts. An old module version loads with only a warning and then makes no sound in a render.
 
 Build the release `loom` first, in the background: `nice -n 10 cargo build --release -p loom-cli`. [The command list](../../../docs/dev/commands.md#the-command-line-tool) has the forms used below.
 
@@ -106,7 +106,7 @@ For each item give: a number, a short title, the question it blocks, the kind, w
 
 ### Keep the patch
 
-A working challenge patch stays in `examples/patches` as a teaching example, with its reference render. Register it in `crates/loom-modules/tests/patches.rs` with a short render length and a comment that says what the short render holds and where the long run was checked. Then write its reference with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::` (see [the command list](../../../docs/dev/commands.md)), and check that only the new reference changed.
+A working challenge patch stays in `patch-library/patches` as a teaching example, with its reference render. Register it in `crates/loom-modules/tests/patches.rs` with a short render length and a comment that says what the short render holds and where the long run was checked. Then write its reference with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::` (see [the command list](../../../docs/dev/commands.md)), and check that only the new reference changed.
 
 ## 4. The live run
 
@@ -124,7 +124,7 @@ If the checkout cannot open a window, or the run fails, say so under Limits and 
 
 ## 5. The teaching check
 
-Read what the card's T questions name: help pages in `docs/modules/`, explainers in `docs/learn/`, and example patches in `examples/patches/`. Ask of each whether it carries the idea (what the module is for, musically, and when to reach for it), not only the computation. Cite the line. An idea with no explainer is a finding, and a short explainer is often a small fix that lands in this pull request.
+Read what the card's T questions name: help pages in `docs/modules/`, explainers in `docs/learn/`, and example patches in `patch-library/patches/`. Ask of each whether it carries the idea (what the module is for, musically, and when to reach for it), not only the computation. Cite the line. An idea with no explainer is a finding, and a short explainer is often a small fix that lands in this pull request.
 
 Check the challenge patch you kept against the same questions: can a learner tell its voices apart from labels and layout alone, and does it end with tasks?
 

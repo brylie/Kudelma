@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes examples/patches/polysynth-large.ron, the second reference patch of
+"""Writes patch-library/patches/polysynth-large.ron, the second reference patch of
 NFR-PERF-01 (docs/design/polyphony.md, The large reference patch).
 
 Run it from the repository root:
@@ -102,7 +102,10 @@ class Patch:
     def ron(self):
         """The patch as RON text."""
         lines = [HEADER.rstrip("\n"), "Patch(", "    version: 1,", "    metadata: Metadata(",
-                 '        name: "Layered polysynth (benchmark)",', '        license: "CC0-1.0",', "    ),",
+                 '        name: "Layered polysynth (benchmark)",',
+                 '        description: "An eight-voice polysynth with four layers and an effect chain, used to measure the engine.",',
+                 '        authors: ["LoomDSP contributors"],', '        tags: ["polyphonic", "benchmark"],',
+                 '        license: "CC0-1.0",', "    ),",
                  "    modules: ["]
         for module_id, kind, row, column, params, ranges, comment in self.modules:
             if comment:
@@ -317,7 +320,7 @@ def build():
 
 def main():
     root = Path(__file__).resolve().parent.parent
-    path = root / "examples" / "patches" / "polysynth-large.ron"
+    path = root / "patch-library" / "patches" / "polysynth-large.ron"
     path.write_text(build().ron())
     print(f"wrote {path.relative_to(root)}")
 

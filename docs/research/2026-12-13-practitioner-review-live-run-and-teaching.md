@@ -3,7 +3,7 @@
 - **Kind:** Research snapshot. Non-normative.
 - **Date:** 2026-12-13, on `main` at 31a18d820.
 - **Lens:** [Generative, voice by voice](2026-12-12-lens-generative-voice-by-voice.md).
-- **Patches:** [drifting-bed.ron](../../examples/patches/drifting-bed.ron) (built live), [listening-voices.ron](../../examples/patches/listening-voices.ron).
+- **Patches:** [drifting-bed.ron](../../patch-library/patches/drifting-bed.ron) (built live), [listening-voices.ron](../../patch-library/patches/listening-voices.ron).
 - **Run with:** [Challenge 2, a patch that listens to itself](2026-12-13-practitioner-review-listening-voices.md). The first challenge is in [the pilot's snapshot](2026-12-12-practitioner-review-drifting-bed.md).
 
 This covers steps 4 and 5 of the practitioner review for the generative lens card, which the pilot left for later. The live run rebuilds the first challenge in the running app, one voice at a time, and answers the card's L questions. The teaching check reads the help pages, explainers, and example patches for the card's T questions. It describes the technique only. Do not update this snapshot after it merges; write a new one.

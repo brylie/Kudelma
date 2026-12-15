@@ -6,7 +6,7 @@ use std::time::Duration;
 /// The sine example: a free-running sine on module 3, silent envelope.
 fn sine_patch() -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/patches/sine.ron");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches/sine.ron");
     crate::patch_file::load(path)
         .unwrap()
         .load_into(&mut parts.controller)
@@ -188,7 +188,10 @@ fn reading(probe: u32, frames: u32, peak: f32, rms: f32) -> MeterReading {
 #[test]
 fn meters_on_the_subtractive_patch_rise_fall_and_change_colour() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/patches/subtractive.ron");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../patch-library/patches/subtractive.ron"
+    );
     crate::patch_file::load(path)
         .unwrap()
         .load_into(&mut parts.controller)

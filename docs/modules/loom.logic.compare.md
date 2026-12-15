@@ -53,7 +53,7 @@ Use Compare to turn a changing signal into a gate. Leave B unconnected to compar
 
 Hysteresis adds a small dead band, so a noisy signal near the threshold does not flicker the gate on and off. In Rises and Falls it means one pulse for each crossing, however noisy the signal.
 
-In music, Compare lets one part of a patch answer another. An [Envelope follower](loom.mod.envelope-follower.md) on a voice and Compare in Falls fire a second voice each time the first fades past a level. Compare in Below on a filter's envelope gives a gate while the filter is closed, so a [Pitch Quantiser](loom.pitch.quantise.md) in On trigger mode changes the note only then, where the change cannot be heard. [Listening Voices](../../examples/patches/listening-voices.ron) does both.
+In music, Compare lets one part of a patch answer another. An [Envelope follower](loom.mod.envelope-follower.md) on a voice and Compare in Falls fire a second voice each time the first fades past a level. Compare in Below on a filter's envelope gives a gate while the filter is closed, so a [Pitch Quantiser](loom.pitch.quantise.md) in On trigger mode changes the note only then, where the change cannot be heard. [Listening Voices](../../patch-library/patches/listening-voices.ron) does both.
 
 To get a gate while a signal is rising, compare it with a slowed copy of itself: the signal on A, the same signal through a [Slew](loom.level.slew.md) on B, in Above. Leave Hysteresis at 0 here. While the signal falls slowly, the Slew follows it exactly, so A equals B, and with any Hysteresis the gate would stay high.
 

@@ -361,7 +361,7 @@ fn slide_after_replacing(mut ui: Ui, replace: impl FnOnce(&mut Ui)) {
 /// The path to the patch the tests open, to open it again.
 fn patch_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(PATCH)
 }
 

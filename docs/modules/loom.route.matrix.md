@@ -116,9 +116,9 @@ A new Matrix passes In 1 to Out 1, In 2 to Out 2, and so on. A trigger on **Rota
 
 Three example patches show its common set-ups:
 
-- `examples/patches/matrix-multiple.ron`: one saw to four filters, a plain multiple with a level at each copy.
-- `examples/patches/matrix-mutable-multiple.ron`: the same, with a mute at each copy.
-- `examples/patches/matrix-rotating-router.ron`: four notes of a chord, one heard at a time, turned on each beat.
+- `patch-library/patches/matrix-multiple.ron`: one saw to four filters, a plain multiple with a level at each copy.
+- `patch-library/patches/matrix-mutable-multiple.ron`: the same, with a mute at each copy.
+- `patch-library/patches/matrix-rotating-router.ron`: four notes of a chord, one heard at a time, turned on each beat.
 
 ## Example patch
 

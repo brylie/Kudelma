@@ -54,7 +54,7 @@ Put a pitch through it to keep it in key. A slow random walk, an LFO, or a hand 
 
 ## Example patch
 
-[Wandering in Key](../../examples/patches/wandering-in-key.ron): a random walk glides a little on each beat, and the quantiser snaps it to C major, then C minor on the next bar. Changed plays an AD envelope on each new note.
+[Wandering in Key](../../patch-library/patches/wandering-in-key.ron): a random walk glides a little on each beat, and the quantiser snaps it to C major, then C minor on the next bar. Changed plays an AD envelope on each new note.
 
 The Transport's **Playing** gate goes to the Scale module's **Reset**, so bar 1 is always C major. A new Pitch Quantiser follows the patch scale, so it needs no setting.
 

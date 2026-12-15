@@ -1,0 +1,72 @@
+// The built-in Tremolo (MT-FX-03) on a saw voice: MIDI Note plays the
+// saw, and the built-in moves its sound. Its definition is the same as
+// crates/loom-app/library/Tremolo.ron, which a test checks
+// (docs/design/sub-patches.md, Built-in abstractions).
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Tremolo",
+        description: "A saw voice through the built-in Tremolo.",
+        authors: ["LoomDSP contributors"],
+        tags: ["tremolo", "effect", "built-in"],
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "tremolo": SubPatch(
+            metadata: Metadata(
+                name: "Tremolo",
+                description: "The level rises and falls with an LFO, as deep and as fast as you set.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Swing"), params: {"rate": 5.0, "amount": 0.5, "offset": 0.5}, position: Some((0.0, 300.0))),
+                PatchModule(id: 4, kind: "loom.level.amplifier@1", label: Some("Swung"), position: Some((330.0, 150.0))),
+                PatchModule(id: 5, kind: "loom.mix.crossfade@1", label: Some("Depth"), params: {"law": 1.0}, position: Some((630.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out"), position: Some((930.0, 0.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (4, "in")),
+                PatchCable(from: (3, "out"), to: (4, "level")),
+                PatchCable(from: (1, "out"), to: (5, "a")),
+                PatchCable(from: (4, "out"), to: (5, "b")),
+                PatchCable(from: (5, "out"), to: (2, "in")),
+            ],
+            exposed: [
+                Exposed(name: "rate", module: 3, param: "rate", range: Some((0.1, 20.0))),
+                Exposed(name: "sync", module: 3, param: "sync"),
+                Exposed(name: "cycles", module: 3, param: "cycles"),
+                Exposed(name: "shape", module: 3, param: "shape"),
+                Exposed(name: "depth", module: 5, param: "mix", range: Some((0.0, 1.0))),
+            ],
+            panel: Some(Panel(
+                size: (21, 9),
+                widgets: [
+                    Widget(kind: Select, at: (1, 1), bind: "sync", caption: Some("Sync")),
+                    Widget(kind: Number, at: (8, 1), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Select, at: (14, 1), bind: "shape", caption: Some("Shape")),
+                    Widget(kind: Knob, at: (5, 4), bind: "rate", caption: Some("Rate")),
+                    Widget(kind: Knob, at: (13, 4), bind: "depth", caption: Some("Depth")),
+                ],
+            )),
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-240.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}, position: Some((0.0, 300.0))),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((240.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("tremolo"), position: Some((480.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((900.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((-240.0, 600.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (4, "in")),
+        PatchCable(from: (3, "out"), to: (4, "level")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (7, "in")),
+    ],
+)

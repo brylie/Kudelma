@@ -1,6 +1,6 @@
 //! Golden-audio tests for every example patch (#93, NFR-OSS-05).
 //!
-//! Each patch in `examples/patches/` runs its performance ([`performance`])
+//! Each patch in `patch-library/patches/` runs its performance ([`performance`])
 //! through the engine, and its stereo output is compared with
 //! `tests/reference/patches/<name>.wav`. A change that keeps every module
 //! correct can still change how a patch sounds, for example through the
@@ -212,7 +212,7 @@ fn reference_path(patch: &Path) -> PathBuf {
 #[test]
 fn every_example_patch_matches_its_reference() {
     let patches = example_patches();
-    assert!(!patches.is_empty(), "examples/patches holds patches");
+    assert!(!patches.is_empty(), "patch-library/patches holds patches");
     for patch in &patches {
         let name = patch.file_name().expect("a file name").to_string_lossy();
         let first = play(patch, BUFFER_SIZES[0]);
@@ -277,7 +277,7 @@ fn every_patch_reference_has_its_patch() {
         let path = entry.expect("a folder entry").path();
         assert!(
             wanted.contains(&path),
-            "{} has no patch in examples/patches; remove it",
+            "{} has no patch in patch-library/patches; remove it",
             path.display()
         );
     }
@@ -308,54 +308,55 @@ const UNIT: Span = (0.0, 1.0);
 const SCALE_RANGES: &[ScaleRow] = &[
     ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
     ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
+    ("examples/dev/blank-info.ron", &[6], ONE, ONE),
     ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
     ("examples/dev/number-lines.ron", &[10], FIVE, ONE),
-    ("examples/patches/chord-sequencer.ron", &[6], TENTH, ONE),
-    ("examples/patches/cross-modulated-pair.ron", &[5, 14], ONE, ONE),
-    ("examples/patches/cross-modulated-pair.ron", &[5, 17], ONE, ONE),
-    ("examples/patches/endless-glissando.ron", &[5, 7], ONE, ONE),
-    ("examples/patches/endless-glissando.ron", &[5, 10, 4], ONE, ONE),
-    ("examples/patches/envelope-filter.ron", &[5, 4], ONE, ONE),
-    ("examples/patches/envelope-filter.ron", &[5, 5], ONE, ONE),
-    ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
-    ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
-    ("examples/patches/harmonic-tremolo.ron", &[5, 5], ONE, ONE),
-    ("examples/patches/lfo-drawn-curve.ron", &[5], ONE, ONE),
-    ("examples/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
-    ("examples/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
-    ("examples/patches/phase-mod.ron", &[5], UNIT, ONE),
-    ("examples/patches/plucked-string.ron", &[8], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[7], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[11], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[13], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[21], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[25], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[27], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[35], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[39], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[41], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[49], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[53], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[55], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[87], HUNDREDTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[89], HUNDREDTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[91], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
-    ("examples/patches/polysynth.ron", &[6], TENTH, ONE),
-    ("examples/patches/string-model.ron", &[5, 16], ONE, ONE),
-    ("examples/patches/subtractive.ron", &[6], ONE, ONE),
-    ("examples/patches/drum-voice.ron", &[5, 6], ONE, ONE),
-    ("examples/patches/drum-voice.ron", &[6, 6], ONE, ONE),
-    ("examples/patches/drum-voice.ron", &[7, 6], ONE, ONE),
-    ("examples/patches/fm-operator.ron", &[2, 7], ONE, ONE),
-    ("examples/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
-    ("examples/patches/fm-operator.ron", &[3, 7], ONE, ONE),
-    ("examples/patches/fm-operator.ron", &[3, 13], FIVE, ONE),
-    ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
-    ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
-    ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
+    ("patch-library/patches/chord-sequencer.ron", &[6], TENTH, ONE),
+    ("patch-library/patches/cross-modulated-pair.ron", &[5, 14], ONE, ONE),
+    ("patch-library/patches/cross-modulated-pair.ron", &[5, 17], ONE, ONE),
+    ("patch-library/patches/endless-glissando.ron", &[5, 7], ONE, ONE),
+    ("patch-library/patches/endless-glissando.ron", &[5, 10, 4], ONE, ONE),
+    ("patch-library/patches/envelope-filter.ron", &[5, 4], ONE, ONE),
+    ("patch-library/patches/envelope-filter.ron", &[5, 5], ONE, ONE),
+    ("patch-library/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
+    ("patch-library/patches/fm-feedback.ron", &[5], TENTH, ONE),
+    ("patch-library/patches/harmonic-tremolo.ron", &[5, 5], ONE, ONE),
+    ("patch-library/patches/lfo-drawn-curve.ron", &[5], ONE, ONE),
+    ("patch-library/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
+    ("patch-library/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
+    ("patch-library/patches/phase-mod.ron", &[5], UNIT, ONE),
+    ("patch-library/patches/plucked-string.ron", &[8], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[7], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[11], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[13], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[21], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[25], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[27], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[35], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[39], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[41], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[49], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[53], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[55], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[87], HUNDREDTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[89], HUNDREDTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[91], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
+    ("patch-library/patches/polysynth.ron", &[6], TENTH, ONE),
+    ("patch-library/patches/string-model.ron", &[5, 16], ONE, ONE),
+    ("patch-library/patches/subtractive.ron", &[6], ONE, ONE),
+    ("patch-library/patches/drum-voice.ron", &[5, 6], ONE, ONE),
+    ("patch-library/patches/drum-voice.ron", &[6, 6], ONE, ONE),
+    ("patch-library/patches/drum-voice.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[2, 7], ONE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[3, 7], ONE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[3, 13], FIVE, ONE),
+    ("patch-library/patches/synth-voice.ron", &[2, 5], ONE, ONE),
+    ("patch-library/patches/synth-voice.ron", &[2, 12], ONE, ONE),
+    ("patch-library/patches/vibrato.ron", &[3, 8], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's

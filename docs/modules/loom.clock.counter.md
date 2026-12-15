@@ -47,7 +47,7 @@ Use it to move through steps with triggers: bars, the ends of loops, or presses 
 
 **Wrap** fires when it starts again. Patch it into another Counter to count rounds, or into whatever should happen after N times.
 
-In a piece that plays itself, a Counter makes the sections. Count bars, and let Wrap flip a [Memory](loom.logic.memory.md) every 8 bars to bring a voice in and take it out again, or count beats and let Wrap ask for a new chord every 4. [Drifting Bed](../../examples/patches/drifting-bed.ron) does both.
+In a piece that plays itself, a Counter makes the sections. Count bars, and let Wrap flip a [Memory](loom.logic.memory.md) every 8 bars to bring a voice in and take it out again, or count beats and let Wrap ask for a new chord every 4. [Drifting Bed](../../patch-library/patches/drifting-bed.ron) does both.
 
 ## The first trigger plays step 1
 

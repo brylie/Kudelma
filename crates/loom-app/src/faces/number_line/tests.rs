@@ -357,7 +357,7 @@ fn a_count_at_the_cap_shows_a_plus() {
 /// counts one event. Gives the harness, Divide's id, its face's widget,
 /// and the Constant.
 fn divide_with_a_guard() -> (Ui, u32, usize, ModuleId) {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     // Module 5 of the example is the Divide.
     let divide = ModuleId(5);
     let app = ui.app_mut();
@@ -579,7 +579,7 @@ fn a_number_line_probes_its_output_and_its_inputs_sources() {
 /// A face's probe and a meter's on one output are one probe.
 #[test]
 fn a_face_and_a_meter_on_one_output_share_a_probe() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let app = ui.app_mut();
     let lfo = ModuleId(1);
     let meter = app.session.controller.add_module(&display::METER).unwrap();
@@ -613,7 +613,7 @@ fn param(ui: &Ui, id: u32, name: &str) -> f32 {
 /// number line and the phase ring; ADR-0055).
 #[test]
 fn a_number_lines_handles_move_as_their_twins_arrows() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let (scale, clamp) = (7, 6);
     ui.app_mut().session.selection = [scale].into_iter().collect();
     ui.app_mut().a11y.request_control(Some((scale, 0)));
@@ -656,7 +656,7 @@ fn a_number_lines_handles_move_as_their_twins_arrows() {
 /// The example patch of number lines at 100%, the Full step, where a
 /// handle takes a press, with the pointer over Clamp's face.
 fn clamp_at_full() -> (Ui, u32, crate::snapshot::Rect) {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let clamp = 6;
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == clamp).expect("Clamp's tile");
@@ -739,7 +739,7 @@ fn a_drag_on_clamps_face_away_from_the_brackets_moves_the_tile() {
 fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
     use crate::preferences::ReducedMotion;
     use std::time::{Duration, Instant};
-    let mut app = crate::ui_test::open_app("../dev/number-lines.ron");
+    let mut app = crate::ui_test::open_app("../../examples/dev/number-lines.ron");
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
         ReducedMotion::On,
@@ -798,7 +798,7 @@ fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
 /// review, item 5).
 #[test]
 fn a_moving_number_line_draws_and_rebuilds_no_control() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let clamp = ModuleId(6);
     let _ = ui
         .app_mut()
@@ -880,7 +880,7 @@ fn a_nan_draws_no_mark_and_a_bad_hertz_ruler_places_safely() {
 /// #947 fixes, item 5).
 #[test]
 fn a_polyphonic_number_line_says_voice_1() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let add_id = ModuleId(3);
     let words = |ui: &Ui| {
         ui.app()

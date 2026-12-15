@@ -567,7 +567,7 @@ fn a_rings_live_places_follow_its_phases() {
 #[test]
 fn phase_shifts_handle_moves_as_its_twins_arrows() {
     use loom_ui_core::{Key, Modifiers};
-    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
     let shift = 5;
     let offset = |ui: &crate::ui_test::Ui| {
         let node = ui.app().session.controller.graph().node(ModuleId(shift)).unwrap();
@@ -592,7 +592,7 @@ fn phase_shifts_handle_moves_as_its_twins_arrows() {
 /// (module-faces.md, One voice; #947 Checkpoint B review, item 7).
 #[test]
 fn a_polyphonic_ring_says_voice_1() {
-    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
     let reset = ModuleId(6);
     let words = |ui: &crate::ui_test::Ui| {
         ui.app()
@@ -696,7 +696,7 @@ fn transport_probe(ui: &crate::ui_test::Ui, target: loom_core::ProbeTarget) -> O
 #[test]
 fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
     use loom_core::ProbeTarget;
-    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
     let reset = ModuleId(6);
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
         let _ = ui
@@ -733,7 +733,7 @@ fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
 #[test]
 fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
     use loom_core::ProbeTarget;
-    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
         let _ = ui
             .app_mut()
@@ -785,7 +785,7 @@ fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
 
 /// Opens the ring patch with motion reduced and only `rings` on screen.
 fn reduced_rings(rings: Vec<u32>) -> crate::ui_test::Ui {
-    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
     ui.app_mut().preferences(crate::settings::Message::ReducedMotion(
         crate::preferences::ReducedMotion::On,
     ));

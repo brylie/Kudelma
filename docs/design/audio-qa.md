@@ -50,16 +50,16 @@ A QA script on the control channel can then check a patch switch in the real app
 ```text
 {"cmd":"toolbar","button":"hold"}
 {"cmd":"wait","ms":1000}
-{"cmd":"open","path":"examples/patches/fm-feedback.ron"}
+{"cmd":"open","path":"patch-library/patches/fm-feedback.ron"}
 {"cmd":"toolbar","button":"hold"}
 {"cmd":"wait","ms":1000}
-{"cmd":"open","path":"examples/patches/sine.ron"}
+{"cmd":"open","path":"patch-library/patches/sine.ron"}
 {"cmd":"wait","ms":500}
 {"cmd":"quit"}
 ```
 
 ```sh
-loom-app examples/patches/sine.ron --fake-audio --record /tmp/switch.wav --control-script switch.jsonl
+loom-app patch-library/patches/sine.ron --fake-audio --record /tmp/switch.wav --control-script switch.jsonl
 loom analyze /tmp/switch.wav
 ```
 
@@ -226,7 +226,7 @@ A person types the lines in a terminal to play the app by hand. A script pipes t
 ```sh
 loom midi-port "Loom Pad"     # terminal 1: leave it running, type "on 60" later
 loom midi-port "Loom Keys"    # terminal 2
-loom-app examples/patches/subtractive.ron   # terminal 3, started after the ports
+loom-app patch-library/patches/subtractive.ron   # terminal 3, started after the ports
 ```
 
 **The tests.** Ignored by default, like the device tests in `loom-host-desktop`, because they need the operating system's MIDI service, and CI machines usually have none. They run with `cargo test -- --ignored` on macOS, and on Linux with the ALSA sequencer.

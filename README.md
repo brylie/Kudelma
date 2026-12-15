@@ -86,7 +86,7 @@ These early alpha builds are not signed yet, so macOS and Windows warn the first
 - **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
 - **Linux:** run `./loom-app` in a terminal.
 
-Open `examples/patches/subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `examples/patches/polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
+Open `patch-library/patches/subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `patch-library/patches/polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
 
 ### Build it yourself
 
@@ -98,7 +98,7 @@ If there is no download for your system, or you want the newest changes, build L
 
 ```sh
 cd LoomDSP
-cargo run --release -p loom-app -- examples/patches/subtractive.ron
+cargo run --release -p loom-app -- patch-library/patches/subtractive.ron
 ```
 
 If you used the ZIP, type `cd LoomDSP-main` instead.
@@ -111,10 +111,10 @@ More things to try:
 
 ```sh
 # Feedback FM: an oscillator that modulates itself
-cargo run --release -p loom-app -- examples/patches/fm-feedback.ron
+cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron
 
 # An 8-voice polysynth: hold a chord on a MIDI keyboard
-cargo run --release -p loom-app -- examples/patches/polysynth.ron
+cargo run --release -p loom-app -- patch-library/patches/polysynth.ron
 
 # No keyboard? On macOS and Linux, make a virtual one, then type `on 60`, `on 64`, and `on 67`
 cargo run --release -p loom-cli -- midi-port "Loom Pad"
@@ -126,16 +126,16 @@ cargo run --release -p loom-app
 cargo run --release -p loom-cli -- modules
 
 # Play a patch from the terminal with your MIDI keyboard, or hold one note
-cargo run --release -p loom-cli -- play examples/patches/fm-feedback.ron --note 57
+cargo run --release -p loom-cli -- play patch-library/patches/fm-feedback.ron --note 57
 
 # Render three notes, one after another, to a WAV file
-cargo run --release -p loom-cli -- render examples/patches/subtractive.ron -o out.wav --note 48 --note 55 --note 60
+cargo run --release -p loom-cli -- render patch-library/patches/subtractive.ron -o out.wav --note 48 --note 55 --note 60
 
 # Show where the engine found feedback loops
-cargo run --release -p loom-cli -- check examples/patches/fm-feedback.ron
+cargo run --release -p loom-cli -- check patch-library/patches/fm-feedback.ron
 
 # Rewire the patch 20 times a second while it plays, and count dropouts
-cargo run --release -p loom-cli -- stress examples/patches/subtractive.ron --seconds 600
+cargo run --release -p loom-cli -- stress patch-library/patches/subtractive.ron --seconds 600
 ```
 
 ## Get involved
@@ -179,7 +179,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-ui` | Our own UI layer: the runtime, layout, panels and widgets, focus, the accessibility tree, text painting, and the `winit` window shell ([UI layer spec](docs/design/ui-layer.md), [how it works](docs/learn/how-the-ui-layer-works.md)). |
 | `crates/loom-canvas` | The patch canvas: input and GPU drawing as plain code, hosted by `loom-ui` ([ADR-0010](docs/adr/0010-own-patch-canvas.md)). |
 | `crates/loom-app` | The desktop app: canvas, inspector, live audio and MIDI. |
-| `examples/patches` | Example patches. |
+| `patch-library/patches` | Example patches. |
 | `docs` | Guides, explainers, requirements, roadmap, ADRs, specifications, and benchmarks. |
 
 </details>

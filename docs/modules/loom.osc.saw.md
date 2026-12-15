@@ -74,5 +74,5 @@ Patch(
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase modulation and FM](../learn/phase-modulation.md)
-- [The Phase Mod example patch](../../examples/patches/phase-mod.ron)
-- [Subtractive patch](../../examples/patches/subtractive.ron)
+- [The Phase Mod example patch](../../patch-library/patches/phase-mod.ron)
+- [Subtractive patch](../../patch-library/patches/subtractive.ron)

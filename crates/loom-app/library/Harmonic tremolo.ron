@@ -5,7 +5,7 @@
 // band's Amplifier; Flip, a Scale at factor -1 and offset 1, gives 1 minus
 // it for the high band's. Depth is a Crossfade (Linear) from the dry
 // sound.
-// examples/patches/harmonic-tremolo.ron holds the same definition; a test keeps
+// patch-library/patches/harmonic-tremolo.ron holds the same definition; a test keeps
 // the two equal.
 Patch(
     version: 1,

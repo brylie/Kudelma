@@ -37,7 +37,7 @@ Run the bundled script from the repository root, with a folder outside the repos
 .claude/skills/ux-review/scripts/capture.sh OUT_DIR [PATCH] [MODULE]
 ```
 
-It defaults to `examples/patches/subtractive.ron` and module 4. `MODULE` is the module to select, so choose one that exists in `PATCH`. The script needs a display, and takes under a minute once the app is built. It writes:
+It defaults to `patch-library/patches/subtractive.ron` and module 4. `MODULE` is the module to select, so choose one that exists in `PATCH`. The script needs a display, and takes under a minute once the app is built. It writes:
 
 | File | Shows |
 |---|---|

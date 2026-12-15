@@ -3,12 +3,12 @@ use loom_core::{input, output, param};
 use loom_modules::{display, env, filter, io, level, lfo, math, mix, osc, test_modules};
 use std::path::PathBuf;
 
-/// The app with a patch from `examples/patches` and no audio.
+/// The app with a patch from `patch-library/patches` and no audio.
 fn open(patch: &str) -> App {
     App::new(Args {
         patch: Some(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../examples/patches")
+                .join("../../patch-library/patches")
                 .join(patch),
         ),
         ..crate::tests::app_args()
@@ -39,7 +39,7 @@ fn a_dump_hints_at_typing_only_on_a_one_number_control() {
 #[test]
 fn a_dump_shows_the_focused_value_in_place_of_the_caption() {
     use clap::Parser;
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     let path = path.to_str().unwrap();
     let args = Args::try_parse_from(["loom-app", path, "--dump-ui", "--focus", "4:cutoff"]).unwrap();
     let app = headless(&args).unwrap();

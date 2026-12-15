@@ -52,6 +52,7 @@ RUN_ALL = (
     ".config/",
     ".cargo/",
     "examples/",
+    "patch-library/",
     "docs/modules/",
     # Tests read these: the token export's current-check and the new-module
     # checklist's (loom-style).

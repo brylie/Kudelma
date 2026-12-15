@@ -564,7 +564,7 @@ fn app_with_every_widget() -> App {
 /// no nodes for its buttons (panel-widgets.md, Number, Step buttons).
 #[test]
 fn a_number_with_step_buttons_is_one_spin_button() {
-    let patch = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/polymeter.ron");
+    let patch = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/polymeter.ron");
     let mut ui = crate::ui_test::Ui::with_app(App::new(crate::Args {
         patch: Some(patch),
         ..crate::tests::app_args()

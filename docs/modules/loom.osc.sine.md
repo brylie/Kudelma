@@ -74,6 +74,6 @@ Patch(
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase modulation and FM](../learn/phase-modulation.md)
-- [The Phase Mod example patch](../../examples/patches/phase-mod.ron)
+- [The Phase Mod example patch](../../patch-library/patches/phase-mod.ron)
 - [Why feedback FM turns to noise](../learn/feedback-fm.md)
-- [Sine patch](../../examples/patches/sine.ron)
+- [Sine patch](../../patch-library/patches/sine.ron)

@@ -1,7 +1,7 @@
 //! The built-in Drum voice (MT-SRC-09; sound-source-built-ins.md, Drum
 //! voice): a pitched body that drops after the hit, a noise layer, and a
 //! decay, restarted the same way at every strike. The voice is the kick in
-//! `examples/patches/drum-voice.ron` (id 5), which a test in `loom-app`
+//! `patch-library/patches/drum-voice.ron` (id 5), which a test in `loom-app`
 //! keeps equal to the built-in file; here a MIDI note strikes it, and the
 //! snare and hat are left out of the mix.
 

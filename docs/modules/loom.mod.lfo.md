@@ -103,4 +103,4 @@ Patch(
 ## See also
 
 - [Modulation without cables](../learn/modulation-without-cables.md)
-- [Modulation patch](../../examples/patches/modulation.ron)
+- [Modulation patch](../../patch-library/patches/modulation.ron)

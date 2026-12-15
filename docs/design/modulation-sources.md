@@ -9,7 +9,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
 - **Prior art:** envelope followers, slope or function generators, and key tracking are common in hardware and software synthesizers. We use the ideas and our own names, not any product's design.
 - **Issues:** [#994](https://github.com/brylie/LoomDSP/issues/994), [#952](https://github.com/brylie/LoomDSP/issues/952).
-- **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, `crates/loom-modules/src/env/segment.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`; the Vibrato in `crates/loom-app/library/Vibrato.ron` and its twin `examples/patches/vibrato.ron`.
+- **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, `crates/loom-modules/src/env/segment.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`; the Vibrato in `crates/loom-app/library/Vibrato.ron` and its twin `patch-library/patches/vibrato.ron`.
 
 ## Goal
 
@@ -178,7 +178,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - **Surface, in order:** `rate` (range 2 to 10 Hz), `amount` (range 0 to 1, a share of one semitone each way), `delay` (0 to 2 s), `fade in` (0.001 to 3 s).
 - **Defaults and why:** a sung or bowed vibrato moves at about 5 to 7 cycles a second, so the rate is 5.5 Hz, and its width ranges from about a tenth of a semitone on a string instrument to about a semitone in opera singing, so the default swings a quarter of a semitone each way (J. Sundberg, *The Science of the Singing Voice*, 1987, ch. 8; E. Prame, "Measurements of the vibrato rate of ten singers", JASA 96(4), 1994). A player adds vibrato to a note that is already sounding, so it waits 0.3 s and fades in over 0.5 s. A short release lets the wobble stop with the note.
 - **Depth:** a mod wheel or pressure into `depth` scales the width from 0 to the full Amount. The example patch cables the mod wheel (MIDI Controller, CC 1), so the vibrato is silent until the wheel moves.
-- **Use:** add `out` to the note's pitch with an Add before the oscillator, as in `examples/patches/vibrato.ron`. For a chord, feed it the polyphonic gate, and each voice gets its own delay and fade ([polyphony](polyphony.md)).
+- **Use:** add `out` to the note's pitch with an Add before the oscillator, as in `patch-library/patches/vibrato.ron`. For a chord, feed it the polyphonic gate, and each voice gets its own delay and fade ([polyphony](polyphony.md)).
 
 ## Curve (MT-MOD-02)
 
@@ -242,7 +242,7 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 - [x] Curve: unpatched, it reads the bar's phase, and a phase past 1 or below 0 wraps (`an_unpatched_curve_follows_the_bar`, `a_phase_outside_one_cycle_wraps`).
 - [x] Curve: a non-finite phase reads as 0 (`a_non_finite_phase_reads_as_zero`, and `tests/non_finite.rs` over every module).
 - [x] Curve: its line takes `out`'s modulation colour and its points are handles; a curve that names no output keeps the text colour (`a_curve_takes_its_colour_from_its_signal`).
-- [x] Curve: an LFO's phase into a Curve that modulates a filter makes the example `examples/patches/lfo-drawn-curve.ron`, with its reference render (`patches::every_example_patch_matches_its_reference`).
+- [x] Curve: an LFO's phase into a Curve that modulates a filter makes the example `patch-library/patches/lfo-drawn-curve.ron`, with its reference render (`patches::every_example_patch_matches_its_reference`).
 - [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::env_set::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `segment_envelope`, `segment_envelope_loop`, `note_values`, `curve`; `docs/modules/`; sheets looked at; catalogue rows Built).
 
 ## Out of scope

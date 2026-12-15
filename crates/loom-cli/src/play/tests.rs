@@ -80,7 +80,7 @@ fn modulated_patch_survives_a_twelve_hour_offline_soak() {
     const RATE: usize = 8_000;
     const BLOCK: usize = 512;
     const BAR: usize = 2 * RATE;
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/modulation.ron");
     let mut parts = crate::load_engine(
         &crate::tests::source(&path),
         EngineConfig::with_sample_rate(RATE as f32),

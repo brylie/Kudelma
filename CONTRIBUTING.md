@@ -207,8 +207,8 @@ nextest runs every test in a process of its own, so setup that runs once per pro
 Run the desktop app and the command-line tool:
 
 ```sh
-cargo run --release -p loom-app -- examples/patches/fm-feedback.ron
-cargo run --release -p loom-cli -- play examples/patches/subtractive.ron
+cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron
+cargo run --release -p loom-cli -- play patch-library/patches/subtractive.ron
 ```
 
 ### Git hooks (recommended)
@@ -303,7 +303,7 @@ Dependabot opens weekly pull requests for dependency updates.
 rustup toolchain install nightly --profile minimal
 cargo install cargo-fuzz
 cd fuzz
-mkdir -p corpus/patch_loader && cp ../examples/patches/*.ron corpus/patch_loader/
+mkdir -p corpus/patch_loader && cp ../patch-library/patches/*.ron corpus/patch_loader/
 cargo +nightly fuzz run patch_loader -- -max_total_time=300 -dict=patch.dict
 cargo +nightly fuzz run scala_parse -- -max_total_time=120
 ```

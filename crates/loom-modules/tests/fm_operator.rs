@@ -1,7 +1,7 @@
 //! The built-in FM operator (MT-SRC-07; sound-source-built-ins.md, FM
 //! operator), tested against the theory of Chowning, "The Synthesis of
 //! Complex Audio Spectra by Means of Frequency Modulation", JAES 21(7),
-//! 1973. The operators are the ones in `examples/patches/fm-operator.ron`
+//! 1973. The operators are the ones in `patch-library/patches/fm-operator.ron`
 //! (a modulator, id 2, into a carrier, id 3), which a test in `loom-app`
 //! keeps equal to the built-in file.
 

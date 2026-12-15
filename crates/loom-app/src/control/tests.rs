@@ -61,7 +61,7 @@ fn stepped_app() -> Stepped {
     });
     let app = App::boot_with(
         crate::Args {
-            patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+            patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
             no_audio: false,
             ..crate::tests::app_args()
         },
@@ -347,7 +347,7 @@ fn serve_script(app: &mut App, script: &'static str, vars: &'static [(&'static s
 #[test]
 fn a_script_takes_values_from_the_environment() {
     let mut app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         ..crate::tests::app_args()
     });
     let script = r#"{"cmd": "set", "module": 4, "param": "cutoff", "value": "${LOOM_TEST_VALUE}"}"#;
@@ -419,7 +419,7 @@ fn an_unset_variable_quits_even_when_stdout_is_closed() {
 /// of another level.
 #[test]
 fn select_and_remove_take_the_tiles_of_the_level_shown() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron");
     let mut app = crate::tests::app_with_text(&std::fs::read_to_string(path).unwrap());
 
     // The Voice is tile 2 at the top: a sub-patch tile.
@@ -455,7 +455,7 @@ fn select_and_remove_take_the_tiles_of_the_level_shown() {
 /// A port the tile lacks is named in the error.
 #[test]
 fn connect_reaches_a_sub_patch_tiles_ports() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron");
     let mut app = crate::tests::app_with_text(&std::fs::read_to_string(path).unwrap());
     let cables = |app: &App| app.session.controller.graph().cables().count();
     let before = cables(&app);
@@ -974,7 +974,7 @@ fn sample_reads_the_named_value_of_a_two_value_widget() {
 #[test]
 fn removing_the_sampled_module_ends_the_sample() {
     let mut app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         ..crate::tests::app_args()
     });
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -1109,7 +1109,7 @@ fn sample_records_a_meter() {
 #[test]
 fn opening_a_patch_ends_a_running_sample() {
     let mut app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         ..crate::tests::app_args()
     });
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -1126,7 +1126,7 @@ fn opening_a_patch_ends_a_running_sample() {
     }
     assert!(receiver.try_recv().is_err(), "still sampling");
     // Module 4 of this patch also has a `resonance` control.
-    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     assert!(app.replace(crate::Source::File(&patch)));
     assert_eq!(
         receiver.try_recv().unwrap().unwrap_err(),
@@ -1143,7 +1143,7 @@ fn opening_a_patch_ends_a_running_sample() {
 #[test]
 fn the_open_command_opens_an_example_as_a_copy() {
     let mut app = App::new(crate::tests::app_args());
-    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     app.run_files.set_examples(Some(examples.clone()));
     let path = examples.join("subtractive.ron");
     let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
@@ -1649,7 +1649,7 @@ fn opening_a_patch_keeps_waiting_answers() {
     };
     let _ = app.send(Message::Control(call));
     assert!(app.control_waiting());
-    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/sine.ron");
+    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/sine.ron");
     assert!(app.replace(crate::Source::File(&patch)));
     for _ in 0..FRAMES_BEFORE_ANSWER {
         let _ = app.send(Message::ControlFrame(Instant::now()));
@@ -2126,7 +2126,7 @@ fn more_pointer_commands_are_refused() {
 #[test]
 fn keys_reach_the_open_browser_and_the_bar_draws_the_clock() {
     let app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         fake_audio: true,
         no_audio: false,
         ..crate::tests::app_args()
@@ -2438,7 +2438,7 @@ fn screenshot_fields_are_checked() {
 fn on_fake_devices(name: &str, fake: &std::rc::Rc<crate::devices::fake::Fake>) -> (TempDir, App) {
     let dir = TempDir::new(&format!("control-{name}"));
     let args = crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         no_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
@@ -2853,7 +2853,7 @@ fn commands_never_raise_the_question() {
     assert!(!app.unsaved());
 
     let mut app = scripted_with_changes();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/sine.ron");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/sine.ron");
     run(
         &mut app,
         &serde_json::json!({ "cmd": "open", "path": path }).to_string(),

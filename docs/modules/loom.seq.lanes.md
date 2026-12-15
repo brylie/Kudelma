@@ -134,7 +134,7 @@ Patch(
 )
 ```
 
-For a fuller patch, with a filter row and a hat at ×2, open `examples/patches/polymeter.ron`.
+For a fuller patch, with a filter row and a hat at ×2, open `patch-library/patches/polymeter.ron`.
 
 ## See also
 

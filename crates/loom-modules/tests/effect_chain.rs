@@ -2,7 +2,7 @@
 //! abstractions): audio passes through every slot in order, each slot's mix
 //! works on the Linear law, an emptied slot passes its input through, and
 //! at its defaults the chain keeps its input's level. The chain is the one
-//! in `examples/patches/effect-chain.ron`, which a test in `loom-app` keeps
+//! in `patch-library/patches/effect-chain.ron`, which a test in `loom-app` keeps
 //! equal to the built-in file.
 
 use crate::common;

@@ -10,7 +10,7 @@ use loom_ui_core::{Key, Modifiers};
 /// The example patch with nothing selected, so the inspector shows patch
 /// info, drawn by the runtime.
 fn patch_info() -> Ui {
-    let mut ui = Ui::open("subtractive.ron");
+    let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
     let _ = ui.redraw();
     assert!(ui.app().inspector_ours(), "patch info is the runtime's");
@@ -250,7 +250,12 @@ fn a_selection_that_replaces_the_column_drops_the_focus_it_had() {
         "the app's copy of the focus left patch info"
     );
     assert_eq!(ui.app().session.patch_info.tag_draft, "", "the draft is done with");
-    assert_eq!(ui.app().session.document.info().tags, ["half"], "and added");
+    // The nested example has tags of its own; the typed one comes last.
+    assert_eq!(
+        ui.app().session.document.info().tags.last().map(String::as_str),
+        Some("half"),
+        "and added"
+    );
 }
 
 /// Under an overlay the column is drawn but inert: a click on one of its
@@ -891,7 +896,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
 
 /// The example patches, sorted by name.
 fn example_patches() -> Vec<String> {
-    let mut patches: Vec<String> = std::fs::read_dir("../../examples/patches")
+    let mut patches: Vec<String> = std::fs::read_dir("../../patch-library/patches")
         .expect("the example patches")
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.ends_with(".ron"))
@@ -978,7 +983,7 @@ const LARGE_PATCH: u64 = 16 * 1024;
 
 /// True if the example patch `patch` is over [`LARGE_PATCH`].
 fn is_large(patch: &str) -> bool {
-    let path = std::path::Path::new("../../examples/patches").join(patch);
+    let path = std::path::Path::new("../../patch-library/patches").join(patch);
     std::fs::metadata(path).expect("the example patch").len() > LARGE_PATCH
 }
 
@@ -1231,7 +1236,7 @@ fn leaving_a_row_that_went_clears_the_drop_row() {
 /// goes on a line of its own under it (#901).
 #[test]
 fn an_exposed_rows_field_stays_on_its_label_line() {
-    let patch = include_str!("../../../../../examples/patches/nested-subtractive.ron");
+    let patch = include_str!("../../../../../patch-library/patches/nested-subtractive.ron");
     let mut ui = Ui::with_app(crate::tests::app_with_text(patch));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
     let _ = ui.redraw();
@@ -1254,7 +1259,7 @@ fn an_exposed_rows_field_stays_on_its_label_line() {
 /// Fade button does not (transient-params.md).
 #[test]
 fn an_exposed_momentary_button_has_no_row() {
-    let patch = include_str!("../../../../../examples/patches/fade.ron");
+    let patch = include_str!("../../../../../patch-library/patches/fade.ron");
     let mut ui = Ui::with_app(crate::tests::app_with_text(patch));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
     let _ = ui.redraw();
@@ -1461,7 +1466,7 @@ fn a_position_at_the_values_own_place_keeps_the_value() {
 /// filter's whole range (sub-patches.md; CodeRabbit on #900).
 #[test]
 fn an_exposed_slider_stores_the_value_over_its_surface_range() {
-    let patch = include_str!("../../../../../examples/patches/nested-subtractive.ron")
+    let patch = include_str!("../../../../../patch-library/patches/nested-subtractive.ron")
         .replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))");
     let mut ui = Ui::with_app(crate::tests::app_with_text(&patch));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));

@@ -71,7 +71,7 @@ struct Setup {
 impl Setup {
     fn new(label: &str) -> Self {
         let tmp = TempDir::new(label);
-        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
         fs::copy(example, tmp.0.join("drone.ron")).unwrap();
         Self { tmp }
     }

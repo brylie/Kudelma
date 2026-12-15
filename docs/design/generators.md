@@ -122,7 +122,7 @@ Theory: a first-order Markov chain over the notes of a register. A style weighs 
 - **A state copy keeps the learned moves, the note, and the stream.** A copy that runs on another channel starts that channel's stream when it first runs.
 - **No latency.** The outputs change on the frame the step does. A note learned on the frame of a step is in the table for that step's pick.
 - **The table lives in `loom-dsp`** (`loom_dsp::markov::Chain`): fixed counts over at most 32 notes, and a pick that adds a prior row to a row of counts, so learning and picking allocate nothing.
-- The example `examples/patches/markov-learner.ron` plays Folk at once and learns from the built-in Changing melody.
+- The example `patch-library/patches/markov-learner.ron` plays Folk at once and learns from the built-in Changing melody.
 - [Markov chains](../learn/markov-chains.md) explains the table, the styles, and why the line sounds like a melody.
 
 Acceptance criteria:

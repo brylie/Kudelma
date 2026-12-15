@@ -310,7 +310,7 @@ fn a_tile_with_no_target_goes_last() {
 /// assignment, not a cable (rule 4, #398's own case).
 #[test]
 fn the_amp_envelope_sits_beside_its_multiply() {
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/modulation.ron");
     let mut parts = engine();
     crate::patch_file::load(&path)
         .unwrap()
@@ -354,7 +354,7 @@ fn placed_modules_stay_and_new_ones_go_below() {
 /// (rule 6).
 #[test]
 fn example_patches_are_placed_cleanly() {
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let mut checked = 0;
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -422,7 +422,7 @@ fn without_positions(text: &str) -> String {
 fn a_level_places_its_port_tiles_and_slots_by_flow() {
     let dir = loom_test::TempDir::new("layout-levels");
     let path = dir.join("voice.ron");
-    let text = include_str!("../../../../examples/patches/synth-voice.ron");
+    let text = include_str!("../../../../patch-library/patches/synth-voice.ron");
     std::fs::write(&path, without_positions(text)).unwrap();
     let mut args = crate::tests::app_args();
     args.patch = Some(path);

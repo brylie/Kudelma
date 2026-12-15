@@ -87,4 +87,4 @@ Patch(
 - [Repeatable randomness](../learn/repeatable-randomness.md)
 - [Voice Merge](loom.voice.merge.md)
 - [MIDI Note](loom.io.midi-note.md)
-- [Polysynth patch](../../examples/patches/polysynth.ron)
+- [Polysynth patch](../../patch-library/patches/polysynth.ron)

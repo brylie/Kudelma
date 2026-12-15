@@ -321,7 +321,7 @@ fn open_branch(ui: &mut Ui) {
 fn the_jump_list_only_takes_its_navigation_keys_and_closes_on_click() {
     use crate::files::fake;
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
-        "../../../../examples/patches/subtractive.ron"
+        "../../../../patch-library/patches/subtractive.ron"
     )));
     open_branch(&mut ui);
 
@@ -1067,7 +1067,7 @@ fn tile_moves_reorder_independent_modules_only_at_the_end() {
 /// The right column returns to the Inspector field last reached with plain Tab.
 #[test]
 fn region_keys_remember_a_later_inspector_field() {
-    let mut ui = Ui::open("subtractive.ron");
+    let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     region(&mut ui, false);
     assert_eq!(focused(&mut ui), crate::patch_info::authors_part());
     ui.tap(Key::Tab, NONE);
@@ -1189,7 +1189,7 @@ fn a_reader_focus_on_the_toolbar_takes_it_from_the_outline() {
 fn a_real_press_after_a_scripted_one_held_on_the_jump_list_closes_it() {
     use crate::pointer::{Aim, Step};
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
-        "../../../../examples/patches/subtractive.ron"
+        "../../../../patch-library/patches/subtractive.ron"
     )));
     open_branch(&mut ui);
     ui.lay_out_panels();
@@ -1247,7 +1247,7 @@ fn the_frames_nodes_have_bounds() {
     // the tree reports the list's rows, placed, and none of the inspector,
     // which is not drawn.
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
-        "../../../../examples/patches/subtractive.ron"
+        "../../../../patch-library/patches/subtractive.ron"
     )));
     ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Inspector)));
     open_branch(&mut ui);

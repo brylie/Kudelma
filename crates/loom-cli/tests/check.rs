@@ -65,7 +65,8 @@ fn unknown_module_is_reported_by_check_and_render() {
 fn nested_patches_check_and_render() {
     let temp = TempDir::new("cli-nested");
     let dir = temp.path();
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
+    let source =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron");
     let path = dir.join("nested.ron");
     std::fs::copy(&source, &path).unwrap();
     let wave = dir.join("render.wav");
@@ -139,7 +140,7 @@ fn check_names_a_missing_file() {
 /// shipped example).
 #[test]
 fn check_passes_on_the_polysynth_example() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/polysynth.ron");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/polysynth.ron");
     let out = Command::new(env!("CARGO_BIN_EXE_loom"))
         .arg("check")
         .arg(&path)
@@ -161,7 +162,7 @@ fn check_passes_on_the_polysynth_example() {
 /// large reference patch).
 #[test]
 fn check_passes_on_the_polysynth_large_example() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/polysynth-large.ron");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/polysynth-large.ron");
     let out = Command::new(env!("CARGO_BIN_EXE_loom"))
         .arg("check")
         .arg(&path)

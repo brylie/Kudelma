@@ -6,8 +6,8 @@ use loom_test::TempDir;
 #[test]
 fn examples_follow_the_executable() {
     let tmp = TempDir::new("example-candidates");
-    let checkout = tmp.0.join("checkout/examples/patches");
-    let bundle = tmp.0.join("bundle/examples/patches");
+    let checkout = tmp.0.join("checkout/patch-library/patches");
+    let bundle = tmp.0.join("bundle/patch-library/patches");
     std::fs::create_dir_all(&checkout).unwrap();
     std::fs::create_dir_all(&bundle).unwrap();
     std::fs::write(bundle.join("example.ron"), "").unwrap();
@@ -20,7 +20,7 @@ fn examples_follow_the_executable() {
     std::fs::write(&development, "").unwrap();
     assert_eq!(examples_for_executable(Some(&release), &checkout), Some(bundle.clone()));
     assert!(is_example(
-        &tmp.0.join("bundle/examples/patches/example.ron"),
+        &tmp.0.join("bundle/patch-library/patches/example.ron"),
         Some(&bundle)
     ));
     let mac = tmp.0.join("bundle/LoomDSP.app/Contents/MacOS/loom-app");
@@ -31,7 +31,7 @@ fn examples_follow_the_executable() {
     // The release script stages archives in checkout/dist. The source
     // examples still exist, but the staged app owns its nearby copy.
     let staged = tmp.0.join("checkout/dist/LoomDSP/loom-app");
-    let staged_examples = tmp.0.join("checkout/dist/LoomDSP/examples/patches");
+    let staged_examples = tmp.0.join("checkout/dist/LoomDSP/patch-library/patches");
     std::fs::create_dir_all(&staged_examples).unwrap();
     std::fs::write(staged_examples.join("example.ron"), "").unwrap();
     std::fs::write(&staged, "").unwrap();
@@ -41,7 +41,7 @@ fn examples_follow_the_executable() {
         Some(checkout.clone())
     );
     std::fs::create_dir_all(tmp.0.join("checkout/crates/app")).unwrap();
-    let from_manifest = tmp.0.join("checkout/crates/app/../../examples/patches");
+    let from_manifest = tmp.0.join("checkout/crates/app/../../patch-library/patches");
     assert_eq!(
         examples_for_executable(Some(&development), &from_manifest),
         Some(from_manifest)
@@ -50,7 +50,7 @@ fn examples_follow_the_executable() {
     // An external Cargo target has an `examples` directory too, but it
     // holds binaries, not bundled patches.
     let external = tmp.0.join("external/target/debug/loom-app");
-    let external_examples = tmp.0.join("external/target/debug/examples/patches");
+    let external_examples = tmp.0.join("external/target/debug/patch-library/patches");
     std::fs::create_dir_all(&external_examples).unwrap();
     std::fs::write(external_examples.join("some-binary"), "").unwrap();
     std::fs::write(&external, "").unwrap();
@@ -76,11 +76,11 @@ fn a_dialog_starts_in_the_files_folder_then_the_fallback() {
 }
 
 /// Run from the checkout, the bundled examples folder is its
-/// `examples/patches`.
+/// `patch-library/patches`.
 #[test]
 fn the_checkout_examples_folder_is_found() {
     let found = bundled_examples().expect("tests run in a checkout");
-    let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     assert_eq!(found.canonicalize().unwrap(), expected.canonicalize().unwrap());
 }
 
@@ -88,7 +88,7 @@ fn the_checkout_examples_folder_is_found() {
 /// its path is spelled. A file that does not exist is not one.
 #[test]
 fn only_files_in_the_bundled_folder_are_examples() {
-    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let subtractive = examples.join("subtractive.ron");
     assert!(is_example(&subtractive, Some(&examples)));
     assert!(is_example(&examples.join("../patches/./sine.ron"), Some(&examples)));
@@ -103,7 +103,7 @@ fn only_files_in_the_bundled_folder_are_examples() {
 #[test]
 fn a_marked_release_folder_is_an_example_without_a_known_folder() {
     let tmp = TempDir::new("marked-examples");
-    let patches = tmp.0.join("examples/patches");
+    let patches = tmp.0.join("patch-library/patches");
     std::fs::create_dir_all(&patches).unwrap();
     let patch = patches.join("example.ron");
     std::fs::write(&patch, "").unwrap();
@@ -111,7 +111,7 @@ fn a_marked_release_folder_is_an_example_without_a_known_folder() {
     std::fs::write(patches.join(BUNDLED_MARKER), "").unwrap();
     assert!(is_example(&patch, None));
 
-    let own = tmp.0.join("music/examples/patches");
+    let own = tmp.0.join("music/patch-library/patches");
     std::fs::create_dir_all(&own).unwrap();
     let own_patch = own.join("own.ron");
     std::fs::write(&own_patch, "").unwrap();

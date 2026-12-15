@@ -96,7 +96,7 @@ When $g = 0$, the feedback and feed-forward paths vanish ($w[n] = x[n]$ and $y[n
 
 In an analog Eurorack system, a feedback cable is a continuous circuit with no sample clock, so signals feed back immediately. In digital modular tools such as VCV Rack and Bitwig Grid, any feedback cable needs at least one sample of delay so the loop can be computed one sample at a time. In LoomDSP, `loom.route.one-sample-delay` provides that one-sample loop break (placed by the user or inserted by the compiler, [ADR-0002](../adr/0002-graph-execution-and-feedback.md)).
 
-Because `loom.fx.delay-line` is an ordinary DSP module whose time can change at any moment, it does not replace `loom.route.one-sample-delay`. When you patch a loop around `loom.fx.delay-line` and a damping filter (as in `examples/patches/plucked-string.ron`), the total time a wave takes to travel once around the loop is:
+Because `loom.fx.delay-line` is an ordinary DSP module whose time can change at any moment, it does not replace `loom.route.one-sample-delay`. When you patch a loop around `loom.fx.delay-line` and a damping filter (as in `patch-library/patches/plucked-string.ron`), the total time a wave takes to travel once around the loop is:
 
 $$\text{1 period} = \text{delay time} + \text{1 sample} + \text{filter delay}$$
 

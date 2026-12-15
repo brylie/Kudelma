@@ -36,7 +36,7 @@ fn playing(name: &str) -> (TempDir, App) {
     let args = Args {
         patch: Some(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../examples/patches")
+                .join("../../patch-library/patches")
                 .join(name),
         ),
         no_audio: false,
