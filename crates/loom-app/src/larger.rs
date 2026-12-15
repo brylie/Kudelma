@@ -15,7 +15,7 @@ use crate::style::{self, Role as ButtonRole};
 use crate::{App, Message};
 use loom_canvas::{CanvasEvent, CanvasModel, GridView, ModuleView, Scene, WidgetViewKind};
 use loom_ui::access::{Access, Action, Role, States};
-use loom_ui::{Align, Effects, Element, Layer, Length, TabStep};
+use loom_ui::{Align, Effects, Element, Layer, Length, Select, TabStep};
 use loom_ui_core::{Color, Point, Size, UiId};
 use std::collections::BTreeSet;
 
@@ -45,6 +45,12 @@ pub(crate) fn close_id() -> UiId {
     larger_id().with("close")
 }
 
+/// The UI ID of the list that picks which of its module's sets the grid
+/// shows.
+pub(crate) fn list_id() -> UiId {
+    larger_id().with("list")
+}
+
 /// What the larger view shows, and what is held in it. Its scene is empty
 /// while it is closed, as the Panel pane's is.
 #[derive(Debug)]
@@ -61,6 +67,9 @@ pub(crate) struct Larger {
     pub(crate) zoom: f32,
     /// A gesture on the widget is going on now.
     gesture: bool,
+    /// How many sets its list offered as its size was worked out, or 0 with
+    /// no list.
+    listed: usize,
 }
 
 impl Default for Larger {
@@ -71,6 +80,7 @@ impl Default for Larger {
             selection: BTreeSet::new(),
             zoom: style::LARGER_ZOOM,
             gesture: false,
+            listed: 0,
         }
     }
 }
@@ -100,10 +110,32 @@ struct Model {
     /// cell, as a screen reader says them, or nothing.
     readout: String,
     size: Size,
+    list: Option<SetList>,
     scrim: Color,
     fill: Color,
     text: Color,
+    dim: Color,
     radius: f32,
+}
+
+/// The list over a grid that shows one of its module's sets, and where the
+/// two stand: together in the middle of the body (panel-widgets.md, Step
+/// grid, In the larger view).
+#[derive(PartialEq)]
+struct SetList {
+    /// What the sets are, "Scale": the list's caption and name.
+    caption: String,
+    /// Each set in use, as the list draws it and as a screen reader says it.
+    choices: (Vec<String>, Vec<String>),
+    /// The one the grid shows.
+    chosen: usize,
+    /// The active one's name, "Scale 1".
+    active: String,
+    /// The grid's left edge, from the body's.
+    left: f32,
+    /// The grid's height with its margin, or the room there is when it
+    /// scrolls.
+    height: f32,
 }
 
 impl App {
@@ -143,7 +175,13 @@ impl App {
         let named = ids
             .as_ref()
             .and_then(|ids| Some(ids.detail(module, widget)?.name.as_str()));
-        let title = larger_title(&tile.title, named.unwrap_or(&view.label));
+        // The caption of a set of notes says which set the tile shows now,
+        // which a trigger may change, so the title says its slot's label.
+        let caption = match &view.kind {
+            WidgetViewKind::Grid(grid) if grid.notes != loom_canvas::NoteSet::No => &view.hover.title,
+            _ => &view.label,
+        };
+        let title = larger_title(&tile.title, named.unwrap_or(caption));
         let inside = self.a11y.focus_in(from) == Some((module, widget)) && self.a11y.cell.is_some();
         // What the opener holds ends first, as its widget is covered.
         self.release_view(from);
@@ -200,6 +238,7 @@ impl App {
         };
         let units = self.larger_units();
         let room = self.larger_room();
+        self.session.larger.listed = self.larger_sets().map_or(0, |(_, in_use)| in_use);
         let tile = self.view_tile(shown.from, shown.module);
         let widget = tile.and_then(|tile| tile.panel.widgets.get(shown.widget));
         let grid = match widget.map(|view| &view.kind) {
@@ -212,10 +251,7 @@ impl App {
                 self.session.larger.zoom = grid.unwrap_or(style::LARGER_ZOOM);
                 let key = (shown.module, shown.widget);
                 if self.session.data_widgets.set_larger(grid.map(|_| key)) {
-                    let session = &mut self.session;
-                    session
-                        .data_widgets
-                        .refresh(&session.controller, &session.hierarchy, session.grid.newest_any());
+                    self.refresh_grids();
                 }
                 self.session.larger.scene = scene;
                 self.session.larger.selection = [shown.module].into();
@@ -284,11 +320,12 @@ impl App {
         )
     }
 
-    /// The room of the dialog's body on screen: between its title and its
-    /// readout.
+    /// The room of the dialog's body on screen: between its title, with the
+    /// list under it where there is one, and its readout.
     fn larger_room(&self) -> Size {
         let size = self.larger_size();
-        let rows = style::LARGER_TITLE_HEIGHT + style::LARGER_READOUT_HEIGHT;
+        let list = if self.larger_sets().is_some() { LIST_ROWS } else { 0.0 };
+        let rows = style::LARGER_TITLE_HEIGHT + style::LARGER_READOUT_HEIGHT + list;
         Size::new(
             size.width - 2.0 * style::LARGER_PADDING,
             size.height - 2.0 * style::LARGER_PADDING_ENDS - rows,
@@ -305,6 +342,75 @@ impl App {
         (fit(width).saturating_sub(2), fit(height).saturating_sub(2))
     }
 
+    /// Which of its module's sets is active on the grid shown, from 0, and
+    /// how many are in use, when it can show several: what the list is for.
+    fn larger_sets(&self) -> Option<(usize, usize)> {
+        let shown = self.session.larger.shown.as_ref()?;
+        self.session.data_widgets.tile_lanes(shown.module, shown.widget)
+    }
+
+    /// The list over the grid, where the view has one.
+    fn larger_list(&self, shown: &Shown) -> Option<SetList> {
+        let (active, in_use) = self.larger_sets()?;
+        let module = loom_core::ModuleId(crate::surface::part_tile(&self.session.hierarchy, shown.module));
+        let node = self.session.controller.graph().node(module)?;
+        let tile = self.session.larger.scene.module(shown.module)?;
+        let WidgetViewKind::Grid(view) = &tile.panel.widgets.get(shown.widget)?.kind else {
+            return None;
+        };
+        let caption = view.lanes.first()?.label.clone();
+        let tuning_steps = self.session.controller.graph().scale_tables().tuning.count();
+        let grid = tile.widget_bounds(shown.widget)?;
+        let (zoom, margin) = (self.session.larger.zoom, style::LARGER_GRID_MARGIN);
+        let room = self.larger_room();
+        let height = grid.height * zoom + 2.0 * margin;
+        // A grid that scrolls leaves its scrollbar room at the right, as
+        // the canvas does.
+        let gutter = if height > room.height {
+            crate::canvas::canvas_style().scroll_gutter()
+        } else {
+            0.0
+        };
+        let spare = room.width - gutter - grid.width * zoom;
+        Some(SetList {
+            choices: crate::data_widgets::set_choices(node, shown.widget, in_use, tuning_steps),
+            chosen: self.session.data_widgets.larger_lane(),
+            active: format!("{caption} {}", active + 1),
+            caption,
+            left: (spare * 0.5).max(margin).round(),
+            height: height.min(room.height).ceil(),
+        })
+    }
+
+    /// Keeps the view's size and keys in step with its list: when it comes,
+    /// goes, or offers another number of sets, as by an undo, the body has
+    /// another room, and keys that were on a list that went go to the grid.
+    pub(crate) fn follow_larger_list(&mut self) {
+        let in_use = self.larger_sets().map_or(0, |(_, in_use)| in_use);
+        if self.session.larger.shown.is_none() || in_use == self.session.larger.listed {
+            return;
+        }
+        self.refresh_larger();
+        if in_use == 0 && self.part_focus() == Some(&list_id()) {
+            self.focus_larger_widget();
+        }
+    }
+
+    /// Shows set `lane` of the module's in the larger view, as its list
+    /// picks. The view alone changes, so nothing is saved or undone, and
+    /// the active set stays as it is. A step still held ends first, so it
+    /// never goes on in another set.
+    pub(crate) fn pick_larger_lane(&mut self, lane: usize) {
+        self.close_slider_gesture();
+        self.session.data_widgets.pick_lane(lane);
+        self.refresh_grids();
+    }
+
+    /// The message for a choice in the dialog's list.
+    pub(crate) fn larger_chose(&self, id: &UiId, at: usize) -> Option<Message> {
+        (self.session.larger.shown.is_some() && *id == list_id()).then_some(Message::LargerLane(at))
+    }
+
     /// Adds the larger view's backdrop and dialog to the runtime's view,
     /// while it is open.
     pub(crate) fn larger_panel(&self, view: &mut loom_ui::View) {
@@ -316,9 +422,11 @@ impl App {
             title: shown.title.clone(),
             readout: self.larger_readout(shown),
             size: self.larger_size(),
+            list: self.larger_list(shown),
             scrim: style::SCRIM,
             fill: dialog.fill,
             text: dialog.text,
+            dim: style::TEXT_DIM,
             radius: dialog.radius,
         };
         view.panel_with(backdrop_panel(), Layer::Overlays, model.scrim, backdrop);
@@ -348,7 +456,8 @@ impl App {
 
     /// What the readout under the widget says. For a step grid, its current
     /// cell ([`crate::canvas::access::cell_readout`]), whatever has the
-    /// keys, so the row is never empty. For a curve: the selected point of the
+    /// keys, so the row is never empty, and after it that a set of notes is
+    /// empty, "Scale 3, C, off. No notes in the scale." For a curve: the selected point of the
     /// curve, "Point 3 of 7, time 0.25, level 0.80", or segment, "Segment 2
     /// of 6, bend 0.30", in the words a screen reader says for it, while
     /// the curve has the keys. Nothing otherwise.
@@ -360,10 +469,17 @@ impl App {
                 .session
                 .data_widgets
                 .cells_in(View::Larger, shown.module, shown.widget);
-            return self
+            let cell = self
                 .current_cell_in(View::Larger, (shown.module, shown.widget))
                 .and_then(|(lane, step)| crate::canvas::access::cell_readout(view, &cells, lane, step))
                 .unwrap_or_default();
+            let views = self.session.data_widgets.views_in(View::Larger);
+            let empty = (views.grid(shown.module, shown.widget)).is_some_and(loom_canvas::GridData::no_notes);
+            return if empty {
+                format!("{cell}. {}", crate::grid_edits::NO_NOTES)
+            } else {
+                cell
+            };
         }
         let focused = self.a11y.focus_in(View::Larger) == Some((shown.module, shown.widget));
         let (Some(part), true) = (self.a11y.curve.map(|curve| curve.part), focused) else {
@@ -400,24 +516,38 @@ impl App {
         (*id == close_id() || *id == backdrop_id()).then_some(Message::CloseLarger)
     }
 
-    /// The dialog's runtime stops: Close. Its body is the canvas's.
+    /// The dialog's runtime stops, in reading order: Close, then the list
+    /// where there is one. Its body, the last stop, is the canvas's.
     pub(crate) fn larger_stops(&self) -> Vec<UiId> {
-        if self.session.larger.shown.is_some() {
-            vec![close_id()]
-        } else {
-            Vec::new()
+        if self.session.larger.shown.is_none() {
+            return Vec::new();
         }
+        let mut stops = vec![close_id()];
+        stops.extend(self.larger_sets().map(|_| list_id()));
+        stops
     }
 
-    /// Where Tab goes from Close: back into the widget, either way, as the
-    /// dialog's two stops wrap (the WAI-ARIA modal dialog pattern).
-    pub(crate) fn larger_tab(&self, from: &UiId) -> Option<TabStep<Message>> {
-        (*from == close_id() && self.session.larger.shown.is_some()).then_some(TabStep::Send(Message::LargerWidget))
+    /// Where Tab goes from one of the dialog's runtime stops: to the next
+    /// one, `back` the other way, and from the ends into the widget, as the
+    /// dialog's stops wrap (the WAI-ARIA modal dialog pattern).
+    pub(crate) fn larger_tab(&self, from: &UiId, back: bool) -> Option<TabStep<Message>> {
+        let stops = self.larger_stops();
+        let at = stops.iter().position(|stop| stop == from)?;
+        let to = if back { at.checked_sub(1) } else { Some(at + 1) };
+        Some(match to.and_then(|to| stops.get(to)) {
+            Some(stop) => TabStep::To(stop.clone()),
+            None => TabStep::Send(Message::LargerWidget),
+        })
     }
 
-    /// Tab out of the widget: on to Close, either way.
-    pub(crate) fn tab_out_of_larger(&mut self) {
-        self.effect(Effects::focus(close_id()));
+    /// Tab out of the widget, the dialog's last stop: round to Close, or
+    /// `back` to the list over it, or to Close with no list.
+    pub(crate) fn tab_out_of_larger(&mut self, back: bool) {
+        let stops = self.larger_stops();
+        let to = if back { stops.last() } else { stops.first() };
+        if let Some(to) = to {
+            self.effect(Effects::focus(to.clone()));
+        }
     }
 
     /// Gives the larger view's widget the keys, inside a step grid on its
@@ -610,6 +740,36 @@ fn backdrop(scrim: &Color) -> Element {
         .opaque()
 }
 
+/// The room the list over a grid takes from the body: the room over its
+/// caption, the caption, the list, and the gap under it.
+const LIST_ROWS: f32 =
+    style::LARGER_LIST_TOP + style::LARGER_CAPTION_HEIGHT + style::LARGER_LIST_HEIGHT + style::LARGER_LIST_GAP;
+
+/// The list over the grid and the name of the active set beside it, at the
+/// grid's left edge.
+fn set_list(list: &SetList, dim: Color) -> Element {
+    let (labels, spoken) = list.choices.clone();
+    let select = Select::new(list.caption.clone(), labels, Some(list.chosen), style::select()).spoken(spoken);
+    let row = Element::row([
+        Element::select(select)
+            .key("list")
+            .described(format!("{} is active.", list.active))
+            .width(Length::Fixed(style::LARGER_LIST_WIDTH)),
+        Element::text(format!("Active: {}", list.active), style::CONTROL_TEXT).colour(dim),
+    ])
+    .spacing(style::SPACE_ROW)
+    .align_y(Align::Center)
+    .height(Length::Fixed(style::LARGER_LIST_HEIGHT));
+    let caption = Element::row([Element::text(list.caption.clone(), style::BODY_TEXT).colour(dim)])
+        .height(Length::Fixed(style::LARGER_CAPTION_HEIGHT));
+    Element::column([caption, row]).padding(loom_ui::Padding {
+        top: style::LARGER_LIST_TOP,
+        left: list.left,
+        bottom: style::LARGER_LIST_GAP,
+        ..loom_ui::Padding::default()
+    })
+}
+
 /// The dialog, centred over the backdrop: its title and Close, then its
 /// body, the canvas element of [`View::Larger`], then its readout.
 fn build(model: &Model) -> Element {
@@ -623,11 +783,24 @@ fn build(model: &Model) -> Element {
     .width(Length::FILL);
     let body = Element::custom(CANVAS)
         .width(Length::FILL)
-        .height(Length::FILL)
+        .height(match &model.list {
+            Some(list) => Length::Fixed(list.height),
+            None => Length::FILL,
+        })
         .min_height(0.0)
         .focus_target()
         .key("body")
         .access(Access::new(Role::Group, model.title.clone()));
+    // The list and its grid stand in the middle of the body together.
+    let middle = match &model.list {
+        Some(list) => Element::column([set_list(list, model.dim), body])
+            .width(Length::FILL)
+            .height(Length::FILL)
+            .min_height(0.0)
+            .align_y(Align::Center)
+            .background(style::LARGER_FILL),
+        None => body,
+    };
     let readout = Element::text(model.readout.clone(), style::CONTROL_TEXT)
         .colour(model.text)
         .key("readout");
@@ -635,7 +808,7 @@ fn build(model: &Model) -> Element {
         .align_y(Align::Center)
         .height(Length::Fixed(style::LARGER_READOUT_HEIGHT))
         .width(Length::FILL);
-    let dialog = Element::column([title, body, readout])
+    let dialog = Element::column([title, middle, readout])
         .padding(loom_ui::Padding {
             top: style::LARGER_PADDING_ENDS,
             right: style::LARGER_PADDING,

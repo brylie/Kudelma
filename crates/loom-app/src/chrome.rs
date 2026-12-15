@@ -201,9 +201,10 @@ impl App {
                 .help_next_stop(Some(from), back)
                 .map_or(TabStep::Leave, TabStep::To);
         }
-        // Tab from the larger view's Close goes back to its widget, the
-        // dialog's other stop (the WAI-ARIA modal dialog pattern).
-        if let Some(step) = self.larger_tab(from) {
+        // Tab from the larger view's Close or list goes to the dialog's
+        // next stop, its widget included (the WAI-ARIA modal dialog
+        // pattern).
+        if let Some(step) = self.larger_tab(from, back) {
             return step;
         }
         // The browser's search field is its dialog's only stop, so Tab and

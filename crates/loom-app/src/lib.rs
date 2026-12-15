@@ -418,6 +418,9 @@ enum Message {
     },
     /// Tab from the larger view's Close: back to its widget.
     LargerWidget,
+    /// Show another of the sets a grid in the larger view can show, from 0,
+    /// as its list picks.
+    LargerLane(usize),
     /// A drag of an inspector row's label: on Start, the row's Expose
     /// button for the enclosing surface; after it, none, since the drag
     /// holds the row (panels.md, Expose by drag, From the inspector). The
@@ -1042,6 +1045,7 @@ impl Message {
             | Self::CloseLarger
             | Self::OpenLarger { .. }
             | Self::LargerWidget
+            | Self::LargerLane(_)
             | Self::HelpExample
             | Self::HelpLink(_)
             | Self::CloseTileMenu
@@ -1604,7 +1608,9 @@ impl App {
             &self.session.controller,
             &self.session.hierarchy,
             self.session.grid.newest_any(),
+            &self.session.lights,
         );
+        self.follow_larger_list();
         crate::data_widgets::fill_marks(
             &mut self.session.values,
             &self.session.controller,
@@ -3020,6 +3026,7 @@ impl App {
                 self.open_larger(self.view_of_tile(tile), tile, widget);
             }
             Message::LargerWidget => self.focus_larger_widget(),
+            Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
             Message::EnterPane { back } => {

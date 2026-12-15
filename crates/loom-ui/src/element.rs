@@ -530,6 +530,15 @@ impl Element {
         self
     }
 
+    /// Describes the element's node as `words`, beside the name and the
+    /// value its kind gives it, as a select's. It needs a node already.
+    #[must_use]
+    pub fn described(mut self, words: impl Into<String>) -> Self {
+        debug_assert!(self.access.is_some(), "an element with no node has no description");
+        self.access = self.access.take().map(|access| access.description(words));
+        self
+    }
+
     /// `text`, set in `style`, on one line.
     pub fn text(text: impl Into<String>, style: TextStyle) -> Self {
         Self::new(

@@ -133,6 +133,17 @@ impl App {
                     // whole steps (panel-widgets.md, Step grid, Playing
                     // step).
                     if let loom_core::WidgetKind::Grid { spec } = w.kind {
+                        // One that draws one lane at a time reads which.
+                        // The same entry as `chord_scale_light`'s.
+                        if let Some(choice) = spec.one_of {
+                            return (d.display_index(choice.display))
+                                .map(|display| {
+                                    let range = Some(d.displays[display].range);
+                                    ((id, index, 0), (module, display), range, None, false)
+                                })
+                                .into_iter()
+                                .collect::<Vec<_>>();
+                        }
                         return spec
                             .lanes
                             .iter()
@@ -217,12 +228,12 @@ impl App {
         })
     }
 
-    /// The patch's Scale module's `active` readout, watched wherever its
+    /// The patch's Scale module's `active` display, watched wherever its
     /// tile is while any Chord has chord lists: the Root list offers the
     /// active scale's steps, so a scale switched by a cable reaches the
     /// lists even with the Scale module off screen and nothing else moving
     /// (p2-modules.md, The chord picker). On screen, it is the same light
-    /// as the readout's own, so it is watched once.
+    /// as its grid's own, so it is watched once.
     fn chord_scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
         let lists = graph
@@ -235,15 +246,12 @@ impl App {
         let d = graph.node(id)?.descriptor;
         let active = display!(pitch::SCALE, "active");
         let display = active.is_of(d).then(|| active.index())?;
-        let (index, w) =
-            (d.panel.widgets.iter().enumerate()).find(|(_, w)| w.reads_display() && w.bind() == active.name())?;
-        Some((
-            (id.0, index, 0),
-            (id, display),
-            lights::range(d, w),
-            lights::readout(d, w),
-            false,
-        ))
+        let index = d.panel.widgets.iter().position(|w| match w.kind {
+            loom_core::WidgetKind::Grid { spec } => (spec.one_of).is_some_and(|choice| choice.display == active.name()),
+            _ => false,
+        })?;
+        let range = Some(d.displays[display].range);
+        Some(((id.0, index, 0), (id, display), range, None, false))
     }
 
     /// The trigger lights on the watched list now.

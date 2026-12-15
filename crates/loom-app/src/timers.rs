@@ -170,6 +170,7 @@ impl Timer {
             | Message::CloseLarger
             | Message::OpenLarger { .. }
             | Message::LargerWidget
+            | Message::LargerLane(_)
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)
             | Message::Panic

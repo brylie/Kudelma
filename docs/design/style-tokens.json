@@ -4792,6 +4792,56 @@
           }
         }
       },
+      "larger_list": {
+        "$type": "dimension",
+        "$value": { "value": 135, "unit": "px" },
+        "$description": "The list over a step grid in the larger view that picks which of its module's sets it shows: 9 grid units, as a list on a tile.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_list_top": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room over that list's caption, so its letters start 8 px under the edge of the fill.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_caption": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "That list's caption row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_list_row": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "That list's own row, at least a pointer target high.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_list_gap": {
+        "$type": "dimension",
+        "$value": { "value": 15, "unit": "px" },
+        "$description": "The room between that list and the grid: 1 grid unit.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "larger_zoom": {
         "$type": "number",
         "$value": 1.5,

@@ -45,23 +45,26 @@ impl ModuleDescriptor {
 
     /// Width and height of the module's panel for these parameter values, in
     /// grid units: the declared size, less the columns only hidden displays
-    /// used and, when a control is hidden, the rows only hidden widgets
-    /// used. Values that are missing count as the defaults.
+    /// used and, when a control, a step grid, or a curve is hidden, the rows
+    /// only hidden widgets used. Values that are missing count as the
+    /// defaults.
     pub fn panel_size(&self, values: &[f32]) -> (u8, u8) {
         let panel = &self.panel;
         let hidden = |w: &Widget| !self.is_widget_shown(w, values);
+        // A hidden control, step grid, or curve takes its rows and keeps the
+        // panel's width. A hidden display takes its columns.
+        let keeps_width = |w: &Widget| w.is_control() || w.data_slot().is_some();
         let columns: Vec<PanelSpan> = panel
             .widgets
             .iter()
             .map(|w| PanelSpan {
                 start: w.x,
                 len: self.widget_size(w).0,
-                // A hidden control keeps the panel's width.
-                hidden: !w.is_control() && hidden(w),
+                hidden: !keeps_width(w) && hidden(w),
             })
             .collect();
         let width = panel.width - closed_lines(panel.width, &columns).len() as u8;
-        if !panel.widgets.iter().any(|w| w.is_control() && hidden(w)) {
+        if !panel.widgets.iter().any(|w| keeps_width(w) && hidden(w)) {
             return (width, panel.height);
         }
         let rows: Vec<PanelSpan> = panel

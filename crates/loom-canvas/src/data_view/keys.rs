@@ -78,6 +78,9 @@ pub struct GridNotes {
     pub numbered: bool,
     /// The cell that is the root, which can be off, if the grid shows one.
     pub root: Option<usize>,
+    /// Which of several sets this is, "Scale 2", in place of the lane's
+    /// label. Empty on a grid with one set.
+    pub name: String,
 }
 
 /// What a root cell adds to its words: "E flat, on, root".

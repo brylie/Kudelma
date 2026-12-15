@@ -393,3 +393,26 @@ fn a_copy_takes_the_held_note() {
     let (out, _) = run(&mut Quantiser::new(), &major, &[0.0], &[], &[pitch(115.0)], &[0.0]);
     assert_eq!(out, [note12(2, 0)]);
 }
+
+/// The `note` display gives the class held, counted from 1 whatever its
+/// octave, and 0 while none is held: before the first frame, after a reset,
+/// and with an empty scale.
+#[test]
+fn the_note_display_counts_the_class_held_from_1() {
+    let shown = |module: &Quantiser| {
+        let mut values = [f32::NAN];
+        module.displays(&mut values);
+        values[0]
+    };
+    let tables = tables(BuiltIn::Equal12.tuning(), &[&MAJOR, &[]]);
+    let mut module = Quantiser::new();
+    assert_eq!(shown(&module), 0.0);
+    for (cents, note) in [(0.0, 1.0), (1_120.0, 12.0), (-1_000.0, 3.0), (1_900.0, 8.0)] {
+        module.reset();
+        assert_eq!(shown(&module), 0.0, "a reset holds no note");
+        let _ = run(&mut module, &tables, &[0.0], &[], &[pitch(cents)], &[0.0]);
+        assert_eq!(shown(&module), note, "{cents} cents");
+    }
+    let _ = run(&mut module, &tables, &[1.0], &[], &[pitch(0.0)], &[0.0]);
+    assert_eq!(shown(&module), 0.0, "an empty scale holds no note");
+}

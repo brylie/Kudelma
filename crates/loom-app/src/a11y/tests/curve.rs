@@ -146,7 +146,7 @@ fn a_marked_point_is_kept_and_the_line_says_why() {
     let session = &mut ui.app_mut().session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let _ = ui.redraw();
     let middle = curve("curve").with("point").with(1u64).with("time");
     let last = curve("curve").with("point").with(2u64).with("level");

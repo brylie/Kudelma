@@ -120,6 +120,29 @@ pub const LARGER_TITLE_HEIGHT: f32 = DARK.chrome.panels.larger_title;
 /// The larger view's readout row under its widget.
 pub const LARGER_READOUT_HEIGHT: f32 = DARK.chrome.panels.larger_readout;
 
+/// The width of the larger view's list over a grid that shows one of its
+/// module's sets.
+pub const LARGER_LIST_WIDTH: f32 = DARK.chrome.panels.larger_list;
+
+/// The room over that list's caption.
+pub const LARGER_LIST_TOP: f32 = DARK.chrome.panels.larger_list_top;
+
+/// The caption row of that list.
+pub const LARGER_CAPTION_HEIGHT: f32 = DARK.chrome.panels.larger_caption;
+
+/// That list's own row.
+pub const LARGER_LIST_HEIGHT: f32 = DARK.chrome.panels.larger_list_row;
+
+/// The room between that list and the grid.
+pub const LARGER_LIST_GAP: f32 = DARK.chrome.panels.larger_list_gap;
+
+/// The fill behind the larger view's widget, the panel's own, which its list
+/// stands on too.
+pub const LARGER_FILL: loom_ui_core::Color = DARK.surfaces.tile;
+
+/// Text beside a control that only tells, as a caption on a tile.
+pub const TEXT_DIM: loom_ui_core::Color = DARK.surfaces.text_dim;
+
 /// The zoom the larger view draws its widget at.
 pub const LARGER_ZOOM: f32 = DARK.chrome.panels.larger_zoom;
 

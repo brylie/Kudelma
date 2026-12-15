@@ -230,3 +230,36 @@ fn the_selected_part_has_a_mark() {
         "a band, then the line over it"
     );
 }
+
+/// A larger view whose dialog's Close has the keys draws no focus ring, and
+/// keeps the mark on the selected point: it says what Delete and a drag act
+/// on, not where the keys are.
+#[test]
+fn the_selected_part_keeps_its_mark_while_the_keys_are_beside_it() {
+    let (scene, views) = (scene(), views());
+    let selection = BTreeSet::from([TILE]);
+    let canvas = CanvasModel::new(&scene, &selection).data(&views);
+    let mut state = focused();
+    key(&canvas, &mut state, Key::Enter);
+    assert_eq!(selected(&state).map(|(part, _)| part), Some(CurvePart::Point(0)));
+    let drawn = |beside: bool| {
+        let model = CanvasModel::new(&scene, &selection)
+            .data(&views)
+            .in_larger_view()
+            .focus_policy(crate::CanvasFocusPolicy {
+                text_field_keys: beside,
+                ..crate::CanvasFocusPolicy::default()
+            });
+        let overlay = model.overlay(&state, &crate::input::LinesCache::default());
+        let count = |colour| {
+            let like = loom_ui::paint::Shape::new(Rect::default(), 0.0, colour, colour, 0.0).border();
+            (overlay.shapes.iter()).filter(|shape| shape.border() == like).count()
+        };
+        (
+            count(canvas.style.roles.focus),
+            count(canvas.style.canvas.part_focus_ring),
+        )
+    };
+    assert_eq!(drawn(false), (1, 1));
+    assert_eq!(drawn(true), (0, 1));
+}

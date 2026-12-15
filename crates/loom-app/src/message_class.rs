@@ -115,6 +115,7 @@ impl Message {
             | Self::CloseLarger
             | Self::OpenLarger { .. }
             | Self::LargerWidget
+            | Self::LargerLane(_)
             | Self::RowDrag(..)
             | Self::Key(_)
             | Self::File(FileAction::Close) => INPUT,

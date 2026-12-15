@@ -79,6 +79,9 @@ pub struct Select {
     /// a panel of many selects can hand each the same list, so a clone
     /// copies no label.
     pub(crate) options: Arc<[String]>,
+    /// The options' words for a screen reader, or empty when they are the
+    /// labels.
+    pub(crate) spoken: Arc<[String]>,
     pub(crate) chosen: Option<usize>,
     pub(crate) from: Option<usize>,
     pub(crate) style: SelectStyle,
@@ -101,6 +104,7 @@ impl Select {
         Self {
             name: name.into(),
             options,
+            spoken: Arc::new([]),
             chosen,
             from: None,
             style,
@@ -132,6 +136,21 @@ impl Select {
         self
     }
 
+    /// Says each option as `words` says it, one for each option, where its
+    /// label has a short form that is not read well: "root E flat" for
+    /// "root Eb".
+    #[must_use]
+    pub fn spoken(mut self, words: Vec<String>) -> Self {
+        debug_assert_eq!(words.len(), self.options.len(), "each option has its words");
+        self.spoken = words.into();
+        self
+    }
+
+    /// What a screen reader hears for the option at `index`.
+    pub(crate) fn words(&self, index: usize) -> &str {
+        (self.spoken.get(index).or_else(|| self.options.get(index))).map_or("", String::as_str)
+    }
+
     /// Where its steps start, and where its list opens: the step's start
     /// when the app gave one, otherwise the chosen option.
     pub(crate) fn start(&self) -> Option<usize> {
@@ -153,7 +172,10 @@ impl Select {
             ..States::default()
         };
         Access::new(Role::ComboBox, self.name.clone())
-            .value(Value::Text(self.label().to_owned()))
+            .value(Value::Text(
+                self.chosen
+                    .map_or_else(String::new, |index| self.words(index).to_owned()),
+            ))
             .action(Action::Increment)
             .action(Action::Decrement)
             .action(Action::Expand)
@@ -444,7 +466,7 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
             right: style.row_padding_x,
         })
         .access(
-            Access::new(Role::ListBoxOption, label)
+            Access::new(Role::ListBoxOption, open.select.words(index))
                 .states(States {
                     selected: highlighted,
                     ..States::default()

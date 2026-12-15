@@ -553,7 +553,23 @@ fn the_registry_refuses_each_bad_keys_grid() {
         unit: "",
         options: crate::ParamOptions::DEFAULT,
     };
-    static PARAMS: [crate::ParamSpec; 3] = [
+    static PARAMS: [crate::ParamSpec; 5] = [
+        crate::ParamSpec {
+            name: "count",
+            min: 1.0,
+            max: 2.0,
+            default: 1.0,
+            ..ROOT
+        }
+        .integer(),
+        crate::ParamSpec {
+            name: "many",
+            min: 1.0,
+            max: 3.0,
+            default: 1.0,
+            ..ROOT
+        }
+        .integer(),
         ROOT.integer(),
         crate::ParamSpec {
             name: "past",
@@ -563,21 +579,67 @@ fn the_registry_refuses_each_bad_keys_grid() {
         .integer(),
         crate::ParamSpec { name: "loose", ..ROOT },
     ];
+    const LEVEL: crate::DisplaySpec = crate::DisplaySpec {
+        name: "active",
+        label: "Active",
+        description: "Which set is active.",
+        kind: DisplayKind::Level,
+        range: crate::DisplayRange {
+            min: 0.0,
+            max: 8.0,
+            unit: "",
+            format: crate::DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    };
+    static DISPLAYS: [crate::DisplaySpec; 2] = [
+        LEVEL,
+        crate::DisplaySpec {
+            name: "fired",
+            kind: DisplayKind::Trigger,
+            ..LEVEL
+        },
+    ];
     let check = |slot, spec: GridSpec| {
         let module = ModuleDescriptor {
             params: &PARAMS,
+            displays: &DISPLAYS,
             ..ring_module(&SLOTS, slot, spec)
         };
         module.check_panel()
     };
     const NOTES: GridLane = GridLane::new("Scale");
+    const SETS: GridSpec = GridSpec::keys(&[NOTES, NOTES]);
     let one = |lane: GridLane| -> &'static [GridLane] { Box::leak(Box::new([lane])) };
     let good = GridSpec::keys(one(NOTES.root("root")));
     assert!(check("notes", good).is_ok(), "{:?}", check("notes", good));
     assert_eq!(good.size(), (14, 8));
+    let sets = SETS.one_of("active", "count");
+    assert!(check("two", sets).is_ok(), "{:?}", check("two", sets));
+    assert_eq!(sets.size(), (14, 8), "one set shows at a time");
     let cases = [
         ("values", GridSpec::keys(&[NOTES]), "one gate lane"),
         ("two", GridSpec::keys(&[NOTES, NOTES]), "one gate lane"),
+        ("two", SETS.one_of("none", "count"), "a display value"),
+        ("two", SETS.one_of("fired", "count"), "not a trigger"),
+        ("two", SETS.one_of("active", "none"), "how many lanes"),
+        ("two", SETS.one_of("active", "many"), "how many lanes"),
+        ("two", SETS.one_of("active", "root"), "how many lanes"),
+        (
+            "two",
+            GridSpec::keys(Box::leak(Box::new([NOTES, NOTES.playing("active")]))).one_of("active", "count"),
+            "no playing step",
+        ),
+        (
+            "two",
+            GridSpec::new(&[NOTES, NOTES], 12).one_of("active", "count"),
+            "only a keys grid draws",
+        ),
+        (
+            "notes",
+            GridSpec::new(&[NOTES], 12).empty("Nothing plays."),
+            "only a keys grid draws",
+        ),
         ("short", GridSpec::keys(&[NOTES]), "holds 64 steps"),
         ("marked", GridSpec::keys(&[NOTES]), "no step attributes"),
         ("notes", GridSpec::keys(one(NOTES.length("root"))), "no length"),

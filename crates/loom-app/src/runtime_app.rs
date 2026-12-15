@@ -124,7 +124,8 @@ impl loom_ui::App for App {
 
     /// What a choice in one of the runtime's selects means.
     fn chose(&self, id: &UiId, index: usize) -> Option<Message> {
-        self.preferences_chose(id, index)
+        self.larger_chose(id, index)
+            .or_else(|| self.preferences_chose(id, index))
             .or_else(|| self.inspector_chose(id, index))
             .or_else(|| self.matrix_chose(id, index))
     }

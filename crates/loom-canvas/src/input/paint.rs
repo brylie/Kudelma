@@ -1002,6 +1002,29 @@ impl CanvasModel<'_> {
                         ));
                         return;
                     }
+                    // A keys grid's caption says which set it shows and
+                    // when it holds no notes, so it follows the cells. The
+                    // larger view has no caption row: its list, its readout,
+                    // and its title name the set.
+                    TextKind::Caption(widget)
+                        if self
+                            .grid_parts(module.id, widget)
+                            .is_some_and(|(view, _, data)| !view.larger && data.notes.is_some()) =>
+                    {
+                        let caption = self.grid_parts(module.id, widget).and_then(|(view, _, data)| {
+                            data.notes_caption(view.lanes.first().map_or("", |lane| &lane.label))
+                        });
+                        painter.text(&one_line(
+                            &crate::scene::fit_label(caption.as_deref().unwrap_or_default(), item.width, item.size),
+                            label_px,
+                            item.width * zoom,
+                            item.align,
+                            to_screen(item.anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                        return;
+                    }
                     // The keys have no caption: the C key carries its note
                     // name at its foot, dark on the white key and light
                     // while it is held. At the middle zoom step it is

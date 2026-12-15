@@ -551,7 +551,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .panel
         .widgets
         .iter()
-        .map(|w| !w.is_control() && !d.is_widget_shown(w, values))
+        .map(|w| !w.is_control() && w.data_slot().is_none() && !d.is_widget_shown(w, values))
         .collect();
     if displays.iter().any(|&h| h) {
         close_up_columns(&mut panel, &displays);
@@ -560,7 +560,12 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .panel
         .widgets
         .iter()
-        .map(|w| w.is_control() && d.param_index(w.bind()).is_some_and(|i| !d.is_shown(i, values)))
+        .map(|w| {
+            let control = w.is_control() && d.param_index(w.bind()).is_some_and(|i| !d.is_shown(i, values));
+            // A step grid or a curve closes up as a control does: its rows
+            // go, and the tile keeps its width.
+            control || (w.data_slot().is_some() && !d.is_widget_shown(w, values))
+        })
         .collect();
     if hidden.iter().any(|&h| h) {
         close_up(&mut panel, &hidden);

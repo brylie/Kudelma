@@ -737,7 +737,8 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 **Status:** Implemented. Code: `ModuleDescriptor::never_shown_together` in `loom-core/src/descriptor/panel.rs`, `close_up` in `loom-app/src/scene.rs`, `ModuleDescriptor::panel_size` in `loom-core/src/descriptor/panel/closing.rs`.
 
 - Two widgets may stand on the same grid cells when they never show together: both show only under choices of one parameter, and no choice shows both. The Delay's Change (Clean and Diffuse) and Interval (Shimmer) share one place in their row.
-- A control's condition is its parameter's `shown_when`. A display's condition is its own.
+- A control's condition is its parameter's `shown_when`. A display's condition is its own, and so is a step grid's or a curve's.
+- A step grid or a curve that is hidden closes up as a control does: its rows go, and the tile keeps its width. A hidden display takes its columns with it.
 - The registry checks the rule pair by pair. Two widgets that overlap are refused when either has no condition, when their conditions name different parameters, or when one choice shows both.
 - A row that closes up keeps the smallest gap between widgets that stand apart. Two widgets in one place leave no gap, so they never close a spaced row up to touching.
 - *Why:* a mode that swaps one control for another keeps it where the hand expects it, and the panel is no wider than the mode that needs the most room. *Why pair by pair:* a widget shown in two modes can share with two others, each shown in one of them.
