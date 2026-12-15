@@ -70,6 +70,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Tape processing, 2026-12-12](research/2026-12-12-tape-processing.md) | Published theory of tape saturation, loss, head bump, wow and flutter, and noise, and what tape effects commonly offer, behind the Tape module and the shared tape DSP |
 | [Spike recovery, the bell near Nyquist, and make-up gain, 2026-12-12](research/2026-12-12-spike-recovery-and-bell.md) | How long Dynamics and the All-Pass stay affected after a huge spike and the fixes, a matched bell on the EQ's own filter, and a draft for automatic make-up gain |
 | [Wavetable aliasing, 2026-12-04](research/2026-12-wavetable-aliasing.md) | Aliasing and the loss in the top band, measured for each level spacing and length, behind ADR-0065 |
+| [Physical modelling of acoustic instruments, 2026-12-15](research/2026-12-15-physical-modelling.md) | Which models cover which acoustic instruments, what prototypes of them cost, and what playing techniques need, with no recorded audio |
 
 ## Benchmarks
 
