@@ -21,13 +21,21 @@ Two things set the order:
 
 A step is finished when it passes its [gate](../design/physical-instruments.md#the-gate-of-a-step). The first instrument of a step comes first. The others are its near relatives, mostly the same code with other numbers.
 
+**Places to stop, review, and merge:**
+
+| When | What is merged | What Brylie does |
+|---|---|---|
+| A step passes its gate | One pull request: the sketch or algorithm, its tests, scenes, and findings. `main` is complete after each one. | Reviews, merges, and listens when there is time |
+| A family's specification is agreed | One pull request: its modules, faces, help, and an example patch | Plays it in the app |
+| A stage ends | One pull request: a scene where the stage's instruments play together, and improvements to the weakest | Listens to the whole, and says what to improve before the next stage |
+
 ### Stage A. Things that ring by themselves
 
 Hit or pluck them and let go. The player's movement is short, so these are the simplest to make convincing.
 
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
-| A1 | **Marimba**, xylophone, vibraphone, glockenspiel | Tuned sets of modes, a mallet with hardness, damping, even loudness over the range, and the whole way from the lab to a module and a patch | The modal bank in `loom-dsp` | A2, A4, B1 (bodies), D1 (hammer), E3, E4 |
+| A1 | **Marimba**, xylophone, vibraphone, glockenspiel | Tuned sets of modes, a mallet with hardness, damping, and even loudness over the range. Its module is the first to go the whole way from the lab to a patch, once its specification is agreed. | The modal bank in `loom-dsp` | A2, A4, B1 (bodies), D1 (hammer), E3, E4 |
 | A2 | **Tubular bells**, singing bowl, kalimba, celesta | Modes that are not in tune with each other, pairs that beat, a thumb pluck | A1 | E3, E4 |
 | A3 | **Nylon-string guitar**, harp, steel-string guitar, lute, koto, kora | The string, its stiffness and loss, the place and kind of pluck, and a body | A1 | B1, D1, D2, D3, E6 |
 | A4 | **Timpani**, toms, bass drum, snare, frame and hand drums | A skin, pitch that falls after a hard hit, hand and stick strokes, snares | A1 | E4 |
@@ -39,7 +47,7 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
-| B1 | **Viola**, with one good long note | Friction, and the gesture layer: speed, force, and place that move together. An LFO can be the bow. | A3 | B2, C1, D3, E3 |
+| B1 | **Viola**, with one good long note | Friction, and the gesture layer: speed, force, and place that move together. An LFO can be the bow. The bow's length as a [cycle](../design/physical-instruments.md#breath-and-bow-are-cycles). | A3 | B2, C1, D3, E3 |
 | B2 | **Viola** techniques: long, joined, short, and coloured notes | Techniques as settings, and switching between them while playing. *Pizzicato* comes from A3. | B1 | C1 to C4, D2 |
 | B3 | **Cello**, violin, double bass | One model over a whole family of sizes | B2 | C1, C4 |
 | B4 | **String section** | Many players who differ a little | B3 | C4, E5 |
@@ -51,7 +59,7 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
-| C1 | **Clarinet**, bass clarinet | Breath and tongue as gestures, a reed, a tube, and tuning that is corrected for each note | B2 | C2, C3, C4, E1 |
+| C1 | **Clarinet**, bass clarinet | Breath, with its [cycle](../design/physical-instruments.md#breath-and-bow-are-cycles), and tongue as gestures, a reed, a tube, and tuning that is corrected for each note | B2 | C2, C3, C4, E1 |
 | C2 | **Flute**, piccolo, recorder, shakuhachi, pan flute | An air jet, breath noise, overblowing with a wide safe middle | C1, A5 | E1, E2 |
 | C3 | **Oboe**, bassoon, saxophones, duduk | A cone, and a double reed | C1 | E1 |
 | C4 | **Horn**, trumpet, trombone, tuba | Lips that follow the note, a bell, mutes, the bright edge of loud notes | C1 | E5 (the mouth as a tube) |
@@ -158,7 +166,7 @@ Steps D3 and E4 are likely to need recent methods, so they need a patent check (
 
 ### Rubbed solids (MT-ACOUS-12)
 
-- Bowed vibraphone and crotales, glass armonica, rubbed glass rods, waterphone, musical saw, rubbed drum and gong.
+- Bowed vibraphone and crotales, glass armonica, Cristal Baschet, waterphone, musical saw, rubbed drum and gong.
 - **Techniques:** slow swells, a wet finger, a rubber ball drawn over the surface.
 
 ### Gongs, cymbals, and steel pans (MT-ACOUS-13)

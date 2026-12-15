@@ -227,7 +227,7 @@ impl Scene {
     }
 
     /// The voice of each note: the first that is free, where a voice stays
-    /// taken for [`RINGS_ON`] after its note, unless the next note starts just
+    /// taken for `RINGS_ON` after its note, unless the next note starts just
     /// where it ends, which is the same player going on.
     #[must_use]
     pub fn voices(&self) -> Vec<usize> {

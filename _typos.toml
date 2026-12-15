@@ -25,5 +25,7 @@ trak = "trak"
 writeable = "writeable"
 # Tuplets: a beat split into a number of equal parts it does not usually hold.
 tuplets = "tuplets"
+# The Cristal Baschet, an instrument of rubbed glass rods.
+Cristal = "Cristal"
 # The serial group of the theory catalogue's IDs, as in TH-SER-01.
 SER = "SER"

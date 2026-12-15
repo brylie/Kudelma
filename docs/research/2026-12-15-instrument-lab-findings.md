@@ -32,7 +32,7 @@ Notes are 110, 220, 440, and 880 Hz; the flute starts at 220 Hz. No run gave a v
 
 ## Findings
 
-1. **The bowed string needs a stroke, not a level.** It is in tune and slow to speak: 285 ms at 220 Hz and 640 ms at 440 Hz. Force decides this. At 220 Hz it speaks after 455 ms at 0.53 N, 175 ms at 0.95 N, 60 ms at 1.7 N, and 20 ms at 3 N, where the tone turns harsh. A player presses at the start and then lets go. This is the first thing a gesture layer should do, and the best test of it.
+1. **The bowed string needs a stroke, not a level.** It is in tune and slow to speak: 285 ms at 220 Hz and 640 ms at 440 Hz. Force, speed, and place all change this, and not evenly. At 220 Hz, with the rest at its default, it speaks after 215 ms at a force of 0.3 N, 455 ms at 0.53 N, 175 ms at 0.95 N, 60 ms at 1.7 N, and 20 ms at 3 N, where the tone turns harsh. It also speaks after 45 ms at a slow bow (0.125 m/s), and after 55 ms far from the bridge (23%), both with a softer tone. So a short press at the start, or a bow that starts slowly, may give a quick attack that a steady bow does not. This is the first thing a gesture layer should do, and the best test of it.
 2. **The bowed string jumps to its octave** at a bow speed of 0.5 m/s with the force left at its default. Force should follow speed.
 3. **Brass plays only where the lip suits the note.** With the lip below about 70% of the note it gives no steady pitch, and above 80% it goes sharp. So the gesture should set the lip from the pitch. More breath makes it speak sooner: 260 ms at 80%, 75 ms at 160%.
 4. **The reed behaves like a reed.** It is silent up to 30% of the pressure that shuts it and speaks at 40%, as theory says. More breath makes it speak sooner and louder, and hardly moves the pitch.
@@ -47,6 +47,6 @@ The lab names each method. These were opened and read for the sketches: the sect
 
 ## Where to start
 
-1. Finish the marimba: tuned bars, mallets, even loudness over the range, and the whole way to a module and a patch.
+1. Finish the marimba in the lab: tuned bars, mallets, and even loudness over the range. Its module follows once its specification is agreed.
 2. Beside it, try a stroke for the bowed string in the lab, with finding 1 as its test.
 3. Then try breath on the reed with the same layer. If one layer serves both, the architecture recommended in the specification holds. If not, that is the evidence for another one.

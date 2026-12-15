@@ -200,6 +200,7 @@ Goal: acoustic instruments that are part of the patch, and answer whatever moves
 2. He patches a slow LFO to the bow speed. The viola now bows itself, back and forth. A second LFO moves the bow towards the bridge, and the tone turns glassy.
 3. He switches from *legato* to *pizzicato* and back while the patch plays.
 4. He adds a flute whose breath follows a random source, a marimba on a Euclidean rhythm, and a section of eight cellos. The audio load stays low.
-5. Mira opens the patch. It is a few kilobytes, with no sample library to find or buy.
+5. He lets the flute run out of breath. It plays in phrases now, and when it breathes in, the marimba answers.
+6. Mira opens the patch. It is a few kilobytes, with no sample library to find or buy.
 
 Requirements: FR-LIB-32, NFR-PERF-01, NFR-PERF-09. Specification: [physical instruments](../design/physical-instruments.md).

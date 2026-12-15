@@ -16,6 +16,8 @@ A musician patches and plays a whole orchestra, and instruments from many other 
 
 Sampled instruments cannot do this. They take gigabytes, and they only replay what somebody recorded. A calculated instrument takes almost no space and answers every movement.
 
+This is a large goal, and it is meant to be. It is reached by many small steps, each worth having alone, and by not giving up on an instrument until it is good.
+
 LoomDSP is a gift, so these instruments must be safe to give: our own code, from published methods, with sources named.
 
 ## What "done" means
@@ -75,6 +77,25 @@ Full physical detail is not the aim. The aim is an instrument that sounds right 
 
 Physics earns its cost where the player touches the instrument, because that is where it answers back. Ordinary synthesis and filters do the rest, many of which `loom-dsp` already has.
 
+## Breath and bow are cycles
+
+A player breathes in and out. A bow goes down and up. Bellows open and close. Each is a cycle with a limited length, and it shapes music: phrases are as long as a breath. LoomDSP is built on phase, and a phase is such a cycle. So an instrument that is blown, bowed, or pumped has one:
+
+1. **The cycle is a phase,** from 0 to 1: how much of the breath, the bow, or the bellows is used. The player can see it, and the patch can read it.
+2. **Playing uses it up.** The model works out the flow of air or the speed of the bow in any case, and that is what drains the supply. A loud note ends sooner, and no extra rule is needed for it.
+3. **So a long note is a gentle one.** Soft breath lasts longer, and it also gives fewer and weaker high harmonics, as the model already does. Length, loudness, and tone belong together, as they do for a real player.
+4. **At the end, the player turns.** The bow changes direction. The breath is taken anew, which needs a moment of silence. Where the notes leave a gap, the breath is taken there.
+5. **The patch can follow it.** A trigger marks each turn, so other parts can breathe with the player.
+6. **The patch can lead it.** A phase from elsewhere can drive the cycle. One slow phase can then make a whole section breathe, or bow together.
+7. **Players in a section need not breathe together.** Small differences between them keep a long chord sounding without a gap.
+8. **Endless is a choice.** Drones, bagpipes, organs, and players who breathe in circles never stop, and some patches must not.
+
+An instrument that is struck or plucked has no such cycle.
+
+The way this reaches the player, as ports and controls, is for each family's specification. The bow tries it first (step B1), then the breath (step C1).
+
+*Why:* LoomDSP makes living systems, and nothing is closer to life than breath.
+
 ## Recommended architecture
 
 This is a starting point with its reasons, not a decision. The first instruments test it, and an ADR settles it ([below](#who-decides-what)).
@@ -111,7 +132,7 @@ Each instrument is an experiment until it sounds right. This loop keeps experime
 4. **Listen and measure.** Play it. Read its report, its picture, and a sweep of each control. Compare it with a recording where the terms allow.
 5. **Put it on the [listening list](#working-without-stopping)** once the numbers are good. Good numbers do not prove a good sound, so Brylie's ear has the last word.
 6. **Write down what was learned,** also what failed, in a dated snapshot in `docs/research/`, one for each family.
-7. **Finish it.** Write the family's specification, with the recipe, its sources, its controls, and its techniques. Once it is Agreed, move the code from the sketch to its crate with tests, delete the sketch, and build the module, its face, its help, and an example patch.
+7. **Finish it.** Pass the [gate](#the-gate-of-a-step), and draft the family's specification, with the recipe, its sources, its controls, and its techniques. Once it is Agreed, move the code from the sketch to its crate with tests, delete the sketch, and build the module, its face, its help, and an example patch.
 
 Finish the first instrument of a step before its relatives. *Why:* the first one tests the whole way from the lab to a patch, and the rest are then mostly numbers.
 
@@ -129,11 +150,15 @@ The [catalogue](../product/instrument-catalogue.md#the-order) orders the work in
 
 The relatives of the first instrument meet points 1 to 4 too.
 
+**The gate is a gate of the lab.** A step that passes it is finished, with no module yet, and the next step can start. Its pull request holds the sketch or the algorithm, its tests and scenes, and its snapshot. When the family's first instrument is in it, its description also holds a draft of the family's specification.
+
+**The module follows.** When Brylie agrees to the specification of a family, building its modules, faces, help, and example patch goes before any new step.
+
 ### Working without stopping
 
-A coding agent can work through the whole order alone. These rules keep it going, and keep it honest:
+A coding agent can work through the whole order alone, with [natural places to stop, review, and merge](../product/instrument-catalogue.md#the-order). These rules keep it going, and keep it honest:
 
-1. **One step at a time, in order,** each in its own pull request of a size a person can review.
+1. **One step at a time, in order,** each in its own pull request of a size a person can review. Branch from `main`. A step that needs an unmerged one branches from that step's branch, and says so in its pull request.
 2. **Brylie's listening does not block the next step.** Each pull request has a listening list: which scenes to play, how to play the instrument in the lab, what to listen for, and what the agent is unsure of. Never write that something sounds good. An agent cannot hear; write what was measured.
 3. **What Brylie hears comes first.** When Brylie says that an instrument needs work, that goes before any new step.
 4. **At most three steps wait for Brylie's review.** After that the agent improves what exists instead of adding more. *Why:* a wrong foundation is cheap to change under three steps and costly under ten.
@@ -141,7 +166,7 @@ A coding agent can work through the whole order alone. These rules keep it going
 6. **When a step does not pass after three different recipes,** write down what was tried and what went wrong, mark the step as waiting, and take the next one that does not build on it.
 7. **Never change a limit, a test, or a saved report to make a step pass.** Propose the change, with the evidence, and wait for Brylie.
 8. **Stop and ask** before building a method that a live patent may cover, adding a dependency, using a recording with unclear terms, or building an instrument that may be sacred or restricted. The rest of the work goes on.
-9. **Modules wait for agreement.** Sketches, algorithms, and research need none. The module a player sees is built once its family's specification is Agreed.
+9. **Modules wait for agreement, and steps do not.** Sketches, algorithms, and research need none. A specification that is not yet agreed stays in the description of the pull request, not in a file, because `main` holds only agreed ones. Go on with the next step while it waits.
 
 The work is finished when every step has passed its gate, and Brylie has listened to each instrument and agreed.
 
@@ -168,6 +193,8 @@ The developer does not stop to ask about the first two rows. A wrong turn in a s
 5. What does a whole voice cost inside the engine, with its gesture and its cables?
 6. How do strings that share one instrument work: a strummed guitar, a piano with its pedal down, a sitar's sympathetic strings?
 7. Can a light model give a believable gong or cymbal?
+8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. The recommendation is `loom.acoustic.*`, in the Sources family. The first family's specification settles it.
+9. How does the [cycle of breath and bow](#breath-and-bow-are-cycles) feel best: is an endless supply the normal setting, how does a note change as the supply runs low, and what happens to a note that is held past its end?
 
 ## Acceptance criteria
 
@@ -176,6 +203,7 @@ For each family:
 - [ ] Given its instruments at their normal settings, when the lab measures them, then each one meets the [limits](#limits), or its specification says why not.
 - [ ] Given a MIDI keyboard and nothing else, when a person plays, then every note speaks, and velocity changes it.
 - [ ] Given an LFO on any control that sounds smooth on the real instrument, when it plays for a minute, then there is no click and the instrument does not get stuck.
+- [ ] Given an instrument with a [cycle](#breath-and-bow-are-cycles), when a note is played softly and then loudly, then the loud one uses up the breath or the bow sooner, and the patch can read the phase of both.
 - [ ] Given each technique in its specification, when the player switches to it while playing, then the next note uses it.
 - [ ] Given the same patch and the same seed, when it renders twice, then the files are equal bit for bit, for any block size.
 - [ ] Its specification names each method, its source, and its year.
