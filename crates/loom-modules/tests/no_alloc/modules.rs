@@ -2,7 +2,9 @@
 
 use super::*;
 use loom_core::{data, data_index, input, output, output_index, param};
-use loom_modules::{fx, gate, io, level, lfo, math, midi, mix, note, osc, phase, pitch, test_modules, time, voice};
+use loom_modules::{
+    fx, gate, io, level, lfo, math, midi, mix, note, osc, phase, pitch, seq, test_modules, time, voice,
+};
 
 /// `process` never allocates for any built-in DSP module, including modules
 /// that no example patch uses (CONTRIBUTING.md, Rules for audio code).
@@ -610,6 +612,60 @@ fn wavetable_levels_never_allocate() {
     parts.controller.collect_garbage();
 }
 
+/// The Wavetable oscillator, on eight voices, never allocates while a table
+/// is swapped in and ramped over 5 ms, nor while the old table plays during a
+/// build (`docs/design/wavetables.md`, rule 14).
+#[test]
+fn the_wavetable_oscillator_never_allocates_through_a_swap() {
+    use loom_core::{Builtin, SlotData};
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
+    let c = &mut parts.controller;
+    let wave = c.add_module(&osc::WAVETABLE).unwrap();
+    let voices = c.add_module(&test_modules::VOICES).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(voices, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.connect_ports(
+        voices,
+        output!(test_modules::VOICES, "out"),
+        wave,
+        input!(osc::WAVETABLE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(wave, output!(osc::WAVETABLE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    c.build_levels_now().unwrap();
+    let slot = data_index!(osc::WAVETABLE, "table");
+    let mut left = [0.0; 512];
+    let mut right = [0.0; 512];
+    let mut run = |parts: &mut loom_core::EngineParts| {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    };
+    run(&mut parts);
+    let tables = [
+        SlotData::Builtin(Builtin::Harmonics),
+        SlotData::Builtin(Builtin::PulseWidth),
+        SlotData::Builtin(Builtin::Basic),
+    ];
+    for data in tables {
+        parts.controller.set_data(wave, slot, data).unwrap();
+        // The old table plays while the new levels wait.
+        run(&mut parts);
+        parts.controller.build_levels_now().unwrap();
+        // The swap and its ramp of 240 samples.
+        run(&mut parts);
+        run(&mut parts);
+    }
+    parts.controller.remove_module(wave).unwrap();
+    parts.controller.commit().unwrap();
+    run(&mut parts);
+    run(&mut parts);
+    parts.controller.collect_garbage();
+}
+
 /// As [`module_data_never_allocates`], for curves and patterns, with a chord
 /// whose name this build does not know.
 #[test]
@@ -890,6 +946,67 @@ fn chord_changes_never_allocate() {
         if i % 8 == 4 {
             // Control thread: an edit while the lane plays.
             parts.controller.set_data(player, index, lane(i as u8)).unwrap();
+        }
+        parts.controller.collect_garbage();
+        let frames = [1, 77, 128, 512][i % 4];
+        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+}
+
+/// The Multi-Lane Sequencer never allocates on the audio thread as its
+/// lanes enter steps at four rates, draw their chances, and pick scale
+/// notes on a Pitch lane while the patch's scale changes every bar, and
+/// not when the pattern is edited while it plays (hard rule 1).
+#[test]
+fn sequencer_lanes_never_allocate() {
+    use loom_core::{Lane, Pattern, SlotData, Step};
+    use std::sync::Arc;
+    let lanes = |round: u8| {
+        let step = |i: usize| Step {
+            on: !(i + usize::from(round)).is_multiple_of(3),
+            value: i as f32 / 16.0,
+            chance: 0.5,
+            repeat: (i % 4) as u8 + 1,
+            accent: i.is_multiple_of(5),
+        };
+        let lane = || Lane::Steps((0..16).map(step).collect());
+        SlotData::Pattern(Arc::new(
+            Pattern::new(vec![lane(), lane(), lane(), lane()], Vec::new()).0,
+        ))
+    };
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
+    c.set_tempo(300.0).unwrap();
+    c.set_running(true).unwrap();
+    let scale = c.add_module(&pitch::SCALE).unwrap();
+    c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
+    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.connect_ports(
+        bar,
+        output!(phase::PHASE_TRIGGER, "trigger"),
+        scale,
+        input!(pitch::SCALE, "clock"),
+    )
+    .unwrap();
+    let player = c.add_module(&seq::LANES).unwrap();
+    c.set(player, param!(seq::LANES, "division"), 64.0).unwrap();
+    c.set(player, param!(seq::LANES, "steps1"), 5.0).unwrap();
+    c.set(player, param!(seq::LANES, "rate2"), 6.0).unwrap();
+    c.set(player, param!(seq::LANES, "rate3"), 0.0).unwrap();
+    c.set(player, param!(seq::LANES, "rate4"), 1.0).unwrap();
+    let index = data_index!(seq::LANES, "pattern");
+    c.set_data(player, index, lanes(0)).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(player, output!(seq::LANES, "value2"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let mut left = vec![0.0; 512];
+    let mut right = vec![0.0; 512];
+    for i in 0..48usize {
+        if i % 8 == 4 {
+            // Control thread: an edit while the lanes play.
+            parts.controller.set_data(player, index, lanes(i as u8)).unwrap();
         }
         parts.controller.collect_garbage();
         let frames = [1, 77, 128, 512][i % 4];

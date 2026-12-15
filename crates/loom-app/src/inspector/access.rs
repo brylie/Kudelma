@@ -199,6 +199,9 @@ fn module(m: &ModuleRows) -> Item {
     }
     parts.extend(displays(&panel, &m.displays));
     for row in &m.buffers {
+        if let Some(table) = &row.table {
+            parts.extend(table_lists(m.id, &panel, row, table));
+        }
         let choose = crate::audio_data::Message::Choose {
             module: m.id,
             index: row.index,
@@ -206,6 +209,17 @@ fn module(m: &ModuleRows) -> Item {
         parts.push(Item::button(
             ids::load_audio(&panel, row.name),
             Some(AppMessage::AudioData(choose)),
+        ));
+    }
+    for row in &m.text_slots {
+        let (module, index) = (m.id, row.index);
+        parts.push(field(
+            ids::text_field(&panel, row.name),
+            SetText::Text { module, index },
+        ));
+        parts.push(Item::button(
+            ids::apply_text(&panel, row.name),
+            Some(AppMessage::Inspector(Message::TextApply { module, index })),
         ));
     }
     for row in &m.tunings {
@@ -640,3 +654,31 @@ fn modulation(assignments: &[AssignmentRow], ui: &UiId, parts: &mut Vec<Item>) {
 
 #[cfg(test)]
 mod tests;
+
+/// A wavetable slot's Table list and, while a file is loaded, its Frame
+/// length list: a step moves to the next or the last choice, as on any
+/// select (`docs/design/wavetables.md`, Accessibility).
+fn table_lists(module: u32, panel: &UiId, row: &super::BufferRow, table: &crate::audio_data::TableRow) -> Vec<Item> {
+    use crate::audio_data::Message as Audio;
+    let index = row.index;
+    let pick = |choice: usize| AppMessage::AudioData(Audio::Table { module, index, choice });
+    // From file is only shown: a step never lands on it.
+    let tables = loom_core::Builtin::ALL.len();
+    let up = (table.selected + 1 < tables).then(|| pick(table.selected + 1));
+    let down = table.selected.checked_sub(1).map(pick);
+    let mut items = vec![Item {
+        step: (up, down),
+        ..Item::new(ids::table_list(panel, row.name))
+    }];
+    if let Some(lengths) = &table.lengths {
+        let set = |at: usize| {
+            let &length = lengths.lengths.get(at)?;
+            Some(AppMessage::AudioData(Audio::FrameLength { module, index, length }))
+        };
+        items.push(Item {
+            step: (set(lengths.selected + 1), lengths.selected.checked_sub(1).and_then(set)),
+            ..Item::new(ids::frame_length_list(panel, row.name))
+        });
+    }
+    items
+}

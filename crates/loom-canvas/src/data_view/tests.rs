@@ -42,6 +42,7 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
         unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
     };
     ModuleView {
         size: None,
@@ -637,90 +638,108 @@ fn a_drag_along_a_lane_stays_in_its_steps() {
     assert_eq!(view.value_at(place, 1, cell.y + 500.0, inset), 0.0, "below the lane");
 }
 
-/// A lane that draws fewer steps than its slot holds has a length mark in
-/// the gap after its last drawn cell: an upright line in the edge colour,
-/// with the gap, to the right edge of the cells, as its hover area. A lane
-/// at its full length, or one that fills the steps drawn across, has none.
+/// A lane that plays fewer cells than it draws has a length mark in the
+/// gap after its last played cell, an upright line in the edge colour whose
+/// room is the gap either side of it, and its cells past the length draw
+/// dimmed: the veil over the cell, then its outline again in the edge
+/// colour, 3:1 on the tile. A lane that plays every cell has none.
 #[test]
-fn a_short_lane_has_a_length_mark_in_its_gap() {
+fn a_lane_past_its_length_has_a_mark_and_dimmed_cells() {
     let view = grid();
     let origin = Point::new(0.0, 0.0);
     let place = GridPlace::new(origin, 0);
-    let short = GridData {
-        steps: vec![4, 2],
-        ..data(true)
-    };
-    let side = f32::from(CELL_UNITS) * GRID;
-    let gap = view.mark_rect(place, &short, 0).expect("3 of 4 steps drawn");
-    assert_eq!(gap.x, view.cell_rect(place, 0, 3).x);
-    assert_eq!(gap.width, side);
-    assert_eq!(gap.height, side);
-    assert_eq!(view.mark_rect(place, &short, 1), None, "every step of the slot");
-    let wide = GridData {
-        steps: vec![16, 16],
-        ..data(true)
-    };
-    let narrow = GridView { across: 3, ..grid() };
-    assert_eq!(narrow.mark_rect(place, &wide, 0), None, "fills the steps across");
-    assert_eq!(view.mark_at(place, &short, gap.center()), Some(0));
-    assert_eq!(view.mark_at(place, &short, view.cell_rect(place, 0, 2).center()), None);
-    // The picture gains the line, in the edge colour, just past the gap's
-    // left edge.
-    let rect = Rect::new(origin, Size::new(11.0 * GRID, 5.0 * GRID));
-    let shapes = grid_picture(&view, &short, GridPlace::new(rect.position(), 0), &DARK);
-    assert_eq!(shapes.len(), 3 + 1 + 2 + 2);
     let inset = DARK.canvas.controls.cell_inset;
-    let edge = DARK.surfaces.control_edge;
-    let line = Rect::new(
-        Point::new(gap.x + inset, gap.y + inset),
-        Size::new(DARK.canvas.controls.edge, side - 2.0 * inset),
+    let short = GridData {
+        lengths: vec![2, 2],
+        ..data(true)
+    };
+    assert_eq!((short.drawn(0), short.played(0)), (3, 2));
+    assert!(short.past_length(0, 2) && !short.past_length(0, 1));
+    let side = f32::from(CELL_UNITS) * GRID;
+    let room = view.mark_rect(place, &short, 0, inset).expect("2 of 3 cells play");
+    assert_eq!(room.x, view.cell_rect(place, 0, 2).x - inset);
+    assert_eq!(room.width, 2.0 * inset);
+    assert_eq!(room.height, side);
+    assert_eq!(view.mark_rect(place, &short, 1, inset), None, "every cell plays");
+    assert_eq!(view.mark_rect(place, &data(true), 0, inset), None, "no length");
+    assert_eq!(view.mark_at(place, &short, room.center(), inset), Some(0));
+    assert_eq!(
+        view.mark_at(place, &short, view.cell_rect(place, 0, 1).center(), inset),
+        None
     );
-    assert!(same(&shapes[3..4], &[Shape::new(line, 0.0, edge, edge, 0.0)]));
+    // The dimmed cell is still a cell: a press reaches it.
+    let dimmed = view.cell_rect(place, 0, 2).center();
+    assert_eq!(view.cell_at(place, &short, dimmed), Some((0, 2)));
+    let rect = Rect::new(origin, Size::new(11.0 * GRID, 5.0 * GRID));
+    let place = GridPlace::new(rect.position(), 0);
+    let shapes = grid_picture(&view, &short, place, &DARK);
+    assert_eq!(shapes.len(), 3 + 2 + 1 + 2 + 2);
+    let controls = &DARK.canvas.controls;
+    let edge = DARK.surfaces.control_edge;
+    let inner = view.cell_rect(place, 0, 2).expand(-inset);
+    let veil = Shape::new(inner, controls.cell_radius, DARK.veil(), Color::TRANSPARENT, 0.0);
+    let outline = Shape::new(inner, controls.cell_radius, Color::TRANSPARENT, edge, controls.edge);
+    assert!(same(&shapes[3..5], &[veil, outline]));
+    let room = view.mark_rect(place, &short, 0, inset).unwrap();
+    let line = Rect::new(
+        Point::new(room.center().x - controls.edge / 2.0, room.y + inset),
+        Size::new(controls.edge, side - 2.0 * inset),
+    );
+    assert!(same(&shapes[5..6], &[Shape::new(line, 0.0, edge, edge, 0.0)]));
+    assert!(
+        loom_style::measure::contrast_ratio(edge, DARK.surfaces.tile) >= 3.0,
+        "a dimmed cell's outline meets the mark floor on the tile"
+    );
 }
 
-/// A scrolled grid draws a lane's length mark where its gap is in view: a
-/// lane that draws 20 of 64 steps, on a grid 16 across, has no mark while
-/// its last cells fill the view, has it in the column of step 21 once that
-/// step is in view, and none once the view starts past it.
+/// A scrolled grid draws a lane's length mark where it is in view: a lane
+/// that plays 20 of 64 drawn steps, on a grid 16 across, has no mark while
+/// its played cells fill the view, has it before the column of step 21
+/// once that step is in view, and none once the view starts at it.
 #[test]
 fn a_scrolled_grid_draws_the_length_mark_in_view() {
     let view = GridView { across: 16, ..grid() };
-    let lane = vec![GridCell::new(false, 0.0); 20];
+    let lane = vec![GridCell::new(false, 0.0); 64];
     let data = GridData {
         lanes: vec![lane.clone(), lane],
-        steps: vec![64, 64],
+        lengths: vec![20, 64],
         ..GridData::default()
     };
     let origin = Point::new(0.0, 0.0);
     let side = f32::from(CELL_UNITS) * GRID;
+    let inset = DARK.canvas.controls.cell_inset;
     let column = |first: usize| {
         let place = GridPlace::new(origin, first);
-        view.mark_rect(place, &data, 0).map(|gap| {
+        view.mark_rect(place, &data, 0, inset).map(|room| {
             let start = view.cell_rect(place, 0, first).x;
-            ((gap.x - start) / side).round() as usize
+            ((room.center().x - start) / side).round() as usize
         })
     };
-    assert_eq!(column(0), None, "steps 1 to 16 are all drawn");
-    assert_eq!(column(4), None, "steps 5 to 20 are all drawn");
+    assert_eq!(column(0), None, "steps 1 to 16 all play");
+    assert_eq!(column(4), None, "steps 5 to 20 all play");
     assert_eq!(column(8), Some(12));
     assert_eq!(column(16), Some(4));
-    assert_eq!(column(20), Some(0));
-    assert_eq!(column(21), None, "the gap is out of view");
+    assert_eq!(column(19), Some(1));
+    assert_eq!(column(20), None, "the line is at the view's left edge");
 }
 
 /// The mark's words give the length, the value playing while it differs,
-/// the most, and the knob that sets it.
+/// the most when it is known, and the control that sets it.
 #[test]
-fn the_length_words_name_the_knob() {
+fn the_length_words_name_the_control() {
     assert_eq!(
-        length_words(12, None, 16, Some("Length")),
-        "Length: 12 steps. The most is 16. Set it with the Length knob."
+        length_words(12, None, Some(16), Some("Length")),
+        "Length: 12 steps. The most is 16. Set it with the Length control."
     );
     assert_eq!(
-        length_words(12, Some(10), 16, None),
+        length_words(12, Some(10), Some(16), None),
         "Length: 12 steps, now 10. The most is 16."
     );
-    assert_eq!(length_words(1, Some(1), 16, None), "Length: 1 step. The most is 16.");
+    assert_eq!(
+        length_words(1, Some(1), Some(16), None),
+        "Length: 1 step. The most is 16."
+    );
+    assert_eq!(length_words(5, None, None, None), "Length: 5 steps.");
 }
 
 /// A scroll builds the scrolled grid's picture alone: no other grid's, no
@@ -737,7 +756,6 @@ fn a_scroll_builds_only_its_grid_s_picture() {
     let scene = Scene::new(vec![tile(1, 0.0, scrolling.clone()), tile(2, 400.0, scrolling)], vec![]);
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let none = BTreeSet::new();
@@ -792,7 +810,6 @@ fn the_bar_shows_where_the_view_is() {
     let view = grid_with_bar();
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let scroll = &DARK.chrome.scroll;
@@ -844,7 +861,6 @@ fn the_whole_bar_row_takes_the_pointer() {
     let view = grid_with_bar();
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let scroll = &DARK.chrome.scroll;
@@ -928,7 +944,6 @@ fn the_grid_s_marks_meet_the_mark_floor_on_the_tile() {
     let view = grid_with_bar();
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let drawn = bar_shapes(&view, &long, GridPlace::new(Point::ORIGIN, 4), &DARK);
@@ -962,7 +977,6 @@ fn a_new_playing_step_moves_only_the_marks() {
         1,
         GridData {
             lanes: vec![vec![on(); 4], vec![at(0.5); 4]],
-            steps: vec![4, 4],
             ..GridData::default()
         },
     );

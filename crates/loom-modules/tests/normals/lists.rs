@@ -15,6 +15,7 @@ mod logic;
 mod note;
 mod rand;
 mod route;
+mod seq;
 
 /// Inputs that switch to another source, or take no part, when nothing
 /// reaches them (ADR-0043, decision 3): `(module id, input name, why)`.
@@ -37,5 +38,6 @@ const SWITCHED_PARTS: &[&[(InputKey, &str)]] = &[
     note::SWITCHED,
     rand::SWITCHED,
     route::SWITCHED,
+    seq::SWITCHED,
     // keep-sorted end
 ];

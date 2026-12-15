@@ -20,11 +20,13 @@ fn params(changes: &[(usize, f32)]) -> Vec<f32> {
 /// 120 BPM in 4/4.
 fn read<'a>(displays: &'a [f32], params: &'a [f32]) -> PanelRead<'a> {
     PanelRead {
+        data: &[],
         displays,
         params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        link: None,
     }
 }
 
@@ -145,11 +147,13 @@ fn analog_at_full_feedback_fades_slowly() {
 fn reverse_says_no_count() {
     let at_100_bpm = |displays: &[f32], params: &[f32]| {
         spoken_line(&PanelRead {
+            data: &[],
             displays,
             params,
             tempo: 100.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     let half = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 0.5)]);
@@ -191,11 +195,13 @@ fn reverse_says_no_count() {
 fn shimmer_says_its_interval() {
     let at_100_bpm = |displays: &[f32], params: &[f32]| {
         spoken_line(&PanelRead {
+            data: &[],
             displays,
             params,
             tempo: 100.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     let half = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 0.5)]);

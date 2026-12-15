@@ -16,6 +16,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
     DataSlotSpec {
         name: "pattern",
@@ -28,6 +29,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
 ];
 
@@ -135,8 +137,17 @@ fn the_registry_refuses_each_bad_curve() {
             kept(CurveWidget::new(9, 6, "time", "level").snap(CurveSnap::Even(divisions))),
         )])
     };
-    let cases: [(&'static [Widget], &str); 17] = [
+    let coloured = |output| {
+        panel(vec![Widget::curve(
+            0,
+            0,
+            "curve",
+            kept(CurveWidget::new(9, 6, "time", "level").signal_of(output)),
+        )])
+    };
+    let cases: [(&'static [Widget], &str); 18] = [
         (snap(1), "2 to 64 steps"),
+        (coloured("nothing"), "its colour from an output of this module"),
         (snap(65), "2 to 64 steps"),
         (on("nothing", None), "no such data slot"),
         (on("pattern", None), "needs a curve slot"),
@@ -169,6 +180,8 @@ fn the_registry_refuses_each_bad_curve() {
         assert!(error.contains("(curve)"), "{error}");
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     }
+    // A colour from an output the module has is fine.
+    assert!(module(coloured("low")).check_panel().is_ok());
     // A snap of 2 and of 64 steps are both fine.
     for divisions in [2, 64] {
         assert!(module(snap(divisions)).check_panel().is_ok(), "{divisions}");
@@ -199,6 +212,7 @@ fn a_bad_curve_slot_is_the_slot_checks_to_name() {
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }];
     static PANEL: [Widget; 1] = [Widget::curve(0, 0, "bad", &SMALLEST)];
     let module = ModuleDescriptor {

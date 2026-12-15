@@ -200,6 +200,85 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Paints a curve's quarter values and its axis words, on a curve that
+    /// draws its quarter grid (the larger view): the values across in its
+    /// caption row, the values up right-aligned left of its box, the word
+    /// across centred under the values, and the word up over the box's left
+    /// end, the words in sentence case, all in the dim text colour (panel-widgets.md, Larger view).
+    fn paint_axis_text(
+        &self,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        use crate::curve_view::{AXIS_UNITS, QUARTER_WORDS, QUARTERS};
+        let gap = crate::tile_text::GAP;
+        let dim = self.style.surfaces.text_dim;
+        for (index, widget) in module.panel.widgets.iter().enumerate() {
+            let WidgetViewKind::Curve(view) = &widget.kind else {
+                continue;
+            };
+            if widget.hidden || !view.quarters {
+                continue;
+            }
+            let (Some((_, layout, _)), Some(rect)) = (self.curve_parts(module.id, index), module.widget_bounds(index))
+            else {
+                continue;
+            };
+            let plot = layout.plot();
+            let caption = rect.y + rect.height - GRID * 0.5;
+            let room = GRID * f32::from(AXIS_UNITS) - gap;
+            for (&q, word) in QUARTERS.iter().zip(QUARTER_WORDS) {
+                let across = Point::new(layout.to_world([q, 0.0]).x, caption);
+                painter.text(&one_line(
+                    word,
+                    label_px,
+                    room * zoom,
+                    Align::Center,
+                    to_screen(across),
+                    dim,
+                    clip,
+                ));
+                // Clear of the widget's focus ring, which stands outside it.
+                let up = Point::new(rect.x - GRID * 0.5, layout.to_world([0.0, q]).y);
+                painter.text(&one_line(
+                    word,
+                    label_px,
+                    room * zoom,
+                    Align::Right,
+                    to_screen(up),
+                    dim,
+                    clip,
+                ));
+            }
+            let under = Point::new(plot.center_x(), rect.y + rect.height + GRID);
+            let width = plot.width * zoom;
+            // The words are labels here, so in sentence case ("Phase"); a
+            // screen reader's sentences keep them lowercase.
+            let label = |word: &str| {
+                let mut chars = word.chars();
+                chars.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(chars).collect::<String>()
+                })
+            };
+            let (across, up) = (label(&view.x_word), label(&view.y_word));
+            painter.text(&one_line(
+                &across,
+                label_px,
+                width,
+                Align::Center,
+                to_screen(under),
+                dim,
+                clip,
+            ));
+            let over = Point::new(plot.x, rect.y - GRID);
+            painter.text(&one_line(&up, label_px, width, Align::Left, to_screen(over), dim, clip));
+        }
+    }
+
     /// Paints each chord cell's text in view, centred on the cell in tile
     /// colour, dark on the filled cell: the chord's symbol where it fits
     /// the room every cell shares, else its root alone where it fits,
@@ -322,6 +401,32 @@ impl CanvasModel<'_> {
             // A ring has no text of its own but "voice 1", beside its
             // output's hand (One voice).
             match &value.picture {
+                // A chain face's words: the note now's name, the chip, the
+                // corner, and an empty face's two lines (module-faces.md,
+                // The chain form).
+                crate::face::FacePicture::Chain(picture) => {
+                    for (text, anchor, side) in crate::face::chain::labels(&layout, self.style, picture) {
+                        let align = match side {
+                            crate::face::chain::Side::Start => Align::Left,
+                            crate::face::chain::Side::Centre => Align::Center,
+                            crate::face::chain::Side::End => Align::Right,
+                        };
+                        let colour = if picture.empty.is_some() {
+                            self.style.surfaces.text_dim
+                        } else {
+                            self.style.surfaces.text
+                        };
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            align,
+                            to_screen(anchor),
+                            colour,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::PhaseRing(picture) => {
                     let live = state
                         .faces
@@ -784,6 +889,30 @@ impl CanvasModel<'_> {
                         ));
                         return;
                     }
+                    // A readout's status line: a problem in the warning
+                    // text style, a confirmation in muted text.
+                    TextKind::Status(widget) => {
+                        let (status, warning) = values
+                            .get(module.id, widget)
+                            .map_or(("", false), |v| (v.status.as_str(), v.status_warning));
+                        if !status.is_empty() {
+                            let shown = crate::scene::fit_label(status, item.width, crate::tile_text::LABEL_SIZE);
+                            painter.text(&one_line(
+                                &shown,
+                                label_px,
+                                item.width * zoom,
+                                item.align,
+                                to_screen(item.anchor),
+                                if warning {
+                                    self.style.roles.warning_text
+                                } else {
+                                    self.style.surfaces.text_dim
+                                },
+                                clip,
+                            ));
+                        }
+                        return;
+                    }
                     // The chosen segment is filled with the value colour,
                     // so its name is dark (visual-system.md, contrast).
                     TextKind::Option(widget, option)
@@ -899,6 +1028,7 @@ impl CanvasModel<'_> {
             if step == Detail::Full {
                 self.paint_chord_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_flag_text(module, zoom, label_px, clip, &to_screen, painter);
+                self.paint_axis_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
                 self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
             }

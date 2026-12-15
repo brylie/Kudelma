@@ -27,14 +27,51 @@ const RANGES: [f32; 10] = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0]
 
 /// Meter probes, kept in step with the graph and with the meters on screen.
 /// Lives on the UI thread, beside the `Controller`.
+/// What an XY scope reads (panel-widgets.md, XY scope).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum XySource {
+    /// Two outputs, one pair per frame.
+    Ports {
+        /// The output drawn across.
+        x: OutputRef,
+        /// The output drawn up.
+        y: OutputRef,
+        /// The input that feeds `y`, if the module has one at its port.
+        y_input: Option<InputRef>,
+    },
+    /// The module's own state, from a state probe.
+    State(loom_core::ModuleId),
+}
+
+impl XySource {
+    /// The key its probe is kept under: the input that feeds `y` does not
+    /// change which probe it is.
+    fn key(self) -> XyKey {
+        match self {
+            Self::Ports { x, y, .. } => XyKey::Ports(x, y),
+            Self::State(module) => XyKey::State(module),
+        }
+    }
+}
+
+/// What a probe for an XY scope is kept under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum XyKey {
+    /// Two outputs.
+    Ports(OutputRef, OutputRef),
+    /// A module's state.
+    State(loom_core::ModuleId),
+}
+
 #[derive(Default)]
 pub struct Live {
     activity: bool,
     meters: BTreeMap<OutputRef, ProbeId>,
     /// Scope probes, for the scopes on screen.
     scopes: BTreeMap<OutputRef, ProbeId>,
-    /// Paired probes, for the XY scopes on screen, by their two outputs.
-    pairs: BTreeMap<(OutputRef, OutputRef), ProbeId>,
+    /// Paired probes and state probes, for the XY scopes on screen, by what
+    /// they read.
+    pairs: BTreeMap<XyKey, ProbeId>,
     /// Meter probes on the transport's phases, for the phase rings on
     /// screen that read them (module-faces.md, A probe on the transport's
     /// phases).
@@ -86,19 +123,26 @@ impl Live {
     }
 
     /// The paired probe on two outputs, if it has one.
+    #[cfg(test)]
     pub fn pair_probe(&self, x: OutputRef, y: OutputRef) -> Option<ProbeId> {
-        self.pairs.get(&(x, y)).copied()
+        self.pairs.get(&XyKey::Ports(x, y)).copied()
     }
 
-    /// Brings the paired probes in line with the graph and with `wanted`: the
-    /// two outputs of each XY scope on screen, and the input that feeds the
-    /// second. Call it before [`Controller::commit`], as [`Live::sync`].
-    pub fn sync_pairs(&mut self, controller: &mut Controller, wanted: &[(OutputRef, OutputRef, Option<InputRef>)]) {
-        let stale: Vec<(OutputRef, OutputRef)> = self
+    /// The probe an XY scope reads, if it has one: a paired probe on two
+    /// outputs, or a state probe on a module.
+    pub fn xy_probe(&self, source: XySource) -> Option<ProbeId> {
+        self.pairs.get(&source.key()).copied()
+    }
+
+    /// Brings the paired probes and state probes in line with the graph and
+    /// with `wanted`, what each XY scope on screen reads. Call it before
+    /// [`Controller::commit`], as [`Live::sync`].
+    pub fn sync_pairs(&mut self, controller: &mut Controller, wanted: &[XySource]) {
+        let stale: Vec<XyKey> = self
             .pairs
             .iter()
             .filter(|(key, probe)| {
-                !wanted.iter().any(|(x, y, _)| (*x, *y) == **key) || !controller.has_probe_pair(**probe)
+                !wanted.iter().any(|source| source.key() == **key) || !controller.has_probe_pair(**probe)
             })
             .map(|(&key, _)| key)
             .collect();
@@ -108,12 +152,16 @@ impl Live {
                 let _ = controller.remove_probe(probe);
             }
         }
-        for &(x, y, input) in wanted {
-            if self.pairs.contains_key(&(x, y)) {
+        for &source in wanted {
+            if self.pairs.contains_key(&source.key()) {
                 continue;
             }
-            if let Ok(probe) = controller.add_probe_pair(x, y, input) {
-                self.pairs.insert((x, y), probe);
+            let probe = match source {
+                XySource::Ports { x, y, y_input } => controller.add_probe_pair(x, y, y_input),
+                XySource::State(module) => controller.add_state_probe(module),
+            };
+            if let Ok(probe) = probe {
+                self.pairs.insert(source.key(), probe);
             }
         }
     }

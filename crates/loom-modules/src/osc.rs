@@ -23,6 +23,11 @@ use loom_dsp::noise::Colour;
 use loom_dsp::{noise, oscillator};
 use loom_rt::Smoothed;
 
+// The Wavetable oscillator. Its table slot holds built-in tables only, until
+// each audio file can state its rights (module-data.md, Built-in tables only).
+mod wavetable;
+pub use wavetable::WAVETABLE;
+
 /// `loom.osc.sine`: a sine at its pitch, or shaped from a phase cable.
 pub static SINE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.osc.sine",
@@ -105,7 +110,7 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     name: "Saw",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
@@ -181,7 +186,7 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     name: "Pulse",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
@@ -296,7 +301,7 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
     name: "Triangle",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
@@ -573,6 +578,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &PULSE,
     &TRIANGLE,
     &NOISE,
+    &WAVETABLE,
     &SWEEP,
     &MODAL,
     &ADDITIVE,

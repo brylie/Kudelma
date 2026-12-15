@@ -177,6 +177,7 @@ fn the_run_covers_the_modules_that_smooth() {
         // The reader's `level` glides on its test audio. Its markers and
         // `crossfade` set no `smooth` (buffer-reader.md, rule 4).
         param!(sample::READER, "level"),
+        param!(loom_modules::osc::WAVETABLE, "position"),
     ] {
         assert!(names.contains(&wanted), "{wanted:?} is not in {names:?}");
     }

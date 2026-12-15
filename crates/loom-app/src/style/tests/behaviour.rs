@@ -394,6 +394,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "MEETING",
         "how far into a text's room a line must reach to meet it: a number tolerance",
     ),
+    // #307: a number's step buttons.
+    behaviour(
+        "crates/loom-canvas/src/input/step_buttons.rs",
+        "PAGE_STEPS",
+        "how many whole steps Page Up and Page Down move a spin button: a gesture",
+    ),
     // #287: a step grid's keys.
     behaviour(
         "crates/loom-canvas/src/input/curve_keys.rs",

@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::{
-    clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note, osc,
-    pattern, phase, phys, pitch, rand, route, transport, ui, voice,
+    chaos, clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix,
+    note, osc, pattern, phase, phys, pitch, rand, route, seq, transport, ui, voice,
 };
 use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
 use loom_core::{ModuleDescriptor, ParamKey, param};
@@ -34,6 +34,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::CHORD, "steps"),
             param!(note::CHORD, "inversion"),
             param!(note::CHORD, "spread"),
+            param!(seq::LANES, "division"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
             param!(voice::ASSIGN, "unison"),
@@ -76,6 +77,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(fx::delay::DELAY, "taps"),
             param!(osc::MODAL, "modes"),
             param!(osc::ADDITIVE, "partials"),
+            param!(fx::modulated_delay::MODULATED_DELAY, "copies"),
             param!(filter::bank::BANK, "bands"),
             param!(fx::subharmonic::SUBHARMONIC, "division"),
             param!(pitch::MATH, "scale_steps"),
@@ -97,7 +99,18 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::REPEAT, "voices"),
             param!(ui::KEYBOARD, "octave"),
         ],
-        Number,
+        Number { buttons: false },
+    ),
+    // A lane's length steps by one while it plays (panel-widgets.md,
+    // Number, Step buttons).
+    (
+        &[
+            param!(seq::LANES, "steps1"),
+            param!(seq::LANES, "steps2"),
+            param!(seq::LANES, "steps3"),
+            param!(seq::LANES, "steps4"),
+        ],
+        Number { buttons: true },
     ),
     (
         &[
@@ -180,6 +193,8 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
     (&[&field::VORONOI], &["cross"]),
+    (&[&chaos::ATTRACTOR], &["step"]),
+    (&[&chaos::ITERATED_MAP], &["step"]),
     (&[&pattern::ESCAPE_TIME], &["escape"]),
     (&[&osc::SWEEP], &["swept"]),
 ];

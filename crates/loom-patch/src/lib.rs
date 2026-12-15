@@ -825,3 +825,6 @@ fn name_of(graph: &Graph, module: ModuleId, name: impl Fn(&loom_core::Node) -> O
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod link_tests;

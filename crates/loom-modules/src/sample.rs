@@ -152,9 +152,11 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
             max_seconds: 60.0,
             frame_length: None,
             wavetable: false,
+            files: true,
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };

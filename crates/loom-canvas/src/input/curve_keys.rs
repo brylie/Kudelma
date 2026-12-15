@@ -41,7 +41,7 @@ pub(crate) fn next_part(part: CurvePart, points: usize, right: bool) -> Option<C
     let place = match part {
         CurvePart::Point(i) => 2 * i,
         CurvePart::Segment(i) => 2 * i + 1,
-        CurvePart::Flag(_) | CurvePart::Space => return None,
+        CurvePart::Flag(_) | CurvePart::Space | CurvePart::Expand => return None,
     };
     let last = (2 * points).checked_sub(2)?;
     let next = if right {
@@ -57,6 +57,34 @@ pub(crate) fn next_part(part: CurvePart, points: usize, right: bool) -> Option<C
 }
 
 impl CanvasModel<'_> {
+    /// Ctrl+Enter (Cmd+Return on a Mac) on a focused curve or step grid:
+    /// asks the app to open its larger view (panel-widgets.md, Larger
+    /// view). True if it was that key. The focused widget wins over the
+    /// tile's own Ctrl+Enter, which opens a sub-patch. A larger view opens
+    /// nothing, and a repeat sends nothing again.
+    pub(super) fn open_larger_key(&self, state: &CanvasInput, press: KeyPress<'_>, out: &mut Reaction) -> bool {
+        let KeyPress {
+            key, modifiers, repeat, ..
+        } = press;
+        if *key != Key::Enter || !modifiers.shortcut() || modifiers.alt || modifiers.shift || self.larger {
+            return false;
+        }
+        let Some((module, widget)) = state.focus.control() else {
+            return false;
+        };
+        let opens = self
+            .scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(widget))
+            .is_some_and(|view| {
+                !view.hidden && matches!(view.kind, WidgetViewKind::Curve(_) | WidgetViewKind::Grid(_))
+            });
+        if opens && !repeat {
+            self.emit(out, CanvasEvent::OpenLarger { module, widget });
+        }
+        opens
+    }
+
     /// A key on a focused curve. True if the curve used it.
     ///
     /// Outside, Enter goes inside, and the arrows are taken and do
@@ -279,7 +307,7 @@ impl CanvasModel<'_> {
                 let line = pieces().map(|piece| stroke(piece, controls.curve_line, p.surfaces.text));
                 band.chain(line).collect()
             }
-            CurvePart::Flag(_) | CurvePart::Space => Vec::new(),
+            CurvePart::Flag(_) | CurvePart::Space | CurvePart::Expand => Vec::new(),
         }
     }
 
@@ -292,7 +320,7 @@ impl CanvasModel<'_> {
             (CurvePart::Point(_), true) => POINT_GRAB_HINT,
             (CurvePart::Segment(_), false) => SEGMENT_KEYS_HINT,
             (CurvePart::Segment(_), true) => SEGMENT_GRAB_HINT,
-            (CurvePart::Flag(_) | CurvePart::Space, _) => return None,
+            (CurvePart::Flag(_) | CurvePart::Space | CurvePart::Expand, _) => return None,
         })
     }
 }

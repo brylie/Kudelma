@@ -353,7 +353,8 @@ fn the_caption_of_a_box_stands_over_it() {
 /// Every row of controls is centred in its panel, as near as the grid
 /// allows: the room at its two ends differs by one unit at most. A number
 /// one grid row below knobs is part of their row ([`row_of`]).
-/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). It reads
+/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). A label
+/// beside a row, such as a row heading, is part of it. It reads
 /// the panel as declared, with every control shown: a row with a hidden
 /// control is centred again as the tile is laid out, which principle 5's
 /// tests check.
@@ -364,8 +365,19 @@ fn every_row_is_centred() {
         for widget in d.panel.widgets {
             let y = row_of(&d.panel, widget);
             let row: Vec<_> = d.panel.widgets.iter().filter(|w| row_of(&d.panel, w) == y).collect();
-            let left = row.iter().map(|w| w.x).min().unwrap();
-            let right = row.iter().map(|w| w.x + d.widget_size(w).0).max().unwrap();
+            let bottom = row.iter().map(|w| w.y + d.widget_size(w).1).max().unwrap();
+            let lowest = row.iter().map(|w| w.y).min().unwrap();
+            let headings = d.panel.labels.iter().filter(|l| (lowest..bottom).contains(&l.y));
+            let left = row
+                .iter()
+                .map(|w| w.x)
+                .chain(headings.clone().map(|l| l.x))
+                .min()
+                .unwrap();
+            let right = (row.iter().map(|w| w.x + d.widget_size(w).0))
+                .chain(headings.map(|l| l.x + l.width))
+                .max()
+                .unwrap();
             let room = d.panel.width - right;
             if left.abs_diff(room) > 1 {
                 off.push((d.id, y));
@@ -517,16 +529,36 @@ fn every_pointer_target_is_at_least_24_px() {
             rows.extend(targets_of(scene, m));
             // The anatomy's order, top to bottom: the header, the port
             // rows, then the panel (visual-system.md, Module anatomy).
+            // A panel beside the ports starts under the inputs, left of
+            // the output column (panels.md, Beside the ports).
             let top = m.position.y + loom_canvas::HEADER;
-            let rows_end = top + m.rows() as f32 * loom_canvas::ROW;
+            let rows = if m.panel.beside_ports { m.inputs.len() } else { m.rows() };
+            let rows_end = top + rows as f32 * loom_canvas::ROW;
+            let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
                 if let Some(rect) = m.widget_bounds(i) {
                     assert!(rect.y >= rows_end, "{}: widget {i} above the port rows", m.title);
+                    if m.panel.beside_ports {
+                        assert!(
+                            rect.x + rect.width <= column,
+                            "{}: widget {i} in the output column",
+                            m.title
+                        );
+                    }
                 }
             }
-            let ports = (0..m.inputs.len()).map(|i| m.port_row(false, i));
-            for row in ports.chain((0..m.outputs.len()).map(|i| m.port_row(true, i))) {
+            // Every port row is under the header and above the panel; beside
+            // the ports the outputs run down beside the panel instead.
+            let all_rows = top + m.rows() as f32 * loom_canvas::ROW;
+            let inputs = (0..m.inputs.len()).map(|i| m.port_row(false, i));
+            for row in inputs {
                 assert!(row.y >= top && row.y + row.height <= rows_end, "{}", m.title);
+            }
+            for row in (0..m.outputs.len()).map(|i| m.port_row(true, i)) {
+                assert!(row.y >= top && row.y + row.height <= all_rows, "{}", m.title);
+                if m.panel.beside_ports {
+                    assert!(row.x >= column, "{}: an output row in the panel", m.title);
+                }
             }
         }
     }
@@ -540,4 +572,26 @@ fn every_pointer_target_is_at_least_24_px() {
         println!("| {} | {} | {} | {} |", t.tile, t.what, t.hit.width, t.hit.height);
     }
     assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
+}
+
+/// A module's headings are read in place (panel-widgets.md, Label): the
+/// column headings and the first row's heading before the first knob, and
+/// each later row's heading before that row's first knob.
+#[test]
+fn the_matrix_headings_are_read_before_their_rows() {
+    let d = &loom_modules::route::MATRIX;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let panel = panel_for(d, &values);
+    let before = |text: &str| panel.labels.iter().find(|l| l.text == text).expect(text).before;
+    let widget = |bind: &str| d.panel.widgets.iter().position(|w| w.bind() == bind).expect(bind);
+    for heading in ["Out 1", "Out 2", "Out 3", "Out 4", "In 1"] {
+        assert_eq!(before(heading), widget("in1_to_out1"), "{heading}");
+    }
+    for row in 2..=4 {
+        assert_eq!(
+            before(&format!("In {row}")),
+            widget(&format!("in{row}_to_out1")),
+            "In {row}"
+        );
+    }
 }

@@ -36,11 +36,13 @@ fn displays(m: &dyn Module, descriptor: &ModuleDescriptor) -> Vec<f32> {
 fn spoken(descriptor: &ModuleDescriptor, displays: &[f32], params: &[f32]) -> String {
     let line = descriptor.panel.spoken.expect("a spoken line");
     line(&PanelRead {
+        data: &[],
         displays,
         params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        link: None,
     })
 }
 
@@ -294,11 +296,13 @@ fn key_state_says_how_many_are_held() {
             .expect("count")] = count;
         let params: Vec<f32> = descriptor.params.iter().map(|p| p.default).collect();
         text(&PanelRead {
+            data: &[],
             displays: &displays,
             params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     assert_eq!(read(3.0), "3 held");

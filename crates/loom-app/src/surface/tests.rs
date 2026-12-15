@@ -246,6 +246,7 @@ fn a_surface_wraps_at_twelve_units() {
         unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
     };
     let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect());
     let places: Vec<(u8, u8)> = panel.widgets.iter().map(|w| (w.x, w.y)).collect();
@@ -885,7 +886,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         WidgetKind::Knob,
         WidgetKind::Fader { vertical: true },
         WidgetKind::Fader { vertical: false },
-        WidgetKind::Number,
+        WidgetKind::Number { buttons: false },
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,
@@ -908,6 +909,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             unused: None,
             given_size: None,
             takes_modulation: kind.takes_modulation(),
+            level: false,
         };
         assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
     }
@@ -916,10 +918,18 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         (
             WidgetKind::Readout {
                 width: 3,
+                height: 2,
                 text: None,
                 empty: None,
+                status: None,
+                strip: false,
             },
-            WidgetViewKind::Readout { width: 3 },
+            WidgetViewKind::Readout {
+                width: 3,
+                height: 2,
+                status: false,
+                strip: false,
+            },
         ),
         (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
         (
@@ -941,6 +951,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
         };
         assert_eq!(view.size(), kind.size(0), "{kind:?}");
     }

@@ -732,6 +732,16 @@
             "kind": "ratio"
           }
         }
+      },
+      "xy_dot": {
+        "$type": "dimension",
+        "$value": { "value": 2.4, "unit": "px" },
+        "$description": "The width of a dot an XY scope draws for a map's point, in world units (panel-widgets.md, XY scope, Dots).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "grid_dot_spacing": {
@@ -1568,6 +1578,62 @@
             "org.loomdsp": {
               "kind": "size"
             }
+          }
+        }
+      },
+      "step_sign": {
+        "$description": "The − and + on a number's step buttons: each stroke's length and thickness (panel-widgets.md, Number).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The − and + on a number's step buttons: each stroke's length and thickness (panel-widgets.md, Number).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.75, "unit": "px" },
+          "$description": "The − and + on a number's step buttons: each stroke's length and thickness (panel-widgets.md, Number).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "cycle_ring": {
+        "$description": "A ring widget's circle: its radius and its stroke, for the track, the part played, and the hand (panel-widgets.md, Ring).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 11, "unit": "px" },
+          "$description": "A ring widget's circle: its radius and its stroke, for the track, the part played, and the hand (panel-widgets.md, Ring).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 2.5, "unit": "px" },
+          "$description": "A ring widget's circle: its radius and its stroke, for the track, the part played, and the hand (panel-widgets.md, Ring).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "readout_strip": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A readout's strip: its height, inside the box's bottom edge (panel-widgets.md, Readout, Strip).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
           }
         }
       },
@@ -2490,6 +2556,37 @@
         "$type": "dimension",
         "$value": { "value": 24, "unit": "px" },
         "$description": "The side of the square round a curve's point that takes a press on it, in world units: the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom (panel-widgets.md, Curve, Pointer).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_expand": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The side of the expand mark that opens a curve's larger view, at the right end of its caption row, in world units, in `surfaces.text_dim` (panel-widgets.md, Larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_expand_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the expand mark's strokes, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "curve_expand_target": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of the square round the expand mark that takes a press: the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -4537,6 +4634,66 @@
           }
         }
       },
+      "larger_share": {
+        "$type": "number",
+        "$value": 0.8,
+        "$description": "The share of the window the larger view of a curve or a step grid takes, each way (panel-widgets.md, Larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "larger_width": {
+        "$type": "dimension",
+        "$value": { "value": 640, "unit": "px" },
+        "$description": "The larger view's least width, while the window has the room.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_height": {
+        "$type": "dimension",
+        "$value": { "value": 360, "unit": "px" },
+        "$description": "The larger view's least height, while the window has the room.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_title": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "The larger view's title bar: its title and Close.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_readout": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The larger view's readout row under its widget: the selected point's words.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "larger_zoom": {
+        "$type": "number",
+        "$value": 1.5,
+        "$description": "The zoom the larger view draws its widget at, so its points and lines are larger than on a tile at 100%.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
       "question_width": {
         "$type": "dimension",
         "$value": { "value": 460, "unit": "px" },
@@ -4669,7 +4826,7 @@
       },
       "browser_description": {
         "$type": "dimension",
-        "$value": { "value": 64, "unit": "px" },
+        "$value": { "value": 80, "unit": "px" },
         "$description": "The room for the highlighted module's description.",
         "$extensions": {
           "org.loomdsp": {
@@ -4930,6 +5087,16 @@
         "$type": "dimension",
         "$value": { "value": 20, "unit": "px" },
         "$description": "Inside help's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "larger_padding": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "Inside the larger view of a curve or a step grid (panel-widgets.md, Larger view).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -6384,6 +6551,125 @@
         }
       }
     },
+    "chain": {
+      "$description": "A chain face's notes, moves, and marks (module-faces.md, The chain form).",
+      "web": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2431, 0.2784], "alpha": 1.0000, "hex": "#3a3e47" },
+        "$description": "The arcs of every move but the note now's: decoration, so it needs no contrast.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 26.1, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "arc_min": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The thinnest arc, a move with a small share of its note's moves.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arc_max": {
+        "$type": "dimension",
+        "$value": { "value": 4.5, "unit": "px" },
+        "$description": "The widest arc, a note's only move.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 3.25, "unit": "px" },
+        "$description": "A learned note's hollow dot: its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot_now": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The note now's filled dot: its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A learned note's dot's edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "heard_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The dashed ring round the note just heard: its gap outside the dot, and its dash and space.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "heard_dash": {
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "An empty slot's tick on the line, while nothing is learned: decoration.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "repeat": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A repeat's loop above its dot: its height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -6500,6 +6786,31 @@
           "$type": "dimension",
           "$value": { "value": 64, "unit": "px" },
           "$description": "A taps face with its row of readouts: width and height. Under it the face leaves the row out, and its words keep the values.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 64 }
+            }
+          }
+        }
+      },
+      "chain": {
+        "$description": "A chain face with its row of readouts: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A chain face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 120 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A chain face with its row of readouts: width and height.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "size",

@@ -382,6 +382,7 @@ impl App {
     pub(crate) fn next_scripted(&self, panels: &loom_ui::Panels<'_, App>) -> Vec<ScriptedInput> {
         let view = crate::canvas::panel_view(View::Canvas, panels);
         let pane = crate::canvas::panel_view(View::Pane, panels);
+        let larger = crate::canvas::panel_view(View::Larger, panels);
         // The canvas's typed field too, so a step can aim at it, as
         // `locate` can.
         let (canvas, typed) = crate::canvas::panel_pointer(self, panels);
@@ -391,7 +392,7 @@ impl App {
         self.pointer.next_input(|target| {
             let mut found = Found {
                 canvas: view,
-                places: crate::places::Places::live(view, pane, typed.clone()),
+                places: crate::places::Places::live(view, pane, larger, typed.clone()),
                 ..Found::default()
             };
             found.find_ours_in(target, panels);

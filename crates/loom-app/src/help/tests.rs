@@ -829,3 +829,33 @@ fn helps_family_line_starts_with_its_icon() {
             .is_some_and(|value| value.starts_with("Filters and effects"))
     );
 }
+
+/// The module with the longest description still shows its ID: the
+/// description clips and the ID line under it stays, so a font that wraps
+/// it to one more line never hides the ID (CI's Linux font once did).
+#[test]
+fn the_longest_description_keeps_its_id() {
+    let longest = loom_modules::registry()
+        .browsable()
+        .max_by_key(|d| d.description.len())
+        .unwrap();
+    let mut ui = Ui::open("subtractive.ron");
+    let canvas = ui.canvas();
+    ui.move_to(Point::new(canvas.bounds.x + 8.0, canvas.bounds.y + 8.0));
+    ui.tap(Key::Character('a'), Modifiers::NONE);
+    // By name, so the search field does not hold the ID's own text.
+    ui.send(Message::Browser(crate::browser::Message::Query(longest.name.into())));
+    ui.redraw();
+    let first = ui.app().overlays.browser().unwrap().highlighted().unwrap();
+    assert_eq!(first.id, longest.id);
+    let about = ui.text(first.description).expect("the description");
+    let id = ui
+        .text(first.id)
+        .unwrap_or_else(|| panic!("the ID under {} characters", longest.description.len()));
+    // The ID line sits under the description, inside the about area.
+    assert!(id.y >= about.y + about.height, "the ID under the description");
+    assert!(
+        id.y + id.height <= about.y + crate::style::PANELS.browser_description + 0.5,
+        "the ID inside the about area"
+    );
+}

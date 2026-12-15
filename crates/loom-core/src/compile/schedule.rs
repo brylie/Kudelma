@@ -288,6 +288,15 @@ pub(crate) struct PairOp {
     pub y_right: Option<*const f32>,
 }
 
+/// A state probe in the schedule: the slot of the module's first voice, and
+/// the number of the next point it sends (`docs/design/telemetry.md`, State
+/// probes). The number carries over a schedule swap.
+pub(crate) struct StateOp {
+    pub id: ProbeId,
+    pub slot: u32,
+    pub next: u64,
+}
+
 /// Buffers for transport signals that at least one unconnected input reads.
 /// `None` when nothing reads that signal, so it costs nothing.
 #[derive(Default)]
@@ -339,6 +348,8 @@ pub(crate) struct Schedule {
     pub outputs: Vec<OutputOp>,
     pub probes: Vec<ProbeOp>,
     pub pairs: Vec<PairOp>,
+    /// State probes, sorted by probe ID.
+    pub states: Vec<StateOp>,
     pub transport: TransportBuffers,
     pub fills: Vec<ParamFill>,
     /// Indices into `fills`, sorted by fill key. Built on the control thread
@@ -414,6 +425,7 @@ impl Schedule {
             outputs: Vec::new(),
             probes: Vec::new(),
             pairs: Vec::new(),
+            states: Vec::new(),
             transport: TransportBuffers::default(),
             fills: Vec::new(),
             fill_order: Vec::new(),

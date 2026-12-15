@@ -276,6 +276,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "knee",
     "law",
     "left",
+    "lift",
     "loop",
     "low",
     "make",
@@ -283,6 +284,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "mix",
     "mode",
     "mute",
+    "name",
     "note",
     "now",
     "off",
@@ -320,9 +322,11 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "taps",
     "tilt",
     "time",
+    "to",
     "tone",
     "top",
     "tune",
+    "type",
     "unit",
     "up",
     "view",
@@ -330,6 +334,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "wrap",
     "x",
     "y",
+    "z",
     "zoom",
     // keep-sorted end
 ];
@@ -450,4 +455,27 @@ fn names_a_level(label: &str) -> bool {
                 .is_some_and(|rest| rest.trim().parse::<u32>().is_ok())
             || label.ends_with(&format!(" {lower}"))
     })
+}
+
+/// The longest summary a browsable module may have, in characters. The
+/// module browser's about area holds four lines of it, about 248
+/// characters in the app's font; the rest is margin for a wider font, such
+/// as the one Linux uses (module-browser.md).
+const MAX_DESCRIPTION: usize = 212;
+
+/// Every browsable module's summary fits the module browser's about area,
+/// so a long one fails here, in its own module's change, and never hides
+/// under the clip (module-browser.md).
+#[test]
+fn every_summary_fits_the_browsers_about_area() {
+    let over: Vec<String> = crate::registry()
+        .browsable()
+        .filter(|d| d.description.chars().count() > MAX_DESCRIPTION)
+        .map(|d| format!("{}: {} characters", d.id, d.description.chars().count()))
+        .collect();
+    assert!(
+        over.is_empty(),
+        "the module browser's about area holds four lines, so a summary has at most \
+         {MAX_DESCRIPTION} characters: {over:#?}"
+    );
 }

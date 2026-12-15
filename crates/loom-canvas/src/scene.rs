@@ -23,6 +23,10 @@ pub const TILE_WIDTH: f32 = MIN_COLUMNS as f32 * GRID;
 /// Width of each port label column, in grid units: a tile is at least two
 /// of them wide.
 pub const LABEL_COLUMNS: u8 = 4;
+/// Width of the output column beside a panel, in grid units: one unit more
+/// than a label column, so a label of a number and a word, such as
+/// "1 accent", is whole (panels.md, Beside the ports).
+pub const BESIDE_COLUMNS: u8 = 5;
 /// Space between the last port row and the panel.
 const PANEL_TOP: f32 = DARK.canvas.tile.panel_top;
 /// Height of the title row at the top of a tile.
@@ -215,6 +219,9 @@ pub enum WidgetViewKind {
         /// What one arrow key press adds, as a share of the range, when the
         /// parameter declares its own step. Otherwise 0, as for a knob.
         key_step: f32,
+        /// True with step buttons, − and +, at the ends of the box: the
+        /// widget is then a spin button.
+        buttons: bool,
     },
     /// Compact choice box with a pop-up list.
     Select {
@@ -235,10 +242,26 @@ pub enum WidgetViewKind {
     },
     /// A brightness.
     Light,
+    /// A small ring of a cycle that `steps` cells long: its value is the
+    /// step playing, from 1, and 0 draws the track alone (panel-widgets.md,
+    /// Ring).
+    Ring {
+        /// The cycle's length, from its parameter.
+        steps: u16,
+    },
     /// A display value as text, in a box (panel-widgets.md, Readout).
     Readout {
         /// Width in panel grid units.
         width: u8,
+        /// Height of the box in panel grid units: 2, or more for a tall
+        /// readout.
+        height: u8,
+        /// True with a status line under the box, which takes a row of its
+        /// own (panel-widgets.md, Readout).
+        status: bool,
+        /// True to draw its value, 0 to 1, as a strip along the box's
+        /// bottom edge (panel-widgets.md, Readout, Strip).
+        strip: bool,
     },
     /// A level meter: an RMS bar and a peak line. The bar starts from `zero`,
     /// from 0 at the bottom to 1 at the top. Above 0, the meter shows a display
@@ -409,6 +432,10 @@ pub struct WidgetView {
     /// The canvas also asks [`Scene::is_live_control`], which refuses a drop
     /// on a schedule edit's control on its own.
     pub takes_modulation: bool,
+    /// True for a number or a select list that stands level with a step
+    /// grid's row of cells: half a grid unit higher than its place, so its
+    /// box is centred on the row (panels.md, Level with a grid's rows).
+    pub level: bool,
 }
 
 /// A shape preview's height in grid units.
@@ -436,8 +463,11 @@ impl WidgetView {
             WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (2, 6),
             WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 2),
             WidgetViewKind::XyPad { .. } => (6, 6),
-            WidgetViewKind::Number { .. } => (5, 2),
-            WidgetViewKind::Readout { width } => (*width, 2),
+            WidgetViewKind::Number { buttons: false, .. } => (5, 2),
+            WidgetViewKind::Number { buttons: true, .. } => (7, 2),
+            WidgetViewKind::Readout {
+                width, height, status, ..
+            } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
@@ -445,6 +475,7 @@ impl WidgetView {
             WidgetViewKind::XyScope => (6, 6),
             WidgetViewKind::Shape { width, .. } => (*width, SHAPE_ROWS),
             WidgetViewKind::Toggle | WidgetViewKind::Light => (3, 2),
+            WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
             WidgetViewKind::Radio { options } => (6, 2 * options.len() as u8 + 1),
@@ -496,6 +527,7 @@ impl WidgetView {
             && !matches!(
                 self.kind,
                 WidgetViewKind::Light
+                    | WidgetViewKind::Ring { .. }
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
                     | WidgetViewKind::Scope { .. }
@@ -581,6 +613,9 @@ pub struct PanelView {
     /// True for a designed panel, whose size is the tile's size: the tile
     /// has no resize grip, and its displays keep the size they were given.
     pub designed: bool,
+    /// True when the panel starts under the input rows, left of the output
+    /// column (panels.md, Beside the ports).
+    pub beside_ports: bool,
 }
 
 /// Static text on a designed panel, in grid units from the panel's corner.
@@ -627,19 +662,40 @@ pub struct FrameView {
 /// width is the larger of the panel and the two label columns, and at least
 /// [`MIN_COLUMNS`].
 pub fn tile_size(inputs: usize, outputs: usize, panel_width: u8, panel_height: u8) -> Size {
-    let units = panel_width.max(2 * LABEL_COLUMNS).max(MIN_COLUMNS);
-    let height = (content_height(inputs.max(outputs), panel_height) / GRID).ceil() * GRID;
+    tile_size_of(inputs, outputs, (panel_width, panel_height), false)
+}
+
+/// [`tile_size`] for a panel that may stand beside the ports: such a panel
+/// starts under the input rows, left of an output column [`LABEL_COLUMNS`]
+/// wide, and the tile is as tall as the taller of the output column and
+/// the inputs with the panel under them (panels.md, Beside the ports).
+pub fn tile_size_of(inputs: usize, outputs: usize, (width, height): (u8, u8), beside_ports: bool) -> Size {
+    let units = if beside_ports {
+        width.saturating_add(BESIDE_COLUMNS)
+    } else {
+        width
+    };
+    let units = units.max(2 * LABEL_COLUMNS).max(MIN_COLUMNS);
+    let height = (content_height(inputs, outputs, height, beside_ports) / GRID).ceil() * GRID;
     Size::new(f32::from(units) * GRID, height)
 }
 
-/// The height a tile's parts take, before it rounds up to the grid.
-fn content_height(rows: usize, panel_height: u8) -> f32 {
+/// The height a tile's parts take, before it rounds up to the grid: the
+/// header, the port rows, and the panel under them, or under the inputs
+/// alone beside the ports.
+fn content_height(inputs: usize, outputs: usize, panel_height: u8, beside_ports: bool) -> f32 {
     let panel = if panel_height > 0 {
         PANEL_TOP + f32::from(panel_height) * GRID
     } else {
         0.0
     };
-    HEADER + rows as f32 * ROW + panel + PADDING
+    if beside_ports {
+        let column = outputs as f32 * ROW;
+        let left = inputs as f32 * ROW + panel;
+        HEADER + column.max(left) + PADDING
+    } else {
+        HEADER + inputs.max(outputs) as f32 * ROW + panel + PADDING
+    }
 }
 
 /// One module tile.
@@ -692,11 +748,11 @@ impl ModuleView {
 
     /// The panel's minimum tile size in world units.
     pub fn minimum_size(&self) -> Size {
-        tile_size(
+        tile_size_of(
             self.inputs.len(),
             self.outputs.len(),
-            self.panel.width,
-            self.panel.height,
+            (self.panel.width, self.panel.height),
+            self.panel.beside_ports,
         )
     }
 
@@ -734,12 +790,53 @@ impl ModuleView {
     /// padding under its panel (visual-system.md, The layout).
     pub fn panel_origin(&self) -> Point {
         let least = self.minimum_size();
-        let spare = (least.width - f32::from(self.panel.width) * GRID).max(0.0);
-        let rounding = least.height - content_height(self.rows(), self.panel.height);
+        let beside = self.panel.beside_ports;
+        // Beside the ports the output column is not the panel's.
+        let column = if beside { self.output_column() } else { 0.0 };
+        let spare = (least.width - column - f32::from(self.panel.width) * GRID).max(0.0);
+        let (inputs, outputs) = (self.inputs.len(), self.outputs.len());
+        // The rounding sits above the panel, so the padding under it stays
+        // the same. Beside a taller output column the panel ends above the
+        // tile's bottom anyway, so it stays under the inputs.
+        let column_taller = beside
+            && content_height(inputs, 0, self.panel.height, true)
+                < content_height(inputs, outputs, self.panel.height, true);
+        let rounding = if column_taller {
+            0.0
+        } else {
+            least.height - content_height(inputs, outputs, self.panel.height, beside)
+        };
+        // Beside the ports the panel starts under the inputs alone.
+        let rows = if beside { inputs } else { self.rows() };
+        let top = if beside && self.panel.height == 0 {
+            0.0
+        } else {
+            PANEL_TOP
+        };
         Point::new(
             self.position.x + spare * 0.5,
-            self.position.y + HEADER + self.rows() as f32 * ROW + PANEL_TOP + rounding,
+            self.position.y + HEADER + rows as f32 * ROW + top + rounding.max(0.0),
         )
+    }
+
+    /// Width of the outputs' half of the tile, in world units: half the
+    /// tile, or [`BESIDE_COLUMNS`] when the panel stands beside the ports, so
+    /// no output row meets the panel (panels.md, Beside the ports).
+    pub fn output_column(&self) -> f32 {
+        if self.panel.beside_ports {
+            f32::from(BESIDE_COLUMNS) * GRID
+        } else {
+            self.width() * 0.5
+        }
+    }
+
+    /// Width of side `output`'s port rows, in world units.
+    fn side_width(&self, output: bool) -> f32 {
+        if output {
+            self.output_column()
+        } else {
+            self.width() * 0.5
+        }
     }
 
     /// How many port rows the tile has: as many as the side with more
@@ -759,9 +856,9 @@ impl ModuleView {
     /// (visual-system.md, Jacks, The port row's marks). It is the port's
     /// pointer target at every zoom.
     pub fn port_row(&self, output: bool, index: usize) -> Rect {
-        let half = self.width() * 0.5;
+        let half = self.side_width(output);
         let x = if output {
-            self.position.x + half
+            self.position.x + self.width() - half
         } else {
             self.position.x
         };
@@ -771,7 +868,6 @@ impl ModuleView {
         )
     }
 
-    /// A widget's rectangle in world coordinates.
     /// The light or meter under a world point, by widget index. `Scene::hit`
     /// gives these to the tile, so a press on one still moves the tile; this
     /// finds them for hover text (port-and-parameter-text.md, Display values).
@@ -842,7 +938,7 @@ impl ModuleView {
         Some(Rect::new(
             Point::new(
                 origin.x + f32::from(widget.x) * GRID + push.x,
-                origin.y + f32::from(widget.y) * GRID + push.y,
+                origin.y + f32::from(widget.y) * GRID + push.y - if widget.level { GRID * 0.5 } else { 0.0 },
             ),
             Size::new(f32::from(w) * GRID + extra.width, f32::from(h) * GRID + extra.height),
         ))
@@ -964,7 +1060,7 @@ impl ModuleView {
     /// gap and width, where it is cut (visual-system.md, Jacks).
     pub fn label_width(&self, output: bool, index: usize) -> f32 {
         let focus = &DARK.chrome.focus;
-        (self.width() * 0.5 - focus.gap - focus.width - self.label_start(output, index)).max(0.0)
+        (self.side_width(output) - focus.gap - focus.width - self.label_start(output, index)).max(0.0)
     }
 
     /// Centre of an input port.

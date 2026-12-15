@@ -24,7 +24,9 @@ impl Texts {
         };
         for_each_tile_text(tile, style, |item| {
             let owner = match item.kind {
-                TextKind::Caption(at) | TextKind::Option(at, _) | TextKind::Value(at) => Some(at),
+                TextKind::Caption(at) | TextKind::Option(at, _) | TextKind::Value(at) | TextKind::Status(at) => {
+                    Some(at)
+                }
                 TextKind::Label(_) | TextKind::FrameTitle(_) => None,
                 TextKind::Title | TextKind::Badge | TextKind::Unknown | TextKind::Port(_) => return,
             };
@@ -37,7 +39,7 @@ impl Texts {
                 }
                 .bounds(),
                 // What is written there changes, so it is the room for it.
-                None if matches!(item.kind, TextKind::Value(_)) => room(&item),
+                None if matches!(item.kind, TextKind::Value(_) | TextKind::Status(_)) => room(&item),
                 None => item.bounds(),
             };
             if bounds.width <= 0.0 {

@@ -309,6 +309,15 @@ crate::group! {
         /// its widest stroke and each stroke's width. It fits between the
         /// knob's focus ring and the corner of its cell.
         knob_arrow: [Size; 2],
+        /// The − and + on a number's step buttons: each stroke's length
+        /// and thickness (panel-widgets.md, Number).
+        step_sign: [Size; 2],
+        /// A ring widget's circle: its radius and its stroke, for the
+        /// track, the part played, and the hand (panel-widgets.md, Ring).
+        cycle_ring: [Size; 2],
+        /// A readout's strip: its height, inside the box's bottom edge
+        /// (panel-widgets.md, Readout, Strip).
+        readout_strip: Size,
         /// The arrow's left edge, in from the box's right edge.
         arrow_inset: Spacing,
         /// A light's radius.
@@ -486,6 +495,15 @@ crate::group! {
         /// on it, in world units: the 24 px target of WCAG 2.2 SC 2.5.8 at
         /// 100% zoom (panel-widgets.md, Curve, Pointer).
         curve_point_target: Size,
+        /// The side of the expand mark that opens a curve's larger view, at
+        /// the right end of its caption row, in world units, in
+        /// `surfaces.text_dim` (panel-widgets.md, Larger view).
+        curve_expand: Size,
+        /// The width of the expand mark's strokes, in world units.
+        curve_expand_width: Stroke,
+        /// The side of the square round the expand mark that takes a press:
+        /// the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom.
+        curve_expand_target: Size,
         /// The width of a curve's live position line, in world units, in
         /// `faces.now` (panel-widgets.md, Curve, Live position).
         curve_now_width: Stroke,
@@ -795,5 +813,8 @@ crate::group! {
         peak_width: Size,
         /// How bright an XY scope's oldest point is, from 0 to 1.
         xy_fadest: Ratio,
+        /// The width of a dot an XY scope draws for a map's point, in world
+        /// units (panel-widgets.md, XY scope, Dots).
+        xy_dot: Size,
     }
 }

@@ -6,6 +6,7 @@
 use super::*;
 use loom_test::lists::{count, join};
 
+mod chaos;
 mod clock;
 mod distort;
 mod dynamics;
@@ -32,6 +33,7 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &join::<_, { count
 /// The sets' parts of [`EXCEPTIONS`], one line each.
 const EXCEPTIONS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     // keep-sorted start
+    chaos::EXCEPTIONS,
     clock::EXCEPTIONS,
     distort::EXCEPTIONS,
     dynamics::EXCEPTIONS,
@@ -114,6 +116,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] =
 /// The sets' parts of [`ALL_INPUT_EXCEPTIONS`], one line each.
 const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     // keep-sorted start
+    chaos::ALL_INPUT_EXCEPTIONS,
     distort::ALL_INPUT_EXCEPTIONS,
     dynamics::ALL_INPUT_EXCEPTIONS,
     env::ALL_INPUT_EXCEPTIONS,

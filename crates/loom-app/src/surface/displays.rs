@@ -271,9 +271,9 @@ pub fn surface_display<'a>(
         WidgetKind::Light => Widget::light(0, 0, name),
         // A readout keeps the module's own text, as on its own tile
         // (panel-widgets.md, Readout).
-        WidgetKind::Readout { width, .. } => match own_readout_text(d, name) {
-            Some(text) => Widget::readout_text(0, 0, width, name, text),
-            None => Widget::readout(0, 0, width, name),
+        WidgetKind::Readout { width, height, .. } => match own_readout_text(d, name) {
+            Some(text) => Widget::readout_text(0, 0, width, name, text).tall(height),
+            None => Widget::readout(0, 0, width, name).tall(height),
         },
         WidgetKind::Meter => Widget::meter(0, 0, name),
         WidgetKind::Scope => Widget::scope(0, 0, name),

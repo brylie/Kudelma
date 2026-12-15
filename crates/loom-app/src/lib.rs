@@ -63,6 +63,7 @@ mod input_watch;
 mod inspector;
 #[cfg(test)]
 mod key_order_tests;
+mod larger;
 mod layers;
 mod layout;
 mod learn;
@@ -405,6 +406,18 @@ enum Message {
     Canvas(CanvasEvent),
     /// What the Panel pane's canvas reports (`pane.rs`).
     Pane(CanvasEvent),
+    /// What the larger view's canvas reports (`larger.rs`).
+    Larger(CanvasEvent),
+    /// Close the larger view: Close, a press outside it, or Escape.
+    CloseLarger,
+    /// Open a curve's or a step grid's larger view from its menu: the tile
+    /// and the widget's index.
+    OpenLarger {
+        tile: u32,
+        widget: usize,
+    },
+    /// Tab from the larger view's Close: back to its widget.
+    LargerWidget,
     /// A drag of an inspector row's label: on Start, the row's Expose
     /// button for the enclosing surface; after it, none, since the drag
     /// holds the row (panels.md, Expose by drag, From the inspector). The
@@ -562,7 +575,8 @@ enum Message {
     Located {
         call: control::Call,
         target: String,
-        found: control::Found,
+        /// Boxed, as it holds the places of every view of the patch.
+        found: Box<control::Found>,
         then: control::AfterSearch,
     },
     /// The window was captured for a `screenshot` command: save it, all
@@ -820,6 +834,8 @@ impl Message {
                     | M::ValueSubmit { .. }
                     | M::UnknownLabelDraft { .. }
                     | M::UnknownLabelApply { .. }
+                    | M::TextDraft { .. }
+                    | M::TextApply { .. }
                     | M::SubPatchNameDraft { .. }
                     | M::SubPatchNameApply { .. } => true,
                     M::Param { .. }
@@ -970,6 +986,7 @@ impl Message {
             | Self::Dialog(_)
             // Audio that arrives was asked for already.
             | Self::AudioData(audio_data::Message::Arrived(_))
+            | Self::AudioData(audio_data::Message::BuildDue)
             | Self::AskRecovery
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)
@@ -987,7 +1004,7 @@ impl Message {
             // A row's drag ends as the question opens; its cancel is heard,
             // as a tile's is.
             Self::RowDrag(_, phase, _) => matches!(phase, loom_ui::DragPhase::Cancel { .. }),
-            Self::Canvas(event) | Self::Pane(event) => matches!(
+            Self::Canvas(event) | Self::Pane(event) | Self::Larger(event) => matches!(
                 event,
                 CanvasEvent::ButtonReleased { .. }
                     | CanvasEvent::KeyUp { .. }
@@ -1003,6 +1020,8 @@ impl Message {
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
             Self::Key(_)
             | Self::AudioData(audio_data::Message::Choose { .. })
+            | Self::AudioData(audio_data::Message::Table { .. })
+            | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
@@ -1015,6 +1034,9 @@ impl Message {
             | Self::GridSetValue { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
+            | Self::CloseLarger
+            | Self::OpenLarger { .. }
+            | Self::LargerWidget
             | Self::HelpExample
             | Self::HelpLink(_)
             | Self::CloseTileMenu
@@ -1726,7 +1748,7 @@ impl App {
             .sync_scopes(&mut self.session.controller, &scopes);
         let pairs: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
-            .map(|scope| (scope.x, scope.y, scope.y_input))
+            .map(|scope| scope.source)
             .collect();
         self.session
             .engine
@@ -1803,13 +1825,11 @@ impl App {
                     let settings = monitor::XyWant {
                         frames: (scope.time * rate).round().max(1.0) as usize,
                         range: scope.range,
+                        centre: scope.centre,
+                        dots: scope.dots,
                         rotate: scope.rotate,
                     };
-                    Some((
-                        self.session.engine.live.pair_probe(scope.x, scope.y)?,
-                        scope.widget,
-                        settings,
-                    ))
+                    Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
         );
         let activity = self.session.engine.live.activity_probes().collect();
@@ -1859,7 +1879,7 @@ impl App {
         .chain(
             scene::xy_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
-                .filter(|scope| self.session.engine.live.pair_probe(scope.x, scope.y).is_some())
+                .filter(|scope| self.session.engine.live.xy_probe(scope.source).is_some())
                 .map(|scope| scope.widget),
         )
         .collect();
@@ -1890,6 +1910,7 @@ impl App {
         let zoom = match self.view_of_tile(tile) {
             canvas::View::Canvas => canvas,
             canvas::View::Pane => self.pane_zoom(),
+            canvas::View::Larger => style::LARGER_ZOOM,
         };
         Some((self.shown_tile(tile)?, zoom))
     }
@@ -2054,7 +2075,7 @@ impl App {
         }
         let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .iter()
-            .map(|scope| (scope.widget, self.session.engine.live.pair_probe(scope.x, scope.y)))
+            .map(|scope| (scope.widget, self.session.engine.live.xy_probe(scope.source)))
             .collect();
         self.give_traces(traces, &shown);
     }
@@ -2720,6 +2741,12 @@ impl App {
             self.alerts.warn(why.to_string());
             return;
         }
+        // Its built-in wavetables, counted before it is added
+        // (wavetables.md, rule 28).
+        if let Some(why) = self.module_past(descriptor) {
+            self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
+            return;
+        }
         // Inside a sub-patch, a Patch input or output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
@@ -2980,6 +3007,13 @@ impl App {
             Message::AddProbe { probe, output, world } => self.add_probe(probe, output, world),
             Message::Canvas(event) => self.canvas_event(event),
             Message::Pane(event) => self.pane_event(event),
+            Message::Larger(event) => self.larger_event(event),
+            Message::CloseLarger => self.close_larger(),
+            Message::OpenLarger { tile, widget } => {
+                self.overlays.close_tile_menu();
+                self.open_larger(self.view_of_tile(tile), tile, widget);
+            }
+            Message::LargerWidget => self.focus_larger_widget(),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
             Message::EnterPane { back } => {

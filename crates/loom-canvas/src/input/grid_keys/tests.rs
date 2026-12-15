@@ -37,6 +37,7 @@ fn scene_hiding(hidden: bool) -> Scene {
         unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
     };
     let lane = |label: &str, form| GridLaneView {
         label: label.into(),

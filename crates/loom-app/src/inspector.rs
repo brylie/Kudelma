@@ -51,6 +51,10 @@ pub(crate) enum Message {
     UnknownLabelDraft { module: u32, value: String },
     /// Apply the placeholder label as one undo step.
     UnknownLabelApply { module: u32 },
+    /// Edit the text in slot `index` without changing the patch yet.
+    TextDraft { module: u32, index: usize, value: String },
+    /// Apply the typed text as one undo step (module-data.md, Text).
+    TextApply { module: u32, index: usize },
     /// The eligible parameter currently under an output drag.
     DropRow(Option<(u32, usize)>),
     /// Puts a parameter on the enclosing sub-patch's surface: parameter
@@ -371,6 +375,8 @@ pub struct ModuleRows {
     /// One row per data slot that holds an imported tuning, after the audio
     /// slots (scale-and-tuning.md, Import).
     pub tunings: Vec<TuningRow>,
+    /// One row per text slot, after the tunings (module-data.md, Text).
+    pub text_slots: Vec<TextRow>,
     /// Under the audio slots, the patch's audio files against their limit:
     /// `Patch audio: 3 MB of 10 MB`, also at 0 MB. `None` with no audio slot
     /// (module-data.md, Limits).
@@ -411,6 +417,9 @@ pub struct BufferRow {
     /// True while audio the player picked loads: the button then does
     /// nothing.
     pub loading: bool,
+    /// The Table and Frame length lists of a wavetable slot
+    /// (`docs/design/wavetables.md`, In the inspector).
+    pub table: Option<crate::audio_data::TableRow>,
 }
 
 /// One tuning slot of a module: what it holds, **Import Scala file**, and
@@ -432,6 +441,22 @@ pub struct TuningRow {
     pub whole: String,
     /// Whether it holds a tuning, which **Clear** empties.
     pub holds: bool,
+}
+
+/// One text slot of a module: its field and **Apply**.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TextRow {
+    /// The slot's place in the descriptor.
+    pub index: usize,
+    /// Its name, which its UI ID is made from.
+    pub name: &'static str,
+    /// Its label.
+    pub label: &'static str,
+    /// What it is for, shown in hover text.
+    pub description: &'static str,
+    /// The text the field shows: the draft while one is typed, else the
+    /// slot's text.
+    pub text: String,
 }
 
 /// One port shown in the inspector.
@@ -839,6 +864,54 @@ impl App {
         })
     }
 
+    /// **Apply** or Enter in a text field: the typed text replaces the
+    /// slot's, as one undo step, and the draft is dropped. The text is a
+    /// label: nothing reads it as code (module-data.md, Text).
+    fn apply_text(&mut self, module: u32, index: usize) {
+        let Some(text) = self.session.gestures.text_draft(module, index).map(str::to_string) else {
+            return;
+        };
+        let graph = self.session.controller.graph();
+        let Some(node) = graph.node(ModuleId(module)) else {
+            return;
+        };
+        self.session.gestures.clear_text();
+        // What the field showed before: the slot's text, or the declared
+        // default while the slot is at its default.
+        let declared = match node.descriptor.data.get(index).map(|spec| spec.default) {
+            Some(loom_core::DataDefault::Text(text)) => text,
+            _ => "",
+        };
+        let shown = node.data(index).and_then(loom_core::SlotData::text).unwrap_or(declared);
+        if shown == text {
+            return;
+        }
+        // A Send's Receives take its new name with it, in the same undo
+        // step, so the links hold (routing.md, Send and receive, rule 9).
+        let followers = graph.receives_of(ModuleId(module));
+        let value = loom_core::SlotData::Text(text.into());
+        let sent = if followers.is_empty() || index != 0 {
+            self.set_module_data(ModuleId(module), index, value)
+        } else {
+            // Each with its stack copies, as `set_module_data` does.
+            let hierarchy = &self.session.hierarchy;
+            let changes = std::iter::once(ModuleId(module))
+                .chain(followers)
+                .flat_map(|id| std::iter::once(id).chain(hierarchy.copies_of(id).iter().map(|&(copy, _)| copy)))
+                .map(|id| (id, index, value.clone()))
+                .collect();
+            let mut sent = Ok(());
+            self.edit(|app| sent = app.session.controller.set_data_all(changes));
+            sent
+        };
+        match sent {
+            // The tile's readout reads the text, and no display value
+            // changes with it, so the scene is built again now.
+            Ok(()) => self.refresh(),
+            Err(error) => self.alerts.warn(error.to_string()),
+        }
+    }
+
     /// Handles a message from the inspector. A submitted value also moves
     /// focus, as an effect.
     pub(crate) fn inspector_message(&mut self, message: Message) {
@@ -855,6 +928,10 @@ impl App {
                     });
                 }
             }
+            Message::TextDraft { module, index, value } => {
+                self.session.gestures.draft_text(module, index, value);
+            }
+            Message::TextApply { module, index } => self.apply_text(module, index),
             Message::DropRow(row) => {
                 let allowed = !self.session.learn.is_on();
                 self.session.gestures.hover_row(row, allowed);
@@ -1219,6 +1296,24 @@ impl App {
             .collect()
     }
 
+    /// The value of the parameter row whose choices show or hide the
+    /// selected module's data slot that holds `focused`, or `None` when no
+    /// mode shows it. A parameter's row is never hidden in the inspector,
+    /// only marked as not used, so only a slot's row can go.
+    fn mode_hiding(&self, focused: &UiId) -> Option<UiId> {
+        let mut selected = self.session.selection.iter();
+        let (Some(&tile), None) = (selected.next(), selected.next()) else {
+            return None;
+        };
+        let descriptor = self.session.controller.graph().node(ModuleId(tile))?.descriptor;
+        let data = ids::part(&ids::panel(tile), "data");
+        let mode = descriptor.data.iter().find_map(|slot| {
+            let when = slot.shown_when?;
+            focused.is_under(&data.clone().with(slot.name)).then_some(when.param)
+        })?;
+        Some(ids::part(&ids::row(tile, ids::Kind::Param, mode), "value"))
+    }
+
     /// Runs `change`, and gives the focus a place when `change` takes the
     /// inspector's part that had it away. For a surface row it is the
     /// Unexpose button of the next row, else of the one before. With no row
@@ -1241,6 +1336,19 @@ impl App {
         let before = self.own_rows();
         change(self);
         if has(self, &focused) {
+            return;
+        }
+        // A wavetable's Frame length list that goes leaves the focus on its
+        // Table list (wavetables.md, Accessibility).
+        if let Some(table) = ids::table_beside(&focused).filter(|table| has(self, table)) {
+            self.effect(loom_ui::Effects::focus(table));
+            return;
+        }
+        // A slot that its module's mode hides gives the focus to the mode's
+        // list, as the LFO's Table row gives it to Shape (wavetables.md,
+        // Accessibility).
+        if let Some(mode) = self.mode_hiding(&focused).filter(|mode| has(self, mode)) {
+            self.effect(loom_ui::Effects::focus(mode));
             return;
         }
         let place = before.iter().position(|row| focused.is_under(row));
@@ -1621,6 +1729,7 @@ impl App {
             .collect();
         let buffers = self.buffer_rows(node, ModuleId(id));
         let tunings = self.tuning_rows(node);
+        let text_slots = self.text_rows(id, node);
         let patch_audio = (!buffers.is_empty()).then(|| format!("Patch audio: {}", self.audio_amount().1));
         Inspector::Module(ModuleRows {
             id,
@@ -1692,6 +1801,7 @@ impl App {
             params,
             buffers,
             tunings,
+            text_slots,
             patch_audio,
             drives: self.drives(&names, id),
             add: None,
@@ -1699,17 +1809,24 @@ impl App {
     }
 
     /// The audio slots of a module. A slot that is never saved is the
-    /// module's own, and has no row.
+    /// module's own, and has no row, and a slot that its module's mode does
+    /// not use is hidden (ADR-0030), as the LFO's table is on shapes 0 to 4.
     fn buffer_rows(&self, node: &loom_core::Node, id: ModuleId) -> Vec<BufferRow> {
         let slots = node.descriptor.data.iter().enumerate();
         let rate = self.session.controller.config().sample_rate;
         slots
             .filter(|(_, spec)| spec.saved)
+            .filter(|&(index, _)| node.descriptor.is_slot_shown(index, &node.params))
             .filter_map(|(index, spec)| {
                 let data = node.data(index)?;
                 let limits = spec.buffer()?;
                 let (text, loading) = self.session.audio.row(id, index, data, limits, rate);
                 let text = with_left_channel(text, node.descriptor, data, row_plays(loading, data, limits, rate));
+                // A table's own words, once nothing is loading into it.
+                let text = match loading {
+                    false => self.table_words(id, index, data).unwrap_or(text),
+                    true => text,
+                };
                 Some(BufferRow {
                     index,
                     name: spec.name,
@@ -1717,6 +1834,35 @@ impl App {
                     description: spec.description,
                     text,
                     loading,
+                    table: self.table_row(id, index, data),
+                })
+            })
+            .collect()
+    }
+
+    /// The text slots of module `id`, with the draft being typed.
+    fn text_rows(&self, id: u32, node: &loom_core::Node) -> Vec<TextRow> {
+        let slots = node.descriptor.data.iter().enumerate();
+        slots
+            .filter_map(|(index, spec)| {
+                let loom_core::DataKind::Text(_) = spec.kind else {
+                    return None;
+                };
+                let saved = node.data(index).and_then(loom_core::SlotData::text);
+                let draft = self.session.gestures.text_draft(id, index);
+                // At its default the slot holds nothing, and shows the text
+                // its descriptor declares.
+                let declared = match spec.default {
+                    loom_core::DataDefault::Text(text) => text,
+                    _ => "",
+                };
+                let text = draft.or(saved).unwrap_or(declared).to_string();
+                Some(TextRow {
+                    index,
+                    name: spec.name,
+                    label: spec.label,
+                    description: spec.description,
+                    text,
                 })
             })
             .collect()
@@ -1948,6 +2094,10 @@ fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[cfg(test)]
+mod link_tests;
 
 /// Why parameter `index` of module `id` does nothing now, as the inspector
 /// and a sub-patch's surface say it: "Not used in AD" while the module's

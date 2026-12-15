@@ -10,7 +10,7 @@ use super::{
 
 mod curve;
 mod grid;
-pub use curve::{CURVE_MIN, CurveSnap, CurveWidget};
+pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
@@ -33,6 +33,38 @@ pub struct Panel {
     /// its neighbours (canvas-accessibility.md, rule 19). Set with
     /// [`Panel::spoken`].
     pub spoken: Option<PanelText>,
+    /// Static text on the panel, such as the row and column headings of a
+    /// grid of controls (panel-widgets.md, Label). Set with
+    /// [`Panel::labels`].
+    pub labels: &'static [LabelSpec],
+    /// True when the panel starts under the input rows, in the room left
+    /// of the output column, rather than under every port row: for a
+    /// module whose outputs outnumber its inputs, so its tile has no empty
+    /// block beside the outputs. Ports never move (panels.md, Beside the
+    /// ports). Set with [`Panel::beside_ports`].
+    pub beside_ports: bool,
+}
+
+/// Static text on a module's panel: one line, in the caption's size, that
+/// names what is beside it. It binds nothing, takes no focus, and is read
+/// as plain text (panel-widgets.md, Label).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LabelSpec {
+    /// Column of its left end.
+    pub x: u8,
+    /// Its row.
+    pub y: u8,
+    /// Its room, in grid units. Text that does not fit is cut with "…".
+    pub width: u8,
+    /// What it says.
+    pub text: &'static str,
+}
+
+impl LabelSpec {
+    /// A label of `text` at column `x`, row `y`, `width` units wide.
+    pub const fn new(x: u8, y: u8, width: u8, text: &'static str) -> Self {
+        Self { x, y, width, text }
+    }
 }
 
 impl Panel {
@@ -46,7 +78,23 @@ impl Panel {
             height,
             widgets,
             spoken: None,
+            labels: &[],
+            beside_ports: false,
         }
+    }
+
+    /// The same panel, with static text on it.
+    pub const fn labels(mut self, labels: &'static [LabelSpec]) -> Self {
+        self.labels = labels;
+        self
+    }
+
+    /// The same panel, started under the input rows beside the output
+    /// column (panels.md, Beside the ports). The registry refuses it on a
+    /// module whose outputs do not outnumber its inputs.
+    pub const fn beside_ports(mut self) -> Self {
+        self.beside_ports = true;
+        self
     }
 
     /// The same panel, with a spoken line for the tile's description.
@@ -63,7 +111,9 @@ impl PartialEq for Panel {
         self.width == other.width
             && self.height == other.height
             && self.widgets == other.widgets
+            && self.labels == other.labels
             && self.spoken.is_some() == other.spoken.is_some()
+            && self.beside_ports == other.beside_ports
     }
 }
 
@@ -98,6 +148,42 @@ pub struct Widget {
     /// Whether it is as tall as the knobs beside it, `KNOB_ROWS` rows,
     /// and not its kind's own height. Set with [`Widget::beside_knobs`].
     pub beside_knobs: bool,
+    /// Whether its box stands level with a step grid's row of cells: half a
+    /// grid unit higher than its place, with its caption, if any, a heading
+    /// over a column of them (panels.md, Level with a grid's rows). Set
+    /// with [`Widget::level_with_cells`].
+    pub level: bool,
+}
+
+/// The shortest window an XY scope's trail shows, in seconds: the default
+/// window, so a fast rate never shows less than a scope with no trail.
+pub const XY_SHORTEST_TRAIL: f32 = 0.02;
+
+/// The longest window an XY scope's trail shows, in seconds, so a very slow
+/// rate cannot ask for minutes (panel-widgets.md, XY scope).
+pub const XY_LONGEST_TRAIL: f32 = 60.0;
+
+/// An XY scope's window as a count of cycles of a rate parameter
+/// ([`Widget::trail_cycles`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct XyTrail {
+    /// The parameter that holds the rate, in Hz.
+    pub rate: &'static str,
+    /// How many cycles of it the window holds.
+    pub cycles: u16,
+}
+
+impl XyTrail {
+    /// The window in seconds at `hz`, held from [`XY_SHORTEST_TRAIL`] to
+    /// [`XY_LONGEST_TRAIL`]. A rate that is not a positive number gives the
+    /// longest window.
+    pub fn seconds(self, hz: f32) -> f32 {
+        let seconds = f32::from(self.cycles) / hz;
+        if seconds.is_nan() || hz <= 0.0 {
+            return XY_LONGEST_TRAIL;
+        }
+        seconds.clamp(XY_SHORTEST_TRAIL, XY_LONGEST_TRAIL)
+    }
 }
 
 /// How many rows a knob takes, and a toggle or a light beside knobs.
@@ -113,6 +199,27 @@ impl Widget {
     /// as its tile, which then stays square (panels.md, A given size).
     pub const fn wide(mut self, width: u8) -> Self {
         self.width = Some(width);
+        self
+    }
+
+    /// This number, with step buttons: a − before its text and a + after
+    /// it, each stepping the value by one (panel-widgets.md, Number). Only
+    /// for a whole-number parameter: the registry refuses it on another
+    /// widget or parameter.
+    pub const fn step_buttons(mut self) -> Self {
+        if let WidgetKind::Number { .. } = self.kind {
+            self.kind = WidgetKind::Number { buttons: true };
+        }
+        self
+    }
+
+    /// This number or select list, level with a step grid's row of cells:
+    /// it stands half a grid unit higher, so its box is centred on the
+    /// row's cells. Its caption, if any, heads the column of such boxes,
+    /// and its accessible name stays its parameter's label (panels.md,
+    /// Level with a grid's rows). The registry refuses it on another kind.
+    pub const fn level_with_cells(mut self) -> Self {
+        self.level = true;
         self
     }
 
@@ -183,7 +290,13 @@ impl Widget {
     /// one paired probe (panel-widgets.md, XY scope).
     pub const fn xy_scope(x: u8, y: u8, x_output: &'static str, y_output: &'static str) -> Self {
         Self {
-            kind: WidgetKind::XyScope { y: y_output },
+            kind: WidgetKind::XyScope {
+                y: y_output,
+                trail: None,
+                unipolar: false,
+                dots: false,
+                state: false,
+            },
             x,
             y,
             bind: x_output,
@@ -191,7 +304,117 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
+    }
+
+    /// An XY scope of the module's own state, not of its outputs: the points
+    /// its [`Module::state_points`](crate::Module::state_points) gives, from
+    /// a state probe. It binds no output, so it draws the system before
+    /// anything that shapes the sound, such as band limiting or a DC
+    /// blocker. Its window is the last 2048 points, at most 60 s old
+    /// (panel-widgets.md, XY scope, A module's state).
+    pub const fn xy_state(x: u8, y: u8) -> Self {
+        Self {
+            kind: WidgetKind::XyScope {
+                y: "",
+                trail: None,
+                unipolar: false,
+                dots: false,
+                state: true,
+            },
+            x,
+            y,
+            bind: "",
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+            level: false,
+        }
+    }
+
+    /// This XY scope, showing the last `cycles` cycles at the rate in
+    /// parameter `rate` (in Hz) in place of the default 20 ms, held from
+    /// [`XY_SHORTEST_TRAIL`] to [`XY_LONGEST_TRAIL`] seconds. For a module
+    /// whose picture builds up over many cycles, such as a strange attractor
+    /// (panel-widgets.md, XY scope, A module's own window).
+    ///
+    /// # Panics
+    ///
+    /// At compile time, on a widget that is not an XY scope.
+    pub const fn trail_cycles(mut self, rate: &'static str, cycles: u16) -> Self {
+        let WidgetKind::XyScope {
+            y,
+            unipolar,
+            dots,
+            state,
+            ..
+        } = self.kind
+        else {
+            panic!("only an XY scope has a trail");
+        };
+        self.kind = WidgetKind::XyScope {
+            y,
+            trail: Some(XyTrail { rate, cycles }),
+            unipolar,
+            dots,
+            state,
+        };
+        self
+    }
+
+    /// This XY scope, framing 0 to 1 on both axes in place of -1 to 1, for
+    /// two outputs that never go below 0, such as a map's value before and
+    /// after a step (panel-widgets.md, XY scope, A module's own window).
+    ///
+    /// # Panics
+    ///
+    /// At compile time, on a widget that is not an XY scope.
+    pub const fn unipolar(mut self) -> Self {
+        let WidgetKind::XyScope {
+            y, trail, dots, state, ..
+        } = self.kind
+        else {
+            panic!("only an XY scope frames 0 to 1");
+        };
+        self.kind = WidgetKind::XyScope {
+            y,
+            trail,
+            unipolar: true,
+            dots,
+            state,
+        };
+        self
+    }
+
+    /// This XY scope, drawing each point as a dot and not joining them with
+    /// a line: for a map, whose points are a set and not a path, so a line
+    /// between them would show a shape that is not in the system
+    /// (panel-widgets.md, XY scope, Dots).
+    ///
+    /// # Panics
+    ///
+    /// At compile time, on a widget that is not an XY scope.
+    pub const fn dots(mut self) -> Self {
+        let WidgetKind::XyScope {
+            y,
+            trail,
+            unipolar,
+            state,
+            ..
+        } = self.kind
+        else {
+            panic!("only an XY scope draws dots");
+        };
+        self.kind = WidgetKind::XyScope {
+            y,
+            trail,
+            unipolar,
+            dots: true,
+            state,
+        };
+        self
     }
 
     /// A spectrum on output `output`: its frequency content, from a scope
@@ -206,6 +429,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -222,6 +446,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -241,6 +466,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -268,6 +494,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -282,6 +509,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -296,6 +524,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -311,6 +540,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -325,6 +555,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -332,7 +563,7 @@ impl Widget {
     /// (panel-widgets.md, Number).
     pub const fn number(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Number,
+            kind: WidgetKind::Number { buttons: false },
             x,
             y,
             bind: param,
@@ -340,6 +571,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -354,6 +586,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -371,6 +604,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -386,6 +620,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -400,6 +635,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -414,6 +650,24 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
+        }
+    }
+
+    /// A ring of the cycle that display value `display` counts, from 1,
+    /// out of the length that whole-number parameter `steps` sets
+    /// (panel-widgets.md, Ring).
+    pub const fn ring(x: u8, y: u8, display: &'static str, steps: &'static str) -> Self {
+        Self {
+            kind: WidgetKind::Ring { steps },
+            x,
+            y,
+            bind: display,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+            level: false,
         }
     }
 
@@ -424,8 +678,11 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
+                height: 2,
                 text: None,
                 empty: None,
+                status: None,
+                strip: false,
             },
             x,
             y,
@@ -434,6 +691,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -445,8 +703,11 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
+                height: 2,
                 text: Some(text),
                 empty: None,
+                status: None,
+                strip: false,
             },
             x,
             y,
@@ -455,6 +716,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -470,6 +732,58 @@ impl Widget {
         self
     }
 
+    /// The same readout, `rows` grid rows tall, with its text centred in
+    /// the box, such as one that fills the well of a preview
+    /// (panel-widgets.md, Readout). The registry refuses fewer than 2 rows.
+    /// Any other widget is returned as it is.
+    pub const fn tall(mut self, rows: u8) -> Self {
+        if let WidgetKind::Readout { ref mut height, .. } = self.kind {
+            *height = rows;
+        }
+        self
+    }
+
+    /// The readout with a status line under its box: a problem in the
+    /// warning text style, such as a Receive's "No Send with this name", or
+    /// a confirmation in muted text, such as a Send's "2 Receives"
+    /// (panel-widgets.md, Readout). An empty line draws nothing. Its row is
+    /// kept either way, so the tile never changes size. Another kind of
+    /// widget is returned as it is.
+    pub const fn with_status(self, status: PanelStatus) -> Self {
+        match self.kind {
+            WidgetKind::Readout {
+                width,
+                height,
+                text,
+                empty,
+                strip,
+                ..
+            } => Self {
+                kind: WidgetKind::Readout {
+                    width,
+                    height,
+                    text,
+                    empty,
+                    status: Some(status),
+                    strip,
+                },
+                ..self
+            },
+            _ => self,
+        }
+    }
+
+    /// A readout that also draws its display value, 0 to 1, as a strip
+    /// along the bottom of its box: where a cycle is now (panel-widgets.md,
+    /// Readout, Strip). Any other widget is returned as it is.
+    #[must_use]
+    pub const fn strip(mut self) -> Self {
+        if let WidgetKind::Readout { ref mut strip, .. } = self.kind {
+            *strip = true;
+        }
+        self
+    }
+
     /// A level meter on output `output`, fed by a port probe.
     pub const fn meter(x: u8, y: u8, output: &'static str) -> Self {
         Self {
@@ -481,6 +795,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -496,6 +811,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -526,6 +842,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -558,6 +875,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -576,6 +894,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -592,6 +911,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -610,6 +930,7 @@ impl Widget {
             shown_when: None,
             width: None,
             beside_knobs: false,
+            level: false,
         }
     }
 
@@ -658,6 +979,7 @@ impl Widget {
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
                 | WidgetKind::Light
+                | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
                 | WidgetKind::Scope
@@ -688,6 +1010,38 @@ impl Widget {
 /// thread, never in audio processing.
 pub type PanelText = fn(&PanelRead<'_>) -> String;
 
+/// What a readout's status line says, and in which tone
+/// ([`Widget::with_status`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StatusLine {
+    /// The words, or "" for an empty line.
+    pub text: String,
+    /// True for a problem, drawn in the warning text style; false for a
+    /// confirmation, drawn in muted text.
+    pub warning: bool,
+}
+
+impl StatusLine {
+    /// A problem, such as "No Send with this name".
+    pub fn warning(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            warning: true,
+        }
+    }
+
+    /// A confirmation, such as "2 Receives".
+    pub fn note(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            warning: false,
+        }
+    }
+}
+
+/// Forms a readout's status line from the same reading as its text.
+pub type PanelStatus = fn(&PanelRead<'_>) -> StatusLine;
+
 /// What a [`PanelText`] reads.
 #[derive(Debug, Clone, Copy)]
 pub struct PanelRead<'a> {
@@ -704,6 +1058,13 @@ pub struct PanelRead<'a> {
     /// most 64). A line that speaks of a cable reads it, such as the Ring
     /// Modulator's "Modulated by a cable." (shapers.md, rule 34).
     pub inputs_cabled: u64,
+    /// The module's data, one value per data slot in the descriptor's order,
+    /// such as a Send's name. Empty where the reader has none.
+    pub data: &'a [crate::SlotData],
+    /// What a Send or a Receive is joined to (ADR-0083), which only the
+    /// graph knows. `None` for another module, or where the reader has no
+    /// graph.
+    pub link: Option<crate::LinkState>,
 }
 
 impl PanelRead<'_> {
@@ -725,7 +1086,12 @@ pub enum WidgetKind {
         vertical: bool,
     },
     /// A value shown as text, dragged like a knob, for any parameter.
-    Number,
+    Number {
+        /// True with step buttons, a − before the text and a + after it,
+        /// for a whole-number parameter: the widget is then a spin button
+        /// (panel-widgets.md, Number). Set with [`Widget::step_buttons`].
+        buttons: bool,
+    },
     /// Off or on, for a whole-number parameter from 0 to 1.
     Toggle,
     /// One button per choice name, for a whole-number parameter that names
@@ -741,10 +1107,21 @@ pub enum WidgetKind {
     },
     /// A display value as brightness, clamped to 0 to 1.
     Light,
+    /// A small ring of a cycle: a display value that counts the step
+    /// playing from 1, drawn as a part of the circle out of the length
+    /// that parameter `steps` sets (panel-widgets.md, Ring).
+    Ring {
+        /// The whole-number parameter that sets the cycle's length.
+        steps: &'static str,
+    },
     /// A display value as text.
     Readout {
-        /// Width in panel grid units: 3, or 6 for longer text.
+        /// Width in panel grid units: 3, or 6 for longer text; 12 or more
+        /// with its own text.
         width: u8,
+        /// Height in panel grid units: 2, or more for a readout that fills a
+        /// well, set with [`Widget::tall`]. The text is centred in the box.
+        height: u8,
         /// The module's own text, from its display values and parameters,
         /// or `None` for the display value's range to write it.
         text: Option<PanelText>,
@@ -752,6 +1129,12 @@ pub enum WidgetKind {
         /// such as "No notes yet", drawn dim; `None` writes "--"
         /// (panel-widgets.md, Readout). Set with [`Widget::empty`].
         empty: Option<&'static str>,
+        /// A status line under the box, or `None` for no such row
+        /// ([`Widget::with_status`]).
+        status: Option<PanelStatus>,
+        /// True to draw the display value, 0 to 1, as a strip along the
+        /// box's bottom edge.
+        strip: bool,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -772,6 +1155,18 @@ pub enum WidgetKind {
     XyScope {
         /// The output drawn up.
         y: &'static str,
+        /// How long a history it shows, when not the default 20 ms. Set
+        /// with [`Widget::trail_cycles`].
+        trail: Option<XyTrail>,
+        /// Whether it frames 0 to 1 on both axes, not -1 to 1. Set with
+        /// [`Widget::unipolar`].
+        unipolar: bool,
+        /// Whether it draws each point as a dot, not a line through them.
+        /// Set with [`Widget::dots`].
+        dots: bool,
+        /// Whether it draws the module's own state, not two outputs. Set by
+        /// [`Widget::xy_state`]; then it binds no output.
+        state: bool,
     },
     /// Read-only shape sampled from the module's parameters on the UI thread.
     Shape {
@@ -877,7 +1272,7 @@ impl WidgetKind {
     /// `WidgetKind` is `non_exhaustive`, so a new kind compiles at every
     /// `_` arm. Code that treats number controls alike asks this, not a list.
     pub const fn is_one_number(&self) -> bool {
-        matches!(self, Self::Knob | Self::Fader { .. } | Self::Number)
+        matches!(self, Self::Knob | Self::Fader { .. } | Self::Number { .. })
     }
 
     /// True for a widget that draws a modulation assignment's reach as a
@@ -916,8 +1311,12 @@ impl WidgetKind {
             Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (2, 6),
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
-            Self::Number => (5, 2),
-            Self::Readout { width, .. } => (width, 2),
+            Self::Number { buttons: false } => (5, 2),
+            // Each button is a square as tall as the box, one unit each.
+            Self::Number { buttons: true } => (7, 2),
+            Self::Readout {
+                width, height, status, ..
+            } => (width, height + if status.is_some() { 1 } else { 0 }),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
@@ -928,6 +1327,7 @@ impl WidgetKind {
             Self::Grid { spec } => spec.size(),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
+            Self::Ring { .. } => (2, 2),
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
@@ -970,9 +1370,25 @@ impl PartialEq for WidgetKind {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
             (Self::XyPad { y: a, corners: ac }, Self::XyPad { y: b, corners: bc }) => a == b && ac == bc,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
+            (
+                Self::Readout {
+                    width: a,
+                    height: ah,
+                    status: sa,
+                    strip: xa,
+                    ..
+                },
+                Self::Readout {
+                    width: b,
+                    height: bh,
+                    status: sb,
+                    strip: xb,
+                    ..
+                },
+            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb,
+            (Self::Number { buttons: a }, Self::Number { buttons: b }) => a == b,
+            (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
-            | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
             | (Self::Radio, Self::Radio)
             | (Self::Select, Self::Select)
@@ -981,7 +1397,22 @@ impl PartialEq for WidgetKind {
             | (Self::Scope, Self::Scope)
             | (Self::LevelHistory, Self::LevelHistory)
             | (Self::Spectrum, Self::Spectrum) => true,
-            (Self::XyScope { y: a }, Self::XyScope { y: b }) => a == b,
+            (
+                Self::XyScope {
+                    y: a,
+                    trail: ta,
+                    unipolar: ua,
+                    dots: da,
+                    state: sa,
+                },
+                Self::XyScope {
+                    y: b,
+                    trail: tb,
+                    unipolar: ub,
+                    dots: db,
+                    state: sb,
+                },
+            ) => a == b && ta == tb && ua == ub && da == db && sa == sb,
             (Self::Segmented { width: a }, Self::Segmented { width: b }) => a == b,
             // Kinds compare their visible form. Function addresses are not
             // stable identities for a shape sampler across codegen units.
@@ -1022,12 +1453,13 @@ impl PartialEq for WidgetKind {
             (
                 Self::Knob
                 | Self::Fader { .. }
-                | Self::Number
+                | Self::Number { .. }
                 | Self::Toggle
                 | Self::Radio
                 | Self::Select
                 | Self::Segmented { .. }
                 | Self::Light
+                | Self::Ring { .. }
                 | Self::Readout { .. }
                 | Self::Meter
                 | Self::Scope
@@ -1150,6 +1582,13 @@ impl ModuleDescriptor {
     pub fn param_takes_modulation(&self, spec: &ParamSpec) -> bool {
         let mut bound = self.panel.widgets.iter().filter(|w| w.binds(spec.name)).peekable();
         spec.takes_modulation() && (bound.peek().is_none() || bound.any(|w| control_takes_modulation(&w.kind, spec)))
+    }
+
+    /// Whether `widget` is a readout with its own text bound to a data slot,
+    /// such as a link's name (panel-widgets.md, Readout). Its text is formed
+    /// again at each refresh, so it needs no display value to follow.
+    pub fn reads_data(&self, widget: &Widget) -> bool {
+        matches!(widget.kind, WidgetKind::Readout { text: Some(_), .. }) && self.data_index(widget.bind).is_some()
     }
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
@@ -1439,6 +1878,12 @@ impl ModuleDescriptor {
             }
         }
         let panel = &self.panel;
+        // Beside the ports, the panel starts under the inputs, so it gains
+        // room only while the outputs outnumber them (panels.md, Beside
+        // the ports).
+        if panel.beside_ports && self.outputs.len() <= self.inputs.len() {
+            return Err("a panel beside the ports needs more outputs than inputs".to_string());
+        }
         for (i, widget) in panel.widgets.iter().enumerate() {
             let name = |problem: &str| match widget.kind {
                 // A face binds no name, and its kind's debug text holds the
@@ -1453,6 +1898,9 @@ impl ModuleDescriptor {
                 }
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
+            if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
+                return Err(name("only a number or a select list stands level with a grid's cells"));
+            }
             if let Some(when) = widget.shown_when {
                 if widget.is_control() {
                     return Err(name("a control follows its parameter's condition, not its own"));
@@ -1572,27 +2020,60 @@ impl ModuleDescriptor {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {
                 self.check_chord_field(i, field).map_err(name)?;
-            } else if let WidgetKind::Readout { width, text, .. } = widget.kind {
-                let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
-                    return Err(name("a readout needs a display value"));
-                };
+            } else if let WidgetKind::Readout {
+                width,
+                height,
+                text,
+                status,
+                strip,
+                ..
+            } = widget.kind
+            {
+                if height < 2 {
+                    return Err(name("a readout is at least 2 grid rows tall"));
+                }
+                // A status line is the module's own words about its text.
+                if status.is_some() && text.is_none() {
+                    return Err(name("a readout's status line needs the readout's own text"));
+                }
+                let display = self.displays.iter().find(|display| display.name == widget.bind);
+                if display.is_none() && !self.reads_data(widget) {
+                    return Err(name("a readout needs a display value, or its own text and a data slot"));
+                }
                 // Reading a trigger takes it, so only the watcher may.
-                if display.kind == DisplayKind::Trigger {
+                if display.is_some_and(|display| display.kind == DisplayKind::Trigger) {
                     return Err(name("a readout cannot show a trigger, because reading one takes it"));
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
-                let wide = text.is_some() && width == 12;
+                let wide = text.is_some() && width >= 12;
                 if width != 3 && width != 6 && !wide {
-                    return Err(name("a readout is 3 or 6 grid units wide, or 12 with its own text"));
+                    return Err(name(
+                        "a readout is 3 or 6 grid units wide, or 12 or more with its own text",
+                    ));
+                }
+                // A strip draws a place from 0 to 1.
+                if strip && !display.is_some_and(|display| display.range == crate::DisplayRange::UNIT) {
+                    return Err(name("a readout's strip needs a display value from 0 to 1"));
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
+            } else if let WidgetKind::XyScope {
+                state: true, y, trail, ..
+            } = widget.kind
+            {
+                // A scope of the module's state binds no output, so it never
+                // reads ports and state both (panel-widgets.md, XY scope).
+                if !widget.bind.is_empty() || !y.is_empty() || trail.is_some() {
+                    return Err(name(
+                        "an XY scope of a module's state binds no output and keeps its own window",
+                    ));
+                }
             } else if widget.shows_output() || matches!(widget.kind, WidgetKind::Shape { .. }) {
                 if !self.outputs.iter().any(|port| port.name == widget.bind) {
                     return Err(name("no such output"));
                 }
-                if let WidgetKind::XyScope { y } = widget.kind
+                if let WidgetKind::XyScope { y, .. } = widget.kind
                     && (y == widget.bind || !self.outputs.iter().any(|port| port.name == y))
                 {
                     return Err(name("an XY scope binds two different outputs of its own module"));
@@ -1608,7 +2089,7 @@ impl ModuleDescriptor {
             if let Some(width) = widget.width {
                 if !matches!(
                     widget.kind,
-                    WidgetKind::Number
+                    WidgetKind::Number { .. }
                         | WidgetKind::Select
                         | WidgetKind::ChordField { .. }
                         | WidgetKind::Fader { vertical: true }
@@ -1631,6 +2112,29 @@ impl ModuleDescriptor {
             {
                 return Err(name("each corner of an XY pad names one of the module's outputs"));
             }
+            // A ring counts steps from 1 out of a whole-number length, and a
+            // trigger counts nothing (panel-widgets.md, Ring).
+            if let WidgetKind::Ring { steps } = widget.kind {
+                let counts = self
+                    .display_index(widget.bind)
+                    .is_some_and(|index| self.displays[index].kind != crate::DisplayKind::Trigger);
+                let whole = self
+                    .param_index(steps)
+                    .is_some_and(|index| self.params[index].options.integer);
+                if !counts || !whole {
+                    return Err(name(
+                        "a ring needs a display value that is not a trigger and a whole-number length parameter",
+                    ));
+                }
+            }
+            // A step is one, so only a whole-number parameter has buttons.
+            if widget.kind == (WidgetKind::Number { buttons: true })
+                && !self
+                    .param_index(widget.bind)
+                    .is_some_and(|index| self.params[index].options.integer)
+            {
+                return Err(name("only a whole-number parameter has step buttons"));
+            }
             if widget.beside_knobs && !matches!(widget.kind, WidgetKind::Toggle | WidgetKind::Light) {
                 return Err(name("only a toggle or a light can stand beside knobs"));
             }
@@ -1652,6 +2156,24 @@ impl ModuleDescriptor {
                         other.bind
                     };
                     return Err(name(&format!("overlaps `{other}`")));
+                }
+            }
+        }
+        for label in panel.labels {
+            let name = |problem: &str| format!("panel label \"{}\": {problem}", label.text);
+            if label.text.trim().is_empty() || label.width == 0 {
+                return Err(name("a label needs text and room"));
+            }
+            let (x, y, w) = (u16::from(label.x), u16::from(label.y), u16::from(label.width));
+            if x + w > u16::from(panel.width) || y >= u16::from(panel.height) {
+                return Err(name("outside the panel"));
+            }
+            for widget in panel.widgets {
+                let (ww, wh) = self.widget_size(widget);
+                let (wx, wy) = (u16::from(widget.x), u16::from(widget.y));
+                let apart = x >= wx + u16::from(ww) || wx >= x + w || y >= wy + u16::from(wh) || wy > y;
+                if !apart {
+                    return Err(name(&format!("overlaps `{}`", widget.bind)));
                 }
             }
         }
@@ -1757,6 +2279,17 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
+            FaceDraw::Chain { words, .. } => {
+                if words == 0 || words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "a chain face reads 1 to {} words, not {words}",
+                        crate::MAX_READOUT
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a chain face has no handles: its table is learned".to_string());
+                }
+            }
             FaceDraw::ResponseCurve { responses, .. } => {
                 if responses.is_empty() {
                     return Err("a response curve names at least one response".to_string());
@@ -1885,7 +2418,9 @@ impl Widget {
             // A select twins a handle on a choice, which only a face that
             // places each choice may have (module-faces.md, A choice as a
             // handle's twin).
-            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number | WidgetKind::Select => self.bind == param,
+            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. } | WidgetKind::Select => {
+                self.bind == param
+            }
             WidgetKind::Range { .. } => self.binds(param),
             _ => false,
         }

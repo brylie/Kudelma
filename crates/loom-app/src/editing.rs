@@ -3,7 +3,7 @@
 
 use crate::{App, Message, RightTab, alerts, browser, clipboard, undo};
 use loom_core::{LoomError, ModuleId};
-use loom_host_desktop::audio_file::{Amounts, Place};
+use loom_host_desktop::audio_file::Place;
 use loom_ui_core::{Point, UiId};
 use std::collections::BTreeSet;
 
@@ -487,6 +487,7 @@ impl App {
             return;
         }
         self.session.gestures.clear_label();
+        self.session.gestures.clear_text();
         let step = if forward {
             self.session.edits.history.redo_step()
         } else {
@@ -807,6 +808,7 @@ impl App {
         self.sync_modes();
         let session = &mut self.session;
         session.hierarchy.refresh_surfaces(session.controller.graph());
+        session.hierarchy.set_link_scopes(&mut session.controller);
         self.keep_run_state();
         // Probes follow the graph: a removed module loses its probes.
         self.sync_live();
@@ -1097,10 +1099,8 @@ impl App {
     /// Why the patch has no room for `adds` more bytes of module data that this version
     /// does not know, and for this audio, if it has none.
     pub(crate) fn added_refusal(&self, adds: usize, audio: &[Place]) -> Option<String> {
-        let amounts = audio.iter().map(|place| place.audio.amounts());
-        let audio = || self.added_audio_past(amounts.fold(Amounts::default(), Amounts::plus));
         let data = self.data_refusal(adds).map(str::to_string);
-        data.or_else(|| audio().map(|limit| limit.to_string()))
+        data.or_else(|| self.places_past(audio))
     }
 
     /// Adds a group as one step and selects it, or changes nothing and says

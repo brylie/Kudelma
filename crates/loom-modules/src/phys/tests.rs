@@ -116,3 +116,70 @@ fn brownian_reset_replays_the_path() {
     assert_eq!(position[frames], 0.0);
     assert_eq!(position[..frames], position[frames..]);
 }
+
+/// Pendulum: before a release it hangs at rest, both angles 0.5 and the tip
+/// at the bottom.
+#[test]
+fn pendulum_hangs_until_released() {
+    let mut m = make(&PENDULUM, &[]);
+    let [a1, a2, x, y] = render::<4>(m.as_mut(), &vec![0.0; 4_800], 64);
+    assert!(a1.iter().chain(&a2).all(|&v| v == 0.5));
+    assert!(x.iter().all(|&v| v == 0.0));
+    assert!(y.iter().all(|&v| v == -1.0));
+}
+
+/// Pendulum: a release lifts the arms by Lift. At 50% both start level, so
+/// the tip starts at the right edge, halfway up, and falls.
+#[test]
+fn pendulum_starts_at_the_lift() {
+    let mut m = make(
+        &PENDULUM,
+        &[(param!(PENDULUM, "lift"), 0.5), (param!(PENDULUM, "rate"), 1.0)],
+    );
+    let [a1, _, x, y] = render::<4>(m.as_mut(), &pulse(4_800), 64);
+    assert!((a1[0] - 0.75).abs() < 1e-3, "{}", a1[0]);
+    assert!((x[0] - 1.0).abs() < 1e-3 && y[0].abs() < 1e-3, "{}, {}", x[0], y[0]);
+    assert!(y[4_799] < y[0] - 0.1, "it falls: {}", y[4_799]);
+}
+
+/// Pendulum: at the slow swing's rate, a small release comes back near
+/// where it started after one swing. Both arms start at the same angle, so
+/// a little of the fast swing (2.4 times faster) rides on the slow one, and
+/// the return is within 10%, not exact.
+#[test]
+fn pendulum_rate_sets_the_small_swing() {
+    let mut m = make(
+        &PENDULUM,
+        &[(param!(PENDULUM, "lift"), 0.01), (param!(PENDULUM, "rate"), 2.0)],
+    );
+    let [_, _, x, _] = render::<4>(m.as_mut(), &pulse(24_001), 64);
+    // Two swings a second at 48 kHz: one swing is 24,000 frames.
+    let start = x[0];
+    assert!(
+        (x[24_000] - start).abs() < start.abs() * 0.1,
+        "{start} then {}",
+        x[24_000]
+    );
+    assert!(x[12_000] * start < 0.0, "halfway it is on the other side");
+}
+
+/// Pendulum gives the same output in blocks of 1 and of 64.
+#[test]
+fn pendulum_is_block_size_invariant() {
+    let params = [(param!(PENDULUM, "lift"), 0.9), (param!(PENDULUM, "rate"), 5.0)];
+    let mut a = make(&PENDULUM, &params);
+    let mut b = make(&PENDULUM, &params);
+    let one = render::<4>(a.as_mut(), &pulse(9_600), 1);
+    let many = render::<4>(b.as_mut(), &pulse(9_600), 64);
+    assert_eq!(one, many);
+}
+
+/// Pendulum: reset hangs it at rest again.
+#[test]
+fn pendulum_reset_hangs_it() {
+    let mut m = make(&PENDULUM, &[(param!(PENDULUM, "rate"), 5.0)]);
+    let _ = render::<4>(m.as_mut(), &pulse(4_800), 64);
+    m.reset();
+    let [a1, _, _, y] = render::<4>(m.as_mut(), &vec![0.0; 64], 64);
+    assert_eq!((a1[63], y[63]), (0.5, -1.0));
+}

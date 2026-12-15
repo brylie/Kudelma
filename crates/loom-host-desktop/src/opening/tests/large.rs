@@ -38,9 +38,11 @@ const LONG_SLOT: DataSlotSpec = DataSlotSpec {
         max_seconds: LONG_SECONDS as f32,
         frame_length: None,
         wavetable: false,
+        files: true,
     }),
     saved: true,
     default: DataDefault::Empty,
+    shown_when: None,
 };
 
 /// The module behind [`LONG`].

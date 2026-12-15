@@ -508,7 +508,7 @@ fn the_number_of_cells_follows_the_modes() {
         let shows_text = sheet.controls().any(|widget| {
             let widget = &module.panel.widgets[widget];
             let index = module.param_index(widget.bind()).expect("a control has a parameter");
-            matches!(widget.kind, WidgetKind::Number | WidgetKind::Select)
+            matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select)
                 && !found.contains(&index)
                 && !module.params[index].is_transient()
         });
@@ -555,11 +555,13 @@ fn the_number_of_cells_follows_the_modes() {
                 .filter_map(|widget| widget.face_spec())
                 .any(|face| face.kind == loom_core::FaceKind::Taps),
         );
+        // A choice that shows a display the default hides has a driven cell.
+        let shown = shown_choices(module).len();
         // A Keys widget has a cell with keys held and latched.
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
         assert_eq!(
             sheet.cells.len(),
-            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + keys - left_out,
+            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
             "{}",
             module.id
         );
@@ -1010,6 +1012,9 @@ fn each_case_holds_what_it_names() {
         hover: None,
         held: None,
         zoom: None,
+        companions: &[],
+        driven: false,
+        in_major: false,
     };
     assert!(
         bogus(cases::Case {
@@ -1063,6 +1068,9 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             hover: None,
             held: Some(("in", value)),
             zoom: None,
+            companions: &[],
+            driven: false,
+            in_major: false,
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");
@@ -1086,4 +1094,27 @@ fn a_case_names_its_handle_by_a_parameter() {
     assert_eq!(svf.handle_of("cutoff"), Some((widget, 0)));
     assert_eq!(svf.handle_of("resonance"), Some((widget, 0)));
     assert_eq!(svf.handle_of("nothing"), None);
+}
+
+/// The link cases put the pictured module in the state their labels name:
+/// a companion of its name joins it, and a Send placed first keeps the
+/// name (routing.md, Send and receive, rule 10).
+#[test]
+fn the_link_cases_show_their_states() {
+    use loom_core::LinkState;
+    let state = |module: &'static loom_core::ModuleDescriptor, label: &str| {
+        let case = cases::of(module)
+            .iter()
+            .find(|case| case.label.starts_with(label))
+            .expect("the case");
+        let app = open(with_case(module, case).expect("the case builds"), ReducedMotion::Off).expect("the patch opens");
+        app.session
+            .controller
+            .graph()
+            .link_state(loom_core::ModuleId(module_view::MODULE))
+    };
+    let (send, receive) = (&loom_modules::route::SEND, &loom_modules::route::RECEIVE);
+    assert_eq!(state(send, "Joined"), Some(LinkState::Send { receives: 2 }));
+    assert_eq!(state(send, "Another Send"), Some(LinkState::SendTaken));
+    assert_eq!(state(receive, "Joined"), Some(LinkState::Joined));
 }

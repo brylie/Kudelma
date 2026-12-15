@@ -9,7 +9,7 @@
 
 use super::super::{
     AssignmentRow, BufferRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode,
-    ParamRow, RangeRow, SlotRows, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
+    ParamRow, RangeRow, SlotRows, TextRow, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
     mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
@@ -117,9 +117,10 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
-    if !m.buffers.is_empty() || !m.tunings.is_empty() {
+    if !m.buffers.is_empty() || !m.tunings.is_empty() || !m.text_slots.is_empty() {
         let rows = m.buffers.iter().map(|row| buffer_row(row, looks));
         let rows = rows.chain(m.tunings.iter().map(|row| tuning_row(row, looks)));
+        let rows = rows.chain(m.text_slots.iter().map(|row| text_row(row, looks)));
         parts.push(rows_column(rows, "data"));
     }
     if let Some(words) = &m.patch_audio {
@@ -186,10 +187,35 @@ fn buffer_row(row: &BufferRow, looks: Looks) -> Element {
     .hover_text(row.description)
     .key("holds")
     .access(Access::label(words).description(row.description));
-    col([line, load])
-        .spacing(style::SPACE_SMALL)
-        .width(Length::FILL)
-        .key(row.name)
+    let mut parts = vec![line];
+    // A wavetable slot's Table list, then its Frame length list while a file
+    // is loaded (wavetables.md, In the inspector).
+    if let Some(table) = &row.table {
+        let options = table.choices.iter().map(|choice| (*choice).to_string()).collect();
+        parts.push(
+            Element::select(Select::new("Table", options, Some(table.selected), looks.select))
+                .width(Length::FILL)
+                .hover_text("Table: the frames this slot plays. A built-in table replaces a loaded file.")
+                .key("table"),
+        );
+        if let Some(lengths) = &table.lengths {
+            parts.push(
+                Element::select(Select::new(
+                    "Frame length",
+                    lengths.choices.clone(),
+                    Some(lengths.selected),
+                    looks.select,
+                ))
+                .width(Length::FILL)
+                .hover_text(
+                    "Frame length: the samples in one cycle of the file. A wrong length plays at the wrong pitch.",
+                )
+                .key("frame_length"),
+            );
+        }
+    }
+    parts.push(load);
+    col(parts).spacing(style::SPACE_SMALL).width(Length::FILL).key(row.name)
 }
 
 /// One tuning slot (`<t>/data/<name>`): its label and what it holds, then
@@ -230,6 +256,39 @@ fn tuning_row(row: &TuningRow, looks: Looks) -> Element {
         .spacing(style::SPACE_SMALL)
         .width(Length::FILL)
         .key(row.name)
+}
+
+/// One text slot (`<t>/data/<name>`): its label, the field (`…/field`)
+/// and **Apply** (`…/apply`). The text is a label, so it has no error
+/// (module-data.md, Text).
+fn text_row(row: &TextRow, looks: Looks) -> Element {
+    let field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+        .placeholder(row.label, looks.quiet)
+        .padding(style::FIELD_PADDING)
+        .background(looks.field.fill)
+        .border(style::FIELD_BORDER, looks.field.border)
+        .radius(looks.field.radius)
+        .width(Length::FILL)
+        .key("field")
+        .takes_first(ESCAPE)
+        .access(Access::new(Role::TextInput, row.label))
+        .hover_text(row.description.to_string());
+    let parts = [
+        Element::text(row.label, style::CONTROL_TEXT).colour(looks.text),
+        Element::row([
+            field,
+            button(
+                "apply",
+                "Apply",
+                &format!("Apply {}", row.label.to_lowercase()),
+                ButtonRole::Secondary,
+            ),
+        ])
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
+        .width(Length::FILL),
+    ];
+    col(parts).spacing(style::SPACE_SMALL).width(Length::FILL).key(row.name)
 }
 
 /// **Drives**: one group per output, each line a button that selects its
@@ -463,8 +522,8 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 }
 
 /// The label line: the label, with the description and the patch name in
-/// hover text, the Expose buttons, the "not used" note, and the value
-/// field or the value as text.
+/// hover text, and the value field or the value as text; under it the
+/// "not used" note, wrapping, and the Expose buttons.
 fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> Element {
     let hover = match &p.name {
         Some(name) => format!("{}\n{name}", p.description),
@@ -472,9 +531,6 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
     };
     let mut line = vec![self::label(label, hover, p.exposure.is_some(), p.drag_tip, looks)];
     line.push(Element::space(Length::FILL, Length::Shrink));
-    if let Some(unused) = &p.unused {
-        line.push(Element::text(unused.clone(), style::SMALL_TEXT).colour(looks.quiet));
-    }
     line.push(match &p.field {
         Some(field) => value_field(label, field, &p.value, looks),
         None => Element::text(p.value.clone(), style::BODY_TEXT)
@@ -488,11 +544,21 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
         .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL);
+    // The "not used" note goes on its own line under it, wrapping to the
+    // pane's width: a long reason, such as "Not used while a phase cable
+    // is connected", never runs past the pane's edge.
+    let note = p.unused.as_ref().map(|unused| {
+        Element::text(unused.clone(), style::SMALL_TEXT)
+            .colour(looks.quiet)
+            .wrap()
+            .width(Length::FILL)
+    });
     // A sub-patch's Expose or Unexpose buttons go on their own line under it.
-    let Some(buttons) = expose_line(own, p.exposure.as_ref(), looks) else {
+    let buttons = expose_line(own, p.exposure.as_ref(), looks);
+    if note.is_none() && buttons.is_none() {
         return line;
-    };
-    Element::column([line, buttons])
+    }
+    Element::column(std::iter::once(line).chain(note).chain(buttons))
         .spacing(style::SPACE_TIGHT)
         .width(Length::FILL)
 }

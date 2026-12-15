@@ -23,6 +23,8 @@ pub enum CurvePart {
     Flag(usize),
     /// The curve's box, off its points and its line.
     Space,
+    /// The expand mark under the box, which opens the larger view.
+    Expand,
 }
 
 /// What a drag on a curve does.
@@ -98,7 +100,11 @@ impl CanvasModel<'_> {
             if widget.hidden || !matches!(widget.kind, WidgetViewKind::Curve(_)) {
                 return None;
             }
-            let (_, layout, data) = self.curve_parts(module, index)?;
+            let (view, layout, data) = self.curve_parts(module, index)?;
+            let target = self.style.canvas.controls.curve_expand_target;
+            if view.expands && !self.larger && layout.expand_target(target).is_some_and(|rect| rect.contains(world)) {
+                return Some((index, CurvePart::Expand));
+            }
             if !layout.plot().contains(world) {
                 return None;
             }
@@ -179,6 +185,21 @@ impl CanvasModel<'_> {
         let world = state.camera.to_world(screen);
         // The second press of a double-click on empty space finds the
         // point its first click added: it adds one point, as a click does.
+        if part == CurvePart::Expand {
+            // The mark opens the larger view on release, as a button does;
+            // a drag from it moves the tile.
+            self.begin(
+                state,
+                Interaction::Moving {
+                    ids: vec![module],
+                    start: world,
+                    applied: Vector::ZERO,
+                    click: Some(ChoiceClick::OpenLarger(module, widget)),
+                },
+                out,
+            );
+            return;
+        }
         let added_first = click.is_some_and(|click| click.part == CurvePart::Space);
         if part == CurvePart::Space || added_first {
             let add = (part == CurvePart::Space && !added_first)
@@ -259,7 +280,7 @@ impl CanvasModel<'_> {
                     point,
                 }
             }
-            CurvePart::Space => return,
+            CurvePart::Space | CurvePart::Expand => return,
         };
         state.interaction = Interaction::Curve {
             module,
@@ -440,9 +461,9 @@ impl CanvasModel<'_> {
 }
 
 /// `at` moved to the nearest place on a grid of `divisions` across and up.
-fn snapped(at: [f32; 2], divisions: u16) -> [f32; 2] {
-    let n = f32::from(divisions.max(1));
-    [(at[0] * n).round() / n, (at[1] * n).round() / n]
+fn snapped(at: [f32; 2], divisions: [u16; 2]) -> [f32; 2] {
+    let [across, up] = divisions.map(|n| f32::from(n.max(1)));
+    [(at[0] * across).round() / across, (at[1] * up).round() / up]
 }
 
 /// How far `point` is from the piece from `from` to `to`.

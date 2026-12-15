@@ -106,28 +106,45 @@ impl Chain {
         None
     }
 
-    /// The next state after `from` when the learned counts are added to a
-    /// prior row, for `u` from 0 up to 1. The prior is scaled to sum to
-    /// `weight`, so it counts as `weight` moves already learned: the chance
-    /// of `b` is `(weight × prior[b] / Σ prior + count(from, b))` over
-    /// `(weight + row_total(from))`, the posterior mean of a Dirichlet prior
-    /// (A. Gelman and others, *Bayesian Data Analysis*, 3rd edition, 2013,
-    /// section 5.3). Only the states the prior row covers can be picked.
-    /// `None` when every weight is 0. A `u` outside 0 to 1, or NaN, is held
-    /// to the nearest end.
+    /// The weight of each move out of `from` when the learned counts are
+    /// added to a prior row, written into `out`, and their total. The prior
+    /// is scaled to sum to `weight`, so it counts as `weight` moves already
+    /// learned: the chance of `b` is `(weight × prior[b] / Σ prior +
+    /// count(from, b))` over `(weight + row_total(from))`, the posterior
+    /// mean of a Dirichlet prior (A. Gelman and others, *Bayesian Data
+    /// Analysis*, 3rd edition, 2013, section 5.3). Only the states the prior
+    /// row covers get a weight; the rest of `out` is set to 0. A prior that
+    /// is negative or not finite counts as 0.
     #[inline]
-    pub fn pick_blended(&self, from: usize, prior: &[f64], weight: f64, u: f32) -> Option<usize> {
+    pub fn blended_weights(&self, from: usize, prior: &[f64], weight: f64, out: &mut [f64]) -> f64 {
         let states = prior.len().min(MAX_STATES);
         let prior = &prior[..states];
         let sum: f64 = prior.iter().filter(|p| p.is_finite() && **p > 0.0).sum();
         let scale = if sum > 0.0 && weight > 0.0 { weight / sum } else { 0.0 };
         let row = self.counts.get(from);
-        let at = |to: usize| {
-            let p = prior[to];
-            let p = if p.is_finite() && p > 0.0 { p * scale } else { 0.0 };
-            p + row.map_or(0.0, |row| f64::from(row[to]))
-        };
-        let total: f64 = (0..states).map(at).sum();
+        let mut total = 0.0;
+        for (to, w) in out.iter_mut().enumerate() {
+            *w = if to < states {
+                let p = prior[to];
+                let p = if p.is_finite() && p > 0.0 { p * scale } else { 0.0 };
+                p + row.map_or(0.0, |row| f64::from(row[to]))
+            } else {
+                0.0
+            };
+            total += *w;
+        }
+        total
+    }
+
+    /// The next state after `from` when the learned counts are added to a
+    /// prior row, for `u` from 0 up to 1, by the weights of
+    /// [`Chain::blended_weights`]. Only the states the prior row covers can
+    /// be picked. `None` when every weight is 0. A `u` outside 0 to 1, or
+    /// NaN, is held to the nearest end.
+    #[inline]
+    pub fn pick_blended(&self, from: usize, prior: &[f64], weight: f64, u: f32) -> Option<usize> {
+        let mut weights = [0.0; MAX_STATES];
+        let total = self.blended_weights(from, prior, weight, &mut weights);
         if total <= 0.0 {
             return None;
         }
@@ -135,8 +152,7 @@ impl Chain {
         let target = f64::from(u) * total;
         let mut running = 0.0;
         let mut last = None;
-        for to in 0..states {
-            let w = at(to);
+        for (to, &w) in weights.iter().enumerate() {
             if w <= 0.0 {
                 continue;
             }

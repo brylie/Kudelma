@@ -270,13 +270,19 @@ impl Sheet {
         Ok(self.patches.len() - 1)
     }
 
-    /// The close cell and the steps of the level of detail.
-    fn add_steps(&mut self, plain: usize) {
+    /// The zoom that fits patch `patch`'s module to the canvas, as the
+    /// close cell draws it.
+    fn close_zoom(&self, patch: usize) -> f32 {
         let mut close = Camera::default();
-        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[plain].session.scene) {
+        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[patch].session.scene) {
             close.fit_between(tile, crate::screenshot::CANVAS, least, most);
         }
-        let close = close.zoom;
+        close.zoom
+    }
+
+    /// The close cell and the steps of the level of detail.
+    fn add_steps(&mut self, plain: usize) {
+        let close = self.close_zoom(plain);
         let percent = |zoom: f32| format!("{:.0}%", zoom * 100.0);
         let header = READABLE_ZOOM * HEADER_SHARE;
         self.cells.extend([
@@ -427,7 +433,7 @@ impl Sheet {
             }
         }
         // Without the keys on it, only such a control shows its text.
-        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number | WidgetKind::Select));
+        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number { .. } | WidgetKind::Select));
         if let Some((widget, wide)) = shown {
             let name = self.widget_name(widget);
             let label = format!("Every control at its widest text: {name} {}", wide.words);
@@ -459,6 +465,19 @@ impl Sheet {
                 vision,
                 ..driven.clone()
             });
+        }
+        // A display shown only for some choices, such as Attractor's scope
+        // for Hénon, is seen at work too: one driven cell for each choice
+        // that shows a display the default hides.
+        for (param, value) in shown_choices(self.module) {
+            let spec = &self.module.params[param];
+            let mut patch = module_view::driven(self.module);
+            if let Some(module) = patch.modules.iter_mut().find(|module| module.id == MODULE) {
+                module.params.insert(spec.name.to_owned(), value);
+            }
+            let patch = self.add_played(patch, frames)?;
+            let label = format!("Driven, {}: {}", spec.label, param::format(spec, value));
+            self.cells.push(Cell::new(label, patch));
         }
         Ok(())
     }
@@ -860,7 +879,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() {
+            let patch = if case.assigned.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -887,7 +906,9 @@ impl Sheet {
                 hover_handle: hover,
                 ..Pose::default()
             });
-            self.cells.push(match case.zoom {
+            // A case played in a scale is drawn close, as a player meets it.
+            let zoom = case.zoom.or_else(|| case.in_major.then(|| self.close_zoom(patch)));
+            self.cells.push(match zoom {
                 Some(zoom) => cell.at(zoom),
                 None => cell,
             });
@@ -1041,6 +1062,35 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
     patch
 }
 
+/// The choices, other than the default, that show a display widget the
+/// default hides: each as its parameter's index and the choice's value.
+fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
+    let mut found: Vec<(usize, f32)> = Vec::new();
+    for shown in module.panel.widgets.iter().filter_map(|widget| widget.shown_when) {
+        let Some(index) = module.param_index(shown.param) else {
+            continue;
+        };
+        let default = module.params[index].default.round() as u32;
+        if shown.choices.contains(&default) {
+            continue;
+        }
+        for &choice in shown.choices {
+            let value = choice as f32;
+            if !found.contains(&(index, value)) {
+                found.push((index, value));
+            }
+        }
+    }
+    found
+}
+
+/// A Scale and Tuning module playing C major, for a case played in it.
+const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
+    PatchModule(id: 1, kind: "loom.pitch.scale@1", data: {
+        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+    }),
+])"#;
+
 /// The module with a case's values, tempo, and assignment.
 fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
     let unknown = |what: &str| format!("{}: case \"{}\": {what}", module.id, case.label);
@@ -1059,7 +1109,20 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
         };
         values.push((index, value));
     }
-    let mut patch = with_values(module, &values);
+    let mut patch = if case.driven {
+        let mut patch = module_view::driven(module);
+        let own = patch
+            .modules
+            .iter_mut()
+            .find(|m| m.id == module_view::MODULE)
+            .ok_or_else(|| unknown("no module in its driven patch"))?;
+        for &(index, value) in &values {
+            own.params.insert(module.params[index].name.to_owned(), value);
+        }
+        patch
+    } else {
+        with_values(module, &values)
+    };
     if let Some(tempo) = case.tempo {
         let transport = patch
             .modules
@@ -1074,6 +1137,17 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
         with_lfo(&mut patch, [target]);
     }
+    // Companions sit far off, in no cell, with ids no other module of the
+    // patch takes.
+    for (at, companion) in (100..).zip(case.companions) {
+        let id = if companion.first { 0 } else { at };
+        let mut module = loom_patch::PatchModule::new(id, companion.module.kind());
+        module.position = Some((
+            module_view::sources::FAR,
+            f32::from(u16::try_from(at).unwrap_or(0)) * 200.0,
+        ));
+        patch.modules.push(module);
+    }
     if let Some((input, value)) = case.held {
         module
             .inputs
@@ -1081,6 +1155,12 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if case.in_major {
+        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
+        let mut module = scale.modules.remove(0);
+        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+        patch.modules.push(module);
     }
     Ok(patch)
 }

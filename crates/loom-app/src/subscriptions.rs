@@ -111,7 +111,8 @@ impl App {
                             loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
                             loom_core::FaceDraw::Measured { .. }
                             | loom_core::FaceDraw::NumberLine { .. }
-                            | loom_core::FaceDraw::PhaseRing { .. } => false,
+                            | loom_core::FaceDraw::PhaseRing { .. }
+                            | loom_core::FaceDraw::Chain { .. } => false,
                         };
                         return face
                             .reads
@@ -189,7 +190,12 @@ impl App {
                 let playing = graph
                     .node(module)
                     .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-                    .is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+                    .is_some_and(|w| {
+                        matches!(
+                            w.kind,
+                            loom_core::WidgetKind::Grid { .. } | loom_core::WidgetKind::Ring { .. }
+                        )
+                    });
                 Some(lights::Entry {
                     light,
                     source,

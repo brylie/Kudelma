@@ -42,6 +42,8 @@ pub(super) enum Written {
         #[serde(default)]
         pitches: First<Cropped<{ ImportedTuning::MAX_PITCH_CHARS }>, { ImportedTuning::MAX_PITCHES }>,
     },
+    /// Text, such as a link's name: no more than any text slot holds is kept.
+    Text(Cropped<{ loom_core::MAX_TEXT_CHARS }>),
 }
 
 /// A note of a clip.
@@ -167,6 +169,15 @@ impl Written {
                     },
                 ),
             },
+            // The slot cuts it to its own length and counts what it leaves
+            // out; what this left out is counted here.
+            Self::Text(text) => (
+                SlotData::Text(Arc::from(text.text)),
+                Cut {
+                    characters: text.left,
+                    ..Cut::default()
+                },
+            ),
         }
     }
 }
@@ -364,6 +375,8 @@ pub(super) struct Cropped<const N: usize> {
     text: String,
     /// Whether the string was longer.
     past: bool,
+    /// How many characters were left out.
+    left: usize,
 }
 
 impl<const N: usize> AsRef<str> for Cropped<N> {
@@ -387,9 +400,11 @@ impl<'de, const N: usize> Deserialize<'de> for Cropped<N> {
             fn visit_str<E: Error>(self, value: &str) -> Result<Cropped<N>, E> {
                 let mut chars = value.chars();
                 let text = chars.by_ref().take(N).collect();
+                let left = chars.count();
                 Ok(Cropped {
                     text,
-                    past: chars.next().is_some(),
+                    past: left > 0,
+                    left,
                 })
             }
         }

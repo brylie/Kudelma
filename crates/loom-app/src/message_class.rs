@@ -109,7 +109,15 @@ impl Message {
             Self::Control(_) | Self::ControlFrame(_) | Self::Located { .. } | Self::Captured { .. } => CONTROL,
 
             // The player's input.
-            Self::Canvas(_) | Self::Pane(_) | Self::RowDrag(..) | Self::Key(_) | Self::File(FileAction::Close) => INPUT,
+            Self::Canvas(_)
+            | Self::Pane(_)
+            | Self::Larger(_)
+            | Self::CloseLarger
+            | Self::OpenLarger { .. }
+            | Self::LargerWidget
+            | Self::RowDrag(..)
+            | Self::Key(_)
+            | Self::File(FileAction::Close) => INPUT,
             Self::WindowRescaled => Class {
                 keeps_patch: true,
                 ..INPUT
@@ -126,6 +134,7 @@ impl Message {
             // window's look, and work already decided on (a recovery
             // offer, an audio check, a save, a Quit).
             Self::Inspector(inspector::Message::UnknownLabelDraft { .. })
+            | Self::Inspector(inspector::Message::TextDraft { .. })
             | Self::AskRecovery
             | Self::AudioChecked(_)
             | Self::AudioLooked(..)

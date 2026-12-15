@@ -31,10 +31,12 @@ ID `loom.role.source` · Version 1
 ## Modules that fill this role
 
 - [Additive](loom.osc.additive.md)
+- [Chaotic Source](loom.osc.chaotic.md)
 - [Noise](loom.osc.noise.md)
 - [Pulse](loom.osc.pulse.md)
 - [Saw](loom.osc.saw.md)
 - [Sine](loom.osc.sine.md)
 - [Triangle](loom.osc.triangle.md)
+- [Wavetable](loom.osc.wavetable.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

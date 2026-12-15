@@ -37,6 +37,12 @@ const RESTARTS: &str = "A huge reset is a real rising edge, so the system really
 /// negative one, is a real rising edge.
 const BOUNCE_DROPS: &str = "A huge drop, or the return of the playing gate after a huge negative one, is a real rising edge, so the ball really falls again and bounces until it rests.";
 
+/// Why Pendulum differs after a huge release: its release gate is
+/// normalled to the transport playing, so a huge value, or the gate's
+/// return after a huge negative one, is a real rising edge, and a chaotic
+/// swing started at another moment never meets the clean one again.
+const PENDULUM_RELEASES: &str = "A huge release, or the return of the playing gate after a huge negative one, is a real rising edge, so the arms are let go again, and a chaotic swing started at another moment never meets the clean render again.";
+
 /// Why a note source keeps a huge note: a huge gate is a real rising edge, so
 /// a note really plays, with the values its source read at the rise (note
 /// effects, rules for sources, rule 3), and its voice holds them after it ends

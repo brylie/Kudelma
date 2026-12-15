@@ -56,6 +56,19 @@ pub fn wavetable_default_length(samples: usize) -> u32 {
     }
 }
 
+/// The frame lengths the Frame length list offers for a file of `samples`
+/// samples, in its order: One cycle, as `samples` itself, for 2 to 65,536
+/// samples, then each of 256 to 4,096 that holds at least one frame and is
+/// not the whole length, which One cycle already is
+/// (`docs/design/wavetables.md`, Frame length).
+pub fn wavetable_length_choices(samples: usize) -> Vec<u32> {
+    let one_cycle = (2..=65_536).contains(&samples).then_some(samples as u32);
+    let lengths = WAVETABLE_FRAME_LENGTHS
+        .into_iter()
+        .filter(|&length| (length as usize) < samples);
+    one_cycle.into_iter().chain(lengths).collect()
+}
+
 /// How many frames of `length` a table of `samples` samples plays: the whole
 /// ones that fit, up to [`MAX_TABLE_FRAMES`].
 pub fn wavetable_frames(samples: usize, length: u32) -> usize {
@@ -103,6 +116,11 @@ pub struct DataSlotSpec {
     /// What the slot holds in a new module. A slot that still has it is not
     /// written to the patch.
     pub default: DataDefault,
+    /// The choices of a parameter under which the slot is shown, as
+    /// [`crate::ParamOptions::shown_when`] is for a parameter (ADR-0030). Set
+    /// with [`DataSlotSpec::shown_when`]. A hidden slot keeps what it holds,
+    /// and its audio still counts.
+    pub shown_when: Option<crate::ShownWhen>,
 }
 
 /// Most markers a curve slot can declare.
@@ -121,6 +139,19 @@ pub enum DataKind {
     Notes,
     /// A tuning imported from a Scala file.
     Tuning,
+    /// Text the player types, such as a link's name. It is a label, never
+    /// parsed or run.
+    Text(TextSpec),
+}
+
+/// The most characters any text slot holds. A patch reader keeps no more.
+pub const MAX_TEXT_CHARS: usize = 256;
+
+/// The limits of a text slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextSpec {
+    /// The most characters it holds.
+    pub max_chars: usize,
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
@@ -235,6 +266,11 @@ pub struct BufferSpec {
     /// levels built from each frame, and the built-in tables
     /// (`docs/design/wavetables.md`, Data and types).
     pub wavetable: bool,
+    /// Whether a player may load an audio file into the slot. A slot without
+    /// files holds built-in tables only, so it needs the `wavetable` option.
+    /// A shipped module's audio slot has none, until each audio file can
+    /// state its rights (`docs/design/module-data.md`, Built-in tables only).
+    pub files: bool,
 }
 
 /// The value of a data slot in a new module.
@@ -253,14 +289,23 @@ pub enum DataDefault {
     Gates(&'static [&'static [usize]]),
     /// A built-in table, in a slot with the `wavetable` option.
     Builtin(Builtin),
+    /// This text, in a text slot.
+    Text(&'static str),
 }
 
 impl DataSlotSpec {
+    /// Shows the slot only while parameter `param` is one of `choices`
+    /// (ADR-0030).
+    pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
+        self.shown_when = Some(crate::ShownWhen { param, choices });
+        self
+    }
+
     /// The limits of the audio the slot holds, when it holds audio.
     pub fn buffer(&self) -> Option<&BufferSpec> {
         match &self.kind {
             DataKind::Buffer(limits) => Some(limits),
-            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes | DataKind::Tuning => None,
+            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes | DataKind::Tuning | DataKind::Text(_) => None,
         }
     }
 
@@ -278,6 +323,10 @@ impl DataSlotSpec {
             DataKind::Curve(spec) => spec.problem(),
             DataKind::Pattern(spec) => spec.problem(),
             DataKind::Notes | DataKind::Tuning => None,
+            DataKind::Text(spec) if spec.max_chars == 0 || spec.max_chars > MAX_TEXT_CHARS => {
+                Some("a text slot holds 1 to MAX_TEXT_CHARS characters")
+            }
+            DataKind::Text(_) => None,
         };
         problem.or_else(|| SlotData::default_problem(self))
     }
@@ -326,6 +375,9 @@ impl BufferSpec {
                 .is_some_and(|length| WAVETABLE_FRAME_LENGTHS.contains(&length))
         {
             return Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples");
+        }
+        if !self.files && !self.wavetable {
+            return Some("a buffer slot without files holds built-in tables, so it needs the wavetable option");
         }
         None
     }

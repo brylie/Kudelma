@@ -7,6 +7,7 @@ use super::AnyKey;
 use loom_core::ParamKey;
 use loom_test::lists::{count, join};
 
+mod chaos;
 mod clock;
 mod display;
 mod distort;
@@ -32,6 +33,7 @@ mod phys;
 mod pitch;
 mod rand;
 mod route;
+mod seq;
 mod time;
 mod transport;
 mod ui;
@@ -43,8 +45,10 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY
 /// The sets' parts of [`INSPECTOR_ONLY`], one line each.
 const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    chaos::INSPECTOR_ONLY,
     display::INSPECTOR_ONLY,
     field::INSPECTOR_ONLY,
+    fx::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
@@ -56,6 +60,7 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     pitch::INSPECTOR_ONLY,
     rand::INSPECTOR_ONLY,
     route::INSPECTOR_ONLY,
+    seq::INSPECTOR_ONLY,
     ui::INSPECTOR_ONLY,
     voice::INSPECTOR_ONLY,
     // keep-sorted end
@@ -67,6 +72,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &join::<_, { count(NON_KNOB_PARTS) }>(N
 /// The sets' parts of [`NON_KNOB`], one line each.
 const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    chaos::NON_KNOB,
     clock::NON_KNOB,
     display::NON_KNOB,
     distort::NON_KNOB,
@@ -89,6 +95,7 @@ const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     pitch::NON_KNOB,
     rand::NON_KNOB,
     route::NON_KNOB,
+    seq::NON_KNOB,
     time::NON_KNOB,
     transport::NON_KNOB,
     voice::NON_KNOB,
@@ -169,6 +176,7 @@ const KEYS_NOT_FROM_LABELS_PARTS: &[&[AnyKey]] = &[
     note::KEYS_NOT_FROM_LABELS,
     phase::KEYS_NOT_FROM_LABELS,
     pitch::KEYS_NOT_FROM_LABELS,
+    seq::KEYS_NOT_FROM_LABELS,
     // keep-sorted end
 ];
 
@@ -193,7 +201,9 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 /// The sets' parts of [`STREAMS`], one line each.
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
+    chaos::STREAMS,
     field::STREAMS,
+    fx::STREAMS,
     gate::STREAMS,
     logic::STREAMS,
     note::STREAMS,
@@ -202,6 +212,7 @@ const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     phys::STREAMS,
     rand::STREAMS,
     route::STREAMS,
+    seq::STREAMS,
     voice::STREAMS,
     // keep-sorted end
 ];

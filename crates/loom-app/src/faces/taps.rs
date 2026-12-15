@@ -122,12 +122,14 @@ pub(crate) fn value(
         };
     }
     let parts = sentences(&line(&PanelRead {
+        data: &[],
         displays: &displays[..d.displays.len().min(displays.len())],
         params,
         tempo: tempo.bpm,
         quarters_per_bar: tempo.quarters_per_bar,
         // A taps face's line speaks of its taps, never of a cable.
         inputs_cabled: 0,
+        link: None,
     }));
     FaceValue {
         curves: Vec::new(),

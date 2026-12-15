@@ -1,10 +1,13 @@
 mod amount;
+mod builds;
 mod clipboard;
 mod drawn;
 mod encoded;
+mod lfo;
 mod messages;
 mod one_count;
 mod rate;
+mod table;
 mod undo;
 
 use super::*;
@@ -211,7 +214,9 @@ fn a_new_table_has_its_levels_built() {
     assert_eq!(app.session.controller.levels_to_build().len(), 1);
     let _ = app.send(AppMessage::Tick);
     assert!(app.session.controller.levels_to_build().is_empty(), "the table plays");
-    assert!(app.session.audio.job.is_none() && app.session.audio.unbuilt.is_empty());
+    assert!(
+        app.session.audio.job.is_none() && app.session.audio.unbuilt.is_empty() && app.session.audio.builds.is_empty()
+    );
 }
 
 /// What was changed on the way in is said: a cut, a mix to mono, and samples
@@ -506,6 +511,7 @@ fn the_inspector_row_loads_audio() {
                 max_seconds: 1.0,
                 frame_length: None,
                 wavetable: false,
+                files: true,
             },
             memory: 0,
         },

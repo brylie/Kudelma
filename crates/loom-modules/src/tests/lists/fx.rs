@@ -5,6 +5,9 @@ use crate::fx;
 use loom_core::{ParamKey, display, param};
 /// The fx set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(fx::buffer_repeat::BUFFER_REPEAT, "time_mode"),
+    param!(fx::buffer_repeat::BUFFER_REPEAT, "note"),
+    param!(fx::buffer_repeat::BUFFER_REPEAT, "reverse"),
     param!(fx::delay::DELAY, "mode"),
     param!(fx::delay::DELAY, "time_mode"),
     param!(fx::delay::DELAY, "note"),
@@ -12,6 +15,9 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(fx::delay::DELAY, "interval"),
     param!(fx::reverb::REVERB, "mode"),
     param!(fx::reverb::REVERB, "interval"),
+    param!(fx::modulated_delay::MODULATED_DELAY, "mode"),
+    param!(fx::modulated_delay::MODULATED_DELAY, "rate_mode"),
+    param!(fx::modulated_delay::MODULATED_DELAY, "note"),
     param!(fx::phaser::PHASER, "stages"),
     param!(fx::phaser::PHASER, "rate_mode"),
     param!(fx::phaser::PHASER, "note"),
@@ -24,4 +30,14 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(fx::reverb::REVERB, "pre_d
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // The echo time now, a display; its label is what a player calls it.
     AnyKey::Display(display!(fx::delay::DELAY, "time_now")),
+];
+
+/// The fx set's part of [`super::INSPECTOR_ONLY`]: the Doubler's seed,
+/// which a player sets once, as Noise's.
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(fx::modulated_delay::MODULATED_DELAY, "seed")];
+
+/// The fx set's part of [`super::STREAMS`].
+#[rustfmt::skip]
+pub(super) const STREAMS: &[&crate::rand::Streams] = &[
+    &fx::modulated_delay::MODULATED_DELAY_STREAMS,
 ];

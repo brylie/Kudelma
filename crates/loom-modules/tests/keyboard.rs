@@ -133,11 +133,13 @@ fn the_keyboard_speaks_its_range_and_keys() {
     params[key(5)] = 1.0;
     params[param!(ui::KEYBOARD, "octave").index()] = -1.0;
     let read = PanelRead {
+        data: &[],
         displays: &[],
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        link: None,
     };
     assert_eq!(line(&read), "Keyboard, C3 to B3, 2 keys held");
     assert_eq!(ui::range_words(0.0), "C4 to B4");

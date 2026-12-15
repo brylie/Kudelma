@@ -386,7 +386,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
     match w.kind {
         WidgetKind::Knob => format!("Knob: {}", param(w.bind())),
         WidgetKind::Fader { .. } => format!("Fader: {}", param(w.bind())),
-        WidgetKind::Number => format!("Number: {}", param(w.bind())),
+        WidgetKind::Number { .. } => format!("Number: {}", param(w.bind())),
         WidgetKind::XyPad { y, .. } => format!("XY pad: {}, {}", param(w.bind()), param(y)),
         WidgetKind::Range { high, .. } => format!("Range: {} to {}", param(w.bind()), param(high)),
         WidgetKind::Toggle => format!("Toggle: {}", param(w.bind())),
@@ -427,6 +427,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             );
             format!("Readout: {display}")
         }
+        WidgetKind::Ring { steps } => {
+            let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
+                || format!("`{}`", w.bind()),
+                |v| format!("{}: {}", name(v.label, v.name), cell(v.description)),
+            );
+            format!("Ring: {display}, out of {}", param(steps))
+        }
         WidgetKind::Meter if d.meter_display(w).is_some() => {
             let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
                 || format!("`{}`", w.bind()),
@@ -455,7 +462,8 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             };
             format!("{display}: {output}")
         }
-        WidgetKind::XyScope { y } => {
+        WidgetKind::XyScope { state: true, .. } => "XY scope: the system's own state".to_string(),
+        WidgetKind::XyScope { y, .. } => {
             let output = |bound: &str| {
                 d.outputs
                     .iter()

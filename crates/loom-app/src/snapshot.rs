@@ -111,6 +111,8 @@ pub struct UiSnapshot {
     pub cables: Vec<Cable>,
     /// The Panel pane, while it is open.
     pub pane: Option<PaneShown>,
+    /// The larger view of a curve or a step grid, while it is open.
+    pub larger: Option<LargerShown>,
     pub inspector: Inspector,
     /// The open module help view, if any.
     pub help: Option<crate::help::Model>,
@@ -158,6 +160,19 @@ pub struct PaneShown {
     pub tile: Tile,
     /// What Edit shows, while it is on.
     pub edit: Option<EditShown>,
+}
+
+/// The larger view of a curve or a step grid (panel-widgets.md, Larger
+/// view).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LargerShown {
+    /// Its title and accessible name: `Curve: LFO shape`.
+    pub title: String,
+    /// The widget's index in its module's panel.
+    pub widget: usize,
+    /// Its tile, with only the widget shown. Its bounds are in its own world
+    /// units, which are not the canvas's.
+    pub tile: Tile,
 }
 
 /// What Edit shows of the panel (panels.md, Edit).
@@ -498,6 +513,15 @@ pub struct Widget {
     /// A meter's peak hold readout. Empty for other widgets.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hold: String,
+    /// A readout's status line, such as "No Send with this name" or
+    /// "2 Receives". Empty, and left out, when there is none
+    /// (panel-widgets.md, Readout).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub status: String,
+    /// True when the status line is a problem, in the warning text style.
+    /// Left out for a confirmation, such as "2 Receives".
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub status_warning: bool,
     /// The value as text, for controls, a face's words, or a step grid's
     /// lanes, each with its name and summary.
     pub text: String,
@@ -650,7 +674,9 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Title => Some(&module.title),
             TextKind::Label(index) => module.panel.labels.get(index).map(|l| &l.text),
             TextKind::FrameTitle(index) => module.panel.frames.get(index).map(|f| &f.title),
-            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
+            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) | TextKind::Status(..) => {
+                None
+            }
         };
         if label.is_some_and(|label| *label != item.content) {
             cut.0.push((item.kind, item.content.into_owned()));
@@ -671,6 +697,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Select { .. } => "select",
         WidgetViewKind::Segmented { .. } => "segmented",
         WidgetViewKind::Light => "light",
+        WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",
         WidgetViewKind::Note { .. } => "note",
         WidgetViewKind::Meter { .. } => "meter",
@@ -957,6 +984,8 @@ impl App {
                         right: value.right,
                         clip: value.clip,
                         hold: value.hold,
+                        status: value.status,
+                        status_warning: value.status_warning,
                         // A face's words are a live value of their own, a step
                         // grid's are its lanes' summaries, and a curve's are its
                         // points.
@@ -1073,6 +1102,7 @@ impl App {
             tiles,
             cables,
             pane: self.pane_open.then(|| self.pane_shown()).flatten(),
+            larger: self.larger_shown(),
             inspector: self.inspector_model(),
             help: self.overlays.help.as_ref().map(|help| help.model.clone()),
             recent: self.overlays.recent_rows().cloned(),

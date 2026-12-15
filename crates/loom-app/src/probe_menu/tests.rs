@@ -26,7 +26,7 @@ fn moves_down_past_tiles() {
     assert_eq!(corner, Point::new(12.0 * g, 5.0 * g));
     let descriptor = &display::METER;
     let (width, height) = crate::scene::default_panel_size(descriptor);
-    let size = tile_size(1, 1, width, height);
+    let size = loom_canvas::tile_size(1, 1, width, height);
     assert!(!blocker.intersects(Rect::new(corner, size)));
 }
 
@@ -57,7 +57,7 @@ fn add_meter_uses_the_plain_meter_size() {
     let anchor = Point::new(132.0, 30.0);
     let free = place(&display::METER, anchor, &[]);
     let (width, height) = crate::scene::default_panel_size(&display::METER);
-    let size = tile_size(1, 1, width, height);
+    let size = loom_canvas::tile_size(1, 1, width, height);
     let beyond = Rect::new(Point::new(free.x + size.width + 4.0, 0.0), Size::new(100.0, 400.0));
     assert_eq!(place(&display::METER, anchor, &[beyond]), free);
 }

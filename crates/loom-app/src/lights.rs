@@ -489,6 +489,12 @@ pub fn range(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<DisplayRa
     };
     match widget.kind {
         WidgetKind::Light => named(),
+        // A ring is a step: compared by whole steps in its display's range.
+        WidgetKind::Ring { .. } => descriptor
+            .displays
+            .iter()
+            .find(|display| display.name == widget.bind())
+            .map(|display| display.range),
         _ => descriptor.meter_display(widget).map(|display| display.range),
     }
 }

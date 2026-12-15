@@ -90,9 +90,10 @@ fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
 fn every_query_word_must_match() {
     let found = search(&modules(), "osc saw");
     assert_eq!(ids(&found), [osc::SAW.id]);
-    for d in search(&modules(), "oscillator noise") {
-        assert_eq!(d.id, osc::NOISE.id);
-    }
+    // "pink" is in Noise's description only; the Chaotic source also says
+    // "noise", so the second word must be one only Noise has.
+    let found = search(&modules(), "oscillator pink");
+    assert_eq!(ids(&found), [osc::NOISE.id]);
 }
 
 #[test]

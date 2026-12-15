@@ -6,7 +6,7 @@
 use crate::scene::GRID;
 use crate::stats::{Counter, count};
 use crate::trace::Segment;
-use loom_style::Style;
+use loom_style::{SignalRole, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 
@@ -21,9 +21,34 @@ pub struct CurveView {
     /// What `y` means, in the same form ("level").
     pub y_word: String,
     /// How many steps a snapped point takes across and up the curve
-    /// (panel-widgets.md, Curve, Snap).
-    pub snap: u16,
+    /// (panel-widgets.md, Curve, Snap): across follows the bar's beats on
+    /// a curve that runs over bars, up stays even.
+    pub snap: [u16; 2],
+    /// The signal of the output that plays the curve, which colours its
+    /// line as that output's cable is coloured, with its points drawn as
+    /// handles. `None` draws both in the text colour (panel-widgets.md,
+    /// Curve, On a tile).
+    pub signal: Option<SignalRole>,
+    /// True if the curve draws the expand mark that opens its larger view,
+    /// at the right end of its caption row: on a tile, and not in the
+    /// larger view itself (panel-widgets.md, Larger view).
+    pub expands: bool,
+    /// True if the curve draws a faint grid at its quarters, with the
+    /// values there and its axis words beside it: in the larger view, where
+    /// a player edits with precision (panel-widgets.md, Larger view).
+    pub quarters: bool,
 }
+
+/// The grid units left of a curve with [`CurveView::quarters`], for its
+/// values up the curve ("0.75"), and the rows above and below it, for its
+/// axis words, each clear of the curve's focus ring.
+pub const AXIS_UNITS: u8 = 3;
+
+/// The places of a curve's quarter grid, each axis, from 0 to 1.
+pub const QUARTERS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
+
+/// The words of [`QUARTERS`], as the larger view writes them.
+pub const QUARTER_WORDS: [&str; 5] = ["0", "0.25", "0.5", "0.75", "1"];
 
 /// What a curve shows now. Both axes run from 0 to 1, with `y` up. The app
 /// reads the curve, so the canvas needs no knowledge of how a bend shapes a
@@ -230,6 +255,9 @@ impl CurveData {
 pub struct CurveLayout {
     plot: Rect,
     area: Rect,
+    /// The square the expand mark is drawn in, at the right end of the
+    /// caption row, outside the box. `None` with no caption row.
+    expand: Option<Rect>,
 }
 
 impl CurveLayout {
@@ -243,7 +271,20 @@ impl CurveLayout {
                 (rect.height - GRID - top - side).max(0.0),
             ),
         );
-        Self::in_plot(plot, style)
+        // The mark's right edge lines up with the box's, in the middle of
+        // the caption row, so no point or flag can sit on it.
+        let mark = style.canvas.controls.curve_expand;
+        let expand = Rect::new(
+            Point::new(
+                plot.x + plot.width - mark,
+                rect.y + rect.height - GRID * 0.5 - mark * 0.5,
+            ),
+            Size::new(mark, mark),
+        );
+        Self {
+            expand: Some(expand),
+            ..Self::in_plot(plot, style)
+        }
     }
 
     /// The layout of a curve that fills `plot`, with no caption row: the
@@ -257,7 +298,29 @@ impl CurveLayout {
             Point::new(plot.x + inset, plot.y + inset),
             Size::new(plot.width - 2.0 * inset, plot.height - 2.0 * inset),
         );
-        Self { plot, area }
+        Self {
+            plot,
+            area,
+            expand: None,
+        }
+    }
+
+    /// The square the expand mark is drawn in, if the layout has a caption
+    /// row for it.
+    pub fn expand(&self) -> Option<Rect> {
+        self.expand
+    }
+
+    /// The square round the expand mark that takes a press, of side
+    /// `target`, centred on the mark.
+    pub fn expand_target(&self, target: f32) -> Option<Rect> {
+        self.expand.map(|mark| {
+            let centre = mark.center();
+            Rect::new(
+                Point::new(centre.x - target * 0.5, centre.y - target * 0.5),
+                Size::new(target, target),
+            )
+        })
     }
 
     /// The box the curve draws in.
@@ -298,16 +361,19 @@ impl CurveLayout {
 /// pieces drawn like a scope trace, so the line stays smooth at every zoom.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CurvePicture {
-    /// The box, then a dot on each point.
+    /// The box, under the line.
     pub shapes: Vec<Shape>,
     /// The line through the points.
     pub lines: Vec<Segment>,
+    /// A dot or a handle on each point, then each marker's flag: drawn
+    /// over the line, so the line never cuts a point a player drags.
+    pub over: Vec<Shape>,
 }
 
 impl CurvePicture {
     /// How many shapes and pieces it holds: what the frame budget counts.
     pub fn len(&self) -> usize {
-        self.shapes.len() + self.lines.len()
+        self.shapes.len() + self.lines.len() + self.over.len()
     }
 }
 
@@ -315,49 +381,120 @@ impl CurvePicture {
 /// text colour, and a dot of the same colour on each point, while the
 /// points lie at least `curve_point_room` apart across on average. Closer,
 /// the dots would merge, and the line shows alone.
-pub(crate) fn curve_picture(data: &CurveData, layout: &CurveLayout, style: &Style) -> CurvePicture {
+pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLayout, style: &Style) -> CurvePicture {
+    let signal = view.signal;
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
     let plot = layout.plot();
-    let mut shapes = vec![Shape::new(
+    let shapes = vec![Shape::new(
         plot,
         controls.display_radius,
         style.surfaces.tile,
         style.surfaces.tile_edge,
         controls.edge,
     )];
-    let colour = style.surfaces.text;
+    let colour = signal.map_or(style.surfaces.text, |role| style.signal(role));
     let (width, min_px) = (controls.curve_line, style.canvas.trace.min_px);
-    let lines = data
-        .line
-        .windows(2)
-        .map(|pair| {
-            let (from, to) = (layout.to_world(pair[0]), layout.to_world(pair[1]));
-            Segment::with_width(from, to, colour, plot, width, min_px)
-        })
-        .collect();
+    // The quarter grid goes under the line, in the faces' grid colour.
+    let mut lines: Vec<Segment> = if view.quarters {
+        let grid = (style.faces.grid, style.faces.grid_width);
+        QUARTERS[1..4]
+            .iter()
+            .flat_map(|&q| {
+                [
+                    (layout.to_world([q, 0.0]), layout.to_world([q, 1.0])),
+                    (layout.to_world([0.0, q]), layout.to_world([1.0, q])),
+                ]
+            })
+            .map(|(from, to)| Segment::with_width(from, to, grid.0, plot, grid.1, min_px))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    lines.extend(data.line.windows(2).map(|pair| {
+        let (from, to) = (layout.to_world(pair[0]), layout.to_world(pair[1]));
+        Segment::with_width(from, to, colour, plot, width, min_px)
+    }));
+    if let Some(mark) = layout.expand().filter(|_| view.expands) {
+        lines.extend(expand_mark(mark, style));
+    }
     let side = controls.curve_point;
+    // A handle's edge is drawn inside its square, so a handle is wider by
+    // its edge on each side, and its fill is as wide as a dot.
+    let handle = side + 2.0 * controls.handle_edge_width;
     let gaps = data.points.len().saturating_sub(1).max(1) as f32;
     let roomy = layout.area.width / gaps >= controls.curve_point_room;
-    shapes.extend(data.points.iter().filter(|_| roomy).map(|&at| {
-        let centre = layout.to_world(at);
-        let dot = Rect::new(
+    let square = |centre: Point, side: f32| {
+        Rect::new(
             Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
             Size::new(side, side),
-        );
-        Shape::new(dot, side * 0.5, colour, colour, 0.0)
-    }));
+        )
+    };
+    let mut over: Vec<Shape> = data
+        .points
+        .iter()
+        .filter(|_| roomy)
+        .map(|&at| {
+            let centre = layout.to_world(at);
+            match signal {
+                // A point the module plays is a handle: square, in the value
+                // colour, with a handle's edge.
+                Some(_) => Shape::new(
+                    square(centre, handle),
+                    0.0,
+                    style.roles.value,
+                    controls.handle_edge,
+                    controls.handle_edge_width,
+                ),
+                None => Shape::new(square(centre, side), side * 0.5, colour, colour, 0.0),
+            }
+        })
+        .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;
     for place in flag_places(data, layout, style) {
         let flag = &data.flags[place.index];
-        shapes.push(Shape::new(place.stem, 0.0, dim, dim, 0.0));
+        over.push(Shape::new(place.stem, 0.0, dim, dim, 0.0));
         match flag.shape {
-            FlagShape::Point => shapes.push(Shape::new(place.flag, 0.0, dim, dim, 0.0)),
-            FlagShape::Starts | FlagShape::Ends => shapes.extend(pennant(place, dim, style)),
+            FlagShape::Point => over.push(Shape::new(place.flag, 0.0, dim, dim, 0.0)),
+            FlagShape::Starts | FlagShape::Ends => over.extend(pennant(place, dim, style)),
         }
     }
-    CurvePicture { shapes, lines }
+    CurvePicture { shapes, lines, over }
+}
+
+/// The expand mark in square `mark`: two arrows from the middle out to
+/// opposite corners, top right and bottom left, in `surfaces.text_dim`
+/// (panel-widgets.md, Larger view). Each arrow is its shaft and the two
+/// strokes of its head along the square's edges.
+fn expand_mark(mark: Rect, style: &Style) -> Vec<Segment> {
+    let controls = &style.canvas.controls;
+    let (width, min_px) = (controls.curve_expand_width, style.canvas.trace.min_px);
+    let colour = style.surfaces.text_dim;
+    let at = |x: f32, y: f32| Point::new(mark.x + mark.width * x, mark.y + mark.height * y);
+    // The strokes may reach half their width past the square.
+    let clip = Rect::new(
+        Point::new(mark.x - width, mark.y - width),
+        Size::new(mark.width + 2.0 * width, mark.height + 2.0 * width),
+    );
+    // Along each arrow: its shaft from inside, then its head's two strokes,
+    // which meet at the corner.
+    const ARROWS: [[[f32; 2]; 4]; 2] = [
+        [[0.6, 0.4], [1.0, 0.0], [0.6, 0.0], [1.0, 0.4]],
+        [[0.4, 0.6], [0.0, 1.0], [0.4, 1.0], [0.0, 0.6]],
+    ];
+    ARROWS
+        .iter()
+        .flat_map(|[inner, corner, head_a, head_b]| {
+            let corner = at(corner[0], corner[1]);
+            [
+                (at(inner[0], inner[1]), corner),
+                (at(head_a[0], head_a[1]), corner),
+                (at(head_b[0], head_b[1]), corner),
+            ]
+        })
+        .map(|(from, to)| Segment::with_width(from, to, colour, clip, width, min_px))
+        .collect()
 }
 
 #[cfg(test)]
