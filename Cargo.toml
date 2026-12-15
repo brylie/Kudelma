@@ -60,6 +60,8 @@ ron = "0.12.3"
 spdx = "0.13"
 # JSON for `loom-app --dump-ui`.
 serde_json = "1"
+# SHA-256 for the patch library's file hashes (MIT OR Apache-2.0).
+sha2 = "0.10"
 hound = "3.5"
 # Reads the FLAC that loom-codecs writes, in its tests only. Nobody reads its
 # source (ADR-0061).

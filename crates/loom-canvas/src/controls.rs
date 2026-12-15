@@ -1586,9 +1586,15 @@ pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
 /// steps one, not the stepped mark of a list (panel-widgets.md, Step grid,
 /// Scrolling).
 pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Style) -> Vec<Shape> {
+    wedge(centre, pointing, [base, base / 2.0], style)
+}
+
+/// [`triangle`], `size[0]` wide at its back and `size[1]` deep.
+pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> Vec<Shape> {
+    let [base, depth] = size;
     let controls = &style.canvas.controls;
     let strip = controls.arrow[1] / 2.0;
-    let count = (base / 2.0 / strip).round().max(1.0);
+    let count = (depth / strip).round().max(1.0);
     let back = -count * strip / 2.0;
     (0..count as usize)
         .map(|i| {

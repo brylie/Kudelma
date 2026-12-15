@@ -19,6 +19,7 @@
 //! - [`DATA`] (`test.data`) reads its data slots, so a test can hear what the
 //!   engine lends a module.
 //! - [`SEQUENCE`] (`test.sequence`) reads its curves and patterns.
+//! - [`RINGS`] (`test.rings`) draws its pattern as rings.
 //! - [`FOLLOW`] (`test.follow`) follows the patch scale, or its own, and
 //!   writes the root it reads: the pitch quantiser's stand-in.
 //! - [`MODULATOR`] (`test.modulator`) fills the Modulator role, so slot
@@ -34,11 +35,13 @@ use loom_rt::Smoothed;
 
 mod follow;
 mod modulator;
+mod rings;
 mod sequence;
 mod wavetable;
 use crate::{math, sample};
 pub use follow::FOLLOW;
 pub use modulator::MODULATOR;
+pub use rings::RINGS;
 pub use sequence::SEQUENCE;
 pub use wavetable::WAVETABLE;
 
@@ -55,6 +58,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &DATA,
     &WAVETABLE,
     &SEQUENCE,
+    &RINGS,
     &FOLLOW,
     &MODULATOR,
     &sample::READER,

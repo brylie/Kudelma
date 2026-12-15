@@ -49,7 +49,7 @@ mise run test-health -- --probe        # test suite health: CI per-test times, c
 
 ## The command-line tool
 
-`loom` checks, renders, and measures patches, and plays a virtual MIDI controller.
+`loom` checks, renders, and measures patches, plays a virtual MIDI controller, and builds the patch library's data.
 
 ```sh
 cargo run --release -p loom-cli -- check patch-library/patches/fm-feedback.ron
@@ -57,7 +57,10 @@ cargo run --release -p loom-cli -- render patch-library/patches/subtractive.ron 
 cargo run --release -p loom-cli -- analyze /tmp/app.wav --from 2 --max-peak 0.8913 --max-dc 0.001   # peak, clipping, largest step, DC; exit 1 if a check fails, 2 if it cannot measure (--json for scripts). DC is read from 1 s after --from, so start the note before --from
 cargo run --release -p loom-cli -- analyze /tmp/hour.wav --max-silence 10 --silence-below -60   # fail if every channel stays below -60 dBFS for more than 10 s
 cargo run --release -p loom-cli -- midi-port "Loom Pad"   # virtual MIDI controller (macOS, Linux); type `on 60`, `off 60`, `wait 500`; start it before the app
+cargo run --release -p loom-cli -- library build patch-library/patches -o /tmp/library --built 2026-12-14T10:00:00Z   # check the library patches and write the patch library's index, detail files, and patch copies (patch-library.md)
 ```
+
+The website, with the patch library's pages, is an Astro project in `site/`. [site/README.md](../../site/README.md) gives the commands to preview and build it.
 
 ## Measuring the app
 

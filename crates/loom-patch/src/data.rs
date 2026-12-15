@@ -915,6 +915,14 @@ impl Patch {
         }
     }
 
+    /// Whether a module, a part a slot holds, or a definition has audio. A
+    /// patch file only names its audio files, so it is not whole alone.
+    pub fn has_audio(&self) -> bool {
+        std::iter::once(&self.modules)
+            .chain(self.subpatches.values().map(|definition| &definition.modules))
+            .any(|modules| entries_of(modules).any(PatchData::is_audio))
+    }
+
     /// Whether the patch has any data entry.
     pub fn has_data(&self) -> bool {
         let level = |modules: &[PatchModule]| {

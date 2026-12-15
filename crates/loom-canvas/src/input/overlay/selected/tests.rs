@@ -18,6 +18,7 @@ fn rect_of(shape: &Shape) -> Rect {
 fn the_mark_rings_the_cell_inside_its_edge_on_a_band_of_tile() {
     let style = &loom_style::DARK;
     let view = GridView {
+        layout: Default::default(),
         lanes: vec![GridLaneView {
             label: "Chord".into(),
             form: LaneForm::Chords,

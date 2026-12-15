@@ -222,28 +222,25 @@ static DISPLAYS: [DisplaySpec; 2] = [
 
 /// The grid of `pattern`. The first lane's name is longer than its column,
 /// so it is cut, and it plays the step of the display value `pattern`.
-static PATTERN_GRID: GridSpec = GridSpec {
-    lanes: &[
+static PATTERN_GRID: GridSpec = GridSpec::new(
+    &[
         GridLane::new("Gate and value").playing("pattern"),
         GridLane::new("Gate"),
         GridLane::new("Value"),
         GridLane::new("Chord"),
     ],
-    across: STEPS as u8,
-};
+    STEPS as u8,
+);
 
 /// The grid of `scale`.
-static SCALE_GRID: GridSpec = GridSpec {
-    lanes: &[GridLane::new("Scale").length("length")],
-    across: STEPS as u8,
-};
+static SCALE_GRID: GridSpec = GridSpec::new(&[GridLane::new("Scale").length("length")], STEPS as u8);
 
 /// The grid of the Rows slot, `length`: eight gate lanes drawn 16 steps
 /// across, the most a grid draws, so a test can measure the largest grid's
 /// nodes. Its slot holds 64 steps, so it scrolls, with its bar in the two
 /// rows under its lanes.
-static ROWS_GRID: GridSpec = GridSpec {
-    lanes: &[
+static ROWS_GRID: GridSpec = GridSpec::new(
+    &[
         GridLane::new("Row 1"),
         GridLane::new("Row 2"),
         GridLane::new("Row 3"),
@@ -253,8 +250,8 @@ static ROWS_GRID: GridSpec = GridSpec {
         GridLane::new("Row 7"),
         GridLane::new("Row 8"),
     ],
-    across: STEPS as u8,
-};
+    STEPS as u8,
+);
 
 /// An output of [`SEQUENCE`].
 const fn output(name: &'static str) -> PortSpec {

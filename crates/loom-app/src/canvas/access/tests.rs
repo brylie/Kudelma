@@ -7,6 +7,7 @@ use loom_canvas::{GridCell, GridData, GridLaneView};
 /// One lane of `form` named `label`, with a cell for each of `cells`.
 fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, GridCells) {
     let view = GridView {
+        layout: Default::default(),
         lanes: vec![GridLaneView {
             label: label.to_owned(),
             form,

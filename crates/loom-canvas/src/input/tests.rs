@@ -420,6 +420,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         form: LaneForm::Gates,
     };
     let grid = GridView {
+        layout: Default::default(),
         lanes: vec![lane("A lane with a long name"), lane("B")],
         across: 4,
         scrolls: false,

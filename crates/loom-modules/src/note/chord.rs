@@ -317,10 +317,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
 /// says, 8 steps across, so the default 4 steps and the library item's 8
 /// show whole on a tile as wide as the others, and the 64 steps the slot
 /// holds scroll.
-static CHORDS_GRID: GridSpec = GridSpec {
-    lanes: &[GridLane::new("Chords").length("steps").playing("step")],
-    across: 8,
-};
+static CHORDS_GRID: GridSpec = GridSpec::new(&[GridLane::new("Chords").length("steps").playing("step")], 8);
 
 /// The `gate` display's value when the lane has no entry.
 const GATE_EMPTY: f32 = -2.0;

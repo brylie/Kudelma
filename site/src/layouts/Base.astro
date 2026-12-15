@@ -1,0 +1,46 @@
+---
+// The frame of every page: head, header, and footer (site/README.md).
+interface Props {
+  title: string;
+  description: string;
+  /** The title and description for link previews, when they differ. */
+  shareTitle?: string;
+  shareDescription?: string;
+}
+const { title, description, shareTitle = title, shareDescription = description } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <meta property="og:title" content={shareTitle}>
+  <meta property="og:description" content={shareDescription}>
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href={`${base}style.css`}>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href={base}>LoomDSP</a>
+    <nav aria-label="Main">
+      <a href={`${base}#why`}>Why</a>
+      <a href={`${base}#download`}>Download</a>
+      <a href={`${base}library/`}>Patches</a>
+      <a href={`${base}#learn`}>Learn</a>
+      <a href="https://github.com/brylie/LoomDSP">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <slot />
+  </main>
+
+  <footer>
+    <p>LoomDSP is open source under the <a href="https://github.com/brylie/LoomDSP/blob/main/LICENSE">Apache-2.0 licence</a>.</p>
+    <p><a href="https://github.com/brylie/LoomDSP">GitHub</a></p>
+  </footer>
+</body>
+</html>
