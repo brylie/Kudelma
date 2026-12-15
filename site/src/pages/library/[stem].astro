@@ -4,7 +4,7 @@
 // and a download link. Every word about the patch comes from its detail
 // file, so the site says what the app says.
 import Base from "../../layouts/Base.astro";
-import { detail, index, moduleOf } from "../../lib/library.js";
+import { creditParts, detail, index, moduleOf } from "../../lib/library.js";
 
 export function getStaticPaths() {
   return index().patches.map((row) => ({ params: { stem: row.stem } }));
@@ -43,12 +43,10 @@ const kib = (patch.bytes / 1024).toFixed(1);
       <>
         <h2>Credit to</h2>
         <ul class="credits">
-          {patch.credit_to.map((credit) => (
-            <li>
-              {credit.sentence}
-              {credit.url && <> <a href={credit.url} rel="nofollow noopener">{credit.work || credit.name}</a></>}
-            </li>
-          ))}
+          {patch.credit_to.map((credit) => {
+            const [before, linked, after] = creditParts(credit);
+            return <li>{before}{linked && <a href={credit.url} rel="nofollow noopener">{linked}</a>}{after}</li>;
+          })}
         </ul>
       </>
     )}

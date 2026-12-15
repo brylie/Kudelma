@@ -537,8 +537,11 @@ fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<
             patch: path.to_path_buf(),
             library: None,
         };
-        let (loaded, _) =
+        let (loaded, lines) =
             load_with(loom_modules::registry(), &source, EngineConfig::default()).map_err(|e| e.to_string())?;
+        for line in lines {
+            eprintln!("{}: {line}", path.display());
+        }
         let graph = loaded.parts.controller.graph();
         let unknown: Vec<&str> = graph
             .nodes()

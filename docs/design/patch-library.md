@@ -149,10 +149,11 @@ The site is built with Astro. GitHub Pages serves it under the repository's name
 
 - a file name is not lower-case letters and digits joined by single hyphens, or is `creators`, `details`, `index`, `patches`, or `pictures`, which the site uses for its own paths;
 - a file is not a patch, does not load, or uses a module this build does not have;
-- a patch has no name, description, tag, or licence;
+- a patch uses audio files, at its top level or in a sub-patch, since a download is the patch file alone;
+- a patch has no name, description, tag, or licence (a blank tag does not count);
 - a credit has no name, or a link that is not an `http` or `https` address.
 
-The same folder always gives the same files: patches are sorted by file name, JSON keys are sorted, and `--built` gives the build time (the commit's time in the workflow; now, when left out). The index is written compact, since every opening of the browser downloads it; detail files are written pretty.
+The same folder always gives the same files: patches are sorted by file name, JSON keys are sorted, and `--built` gives the build time (the commit's time in the workflow; now, when left out). The index is written compact, since every opening of the browser downloads it; detail files are written pretty. Building again into the same folder deletes the files of patches that the earlier index lists and the new one does not, and no others.
 
 | Path | What it holds | Written by |
 |---|---|---|

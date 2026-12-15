@@ -45,6 +45,9 @@ pub enum Problem {
     Metadata(String, String),
     /// A credit has no name, or a link that is not http or https.
     Credit(String, String),
+    /// A patch uses audio, which is in a folder beside it, so a download of
+    /// the patch file alone would play without it.
+    Audio(String),
     /// The folder holds no patches.
     Empty,
 }
@@ -61,6 +64,10 @@ impl fmt::Display for Problem {
             Self::Patch(file, why) => write!(f, "{file}: {why}"),
             Self::Metadata(file, what) => write!(f, "{file}: a library patch needs {what}"),
             Self::Credit(file, why) => write!(f, "{file}: {why}"),
+            Self::Audio(file) => write!(
+                f,
+                "{file}: a library patch cannot use audio files yet, since a download is the patch file alone"
+            ),
             Self::Empty => write!(f, "the folder holds no patches (.ron files)"),
         }
     }
@@ -107,7 +114,7 @@ pub fn check_metadata(file: &str, patch: &Patch) -> Result<(), Problem> {
     let missing = [
         (meta.name.trim().is_empty(), "a name"),
         (meta.description.trim().is_empty(), "a description"),
-        (meta.tags.is_empty(), "at least one tag"),
+        (meta.tags.iter().all(|tag| tag.trim().is_empty()), "at least one tag"),
         (meta.license.as_deref().is_none_or(|l| l.trim().is_empty()), "a licence"),
     ];
     if let Some((_, what)) = missing.iter().find(|(gone, _)| *gone) {
@@ -256,7 +263,13 @@ pub fn read_folder(folder: &Path, load: impl Fn(&Path) -> Result<(), String>) ->
         let path = item
             .map_err(|e| Problem::Io(format!("{}: {e}", folder.display())))?
             .path();
-        if path.extension().is_some_and(|e| e == "ron") && path.is_file() {
+        if path.extension().is_none_or(|e| e != "ron") {
+            continue;
+        }
+        // Not `is_file`, which says false for a file it cannot look at: that
+        // patch would be missing from the library with no word of it.
+        let looked = std::fs::metadata(&path).map_err(|e| Problem::Io(format!("{}: {e}", path.display())))?;
+        if looked.is_file() {
             paths.push(path);
         }
     }
@@ -272,6 +285,9 @@ pub fn read_folder(folder: &Path, load: impl Fn(&Path) -> Result<(), String>) ->
         let source = std::str::from_utf8(&bytes).map_err(|_| Problem::Patch(file.clone(), "not UTF-8 text".into()))?;
         let patch = Patch::from_ron(source).map_err(|e| Problem::Patch(file.clone(), e.to_string()))?;
         check_metadata(&file, &patch)?;
+        if patch.has_audio() {
+            return Err(Problem::Audio(file));
+        }
         load(&path).map_err(|why| Problem::Patch(file.clone(), why))?;
         entries.push(Entry { stem, bytes, patch });
     }
@@ -284,13 +300,42 @@ pub fn read_folder(folder: &Path, load: impl Fn(&Path) -> Result<(), String>) ->
     Ok(entries)
 }
 
+/// The stems the index in `out` lists, from an earlier build. Empty with no
+/// index, or one that cannot be read: then nothing says which files there
+/// are the library's. Only valid stems count, so none leads out of `out`.
+fn stems_built_before(out: &Path) -> Vec<String> {
+    let index = std::fs::read(out.join("index.json")).unwrap_or_default();
+    let index: Value = serde_json::from_slice(&index).unwrap_or_default();
+    let rows = index["patches"].as_array().map(Vec::as_slice).unwrap_or_default();
+    rows.iter()
+        .filter_map(|row| row["stem"].as_str())
+        .filter(|stem| stem_is_valid(stem))
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
 /// Writes the index, the detail files, and the patch copies into `out`,
-/// making its folders. Returns the number of patches written.
+/// making its folders. Deletes the files of a patch that the index of an
+/// earlier build there lists and this one does not; no other file is
+/// touched. Returns the number of patches written.
 pub fn write(entries: &[Entry], out: &Path, built: &str) -> Result<usize, Problem> {
     let io = |path: &Path, e: std::io::Error| Problem::Io(format!("{}: {e}", path.display()));
     for folder in ["details", "patches"] {
         let dir = out.join(folder);
         std::fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
+    }
+    let kept: BTreeSet<&str> = entries.iter().map(|entry| entry.stem.as_str()).collect();
+    for stem in stems_built_before(out)
+        .iter()
+        .filter(|stem| !kept.contains(stem.as_str()))
+    {
+        for file in [format!("details/{stem}.json"), format!("patches/{stem}.ron")] {
+            let path = out.join(file);
+            match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(&path, e)),
+                _ => {}
+            }
+        }
     }
     let index = out.join("index.json");
     std::fs::write(&index, text(&index_json(entries, built), false)).map_err(|e| io(&index, e))?;

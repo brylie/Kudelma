@@ -56,7 +56,7 @@ const built = library.built.slice(0, 10);
       {rows.map((row) => (
         <li
           data-name={row.name.toLowerCase()}
-          data-tags={row.tags.join(" ")}
+          data-tags={JSON.stringify(row.tags)}
           data-credits={row.credit_to.join("\n").toLowerCase()}
           data-authors={row.authors.join("\n").toLowerCase()}
           data-change={String(row.change)}
@@ -93,11 +93,11 @@ const built = library.built.slice(0, 10);
     let shown = 0;
     for (const item of items) {
       const data = item.dataset;
-      const tags = (data.tags ?? "").split(" ");
+      const tags: string[] = JSON.parse(data.tags ?? "[]");
       const match =
         (!words ||
           (data.name ?? "").includes(words) ||
-          tags.some((tag) => tag.includes(words)) ||
+          tags.some((tag) => tag.toLowerCase().includes(words)) ||
           (data.credits ?? "").includes(words)) &&
         (!author.value || (data.authors ?? "").split("\n").includes(author.value)) &&
         (!change.checked || data.change === "true") &&
