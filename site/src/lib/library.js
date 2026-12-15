@@ -65,7 +65,7 @@ export function creditParts(credit) {
   if (!credit.url) {
     return [credit.sentence, "", ""];
   }
-  const linked = (credit.work || credit.name).trim();
+  const linked = credit.work?.trim() || credit.name.trim();
   const start = credit.sentence.indexOf(`from ${linked}`) + "from ".length;
   if (start < "from ".length) {
     throw new Error(`The sentence does not name "${linked}": ${credit.sentence}`);
