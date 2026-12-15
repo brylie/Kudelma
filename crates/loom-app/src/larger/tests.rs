@@ -14,6 +14,8 @@ use loom_modules::test_modules;
 use loom_ui_core::{Key, Modifiers, Point, UiId};
 use std::sync::Arc;
 
+mod grid;
+
 /// The "shape" curve of `test.sequence`: widget 6 of module 1, so a test
 /// that passes is not one that only works for widget 0.
 const SHAPE: (u32, usize) = (1, 6);

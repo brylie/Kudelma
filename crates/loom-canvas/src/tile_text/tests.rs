@@ -494,6 +494,8 @@ fn grid_of(names: &[&str]) -> ModuleView {
         layout: Default::default(),
         lanes,
         across: 4,
+        steps: 4,
+        larger: false,
         scrolls: false,
         picker: false,
     };

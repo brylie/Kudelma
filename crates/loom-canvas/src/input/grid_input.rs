@@ -36,6 +36,8 @@ pub const CHORD_SCROLL_HINT: &str = "Chords are set by the module. Shift and the
 /// (p2-modules.md, The chord picker): a click selects it, and the lists set
 /// its chord.
 pub const CHORD_PICK_HINT: &str = "Click to select. The lists below set its chord.";
+/// [`CHORD_PICK_HINT`] in the larger view, which holds no lists.
+pub const CHORD_LARGER_HINT: &str = "Click to select. The lists on its panel set its chord.";
 /// [`CHORD_PICK_HINT`] on a grid that has somewhere to scroll.
 pub const CHORD_PICK_SCROLL_HINT: &str = "Click to select. The lists below set its chord. Shift and the wheel scrolls.";
 
@@ -90,7 +92,8 @@ impl CanvasModel<'_> {
                 return None;
             };
             let rect = tile.widget_bounds(index)?;
-            if widget.hidden || !rect.contains(world) {
+            // The expand mark's target reaches a little past the grid.
+            if widget.hidden || !(rect.contains(world) || self.expands_at(module, index, world)) {
                 return None;
             }
             // A press on a length mark, in the gap between two cells, does
@@ -104,6 +107,19 @@ impl CanvasModel<'_> {
             });
             Some((index, cell))
         })
+    }
+
+    /// True when `world` is in the square that takes a press of the expand
+    /// mark of the grid at `widget`. A cell it overlaps wins, as
+    /// [`Self::grid_at`] finds the cell too (panel-widgets.md, Larger view).
+    pub(super) fn expands_at(&self, module: u32, widget: usize, world: Point) -> bool {
+        let target = self.scene.module(module).and_then(|tile| {
+            let WidgetViewKind::Grid(view) = &tile.panel.widgets.get(widget)?.kind else {
+                return None;
+            };
+            view.expand_target(tile.widget_bounds(widget)?, self.style)
+        });
+        target.is_some_and(|target| target.contains(world))
     }
 
     /// True when chord lists edit the chord cells of the grid at `widget`
@@ -193,6 +209,7 @@ impl CanvasModel<'_> {
                 let scrolls = self.grid_can_scroll(module, widget);
                 let picks = self.grid_picks(module, widget);
                 self.lane_form(module, widget, lane).map(|form| match (form, scrolls) {
+                    (LaneForm::Chords, _) if picks && self.larger => CHORD_LARGER_HINT,
                     (LaneForm::Chords, false) if picks => CHORD_PICK_HINT,
                     (LaneForm::Chords, true) if picks => CHORD_PICK_SCROLL_HINT,
                     (LaneForm::Gates, false) => GATE_HINT,
@@ -242,6 +259,19 @@ impl CanvasModel<'_> {
         let click = state.last_grid_click.take();
         let Some((lane, step)) = cell else {
             let world = state.camera.to_world(screen);
+            if self.expands_at(module, widget, world) {
+                // The mark opens the larger view on release, as a button
+                // does; a drag from it moves the tile, as from a curve's.
+                state.focus.set(module, widget, false);
+                let moving = Interaction::Moving {
+                    ids: vec![module],
+                    start: world,
+                    applied: Vector::ZERO,
+                    click: Some(ChoiceClick::OpenLarger(module, widget)),
+                };
+                self.begin(state, moving, out);
+                return;
+            }
             self.press_grid_bar(state, (module, widget), world, now, out);
             return;
         };
@@ -291,7 +321,7 @@ impl CanvasModel<'_> {
             GridDrag::Done
         } else if drawing {
             let world = state.camera.to_world(screen);
-            let value = view.value_at(origin, lane, world.y, self.style.canvas.controls.cell_inset);
+            let value = view.value_at(origin, (lane, step), world.y, self.style.canvas.controls.cell_inset);
             edit(out, GridEdit::Value { lane, step, value });
             GridDrag::Draw { last: (step, value) }
         } else {
@@ -384,14 +414,14 @@ impl CanvasModel<'_> {
         // A step the drag reached may be past the lane's end now, if its
         // length moved during the drag: the run never goes past the cells
         // the lane draws.
-        let drawn = data.drawn(lane).min(usize::from(view.across));
+        let drawn = data.drawn(lane);
         let Some(end) = drawn.checked_sub(1) else {
             return;
         };
         match drag {
             GridDrag::Paint { on, last } => {
                 *last = (*last).min(end);
-                if let Some(now) = view.step_along(origin, data, lane, world)
+                if let Some(now) = view.step_along(origin, data, (lane, *last), world)
                     && now != *last
                 {
                     let (low, high) = (now.min(*last), now.max(*last));
@@ -438,10 +468,10 @@ impl CanvasModel<'_> {
             }
             GridDrag::Draw { last } => {
                 last.0 = last.0.min(end);
-                let Some(now) = view.step_along(origin, data, lane, world) else {
+                let Some(now) = view.step_along(origin, data, (lane, last.0), world) else {
                     return;
                 };
-                let next = (now, view.value_at(origin, lane, world.y, inset));
+                let next = (now, view.value_at(origin, (lane, now), world.y, inset));
                 if next != *last {
                     send(GridEdit::Draw {
                         lane,

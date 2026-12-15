@@ -5,6 +5,8 @@ use crate::{CanvasInput, CanvasModel, FrameCache, PanelValues};
 use loom_style::DARK;
 use std::collections::BTreeSet;
 
+mod blocks;
+
 /// True when the two lists hold the same shapes, byte for byte.
 fn same(a: &[Shape], b: &[Shape]) -> bool {
     bytemuck::cast_slice::<Shape, u8>(a) == bytemuck::cast_slice::<Shape, u8>(b)
@@ -24,6 +26,8 @@ fn grid() -> GridView {
         layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: 4,
+        steps: 4,
+        larger: false,
         scrolls: false,
         picker: false,
     }
@@ -477,7 +481,8 @@ fn a_picture_is_built_only_when_its_grid_changes() {
     assert_eq!(controls(), before.1 + 1);
     let picture = grid_picture(&grid(), &data(false), GridPlace::new(Point::new(0.0, 0.0), 0), &DARK)
         .shapes
-        .len();
+        .len()
+        + crate::curve_view::expand_mark(Rect::new(Point::ORIGIN, Size::new(12.0, 12.0)), &DARK).len();
     assert_eq!(
         cache.built() - still,
         u32::try_from(picture).unwrap(),
@@ -496,8 +501,8 @@ fn a_picture_is_built_only_when_its_grid_changes() {
 fn a_lane_name_is_found_in_its_row_of_the_column() {
     let origin = Point::new(100.0, 50.0);
     let in_row = |lane: f32| Point::new(origin.x + GRID, origin.y + GRID + (lane * 2.0 + 1.0) * GRID);
-    assert_eq!(grid().name_at(origin, in_row(0.0)), Some(0));
-    assert_eq!(grid().name_at(origin, in_row(1.0)), Some(1));
+    assert_eq!(grid().name_at(origin, in_row(0.0)), Some((0, 0)));
+    assert_eq!(grid().name_at(origin, in_row(1.0)), Some((1, 0)));
     let cells = Point::new(origin.x + f32::from(LABEL_UNITS) * GRID + 1.0, in_row(0.0).y);
     assert_eq!(grid().name_at(origin, cells), None, "the cells");
     assert_eq!(
@@ -652,30 +657,38 @@ fn a_drag_along_a_lane_stays_in_its_steps() {
     let data = data(true);
     let x = |lane: usize, step: usize| Point::new(view.cell_rect(place, lane, step).center().x, 0.0);
     let at = |x: f32| Point::new(x, 0.0);
-    assert_eq!(view.step_along(place, &data, 0, x(0, 2)), Some(2));
+    assert_eq!(view.step_along(place, &data, (0, 0), x(0, 2)), Some(2));
     assert_eq!(
-        view.step_along(place, &data, 0, at(-100.0)),
+        view.step_along(place, &data, (0, 0), at(-100.0)),
         Some(0),
         "left of the lane"
     );
     assert_eq!(
-        view.step_along(place, &data, 0, at(1000.0)),
+        view.step_along(place, &data, (0, 0), at(1000.0)),
         Some(2),
         "past its last drawn step"
     );
-    assert_eq!(view.step_along(place, &data, 1, at(1000.0)), Some(1));
+    assert_eq!(view.step_along(place, &data, (1, 0), at(1000.0)), Some(1));
     let empty = GridData {
         lanes: vec![vec![], vec![]],
         ..GridData::default()
     };
-    assert_eq!(view.step_along(place, &empty, 0, x(0, 0)), None);
+    assert_eq!(view.step_along(place, &empty, (0, 0), x(0, 0)), None);
     let cell = view.cell_rect(place, 1, 0);
     let inset = DARK.canvas.controls.cell_inset;
-    assert_eq!(view.value_at(place, 1, cell.y + inset, inset), 1.0);
-    assert_eq!(view.value_at(place, 1, cell.y + cell.height - inset, inset), 0.0);
-    assert!((view.value_at(place, 1, cell.center().y, inset) - 0.5).abs() < 1e-6);
-    assert_eq!(view.value_at(place, 1, cell.y - 50.0, inset), 1.0, "above the lane");
-    assert_eq!(view.value_at(place, 1, cell.y + 500.0, inset), 0.0, "below the lane");
+    assert_eq!(view.value_at(place, (1, 0), cell.y + inset, inset), 1.0);
+    assert_eq!(view.value_at(place, (1, 0), cell.y + cell.height - inset, inset), 0.0);
+    assert!((view.value_at(place, (1, 0), cell.center().y, inset) - 0.5).abs() < 1e-6);
+    assert_eq!(
+        view.value_at(place, (1, 0), cell.y - 50.0, inset),
+        1.0,
+        "above the lane"
+    );
+    assert_eq!(
+        view.value_at(place, (1, 0), cell.y + 500.0, inset),
+        0.0,
+        "below the lane"
+    );
 }
 
 /// A lane that plays fewer cells than it draws has a length mark in the
@@ -1085,6 +1098,8 @@ fn a_new_playing_step_moves_only_the_marks() {
 #[test]
 fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
     let chords = GridView {
+        steps: 8,
+        larger: false,
         layout: Default::default(),
         lanes: vec![lane("Chord", LaneForm::Chords)],
         across: 4,
@@ -1146,6 +1161,8 @@ fn rings() -> GridView {
         layout: GridLayout::Ring,
         lanes: vec![lane("Kick", LaneForm::Gates), lane("Hat", LaneForm::Gates)],
         across: 8,
+        steps: 8,
+        larger: false,
         scrolls: false,
         picker: false,
     }
@@ -1228,14 +1245,18 @@ fn a_ring_finds_its_cells_by_place_and_by_angle() {
                         Some((lane, step)),
                         "{radius} {along}"
                     );
-                    assert_eq!(view.step_along(place, &data, 1 - lane, point), Some(step));
+                    assert_eq!(view.step_along(place, &data, (1 - lane, 0), point), Some(step));
                 }
             }
         }
     }
     assert_eq!(view.cell_at(place, &data, centre), None, "the middle holds no cell");
     let far_left = Point::new(centre.x - 1000.0, centre.y);
-    assert_eq!(view.step_along(place, &data, 0, far_left), Some(6), "a quarter back");
+    assert_eq!(
+        view.step_along(place, &data, (0, 0), far_left),
+        Some(6),
+        "a quarter back"
+    );
     assert_eq!(view.beside(place, -1000.0), 0, "a ring never scrolls");
     assert_eq!(view.mark_rect(place, &data, 0, 2.0), None, "no length mark");
 }
@@ -1260,8 +1281,8 @@ fn a_ring_s_names_stand_in_its_middle() {
         .map(|s| s.rect()[1] + s.rect()[3])
         .fold(f32::MIN, f32::max);
     for lane in 0..4 {
-        let name = view.name_rect(origin, lane);
-        assert_eq!(view.name_at(origin, name.center()), Some(lane));
+        let name = view.name_rect(origin, lane, 0);
+        assert_eq!(view.name_at(origin, name.center()), Some((lane, 0)));
         assert!((name.center_x() - centre.x).abs() < 1e-3);
         let (x, y) = (
             name.width / 2.0,

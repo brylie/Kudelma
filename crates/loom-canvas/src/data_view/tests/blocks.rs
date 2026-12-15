@@ -1,0 +1,176 @@
+//! Tests for a step grid's larger view: its blocks of 16 steps, its step
+//! numbers, its length mark, and the expand mark on a tile
+//! (panel-widgets.md, Step grid, In the larger view).
+
+use super::*;
+
+/// A tile's grid of `lanes` gate lanes whose slot holds `steps`.
+fn on_a_tile(lanes: usize, steps: u8) -> GridView {
+    GridView {
+        layout: GridLayout::Rows,
+        lanes: (0..lanes).map(|_| lane("Gate", LaneForm::Gates)).collect(),
+        across: steps.min(16),
+        steps,
+        larger: false,
+        scrolls: steps > 16,
+        picker: false,
+    }
+}
+
+/// `steps` empty cells in each of `lanes` lanes, and how many of them play.
+fn data(lanes: usize, steps: usize, played: usize) -> GridData {
+    GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); steps]; lanes],
+        lengths: vec![played; lanes],
+        ..GridData::default()
+    }
+}
+
+/// Four lanes of 64 steps are four blocks, 624 units high: the designer's
+/// size, which fits a window 900 high. A slot of 20 ends in a short block.
+#[test]
+fn a_long_grid_wraps_into_blocks_of_16() {
+    let long = on_a_tile(4, 64).enlarged();
+    assert_eq!((long.columns(), long.blocks()), (16, 4));
+    assert_eq!(long.larger_size().unwrap().height, 624.0);
+    assert!(long.larger_size().unwrap().width <= 640.0 - 2.0 * 24.0);
+    let short = on_a_tile(2, 20).enlarged();
+    assert_eq!((short.columns(), short.blocks()), (16, 2));
+    assert_eq!(on_a_tile(2, 16).enlarged().blocks(), 1);
+    assert_eq!(on_a_tile(4, 64).blocks(), 1, "a tile never wraps");
+    assert_eq!(on_a_tile(4, 64).larger_size(), None);
+}
+
+/// Each cell is found where it is drawn, in every block, and none is found
+/// between blocks or past a short block's end.
+#[test]
+fn each_cell_is_found_in_its_block() {
+    let view = on_a_tile(3, 40).enlarged();
+    let cells = data(3, 40, 40);
+    let place = GridPlace::new(Point::new(30.0, 45.0), 0);
+    for lane in 0..3 {
+        for step in 0..40 {
+            let at = view.cell_rect(place, lane, step).center();
+            assert_eq!(view.cell_at(place, &cells, at), Some((lane, step)));
+        }
+    }
+    let last = view.cell_rect(place, 2, 39);
+    let beside = Point::new(last.center_x() + 30.0, last.center_y());
+    assert_eq!(view.cell_at(place, &cells, beside), None);
+    let first = view.cell_rect(place, 2, 0);
+    let between = Point::new(first.center_x(), first.y + first.height + 4.0);
+    assert_eq!(view.cell_at(place, &cells, between), None);
+    let (origin, name) = (place.origin, view.name_rect(place.origin, 1, 2));
+    assert_eq!(view.name_at(origin, name.center()), Some((1, 2)));
+}
+
+/// A drag along a lane stays in the block it began in, at both ends.
+#[test]
+fn a_drag_stays_in_its_block() {
+    let view = on_a_tile(1, 40).enlarged();
+    let cells = data(1, 40, 40);
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let along = |from, x| view.step_along(place, &cells, (0, from), Point::new(x, 0.0));
+    assert_eq!(along(20, -500.0), Some(16));
+    assert_eq!(along(20, 5000.0), Some(31));
+    assert_eq!(along(36, 5000.0), Some(39), "the short block ends at the slot");
+    let inside = view.cell_rect(place, 0, 18).center();
+    assert_eq!(along(20, inside.x), Some(18));
+}
+
+/// A value's height is read in the block its step is in.
+#[test]
+fn a_value_reads_its_own_block() {
+    let view = on_a_tile(2, 64).enlarged();
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let cell = view.cell_rect(place, 1, 50);
+    let inset = DARK.canvas.controls.cell_inset;
+    assert_eq!(view.value_at(place, (1, 50), cell.y + inset, inset), 1.0);
+    assert_eq!(view.value_at(place, (1, 50), cell.y + cell.height - inset, inset), 0.0);
+}
+
+/// The length mark is beside the last cell that plays, in that cell's
+/// block, also when the length ends at the block's edge, and a whole slot
+/// has none.
+#[test]
+fn the_length_mark_stays_with_the_last_played_cell() {
+    let view = on_a_tile(1, 64).enlarged();
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let size = view.larger_size().unwrap();
+    for played in [5, 16, 20, 32] {
+        let cell = view.cell_rect(place, 0, played - 1);
+        let mark = view
+            .mark_rect(place, &data(1, 64, played), 0, 2.0)
+            .unwrap_or_else(|| panic!("a length of {played} has a mark"));
+        assert_eq!(mark.center_x(), cell.x + cell.width, "length {played}");
+        assert_eq!(mark.y, cell.y, "length {played}");
+        assert!(mark.x + mark.width <= size.width, "length {played} is not cut");
+    }
+    assert_eq!(view.mark_rect(place, &data(1, 64, 64), 0, 2.0), None);
+}
+
+/// Each step's number is over its column, in its block's own row, and
+/// round the outermost ring of a ring grid, inside its square.
+#[test]
+fn each_step_has_its_number_outside_the_cells() {
+    let view = on_a_tile(2, 40).enlarged();
+    let cells = data(2, 40, 40);
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    for step in 0..40 {
+        let at = view.number_at(place.origin, step);
+        let cell = view.cell_rect(place, 0, step);
+        assert_eq!((at.x, at.y), (cell.center_x(), cell.y - 22.5));
+        assert_eq!(view.cell_at(place, &cells, at), None);
+    }
+    let ring = GridView {
+        layout: GridLayout::Ring,
+        ..on_a_tile(3, 16)
+    }
+    .enlarged();
+    let size = ring.larger_size().unwrap();
+    let numbers: Vec<Point> = (0..16).map(|step| ring.number_at(place.origin, step)).collect();
+    for (step, at) in numbers.iter().enumerate() {
+        let half = GRID * 0.5;
+        let square = Rect::new(Point::ORIGIN, size);
+        assert!(square.contains(Point::new(at.x - half, at.y - half)), "{step}");
+        assert!(square.contains(Point::new(at.x + half, at.y + half)), "{step}");
+        assert_eq!(ring.cell_at(place, &data(3, 16, 16), *at), None);
+        let next = numbers[(step + 1) % 16];
+        assert!((next.x - at.x).hypot(next.y - at.y) >= 20.0);
+    }
+}
+
+/// The expand mark is in the caption row of one lane, over the names of
+/// several, and in a ring's corner; its press area reaches no cell, and the
+/// larger view has none.
+#[test]
+fn the_expand_mark_stands_clear_of_the_cells() {
+    let ring = GridView {
+        layout: GridLayout::Ring,
+        ..on_a_tile(3, 16)
+    };
+    for view in [on_a_tile(1, 16), on_a_tile(4, 64), ring] {
+        let lanes = view.lanes.len();
+        let (width, height) = view.size();
+        let rect = Rect::new(
+            Point::new(15.0, 30.0),
+            Size::new(f32::from(width) * GRID, f32::from(height) * GRID),
+        );
+        let cells = data(lanes, 16, 16);
+        let place = GridPlace::new(rect.position(), 0);
+        let mark = view.expand(rect, 12.0).expect("a tile's grid has a mark");
+        assert!(mark.x >= rect.x && mark.x + mark.width <= rect.x + rect.width);
+        assert!(mark.y >= rect.y && mark.y + mark.height <= rect.y + rect.height);
+        assert_eq!(mark.x == rect.x, lanes == 4, "over the names of several lanes");
+        let target = view.expand_target(rect, &DARK).unwrap();
+        assert_eq!((target.width, target.height), (24.0, 24.0));
+        for x in 0..=12 {
+            for y in 0..=12 {
+                let at = Point::new(target.x + 2.0 * x as f32, target.y + 2.0 * y as f32);
+                let hit = view.cell_at(place, &cells, at);
+                assert!(hit.is_none() || lanes == 1, "{lanes} lanes, {hit:?}");
+            }
+        }
+        assert_eq!(view.enlarged().expand(rect, 12.0), None);
+    }
+}

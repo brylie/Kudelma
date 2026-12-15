@@ -1046,7 +1046,11 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     assert_eq!(lane.len(), 16, "its lane keeps every step");
     assert_eq!(lane[3], cell_id.clone().with("field"), "in its cell's place");
     assert_eq!(lane[2], lane_id.clone().with(2_u64));
-    assert_eq!(tree.node_by_id(&grid_id).children().len(), 4, "every lane stays");
+    assert_eq!(
+        tree.node_by_id(&grid_id).children().len(),
+        5,
+        "every lane stays, and the expand mark"
+    );
 
     // The snapshot checks the text as the cell does.
     let _ = ui.typewrite("x");

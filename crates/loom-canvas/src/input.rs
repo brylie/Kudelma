@@ -1784,6 +1784,9 @@ pub struct CanvasInput {
     /// scrolls into view; a view that moved under a cell that stayed takes
     /// the cell along (`grid_scroll.rs`).
     revealed_cell: Option<(u32, usize, usize, usize)>,
+    /// The keys' cell the larger view last looked at: the tile, the grid,
+    /// the lane, and the step (`show_larger_cell`).
+    larger_cell: Option<(u32, usize, usize, usize)>,
     /// The last press on empty canvas, in screen coordinates, for
     /// double-click.
     last_empty_click: Option<(Instant, Point)>,
@@ -1900,7 +1903,9 @@ impl CanvasInput {
             return;
         }
         self.revealed = target;
-        let Some((module, widget)) = target.filter(|_| self.keyed) else {
+        // The larger view has one widget, and shows its cell instead
+        // (`show_larger_cell`).
+        let Some((module, widget)) = target.filter(|_| self.keyed && !model.larger) else {
             return;
         };
         let Some(tile) = model.scene.module(module) else {
@@ -1986,6 +1991,7 @@ impl CanvasInput {
             _ => {}
         }
         self.reveal_focus(model, moment.bounds, &mut out);
+        model.show_larger_cell(self, moment.bounds.size(), &mut out);
         self.last_now = Some(moment.now);
         self.tick_faces(model, moment.now, &mut out);
         // Whatever moved the focus, the app hears of it once, here.

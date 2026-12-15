@@ -17,6 +17,8 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
             })
             .collect(),
         across,
+        steps: steps as u8,
+        larger: false,
         scrolls: steps > usize::from(across),
         picker: false,
     };

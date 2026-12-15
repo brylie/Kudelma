@@ -190,7 +190,9 @@ impl CanvasModel<'_> {
                 let part = match (mark, cell) {
                     (Some(lane), _) => Some(HoverTarget::Mark(module, widget, lane)),
                     (None, Some((lane, step))) => Some(HoverTarget::Cell(module, widget, lane, step)),
-                    (None, None) => name.map(|lane| HoverTarget::Lane(module, widget, lane)).or_else(thumb),
+                    (None, None) => name
+                        .map(|(lane, block)| HoverTarget::Lane(module, widget, lane, block))
+                        .or_else(thumb),
                 };
                 let own = self
                     .has_hover_text(state, module, widget)
@@ -270,6 +272,12 @@ impl CanvasModel<'_> {
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
+            // A grid's expand mark is a button.
+            Some(Hit::Grid {
+                module,
+                widget,
+                cell: None,
+            }) if state.cursor.is_some_and(|world| self.expands_at(module, widget, world)) => Cursor::Pointer,
             Some(Hit::Module(_)) if !self.is_panel() => Cursor::Grab,
             _ => Cursor::default(),
         }
@@ -445,7 +453,7 @@ impl CanvasModel<'_> {
                 let header = Rect::new(tile.position(), Size::new(tile.width, HEADER));
                 Some((&module.title, &module.hover, None, header))
             }
-            HoverTarget::Lane(id, widget, lane) => {
+            HoverTarget::Lane(id, widget, lane, block) => {
                 let module = self.scene.module(id)?;
                 let view = module.panel.widgets.get(widget)?;
                 let WidgetViewKind::Grid(grid) = &view.kind else {
@@ -456,7 +464,7 @@ impl CanvasModel<'_> {
                     &grid.lanes.get(lane)?.label,
                     &view.hover,
                     None,
-                    grid.name_rect(origin, lane),
+                    grid.name_rect(origin, lane, block),
                 ))
             }
             HoverTarget::Cell(id, widget, lane, step) => {

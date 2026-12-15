@@ -42,7 +42,7 @@ fn a_ring_is_a_group_of_lanes_and_cells() {
     let grid_node = tree.node_by_id(&grid());
     assert_eq!(grid_node.role(), Role::Group);
     let lanes: Vec<_> = grid_node.children().iter().map(|lane| lane.name()).collect();
-    assert_eq!(lanes, [Some("Kick"), Some("Snare"), Some("Hat")]);
+    assert_eq!(lanes, [Some("Kick"), Some("Snare"), Some("Hat"), Some("Larger view")]);
     for lane in 0..3 {
         let group = tree.node_by_id(&grid().with("lane").with(lane as u64));
         assert_eq!(group.children().len(), 16, "lane {lane}: a node per step");

@@ -647,9 +647,9 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
             panic!("the pattern's grid")
         };
         let origin = module.widget_bounds(1).unwrap().position();
-        let cell = grid.lane_origin(origin, 0);
+        let cell = grid.lane_origin(origin, 0, 0);
         (
-            grid.name_rect(origin, 0).center(),
+            grid.name_rect(origin, 0, 0).center(),
             Point::new(cell.x + 10.0, cell.y + 10.0),
         )
     };
@@ -682,7 +682,10 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
         words.iter().any(|text| text == "Step 1 of 16, off, 0.00"),
         "the cell's words: {words:?}"
     );
-    assert_eq!(rest_on(&mut ui, name), Some(loom_canvas::HoverTarget::Lane(id, 1, 0)));
+    assert_eq!(
+        rest_on(&mut ui, name),
+        Some(loom_canvas::HoverTarget::Lane(id, 1, 0, 0))
+    );
     let texts = painted(&mut ui);
     assert!(
         texts.iter().any(|text| text == "Gate and value"),

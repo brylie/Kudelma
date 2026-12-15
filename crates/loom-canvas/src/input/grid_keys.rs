@@ -23,6 +23,8 @@ pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete
 /// What the status line says for a focused chord cell of a grid with chord
 /// lists (p2-modules.md, The chord picker).
 pub const CHORD_PICK_KEYS_HINT: &str = "Delete clears. The lists below set its chord.";
+/// [`CHORD_PICK_KEYS_HINT`] in the larger view, which holds no lists.
+pub const CHORD_LARGER_KEYS_HINT: &str = "Delete clears. The lists on its panel set its chord.";
 /// What the status line says while a value cell is grabbed.
 pub const GRAB_HINT: &str = "Up and Down change it. Page Up and Page Down by 10%. Enter or Escape lets go.";
 /// What the status line says while a cell is grabbed in the Repeat view,
@@ -189,6 +191,9 @@ impl CanvasModel<'_> {
                 false
             }
             Key::Escape if command => false,
+            // The larger view opens inside its grid, so Escape there has
+            // only a grab to let go of, and then closes the view.
+            Key::Escape if self.larger && !cell.grab => false,
             Key::Escape => {
                 if cell.grab {
                     self.end_edit_group(out, true);
@@ -206,7 +211,17 @@ impl CanvasModel<'_> {
                     let by = if up { size } else { -size };
                     self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
                 } else {
+                    // With one lane in blocks, the cell over or under this
+                    // one is a block's steps away.
+                    let block = (lanes == 1 && view.blocks() > 1).then(|| view.columns());
                     let next = match named {
+                        Key::Up if block.is_some() => block
+                            .and_then(|by| step.checked_sub(by))
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
+                        Key::Down if block.is_some() => block
+                            .map(|by| step + by)
+                            .filter(|&step| step < self.grid_drawn(module, widget, lane))
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
                         Key::Up => lane
                             .checked_sub(1)
                             .and_then(|lane| self.drawn_cell(module, widget, lane, step)),
@@ -242,8 +257,9 @@ impl CanvasModel<'_> {
                     self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
                 } else if lanes == 1 {
                     // One lane has no lanes to page through: a page is
-                    // the steps across, as the scrollbar's track pages.
-                    let across = usize::from(view.across);
+                    // the steps across, as the scrollbar's track pages, or
+                    // a block in the larger view.
+                    let across = view.columns();
                     let next = if up {
                         step.saturating_sub(across)
                     } else {
@@ -457,6 +473,7 @@ impl CanvasModel<'_> {
             LaneForm::Gates => GATE_KEYS_HINT,
             LaneForm::Values => VALUE_KEYS_HINT,
             LaneForm::Both => BOTH_KEYS_HINT,
+            LaneForm::Chords if self.grid_picks(module, widget) && self.larger => CHORD_LARGER_KEYS_HINT,
             LaneForm::Chords if self.grid_picks(module, widget) => CHORD_PICK_KEYS_HINT,
             LaneForm::Chords => super::grid_input::CHORD_HINT,
         })

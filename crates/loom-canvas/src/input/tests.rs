@@ -423,6 +423,8 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         layout: Default::default(),
         lanes: vec![lane("A lane with a long name"), lane("B")],
         across: 4,
+        steps: 4,
+        larger: false,
         scrolls: false,
         picker: false,
     };
@@ -435,7 +437,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
     };
     assert!(m.panel.widgets[0].hover.description.is_empty(), "no text of its own");
     let origin = m.widget_bounds(0).unwrap().position();
-    let name = grid.name_rect(origin, 0).center();
+    let name = grid.name_rect(origin, 0, 0).center();
     let scene = Scene::new(vec![m], Vec::new());
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -448,7 +450,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         cursor: Some(name),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.hover_target(&state), Some(HoverTarget::Lane(1, 0, 0)));
+    assert_eq!(canvas.hover_target(&state), Some(HoverTarget::Lane(1, 0, 0, 0)));
 }
 
 /// A port label is painted over a light, so its hover wins there.

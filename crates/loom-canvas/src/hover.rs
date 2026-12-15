@@ -33,9 +33,10 @@ pub enum HoverTarget {
     /// Module anatomy, the resize grip).
     Grip(u32),
     /// A lane's name in a step grid's column of lane names: module ID, the
-    /// grid's widget index, and the lane. Its text gives the whole name,
-    /// which the column may cut (panel-widgets.md, Step grid).
-    Lane(u32, usize, usize),
+    /// grid's widget index, the lane, and the block of the larger view the
+    /// name is in, 0 on a tile. Its text gives the whole name, which the
+    /// column may cut (panel-widgets.md, Step grid).
+    Lane(u32, usize, usize, usize),
     /// A step grid's drawn cell: module ID, the grid's widget index, the
     /// lane, and the step. Its text gives the lane, the step, and what the
     /// cell holds (panel-widgets.md, Step grid, Hover text).

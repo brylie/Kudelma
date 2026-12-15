@@ -120,6 +120,8 @@ pub(crate) struct Access {
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
+    /// Where the larger view's body is, likewise, while it is open.
+    pub(crate) larger: Option<loom_canvas::CanvasView>,
     /// The open value field of the canvas or of the Panel pane, as of the
     /// last update.
     pub(crate) typed: Option<loom_canvas::CanvasTyped>,
@@ -577,12 +579,8 @@ impl crate::App {
                         .flatten(),
                     // A step grid's cells, as the canvas draws them.
                     grid: matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)).then(|| {
-                        let widgets = &self.session.data_widgets;
-                        tree::GridCells {
-                            data: widgets.views().grid(tile.id, index).cloned().unwrap_or_default(),
-                            spoken: widgets.spoken(tile.id, index).to_vec(),
-                            first: widgets.views().first(tile.id, index),
-                        }
+                        let shown = self.view_of_tile(tile.id);
+                        self.session.data_widgets.cells_in(shown, tile.id, index)
                     }),
                     about,
                     keys: self
@@ -851,8 +849,9 @@ impl crate::App {
             };
         }
         // An open panel owns input, as it does for the pointer: the
-        // canvas behind it does not change.
-        if !self.pointer_reaches_window() {
+        // canvas behind it does not change. The larger view's own widget
+        // acts, as it does on its tile.
+        if !self.reader_reaches(target) {
             return Vec::new();
         }
         // In Edit, the items of the pane's panel and its grip are what can
@@ -1062,7 +1061,7 @@ impl crate::App {
         if self.session.edits.arrow_group() == crate::edits::ArrowGroup::Held {
             return Vec::new();
         }
-        if !self.pointer_reaches_window() {
+        if !self.reader_reaches(id) {
             return Vec::new();
         }
         if self.is_edited_part(id) {
@@ -1112,12 +1111,21 @@ impl crate::App {
                     _ => return Vec::new(),
                 },
             };
-            let Some((tile, view)) = snapshot.tiles.iter().find(|t| t.id == module).zip(self.a11y.canvas) else {
+            // In the larger view it opens at the corner of the widget,
+            // whose tile has no frame there.
+            let shown = match self.view_of_tile(module) {
+                View::Larger => widget
+                    .and_then(|widget| self.session.larger.scene.module(module)?.widget_bounds(widget))
+                    .map(|rect| rect.position())
+                    .zip(self.a11y.larger),
+                _ => (snapshot.tiles.iter().find(|tile| tile.id == module))
+                    .map(|tile| loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y))
+                    .zip(self.a11y.canvas),
+            };
+            let Some((corner, view)) = shown else {
                 return Vec::new();
             };
-            let corner = view
-                .camera
-                .to_screen(loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y));
+            let corner = view.camera.to_screen(corner);
             let event = loom_canvas::CanvasEvent::TileMenu {
                 module,
                 widget,
@@ -1276,7 +1284,7 @@ impl crate::App {
     /// a panel's part focused, send `Effects::unfocus` too (ui-layer.md,
     /// section 9, rule 6).
     pub(crate) fn canvas_part_takes_focus(&self, id: &loom_ui_core::UiId) -> bool {
-        if !self.pointer_reaches_window() {
+        if !self.reader_reaches(id) {
             return false;
         }
         if self.is_edited_part(id) {

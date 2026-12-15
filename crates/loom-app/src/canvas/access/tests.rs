@@ -13,6 +13,8 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
             form,
         }],
         across: 16,
+        steps: 16,
+        larger: false,
         scrolls: false,
         picker: false,
     };
@@ -67,21 +69,30 @@ fn a_value_lane_counts_values_above_zero() {
 
 /// A grid of one lane says its lane's summary, then how to go inside; named
 /// by its slot's label rather than by its lane, it says the lane's name
-/// first. A grid of more lanes only says how to go inside.
+/// first. A grid of more lanes only says how to go inside. Each ends with
+/// the keys of the larger view, but in that view.
 #[test]
 fn a_one_lane_grid_says_its_lane_first() {
     let (view, cells) = one_lane("Gate", LaneForm::Gates, gates(16, |step| step % 4 == 0));
     assert_eq!(
         grid_description("Gate", &view, Some(&cells)),
-        "Steps on: 1, 5, 9, 13 of 16. Enter goes inside."
+        format!("Steps on: 1, 5, 9, 13 of 16. Enter goes inside. {LARGER_KEYS}")
     );
     assert_eq!(
         grid_description("Rhythm", &view, Some(&cells)),
-        "Gate. Steps on: 1, 5, 9, 13 of 16. Enter goes inside."
+        format!("Gate. Steps on: 1, 5, 9, 13 of 16. Enter goes inside. {LARGER_KEYS}")
     );
     let mut two = view.clone();
     two.lanes.push(two.lanes[0].clone());
-    assert_eq!(grid_description("Rhythm", &two, Some(&cells)), "Enter goes inside.");
+    assert_eq!(
+        grid_description("Rhythm", &two, Some(&cells)),
+        format!("Enter goes inside. {LARGER_KEYS}")
+    );
+    // Inside the larger view no key opens one.
+    assert_eq!(
+        grid_description("Rhythm", &two.enlarged(), Some(&cells)),
+        "Enter goes inside."
+    );
 }
 
 /// A grab is said, and a let-go only on the same cell: a lane made shorter

@@ -116,6 +116,14 @@ pub enum GridLayout {
     Ring,
 }
 
+/// Steps in one block of a rows grid's larger view, which wraps a longer
+/// grid into blocks under each other (panel-widgets.md, Step grid, In the
+/// larger view).
+pub const BLOCK_STEPS: u8 = 16;
+
+/// The gap between two blocks, in canvas units.
+const BLOCK_GAP: f32 = loom_style::DARK.canvas.controls.block_gap;
+
 /// One lane of a step grid, as the panel declares it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridLaneView {
@@ -142,9 +150,108 @@ pub struct GridView {
     pub picker: bool,
     /// Where the cells go: rows, or rings.
     pub layout: GridLayout,
+    /// Every step its slot holds, which its larger view draws.
+    pub steps: u8,
+    /// True in the larger view: every step is drawn, rows in blocks of
+    /// [`BLOCK_STEPS`], with a number over each step. On a tile, false: the
+    /// grid has the expand mark that opens the larger view.
+    pub larger: bool,
 }
 
 impl GridView {
+    /// This grid as its larger view draws it: every step of its slot, with
+    /// nothing to scroll sideways.
+    pub fn enlarged(&self) -> Self {
+        Self {
+            across: self.steps,
+            scrolls: false,
+            larger: true,
+            ..self.clone()
+        }
+    }
+
+    /// The steps in one row of cells: a block's in the larger view, else
+    /// the steps drawn across.
+    pub fn columns(&self) -> usize {
+        let most = if self.larger && self.layout == GridLayout::Rows {
+            BLOCK_STEPS
+        } else {
+            u8::MAX
+        };
+        usize::from(self.across.min(most)).max(1)
+    }
+
+    /// How many blocks the rows wrap into: 1 on a tile and on a ring.
+    pub fn blocks(&self) -> usize {
+        usize::from(self.across).div_ceil(self.columns()).max(1)
+    }
+
+    /// The rows over a block's lanes, in canvas units: the marker's, and in
+    /// the larger view the step numbers' above it.
+    fn head(&self) -> f32 {
+        if self.larger { 2.0 * GRID } else { GRID }
+    }
+
+    /// From the top of one block to the top of the next, in canvas units.
+    fn block_pitch(&self) -> f32 {
+        let side = f32::from(CELL_UNITS) * GRID;
+        self.head() + self.lanes.len() as f32 * side + BLOCK_GAP
+    }
+
+    /// The size of the larger view's grid, in canvas units: every block and
+    /// the gaps between them, with room right of a full block for a length
+    /// mark and its hover area, or the rings and the numbers round them.
+    /// `None` on a tile, where [`Self::size`] gives it in grid units.
+    pub fn larger_size(&self) -> Option<Size> {
+        if !self.larger {
+            return None;
+        }
+        if self.layout == GridLayout::Ring {
+            let side = f32::from(self.ring_half_units()) * 2.0 * GRID;
+            return Some(Size::new(side, side));
+        }
+        let side = f32::from(CELL_UNITS) * GRID;
+        Some(Size::new(
+            (f32::from(self.label_units()) + 1.0) * GRID + self.columns() as f32 * side,
+            self.blocks() as f32 * self.block_pitch() - BLOCK_GAP,
+        ))
+    }
+
+    /// Where step `step`'s number goes in the larger view: the middle of
+    /// its row over the step's column, or outside the outermost ring.
+    pub fn number_at(&self, origin: Point, step: usize) -> Point {
+        if self.layout == GridLayout::Ring {
+            return self.ring_number(origin, step);
+        }
+        let cell = self.cell_rect(GridPlace::new(origin, 0), 0, step);
+        Point::new(cell.center_x(), cell.y - 1.5 * GRID)
+    }
+
+    /// The square of the expand mark, `mark` on a side, on a tile's grid at
+    /// `rect`: the right end of the caption row under one lane, the empty
+    /// left end of the marker row over several, or a ring's bottom right
+    /// corner. `None` in the larger view, which opens nothing
+    /// (panel-widgets.md, Larger view).
+    pub fn expand(&self, rect: Rect, mark: f32) -> Option<Rect> {
+        if self.larger {
+            return None;
+        }
+        let inset = (GRID - mark) * 0.5;
+        let at = if self.layout == GridLayout::Rows && self.lanes.len() > 1 {
+            Point::new(rect.x, rect.y + inset)
+        } else {
+            Point::new(rect.x + rect.width - mark, rect.y + rect.height - inset - mark)
+        };
+        Some(Rect::new(at, Size::new(mark, mark)))
+    }
+
+    /// The square that takes a press of the expand mark, centred on it.
+    pub fn expand_target(&self, rect: Rect, style: &Style) -> Option<Rect> {
+        let controls = &style.canvas.controls;
+        let beyond = (controls.curve_expand_target - controls.curve_expand) * 0.5;
+        Some(self.expand(rect, controls.curve_expand)?.expand(beyond))
+    }
+
     /// Grid units of the column of lane names: [`LABEL_UNITS`] with more
     /// than one lane. A grid of one lane has none: its lane's name is its
     /// caption, in a row under its cells.
@@ -186,39 +293,41 @@ impl GridView {
         crate::fit_label(&self.lanes[lane].label, self.name_width(), crate::tile_text::LABEL_SIZE)
     }
 
-    /// The box of lane `lane`'s name on a grid whose top left corner is at
-    /// `origin`: in the column of lane names, or on a ring, in the stack in
-    /// the middle, the outermost ring's name first, a grid unit each.
-    pub fn name_rect(&self, origin: Point, lane: usize) -> Rect {
+    /// The box of lane `lane`'s name in block `block`, on a grid whose top
+    /// left corner is at `origin`: in the column of lane names, which every
+    /// block repeats, or on a ring, in the stack in the middle, the
+    /// outermost ring's name first, a grid unit each.
+    pub fn name_rect(&self, origin: Point, lane: usize, block: usize) -> Rect {
         if self.layout == GridLayout::Ring {
             let (centre, width) = (self.ring_centre(origin), self.name_width());
             let top = centre.y + (lane as f32 - self.lanes.len() as f32 * 0.5) * GRID;
             return Rect::new(Point::new(centre.x - width * 0.5, top), Size::new(width, GRID));
         }
         let side = f32::from(CELL_UNITS) * GRID;
-        let top = self.lane_origin(origin, lane).y;
+        let top = self.lane_origin(origin, lane, block).y;
         Rect::new(
             Point::new(origin.x, top),
             Size::new(f32::from(self.label_units()) * GRID, side),
         )
     }
 
-    /// The lane whose name is at `point`, on a grid whose top left corner is
-    /// at `origin`. `None` off the names, and on a grid of one lane.
-    pub fn name_at(&self, origin: Point, point: Point) -> Option<usize> {
-        (0..self.lanes.len()).find(|&lane| {
-            let rect = self.name_rect(origin, lane);
-            rect.contains(point)
-        })
+    /// The lane whose name is at `point`, and the block it is in, on a grid
+    /// whose top left corner is at `origin`. `None` off the names, and on a
+    /// grid of one lane.
+    pub fn name_at(&self, origin: Point, point: Point) -> Option<(usize, usize)> {
+        (0..self.blocks())
+            .flat_map(|block| (0..self.lanes.len()).map(move |lane| (lane, block)))
+            .find(|&(lane, block)| self.name_rect(origin, lane, block).contains(point))
     }
 
-    /// Where lane `lane`'s cells start, from the grid's top left corner at
-    /// `origin`: right of the column of lane names, under the marker row.
-    pub fn lane_origin(&self, origin: Point, lane: usize) -> Point {
+    /// Where lane `lane`'s cells start in block `block`, from the grid's top
+    /// left corner at `origin`: right of the column of lane names, under the
+    /// block's marker row.
+    pub fn lane_origin(&self, origin: Point, lane: usize, block: usize) -> Point {
         let side = f32::from(CELL_UNITS) * GRID;
         Point::new(
             origin.x + f32::from(self.label_units()) * GRID,
-            origin.y + GRID + lane as f32 * side,
+            origin.y + block as f32 * self.block_pitch() + self.head() + lane as f32 * side,
         )
     }
 
@@ -232,9 +341,20 @@ impl GridView {
             return self.sector(place.origin, lane, step, 0.0).bounds();
         }
         let side = f32::from(CELL_UNITS) * GRID;
-        let start = self.lane_origin(place.origin, lane);
+        let (block, step) = self.in_block(step);
+        let start = self.lane_origin(place.origin, lane, block);
         let column = step as f32 - place.first as f32;
         Rect::new(Point::new(start.x + column * side, start.y), Size::new(side, side))
+    }
+
+    /// The block step `step` is in and its column there. On a tile there is
+    /// one block, and the step keeps its number, scrolled or not.
+    fn in_block(&self, step: usize) -> (usize, usize) {
+        if self.larger {
+            (step / self.columns(), step % self.columns())
+        } else {
+            (0, step)
+        }
     }
 
     /// The most steps any lane of `data` draws: how far the grid can scroll.
@@ -275,16 +395,18 @@ impl GridView {
             return self.in_view(place, data, lane).contains(&step).then_some((lane, step));
         }
         let side = f32::from(CELL_UNITS) * GRID;
-        let start = self.lane_origin(place.origin, 0);
+        let block = ((point.y - place.origin.y) / self.block_pitch()).max(0.0) as usize;
+        let block = block.min(self.blocks() - 1);
+        let start = self.lane_origin(place.origin, 0, block);
         let (x, y) = ((point.x - start.x) / side, (point.y - start.y) / side);
         if x < 0.0 || y < 0.0 {
             return None;
         }
         let (lane, column) = (y as usize, x as usize);
-        if lane >= self.lanes.len() || column >= usize::from(self.across) {
+        if lane >= self.lanes.len() || column >= self.columns() {
             return None;
         }
-        let step = place.first + column;
+        let step = place.first + block * self.columns() + column;
         self.in_view(place, data, lane).contains(&step).then_some((lane, step))
     }
 
@@ -305,10 +427,12 @@ impl GridView {
         if lane >= self.lanes.len() || played >= data.drawn(lane) || played <= place.first || played >= end {
             return None;
         }
-        let after = self.cell_rect(place, lane, played);
+        // Beside the last cell that plays, so at a block's edge it stays in
+        // that block.
+        let last = self.cell_rect(place, lane, played - 1);
         Some(Rect::new(
-            Point::new(after.x - inset, after.y),
-            Size::new(2.0 * inset, after.height),
+            Point::new(last.x + last.width - inset, last.y),
+            Size::new(2.0 * inset, last.height),
         ))
     }
 
@@ -322,22 +446,34 @@ impl GridView {
     }
 
     /// The step of lane `lane` under `x`, clamped to its drawn steps in
-    /// view, for a drag that runs along a lane: the pointer may be past
-    /// either end, or on another lane, and the drag still stays in its lane.
-    /// `None` when the lane draws no step in view.
-    pub fn step_along(&self, place: GridPlace, data: &GridData, lane: usize, point: Point) -> Option<usize> {
+    /// view, for a drag that runs along a lane from step `from`: the pointer
+    /// may be past either end, or on another lane, and the drag still stays
+    /// in its lane, and in the larger view in its block. `None` when the
+    /// lane draws no step there.
+    pub fn step_along(
+        &self,
+        place: GridPlace,
+        data: &GridData,
+        (lane, from): (usize, usize),
+        point: Point,
+    ) -> Option<usize> {
         let side = f32::from(CELL_UNITS) * GRID;
-        let view = self.in_view(place, data, lane);
+        let mut view = self.in_view(place, data, lane);
+        let (block, _) = self.in_block(from);
+        if self.larger && self.layout == GridLayout::Rows {
+            let start = block * self.columns();
+            view = start.min(view.end)..view.end.min(start + self.columns());
+        }
         let last = view.end.checked_sub(1).filter(|&last| last >= view.start)?;
         if self.layout == GridLayout::Ring {
             // The nearest step by its angle, wherever the pointer is.
             return Some(self.ring_step(place.origin, point).min(last));
         }
-        let along = ((point.x - self.lane_origin(place.origin, lane).x) / side).floor();
+        let along = ((point.x - self.lane_origin(place.origin, lane, block).x) / side).floor();
         Some(if along < 0.0 {
             view.start
         } else {
-            (place.first + along as usize).min(last)
+            (view.start + along as usize).min(last)
         })
     }
 
@@ -350,7 +486,7 @@ impl GridView {
         if self.layout == GridLayout::Ring {
             return 0;
         }
-        let start = self.lane_origin(place.origin, 0).x;
+        let start = self.lane_origin(place.origin, 0, 0).x;
         let end = start + f32::from(self.across) * f32::from(CELL_UNITS) * GRID;
         if x < start {
             -1
@@ -368,7 +504,7 @@ impl GridView {
             return None;
         }
         let side = f32::from(CELL_UNITS) * GRID;
-        let start = self.lane_origin(origin, self.lanes.len());
+        let start = self.lane_origin(origin, self.lanes.len(), 0);
         Some(Rect::new(
             start,
             Size::new(f32::from(self.across) * side, f32::from(BAR_UNITS) * GRID),
@@ -435,12 +571,13 @@ impl GridView {
         })
     }
 
-    /// The value the height `y` stands for in lane `lane`: 1 at the top of a
+    /// The value the height `y` stands for in lane `lane` at step `step`,
+    /// whose block gives the lane's place: 1 at the top of a
     /// cell's inside and 0 at its bottom, `inset` in from its square, and
     /// clamped there, so drawing above or below the lane gives its ends.
-    pub fn value_at(&self, place: GridPlace, lane: usize, y: f32, inset: f32) -> f32 {
+    pub fn value_at(&self, place: GridPlace, (lane, step): (usize, usize), y: f32, inset: f32) -> f32 {
         let side = f32::from(CELL_UNITS) * GRID;
-        let top = self.lane_origin(place.origin, lane).y + inset;
+        let top = self.lane_origin(place.origin, lane, self.in_block(step).0).y + inset;
         let height = (side - 2.0 * inset).max(f32::EPSILON);
         (1.0 - (y - top) / height).clamp(0.0, 1.0)
     }
@@ -816,6 +953,8 @@ struct GridPicture {
     shapes: Vec<Shape>,
     /// A ring's cells, drawn over the shapes.
     arcs: Vec<ArcShape>,
+    /// The expand mark, on a tile.
+    lines: Vec<Segment>,
 }
 
 /// A grid's picture, and what it was built from.
@@ -863,7 +1002,7 @@ pub(crate) struct DataGeometry {
     pub shapes: Vec<Shape>,
     /// The cells of every ring grid, drawn over the shapes.
     pub arcs: Vec<ArcShape>,
-    /// Each curve's line, drawn over the shapes.
+    /// Each curve's line and each expand mark, drawn over the shapes.
     pub lines: Vec<Segment>,
     /// Each curve's points and flags, drawn over the lines.
     pub over: Vec<Shape>,
@@ -946,14 +1085,19 @@ impl DataGeometry {
                     Some((old, picture)) if *old == key => picture.clone(),
                     _ => {
                         let place = GridPlace::new(rect.position(), first);
-                        let picture = Arc::new(grid_picture(view, data, place, style));
-                        built += picture.shapes.len() + picture.arcs.len();
+                        let mut picture = grid_picture(view, data, place, style);
+                        if let Some(mark) = view.expand(rect, style.canvas.controls.curve_expand) {
+                            picture.lines = crate::curve_view::expand_mark(mark, style);
+                        }
+                        let picture = Arc::new(picture);
+                        built += picture.shapes.len() + picture.arcs.len() + picture.lines.len();
                         kept.insert((module.id, index), (key, picture.clone()));
                         picture
                     }
                 };
                 shapes.extend_from_slice(&picture.shapes);
                 arcs.extend_from_slice(&picture.arcs);
+                lines.extend_from_slice(&picture.lines);
                 seen.insert((module.id, index));
             }
         }
@@ -982,6 +1126,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         return GridPicture {
             shapes: ring::first_step(view, place.origin, style),
             arcs: ring::cells(view, data, place, style),
+            lines: Vec::new(),
         };
     }
     let controls = &style.canvas.controls;
@@ -1016,6 +1161,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
     GridPicture {
         shapes,
         arcs: Vec::new(),
+        lines: Vec::new(),
     }
 }
 

@@ -176,5 +176,6 @@ pub(crate) const CHROME: Chrome = Chrome {
         margin: 30.0,
         help_padding: 20.0,
         larger_padding: 24.0,
+        larger_padding_ends: 12.0,
     },
 };

@@ -78,6 +78,14 @@ impl App {
         self.input_owner() == InputOwner::Canvas
     }
 
+    /// True while a screen reader's action on the canvas's part `id` is
+    /// carried out: whenever a press reaches the window, and, with the
+    /// larger view open, on the parts of its own widget.
+    pub(crate) fn reader_reaches(&self, id: &loom_ui_core::UiId) -> bool {
+        self.pointer_reaches_window()
+            || (self.input_owner() == InputOwner::Larger && id.is_under(&crate::larger::body_id()))
+    }
+
     /// Who else has the keyboard, for the canvas: the overlays, the matrix,
     /// and the app's text fields. One place decides it, so the canvas never
     /// infers it from loose flags.

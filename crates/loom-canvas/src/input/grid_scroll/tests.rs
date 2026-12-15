@@ -45,6 +45,8 @@ fn scene() -> Scene {
         layout: Default::default(),
         lanes: vec![lane("Gate", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: ACROSS as u8,
+        steps: ACROSS as u8,
+        larger: false,
         scrolls: true,
         picker: false,
     };
@@ -665,7 +667,7 @@ fn the_hints_on_a_grid_that_scrolls() {
     let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);
     let (view, place, _) = rig.parts();
     let row = view.bar_row(place.origin).unwrap().center();
-    let name = view.name_rect(place.origin, GATE).center();
+    let name = view.name_rect(place.origin, GATE, 0).center();
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, row), Some(SCROLL_HINT));
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, name), Some(SCROLL_HINT));
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, rig.cell(GATE, 0)), None);

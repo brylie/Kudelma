@@ -483,6 +483,24 @@ canvas.data.shapes 1128.4375 680.8 0.875 3.3999999 #9aa0adff #00000000 0 0 1 0 0
 canvas.data.shapes 1129.3125 681.65 0.875 1.6999999 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.data.shapes 620 716.25 245 96.25 #2b2e35ff #777d88ff 3.75 1 1 0 0 0 0 0
 canvas.data.shapes 890 716.25 245 96.25 #2b2e35ff #777d88ff 3.75 1 1 0 0 0 0 0
+canvas.data.lines 622.2 208.8 627 204 #9aa0adff 613.5 202.5 15 15 1.5 1 0 0
+canvas.data.lines 622.2 204 627 204 #9aa0adff 613.5 202.5 15 15 1.5 1 0 0
+canvas.data.lines 627 208.8 627 204 #9aa0adff 613.5 202.5 15 15 1.5 1 0 0
+canvas.data.lines 619.8 211.2 615 216 #9aa0adff 613.5 202.5 15 15 1.5 1 0 0
+canvas.data.lines 619.8 216 615 216 #9aa0adff 613.5 202.5 15 15 1.5 1 0 0
+canvas.data.lines 615 211.2 615 216 #9aa0adff 613.5 202.5 15 15 1.5 1 0 0
+canvas.data.lines 1090.2 388.8 1095 384 #9aa0adff 1081.5 382.5 15 15 1.5 1 0 0
+canvas.data.lines 1090.2 384 1095 384 #9aa0adff 1081.5 382.5 15 15 1.5 1 0 0
+canvas.data.lines 1095 388.8 1095 384 #9aa0adff 1081.5 382.5 15 15 1.5 1 0 0
+canvas.data.lines 1087.8 391.2 1083 396 #9aa0adff 1081.5 382.5 15 15 1.5 1 0 0
+canvas.data.lines 1087.8 396 1083 396 #9aa0adff 1081.5 382.5 15 15 1.5 1 0 0
+canvas.data.lines 1083 391.2 1083 396 #9aa0adff 1081.5 382.5 15 15 1.5 1 0 0
+canvas.data.lines 622.2 418.8 627 414 #9aa0adff 613.5 412.5 15 15 1.5 1 0 0
+canvas.data.lines 622.2 414 627 414 #9aa0adff 613.5 412.5 15 15 1.5 1 0 0
+canvas.data.lines 627 418.8 627 414 #9aa0adff 613.5 412.5 15 15 1.5 1 0 0
+canvas.data.lines 619.8 421.2 615 426 #9aa0adff 613.5 412.5 15 15 1.5 1 0 0
+canvas.data.lines 619.8 426 615 426 #9aa0adff 613.5 412.5 15 15 1.5 1 0 0
+canvas.data.lines 615 421.2 615 426 #9aa0adff 613.5 412.5 15 15 1.5 1 0 0
 canvas.data.lines 626.5 806 858.5 722.75 #eceef2ff 620 716.25 245 96.25 2 1 0 0
 canvas.data.lines 860.2 823.8 865 819 #9aa0adff 851.5 817.5 15 15 1.5 1 0 0
 canvas.data.lines 860.2 819 865 819 #9aa0adff 851.5 817.5 15 15 1.5 1 0 0

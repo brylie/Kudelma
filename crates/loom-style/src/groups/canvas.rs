@@ -504,6 +504,9 @@ crate::group! {
         /// The side of the square round the expand mark that takes a press:
         /// the 24 px target of WCAG 2.2 SC 2.5.8 at 100% zoom.
         curve_expand_target: Size,
+        /// Between two blocks of a step grid in the larger view
+        /// (panel-widgets.md, Step grid, In the larger view).
+        block_gap: Spacing,
         /// The width of a curve's live position line, in world units, in
         /// `faces.now` (panel-widgets.md, Curve, Live position).
         curve_now_width: Stroke,
@@ -680,6 +683,9 @@ crate::group! {
         corner: Size,
         /// The room round the panel, for the marks of an item at its edge.
         margin: Spacing,
+        /// The room round a step grid in the larger view, in screen pixels
+        /// (panel-widgets.md, Step grid, In the larger view).
+        larger_margin: Spacing,
         /// The solid outline of the place a dragged control would take on
         /// the panel: its width.
         drop: Stroke,

@@ -108,10 +108,11 @@ impl CanvasModel<'_> {
     /// chord lists whose one lane draws no entry: "Pick a root for step N",
     /// N its selected cell's, and where it says it, the empty row under its
     /// cells. The row is `None` while the scrollbar uses it, and the
-    /// caption row says it then. `None` for any other grid.
+    /// caption row says it then. `None` for any other grid, and in the larger
+    /// view, which holds no lists.
     fn chord_prompt(&self, module: u32, widget: usize) -> Option<(String, Option<Rect>)> {
         let (view, place, data) = self.grid_parts(module, widget)?;
-        if !(view.picker && view.lanes.len() == 1 && data.chords_empty(0)) {
+        if !(view.picker && !view.larger && view.lanes.len() == 1 && data.chords_empty(0)) {
             return None;
         }
         let (_, step) = self.selected_cell(module, widget, data).unwrap_or((0, 0));
@@ -276,6 +277,40 @@ impl CanvasModel<'_> {
             ));
             let over = Point::new(plot.x, rect.y - GRID);
             painter.text(&one_line(&up, label_px, width, Align::Left, to_screen(over), dim, clip));
+        }
+    }
+
+    /// Paints the number of each step of the larger view's grid, from 1,
+    /// over its column in every block, or round the outermost ring, in the
+    /// dim text colour (panel-widgets.md, Step grid, In the larger view).
+    fn paint_step_numbers(
+        &self,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = f32::from(crate::CELL_UNITS) * GRID * zoom;
+        for (index, widget) in module.panel.widgets.iter().enumerate() {
+            let WidgetViewKind::Grid(view) = &widget.kind else {
+                continue;
+            };
+            let Some(rect) = module.widget_bounds(index).filter(|_| view.larger && !widget.hidden) else {
+                continue;
+            };
+            for step in 0..usize::from(view.across) {
+                painter.text(&one_line(
+                    &(step + 1).to_string(),
+                    label_px,
+                    room,
+                    Align::Center,
+                    to_screen(view.number_at(rect.position(), step)),
+                    self.style.surfaces.text_dim,
+                    clip,
+                ));
+            }
         }
     }
 
@@ -1048,6 +1083,7 @@ impl CanvasModel<'_> {
                 self.paint_chord_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_flag_text(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_axis_text(module, zoom, label_px, clip, &to_screen, painter);
+                self.paint_step_numbers(module, zoom, label_px, clip, &to_screen, painter);
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
                 self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
             }

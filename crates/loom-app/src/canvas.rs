@@ -621,7 +621,11 @@ impl Custom<App> for CanvasElement {
             app.session.patch_map.generation.hash(&mut hash);
             // A step grid's cells, and the cell the keys are on with its
             // grab, which its node says.
-            app.session.data_widgets.views().generation().hash(&mut hash);
+            app.session
+                .data_widgets
+                .views_in(self.view)
+                .generation()
+                .hash(&mut hash);
             // The imported tuning a Tuning select says it plays.
             app.imported_names().hash(&mut hash);
             app.a11y
@@ -927,7 +931,7 @@ impl App {
             .display_scale(self.window_scale)
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
-            .data(self.session.data_widgets.views())
+            .data(self.session.data_widgets.views_in(view))
             .current_cells(self.session.grid_cells.current())
             .traces(&self.session.traces)
             .newest(&self.session.face_traces)
@@ -956,8 +960,11 @@ impl App {
         // A step grid's click waits for a second press, and a drag's wait
         // for room for the moment the status line says so. The pointer, not
         // the keys, made it, so the view that drew the grid wakes for it
-        // whichever view has the keys; waking both does no harm.
-        if let Some(due) = self.grid_group_due() {
+        // whichever view has the keys; waking both does no harm. Under an
+        // open larger view the others hear nothing of it: the canvas there
+        // has no keys, so it would ask to end the group on every turn.
+        let covered = self.session.larger.shown.is_some() && view != View::Larger;
+        if let Some(due) = self.grid_group_due().filter(|_| !covered) {
             return EditGroupView::Open { due };
         }
         // Only the view with the keys hears the key that ends the group:

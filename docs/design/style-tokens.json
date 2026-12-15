@@ -2593,6 +2593,16 @@
           }
         }
       },
+      "block_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "Between two blocks of a step grid in the larger view (panel-widgets.md, Step grid, In the larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
       "curve_now_width": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
@@ -3230,6 +3240,16 @@
         "$type": "dimension",
         "$value": { "value": 14, "unit": "px" },
         "$description": "The room round the panel, for the marks of an item at its edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "larger_margin": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room round a step grid in the larger view, in screen pixels (panel-widgets.md, Step grid, In the larger view).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -5139,7 +5159,17 @@
       "larger_padding": {
         "$type": "dimension",
         "$value": { "value": 24, "unit": "px" },
-        "$description": "Inside the larger view of a curve or a step grid (panel-widgets.md, Larger view).",
+        "$description": "Inside the larger view of a curve or a step grid, at its left and right (panel-widgets.md, Larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "larger_padding_ends": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "Inside the larger view, at its top and bottom: less, so a grid of 4 lanes and 64 steps shows whole in a window 900 high.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"

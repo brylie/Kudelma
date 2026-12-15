@@ -318,8 +318,8 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             // whole name as hover text.
             let width = view.name_width();
             if width > 0.0 {
-                for lane in 0..view.lanes.len() {
-                    let room = view.name_rect(rect.position(), lane);
+                for (block, lane) in (0..view.blocks()).flat_map(|b| (0..view.lanes.len()).map(move |l| (b, l))) {
+                    let room = view.name_rect(rect.position(), lane, block);
                     let (align, x) = match view.layout {
                         crate::GridLayout::Rows => (Align::Left, room.x),
                         crate::GridLayout::Ring => (Align::Center, room.center_x()),
