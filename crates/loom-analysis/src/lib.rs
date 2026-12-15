@@ -7,9 +7,13 @@
 //! measurement, two one-pole stages that can be checked by hand. Spec:
 //! `docs/design/audio-qa.md`, `loom analyze` and Measuring DC.
 //!
+//! [`tone`] measures a single tone: its pitch, harmonics, envelopes, and
+//! decay.
+//!
 //! The WAV files themselves are read and written here too: [`read_wav`],
 //! [`read_float_wav`], [`write_wav`], and [`WavFile`].
 
+pub mod tone;
 mod write;
 
 pub use write::{WavFile, WriteError, write_wav};

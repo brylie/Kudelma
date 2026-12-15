@@ -63,6 +63,21 @@ cargo run --release -p loom-cli -- picture patch-library/patches/fm-feedback.ron
 
 The website, with the patch library's pages, is an Astro project in `site/`. [site/README.md](../../site/README.md) gives the commands to preview and build it.
 
+## The instrument lab
+
+Plays, shows, and measures one sound algorithm without the app ([instrument lab](../design/instrument-lab.md)).
+
+```sh
+mise run lab                                                  # the live page at http://localhost:8799: play it with the mouse, the letter keys, or a MIDI keyboard
+cargo run --release -p loom-lab -- list                       # each instrument, its source, and its controls
+cargo run --release -p loom-lab -- render crates/loom-lab/scenes/*.scene -o /tmp/lab   # each scene as .wav, .png, .csv, and .json
+cargo run --release -p loom-lab -- measure /tmp/lab/quartet.wav --from 0 --to 0.5 --step 0.01 -o /tmp/attack   # a closer look at one part; also measures a recording
+cargo run --release -p loom-lab -- sweep reed breath --hz 220 # pitch, level, brightness, and onset at each value of one control
+cargo run --release -p loom-lab -- report --save /tmp/before.json   # tuning, random controls, and cost of every instrument; after a change, --against /tmp/before.json says what changed
+```
+
+An agent reads the printed summary first, then the `.png` for the whole shape, then the `.csv` for values over time. The `.json` is for scripts.
+
 ## Measuring the app
 
 Frame rate, rebuilds, and CPU load ([M1 canvas benchmarks](../benchmarks/p1-canvas.md), [frame meter](../design/frame-meter.md)).

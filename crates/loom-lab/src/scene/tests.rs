@@ -1,0 +1,87 @@
+//! Reading scene files.
+
+use super::*;
+
+/// What reading `text` says is wrong.
+fn problem(text: &str) -> String {
+    Scene::parse(text).unwrap_err().to_string()
+}
+
+/// A whole scene: settings, an LFO, notes, comments, and a choice by name.
+#[test]
+fn a_scene_is_read() {
+    let scene = Scene::parse(
+        "# a comment\n\nseconds = 2\ninstrument = bowed-string\nbow-speed = -0.1\nlfo = bow-force 2 0.5\nnote = 0 1 196\n  note = 1 0.5 220.5  \n",
+    )
+    .unwrap();
+    assert_eq!(catalogue()[scene.instrument].id, "bowed-string");
+    assert_eq!((scene.seconds, scene.controls[0]), (2.0, -0.1));
+    let force = Lfo {
+        control: 1,
+        hz: 2.0,
+        depth: 0.5,
+    };
+    assert_eq!(scene.lfo, Some(force));
+    assert_eq!(scene.notes.len(), 2);
+    assert_eq!(scene.notes[1].hz, 220.5);
+    let solid = Scene::parse("instrument = struck-solid\nbody = singing BOWL").unwrap();
+    assert_eq!(solid.controls[0], 3.0);
+}
+
+/// Each mistake names its line and says what would be right.
+#[test]
+fn a_mistake_names_its_line() {
+    assert_eq!(problem("seconds = 1"), "the scene names no instrument");
+    assert!(problem("instrument = kazoo").starts_with("line 1: the lab has no \"kazoo\". It has bowed-string"));
+    let after = |line: &str| problem(&format!("instrument = bowed-string\n{line}"));
+    assert_eq!(after("hello"), "line 2: a line is a name, \"=\", and a value");
+    assert!(after("speed = 1").contains("It has bow-speed, bow-force"));
+    assert!(after("bow-speed = 2").contains("goes from -0.5 to 0.5 m/s, not 2"));
+    assert!(after("bow-speed = fast").contains("is a number"));
+    assert!(after("bow-speed = NaN").contains("is a number"));
+    for line in [
+        "lfo = bow-speed",
+        "lfo = bow-speed 1",
+        "lfo = bow-speed 1 7",
+        "lfo = x 1 0.5",
+        "note = 1 2",
+        "note = -1 2 100",
+        "note = 0 1 5",
+        "seconds = 0",
+        "seconds = 1e9",
+    ] {
+        assert!(after(line).starts_with("line 2: "), "{line}");
+    }
+    assert!(problem("instrument = struck-solid\nbody = jelly").contains("Tuned bar, Kalimba"));
+}
+
+/// A note that starts where another ends goes on with its voice. One that
+/// overlaps, or comes while the last still rings, gets another.
+#[test]
+fn notes_share_voices_when_they_can() {
+    let voices = |notes: &str| Scene::parse(&format!("instrument = reed\n{notes}")).unwrap().voices();
+    assert_eq!(voices("note = 0 1 100\nnote = 1 1 110"), [0, 0]);
+    assert_eq!(voices("note = 0 1 100\nnote = 0.5 1 110"), [0, 1]);
+    assert_eq!(voices("note = 0 1 100\nnote = 1.5 1 110"), [0, 1]);
+    assert_eq!(voices("note = 0 1 100\nnote = 2.5 1 110"), [0, 0]);
+    assert_eq!(voices("note = 2 1 100\nnote = 0 2 110"), [0, 0]);
+    let crowd = "note = 0 1 100\n".repeat(MOST_VOICES + 1);
+    assert_eq!(
+        problem(&format!("instrument = reed\n{crowd}")),
+        "more than 16 notes sound at once"
+    );
+}
+
+/// The scenes in the repository can be read.
+#[test]
+fn the_scenes_in_the_repository_are_read() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/scenes");
+    let mut count = 0;
+    for file in std::fs::read_dir(folder).unwrap() {
+        let path = file.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(Scene::parse(&text).is_ok(), "{}", path.display());
+        count += 1;
+    }
+    assert!(count >= 2);
+}

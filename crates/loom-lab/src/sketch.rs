@@ -1,0 +1,196 @@
+//! Sketches: instruments under trial that no algorithm crate holds yet.
+//!
+//! Each is our own code from a published method, named in its
+//! [`Entry::source`](crate::Entry::source). When an instrument gets its
+//! specification and its place in an algorithm crate, its sketch is deleted
+//! here and the lab runs the real one (`docs/design/instrument-lab.md`,
+//! rule 2).
+//!
+//! What is not from a source is said where it stands: the bodies and some
+//! shares are round numbers chosen by ear. Filters inside the loops are set
+//! for 48 kHz, so a sketch sounds a little different at another rate.
+
+pub mod bowed;
+pub mod brass;
+pub mod drum;
+pub mod flute;
+pub mod plucked;
+pub mod reed;
+pub mod shaker;
+pub mod solid;
+
+use crate::instrument::Play;
+use loom_dsp::delay::DelayLine;
+use std::f32::consts::TAU;
+
+/// The lowest pitch a sketch plays, in hertz. It sets the length of the delay
+/// lines.
+pub const LOWEST_HZ: f32 = 30.0;
+
+/// The share of the way to its target a one-pole filter moves at each sample,
+/// for a time constant of `seconds`.
+fn per_sample(seconds: f32, rate: f32) -> f32 {
+    1.0 - (-1.0 / (seconds * rate)).exp()
+}
+
+/// A line that holds one period of the lowest pitch, with room to spare.
+fn line(rate: f32) -> DelayLine {
+    DelayLine::new(1.25 / LOWEST_HZ, rate)
+}
+
+/// The player's breath or arm: a note that swells in and out, and a pitch that
+/// glides to the next note.
+struct Gesture {
+    /// How much the player blows or bows now, from 0 to 1.
+    level: f32,
+    /// The pitch now, in hertz.
+    hz: f32,
+    rise: f32,
+    fall: f32,
+    glide: f32,
+}
+
+impl Gesture {
+    /// A player at rest.
+    fn new(rate: f32) -> Self {
+        Self {
+            level: 0.0,
+            hz: 0.0,
+            rise: per_sample(0.026, rate),
+            fall: per_sample(0.042, rate),
+            glide: per_sample(0.005, rate),
+        }
+    }
+
+    /// Moves one sample on.
+    #[inline]
+    fn tick(&mut self, play: &Play) {
+        let (target, share) = if play.gate { (1.0, self.rise) } else { (0.0, self.fall) };
+        self.level += share * (target - self.level);
+        let hz = play.hz.max(LOWEST_HZ);
+        if self.hz == 0.0 {
+            self.hz = hz;
+        }
+        self.hz += self.glide * (hz - self.hz);
+    }
+}
+
+/// Takes a constant offset out of a signal.
+struct Steady {
+    mean: f32,
+    share: f32,
+}
+
+impl Steady {
+    /// A filter that follows the mean over `seconds`.
+    fn new(seconds: f32, rate: f32) -> Self {
+        Self {
+            mean: 0.0,
+            share: per_sample(seconds, rate),
+        }
+    }
+
+    /// `x` without its slow mean.
+    #[inline]
+    fn tick(&mut self, x: f32) -> f32 {
+        let y = x - self.mean;
+        self.mean += self.share * y;
+        y
+    }
+}
+
+/// A set of `N` decaying sines, each a two-pole filter (modal synthesis).
+struct Modes<const N: usize> {
+    y1: [f32; N],
+    y2: [f32; N],
+    a1: [f32; N],
+    a2: [f32; N],
+    input: [f32; N],
+    gain: [f32; N],
+    rate: f32,
+}
+
+impl<const N: usize> Modes<N> {
+    /// Silent modes.
+    fn new(rate: f32) -> Self {
+        let zero = [0.0; N];
+        Self {
+            y1: zero,
+            y2: zero,
+            a1: zero,
+            a2: zero,
+            input: zero,
+            gain: zero,
+            rate,
+        }
+    }
+
+    /// Tunes mode `k` to `hz`, falling by 60 dB in `decay` seconds, at `gain`.
+    /// A mode too high for the sample rate is silent.
+    fn set(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
+        if hz >= 0.45 * self.rate {
+            self.silence(k);
+            return;
+        }
+        let radius = 0.001f32.powf(1.0 / (decay.max(0.002) * self.rate));
+        let (sin, cos) = (TAU * hz / self.rate).sin_cos();
+        self.a1[k] = 2.0 * radius * cos;
+        self.a2[k] = -radius * radius;
+        self.input[k] = sin;
+        self.gain[k] = gain;
+    }
+
+    /// Turns mode `k` off.
+    fn silence(&mut self, k: usize) {
+        self.a1[k] = 0.0;
+        self.a2[k] = 0.0;
+        self.input[k] = 0.0;
+        self.gain[k] = 0.0;
+    }
+
+    /// Stops every mode where it is.
+    fn stop(&mut self) {
+        self.y1 = [0.0; N];
+        self.y2 = [0.0; N];
+    }
+
+    /// The next sample, with `x` pushing every mode.
+    #[inline]
+    fn tick(&mut self, x: f32) -> f32 {
+        let mut out = 0.0;
+        for k in 0..N {
+            let y = self.a1[k] * self.y1[k] + self.a2[k] * self.y2[k] + self.input[k] * x;
+            self.y2[k] = self.y1[k];
+            self.y1[k] = y;
+            out += y * self.gain[k];
+        }
+        out
+    }
+}
+
+/// A wooden body: 24 short modes, spread from 220 Hz up. The numbers are
+/// invented, chosen by ear. A real body's are measured (the snapshot
+/// `docs/research/2026-12-15-physical-modelling.md`, open question 2).
+fn wooden_body(rate: f32) -> Modes<24> {
+    let mut modes = Modes::new(rate);
+    for k in 0..24 {
+        let step = k as f32;
+        let gain = if k % 2 == 0 { 0.05 } else { -0.04 };
+        modes.set(k, 220.0 * 1.145f32.powf(step), 0.12 / (1.0 + 0.12 * step), gain);
+    }
+    modes
+}
+
+/// A percentage as a share of 1.
+#[inline]
+fn share(percent: f32) -> f32 {
+    percent / 100.0
+}
+
+/// The bytes of `T` and of the delay lines it owns.
+fn bytes_with<T>(lines: &[&DelayLine]) -> usize {
+    size_of::<T>() + lines.iter().map(|line| line.heap_bytes()).sum::<usize>()
+}
+
+#[cfg(test)]
+mod tests;

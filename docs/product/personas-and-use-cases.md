@@ -191,3 +191,16 @@ Goal: a track several minutes long, for an album, whose sound changes over its w
 7. A screen reader user moves through the lanes by name, goes inside one, and moves its points by the beat with the arrow keys.
 
 Requirements: FR-LIB-16, FR-LIB-19, FR-LIB-31, NFR-UX-02. Decision: ADR-0077. Specification: [automation lanes](../design/automation-lanes.md).
+
+### UC13. Play an orchestra that is calculated, not recorded (Ilmari, Mira)
+
+Goal: acoustic instruments that are part of the patch, and answer whatever moves them.
+
+1. Ilmari adds a Bowed strings module and picks Viola. He plays it from his keyboard, and it sounds like a viola with no other cable.
+2. He patches a slow LFO to the bow speed. The viola now bows itself, back and forth. A second LFO moves the bow towards the bridge, and the tone turns glassy.
+3. He switches from *legato* to *pizzicato* and back while the patch plays.
+4. He adds a flute whose breath follows a random source, a marimba on a Euclidean rhythm, and a section of eight cellos. The audio load stays low.
+5. He lets the flute run out of breath. It plays in phrases now, and when it breathes in, the marimba answers.
+6. Mira opens the patch. It is a few kilobytes, with no sample library to find or buy.
+
+Requirements: FR-LIB-32, NFR-PERF-01, NFR-PERF-09. Specification: [physical instruments](../design/physical-instruments.md).

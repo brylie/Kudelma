@@ -1,0 +1,133 @@
+# Instrument Lab Specification
+
+A developer tool to play, see, and measure a sound algorithm on its own, without the LoomDSP app.
+
+- **Kind:** living specification.
+- **Status:** Implemented, developer tooling. Agreed by Brylie on 2026-12-15, who then asked for playing it like an instrument, and for files an agent can read. Rule 2 (sketches) was added while building, because no algorithm crate held a whole instrument yet.
+- **Use case and requirements:** Developer tooling. It supports FR-SDK-02 and FR-SDK-06.
+- **Evidence:** [Physical modelling of acoustic instruments](../research/2026-12-15-physical-modelling.md). A [prototype](../research/2026-12-15-physical-modelling-lab/README.md) came first.
+- **Related:** [DSP algorithms](dsp-algorithms.md), [module test harness](module-test-harness.md) (tests a finished module), [audio QA](audio-qa.md) (measures what the app plays).
+
+- **Code:** `crates/loom-lab`, and the measurements in `crates/loom-analysis/src/tone.rs`. Commands: [commands](../dev/commands.md#the-instrument-lab).
+
+## Goal
+
+"I want to work on just the output of the algorithms. Let me set one in motion, and see and hear it at the same time, without starting the whole app."
+
+Getting an instrument to sound right takes many small changes. Each should take seconds to hear, and a change that breaks the tuning should show at once.
+
+An instrument must also be good to play, and only playing it shows that. And a coding agent works on these algorithms too. It cannot listen or watch a moving picture, so it needs the whole sound at once, as a still picture and as numbers.
+
+## Behaviour
+
+The lab has two parts that run the same algorithm code.
+
+### The live page
+
+One command builds the page and opens it in a browser. When the source changes, it builds again, and the page loads the new sound.
+
+| Part | What it does |
+|---|---|
+| Instrument | A select list of the algorithms in the lab. It says which are sketches (rule 2). |
+| Controls | One control for each of the instrument's settings, with its name, value, and unit. |
+| Piano | Six octaves along the bottom of the window, always in view. The mouse, the computer keyboard, and a MIDI keyboard all play it, and each key that sounds is lit ([Playing](#playing)). |
+| LFO | Moves one control, with a rate and a depth. |
+| Spectrogram | Scrolls as the sound plays, with a logarithmic frequency axis. It stops when the sound has died away, so the last note stays on screen. |
+| Envelopes | The level of the whole sound and of each of the first harmonics over time, so a harmonic that dies sooner than the rest can be seen. |
+| Numbers | The measured pitch, its distance from the note in cents, the level, and a table with each harmonic's level and decay. |
+| Compare | Opens a recording from the computer, plays it at the same loudness, and shows it in the same views, beside the algorithm. |
+| Save what you played | Everything since the last silence, up to a minute, as a picture, a table, numbers, or a WAV file ([What an agent reads](#what-an-agent-reads)). |
+| Scene | Saves and loads the settings as a scene file. |
+
+When the source does not build, the page says so, shows the compiler's message, and keeps playing the last sound.
+
+### Playing
+
+| Played with | How |
+|---|---|
+| Mouse or touch | A press plays a key, harder nearer its front end. Sliding plays each key on the way. |
+| Computer keyboard | The keys A to K play an octave, with the black keys on the row above. Z and X move the octave, and Space lets go. A slider sets their velocity. |
+| Tab and arrows | The piano is one stop for the Tab key. The arrow keys move inside it, up and down by an octave. Enter or Space plays. |
+| MIDI keyboard | Notes with velocity, the pitch wheel (2 semitones each way), the sustain pedal, and all notes off. The modulation wheel, a breath controller, and key pressure move one control, which a select list names. |
+
+- Up to 8 notes sound at once. One more takes the oldest.
+- **One note at a time** plays as one string or one breath does: a key pressed while another is down moves the pitch with no new attack, and letting go of it goes back. A struck instrument strikes each time.
+- **Hold notes** keeps each note after its key is up.
+- A struck instrument hits with the velocity. A blown or bowed one plays softer, down to a quarter of its level. *Why:* its loudness belongs to its breath or bow, and how velocity should move those is for each instrument's own specification.
+- With a chord, the numbers are those of the last note.
+
+### What an agent reads
+
+The command writes four files for each scene or recording, and the page saves the same ones for what was played:
+
+| File | What it holds |
+|---|---|
+| `.png` | One still picture of the whole sound: the spectrogram over the level of the sound and of each of 8 harmonics. Every picture has the same size and the same scales for pitch and level, so two can be compared. |
+| `.csv` | A line every 50 ms: the pitch, the level, the brightness (the mean frequency), and the level of each harmonic. Text in columns is the shortest form a language model reads well. |
+| `.json` | Everything, for a script: the summary, the strongest partials, each harmonic's highest level and decay, and the same lines as the table. |
+| `.wav` | The sound itself, for other tools. |
+
+It also prints a summary of about ten lines, which is enough for most questions. `--from`, `--to`, and `--step` look closer at one part, such as an attack. `sweep` moves one control over its range, and prints the pitch, level, brightness, and onset at each value, so a setting where an instrument stops speaking or jumps to another note shows as a line.
+
+### The command
+
+`loom-lab` renders scenes, measures them and recordings, and serves the page.
+
+A **scene** is a small text file: an instrument, its settings, an LFO, and its notes. Notes that overlap play on separate voices. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
+
+```text
+instrument = bowed-string
+seconds = 4
+bow-speed = 0.2
+lfo = bow-speed 0.5 0.25
+note = 0.0 3.5 196
+```
+
+An `lfo` is a control, a rate in hertz, and a depth as a share of the control's range. A `note` is a start, a length, and a pitch: two times in seconds and a frequency in hertz. A setting that is left out has its default. A name or value the lab does not know is an error that names the line.
+
+The report measures each instrument, and `measure` and `render` measure one sound:
+
+| Measurement | Why |
+|---|---|
+| Pitch error over the range | A model can sound fine at one note and be out of tune at others. |
+| Onset time | An attack that speaks too late feels wrong to play. |
+| Level, and how many samples reached the limit | A model can build up when its controls move. |
+| Random controls | The output stays finite and bounded. |
+| Harmonic envelopes | The level and decay of each harmonic, for a scene or a recording. |
+| Partials | The strongest steady parts of the sound and their pitches. A bell's or a drum's do not line up as harmonics. |
+| Cost of 1, 4, 16, and 64 copies, and memory for each | An ensemble runs many at once. |
+
+It can save a report, compare a run with a saved one, and say what changed.
+
+## Rules
+
+1. **The lab runs the real algorithm crates,** never a copy. *Why:* a sound tuned in the lab must be the sound in the app.
+2. **An instrument that no algorithm crate holds yet is a sketch.** Its code lives in the lab, the page and the report mark it as a sketch, and it names its method, source, and year like any algorithm ([ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md)). When the instrument gets its specification and its place in an algorithm crate, the sketch is deleted and the lab runs the real one. *Why:* a new instrument must be tried before it can be specified, and nobody should take a sketch for a finished algorithm.
+3. **It starts no app, graph, or engine.** *Why:* that is the point of it. How an algorithm behaves as a module is the module test harness's job.
+4. **The measurements live in `loom-analysis`,** and the lab calls them. *Why:* tests, the command, and the page then agree, and other work can use them.
+5. **The lab is its own crate, and no shipped crate depends on it.** *Why:* tooling must not reach users or the engine.
+6. **Quiet to start.** The page opens silent, at a low volume, with a limiter before the speakers. *Why:* an algorithm under work can jump to full level. The lab also holds every sample within 1.0, and counts the ones it held.
+7. **A recording stays on the developer's computer.** The page uploads nothing. Audio goes into the repository only if its licence allows that, with its credit beside it. *Why:* respect for the people who made it.
+8. **A recording is for measuring.** Use our own recordings, or ones whose terms allow the use. A setting drawn from one names the recording and its licence. No recorded audio goes into an instrument. *Why:* the instruments are calculated, and where their numbers come from must be clear.
+9. **Every view can be reached from the keyboard, and its numbers read as text.** *Why:* the [accessibility rules](canvas-accessibility.md) hold for tools too, and agents read numbers better than pictures.
+
+## Acceptance criteria
+
+- [x] Given a change to an algorithm, when the source is saved, then the page plays the new sound with no manual step, within 5 seconds of a small change.
+- [x] Given a scene, when the page and the command play it at one sample rate, then no sample differs by more than 0.001 in the first second.
+- [x] Given a test tone of known pitch, harmonics, and decay, when it is measured, then the pitch is within half a cent, each harmonic within 0.1 dB, and each decay within 2 percent.
+- [x] Given a recording and an algorithm, when both are open, then their spectrograms and harmonic envelopes show on the same scales.
+- [x] Given random controls for 20 s, when the command runs, then it reports any value that is not finite and any sample at the limit.
+- [x] Given 64 copies, when the command runs, then it reports their share of real time and their memory.
+- [x] Given a keyboard alone, when a person uses the page, then they can play a note, change each control, and read each measurement.
+
+- [x] Given a MIDI keyboard, when keys are played, then chords sound, each note follows its velocity, and the pitch wheel, the pedal, and the modulation wheel act at once.
+- [x] Given a scene or a recording, when the command measures it, then it writes a picture of the whole sound, a table, and a JSON file, and the page saves the same files for what was played.
+
+Checked by hand on 2026-12-15, in a browser: the rebuild (1.7 s), the same samples from page and command (3e-6 at most, over all nine instruments), the recording beside the instrument, the keyboard alone, and MIDI messages made by a script. A real MIDI keyboard is still to be tried. Tests check the rest.
+
+## Out of scope
+
+- Plotting modules, patches, or cables.
+- Fitting settings to a recording automatically. It may come later, on the same measurements.
+- A public page for players. The lab suggests one could follow.

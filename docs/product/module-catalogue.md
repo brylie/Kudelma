@@ -56,6 +56,7 @@ The module types, one file per category.
 - [Displays and controls](module-catalogue/displays-and-controls.md)
 - [Structure, arrangement, and state](module-catalogue/structure-arrangement-and-state.md)
 - [Physical systems](module-catalogue/physical-systems.md)
+- [Acoustic instruments](module-catalogue/acoustic-instruments.md)
 - [Fields and patterns](module-catalogue/fields-and-patterns.md)
 - [Living things](module-catalogue/living-things.md)
 - [Geometry](module-catalogue/geometry.md)
@@ -131,9 +132,9 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M2 | 21 | 1 |
 | M3 | 153 | 107 |
 | M3.5 | 24 | 14 |
-| M4 | 11 | 3 |
-| **Total** | **247** | **125** |
+| M4 | 26 | 3 |
+| **Total** | **262** | **125** |
 
-53 of the types are ideas.
+60 of the types are ideas.
 Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted.
 <!-- catalogue-summary end -->
