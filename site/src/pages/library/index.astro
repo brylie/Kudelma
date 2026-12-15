@@ -1,0 +1,122 @@
+---
+// The patch library's list page (patch-library.md, The published site):
+// every patch with its name, tags, credits, and licence, and the search and
+// filters of the app's library browser (patch-metadata.md, Patch browser
+// filters). Without JavaScript the list shows every patch and the controls
+// stay hidden.
+import Base from "../../layouts/Base.astro";
+import { detail, index } from "../../lib/library.js";
+
+const base = import.meta.env.BASE_URL;
+const library = index();
+const rows = library.patches.map((row) => {
+  const terms = detail(row.stem).license_terms;
+  return { ...row, change: terms.lets_me_change, commercial: terms.allows_commercial_use };
+});
+const authors = [...new Set(rows.flatMap((row) => row.authors))].sort((a, b) => a.localeCompare(b));
+const tags = [...new Set(rows.flatMap((row) => row.tags))].sort();
+const built = library.built.slice(0, 10);
+---
+<Base
+  title="Patch library: LoomDSP"
+  description="Patches for LoomDSP to open, play, and take apart. Each one is free to use and change.">
+  <section>
+    <h1>Patch library</h1>
+    <p class="lead">Patches to open, play, and take apart. Download one and open it in LoomDSP, or save it as your own.</p>
+
+    <form class="filters" id="filters" hidden role="search" aria-label="Search the patch library">
+      <p class="field">
+        <label for="search">Search</label>
+        <input id="search" type="search" autocomplete="off" aria-describedby="search-help">
+        <span id="search-help" class="hint">Names, tags, and credited names.</span>
+      </p>
+      <p class="field">
+        <label for="author">Author</label>
+        <select id="author">
+          <option value="">Any author</option>
+          {authors.map((author) => <option value={author.toLowerCase()}>{author}</option>)}
+        </select>
+      </p>
+      <fieldset>
+        <legend>Licence</legend>
+        <label><input type="checkbox" id="change"> Lets me change it</label>
+        <label><input type="checkbox" id="commercial"> Allows commercial use</label>
+      </fieldset>
+      <fieldset>
+        <legend>Tags</legend>
+        <p class="tags">
+          {tags.map((tag) => <button type="button" class="tag" aria-pressed="false" data-tag={tag}>{tag}</button>)}
+        </p>
+      </fieldset>
+    </form>
+
+    <p id="count" role="status">{rows.length} patches</p>
+
+    <ul class="patches" id="patches">
+      {rows.map((row) => (
+        <li
+          data-name={row.name.toLowerCase()}
+          data-tags={JSON.stringify(row.tags)}
+          data-credits={row.credit_to.join("\n").toLowerCase()}
+          data-authors={row.authors.join("\n").toLowerCase()}
+          data-change={String(row.change)}
+          data-commercial={String(row.commercial)}>
+          <h2><a href={`${base}library/${row.stem}/`}>{row.name}</a></h2>
+          <p class="tags">{row.tags.map((tag) => <span class="chip">{tag}</span>)}</p>
+          <p class="meta">
+            By {row.authors.join(", ")}. {row.license}.
+            {row.credit_to.length > 0 && <span> Credit to {row.credit_to.join(", ")}.</span>}
+          </p>
+        </li>
+      ))}
+    </ul>
+    <p class="hint">Built {built}. The same list, as data: <a href={`${base}library/index.json`}>index.json</a>.</p>
+  </section>
+</Base>
+
+<script>
+  // Filters the list in place: every control must match (patch-metadata.md,
+  // Patch browser filters). Search ignores case and matches the name, tags,
+  // and credited names, as the app's library browser does.
+  const form = document.getElementById("filters") as HTMLFormElement;
+  const search = document.getElementById("search") as HTMLInputElement;
+  const author = document.getElementById("author") as HTMLSelectElement;
+  const change = document.getElementById("change") as HTMLInputElement;
+  const commercial = document.getElementById("commercial") as HTMLInputElement;
+  const count = document.getElementById("count") as HTMLElement;
+  const items = [...document.querySelectorAll<HTMLLIElement>("#patches > li")];
+  const tagButtons = [...form.querySelectorAll<HTMLButtonElement>("button.tag")];
+
+  function update() {
+    const words = search.value.trim().toLowerCase();
+    const picked = tagButtons.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.tag);
+    let shown = 0;
+    for (const item of items) {
+      const data = item.dataset;
+      const tags: string[] = JSON.parse(data.tags ?? "[]");
+      const match =
+        (!words ||
+          (data.name ?? "").includes(words) ||
+          tags.some((tag) => tag.toLowerCase().includes(words)) ||
+          (data.credits ?? "").includes(words)) &&
+        (!author.value || (data.authors ?? "").split("\n").includes(author.value)) &&
+        (!change.checked || data.change === "true") &&
+        (!commercial.checked || data.commercial === "true") &&
+        picked.every((tag) => tags.includes(tag ?? ""));
+      item.hidden = !match;
+      if (match) shown += 1;
+    }
+    count.textContent = shown === items.length ? `${items.length} patches` : `${shown} of ${items.length} patches`;
+  }
+
+  for (const button of tagButtons) {
+    button.addEventListener("click", () => {
+      const pressed = button.getAttribute("aria-pressed") === "true";
+      button.setAttribute("aria-pressed", String(!pressed));
+      update();
+    });
+  }
+  form.addEventListener("input", update);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  form.hidden = false;
+</script>

@@ -1,0 +1,86 @@
+---
+// One patch's page (patch-library.md, The published site): its name,
+// picture, description, tags, licence, the modules it uses, its credits,
+// and a download link. Every word about the patch comes from its detail
+// file, so the site says what the app says.
+import Base from "../../layouts/Base.astro";
+import { creditParts, detail, index, moduleOf } from "../../lib/library.js";
+
+export function getStaticPaths() {
+  return index().patches.map((row) => ({ params: { stem: row.stem } }));
+}
+
+const { stem } = Astro.params;
+const patch = detail(stem);
+const base = import.meta.env.BASE_URL;
+const here = `${base}library/details/`;
+// Paths in a detail file are relative to the detail file.
+const file = new URL(patch.file, `https://x${here}`).pathname;
+const picture = patch.picture ? new URL(patch.picture, `https://x${here}`).pathname : null;
+const inWords = patch.picture_description;
+// Longer than this, the words would push the rest of the page away.
+const LONG = 400;
+const terms = patch.license_terms;
+const kib = (patch.bytes / 1024).toFixed(1);
+---
+<Base title={`${patch.name}: LoomDSP patch library`} description={patch.description}>
+  <article class="patch">
+    <p><a href={`${base}library/`}>Patch library</a></p>
+    <h1>{patch.name}</h1>
+    <p class="lead">{patch.description}</p>
+    <p class="tags">{patch.tags.map((tag) => <span class="chip">{tag}</span>)}</p>
+
+    {picture && (
+      <>
+        <div class="picture" tabindex="0" role="region" aria-label={`Picture of ${patch.name}`}>
+          <img src={picture} alt={`How the modules of ${patch.name} are connected`} />
+        </div>
+        {inWords.includes(" modulates ") && <p class="hint">Dashed lines are modulation.</p>}
+        {inWords.length > LONG ? (
+          <details>
+            <summary>The picture in words</summary>
+            <ul class="words">
+              {inWords.split(/(?<=\.) /).map((sentence) => <li>{sentence}</li>)}
+            </ul>
+          </details>
+        ) : (
+          <p>{inWords}</p>
+        )}
+      </>
+    )}
+
+    <p class="actions">
+      <a class="button" href={file} download={`${stem}.ron`}>Download the patch</a>
+    </p>
+    <p class="hint">
+      {stem}.ron, {kib} KiB. Open it in LoomDSP with File &gt; Open. SHA-256: <code>{patch.sha256}</code>
+    </p>
+
+    <h2>Made by</h2>
+    <p>{patch.authors.join(", ")}</p>
+
+    {patch.credit_to.length > 0 && (
+      <>
+        <h2>Credit to</h2>
+        <ul class="credits">
+          {patch.credit_to.map((credit) => {
+            const [before, linked, after] = creditParts(credit);
+            return <li>{before}{linked && <a href={credit.url} rel="nofollow noopener">{linked}</a>}{after}</li>;
+          })}
+        </ul>
+      </>
+    )}
+
+    <h2>Licence</h2>
+    <p>
+      {terms.url ? <a href={terms.url}>{patch.license}</a> : patch.license}: {terms.summary}
+    </p>
+
+    <h2>Modules it uses</h2>
+    <ul class="modules">
+      {patch.modules.map(moduleOf).map((module) => (
+        <li>{module.url ? <a href={module.url}>{module.name}</a> : module.name} <code class="hint">{module.id}</code></li>
+      ))}
+    </ul>
+  </article>
+</Base>

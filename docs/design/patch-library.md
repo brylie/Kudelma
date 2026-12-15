@@ -9,7 +9,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The rest is not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. `loom library build` is `crates/loom-cli/src/library.rs`, tested in `library/tests.rs`. The picture is the crate `crates/loom-picture`, which `loom picture` (`crates/loom-cli/src/picture.rs`) and the library build use. The site is the Astro project in `site/` (`site/README.md`), built and deployed by `.github/workflows/pages.yml`. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -84,7 +84,7 @@ Wherever a credit is shown, it reads the same way:
 
 > Idea from *Patches that tune themselves* by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP.
 
-With no `work`, it reads "Idea from Ada Example." With a `url`, the work's title (or the name, when there is no title) is the link. Patch info shows the credits under the authors, under the heading **Credit to**, and edits them like the authors: one credit per row, with its name, work, and link.
+With no `work`, the first sentence reads "Idea from Ada Example." and the second stays. With a `url`, the work's title (or the name, when there is no title) is the link. Patch info shows the credits under the authors, under the heading **Credit to**, and edits them like the authors: one credit per row, with its name, work, and link.
 
 ### Two levels: the index and the detail files
 
@@ -125,22 +125,36 @@ The patch file and the picture are separate files, fetched only when needed.
   "name": "Drifting drone",
   "description": "Three slow oscillators that tune each other, so the chord never settles.",
   "authors": ["LoomDSP contributors"],
-  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123"}],
+  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123", "sentence": "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP."}],
   "tags": ["drone", "generative"],
   "license": "CC0-1.0",
-  "modules": ["loom.osc.sine@1", "loom.io.audio-out@1"],
+  "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
+  "modules": ["loom.io.audio-out@1", "loom.osc.sine@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
   "sha256": "…",
-  "picture": "../pictures/drifting-drone.svg"
+  "picture": "../pictures/drifting-drone.svg",
+  "picture_description": "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
 }
 ```
+
+`picture_description` says in words what the picture shows ([The picture](#the-picture)). Each credit carries its `sentence` (rule 3), so the site shows the same words as the app. `license_terms` gives the licence's line in plain words, its page, and its answers to the two licence filters, by [rule 9 of patch metadata](patch-metadata.md#rules). `loom` writes them, so the site filters as the app does without reading licence expressions itself.
 
 A detail file stands on its own: with it alone, a patch can be checked and opened, without the index. Paths are relative to the file that names them, so the library can move to another host unchanged.
 
 ### The published site
 
-The site is built with Astro. The Pages workflow first runs `loom library build patch-library -o <dir>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `loom library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+
+`loom library build` stops, naming the file, when:
+
+- a file name is not lower-case letters and digits joined by single hyphens, or is `creators`, `details`, `index`, `patches`, or `pictures`, which the site uses for its own paths;
+- a file is not a patch, does not load, or uses a module this build does not have;
+- a patch uses audio files, at its top level or in a sub-patch, since a download is the patch file alone;
+- a patch has no name, description, tag, or licence (a blank tag does not count);
+- a credit has no name, or a link that is not an `http` or `https` address.
+
+The same folder always gives the same files: patches are sorted by file name, JSON keys are sorted, and `--built` gives the build time (the commit's time in the workflow; now, when left out). The index is written compact, since every opening of the browser downloads it; detail files are written pretty. Building again into the same folder deletes the files of patches that the earlier index lists and the new one does not, and no others.
 
 | Path | What it holds | Written by |
 |---|---|---|
@@ -155,11 +169,23 @@ The rest of the site (today's front page) moves into the same Astro project, so 
 
 ### The picture
 
-`loom picture <patch> -o <file.svg>` draws the top level of a patch as the [map](canvas-accessibility.md) draws it: each module as a tile with its [family icon](visual-system.md#family-icons) and name, and each cable as a line from tile to tile. It draws no knobs, jacks, or faces. Modules without a saved position are placed by [automatic placement](auto-placement.md), as the app places them. Colours and sizes come from the style tokens. A sub-patch is one tile with its name.
+`loom picture <patch> -o <file.svg>` draws the top level of a patch much as the [map](canvas-accessibility.md#8-the-map) draws it: each module as a tile with its name and its [family icon](visual-system.md#family-icons), and each cable as a line from tile to tile. It draws no knobs, jacks, or faces. A sub-patch is one tile with its name. Colours and sizes come from the style tokens.
 
-The SVG carries a title (the patch name) and a description in words, from the patch map's structure: "5 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
+- **Tiles** have the place and the full size they have on the canvas, so the picture is the patch as the player sees it. Modules without a saved position are placed by [automatic placement](auto-placement.md), as the app places them.
+- **Scale:** the picture is drawn to fit a given width, 928 px on the site, at a scale between 0.3 and 1. A patch too wide for that at 0.3 gives a wider picture.
+- **Names** are at least 11 px in the finished picture, whatever the scale, and 13 px times the scale when that is larger. A name wraps at spaces, up to three lines, as long as the last baseline is 2 px above the tile's bottom edge, and is then cut with "…". A number that tells two modules of one type apart is never cut: "Amplifier 28" becomes "Ampl… 28". *Why:* fitted to the page, most patches would have names too small to read, and the number is what tells two such tiles apart.
+- **The family icon** is under the name, where there is room. The name comes first.
+- **Cables** run from the middle of the source's right edge to the middle of the target's left edge, under the tiles, so the direction shows. Where a line passes behind a tile it shows through at 35%, under the name and icon. *Why:* a line that goes in at one side of a tile and comes out at another would look connected to it; at 35% the name over it still reads (4.5:1). There is one line per pair of modules, coloured by signal type and thicker for stereo.
+- **Modulation** is a dashed line from source to target, and modulation that is off is a dotted line, as on the map. *Why:* without it, a module that only modulates looks connected to nothing.
+- **The background** is the canvas's own dark colour with a thin border, on a light page too. *Why:* the signal colours are chosen for a dark canvas, and several are hard to see on white.
 
-The app draws the same picture itself from the patch file, with the same layout code, so it needs no SVG reader.
+The same patch always gives the same bytes.
+
+The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
+
+On the site, the picture has a short text alternative, "How the modules of Drifting drone are connected", and the description is in words on the page under it, folded away, one sentence per line, when it is long. A line says that dashed lines are modulation, when there are any. *Why:* a screen reader does not read the description inside an SVG that a page shows as an image. A picture wider than the page scrolls sideways in its own box, which takes the keyboard focus and has a name, and is never squeezed.
+
+The app draws the same picture itself from the patch file, with the same layout code, so it needs no SVG reader. Its pane is narrow and does not scroll, so there a name that does not fit at 11 px is left out.
 
 ### In the app
 
@@ -191,11 +217,12 @@ File > Browse patch library opens the library browser. It looks and works like [
 
 ## Acceptance criteria
 
-- [ ] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field.
+- [x] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field (`credits_survive_load_and_save_exactly`, `a_patch_without_metadata_writes_no_new_fields`).
 - [ ] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per row.
 - [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).
-- [ ] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without.
-- [ ] `loom library build` writes the index, and a detail file, patch file, and picture per patch; the Astro build writes a page per patch and the list page.
+- [x] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without (`picture_writes_a_titled_svg` in `loom-cli`, `a_picture_needs_no_positions_and_is_stable` in `loom-picture`).
+- [x] The picture has the same tiles as the canvas, at the same places and sizes, and joins the same pairs, for every library patch (`the_picture_has_the_tiles_of_the_canvas` in `loom-app`).
+- [x] `loom library build` writes the index, and a detail file, patch file, and picture per patch (`the_library_build_writes_each_picture`); the Astro build writes a page per patch and the list page (the Pages workflow).
 - [ ] The index holds only the fields listed above, and every detail file opens its patch with no index.
 - [ ] Every credit on the site and in the app shows the fixed sentence of rule 3.
 - [ ] The library browser lists the index, searches and filters it as described, and opens a patch as a new unsaved patch.

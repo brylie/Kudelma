@@ -218,6 +218,7 @@ fn the_built_faces_match_their_archetype() {
         (filter::SVF.id, ResponseCurve),
         (filter::ONEPOLE.id, ResponseCurve),
         (filter::LADDER.id, ResponseCurve),
+        (filter::formant::FORMANT.id, ResponseCurve),
         (eq::EQ.id, ResponseCurve),
         (filter::CROSSOVER.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),

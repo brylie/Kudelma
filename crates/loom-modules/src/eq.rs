@@ -211,6 +211,8 @@ static EQ_FACE: FaceSpec = FaceSpec {
         magnitude: response_db,
         range_db: [-24.0, 24.0],
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 

@@ -57,6 +57,7 @@ pub use panel::{
 };
 pub mod modes;
 pub use modes::{MOST_MEMBERS, Mode};
+pub mod placement;
 pub mod slot;
 pub use slot::{Held, PartKey, SLOT_KIND, Slot};
 pub mod flatten;

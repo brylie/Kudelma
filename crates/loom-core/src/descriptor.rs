@@ -26,7 +26,7 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
     CHAIN_NOTES, ChainState, ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude,
-    RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
+    ResponsePeaks, RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
 pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
@@ -34,8 +34,8 @@ pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, CurveSnap, CurveWidget, GridLane, GridLayout,
     GridSpec, KEYS_IN_WIDGET, LABEL_UNITS, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES,
-    Panel, PanelRead, PanelStatus, PanelText, StatusLine, Widget, WidgetKind, XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL,
-    XyTrail, control_takes_modulation,
+    Panel, PanelRead, PanelSpan, PanelStatus, PanelText, StatusLine, Widget, WidgetKind, XY_LONGEST_TRAIL,
+    XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,

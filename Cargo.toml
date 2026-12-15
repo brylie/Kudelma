@@ -16,6 +16,7 @@ members = [
     "crates/loom-ui-core",
     "crates/loom-ui",
     "crates/loom-style",
+    "crates/loom-picture",
     "crates/loom-canvas",
     "crates/loom-app",
 ]
@@ -51,6 +52,7 @@ loom-ui-core = { path = "crates/loom-ui-core", version = "0.1.0" }
 loom-ui = { path = "crates/loom-ui", version = "0.1.0", default-features = false }
 loom-canvas = { path = "crates/loom-canvas", version = "0.1.0" }
 loom-style = { path = "crates/loom-style", version = "0.1.0" }
+loom-picture = { path = "crates/loom-picture", version = "0.1.0" }
 
 rtrb = "0.4"
 thiserror = "2"
@@ -60,6 +62,8 @@ ron = "0.12.3"
 spdx = "0.13"
 # JSON for `loom-app --dump-ui`.
 serde_json = "1"
+# SHA-256 for the patch library's file hashes (MIT OR Apache-2.0).
+sha2 = "0.10"
 hound = "3.5"
 # Reads the FLAC that loom-codecs writes, in its tests only. Nobody reads its
 # source (ADR-0061).

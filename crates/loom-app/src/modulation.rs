@@ -138,42 +138,25 @@ pub(crate) struct Names<'a> {
     graph: &'a Graph,
     hierarchy: &'a loom_patch::Hierarchy,
     hidden: loom_patch::hierarchy::Hidden<'a>,
-    counts: BTreeMap<(loom_patch::ModulePath, &'a str), usize>,
+    counted: loom_patch::hierarchy::ModuleNumbers<'a>,
     instance_names: RefCell<BTreeMap<loom_patch::ModulePath, InstanceNames>>,
 }
 
 impl<'a> Names<'a> {
     /// Counts visible modules of each kind at each level.
     pub(crate) fn new(graph: &'a Graph, hierarchy: &'a loom_patch::Hierarchy) -> Self {
-        let hidden = hierarchy.hidden();
-        let mut counts = BTreeMap::new();
-        for (id, node) in graph.nodes().filter(|(id, _)| !hidden.contains(*id)) {
-            *counts.entry((hierarchy.level_of(id), module_kind(node))).or_default() += 1;
-        }
         Self {
             graph,
             hierarchy,
-            hidden,
-            counts,
+            hidden: hierarchy.hidden(),
+            counted: loom_patch::hierarchy::ModuleNumbers::new(graph, hierarchy),
             instance_names: RefCell::default(),
         }
     }
 
     /// A module's visible name, including its local ID when disambiguation is needed.
     pub(crate) fn module(&self, module: ModuleId) -> String {
-        let Some(node) = self.graph.node(module) else {
-            return module.0.to_string();
-        };
-        let name = node.unknown.as_ref().map_or(node.descriptor.name, |unknown| {
-            node.label.as_deref().unwrap_or(&unknown.kind)
-        });
-        let key = (self.hierarchy.level_of(module), module_kind(node));
-        let visible = self.counts.get(&key).copied().unwrap_or_default();
-        if visible > usize::from(!self.hidden.contains(module)) {
-            format!("{name} {}", self.hierarchy.path_of(module).last())
-        } else {
-            name.to_string()
-        }
+        self.counted.name(module)
     }
 
     /// Names an output on a module.
@@ -249,13 +232,6 @@ impl<'a> Names<'a> {
         };
         Some(format!("{name}: {label}"))
     }
-}
-
-/// The type key used to distinguish duplicates, including unknown modules.
-fn module_kind(node: &loom_core::Node) -> &str {
-    node.unknown
-        .as_ref()
-        .map_or(node.descriptor.id, |unknown| unknown.kind.as_str())
 }
 
 /// A share as a percentage to a tenth, the finest step Shift and an arrow

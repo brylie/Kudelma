@@ -100,16 +100,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "the test signals: the value of a driven Macro",
     ),
     behaviour(
-        "crates/loom-app/src/layout.rs",
-        "COLUMN_GAP",
-        "the automatic layout's room for cables, in grid units: patch geometry",
-    ),
-    behaviour(
-        "crates/loom-app/src/layout.rs",
-        "GAP",
-        "the automatic layout's room between tiles, in grid units: patch geometry",
-    ),
-    behaviour(
         "crates/loom-app/src/live.rs",
         "FLOOR_DB",
         "the meters' floor: meter ballistics",

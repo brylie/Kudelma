@@ -539,54 +539,79 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
     assert_no_overlap(&parts.controller, &positions);
 }
 
-/// The columns as rules 1 and 2 of auto-placement.md give them, worked out
-/// the plain way: before each placement, scan every module left for the
-/// lowest ID whose sources all have a column, or else the one with the most
-/// sources placed. Slow on a large patch, so only a check for
-/// [`columns_by_flow`].
-fn plain_columns(sources: &Sources) -> BTreeMap<u32, usize> {
-    let mut depth: BTreeMap<u32, usize> = BTreeMap::new();
-    while depth.len() < sources.len() {
-        let placed = |list: &[(usize, u32)]| list.iter().filter(|(_, s)| depth.contains_key(s)).count();
-        let waiting = sources.iter().filter(|(id, _)| !depth.contains_key(id));
-        let next = waiting
-            .clone()
-            .find(|(_, list)| placed(list) == list.len())
-            .or_else(|| waiting.max_by_key(|(id, list)| (placed(list), Reverse(**id))))
-            .map(|(id, _)| *id);
-        let Some(id) = next else { break };
-        let d = sources[&id]
-            .iter()
-            .filter_map(|(_, s)| depth.get(s))
-            .map(|d| d + 1)
-            .max()
-            .unwrap_or(0);
-        depth.insert(id, d);
-    }
-    depth
-}
-
-/// [`columns_by_flow`] gives the columns the plain scan gives, on random
-/// graphs with chains, loops, cables to themselves, several cables from one
-/// source, and sources that are not tiles.
+/// The library's picture shows a patch as the app does: for every patch in
+/// the library, the same tiles with the same names, at the same places and
+/// sizes, and lines between the same pairs (patch-library.md, The picture).
 #[test]
-fn the_columns_agree_with_a_plain_scan() {
-    let mut seed = 0x1234_5678_9ABC_DEF1_u64;
-    let mut below = |most: u64| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        seed % most
-    };
-    for _ in 0..500 {
-        let modules = 1 + below(30);
-        let mut sources: Sources = (0..modules).map(|id| (id as u32 * 3, Vec::new())).collect();
-        for port in 0..below(3 * modules + 1) {
-            let to = below(modules) as u32 * 3;
-            // Now and then a source that is not a tile.
-            let from = below(modules + 2) as u32 * 3;
-            sources.get_mut(&to).unwrap().push((port as usize, from));
+fn the_picture_has_the_tiles_of_the_canvas() {
+    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut checked = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "ron") {
+            continue;
         }
-        assert_eq!(columns_by_flow(&sources), plain_columns(&sources), "{sources:?}");
+        let text = std::fs::read_to_string(&path).unwrap();
+        // As saved, and as a patch with no positions.
+        for keep in [true, false] {
+            let mut patch = loom_patch::Patch::from_ron(&text).unwrap();
+            if !keep {
+                patch.modules.iter_mut().for_each(|module| module.position = None);
+            }
+            let prepared = patch
+                .prepare(loom_modules::registry(), EngineConfig::default(), None)
+                .unwrap();
+            let hierarchy = &prepared.hierarchy;
+            let controller = &prepared.parts.controller;
+            let (mut positions, mut sizes) = (BTreeMap::new(), BTreeMap::new());
+            for (id, layout) in hierarchy.layouts(&prepared.patch) {
+                layout.position.map(|at| positions.insert(id.0, at));
+                layout.size.map(|size| sizes.insert(id.0, size));
+            }
+            auto_layout_levels(controller, hierarchy, &sizes, &mut positions);
+            let scene = crate::scene::build(controller, hierarchy, &ModulePath::root(), &positions, &sizes);
+
+            let level = loom_picture::Level::new(&prepared);
+            let mut shown: Vec<_> = scene
+                .modules()
+                .iter()
+                .map(|m| (m.id, m.title.clone(), m.icon, m.bounds()))
+                .collect();
+            shown.sort_by_key(|tile| tile.0);
+            let drawn: Vec<_> = level
+                .tiles
+                .iter()
+                .map(|t| (t.id, t.title(), t.icon, t.bounds))
+                .collect();
+            assert_eq!(drawn, shown, "{} keep {keep}", path.display());
+
+            let map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
+            let mut lines: Vec<_> = map
+                .drawing
+                .lines
+                .iter()
+                .map(|line| match line.kind {
+                    loom_canvas::MapLineKind::Signal(role) => (line.from, line.to, Some((role, line.stereo))),
+                    loom_canvas::MapLineKind::Assignment { .. } => (line.from, line.to, None),
+                })
+                .collect();
+            let mut links: Vec<_> = level
+                .links
+                .iter()
+                .map(|link| match link.kind {
+                    loom_picture::LinkKind::Cable { stereo } => (link.from, link.to, Some((link.signal, stereo))),
+                    loom_picture::LinkKind::Modulation { .. } => (link.from, link.to, None),
+                })
+                .collect();
+            let key = |line: &(u32, u32, Option<_>)| (line.0, line.1, line.2.is_some());
+            lines.sort_by_key(key);
+            // The picture draws one line per modulated pair, the map one per
+            // assignment.
+            lines.dedup();
+            links.sort_by_key(key);
+            assert_eq!(links, lines, "{} keep {keep}", path.display());
+            checked += 1;
+        }
     }
+    assert!(checked > 0);
 }
