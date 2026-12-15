@@ -8,6 +8,7 @@ use super::*;
 use crate::data_view::{GridData, GridPlace, GridView, LaneForm};
 use crate::scene::WidgetViewKind;
 use event::GridEdit;
+use focus::GridFocus;
 
 /// What the status line says over a gate cell (panel-widgets.md, Step
 /// grid, Status line).
@@ -119,7 +120,9 @@ impl CanvasModel<'_> {
             };
             view.expand_target(tile.widget_bounds(widget)?, self.style)
         });
-        target.is_some_and(|target| target.contains(world))
+        // The mark's press area reaches a little past its row: a scrollbar
+        // there wins, as a cell does.
+        target.is_some_and(|target| target.contains(world)) && self.bar_part_at(module, widget, world).is_none()
     }
 
     /// True when chord lists edit the chord cells of the grid at `widget`
@@ -242,6 +245,20 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A press that is on no cell yet: the keys leave the control they are
+    /// on. In the larger view of a step grid, which has nothing else to give
+    /// them to, they stay on their cell, and only its grab ends
+    /// (panel-widgets.md, Step grid, In the larger view).
+    pub(super) fn press_off_cells(&self, state: &mut CanvasInput) {
+        match state.focus.grid_cell().filter(|_| self.larger) {
+            Some(cell) => {
+                state.focus.pressed();
+                state.focus.set_grid_cell(Some(GridFocus { grab: false, ..cell }));
+            }
+            None => state.focus.clear(),
+        }
+    }
+
     /// A press on a step grid. It selects the tile and never moves it. On a
     /// drawn cell that is no chord, the grid's gesture starts: a gate flips
     /// at once, Alt draws the cell, and a second press on a clicked cell
@@ -255,7 +272,7 @@ impl CanvasModel<'_> {
         out: &mut Reaction,
     ) {
         self.select_for_edit(module, out);
-        state.focus.clear();
+        self.press_off_cells(state);
         let click = state.last_grid_click.take();
         let Some((lane, step)) = cell else {
             let world = state.camera.to_world(screen);
@@ -286,6 +303,16 @@ impl CanvasModel<'_> {
         // A press on a drawn cell makes it the grid's current cell, a chord
         // too, so Enter goes inside there.
         state.grid_moved = Some((module, widget, lane, step));
+        // The larger view is one grid, so the keys go to the pressed cell,
+        // with no focus ring until a key is used.
+        if self.larger {
+            state.focus.set(module, widget, false);
+            state.focus.set_grid_cell(Some(GridFocus {
+                lane,
+                step,
+                grab: false,
+            }));
+        }
         // Chords are set by the module: a press, a drag, and a double-click
         // do nothing.
         if form == LaneForm::Chords {

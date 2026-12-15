@@ -166,6 +166,10 @@ fn panel_nodes(
 ) {
     let corner = window(tile.bounds).position();
     let mut designed = Designed::new(tile, ids.under(tile.id));
+    // With several marks on one panel, each says whose larger view it opens.
+    let marks = (tile.widgets.iter().enumerate())
+        .filter(|(index, widget)| !widget.hidden && ids.detail(tile.id, *index).is_some_and(has_mark))
+        .count();
     for (index, widget) in tile.widgets.iter().enumerate() {
         designed.add_before(index, nodes, window);
         // A note's text is the tile's description, read once there.
@@ -259,7 +263,7 @@ fn panel_nodes(
                 .filter(|focused| focused.grab && ids.focus_of() == Some((tile.id, index)) && control)
                 .map(|focused| focused.part);
             curve_nodes(
-                (widget_id, &detail.kind, view),
+                (widget_id, &detail.kind, view, &mark_name(&detail.name, marks)),
                 data,
                 rect,
                 grabbed,
@@ -284,9 +288,12 @@ fn panel_nodes(
                     let rect = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
                     view.expand_target(rect, crate::canvas::canvas_style())
                 }),
+                mark: mark_name(&detail.name, marks),
                 focused,
                 focusable: control,
-                menu,
+                // The larger view has no tile, so no tile's menu, but its
+                // cells keep theirs.
+                menu: menu || view.larger,
                 field: typed,
             };
             grid.add(nodes, window, bounds);
@@ -832,7 +839,15 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
 /// and the lane's name before that when the group is named by the slot's
 /// label (panel-widgets.md, Step grid, Screen reader).
 fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access {
-    let access = Access::new(Role::Group, name).description(grid_description(name, view, cells));
+    let access = Access::new(Role::Group, name);
+    // Several lanes in the larger view leave nothing to say: each lane's
+    // group gives its own summary.
+    let description = grid_description(name, view, cells);
+    let access = if description.is_empty() {
+        access
+    } else {
+        access.description(description)
+    };
     // A grid of one lane holds its cells itself, so it says how many.
     match (view.lanes.len(), cells) {
         (1, Some(cells)) => access.size_of_set(cells.played(0)),
@@ -842,8 +857,8 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
 
 /// The description of the step grid named `name`: for a grid of one lane,
 /// the lane's name when `name` is not it, and the lane's summary, and on an
-/// empty lane with chord lists, that a chord is chosen there; then that
-/// Enter goes inside.
+/// empty lane with chord lists, that a chord is chosen there; then, on a
+/// tile, that Enter goes inside.
 fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> String {
     let mut words = Vec::new();
     if let ([lane], Some(cells)) = (view.lanes.as_slice(), cells) {
@@ -859,9 +874,10 @@ fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> S
             words.push(loom_canvas::CHORD_LISTS_HINT.to_owned());
         }
     }
-    words.push(GRID_INSIDE.to_owned());
-    // One on a tile says how the keys open its larger view.
+    // The larger view opens with the keys inside, and a tile's grid says how
+    // they open its larger view.
     if !view.larger {
+        words.push(GRID_INSIDE.to_owned());
         words.push(LARGER_KEYS.to_owned());
     }
     sentences(&words)
@@ -935,6 +951,27 @@ pub(crate) fn curve_said() -> [String; 3] {
 /// The name of a curve's or a step grid's expand mark, as a screen reader says it.
 pub(crate) const LARGER_NAME: &str = "Larger view";
 
+/// True for a widget that draws an expand mark: a curve or a step grid on a
+/// tile.
+fn has_mark(detail: &Detail) -> bool {
+    match &detail.kind {
+        WidgetViewKind::Curve(view) => view.expands,
+        WidgetViewKind::Grid(view) => !view.larger,
+        _ => false,
+    }
+}
+
+/// The name of the expand mark of the widget `name`, on a panel with
+/// `marks` of them: "Larger view", or with several, "Larger view, Rows", so
+/// a list of buttons tells them apart.
+fn mark_name(name: &str, marks: usize) -> String {
+    if marks > 1 {
+        format!("{LARGER_NAME}, {name}")
+    } else {
+        LARGER_NAME.to_owned()
+    }
+}
+
 /// What a curve or a step grid that opens a larger view adds to its
 /// description: the keys that open it.
 pub(crate) const LARGER_KEYS: &str = if cfg!(target_os = "macos") {
@@ -951,7 +988,7 @@ pub(crate) const LARGER_KEYS: &str = if cfg!(target_os = "macos") {
 /// at the size of the point's target. The grabbed part says so in its
 /// description.
 fn curve_nodes(
-    (id, kind, view): (&UiId, &WidgetViewKind, &loom_canvas::CurveView),
+    (id, kind, view, mark): (&UiId, &WidgetViewKind, &loom_canvas::CurveView, &str),
     data: &loom_canvas::CurveData,
     rect: WorldRect,
     grabbed: Option<loom_canvas::CurvePart>,
@@ -1053,7 +1090,7 @@ fn curve_nodes(
     // curve's points and segments.
     let target = layout.expand_target(style.canvas.controls.curve_expand_target);
     if let Some(target) = target.filter(|_| view.expands) {
-        let access = Access::new(Role::Button, LARGER_NAME.to_string()).action(Action::Click);
+        let access = Access::new(Role::Button, mark.to_owned()).action(Action::Click);
         let built = add(
             nodes,
             &piece_id(id, kind, Piece::Expand),
@@ -1208,12 +1245,15 @@ struct GridNodes<'a> {
     origin: Option<Point>,
     /// The square that takes a press of its expand mark, on a tile.
     expand: Option<Rect>,
+    /// What its expand mark is called ([`mark_name`]).
+    mark: String,
     /// The cell the keys are on, while the grid has the focus.
     focused: Option<FocusedCell>,
     /// True when the grid can hold the focus, and so can its cells.
     focusable: bool,
     /// True when a cell with items of its own offers ShowContextMenu,
-    /// which opens its menu as a right-click does: not in the Panel pane.
+    /// which opens its menu as a right-click does: on a tile and in the
+    /// larger view, not in the Panel pane.
     menu: bool,
     /// The open value field over this grid, which takes the place of the
     /// cell it sets while the grid, its lanes, and its other cells stay
@@ -1309,7 +1349,7 @@ impl GridNodes<'_> {
         let Some(target) = self.expand else {
             return;
         };
-        let access = Access::new(Role::Button, LARGER_NAME.to_string()).action(Action::Click);
+        let access = Access::new(Role::Button, self.mark.clone()).action(Action::Click);
         let place = window(WorldRect {
             x: target.x,
             y: target.y,

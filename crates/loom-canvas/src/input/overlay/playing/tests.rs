@@ -19,6 +19,7 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
         across,
         steps: steps as u8,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: steps > usize::from(across),
         picker: false,
     };

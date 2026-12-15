@@ -47,6 +47,7 @@ fn scene() -> Scene {
         across: ACROSS as u8,
         steps: ACROSS as u8,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: true,
         picker: false,
     };
@@ -796,4 +797,35 @@ fn up_and_down_on_one_lane_move_a_block() {
     let mut rig = larger(2);
     rig.key(Key::Down, now);
     assert_eq!(rig.on(), Some((LEVEL, 0, false)));
+}
+
+/// On a grid of one lane that scrolls, the expand mark's press area reaches
+/// over the scrollbar's forward arrow: the arrow wins there, and the mark
+/// opens the larger view on its own row.
+#[test]
+fn the_scrollbar_wins_over_the_expand_mark() {
+    let now = Instant::now();
+    let mut rig = Rig::new(40);
+    let mut tile = rig.scene.modules()[0].clone();
+    if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.lanes.truncate(1);
+    }
+    let rect = tile.widget_bounds(GRID_WIDGET).expect("drawn");
+    rig.scene = Scene::new(vec![tile], Vec::new());
+    let (view, ..) = rig.parts();
+    let target = view.expand_target(rect, &loom_style::DARK).expect("a mark");
+    let arrow = rig.bar().forward;
+    let both = Point::new(target.center_x(), arrow.y + arrow.height - 1.0);
+    assert!(
+        target.contains(both) && arrow.contains(both),
+        "{target:?} over {arrow:?}"
+    );
+    let opens = |events: &[CanvasEvent]| events.iter().any(|e| matches!(e, CanvasEvent::OpenLarger { .. }));
+    let mut events = rig.press(both, now);
+    events.extend(rig.release(both, now));
+    assert_eq!(scrolls(&events), [1]);
+    assert!(!opens(&events));
+    let mut events = rig.press(target.center(), now);
+    events.extend(rig.release(target.center(), now));
+    assert!(scrolls(&events).is_empty() && opens(&events));
 }

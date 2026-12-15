@@ -203,10 +203,10 @@ impl App {
         let tile = self.view_tile(shown.from, shown.module);
         let widget = tile.and_then(|tile| tile.panel.widgets.get(shown.widget));
         let grid = match widget.map(|view| &view.kind) {
-            Some(WidgetViewKind::Grid(grid)) => Some(grid_zoom(&grid.enlarged(), room)),
+            Some(WidgetViewKind::Grid(grid)) => Some(grid_zoom(&enlarged(grid, room), room)),
             _ => None,
         };
-        let scene = tile.and_then(|tile| larger_scene(tile, shown.widget, units));
+        let scene = tile.and_then(|tile| larger_scene(tile, shown.widget, units, room));
         match scene {
             Some(scene) => {
                 self.session.larger.zoom = grid.unwrap_or(style::LARGER_ZOOM);
@@ -543,13 +543,21 @@ fn grid_zoom(grid: &GridView, room: Size) -> f32 {
     }
 }
 
+/// `grid` as the larger view draws it in `room`, its body: every step, and
+/// its lane names whole as far as the view has room for them at 100%, beside
+/// its scrollbar.
+fn enlarged(grid: &GridView, room: Size) -> GridView {
+    let beside = 2.0 * style::LARGER_GRID_MARGIN + crate::canvas::canvas_style().scroll_gutter();
+    grid.enlarged().with_whole_names(room.width - beside)
+}
+
 /// The larger view's scene: `tile` alone, with only `widget` shown, at the
 /// panel's corner and `units` in size. A curve leaves room left of it and
 /// a row above and below for its values and axis words, and has no caption,
 /// as the title names it. Every other widget stays in the
 /// panel, hidden, so the widget keeps its index. `None` when the widget
 /// has no larger view.
-fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8)) -> Option<Scene> {
+fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8), room: Size) -> Option<Scene> {
     larger_word(tile.panel.widgets.get(widget)?)?;
     let mut tile = tile.clone();
     let mut drawn = units;
@@ -572,7 +580,7 @@ fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8)) -> Option<Sce
             }
             // A grid has its own size, of every step its slot holds.
             if let WidgetViewKind::Grid(grid) = &mut view.kind {
-                **grid = grid.enlarged();
+                **grid = enlarged(grid, room);
                 if let Some(size) = grid.larger_size() {
                     let units = |room: f32| (room / loom_canvas::GRID).ceil().min(253.0) as u8;
                     drawn = (units(size.width), units(size.height));

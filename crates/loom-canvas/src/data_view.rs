@@ -152,6 +152,10 @@ pub struct GridView {
     pub layout: GridLayout,
     /// Every step its slot holds, which its larger view draws.
     pub steps: u8,
+    /// Grid units of the column of lane names, on a rows grid of more than
+    /// one lane: [`LABEL_UNITS`] on a tile, and as wide as its names need in
+    /// the larger view ([`Self::with_whole_names`]).
+    pub names: u8,
     /// True in the larger view: every step is drawn, rows in blocks of
     /// [`BLOCK_STEPS`], with a number over each step. On a tile, false: the
     /// grid has the expand mark that opens the larger view.
@@ -168,6 +172,23 @@ impl GridView {
             larger: true,
             ..self.clone()
         }
+    }
+
+    /// This larger grid with its column of lane names widened to its longest
+    /// name, as far as the whole grid then fits in `room`, a width in canvas
+    /// units. Never narrower than a tile's.
+    pub fn with_whole_names(mut self, room: f32) -> Self {
+        self.names = LABEL_UNITS;
+        let fits = |view: &Self| view.larger_size().is_some_and(|size| size.width <= room);
+        let cut = |view: &Self| (0..view.lanes.len()).any(|lane| view.lane_name(lane) != view.lanes[lane].label);
+        while self.label_units() > 0 && self.names < u8::MAX && cut(&self) {
+            self.names += 1;
+            if !fits(&self) {
+                self.names -= 1;
+                break;
+            }
+        }
+        self
     }
 
     /// The steps in one row of cells: a block's in the larger view, else
@@ -258,12 +279,12 @@ impl GridView {
         Some(self.expand(rect, controls.curve_expand)?.expand(beyond))
     }
 
-    /// Grid units of the column of lane names: [`LABEL_UNITS`] with more
+    /// Grid units of the column of lane names: [`Self::names`] with more
     /// than one lane. A grid of one lane has none: its lane's name is its
     /// caption, in a row under its cells.
     pub fn label_units(&self) -> u8 {
         if self.lanes.len() > 1 && self.layout == GridLayout::Rows {
-            LABEL_UNITS
+            self.names
         } else {
             0
         }

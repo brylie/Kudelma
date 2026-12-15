@@ -113,7 +113,7 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
             Some("Gate"),
             Some("Value"),
             Some("Chord"),
-            Some("Larger view")
+            Some("Larger view, Steps")
         ],
         "the whole names, never cut, then the expand mark"
     );

@@ -133,6 +133,12 @@ impl CanvasModel<'_> {
         let lanes = view.lanes.len();
         let shows = self.grid_shows(module, widget);
         let command = modifiers.shortcut();
+        // A press in the larger view leaves the keys on its cell. They wait
+        // for the release, so no key edits in the middle of a drag; Escape,
+        // which cancels the drag, never gets here.
+        if self.larger && matches!(state.interaction, Interaction::Grid { .. }) {
+            return true;
+        }
         if modifiers.alt {
             return false;
         }

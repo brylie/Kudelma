@@ -425,6 +425,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         across: 4,
         steps: 4,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };

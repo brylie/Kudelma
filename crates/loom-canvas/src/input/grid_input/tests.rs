@@ -49,6 +49,7 @@ fn scene() -> Scene {
         across: 4,
         steps: 4,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -1128,6 +1129,7 @@ fn ring_scene() -> Scene {
         across: 8,
         steps: 8,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };

@@ -399,7 +399,7 @@ fn a_click_on_the_expand_mark_opens_it() {
 }
 
 /// A screen reader meets the expand mark as a "Larger view" button inside
-/// the curve's group, and its Click opens the view. The curve's
+/// the curve's group, with the curve's name as the module has several, and its Click opens the view. The curve's
 /// description says the keys that open it.
 #[test]
 fn a_reader_opens_the_larger_view_by_its_button() {
@@ -408,7 +408,7 @@ fn a_reader_opens_the_larger_view_by_its_button() {
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&button);
     assert_eq!(node.role(), Role::Button);
-    assert_eq!(node.name(), Some(crate::canvas::access::LARGER_NAME));
+    assert_eq!(node.name(), Some("Larger view, Shape"));
     let group = tree.node_by_id(&shape());
     assert!(
         group
