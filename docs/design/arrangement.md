@@ -48,7 +48,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
-- **The readout** counts steps from 1. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **The readout** counts steps from 1. *Why a readout:* it shows the exact step, which a small drawing of up to 64 steps does not. The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) replaces it.
 - **No latency.** The outputs change on the frame of the trigger.
 
 Acceptance criteria:
@@ -78,7 +78,7 @@ Acceptance criteria:
 - **A bad phase** (NaN or infinity) holds the last step. A held step past the end, after `steps` is turned down, is the last step. *Why:* the gate that is high must always be one of the steps.
 - **Eight gates, and longer selections chain.** Sixteen steps are two Step Selects on a phase at twice the speed, enabled in turn by a third. *Why not more:* eight gates are a tall tile already, and chaining is the arrangement's own idea.
 - **After Phase Reverse,** a count can read one step low. A count is the smallest phase on its step, and reversing puts it on the top edge of the step below.
-- **The readout** counts steps from 1, and shows 0 while not enabled. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **The readout** counts steps from 1, and shows 0 while not enabled. *Why a readout:* it shows the exact step, as on the [Counter](#counter-details). The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) replaces it.
 - **No latency.** A gate changes on the frame the phase does.
 
 Acceptance criteria:
