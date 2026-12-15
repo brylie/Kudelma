@@ -191,6 +191,26 @@ fn filter_bank() {
         .check(reference!("filter_bank"));
 }
 
+/// Reference render for `loom.filter.formant`: a 120 Hz square through the
+/// default "hod" peaks, the centre rising an octave by its input while
+/// Spacing and Depth move and the count steps from 3 to 5, so the glides,
+/// the sliding peaks, a peak fading in, and the trim all play (filters.md,
+/// Formant). The harness checks it at block sizes 1, 77, and 512.
+#[test]
+fn formant() {
+    Harness::new(&filter::formant::FORMANT)
+        .seconds(0.2)
+        .input(input!(filter::formant::FORMANT, "in"), Signal::from_fn(square_120))
+        .input(
+            input!(filter::formant::FORMANT, "center"),
+            Signal::from_fn(|frame| frame as f32 / 9_600.0 * 0.1),
+        )
+        .param_at(0.06, param!(filter::formant::FORMANT, "spacing"), 0.4)
+        .param_at(0.1, param!(filter::formant::FORMANT, "depth"), 20.0)
+        .param_at(0.12, param!(filter::formant::FORMANT, "peaks"), 5.0)
+        .check(reference!("formant"));
+}
+
 /// Reference render for `loom.fx.subharmonic`: a 120 Hz square wave and an
 /// octave below, changing to a third at the middle.
 #[test]
@@ -440,6 +460,7 @@ fn every_dsp_module_has_a_reference_test() {
         &filter::biquad::BIQUAD,
         &filter::hilbert::HILBERT,
         &filter::bank::BANK,
+        &filter::formant::FORMANT,
         &fx::subharmonic::SUBHARMONIC,
         &io::AUDIO_IN,
         &logic::COMPARE,

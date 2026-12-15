@@ -222,6 +222,12 @@ pub struct FaceValue {
     /// whose value says it all, and for most faces (module-faces.md, The
     /// taps face, The handles).
     pub handle_meanings: Vec<&'static str>,
+    /// Places along a response curve's axis, from 0 at its start to 1 at
+    /// its end, of a tick at the foot of the plot: one at each of
+    /// Formant's peaks, so the count reads even where close peaks merge
+    /// into one hump. Empty for every other face (module-faces.md, The
+    /// curve's points).
+    pub ticks: Vec<f32>,
 }
 
 /// An archetype's own still picture. One variant per archetype that has
@@ -714,6 +720,7 @@ pub(crate) fn build(
     }
     if full {
         band_shapes(layout, bands, style, shapes);
+        shapes.extend(tick_shapes(layout, &value.ticks, style));
     }
     let audio = style.signal(loom_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
@@ -739,6 +746,30 @@ pub(crate) fn build(
     if full {
         over.extend(handle_marks(layout, value, style));
     }
+}
+
+/// A tick at each place in `ticks`, rising from the foot of the plot by the
+/// number line's tick length, in `text_dim`: a mark at 3:1 or more on the
+/// well, below the curve (module-faces.md, The curve's points).
+fn tick_shapes(layout: &FaceLayout, ticks: &[f32], style: &Style) -> Vec<Shape> {
+    let plot = layout.plot;
+    let (length, width) = (style.faces.line.tick, style.faces.line.tick_width);
+    ticks
+        .iter()
+        .map(|&place| {
+            let x = layout.at(place, 0.0).x;
+            Shape::new(
+                Rect::new(
+                    Point::new(x - width * 0.5, plot.y + plot.height - length),
+                    Size::new(width, length),
+                ),
+                0.0,
+                style.surfaces.text_dim,
+                Color::TRANSPARENT,
+                0.0,
+            )
+        })
+        .collect()
 }
 
 /// Each band as a fill the plot's height, from one place on the axis to

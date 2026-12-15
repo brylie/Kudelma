@@ -666,6 +666,8 @@ static FACE: FaceSpec = FaceSpec {
         magnitude: flat,
         range_db: [-48.0, 24.0],
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -812,6 +814,8 @@ fn the_registry_refuses_each_bad_face() {
             magnitude: flat,
             range_db: [-48.0, 24.0],
             every_response: false,
+            peaks: None,
+            line: None,
         },
         ..FACE
     };
@@ -828,6 +832,8 @@ fn the_registry_refuses_each_bad_face() {
             magnitude: flat,
             range_db: [-48.0, 24.0],
             every_response: false,
+            peaks: None,
+            line: None,
         },
         ..FACE
     };

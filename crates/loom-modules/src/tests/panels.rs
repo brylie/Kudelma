@@ -101,14 +101,15 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         ],
         Number { buttons: false },
     ),
-    // A lane's length steps by one while it plays (panel-widgets.md,
-    // Number, Step buttons).
+    // A lane's length steps by one while it plays, and Formant's peak
+    // count one at a time (panel-widgets.md, Number, Step buttons).
     (
         &[
             param!(seq::LANES, "steps1"),
             param!(seq::LANES, "steps2"),
             param!(seq::LANES, "steps3"),
             param!(seq::LANES, "steps4"),
+            param!(filter::formant::FORMANT, "peaks"),
         ],
         Number { buttons: true },
     ),

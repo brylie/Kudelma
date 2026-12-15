@@ -882,3 +882,34 @@ fn no_part_of_a_taps_face_is_white() {
         }
     }
 }
+
+/// Formant's ticks: one at each place, rising from the foot of the plot in
+/// `text_dim` by the tick length, and none at the Reduced step, which draws
+/// the main mark only (module-faces.md, The curve's points).
+#[test]
+fn a_tick_stands_at_the_foot_of_the_plot_for_each_peak() {
+    let (rect, face) = svf();
+    let value = FaceValue {
+        curves: vec![flat(0, 0.5)],
+        ticks: vec![0.25, 0.5, 0.75],
+        ..FaceValue::default()
+    };
+    let ticks = |full| {
+        let (shapes, ..) = picture(rect, &face, &value, &[], full, &DARK);
+        shapes
+            .into_iter()
+            .filter(|shape| shape.fill() == loom_ui::paint::packed(DARK.surfaces.text_dim))
+            .map(|shape| shape.rect())
+            .collect::<Vec<_>>()
+    };
+    let layout = FaceLayout::drawn(rect, &face, true, false);
+    let drawn = ticks(true);
+    assert_eq!(drawn.len(), 3);
+    for (&[x, y, width, height], place) in drawn.iter().zip([0.25, 0.5, 0.75]) {
+        assert!((x + width * 0.5 - layout.at(place, 0.0).x).abs() < 1e-3, "{x}");
+        let foot = layout.plot.y + layout.plot.height;
+        assert!((y + height - foot).abs() < 1e-3, "{y} + {height} against {foot}");
+        assert_eq!(height, DARK.faces.line.tick);
+    }
+    assert!(ticks(false).is_empty());
+}
