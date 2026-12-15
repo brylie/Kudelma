@@ -310,14 +310,23 @@ impl CanvasModel<'_> {
                     let Some(text) = marks.get(step).and_then(|mark| mark.text(room)) else {
                         continue;
                     };
-                    let centre = view.cell_rect(place, lane, step).center();
+                    let cell = view.cell_rect(place, lane, step);
+                    // Past the length the name stands on the tile, above the
+                    // cell's strip.
+                    let (centre, colour) = if data.past_length(lane, step) {
+                        let inner = cell.expand(-self.style.canvas.controls.cell_inset);
+                        let above = crate::data_view::above_thin_chord(inner, self.style);
+                        (above, self.style.surfaces.text)
+                    } else {
+                        (cell.center(), self.style.surfaces.tile)
+                    };
                     painter.text(&one_line(
                         text,
                         label_px,
                         room * zoom,
                         Align::Center,
                         to_screen(centre),
-                        self.style.surfaces.tile,
+                        colour,
                         clip,
                     ));
                 }

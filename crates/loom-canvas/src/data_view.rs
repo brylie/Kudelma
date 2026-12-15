@@ -632,7 +632,7 @@ impl GridCell {
 
 /// What a step grid shows now: for each lane, its drawn steps and how many
 /// of them play. A lane plays as many steps as its length parameter's base
-/// value; the cells past it are drawn dimmed, or thin on a ring, and keep their data
+/// value; the cells past it are drawn thin and keep their data
 /// (panel-widgets.md, Step grid, Cells).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GridData {
@@ -973,10 +973,9 @@ impl DataGeometry {
 /// The cells of one grid at `place`: the lanes under the marker row and
 /// right of the column of lane names, each cell a rounded box inset from
 /// its square, and nothing past a lane's drawn steps or out of view. A cell
-/// past its lane's length is dimmed: the veil over its fill and its bar,
-/// and its outline drawn again on top in `control_edge`, since it is still
-/// a control (panel-widgets.md, Step grid, Cells). Then its scrollbar,
-/// while it has somewhere to scroll.
+/// past its lane's length is thin, in its own colours, since it is still a
+/// control (panel-widgets.md, Step grid, Cells). Then its scrollbar, while
+/// it has somewhere to scroll.
 fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> GridPicture {
     count(Counter::DataBuilds);
     if view.layout == GridLayout::Ring {
@@ -992,31 +991,14 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         let marks = data.chord_marks.get(lane).filter(|_| form == LaneForm::Chords);
         for step in view.in_view(place, data, lane) {
             let inner = view.cell_rect(place, lane, step).expand(-inset);
-            let past = data.past_length(lane, step);
-            if past && form == LaneForm::Gates {
-                shapes.extend(thin_shapes(data.shows, cells[step], inner, style));
+            let mark = marks.and_then(|marks| marks.get(step));
+            if data.past_length(lane, step) {
+                shapes.extend(thin_shapes(form, data.shows, cells[step], mark, inner, style));
                 continue;
             }
-            match marks.and_then(|marks| marks.get(step)) {
+            match mark {
                 Some(mark) => shapes.extend(chord_shapes(mark, inner, style)),
                 None => shapes.extend(cell_shapes(form, data.shows, cells[step], inner, style)),
-            }
-            if past {
-                shapes.push(Shape::new(
-                    inner,
-                    controls.cell_radius,
-                    style.veil(),
-                    Color::TRANSPARENT,
-                    0.0,
-                ));
-                let edge = style.surfaces.control_edge;
-                shapes.push(Shape::new(
-                    inner,
-                    controls.cell_radius,
-                    Color::TRANSPARENT,
-                    edge,
-                    controls.body_edge,
-                ));
             }
         }
         // The length mark: an upright line in the gap after the last played
@@ -1069,32 +1051,49 @@ fn bar_shapes(view: &GridView, data: &GridData, place: GridPlace, style: &Style)
     shapes
 }
 
-/// The part of the cell inside `inner` that a gate past its lane's length
-/// draws in, in the view `shows`: two strips deep on the cell's middle line,
-/// or in the Chance view, as wide and as tall as the cell, so the height
-/// keeps its scale (panel-widgets.md, Step grid, Cells).
-pub(crate) fn thin_body(shows: GridAttribute, inner: Rect, style: &Style) -> Rect {
+/// The part of the cell inside `inner` that a step past its lane's length
+/// draws in, for a lane of `form` in the view `shows`: two strips thin
+/// across the side its value does not use (panel-widgets.md, Step grid,
+/// Cells). A value or a chance is a height, so it is a column as tall as the
+/// cell. A gate, a repeat, and an accent are a strip on the middle line. A
+/// chord's strip is at the foot, so its name has room above it.
+pub(crate) fn thin_body(form: LaneForm, shows: GridAttribute, inner: Rect, style: &Style) -> Rect {
     let thin = 2.0 * style.canvas.controls.cell_strip;
-    let size = match shows {
-        GridAttribute::Chance => Size::new(thin.min(inner.width), inner.height),
-        _ => Size::new(inner.width, thin.min(inner.height)),
-    };
+    let (wide, high) = (thin.min(inner.width), thin.min(inner.height));
     let centre = inner.center();
-    Rect::new(
-        Point::new(centre.x - size.width / 2.0, centre.y - size.height / 2.0),
-        size,
-    )
+    match (form, shows) {
+        (LaneForm::Chords, _) => Rect::new(
+            Point::new(inner.x, inner.y + inner.height - high),
+            Size::new(inner.width, high),
+        ),
+        (_, GridAttribute::Chance) | (LaneForm::Values | LaneForm::Both, GridAttribute::Value) => Rect::new(
+            Point::new(centre.x - wide / 2.0, inner.y),
+            Size::new(wide, inner.height),
+        ),
+        _ => Rect::new(Point::new(inner.x, centre.y - high / 2.0), Size::new(inner.width, high)),
+    }
 }
 
-/// The shapes of a gate past its lane's length inside `body`, from
-/// [`thin_body`]: what a gate cell draws, with a wider frame.
-pub(crate) fn thin_cell(shows: GridAttribute, cell: GridCell, body: Rect, style: &Style) -> Vec<Shape> {
+/// The middle of the room above a chord's strip in the cell inside `inner`,
+/// past its lane's length: where its name, its Rest's bar, or its tie goes.
+pub(crate) fn above_thin_chord(inner: Rect, style: &Style) -> Point {
+    let strip = thin_body(LaneForm::Chords, GridAttribute::Value, inner, style);
+    Point::new(inner.center().x, (inner.y + strip.y) / 2.0)
+}
+
+/// What a step past its lane's length draws inside `body`, from
+/// [`thin_body`]: what a cell of a lane of `form` draws, with a wider frame.
+pub(crate) fn thin_cell(form: LaneForm, shows: GridAttribute, cell: GridCell, body: Rect, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
-    let mut shapes = match shows {
-        GridAttribute::Value => held_shapes(LaneForm::Gates, cell, body, style),
-        _ => attribute_shapes(shows, cell, !cell.on, body, style),
+    let off = matches!(form, LaneForm::Gates | LaneForm::Both) && !cell.on;
+    let held = shows == GridAttribute::Value || form == LaneForm::Chords;
+    let mut shapes = if held {
+        held_shapes(form, cell, body, style)
+    } else {
+        attribute_shapes(shows, cell, off, body, style)
     };
-    if shows != GridAttribute::Value || !cell.on {
+    let filled = held && cell.on && matches!(form, LaneForm::Gates | LaneForm::Chords);
+    if !filled {
         shapes[0] = Shape::new(
             body,
             controls.cell_radius,
@@ -1107,10 +1106,37 @@ pub(crate) fn thin_cell(shows: GridAttribute, cell: GridCell, body: Rect, style:
 }
 
 /// [`thin_cell`] in the cell inside `inner`, with its tick in the corner of
-/// the whole cell, on the bare tile.
-fn thin_shapes(shows: GridAttribute, cell: GridCell, inner: Rect, style: &Style) -> Vec<Shape> {
-    let mut shapes = thin_cell(shows, cell, thin_body(shows, inner, style), style);
-    if !cell.on && cell.hides_attributes(shows) {
+/// the whole cell, on the bare tile, and a chord's Rest or tie above its
+/// strip.
+fn thin_shapes(
+    form: LaneForm,
+    shows: GridAttribute,
+    cell: GridCell,
+    mark: Option<&ChordMark>,
+    inner: Rect,
+    style: &Style,
+) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let cell = GridCell {
+        on: mark.map_or(cell.on, |mark| matches!(mark, ChordMark::Chord { .. })),
+        ..cell
+    };
+    let mut shapes = thin_cell(form, shows, cell, thin_body(form, shows, inner, style), style);
+    let line = |width: f32, height: f32| {
+        let (at, edge) = (above_thin_chord(inner, style), style.surfaces.control_edge);
+        let rect = Rect::new(
+            Point::new(at.x - width / 2.0, at.y - height / 2.0),
+            Size::new(width, height),
+        );
+        Shape::new(rect, 0.0, edge, edge, 0.0)
+    };
+    match mark {
+        Some(ChordMark::Rest) => shapes.push(line(inner.width / 2.0, controls.cell_strip)),
+        Some(ChordMark::Tie) => shapes.push(line(inner.width, controls.body_edge)),
+        _ => {}
+    }
+    let off = matches!(form, LaneForm::Gates | LaneForm::Both) && !cell.on;
+    if off && cell.hides_attributes(shows) {
         let [_, tick] = tick_shapes(inner, style);
         shapes.push(tick);
     }

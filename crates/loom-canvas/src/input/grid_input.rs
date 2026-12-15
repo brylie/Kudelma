@@ -149,9 +149,14 @@ impl CanvasModel<'_> {
         else {
             return None;
         };
-        let (view, origin, _) = self.grid_parts(*module, *widget)?;
+        let (view, origin, data) = self.grid_parts(*module, *widget)?;
         let controls = &self.style.canvas.controls;
-        let inner = view.cell_rect(origin, *lane, *step).expand(-controls.cell_inset);
+        let mut inner = view.cell_rect(origin, *lane, *step).expand(-controls.cell_inset);
+        if data.past_length(*lane, *step) {
+            // As wide as the cell draws there, at its place and height.
+            let body = crate::data_view::thin_body(LaneForm::Both, data.shows, inner, self.style);
+            inner = Rect::new(Point::new(body.x, inner.y), Size::new(body.width, inner.height));
+        }
         let strip = controls.cell_strip.min(inner.height);
         let tile = self.style.surfaces.tile;
         let band = Rect::new(

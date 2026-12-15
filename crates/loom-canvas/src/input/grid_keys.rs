@@ -395,9 +395,9 @@ impl CanvasModel<'_> {
             .and_then(|cells| cells.get(cell.step))
             .copied();
         let empty = held.is_some_and(|held| held.is_empty(form, data.shows));
-        // A gate past the length is thin, so the ring and its band cover its
+        // A step past the length is thin, so the ring and its band cover its
         // ends: it is drawn again inside them, closed.
-        let thin = held.filter(|_| form == crate::data_view::LaneForm::Gates && data.past_length(cell.lane, cell.step));
+        let thin = held.filter(|_| data.past_length(cell.lane, cell.step));
         let mut marks = Marks::default();
         if view.layout == crate::GridLayout::Ring {
             let whole = view.sector(place.origin, cell.lane, cell.step, controls.cell_inset);
@@ -427,12 +427,12 @@ impl CanvasModel<'_> {
         if let Some(held) = thin {
             let inner = view.cell_rect(place, cell.lane, cell.step).expand(-controls.cell_inset);
             let within = inner.expand(-(width + px - controls.cell_inset).max(0.0));
-            let old = crate::data_view::thin_body(data.shows, inner, p);
-            let body = crate::data_view::thin_body(data.shows, within, p);
+            let old = crate::data_view::thin_body(form, data.shows, inner, p);
+            let body = crate::data_view::thin_body(form, data.shows, within, p);
             marks.shapes.insert(0, Shape::new(old, 0.0, tile, tile, 0.0));
             marks
                 .shapes
-                .extend(crate::data_view::thin_cell(data.shows, held, body, p));
+                .extend(crate::data_view::thin_cell(form, data.shows, held, body, p));
         } else if empty {
             let inside = width + px;
             marks.shapes.push(super::overlay::marks::ring(

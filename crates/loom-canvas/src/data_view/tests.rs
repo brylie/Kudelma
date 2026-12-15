@@ -680,12 +680,11 @@ fn a_drag_along_a_lane_stays_in_its_steps() {
 
 /// A lane that plays fewer cells than it draws has a length mark in the
 /// gap after its last played cell, an upright line in the edge colour whose
-/// room is the gap either side of it. Past the length a gate draws thin, in
-/// its own colours with a wider frame and no veil, and a value draws
-/// dimmed: the veil over the cell, then its outline again in the edge
-/// colour, 3:1 on the tile. A lane that plays every cell has none.
+/// room is the gap either side of it. Past the length a cell draws
+/// thin, in its own colours with no veil: a gate as a strip, and a value as
+/// a column with a wider frame. A lane that plays every cell has none.
 #[test]
-fn a_lane_past_its_length_has_a_mark_thin_gates_and_dimmed_values() {
+fn a_lane_past_its_length_has_a_mark_and_thin_cells() {
     let view = grid();
     let origin = Point::new(0.0, 0.0);
     let place = GridPlace::new(origin, 0);
@@ -738,13 +737,20 @@ fn a_lane_past_its_length_has_a_mark_thin_gates_and_dimmed_values() {
     );
     assert!(same(&shapes[2..4], &[thin, Shape::new(line, 0.0, edge, edge, 0.0)]));
     let cell = inner(1, 1);
-    let veil = Shape::new(cell, controls.cell_radius, DARK.veil(), none, 0.0);
-    let outline = Shape::new(cell, controls.cell_radius, none, edge, controls.body_edge);
+    let column = Rect::new(
+        Point::new(cell.center().x - deep / 2.0, cell.y),
+        Size::new(deep, cell.height),
+    );
+    let frame = Shape::new(column, controls.cell_radius, none, edge, controls.cell_thin_edge);
+    let bar = Shape::new(column, controls.cell_radius, value, value, controls.body_edge);
     let at = shapes.len() - 3;
-    assert!(same(&shapes[at..at + 2], &[veil, outline]));
+    assert!(
+        same(&shapes[at..at + 2], &[frame, bar]),
+        "a value of 1 fills its column"
+    );
     assert!(
         loom_style::measure::contrast_ratio(edge, DARK.surfaces.tile) >= 3.0,
-        "a dimmed cell's outline meets the mark floor on the tile"
+        "a thin cell's frame meets the mark floor on the tile"
     );
 }
 
@@ -1333,7 +1339,7 @@ fn a_thin_gate_keeps_its_colours_and_its_scale() {
         ..GridCell::OFF
     };
     for shows in GridAttribute::ALL {
-        let body = thin_body(shows, inner, &DARK);
+        let body = thin_body(LaneForm::Gates, shows, inner, &DARK);
         assert_eq!(body.center(), inner.center(), "{shows:?}");
         let size = if shows == GridAttribute::Chance {
             Size::new(thin, 27.0)
@@ -1341,7 +1347,7 @@ fn a_thin_gate_keeps_its_colours_and_its_scale() {
             Size::new(27.0, thin)
         };
         assert_eq!(body.size(), size, "{shows:?}");
-        let shapes = thin_shapes(shows, half, inner, &DARK);
+        let shapes = thin_shapes(LaneForm::Gates, shows, half, None, inner, &DARK);
         assert_eq!(shapes[0].border_width(), controls.cell_thin_edge);
         // The Chance view draws the chance; the others tick that it hides.
         let last = shapes.last().unwrap().rect();
@@ -1351,8 +1357,8 @@ fn a_thin_gate_keeps_its_colours_and_its_scale() {
             assert!(last[1] + last[3] <= body.y, "{shows:?}: the tick is clear of the strip");
         }
     }
-    let on = thin_shapes(GridAttribute::Value, on(), inner, &DARK);
-    let body = thin_body(GridAttribute::Value, inner, &DARK);
+    let on = thin_shapes(LaneForm::Gates, GridAttribute::Value, on(), None, inner, &DARK);
+    let body = thin_body(LaneForm::Gates, GridAttribute::Value, inner, &DARK);
     let value = DARK.roles.value;
     let filled = Shape::new(body, controls.cell_radius, value, value, controls.body_edge);
     assert!(same(&on, &[filled]));
@@ -1403,4 +1409,74 @@ fn an_off_repeat_on_a_ring_is_one_frame_with_dividers() {
             "the holes are wider than the lines"
         );
     }
+}
+
+/// Past the length a value keeps the height it has in the length, and an on
+/// gate with a value is filled where an off one is hollow.
+#[test]
+fn a_thin_value_keeps_its_height() {
+    let controls = &DARK.canvas.controls;
+    let inner = Rect::new(Point::new(0.0, 0.0), Size::new(27.0, 27.0));
+    let value = DARK.roles.value;
+    for (form, cell, fill, high) in [
+        (LaneForm::Values, at(0.5), value, 13.5),
+        (LaneForm::Values, at(0.01), value, controls.body_edge),
+        (LaneForm::Both, GridCell::new(true, 0.5), value, 13.5),
+        (LaneForm::Both, on(), value, controls.cell_strip),
+        (LaneForm::Both, at(0.8), Color::TRANSPARENT, 21.6),
+        (LaneForm::Both, at(0.01), Color::TRANSPARENT, 2.0 * controls.cell_strip),
+    ] {
+        let shapes = thin_shapes(form, GridAttribute::Value, cell, None, inner, &DARK);
+        let body = thin_body(form, GridAttribute::Value, inner, &DARK);
+        assert_eq!((body.width, body.height), (2.0 * controls.cell_strip, 27.0));
+        let rect = Rect::new(Point::new(body.x, 27.0 - high), Size::new(body.width, high));
+        let bar = Shape::new(rect, controls.cell_radius, fill, value, controls.body_edge);
+        let [x, y, w, h] = shapes[1].rect();
+        assert!(
+            (y - rect.y).abs() < 1e-3 && (h - high).abs() < 1e-3,
+            "{form:?} {cell:?}"
+        );
+        assert_eq!((x, w), (rect.x, rect.width));
+        assert_eq!(shapes[1].border(), bar.border());
+        assert_eq!(shapes[1].fill(), bar.fill());
+    }
+    let empty = thin_shapes(LaneForm::Both, GridAttribute::Value, at(0.0), None, inner, &DARK);
+    assert_eq!(empty.len(), 1, "the frame alone");
+}
+
+/// A chord past the length is a strip at the cell's foot, filled for a chord
+/// alone, with the Rest's bar or the tie above it, clear of it.
+#[test]
+fn a_thin_chord_has_its_strip_at_the_foot() {
+    let controls = &DARK.canvas.controls;
+    let inner = Rect::new(Point::new(0.0, 0.0), Size::new(27.0, 27.0));
+    let foot = 27.0 - 2.0 * controls.cell_strip;
+    let chord = ChordMark::Chord {
+        symbol: "Am".into(),
+        root: "A".into(),
+    };
+    let value = Shape::new(inner, 0.0, DARK.roles.value, DARK.roles.value, 0.0).fill();
+    for (mark, count) in [
+        (chord, 1),
+        (ChordMark::Rest, 2),
+        (ChordMark::Tie, 2),
+        (ChordMark::Empty, 1),
+    ] {
+        let shapes = thin_shapes(
+            LaneForm::Chords,
+            GridAttribute::Value,
+            GridCell::OFF,
+            Some(&mark),
+            inner,
+            &DARK,
+        );
+        assert_eq!(shapes.len(), count, "{mark:?}");
+        assert_eq!(shapes[0].rect(), [0.0, foot, 27.0, 2.0 * controls.cell_strip]);
+        assert_eq!(shapes[0].fill() == value, matches!(mark, ChordMark::Chord { .. }));
+        for above in &shapes[1..] {
+            assert!(above.rect()[1] + above.rect()[3] < foot, "{mark:?}");
+        }
+    }
+    let name = above_thin_chord(inner, &DARK);
+    assert_eq!((name.x, name.y), (13.5, foot / 2.0));
 }
