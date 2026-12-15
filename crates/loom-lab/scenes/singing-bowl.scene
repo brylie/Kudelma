@@ -1,0 +1,17 @@
+# Three singing bowls, left to ring.
+# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+instrument = singing-bowl
+seconds = 21.0
+note = 0 0.9 164.81 0.4
+note = 2 0.9 196.0 0.6
+note = 4 0.9 293.66 0.8
+note = 6 0.9 164.81 1
+note = 8 0.9 196.0 0.3
+instrument = singing-bowl
+lfo = beats 0.1 0.3
+random = hardness 1 0.3
+note = 10.5 0.9 164.81 0.4
+note = 12.5 0.9 196.0 0.6
+note = 14.5 0.9 293.66 0.8
+note = 16.5 0.9 164.81 1
+note = 18.5 0.9 196.0 0.3
