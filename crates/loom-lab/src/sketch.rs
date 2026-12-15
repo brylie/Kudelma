@@ -12,12 +12,12 @@
 
 pub mod bowed;
 pub mod brass;
-pub mod drum;
 pub mod flute;
 pub mod plucks;
 pub mod reed;
 mod ring;
 pub mod shaken;
+pub mod skins;
 pub mod solids;
 mod string;
 
@@ -191,12 +191,6 @@ impl<const N: usize> Modes<N> {
         self.a2[k] = 0.0;
         self.input[k] = 0.0;
         self.gain[k] = 0.0;
-    }
-
-    /// Stops every mode where it is.
-    fn stop(&mut self) {
-        self.y1 = [0.0; N];
-        self.y2 = [0.0; N];
     }
 
     /// The next sample, with `x` pushing every mode.

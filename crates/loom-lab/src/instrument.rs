@@ -144,6 +144,10 @@ pub enum Tuned {
     /// drum's other partials are not its harmonics, so the sound as a whole
     /// repeats at no pitch.
     Partial(f32),
+    /// One partial carries the pitch, as with [`Partial`](Self::Partial) at 1,
+    /// and a hard blow makes it start sharp. The pitch is read this many
+    /// seconds after the blow, when it has come down.
+    Falls(f32),
 }
 
 /// One copy of an instrument: plain DSP code that plays one note.
@@ -184,7 +188,7 @@ pub struct Entry {
 /// Every instrument, in the order of the page's list.
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
-    const ALL: [Entry; 25] = [
+    const ALL: [Entry; 30] = [
         sketch::bowed::ENTRY,
         sketch::plucks::GUITAR_ENTRY,
         sketch::plucks::HARP_ENTRY,
@@ -203,7 +207,12 @@ pub fn catalogue() -> &'static [Entry] {
         sketch::solids::SINGING_BOWL_ENTRY,
         sketch::solids::KALIMBA_ENTRY,
         sketch::solids::CELESTA_ENTRY,
-        sketch::drum::ENTRY,
+        sketch::skins::TIMPANI_ENTRY,
+        sketch::skins::TOM_ENTRY,
+        sketch::skins::BASS_DRUM_ENTRY,
+        sketch::skins::SNARE_DRUM_ENTRY,
+        sketch::skins::FRAME_DRUM_ENTRY,
+        sketch::skins::HAND_DRUM_ENTRY,
         sketch::shaken::MARACAS_ENTRY,
         sketch::shaken::SHAKER_ENTRY,
         sketch::shaken::TAMBOURINE_ENTRY,

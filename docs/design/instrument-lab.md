@@ -101,7 +101,7 @@ The report measures each instrument, and `measure` and `render` measure one soun
 
 It can save a report, compare a run with a saved one, and say what changed. `render` and `sweep` take a `--rate`.
 
-An instrument has as many controls as it needs, at least one, and is measured at notes over its own normal range. A bell or a drum repeats at no pitch, so its tuning is that of the one partial that carries its pitch.
+An instrument has as many controls as it needs, at least one, and is measured at notes over its own normal range. A bell or a drum repeats at no pitch, so its tuning is that of the one partial that carries its pitch. A drum struck hard starts sharp and comes down, so each drum says when its pitch has settled, and it is read there.
 
 **How the numbers are judged.** The [limits](physical-instruments.md#limits) leave three things to be put in numbers. The lab reads them so:
 

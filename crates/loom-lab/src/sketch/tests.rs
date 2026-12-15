@@ -26,8 +26,6 @@ fn a_mode_rings_as_set() {
     let decay = tone::decay_seconds(&read.harmonics[0], read.step).unwrap();
     assert!((decay - 0.5).abs() < 0.01, "{decay}");
     assert_eq!(modes.gain[1], 0.0);
-    modes.stop();
-    assert_eq!(modes.tick(0.0), 0.0);
 }
 
 /// A gesture rises while the note is held, falls after it, and starts at the

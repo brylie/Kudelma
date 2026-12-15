@@ -140,13 +140,23 @@ pub fn tuning(index: usize, hz: f32) -> Tuning {
     }
 }
 
+/// How long a measured note is, in seconds: longer for a drum that takes longer
+/// to come down to its pitch.
+fn seconds_of(entry: &Entry) -> f64 {
+    match entry.tuned {
+        Tuned::Falls(after) => NOTE_SECONDS.max(f64::from(after) + PARTIAL_SECONDS),
+        _ => NOTE_SECONDS,
+    }
+}
+
 /// One note of instrument `index` at its default settings, and how many of its
 /// samples were held at the limit.
 fn one_note(index: usize, hz: f32, velocity: f32, rate: f32) -> (Vec<f32>, u32) {
-    let mut scene = Scene::of_one_note(index, hz, NOTE_SECONDS, NOTE_SECONDS);
+    let seconds = seconds_of(&catalogue()[index]);
+    let mut scene = Scene::of_one_note(index, hz, seconds, seconds);
     scene.notes[0].velocity = velocity;
     let mut player = Player::of_scene(scene, rate);
-    let sound = player.play(NOTE_SECONDS);
+    let sound = player.play(seconds);
     (sound, player.faults().limited)
 }
 
@@ -165,6 +175,11 @@ fn pitch_of(entry: &Entry, sound: &[f32], rate: f64, hz: f32, span: f64) -> Opti
             let ratio = f64::from(ratio);
             let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
             tone::partial_near(window, rate, wanted * ratio, 100.0).map(|found| found / ratio)
+        }
+        Tuned::Falls(after) => {
+            let from = f64::from(after);
+            let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
+            tone::partial_near(window, rate, wanted, 100.0)
         }
     }
 }
@@ -284,9 +299,10 @@ pub fn sweep(index: usize, control: usize, hz: f32, steps: usize, rate: f32) -> 
     );
     for step in 0..steps {
         let value = control_.at(step as f32 / (steps.max(2) - 1) as f32);
-        let mut scene = Scene::of_one_note(index, hz, NOTE_SECONDS, NOTE_SECONDS);
+        let seconds = seconds_of(entry);
+        let mut scene = Scene::of_one_note(index, hz, seconds, seconds);
         scene.controls[control] = value;
-        let samples = Player::of_scene(scene, rate).play(NOTE_SECONDS);
+        let samples = Player::of_scene(scene, rate).play(seconds);
         let (rate, wanted) = (f64::from(rate), f64::from(hz));
         let from = if entry.struck { 0.05 } else { 1.2 };
         let from = (from * rate) as usize;

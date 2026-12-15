@@ -84,6 +84,11 @@ impl<const N: usize> Ring<N> {
         self.gain[k]
     }
 
+    /// How high mode `k` rings now.
+    pub(super) fn height(&self, k: usize) -> f32 {
+        self.re[k].hypot(self.im[k]) * self.gain[k].abs()
+    }
+
     /// Plays mode `k` at `gain` from now on.
     #[inline]
     pub(super) fn louder(&mut self, k: usize, gain: f32) {
