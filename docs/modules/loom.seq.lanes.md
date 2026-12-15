@@ -67,10 +67,10 @@ Four rows of steps, each with its own length and rate, that drift against each o
 - Select: **Source** (`read`)
 - Number: **Division** (`division`)
 - Attribute picker: what the step grid on **Pattern** (`pattern`) shows (Value, Chance, Repeat, Accent)
-- Ring: **Step 1** (`step1`): The step the row plays, counted from 1; 0 before its first., out of **Steps 1** (`steps1`)
-- Ring: **Step 2** (`step2`): The step the row plays, counted from 1; 0 before its first., out of **Steps 2** (`steps2`)
-- Ring: **Step 3** (`step3`): The step the row plays, counted from 1; 0 before its first., out of **Steps 3** (`steps3`)
-- Ring: **Step 4** (`step4`): The step the row plays, counted from 1; 0 before its first., out of **Steps 4** (`steps4`)
+- Ring: **Step 1** (`step1`), out of **Steps 1** (`steps1`): The step the row plays, counted from 1; 0 before its first.
+- Ring: **Step 2** (`step2`), out of **Steps 2** (`steps2`): The step the row plays, counted from 1; 0 before its first.
+- Ring: **Step 3** (`step3`), out of **Steps 3** (`steps3`): The step the row plays, counted from 1; 0 before its first.
+- Ring: **Step 4** (`step4`), out of **Steps 4** (`steps4`): The step the row plays, counted from 1; 0 before its first.
 - Step grid: **Pattern** (`pattern`), lanes Row 1, Row 2, Row 3, Row 4
 - Number: **Steps 1** (`steps1`)
 - Select: **Rate 1** (`rate1`)
