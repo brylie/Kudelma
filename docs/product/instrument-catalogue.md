@@ -23,11 +23,13 @@ A step is finished when it passes its [gate](../design/physical-instruments.md#t
 
 **Places to stop, review, and merge:**
 
-| When | What is merged | What Brylie does |
+| When | What is committed or merged | What Brylie does |
 |---|---|---|
-| A step passes its gate | One pull request: the sketch or algorithm, its tests, scenes, and findings. `main` is complete after each one. | Reviews, merges, and listens when there is time |
-| A family's specification is agreed | One pull request: its modules, faces, help, and an example patch | Plays it in the app |
-| A stage ends | One pull request: a scene where the stage's instruments play together, and improvements to the weakest | Listens to the whole, and says what to improve before the next stage |
+| A step passes its gate | One or more commits on the stage's branch: the sketch or algorithm, its tests, scenes, and findings | Nothing. The work goes on. |
+| A family's specification is agreed | Commits on the branch of the stage that is open: its modules, faces, help, and an example patch | Agrees to the draft, and plays the module in the app |
+| A stage ends | One pull request with the whole stage: every step, the agreed modules, a scene where the stage's instruments play together, and improvements to the weakest | Reviews, merges, listens to the whole, and says what to improve |
+
+The agent works at most one stage ahead of this review ([working without stopping](../design/physical-instruments.md#working-without-stopping), rule 4).
 
 ### Stage A. Things that ring by themselves
 
