@@ -558,6 +558,11 @@ crate::group! {
         playing_marker_height: Size,
         /// The room between the marker and the top of its column.
         playing_marker_gap: Size,
+        /// The width of the frame of an off gate past its lane's length on
+        /// rows, a cell only two `cell_strip`s deep. It is wider than
+        /// `body_edge` so that, at the default zoom, each edge is 3:1 on the
+        /// tile wherever it falls between two screen pixels.
+        cell_thin_edge: Size,
         /// The pointer that marks step 1 in the middle of a ring grid: its
         /// width and its depth (panel-widgets.md, Step grid, Layouts).
         ring_pointer: [Size; 2],

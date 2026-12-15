@@ -149,7 +149,7 @@ fn each_form_draws_its_cell_by_shape() {
     let style = &DARK;
     let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
     let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
-    let (radius, width) = (style.canvas.controls.cell_radius, style.canvas.controls.edge);
+    let (radius, width) = (style.canvas.controls.cell_radius, style.canvas.controls.body_edge);
     let frame = |fill, border| Shape::new(inner, radius, fill, border, style.canvas.controls.body_edge);
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
     let bar = |fill, border| Shape::new(half, radius, fill, border, width);
@@ -203,11 +203,11 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     let controls = &style.canvas.controls;
     let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
     let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
-    let (radius, width) = (controls.cell_radius, controls.edge);
+    let (radius, width) = (controls.cell_radius, controls.body_edge);
     let frame = Shape::new(inner, radius, none, edge, controls.body_edge);
     let filled = |rect| Shape::new(rect, radius, value, value, width);
     let outlined = |rect| Shape::new(rect, radius, none, value, width);
-    let side = controls.cell_tick_side + 2.0 * width;
+    let side = controls.cell_tick_side + 2.0 * controls.edge;
     let band = Rect::new(
         Point::new(30.0 - controls.body_edge - side, 20.0 + controls.body_edge),
         Size::new(side, side),
@@ -215,7 +215,13 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     let tile = style.surfaces.tile;
     let tick = [
         Shape::new(band, 0.0, tile, tile, 0.0),
-        Shape::new(band.expand(-width), 0.0, controls.cell_tick, controls.cell_tick, 0.0),
+        Shape::new(
+            band.expand(-controls.edge),
+            0.0,
+            controls.cell_tick,
+            controls.cell_tick,
+            0.0,
+        ),
     ];
     let with_tick = |mut shapes: Vec<Shape>| {
         shapes.extend(tick);
@@ -229,6 +235,8 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     };
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
     let sliver = Rect::new(Point::new(10.0, 40.0 - width), Size::new(20.0, width));
+    let high = 2.0 * controls.cell_strip;
+    let least = Rect::new(Point::new(10.0, 40.0 - high), Size::new(20.0, high));
     let gap = controls.cell_segment_gap;
     let segments = |parts: u8, mark: &dyn Fn(Rect) -> Shape| {
         let wide = (20.0 - gap * f32::from(parts - 1)) / f32::from(parts);
@@ -293,8 +301,9 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
         ),
         (GridAttribute::Repeat, marked, with_tick(with(segments(4, &outlined)))),
         (GridAttribute::Accent, marked, with_tick(vec![frame, outlined(inner)])),
-        // A chance of 0 is a sliver on the baseline, an edge line high:
-        // filled on an on gate, outlined on an off one, never the empty cell.
+        // A chance of 0 is a sliver on the baseline on an on gate, and on an
+        // off one a hollow bar two strips high, so its inside shows: never
+        // the empty cell.
         (
             GridAttribute::Chance,
             GridCell {
@@ -310,7 +319,7 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
                 chance: 0.0,
                 ..GridCell::OFF
             },
-            vec![frame, outlined(sliver)],
+            vec![frame, outlined(least)],
         ),
         // The Value view hides every attribute.
         (GridAttribute::Value, marked, with_tick(vec![frame])),
@@ -343,7 +352,7 @@ fn an_off_gate_at_a_low_value_is_not_an_on_gate_at_0() {
         style.roles.value,
         Color::TRANSPARENT,
         style.canvas.controls.cell_radius,
-        style.canvas.controls.edge,
+        style.canvas.controls.body_edge,
     );
     let rise = |height: f32, fill| {
         let rect = Rect::new(Point::new(0.0, 27.0 - height), Size::new(27.0, height));
@@ -366,7 +375,7 @@ fn a_bar_is_never_taller_than_its_cell() {
     let controls = &tall.canvas.controls;
     let value = tall.roles.value;
     for (cell, fill) in [(on(), value), (at(0.15), Color::TRANSPARENT)] {
-        let full = Shape::new(inner, controls.cell_radius, fill, value, controls.edge);
+        let full = Shape::new(inner, controls.cell_radius, fill, value, controls.body_edge);
         let shapes = cell_shapes(LaneForm::Both, GridAttribute::Value, cell, inner, &tall);
         assert!(same(&shapes[1..], &[full]), "{cell:?}");
     }
@@ -659,11 +668,12 @@ fn a_drag_along_a_lane_stays_in_its_steps() {
 
 /// A lane that plays fewer cells than it draws has a length mark in the
 /// gap after its last played cell, an upright line in the edge colour whose
-/// room is the gap either side of it, and its cells past the length draw
+/// room is the gap either side of it. Past the length a gate draws thin, in
+/// its own colours with a wider frame and no veil, and a value draws
 /// dimmed: the veil over the cell, then its outline again in the edge
 /// colour, 3:1 on the tile. A lane that plays every cell has none.
 #[test]
-fn a_lane_past_its_length_has_a_mark_and_dimmed_cells() {
+fn a_lane_past_its_length_has_a_mark_thin_gates_and_dimmed_values() {
     let view = grid();
     let origin = Point::new(0.0, 0.0);
     let place = GridPlace::new(origin, 0);
@@ -691,26 +701,35 @@ fn a_lane_past_its_length_has_a_mark_and_dimmed_cells() {
     assert_eq!(view.cell_at(place, &short, dimmed), Some((0, 2)));
     let rect = Rect::new(origin, Size::new(11.0 * GRID, 5.0 * GRID));
     let place = GridPlace::new(rect.position(), 0);
+    let short = GridData {
+        lengths: vec![2, 1],
+        ..short
+    };
     let shapes = grid_picture(&view, &short, place, &DARK).shapes;
-    assert_eq!(shapes.len(), 3 + 2 + 1 + 2 + 2);
     let controls = &DARK.canvas.controls;
-    let edge = DARK.surfaces.control_edge;
-    let inner = view.cell_rect(place, 0, 2).expand(-inset);
-    let veil = Shape::new(inner, controls.cell_radius, DARK.veil(), Color::TRANSPARENT, 0.0);
-    let outline = Shape::new(
-        inner,
-        controls.cell_radius,
-        Color::TRANSPARENT,
-        edge,
-        controls.body_edge,
+    let (edge, none) = (DARK.surfaces.control_edge, Color::TRANSPARENT);
+    let inner = |lane, step| view.cell_rect(place, lane, step).expand(-inset);
+    // Every shape of the gate lane: two whole cells, one thin, and the mark.
+    let cell = inner(0, 2);
+    let deep = 2.0 * controls.cell_strip;
+    let strip = Rect::new(
+        Point::new(cell.x, cell.center().y - deep / 2.0),
+        Size::new(cell.width, deep),
     );
-    assert!(same(&shapes[3..5], &[veil, outline]));
+    assert!(short.lanes[0][2].on, "an on gate");
+    let value = DARK.roles.value;
+    let thin = Shape::new(strip, controls.cell_radius, value, value, controls.body_edge);
     let room = view.mark_rect(place, &short, 0, inset).unwrap();
     let line = Rect::new(
         Point::new(room.center().x - controls.edge / 2.0, room.y + inset),
         Size::new(controls.edge, side - 2.0 * inset),
     );
-    assert!(same(&shapes[5..6], &[Shape::new(line, 0.0, edge, edge, 0.0)]));
+    assert!(same(&shapes[2..4], &[thin, Shape::new(line, 0.0, edge, edge, 0.0)]));
+    let cell = inner(1, 1);
+    let veil = Shape::new(cell, controls.cell_radius, DARK.veil(), none, 0.0);
+    let outline = Shape::new(cell, controls.cell_radius, none, edge, controls.body_edge);
+    let at = shapes.len() - 3;
+    assert!(same(&shapes[at..at + 2], &[veil, outline]));
     assert!(
         loom_style::measure::contrast_ratio(edge, DARK.surfaces.tile) >= 3.0,
         "a dimmed cell's outline meets the mark floor on the tile"
@@ -1286,4 +1305,58 @@ fn a_sector_s_box_holds_its_curve() {
     assert!((bounds.x - 10.0 * (quarter / 2.0).sin()).abs() < 1e-4);
     let gone = sector.trim(100.0);
     assert!(gone.sweep >= 0.0 && gone.outer >= gone.inner);
+}
+
+/// Past its lane's length a gate keeps its colours, and each view draws in
+/// the part its value does not need: a chance in a column as tall as the
+/// cell, at the scale it has in the length, and the rest in a strip. The
+/// tick stands in the whole cell's corner, clear of both.
+#[test]
+fn a_thin_gate_keeps_its_colours_and_its_scale() {
+    let controls = &DARK.canvas.controls;
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(27.0, 27.0));
+    let thin = 2.0 * controls.cell_strip;
+    let half = GridCell {
+        chance: 0.5,
+        ..GridCell::OFF
+    };
+    for shows in GridAttribute::ALL {
+        let body = thin_body(shows, inner, &DARK);
+        assert_eq!(body.center(), inner.center(), "{shows:?}");
+        let size = if shows == GridAttribute::Chance {
+            Size::new(thin, 27.0)
+        } else {
+            Size::new(27.0, thin)
+        };
+        assert_eq!(body.size(), size, "{shows:?}");
+        let shapes = thin_shapes(shows, half, inner, &DARK);
+        assert_eq!(shapes[0].border_width(), controls.cell_thin_edge);
+        // The Chance view draws the chance; the others tick that it hides.
+        let last = shapes.last().unwrap().rect();
+        if shows == GridAttribute::Chance {
+            assert_eq!(last, [body.x, 20.0 + 13.5, thin, 13.5]);
+        } else {
+            assert!(last[1] + last[3] <= body.y, "{shows:?}: the tick is clear of the strip");
+        }
+    }
+    let on = thin_shapes(GridAttribute::Value, on(), inner, &DARK);
+    let body = thin_body(GridAttribute::Value, inner, &DARK);
+    let value = DARK.roles.value;
+    let filled = Shape::new(body, controls.cell_radius, value, value, controls.body_edge);
+    assert!(same(&on, &[filled]));
+}
+
+/// A chance past a ring's length is a narrow part of the ring's full depth,
+/// so 50% and 100% are as far apart as in the length.
+#[test]
+fn a_chance_past_a_ring_s_length_keeps_its_scale() {
+    let view = rings();
+    let thin = 2.0 * DARK.canvas.controls.cell_strip;
+    for lane in 0..2 {
+        let whole = view.sector(Point::ORIGIN, lane, 5, DARK.canvas.controls.cell_inset);
+        let chance = whole.past_length(GridAttribute::Chance, &DARK);
+        assert_eq!((chance.inner, chance.outer), (whole.inner, whole.outer));
+        assert!((chance.sweep * chance.middle() - thin).abs() < 1e-3);
+        assert_eq!(whole.past_length(GridAttribute::Repeat, &DARK), whole.thin(thin));
+    }
 }

@@ -992,11 +992,16 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         let marks = data.chord_marks.get(lane).filter(|_| form == LaneForm::Chords);
         for step in view.in_view(place, data, lane) {
             let inner = view.cell_rect(place, lane, step).expand(-inset);
+            let past = data.past_length(lane, step);
+            if past && form == LaneForm::Gates {
+                shapes.extend(thin_shapes(data.shows, cells[step], inner, style));
+                continue;
+            }
             match marks.and_then(|marks| marks.get(step)) {
                 Some(mark) => shapes.extend(chord_shapes(mark, inner, style)),
                 None => shapes.extend(cell_shapes(form, data.shows, cells[step], inner, style)),
             }
-            if data.past_length(lane, step) {
+            if past {
                 shapes.push(Shape::new(
                     inner,
                     controls.cell_radius,
@@ -1064,6 +1069,54 @@ fn bar_shapes(view: &GridView, data: &GridData, place: GridPlace, style: &Style)
     shapes
 }
 
+/// The part of the cell inside `inner` that a gate past its lane's length
+/// draws in, in the view `shows`: two strips deep on the cell's middle line,
+/// or in the Chance view, as wide and as tall as the cell, so the height
+/// keeps its scale (panel-widgets.md, Step grid, Cells).
+pub(crate) fn thin_body(shows: GridAttribute, inner: Rect, style: &Style) -> Rect {
+    let thin = 2.0 * style.canvas.controls.cell_strip;
+    let size = match shows {
+        GridAttribute::Chance => Size::new(thin.min(inner.width), inner.height),
+        _ => Size::new(inner.width, thin.min(inner.height)),
+    };
+    let centre = inner.center();
+    Rect::new(
+        Point::new(centre.x - size.width / 2.0, centre.y - size.height / 2.0),
+        size,
+    )
+}
+
+/// The shapes of a gate past its lane's length inside `body`, from
+/// [`thin_body`]: what a gate cell draws, with a wider frame.
+pub(crate) fn thin_cell(shows: GridAttribute, cell: GridCell, body: Rect, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let mut shapes = match shows {
+        GridAttribute::Value => held_shapes(LaneForm::Gates, cell, body, style),
+        _ => attribute_shapes(shows, cell, !cell.on, body, style),
+    };
+    if shows != GridAttribute::Value || !cell.on {
+        shapes[0] = Shape::new(
+            body,
+            controls.cell_radius,
+            Color::TRANSPARENT,
+            style.surfaces.control_edge,
+            controls.cell_thin_edge,
+        );
+    }
+    shapes
+}
+
+/// [`thin_cell`] in the cell inside `inner`, with its tick in the corner of
+/// the whole cell, on the bare tile.
+fn thin_shapes(shows: GridAttribute, cell: GridCell, inner: Rect, style: &Style) -> Vec<Shape> {
+    let mut shapes = thin_cell(shows, cell, thin_body(shows, inner, style), style);
+    if !cell.on && cell.hides_attributes(shows) {
+        let [_, tick] = tick_shapes(inner, style);
+        shapes.push(tick);
+    }
+    shapes
+}
+
 /// The shapes of one cell of a lane of `form` inside `inner`, in the view
 /// `shows`: its frame, what it holds, and its tick (panel-widgets.md, Step
 /// grid, Step attributes). In an attribute view a step that plays draws its
@@ -1094,7 +1147,7 @@ fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect
         style.roles.value,
         style.surfaces.control_edge,
         controls.cell_radius,
-        controls.edge,
+        controls.body_edge,
     );
     let mut shapes = vec![Shape::new(inner, radius, Color::TRANSPARENT, edge, controls.body_edge)];
     if off && cell.shows_default(shows) {
@@ -1109,7 +1162,7 @@ fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect
     match shows {
         GridAttribute::Chance => {
             let height = (inner.height * cell.chance.clamp(0.0, 1.0))
-                .max(width)
+                .max(least_bar(off, style))
                 .min(inner.height);
             let top = inner.y + inner.height - height;
             shapes.push(mark(Rect::new(
@@ -1130,6 +1183,17 @@ fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect
         _ => {}
     }
     shapes
+}
+
+/// The least height of a chance's bar. An off gate's is hollow, and two
+/// strips high, so its inside shows and it never reads as an on gate's.
+pub(crate) fn least_bar(off: bool, style: &Style) -> f32 {
+    let controls = &style.canvas.controls;
+    if off {
+        2.0 * controls.cell_strip
+    } else {
+        controls.body_edge
+    }
 }
 
 /// The tick in the top right corner inside `inner`: a square in
@@ -1194,14 +1258,14 @@ fn held_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Ve
         let height = (inner.height * cell.value.clamp(0.0, 1.0)).max(least).min(inner.height);
         let top = inner.y + inner.height - height;
         let rect = Rect::new(Point::new(inner.x, top), Size::new(inner.width, height));
-        Shape::new(rect, controls.cell_radius, fill, border, controls.edge)
+        Shape::new(rect, controls.cell_radius, fill, border, controls.body_edge)
     };
     let empty = Color::TRANSPARENT;
     match form {
         LaneForm::Gates | LaneForm::Chords if cell.on => vec![frame(value, value)],
         LaneForm::Gates | LaneForm::Chords => vec![frame(empty, edge)],
-        // A value that is set shows: its bar is at least an edge line high.
-        LaneForm::Values if cell.value > 0.0 => vec![frame(empty, edge), bar(value, value, controls.edge)],
+        // A value that is set shows: its bar is at least a frame's line high.
+        LaneForm::Values if cell.value > 0.0 => vec![frame(empty, edge), bar(value, value, controls.body_edge)],
         LaneForm::Values => vec![frame(empty, edge)],
         // An on gate is a filled bar, at least a strip high, so a gate on at
         // value 0 still shows filled. An off gate keeps its value as a

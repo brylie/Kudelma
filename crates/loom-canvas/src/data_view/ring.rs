@@ -2,7 +2,7 @@
 //! (panel-widgets.md, Step grid, Layouts, Ring). A cell is a sector of its
 //! lane's ring, so every picture and mark here is made of arcs.
 
-use super::{GridAttribute, GridCell, GridData, GridPlace, GridView};
+use super::{GridAttribute, GridCell, GridData, GridPlace, GridView, least_bar};
 use crate::gpu::Arc as ArcShape;
 use crate::scene::GRID;
 use loom_style::Style;
@@ -64,6 +64,28 @@ impl Sector {
             inner: middle - half,
             outer: middle + half,
             ..*self
+        }
+    }
+
+    /// Its part `width` wide round the middle of the ring, as deep as it.
+    pub fn narrow(&self, width: f32) -> Self {
+        let sweep = (width / self.middle().max(f32::EPSILON)).min(self.sweep);
+        Self {
+            start: self.start + (self.sweep - sweep) * 0.5,
+            sweep,
+            ..*self
+        }
+    }
+
+    /// The part of this cell that a gate past its lane's length draws in,
+    /// in the view `shows`: a strip along the middle of the ring, or in the
+    /// Chance view, a narrow part of the full depth, so the chance keeps its
+    /// scale.
+    pub fn past_length(&self, shows: GridAttribute, style: &Style) -> Self {
+        let thin = 2.0 * style.canvas.controls.cell_strip;
+        match shows {
+            GridAttribute::Chance => self.narrow(thin),
+            _ => self.thin(thin),
         }
     }
 
@@ -200,7 +222,7 @@ impl GridView {
 }
 
 /// The cells of the ring grid `view` at `place`. A cell past its lane's
-/// length is a thin strip in its own colour, not dimmed, since its on and
+/// length is thin, in its own colour, not dimmed, since its on and
 /// off can still be changed and must stay readable.
 pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<ArcShape> {
     let controls = &style.canvas.controls;
@@ -208,12 +230,21 @@ pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &
     for (lane, cells) in data.lanes.iter().enumerate().take(view.lanes.len()) {
         for step in view.in_view(place, data, lane) {
             let whole = view.sector(place.origin, lane, step, controls.cell_inset);
-            let body = if data.past_length(lane, step) {
-                whole.thin(2.0 * controls.cell_strip)
+            let held = cells[step];
+            let past = data.past_length(lane, step);
+            let body = if past {
+                whole.past_length(data.shows, style)
             } else {
                 whole
             };
-            cell(cells[step], data.shows, body, style, &mut arcs);
+            cell(held, data.shows, body, style, &mut arcs);
+            if !held.on && held.hides_attributes(data.shows) {
+                // A thin cell leaves bare tile in the corner, so its tick
+                // needs no band.
+                let [band, tick] = tick(whole, style);
+                arcs.extend((!past).then_some(band));
+                arcs.push(tick);
+            }
         }
     }
     arcs
@@ -223,7 +254,7 @@ pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &
 /// draws: filled when on and a frame when off, or its attribute, filled on a
 /// step that plays and outlined on one that does not. A chance reaches out
 /// from the inner edge, and a repeat's segments follow each other round.
-fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &Style, arcs: &mut Vec<ArcShape>) {
+pub(crate) fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &Style, arcs: &mut Vec<ArcShape>) {
     let controls = &style.canvas.controls;
     let value = style.roles.value;
     let frame = body.frame(controls.body_edge, style.surfaces.control_edge);
@@ -231,7 +262,7 @@ fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &Style, arcs:
         if cell.on {
             arcs.push(part.fill(value));
         } else {
-            arcs.extend(part.frame(controls.edge, value));
+            arcs.extend(part.frame(controls.body_edge, value));
         }
     };
     if shows == GridAttribute::Value && cell.on {
@@ -243,7 +274,9 @@ fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &Style, arcs:
         match shows {
             GridAttribute::Chance => {
                 let depth = body.outer - body.inner;
-                let high = (depth * cell.chance.clamp(0.0, 1.0)).max(controls.edge).min(depth);
+                let high = (depth * cell.chance.clamp(0.0, 1.0))
+                    .max(least_bar(!cell.on, style))
+                    .min(depth);
                 let outer = body.inner + high;
                 mark(Sector { outer, ..body }, arcs);
             }
@@ -260,21 +293,26 @@ fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &Style, arcs:
             _ => {}
         }
     }
-    if !cell.on && cell.hides_attributes(shows) {
-        // The tick, in the outer corner at the cell's end: the corner a rows
-        // cell has at its top right.
-        let inside = body.trim(controls.body_edge);
-        let side = (controls.cell_tick_side + 2.0 * controls.edge).min(inside.outer - inside.inner);
-        let sweep = (side / inside.middle()).min(inside.sweep);
-        let band = Sector {
-            inner: inside.outer - side,
-            start: inside.start + inside.sweep - sweep,
-            sweep,
-            ..inside
-        };
-        arcs.push(band.fill(style.surfaces.tile));
-        arcs.push(band.trim(controls.edge).fill(controls.cell_tick));
-    }
+}
+
+/// An off cell's tick and the band of tile colour under it, in the outer
+/// corner at the end of the cell `whole`: the corner a rows cell has at its
+/// top right.
+fn tick(whole: Sector, style: &Style) -> [ArcShape; 2] {
+    let controls = &style.canvas.controls;
+    let inside = whole.trim(controls.body_edge);
+    let side = (controls.cell_tick_side + 2.0 * controls.edge).min(inside.outer - inside.inner);
+    let sweep = (side / inside.middle()).min(inside.sweep);
+    let band = Sector {
+        inner: inside.outer - side,
+        start: inside.start + inside.sweep - sweep,
+        sweep,
+        ..inside
+    };
+    [
+        band.fill(style.surfaces.tile),
+        band.trim(controls.edge).fill(controls.cell_tick),
+    ]
 }
 
 /// The pointer in the hole that marks step 1, a little inside the innermost

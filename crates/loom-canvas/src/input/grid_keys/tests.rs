@@ -1315,3 +1315,46 @@ fn focus_nests_inside_the_playing_mark() {
         }
     }
 }
+
+/// A focused gate past the length is drawn again inside the focus ring and
+/// its band, so the ring covers none of its frame, on rows and on a ring.
+#[test]
+fn focus_on_a_thin_gate_leaves_its_frame_closed() {
+    let selected = BTreeSet::from([TILE]);
+    let off = vec![GridCell::new(false, 0.0); 4];
+    let mut views = DataViews::default();
+    views.set(
+        TILE,
+        GRID_WIDGET,
+        GridData {
+            lanes: vec![off.clone(), off.clone(), off.clone(), off],
+            lengths: vec![2, 4, 4, 4],
+            ..GridData::default()
+        },
+    );
+    let cell = GridFocus {
+        lane: GATE,
+        step: 3,
+        grab: false,
+    };
+    for layout in [crate::GridLayout::Rows, crate::GridLayout::Ring] {
+        let scene = scene_laid(false, layout);
+        let canvas = CanvasModel::new(&scene, &selected).data(&views);
+        let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+        assert!(data.past_length(GATE, 3), "step 4 of 2");
+        let style = canvas.style;
+        let covered = style.canvas.part_focus_ring_width + 1.0;
+        let marks = canvas.cell_focus(TILE, GRID_WIDGET, cell, 1.0).unwrap();
+        if layout == crate::GridLayout::Rows {
+            let inside = view.cell_rect(place, GATE, 3).expand(-covered);
+            let body = marks.shapes.last().unwrap().rect();
+            assert_eq!((body[0], body[2]), (inside.x, inside.width));
+        } else {
+            let whole = view.sector(place.origin, GATE, 3, style.canvas.controls.cell_inset);
+            let body = whole.trim(covered).past_length(data.shows, style);
+            let frame = body.frame(style.canvas.controls.body_edge, style.surfaces.control_edge);
+            let bytes = |arcs: &[crate::gpu::Arc]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
+            assert_eq!(bytes(&marks.arcs[marks.arcs.len() - 4..]), bytes(&frame));
+        }
+    }
+}
