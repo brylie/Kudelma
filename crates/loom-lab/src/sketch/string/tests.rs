@@ -17,7 +17,9 @@ fn nylon(hz: f32, stiffness: f32) -> Make {
     Make {
         hz,
         ring: 4.0,
+        middle_ring: 3.0,
         high_ring: 0.8,
+        middle_hz: 900.0,
         high_hz: 2500.0,
         stiffness,
     }

@@ -4,10 +4,11 @@
 //! string (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, *Computer
 //! Music Journal* 7(2), 1983). Once round it passes:
 //!
-//! - **a loss filter**, one pole, set so that the first partial and a high one
-//!   each die in the time asked for (V. Välimäki, J. Huopaniemi, M.
-//!   Karjalainen, and Z. Jánosy, *J. Audio Eng. Soc.* 44(5), 1996: the same
-//!   filter, fitted to measured decays);
+//! - **a loss filter**, two poles, set so that the first partial, a middle one,
+//!   and a high one each die in the time asked for (V. Välimäki, J. Huopaniemi,
+//!   M. Karjalainen, and Z. Jánosy, *J. Audio Eng. Soc.* 44(5), 1996, fit one
+//!   pole to measured decays). One pole falls at once and then levels off. A
+//!   real string's losses stay level and then rise, which two can follow;
 //! - **all-pass filters** that let high partials go round a little faster, as a
 //!   stiff string does (D. A. Jaffe and J. O. Smith, 1983; a chain of equal
 //!   ones: S. A. Van Duyne and J. O. Smith, *Proc. ICMC*, 1994).
@@ -29,9 +30,11 @@ pub(super) struct Make {
     pub hz: f32,
     /// How long the first partial takes to fall by 60 dB, in seconds.
     pub ring: f32,
-    /// The same for a partial near `high_hz`.
+    /// The same for a partial near `middle_hz` and one near `high_hz`.
+    pub middle_ring: f32,
     pub high_ring: f32,
-    /// The pitch of that partial, in hertz.
+    /// The pitches of those partials, in hertz.
+    pub middle_hz: f32,
     pub high_hz: f32,
     /// How stiff it is: partial `n` is at `n hz sqrt((1 + B n²) / (1 + B))`.
     pub stiffness: f32,
@@ -42,9 +45,9 @@ pub(super) struct Make {
 pub(super) struct Loop {
     /// Samples the delay line holds.
     delay: f32,
-    /// The loss filter's gain and pole.
+    /// The loss filter's gain.
     keep: f32,
-    pole: f32,
+    loss: Loss,
     /// The all-pass filters' coefficient.
     bend: f32,
 }
@@ -59,10 +62,78 @@ fn all_pass_delay(bend: f32, turn: f32) -> f32 {
     (below - above) / turn
 }
 
-/// How far the loss filter delays it.
-fn loss_delay(pole: f32, turn: f32) -> f32 {
-    let (sin, cos) = turn.sin_cos();
-    (pole * sin).atan2(1.0 - pole * cos) / turn
+/// A filter of two poles, `1 / (p + q z⁻¹ + r z⁻²)`, which keeps the whole of a
+/// steady value.
+///
+/// Its size is `|H|² = 1 / (1 + a x + b x²)`, where `x` is `4 sin²(w / 2)`. With
+/// `a` and `b` of 0 or more it only ever falls, so a loop through it never grows.
+#[derive(Debug, Clone, Copy)]
+struct Loss {
+    p: f32,
+    q: f32,
+    r: f32,
+}
+
+impl Default for Loss {
+    fn default() -> Self {
+        Self { p: 1.0, q: 0.0, r: 0.0 }
+    }
+}
+
+/// `x` of a sine that turns `turn` radians in each sample.
+fn bend_of(turn: f32) -> f32 {
+    4.0 * (0.5 * turn).sin().powi(2)
+}
+
+impl Loss {
+    /// The filter whose size falls by a factor of `exp(-drop)` from the sine
+    /// `first` to each of two more, given as `(turn, drop)`. The last is met
+    /// for certain, and the one before it as nearly as a filter that only falls
+    /// can.
+    fn through(first: f32, middle: (f32, f32), high: (f32, f32)) -> Self {
+        let near = bend_of(first);
+        // a (x - k near) + b (x² - k near²) = k - 1, with k = exp(2 drop).
+        let line = |(turn, drop): (f32, f32)| {
+            let (x, over) = (bend_of(turn), (2.0 * drop).exp_m1());
+            let k = 1.0 + over;
+            [x - k * near, x * x - k * near * near, over]
+        };
+        let [a1, b1, c1] = line(middle);
+        let [a2, b2, c2] = line(high);
+        let alone = |part: f32| if part > 0.0 { (c2 / part).max(0.0) } else { 0.0 };
+        let det = a1 * b2 - a2 * b1;
+        let (a, b) = if middle.0 <= 1.01 * first || middle.0 >= 0.99 * high.0 || det.abs() < 1e-12 {
+            (alone(a2), 0.0)
+        } else {
+            let (a, b) = ((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det);
+            if b < 0.0 {
+                (alone(a2), 0.0)
+            } else if a < 0.0 {
+                (0.0, alone(b2))
+            } else {
+                (a, b)
+            }
+        };
+        // From the size at half the rate, p + r and q, and from b, p r.
+        let top = (1.0 + 4.0 * a + 16.0 * b).sqrt();
+        let sum = 0.5 * (1.0 + top);
+        let p = 0.5 * (sum + (sum * sum - 4.0 * b).max(0.0).sqrt());
+        Self {
+            p,
+            q: 0.5 * (1.0 - top),
+            r: b / p,
+        }
+    }
+
+    /// The size of a sine that turns `turn` radians in each sample, and how far
+    /// it is delayed, in samples.
+    fn does(&self, turn: f32) -> (f32, f32) {
+        let (sin, cos) = turn.sin_cos();
+        let (sin2, cos2) = (2.0 * turn).sin_cos();
+        let across = self.p + self.q * cos + self.r * cos2;
+        let up = -(self.q * sin + self.r * sin2);
+        (1.0 / across.hypot(up), up.atan2(across) / turn)
+    }
 }
 
 impl Loop {
@@ -87,24 +158,24 @@ impl Loop {
         // every rate can hold it.
         let number = (make.high_hz / hz).round().clamp(2.0, (16_000.0 / hz).max(2.0));
         let high = (turn * number).min(0.8 * PI);
-        // What each partial keeps in one turn round the string.
-        let left = |seconds: f32| (-LN_1000 / (seconds.max(0.01) * hz)).exp();
-        let (low_left, high_left) = (left(make.ring), left(make.high_ring.min(make.ring)));
-        let fall = (high_left / low_left).powi(2).min(0.999_999);
-        // |H|² = g² (1 - a)² / (1 - 2 a cos w + a²): `a` gives the fall from
-        // the first partial to the high one.
-        let (near, far) = (turn.cos(), high.cos());
-        let (one, two) = (1.0 - fall, near - fall * far);
-        let pole = ((two - (two * two - one * one).max(0.0).sqrt()) / one).clamp(0.0, 0.98);
-        let size = |cos: f32| (1.0 - pole) / (1.0 - 2.0 * pole * cos + pole * pole).sqrt();
-        let keep = (low_left / size(near)).min(0.999_99);
+        let between = (make.middle_hz / hz).round().clamp(1.0, number);
+        // How much less than the first a partial keeps in one turn round the
+        // string, as a power of e.
+        let lost = |seconds: f32| LN_1000 / (seconds.max(0.01) * hz);
+        let drop = |seconds: f32| lost(seconds.min(make.ring)) - lost(make.ring);
+        let loss = Loss::through(
+            turn,
+            (turn * between, drop(make.middle_ring)),
+            (high, drop(make.high_ring)),
+        );
+        let keep = ((-lost(make.ring)).exp() / loss.does(turn).0).min(0.999_99);
         let period = rate / hz;
         let bend = known.unwrap_or_else(|| {
             // The all-pass chain delays the first partial more than the high
             // one, by what the stiffness takes off the high one's round trip.
             let stretch = ((1.0 + make.stiffness * number * number) / (1.0 + make.stiffness)).sqrt();
             let high = (turn * number * stretch).min(0.9 * PI);
-            let wanted = period * (1.0 - 1.0 / stretch) - (loss_delay(pole, turn) - loss_delay(pole, high));
+            let wanted = period * (1.0 - 1.0 / stretch) - (loss.does(turn).1 - loss.does(high).1);
             if wanted <= 0.0 {
                 return 0.0;
             }
@@ -123,11 +194,11 @@ impl Loop {
             }
             least
         });
-        let filters = loss_delay(pole, turn) + STAGES as f32 * all_pass_delay(bend, turn);
+        let filters = loss.does(turn).1 + STAGES as f32 * all_pass_delay(bend, turn);
         Self {
             delay: (period - filters).max(4.0),
             keep,
-            pole,
+            loss,
             bend,
         }
     }
@@ -149,7 +220,8 @@ pub(super) struct Wire {
     glide: f32,
     /// Samples until the new setting is reached.
     left: u32,
-    lost: f32,
+    /// What the loss filter gave last, and before that.
+    lost: [f32; 2],
     /// The all-pass filters' states.
     last: [f32; STAGES],
 }
@@ -166,7 +238,7 @@ impl Wire {
             to: Loop::default(),
             glide: super::per_sample(0.004, rate),
             left: 0,
-            lost: 0.0,
+            lost: [0.0; 2],
             last: [0.0; STAGES],
         }
     }
@@ -179,7 +251,7 @@ impl Wire {
             self.now = to;
             self.left = 0;
             self.line.fill(0.0);
-            self.lost = 0.0;
+            self.lost = [0.0; 2];
             self.last = [0.0; STAGES];
             self.aim();
         } else {
@@ -213,7 +285,9 @@ impl Wire {
             let to = &self.to;
             now.delay += self.glide * (to.delay - now.delay);
             now.keep += self.glide * (to.keep - now.keep);
-            now.pole += self.glide * (to.pole - now.pole);
+            now.loss.p += self.glide * (to.loss.p - now.loss.p);
+            now.loss.q += self.glide * (to.loss.q - now.loss.q);
+            now.loss.r += self.glide * (to.loss.r - now.loss.r);
             self.aim();
         }
         let now = &self.now;
@@ -222,8 +296,9 @@ impl Wire {
         let wave: f32 = (0..6)
             .map(|i| self.weights[i] * self.line[from.wrapping_sub(i) & mask])
             .sum();
-        self.lost = (1.0 - now.pole) * wave * now.keep + now.pole * self.lost;
-        let mut wave = self.lost;
+        let Loss { p, q, r } = now.loss;
+        let mut wave = (wave * now.keep - q * self.lost[0] - r * self.lost[1]) / p;
+        self.lost = [wave, self.lost[0]];
         for last in &mut self.last {
             // One multiplier: y = c x + s, s = x - c y.
             let y = now.bend * wave + *last;

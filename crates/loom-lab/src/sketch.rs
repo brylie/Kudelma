@@ -7,7 +7,7 @@
 //! rule 2).
 //!
 //! What is not from a source is said where it stands: the bodies and some
-//! shares are round numbers chosen by ear. They were chosen at 48 kHz, and
+//! shares are round numbers of our own. They were chosen at 48 kHz, and
 //! [`at_rate`] turns them into the same filter at another rate.
 
 pub mod bowed;
@@ -208,7 +208,7 @@ impl<const N: usize> Modes<N> {
 }
 
 /// A wooden body: 24 short modes, spread from 220 Hz up. The numbers are
-/// invented, chosen by ear. A real body's are measured (the snapshot
+/// invented. A real body's are measured (the snapshot
 /// `docs/research/2026-12-15-physical-modelling.md`, open question 2).
 fn wooden_body(rate: f32) -> Modes<24> {
     let mut modes = Modes::new(rate);

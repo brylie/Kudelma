@@ -183,3 +183,46 @@ fn a_string_bends() {
     let found = tone::partial_near(&sound[4800..], f64::from(RATE), 329.63, 60.0).unwrap();
     assert!(tone::cents(found, 329.63).abs() < 5.0, "{found}");
 }
+
+/// Each partial of a nylon string rings as long as its losses say, up to the
+/// last point of the fit. The wound strings are within a tenth, the middle
+/// partials too. The plain ones bend the other way, where the filter is one
+/// pole, and are within three tenths.
+#[test]
+fn partials_ring_as_the_losses_say() {
+    for (hz, near) in [
+        (82.41f32, 0.1),
+        (110.0, 0.1),
+        (146.83, 0.1),
+        (246.94, 0.3),
+        (329.63, 0.3),
+    ] {
+        let string = GUITAR.string(hz);
+        let make = string.make(1.0, 0.0);
+        let mut wire = Wire::new(LOWEST, RATE);
+        wire.set(Loop::new(make, RATE), true);
+        let sound: Vec<f32> = (0..96_000)
+            .map(|i| wire.tick(if i == 0 { 1.0 } else { 0.0 }, 1.0))
+            .collect();
+        let len = tone::harmonic_window(f64::from(RATE), 80.0);
+        for n in (1u8..=30).map(f32::from).filter(|n| n * hz < 2600.0) {
+            let stretch = ((1.0 + make.stiffness * n * n) / (1.0 + make.stiffness)).sqrt();
+            let level = |from: f32| {
+                let from = (from * RATE) as usize;
+                tone::harmonics(
+                    &sound[from..from + len],
+                    f64::from(RATE),
+                    f64::from(hz * n * stretch),
+                    1,
+                )[0]
+            };
+            let wants = string.ring(n);
+            let later = (wants * 0.2).clamp(0.1, 1.5);
+            let gives = 60.0 * later / (level(0.02) - level(0.02 + later)) as f32;
+            assert!(
+                (gives / wants - 1.0).abs() < near,
+                "{hz} Hz, partial {n}: {gives} s, not {wants} s"
+            );
+        }
+    }
+}

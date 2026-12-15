@@ -17,7 +17,7 @@ The instruments are sketches in `crates/loom-lab/src/sketch/plucks.rs`, on the s
 ## The recipe
 
 1. **The string** is a digital waveguide: a delay line one period long, with a one-pole loss filter and four all-pass filters for stiffness (Karplus and Strong, and Jaffe and Smith, 1983).
-2. **The losses come from the string itself.** J. Woodhouse (2004) gives the loss of each partial from the tension, the stiffness, and three numbers: loss to the air, inside the material, and from bending. The filter is fitted to two partials, the first and the one near 2500 Hz.
+2. **The losses come from the string itself.** J. Woodhouse (2004) gives the loss of each partial from the tension, the stiffness, and three numbers: loss to the air, inside the material, and from bending. The filter has two poles and is fitted to three partials: the first, the one near 900 Hz, and the one near 2500 Hz.
 3. **Two directions.** Each note is two strings, 0.08% apart in pitch. The second is quieter and rings 1.6 times as long. So a note beats slowly, and its end lasts.
 4. **The pluck** sends a rectangle to the bridge. It is as wide as the pluck is far from the bridge, and a soft finger rounds its edges.
 5. **The finger** first lands and stops the string, for 2 ms. Then it lets go.
@@ -28,16 +28,16 @@ The instruments are sketches in `crates/loom-lab/src/sketch/plucks.rs`, on the s
 
 | Instrument | Range measured | Worst pitch error | Softest to loudest note | Highest peak of a note | Other sample rates | Random controls, peak | 64 copies | Memory of one |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Nylon-string guitar | 82 to 988 Hz | 0.4 cents | 2.1 dB | 0.39 | 0.1 dB | 0.43 | 9.6% | 18 KB |
-| Harp | 65 to 3136 Hz | 0.4 | 3.2 dB | 0.39 | 1.5 dB | 0.44 | 9.1% | 18 KB |
-| Steel-string guitar | 82 to 988 Hz | 0.5 | 1.4 dB | 0.43 | 0.1 dB | 0.44 | 9.3% | 18 KB |
-| Lute | 98 to 784 Hz | 0.4 | 0.9 dB | 0.46 | 0.1 dB | 0.55 | 9.2% | 18 KB |
-| Koto | 147 to 880 Hz | 0.4 | 0.4 dB | 0.47 | 0.4 dB | 0.50 | 9.3% | 18 KB |
-| Kora | 87 to 880 Hz | 0.4 | 3.5 dB | 0.46 | 0.4 dB | 0.46 | 9.4% | 18 KB |
+| Nylon-string guitar | 82 to 988 Hz | 0.4 cents | 2.0 dB | 0.40 | 0.1 dB | 0.43 | 10.0% | 18 KB |
+| Harp | 65 to 3136 Hz | 0.4 | 3.2 dB | 0.39 | 1.5 dB | 0.44 | 10.2% | 18 KB |
+| Steel-string guitar | 82 to 988 Hz | 0.5 | 1.4 dB | 0.43 | 0.1 dB | 0.44 | 10.4% | 18 KB |
+| Lute | 98 to 784 Hz | 0.4 | 1.0 dB | 0.46 | 0.1 dB | 0.56 | 10.3% | 18 KB |
+| Koto | 147 to 880 Hz | 0.4 | 0.3 dB | 0.48 | 0.4 dB | 0.50 | 10.3% | 18 KB |
+| Kora | 87 to 880 Hz | 0.4 | 3.5 dB | 0.46 | 0.4 dB | 0.46 | 10.2% | 18 KB |
 
 - The pitch is that of the first partial. A stiff string's partials are sharp, so the sound as a whole repeats a little higher: 1 to 5 cents at 196 Hz. Real strings do the same.
 - No sample reached the limit, and none was not finite. The finger lands for 2 ms, and the note sounds after it.
-- **Every control was swept.** The pitch holds at every value. The most it moves in the middle of a range is 4.7 cents, on the steel string at 90% damping, where the body's own mode at 223 Hz is what is left.
+- **Every control was swept.** The pitch holds at every value, with one exception: the koto's G3 under a hand at 90% or more. There the string is all but stopped, and what is left is the body's own mode at 190 Hz.
 
 ## Beside published measurements
 
@@ -45,18 +45,18 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 
 | What | Published | Here |
 |---|---|---|
-| B3, first partial | 7.6 s from the equation, 5.6 s measured on a guitar near 247 Hz | 7.4 s |
-| B3, ninth partial | 1.7 s measured | 2.0 s |
+| B3, first partial | 7.6 s from the equation, 5.6 s measured on a guitar near 247 Hz | 7.6 s |
+| B3, ninth partial | 1.7 s measured | 1.7 s |
 | B3, twentieth partial | 0.45 s | 0.43 s |
-| E4, first and tenth partial | 5.9 s and 1.2 s | 5.5 s and 1.1 s |
-| E2, first partial | 11.4 s | 12.3 s |
-| E2, tenth partial | 9.3 s | 3.5 s |
+| E4, first and tenth partial | 5.9 s and 1.2 s | 5.9 s and 1.1 s |
+| E2, first partial | 11.4 s | 11.4 s |
+| E2, tenth partial | 9.3 s | 9.2 s |
 | E4, stretch of the twentieth partial | 14.8 cents | 12.0 cents |
 
 **Differences:**
 
-- **The middle partials of low strings die too soon.** One pole cannot follow the real curve, which stays flat and then falls. The bass is duller in its middle than a real one. A second filter would fix it, at a higher cost.
-- **The stretch stops growing** above the point of the fit. Above about 3 kHz the partials of a low string come back towards whole multiples. They are below -60 dB there.
+- **Some partials of the plain strings ring too long,** by up to 27% near the third one. Their losses rise at once and then more slowly, and there the fit falls back to one pole. The wound strings follow the equation to within 8%, up to 2500 Hz.
+- **The stretch stops growing** above the point of the fit. Above about 3 kHz the partials of a low string come back towards whole multiples.
 - The body does not take energy back from the string. Woodhouse's 5.6 s beside 7.6 s is that loss.
 
 **Numbers nobody has measured for us.** No decay time was found for a harp, a lute, a koto, or a kora, no tension for a koto, and no body for a lute or a kora. Those strings use the size of string such an instrument has, with nylon's or gut's losses, and the bodies are round numbers of our own. The steel strings' losses are ours too. The harp and the koto have measured low body modes. The harp also has measured lengths and tensions.
@@ -68,6 +68,8 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 3. **The loudness of a note depends on which body modes its partials meet.** Working it out from the string, the pluck, and the body, for each semitone when the instrument is made, brought the spread from 8 dB to under 4 dB.
 4. **Reading the delay line cost most.** Keeping the six weights while the pitch stands still took 64 copies from 14.4% to 9.3%.
 5. **`loom-physical` is not needed here either.** The string and the body are two algorithms, and each instrument is a table of numbers.
+
+6. **Two poles in the loss filter, not one.** This was the weakest instrument at the end of the stage. With one pole the tenth partial of the low E rang for 3.5 s, not 9.3 s, as one pole falls at once and then levels off, and a low string does the opposite. Two poles that can only fall, fitted to three partials, gave 9.2 s. It cost about a tenth more time.
 
 ## Sources
 

@@ -21,7 +21,7 @@ pub const MOST_VOICES: usize = 16;
 pub const LIVE_VOICES: usize = 8;
 
 /// The level of the softest note of a blown or bowed instrument, as a share of
-/// the hardest. Chosen by ear.
+/// the hardest. A round number of our own.
 const SOFTEST: f32 = 0.25;
 
 /// How fast a control glides to a new value: its time constant, in seconds.
@@ -344,16 +344,20 @@ impl Player {
 
     /// The next sample.
     pub fn tick(&mut self) -> f32 {
-        let sum = self.sum();
+        // The others of a scene have no others of their own.
+        let own = self.own() * self.level;
+        let sum = self
+            .others
+            .iter_mut()
+            .fold(own, |sum, other| sum + other.own() * other.level);
         if sum.abs() > LIMIT {
             self.faults.limited += 1;
         }
         sum.clamp(-LIMIT, LIMIT)
     }
 
-    /// The next sample of this instrument and the others, not yet held at the
-    /// limit.
-    fn sum(&mut self) -> f32 {
+    /// The next sample of this instrument alone, not yet held at the limit.
+    fn own(&mut self) -> f32 {
         self.follow_scene();
         let struck = self.entry.struck && self.voices.iter().any(|voice| voice.strike);
         for i in 0..self.targets.len() {
@@ -397,9 +401,7 @@ impl Player {
                 voice.instrument = (self.entry.make)(self.rate);
             }
         }
-        self.others
-            .iter_mut()
-            .fold(sum * self.level, |sum, other| sum + other.sum())
+        sum
     }
 
     /// Fills `out` with the next samples.

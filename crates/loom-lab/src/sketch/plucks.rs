@@ -367,8 +367,10 @@ impl Kind {
     }
 }
 
-/// Where the second point of the loss filter's fit lies, in hertz: high enough
-/// to set the brightness, and low enough to be heard for a while.
+/// Where the last two points of the loss filter's fit lie, in hertz: the higher
+/// one sets the brightness and is heard for a while, and the lower one is where
+/// a low string still rings almost as long as at its pitch.
+const MIDDLE_HZ: f32 = 900.0;
 const HIGH_HZ: f32 = 2500.0;
 
 impl Open {
@@ -385,6 +387,7 @@ impl Open {
     /// to 1, is the hand on it, which takes the high partials most.
     fn make(&self, ring: f32, damp: f32) -> Make {
         let number = (HIGH_HZ / self.hz).round().max(2.0);
+        let between = (MIDDLE_HZ / self.hz).round().clamp(1.0, number);
         let touched = |seconds: f32, stopped: f32| {
             if damp == 0.0 {
                 seconds * ring
@@ -395,7 +398,10 @@ impl Open {
         Make {
             hz: self.hz,
             ring: touched(self.ring(1.0), 0.3),
+            // A hand stops the middle partials less than the high ones.
+            middle_ring: touched(self.ring(between), 0.12),
             high_ring: touched(self.ring(number), 0.05),
+            middle_hz: MIDDLE_HZ,
             high_hz: HIGH_HZ,
             stiffness: PI * PI * self.stiff * 1e-6 / (self.tension * self.length * self.length),
         }
@@ -616,8 +622,6 @@ impl Plucked {
         let [hardness, place] = self.kind.usual;
         let make = string.make(1.0, 0.0);
         let slope = self.slope(hardness, hz);
-        let [low, high] = [make.ring, make.high_ring];
-        let far = (HIGH_HZ / hz).round().max(2.0);
         let mut sum = 0.0;
         for n in 1..=48 {
             let n = n as f32;
@@ -625,10 +629,7 @@ impl Plucked {
             if at > 14_000.0 {
                 break;
             }
-            // The loss grows with the square of the pitch between the two
-            // points of the fit.
-            let grows = ((n * n - 1.0) / (far * far - 1.0)).min(4.0);
-            let falls = 2.0 * LN_1000 * (1.0 / low + grows * (1.0 / high - 1.0 / low).max(0.0));
+            let falls = 2.0 * LN_1000 / string.ring(n);
             let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
             let height = 2.0 / (n * PI) * (n * PI * share(place)).sin() * rounds(at, slope);
             sum += (height * self.body.answer(at, 0.75) * heard(at)).powi(2) * time;
