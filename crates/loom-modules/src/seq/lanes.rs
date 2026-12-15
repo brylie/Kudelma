@@ -376,15 +376,15 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
 
 /// The step grid of the `pattern` slot: four lanes, each as long as its
 /// length says, playing its own step.
-static PATTERN_GRID: GridSpec = GridSpec {
-    lanes: &[
+static PATTERN_GRID: GridSpec = GridSpec::new(
+    &[
         GridLane::new("Row 1").length("steps1").playing("step1"),
         GridLane::new("Row 2").length("steps2").playing("step2"),
         GridLane::new("Row 3").length("steps3").playing("step3"),
         GridLane::new("Row 4").length("steps4").playing("step4"),
     ],
-    across: ACROSS,
-};
+    ACROSS,
+);
 
 /// The sequencer's random streams: one per lane.
 pub(crate) const LANES_STREAMS: Streams = Streams::of(&LANES, LANE_COUNT as u32);

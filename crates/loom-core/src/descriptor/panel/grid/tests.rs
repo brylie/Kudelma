@@ -68,13 +68,13 @@ static DISPLAYS: [DisplaySpec; 2] = [
 ];
 
 /// Both lanes, the first with a length and a playing step, 16 across.
-static GOOD: GridSpec = GridSpec {
-    lanes: &[
+static GOOD: GridSpec = GridSpec::new(
+    &[
         GridLane::new("Kick").length("steps").playing("step"),
         GridLane::new("Level"),
     ],
-    across: 16,
-};
+    16,
+);
 
 /// A module with `widgets` on a panel 35 units wide and 10 high, room for
 /// a grid that scrolls under a row of knobs.
@@ -114,10 +114,7 @@ fn a_grid_binds_its_slot_and_no_parameter() {
 /// slot holds more steps than the grid draws across.
 #[test]
 fn a_grid_is_two_units_a_step_and_a_lane() {
-    static ALL: GridSpec = GridSpec {
-        lanes: &[GridLane::new("A")],
-        across: 4,
-    };
+    static ALL: GridSpec = GridSpec::new(&[GridLane::new("A")], 4);
     static SHORT: [DataSlotSpec; 1] = [pattern("short", &[LaneKind::Gates], 4)];
     static ON_SHORT: [Widget; 1] = [Widget::grid(0, 0, "short", &ALL)];
     let short = ModuleDescriptor {
@@ -152,12 +149,7 @@ fn panel(widgets: Vec<Widget>) -> &'static [Widget] {
 /// names the grid and its slot.
 #[test]
 fn the_registry_refuses_each_bad_grid() {
-    let lanes = |lanes: Vec<GridLane>| {
-        kept(GridSpec {
-            lanes: Box::leak(lanes.into_boxed_slice()),
-            across: 16,
-        })
-    };
+    let lanes = |lanes: Vec<GridLane>| kept(GridSpec::new(Box::leak(lanes.into_boxed_slice()), 16));
     let on = |slot, spec| panel(vec![Widget::grid(0, 0, slot, spec)]);
     let kick = GridLane::new("Kick");
     let level = GridLane::new("Level");
@@ -225,7 +217,7 @@ fn the_registry_refuses_each_bad_grid() {
 /// One lane, `across` steps across.
 fn lanes_of_one(across: u8) -> &'static GridSpec {
     static ONE: [GridLane; 1] = [GridLane::new("A")];
-    kept(GridSpec { lanes: &ONE, across })
+    kept(GridSpec::new(&ONE, across))
 }
 
 /// A slot that makes no sense is left to the slot check, which names it
@@ -260,28 +252,12 @@ fn a_grid_too_big_is_refused_not_overflowed() {
         panel: Panel::new(
             32,
             9,
-            panel(vec![Widget::grid(
-                0,
-                0,
-                "empty",
-                kept(GridSpec {
-                    lanes: &MANY,
-                    across: 16,
-                }),
-            )]),
+            panel(vec![Widget::grid(0, 0, "empty", kept(GridSpec::new(&MANY, 16)))]),
         ),
         ..NAMED
     };
     assert!(tall.check_panel().is_err());
-    assert_eq!(
-        kept(GridSpec {
-            lanes: &MANY,
-            across: 16
-        })
-        .size()
-        .1,
-        u8::MAX
-    );
+    assert_eq!(kept(GridSpec::new(&MANY, 16)).size().1, u8::MAX);
 }
 
 /// A pattern slot of `steps` gate steps whose steps have attributes.
@@ -317,10 +293,7 @@ fn picker_module(widgets: &'static [Widget]) -> ModuleDescriptor {
 /// grid reads a display, as a light does.
 #[test]
 fn an_attribute_picker_is_no_control() {
-    static ONE: GridSpec = GridSpec {
-        lanes: &[GridLane::new("Kick")],
-        across: 16,
-    };
+    static ONE: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 16);
     static PANEL: [Widget; 2] = [Widget::grid_show(0, 0, "steps"), Widget::grid(0, 2, "steps", &ONE)];
     let module = picker_module(&PANEL);
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
@@ -343,10 +316,7 @@ fn an_attribute_picker_is_no_control() {
 /// grid, each naming the picker.
 #[test]
 fn the_registry_refuses_each_bad_attribute_picker() {
-    static ONE: GridSpec = GridSpec {
-        lanes: &[GridLane::new("Kick")],
-        across: 16,
-    };
+    static ONE: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 16);
     let grid = Widget::grid(0, 2, "steps", &ONE);
     let scale = Widget::grid(0, 8, "scale", &GOOD);
     let cases: [(&'static [Widget], &str); 5] = [
@@ -402,10 +372,7 @@ fn chord_module(widgets: &'static [Widget]) -> ModuleDescriptor {
 }
 
 /// The step grid of the `chords` slot.
-static CHORDS: GridSpec = GridSpec {
-    lanes: &[GridLane::new("Chords")],
-    across: 16,
-};
+static CHORDS: GridSpec = GridSpec::new(&[GridLane::new("Chords")], 16);
 
 /// A chord list binds no name: it is a select list of its grid's chord
 /// slot, the size of one, and names the slot and the field it edits.
@@ -440,10 +407,7 @@ fn a_chord_list_is_no_control() {
 #[test]
 fn the_registry_refuses_each_bad_chord_list() {
     let grid = Widget::grid(0, 0, "chords", &CHORDS);
-    static STEPS: GridSpec = GridSpec {
-        lanes: &[GridLane::new("Kick")],
-        across: 16,
-    };
+    static STEPS: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 16);
     let gates = Widget::grid(0, 0, "steps", &STEPS);
     let root = |slot| Widget::chord_field(0, 6, slot, ChordField::Root);
     let cases: [(&'static [Widget], &str); 5] = [
@@ -477,4 +441,83 @@ fn the_registry_refuses_each_bad_chord_list() {
         );
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     }
+}
+
+/// A module of NAMED's kind holding `slots`, with a step grid `spec` on
+/// slot `slot` and room for it.
+fn ring_module(slots: &'static [DataSlotSpec], slot: &'static str, spec: GridSpec) -> ModuleDescriptor {
+    ModuleDescriptor {
+        data: slots,
+        panel: Panel::new(60, 60, panel(vec![Widget::grid(0, 0, slot, kept(spec))])),
+        ..NAMED
+    }
+}
+
+/// A ring draws gate lanes only, up to 4 of them, and every step its slot
+/// holds, up to 32, so it never scrolls: the registry refuses a ring on a
+/// slot that can hold values, more than 4 lanes, a slot of more than 32
+/// steps, and one whose steps the ring does not all draw (panel-widgets.md,
+/// Step grid, Layouts).
+#[test]
+fn the_registry_refuses_each_bad_ring() {
+    static RINGS: [DataSlotSpec; 5] = [
+        pattern("gates", &[LaneKind::Gates; 4], 16),
+        pattern("mixed", &[LaneKind::Gates, LaneKind::Values], 16),
+        pattern("many", &[LaneKind::Gates; 5], 16),
+        pattern("long", &[LaneKind::Gates], 32),
+        pattern("longest", &[LaneKind::Gates], 64),
+    ];
+    let named = |n: usize| -> &'static [GridLane] { Box::leak(vec![GridLane::new("Lane"); n].into_boxed_slice()) };
+    let good = ring_module(&RINGS, "gates", GridSpec::new(named(4), 16).ring());
+    assert!(good.check_panel().is_ok(), "{:?}", good.check_panel());
+    let long = ring_module(&RINGS, "long", GridSpec::new(named(1), 32).ring());
+    assert!(
+        long.check_panel().is_ok(),
+        "a ring of 32 steps: {:?}",
+        long.check_panel()
+    );
+    let cases = [
+        ("mixed", named(2), 16, "gate lanes only"),
+        ("many", named(5), 16, "1 to 4 lanes"),
+        ("long", named(1), 16, "every step its slot holds"),
+        ("longest", named(1), 64, "1 to 32 steps"),
+        ("gates", named(4), 8, "every step its slot holds"),
+    ];
+    for (slot, lanes, across, expected) in cases {
+        let error = ring_module(&RINGS, slot, GridSpec::new(lanes, across).ring())
+            .check_panel()
+            .unwrap_err();
+        assert!(error.contains("(step grid)"), "{error}");
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+    static CHORDS: [DataSlotSpec; 1] = [pattern("chords", &[LaneKind::Chords], 8)];
+    let chords = ring_module(&CHORDS, "chords", GridSpec::new(named(1), 8).ring());
+    assert!(chords.check_panel().unwrap_err().contains("gate lanes only"));
+}
+
+/// A ring grid is a square round its rings and the playing step's strip,
+/// with no column of names and no scrollbar, and a caption row under it when
+/// it has one lane. Every cell is 24 px long at its inner edge, with the
+/// gap beside it, and the hole holds the names of four lanes.
+#[test]
+fn a_ring_grid_is_a_square_round_its_rings() {
+    let lanes = |n: usize| -> &'static [GridLane] { Box::leak(vec![GridLane::new("Lane"); n].into_boxed_slice()) };
+    let ring = |n: usize, across: u8| GridSpec::new(lanes(n), across).ring();
+    for (across, one, three, four) in [(8, 10, 18, 22), (16, 14, 22, 26), (32, 24, 32, 36)] {
+        assert_eq!(ring(1, across).size(), (one, one + 1), "a caption row under one lane");
+        assert_eq!(ring(3, across).size(), (three, three));
+        assert_eq!(ring(4, across).size(), (four, four));
+    }
+    for across in 1..=MAX_RING_STEPS {
+        let spec = ring(4, across);
+        let round = std::f32::consts::TAU * spec.ring_inner(3) as f32;
+        assert!(round / f32::from(across) >= RING_CELL_PITCH as f32, "{across}");
+        assert!(spec.ring_inner(3) >= RING_HOLE);
+        assert_eq!(spec.ring_inner(0) - spec.ring_inner(1), RING_CELL_DEPTH + RING_GAP);
+    }
+    let three = ring(3, 16);
+    assert_eq!(three.label_units(), 0);
+    static SLOT: [DataSlotSpec; 1] = [pattern("gates", &[LaneKind::Gates; 3], 16)];
+    let module = ring_module(&SLOT, "gates", three);
+    assert!(!module.grid_scrolls(&module.panel.widgets[0]), "a ring never scrolls");
 }

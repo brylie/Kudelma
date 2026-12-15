@@ -17,6 +17,7 @@ pub(super) const QUIET: &[(OutputKey, &str)] = &[
         output!(test_modules::PANEL, "uni"),
         "it has an output for its polarity alone",
     ),
+    (output!(test_modules::RINGS, "out"), "its pattern holds no gates"),
     (output!(test_modules::SEQUENCE, "chord"), "its pattern holds no chord"),
     (output!(test_modules::SEQUENCE, "notes"), "its clip holds no notes"),
     (

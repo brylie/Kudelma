@@ -70,6 +70,10 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) 
             })
             .collect(),
         across: spec.across,
+        layout: match spec.layout {
+            loom_core::GridLayout::Rows => loom_canvas::GridLayout::Rows,
+            loom_core::GridLayout::Ring => loom_canvas::GridLayout::Ring,
+        },
         scrolls: d.grid_scrolls(widget),
         picker: d.panel.widgets.iter().any(|w| {
             w.picks_chord()

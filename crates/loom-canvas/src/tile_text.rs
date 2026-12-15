@@ -313,18 +313,22 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             }
         }
         if let WidgetViewKind::Grid(view) = &widget.kind {
-            // Each lane's name, in the column left of its cells, cut with
-            // "…" to fit it: the app gives the whole name as hover text.
+            // Each lane's name, in the column left of its cells or in the
+            // middle of its rings, cut with "…" to fit: the app gives the
+            // whole name as hover text.
             let width = view.name_width();
             if width > 0.0 {
                 for lane in 0..view.lanes.len() {
-                    let start = view.lane_origin(Point::new(rect.x, rect.y), lane);
-                    let centre = start.y + f32::from(crate::CELL_UNITS) * GRID / 2.0;
+                    let room = view.name_rect(rect.position(), lane);
+                    let (align, x) = match view.layout {
+                        crate::GridLayout::Rows => (Align::Left, room.x),
+                        crate::GridLayout::Ring => (Align::Center, room.center_x()),
+                    };
                     f(TextItem {
                         kind: TextKind::Option(index, lane),
                         content: view.lane_name(lane),
-                        anchor: Point::new(rect.x, centre),
-                        align: Align::Left,
+                        anchor: Point::new(x, room.center_y()),
+                        align,
                         size: LABEL_SIZE,
                         width,
                     });

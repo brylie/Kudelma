@@ -2786,6 +2786,49 @@
             "kind": "size"
           }
         }
+      },
+      "cell_thin_edge": {
+        "$type": "dimension",
+        "$value": { "value": 2.25, "unit": "px" },
+        "$description": "The width of the frame of an off gate past its lane's length on rows, a cell only two `cell_strip`s deep. It is wider than `body_edge` so that, at the default zoom, each edge is 3:1 on the tile wherever it falls between two screen pixels.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring_pointer": {
+        "$description": "The pointer that marks step 1 in the middle of a ring grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The pointer that marks step 1 in the middle of a ring grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The pointer that marks step 1 in the middle of a ring grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "ring_pointer_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between that pointer and the innermost ring.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "clock_mark": {

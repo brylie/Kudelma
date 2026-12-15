@@ -113,6 +113,14 @@ impl CanvasFrame {
                 colours: SHAPE,
                 items: numbers(&data.shapes),
             });
+            // Listed only with a ring grid in view.
+            if !data.arcs.is_empty() {
+                lists.push(RecordList {
+                    name: "data.arcs",
+                    colours: ARC,
+                    items: numbers(&data.arcs),
+                });
+            }
             lists.push(RecordList {
                 name: "data.lines",
                 colours: SEGMENT,
@@ -141,6 +149,13 @@ impl CanvasFrame {
             colours: CABLE,
             items: numbers(&self.overlay.cables),
         });
+        if !self.overlay.arcs.is_empty() {
+            lists.push(RecordList {
+                name: "overlay.arcs",
+                colours: ARC,
+                items: numbers(&self.overlay.arcs),
+            });
+        }
         lists.push(RecordList {
             name: "overlay.shapes",
             colours: SHAPE,

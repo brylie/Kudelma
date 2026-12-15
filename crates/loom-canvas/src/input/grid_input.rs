@@ -386,14 +386,30 @@ impl CanvasModel<'_> {
         match drag {
             GridDrag::Paint { on, last } => {
                 *last = (*last).min(end);
-                if let Some(now) = view.step_along(origin, data, lane, world.x)
+                if let Some(now) = view.step_along(origin, data, lane, world)
                     && now != *last
                 {
-                    send(GridEdit::Set {
-                        lane,
-                        steps: now.min(*last)..=now.max(*last),
-                        on: *on,
-                    });
+                    let (low, high) = (now.min(*last), now.max(*last));
+                    if view.layout == crate::GridLayout::Ring && high - low > drawn / 2 {
+                        // On a ring the shorter way round crosses the top:
+                        // the run is the end of the lane and its start.
+                        send(GridEdit::Set {
+                            lane,
+                            steps: high..=end,
+                            on: *on,
+                        });
+                        send(GridEdit::Set {
+                            lane,
+                            steps: 0..=low,
+                            on: *on,
+                        });
+                    } else {
+                        send(GridEdit::Set {
+                            lane,
+                            steps: low..=high,
+                            on: *on,
+                        });
+                    }
                     *last = now;
                 }
             }
@@ -417,7 +433,7 @@ impl CanvasModel<'_> {
             }
             GridDrag::Draw { last } => {
                 last.0 = last.0.min(end);
-                let Some(now) = view.step_along(origin, data, lane, world.x) else {
+                let Some(now) = view.step_along(origin, data, lane, world) else {
                     return;
                 };
                 let next = (now, view.value_at(origin, lane, world.y, inset));

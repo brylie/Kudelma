@@ -727,8 +727,8 @@ fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32)
 }
 
 /// [`step_grid`] at `zoom`, with its one-lane Scale grid, 12 steps long,
-/// holding gates on at steps 1, 2, 3, 13, and 15: the two past the length
-/// draw dimmed under the veil, their outline kept, after the length mark
+/// holding gates on at steps 1, 2, 3, 13, and 15: the four past the length
+/// draw thin, filled or framed, after the length mark
 /// (panel-widgets.md, Step grid, Cells).
 fn dimmed_grid(g: &mut Gallery, zoom: f32) -> Recording {
     use loom_core::{ModuleId, Pattern, SlotData, Step};
@@ -1301,8 +1301,8 @@ fn views() -> Vec<View> {
         View {
             name: "step-grid-dimmed",
             shows: &[
-                "a one-lane grid 12 steps long draws 16 cells: the length mark after step 12, then four dimmed cells",
-                "dimmed gates on at steps 13 and 15: the veil over the fill, the outline kept in the edge colour",
+                "a one-lane grid 12 steps long draws 16 cells: the length mark after step 12, then four thin cells",
+                "thin gates on at steps 13 and 15, filled in the value colour, and off at 14 and 16, framed in the edge colour",
             ],
             patch: None,
             test_modules: true,
