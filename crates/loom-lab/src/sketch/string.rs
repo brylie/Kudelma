@@ -20,6 +20,10 @@ use super::ring::LN_1000;
 use loom_dsp::interpolate::lagrange6;
 use std::f32::consts::{PI, TAU};
 
+/// The fit of the losses reaches at least this partial, so that a high note is
+/// fitted where it is bright.
+pub(super) const FEWEST: f32 = 4.0;
+
 /// How many all-pass filters make the stiffness.
 const STAGES: usize = 4;
 
@@ -66,7 +70,9 @@ fn all_pass_delay(bend: f32, turn: f32) -> f32 {
 /// steady value.
 ///
 /// Its size is `|H|² = 1 / (1 + a x + b x²)`, where `x` is `4 sin²(w / 2)`. With
-/// `a` and `b` of 0 or more it only ever falls, so a loop through it never grows.
+/// `a` and `b` of 0 or more it only ever falls, so a loop through a filter that
+/// stands still never grows. While it glides from one setting to another, that is
+/// not proved, only tried: the lab moves the controls at random.
 #[derive(Debug, Clone, Copy)]
 struct Loss {
     p: f32,
@@ -87,9 +93,9 @@ fn bend_of(turn: f32) -> f32 {
 
 impl Loss {
     /// The filter whose size falls by a factor of `exp(-drop)` from the sine
-    /// `first` to each of two more, given as `(turn, drop)`. The last is met
-    /// for certain, and the one before it as nearly as a filter that only falls
-    /// can.
+    /// `first` to each of two more, given as `(turn, drop)`. Where no filter
+    /// that only falls meets both, one pole comes as near to the one as to the
+    /// other, or the last is met alone.
     fn through(first: f32, middle: (f32, f32), high: (f32, f32)) -> Self {
         let near = bend_of(first);
         // a (x - k near) + b (x² - k near²) = k - 1, with k = exp(2 drop).
@@ -100,16 +106,16 @@ impl Loss {
         };
         let [a1, b1, c1] = line(middle);
         let [a2, b2, c2] = line(high);
-        let alone = |part: f32| if part > 0.0 { (c2 / part).max(0.0) } else { 0.0 };
+        let alone = |part: f32, over: f32| if part > 0.0 { (over / part).max(0.0) } else { 0.0 };
         let det = a1 * b2 - a2 * b1;
         let (a, b) = if middle.0 <= 1.01 * first || middle.0 >= 0.99 * high.0 || det.abs() < 1e-12 {
-            (alone(a2), 0.0)
+            (alone(a2, c2), 0.0)
         } else {
             let (a, b) = ((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det);
             if b < 0.0 {
-                (alone(a2), 0.0)
+                ((alone(a1, c1) * alone(a2, c2)).sqrt(), 0.0)
             } else if a < 0.0 {
-                (0.0, alone(b2))
+                (0.0, alone(b2, c2))
             } else {
                 (a, b)
             }
@@ -136,6 +142,29 @@ impl Loss {
     }
 }
 
+/// The polynomial through six samples (`loom_dsp::interpolate::lagrange6`), as
+/// the weight of each, for a place `part` of the way from the third to the
+/// fourth.
+#[inline]
+fn weights(part: f32) -> [f32; 6] {
+    std::array::from_fn(|i| {
+        let mut one = [0.0; 6];
+        one[i] = 1.0;
+        lagrange6(&one, part)
+    })
+}
+
+/// What reading between samples with `weights` takes off a sine that turns
+/// `turn` radians in each sample, as a power of e. It grows steeply near the
+/// top, so without this a high note was duller at a low sample rate.
+fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
+    let (across, up) = weights.iter().zip(0u8..).fold((0.0, 0.0), |(across, up), (weight, i)| {
+        let (sin, cos) = (turn * f32::from(i)).sin_cos();
+        (across + weight * cos, up + weight * sin)
+    });
+    -f32::hypot(across, up).max(1e-3).ln()
+}
+
 impl Loop {
     /// The filters for `make` at `rate`.
     pub(super) fn new(make: Make, rate: f32) -> Self {
@@ -156,19 +185,28 @@ impl Loop {
         let turn = TAU * hz / rate;
         // The high partial is a whole number of times the first, and where
         // every rate can hold it.
-        let number = (make.high_hz / hz).round().clamp(2.0, (16_000.0 / hz).max(2.0));
+        let number = (make.high_hz / hz).round().clamp(FEWEST, (16_000.0 / hz).max(2.0));
         let high = (turn * number).min(0.8 * PI);
-        let between = (make.middle_hz / hz).round().clamp(1.0, number);
+        let between = (make.middle_hz / hz).round().clamp(2.0, number);
         // How much less than the first a partial keeps in one turn round the
         // string, as a power of e.
         let lost = |seconds: f32| LN_1000 / (seconds.max(0.01) * hz);
         let drop = |seconds: f32| lost(seconds.min(make.ring)) - lost(make.ring);
-        let loss = Loss::through(
-            turn,
-            (turn * between, drop(make.middle_ring)),
-            (high, drop(make.high_ring)),
-        );
-        let keep = ((-lost(make.ring)).exp() / loss.does(turn).0).min(0.999_99);
+        // `read` says what reading the line already takes off a sine.
+        let fit = |read: &dyn Fn(f32) -> f32| {
+            let first = read(turn);
+            // The filter keeps at least half of the loss. If it left all of it
+            // to the reading, the partials below would ring too long.
+            let left = |turn: f32, drop: f32| (turn, (drop - read(turn) + first).max(0.5 * drop));
+            let loss = Loss::through(
+                turn,
+                left(turn * between, drop(make.middle_ring)),
+                left(high, drop(make.high_ring)),
+            );
+            let keep = ((first - lost(make.ring)).exp() / loss.does(turn).0).min(0.999_99);
+            (loss, keep)
+        };
+        let (loss, _) = fit(&|_| 0.0);
         let period = rate / hz;
         let bend = known.unwrap_or_else(|| {
             // The all-pass chain delays the first partial more than the high
@@ -194,9 +232,14 @@ impl Loop {
             }
             least
         });
-        let filters = loss.does(turn).1 + STAGES as f32 * all_pass_delay(bend, turn);
+        let delay = |loss: Loss| {
+            let filters = loss.does(turn).1 + STAGES as f32 * all_pass_delay(bend, turn);
+            (period - filters).max(4.0)
+        };
+        let weights = weights(delay(loss).fract());
+        let (loss, keep) = fit(&|turn| reading_loss(&weights, turn));
         Self {
-            delay: (period - filters).max(4.0),
+            delay: delay(loss),
             keep,
             loss,
             bend,
@@ -267,11 +310,7 @@ impl Wire {
         let delay = self.now.delay.clamp(3.0, self.line.len() as f32 - 4.0);
         self.whole = delay as usize;
         let part = delay - self.whole as f32;
-        self.weights = std::array::from_fn(|i| {
-            let mut one = [0.0; 6];
-            one[i] = 1.0;
-            lagrange6(&one, part)
-        });
+        self.weights = weights(part);
     }
 
     /// The wave that arrives at the bridge in this sample. The string keeps

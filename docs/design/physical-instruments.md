@@ -41,8 +41,8 @@ The numbers come from what the prototypes already reach, with room for what is m
 
 | Limit | Value | Today's sketches |
 |---|---|---|
-| Cost of one voice with its body | Under 0.3% of real time | 0.10% to 0.28% |
-| Cost of 64 voices | Under 16% of real time | 2% to 13%. The reed can read 16%, as its cost depends on where the build places its code. |
+| Cost of one voice with its body | Under 0.3% of real time | 0.10% to 0.27% |
+| Cost of 64 voices | Under 16% of real time | 2% to 13% |
 | Memory of one voice | Under 64 KB | 1 to 18 KB |
 | Data one family adds to the program | Under 100 KB | None |
 | Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck and plucked: 0 to 4 cents. Bowed and blown: up to 12. |

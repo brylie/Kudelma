@@ -28,12 +28,12 @@ The instruments are sketches in `crates/loom-lab/src/sketch/plucks.rs`, on the s
 
 | Instrument | Range measured | Worst pitch error | Softest to loudest note | Highest peak of a note | Other sample rates | Random controls, peak | 64 copies | Memory of one |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Nylon-string guitar | 82 to 988 Hz | 0.4 cents | 2.0 dB | 0.40 | 0.1 dB | 0.43 | 10.0% | 18 KB |
-| Harp | 65 to 3136 Hz | 0.4 | 3.2 dB | 0.39 | 1.5 dB | 0.44 | 10.2% | 18 KB |
-| Steel-string guitar | 82 to 988 Hz | 0.5 | 1.4 dB | 0.43 | 0.1 dB | 0.44 | 10.4% | 18 KB |
-| Lute | 98 to 784 Hz | 0.4 | 1.0 dB | 0.46 | 0.1 dB | 0.56 | 10.3% | 18 KB |
-| Koto | 147 to 880 Hz | 0.4 | 0.3 dB | 0.48 | 0.4 dB | 0.50 | 10.3% | 18 KB |
-| Kora | 87 to 880 Hz | 0.4 | 3.5 dB | 0.46 | 0.4 dB | 0.46 | 10.2% | 18 KB |
+| Nylon-string guitar | 82 to 988 Hz | 0.4 cents | 2.0 dB | 0.40 | 0.1 dB | 0.43 | 9.5% | 18 KB |
+| Harp | 65 to 3136 Hz | 0.4 | 3.2 dB | 0.39 | 1.1 dB | 0.44 | 9.4% | 18 KB |
+| Steel-string guitar | 82 to 988 Hz | 0.5 | 1.4 dB | 0.43 | 0.1 dB | 0.44 | 9.5% | 18 KB |
+| Lute | 98 to 784 Hz | 0.4 | 1.0 dB | 0.46 | 0.1 dB | 0.56 | 9.5% | 18 KB |
+| Koto | 147 to 880 Hz | 0.4 | 0.5 dB | 0.48 | 0.4 dB | 0.50 | 9.5% | 18 KB |
+| Kora | 87 to 880 Hz | 0.4 | 3.6 dB | 0.46 | 0.3 dB | 0.46 | 9.5% | 18 KB |
 
 - The pitch is that of the first partial. A stiff string's partials are sharp, so the sound as a whole repeats a little higher: 1 to 5 cents at 196 Hz. Real strings do the same.
 - No sample reached the limit, and none was not finite. The finger lands for 2 ms, and the note sounds after it.
@@ -46,16 +46,16 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 | What | Published | Here |
 |---|---|---|
 | B3, first partial | 7.6 s from the equation, 5.6 s measured on a guitar near 247 Hz | 7.6 s |
-| B3, ninth partial | 1.7 s measured | 1.7 s |
-| B3, twentieth partial | 0.45 s | 0.43 s |
-| E4, first and tenth partial | 5.9 s and 1.2 s | 5.9 s and 1.1 s |
+| B3, ninth partial | 1.7 s measured | 1.4 s |
+| B3, twentieth partial | 0.45 s | 0.34 s |
+| E4, first and tenth partial | 5.9 s and 1.2 s | 5.9 s and 0.8 s |
 | E2, first partial | 11.4 s | 11.4 s |
 | E2, tenth partial | 9.3 s | 9.2 s |
 | E4, stretch of the twentieth partial | 14.8 cents | 12.0 cents |
 
 **Differences:**
 
-- **Some partials of the plain strings ring too long,** by up to 27% near the third one. Their losses rise at once and then more slowly, and there the fit falls back to one pole. The wound strings follow the equation to within 8%, up to 2500 Hz.
+- **The plain strings follow their losses less closely.** Those rise at once and then more slowly, which no filter that only falls can do. There the fit is one pole between the two points, up to 20% off below 2600 Hz, and more above. The wound strings are within 9%.
 - **The stretch stops growing** above the point of the fit. Above about 3 kHz the partials of a low string come back towards whole multiples.
 - The body does not take energy back from the string. Woodhouse's 5.6 s beside 7.6 s is that loss.
 
@@ -69,7 +69,9 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 4. **Reading the delay line cost most.** Keeping the six weights while the pitch stands still took 64 copies from 14.4% to 9.3%.
 5. **`loom-physical` is not needed here either.** The string and the body are two algorithms, and each instrument is a table of numbers.
 
-6. **Two poles in the loss filter, not one.** This was the weakest instrument at the end of the stage. With one pole the tenth partial of the low E rang for 3.5 s, not 9.3 s, as one pole falls at once and then levels off, and a low string does the opposite. Two poles that can only fall, fitted to three partials, gave 9.2 s. It cost about a tenth more time.
+6. **Two poles in the loss filter, not one.** This was the weakest instrument at the end of the stage. With one pole the tenth partial of the low E rang for 3.5 s, not 9.3 s, as one pole falls at once and then levels off, and a low string does the opposite. Two poles that can only fall, fitted to three partials, gave 9.2 s. The cost stayed near 9.5% for 64 copies.
+
+7. **Reading between samples makes high notes duller at a low rate.** Near 8 kHz the six-point reading takes up to 128 dB a second off a note at 2093 Hz when the rate is 48 kHz, and 2 dB at 96 kHz. The loss filter now takes off less to make up for part of it. That brought the harp from 1.53 dB apart, which is over the lab's 1.5, to 1.13.
 
 ## Sources
 

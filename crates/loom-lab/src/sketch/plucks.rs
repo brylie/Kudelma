@@ -18,7 +18,7 @@
 //!   as a drawn lot, as a body's higher ones do (Woodhouse, 2004).
 
 use super::ring::{LN_1000, Ring, heard};
-use super::string::{Loop, Make, Wire};
+use super::string::{FEWEST, Loop, Make, Wire};
 use super::{Steady, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::noise::next_white;
@@ -386,8 +386,8 @@ impl Open {
     /// The string for [`Loop`]. `ring` makes it ring longer, and `damp`, from 0
     /// to 1, is the hand on it, which takes the high partials most.
     fn make(&self, ring: f32, damp: f32) -> Make {
-        let number = (HIGH_HZ / self.hz).round().max(2.0);
-        let between = (MIDDLE_HZ / self.hz).round().clamp(1.0, number);
+        let number = (HIGH_HZ / self.hz).round().max(FEWEST);
+        let between = (MIDDLE_HZ / self.hz).round().clamp(2.0, number);
         let touched = |seconds: f32, stopped: f32| {
             if damp == 0.0 {
                 seconds * ring

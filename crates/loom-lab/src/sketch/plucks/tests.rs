@@ -187,7 +187,7 @@ fn a_string_bends() {
 /// Each partial of a nylon string rings as long as its losses say, up to the
 /// last point of the fit. The wound strings are within a tenth, the middle
 /// partials too. The plain ones bend the other way, where the filter is one
-/// pole, and are within three tenths.
+/// pole, and are within a fifth or a little more.
 #[test]
 fn partials_ring_as_the_losses_say() {
     for (hz, near) in [

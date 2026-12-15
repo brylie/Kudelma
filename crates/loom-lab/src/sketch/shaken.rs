@@ -11,7 +11,7 @@
 //! thousands of them make the noise.
 //!
 //! **Scraped.** A stick runs over notches, and each gives two pushes, one up
-//! the slope and one off the top (K. Iwatsuki and H. Morikawa, *Journal of
+//! the slope and one off the top (N. Iwatsuki and K. Morikawa, *Journal of
 //! System Design and Dynamics* 2(2), 2008, measured on wooden güiros). So the
 //! ticks come as fast as the stick moves.
 //!
@@ -73,7 +73,7 @@ const MARACAS: Kind = Kind {
     throw: 0.006,
     thump: 0.0,
     back: 0.45,
-    level: 0.29,
+    level: 0.24,
 };
 
 /// A metal tube with steel shot. Most of its sound is above 6 kHz.
@@ -91,7 +91,7 @@ const SHAKER: Kind = Kind {
     throw: 0.02,
     thump: 0.0,
     back: 0.6,
-    level: 0.25,
+    level: 0.19,
 };
 
 /// Pairs of small plates in a frame with a skin.
@@ -243,7 +243,7 @@ pub const SLEIGH_BELLS_ENTRY: Entry = entry!(
 pub const GUIRO_ENTRY: Entry = entry!(
     "guiro",
     "Güiro",
-    "A stick over notches, two pushes for each: K. Iwatsuki and H. Morikawa, J. System Design and Dynamics 2(2), 2008; regions of its modes from S. Lakatos et al., ARLO, 2000",
+    "A stick over notches, two pushes for each: N. Iwatsuki and K. Morikawa, J. System Design and Dynamics 2(2), 2008; regions of its modes from S. Lakatos et al., ARLO, 2000",
     GUIRO_CONTROLS,
     |rate| Box::new(Scraped::new(&GUIRO, rate))
 );
