@@ -49,7 +49,7 @@ A library patch is a normal patch file. Its metadata follows these rules:
 - `authors` is `["LoomDSP contributors"]`.
 - `credit_to` is filled in when the idea came from someone's published work, and left out otherwise.
 
-The example patches that were in `examples/patches` are library patches. `examples/dev` stays where it is: those files are test fixtures.
+The library's patches are in `patch-library/patches`. `examples/dev` holds test fixtures, not library patches.
 
 ### The credit field
 
