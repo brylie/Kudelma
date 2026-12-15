@@ -1070,6 +1070,8 @@ fn region_keys_remember_a_later_inspector_field() {
     let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     region(&mut ui, false);
     assert_eq!(focused(&mut ui), crate::patch_info::authors_part());
+    // Past Add credit.
+    ui.tap(Key::Tab, NONE);
     ui.tap(Key::Tab, NONE);
     assert_eq!(focused(&mut ui), crate::patch_info::tags_part());
     region(&mut ui, false);

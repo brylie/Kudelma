@@ -119,7 +119,7 @@ The exact wording can change while building. Each step must have a name.
 | Saving | Writes the file; the patch does not change. |
 | Audio that arrives after a patch was opened, and audio converted for another sample rate | The patch is the same. |
 | Audio a module records | A performance action, like playing a note ([module data](module-data.md#undo)). |
-| Root Patch info: authors, tags, and licence ([patch metadata](patch-metadata.md#patch-info)) | Typed text and small picks that are easy to redo by hand. The edit marks the patch unsaved and is saved with it. While the authors box or tag field has focus, the undo shortcuts undo and redo the typing in that field, and never reach the patch's history (see above). Revisit if users expect patch info in the history. |
+| Root Patch info: authors, credits, tags, and licence ([patch metadata](patch-metadata.md#patch-info)) | Typed text and small picks that are easy to redo by hand. The edit marks the patch unsaved and is saved with it. While the authors box, a credit's field, or the tag field has focus, the undo shortcuts undo and redo the typing in that field, and never reach the patch's history (see above). Revisit if users expect patch info in the history. |
 | Learn mode on or off, and arming a parameter | A mode, not an edit. Undo while a parameter is armed disarms it first, then undoes. |
 
 ### Mapped parameters

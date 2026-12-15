@@ -3212,7 +3212,13 @@ fn tab_moves_between_the_fields_of_one_view() {
     assert_eq!(ui.focused_field(), Some(authors.clone()), "the click focused Authors");
 
     ui.tap(tab, Modifiers::NONE);
-    assert_eq!(ui.focused_field(), Some(tags.clone()), "Tab goes to Tags");
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::patch_info::credits::add_id()),
+        "Tab goes to Add credit"
+    );
+    ui.tap(tab, Modifiers::NONE);
+    assert_eq!(ui.focused_field(), Some(tags.clone()), "and to Tags");
     // On through patch info's buttons, the runtime's stops since plan 3.2,
     // row 4d, then past its last.
     let patch = crate::inspector::ids::patch();

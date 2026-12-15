@@ -284,7 +284,7 @@ fn tab_reads_the_canvas_patch_info_the_bar_then_the_toolbar() {
     let mut ui = ui_with_patch_info(true);
     click_authors(&mut ui);
     assert_eq!(ui.runtime().focused(), Some(&authors));
-    for stop in [tags, part("choose_licence"), part("shortcuts")] {
+    for stop in [part("add_credit"), tags, part("choose_licence"), part("shortcuts")] {
         tap(&mut ui, Key::Tab);
         assert_eq!(ui.runtime().focused(), Some(&stop));
     }
@@ -346,7 +346,7 @@ fn with_no_stop_in_the_bar_the_fields_hand_on_to_the_toolbar() {
     let mut ui = ui_with_patch_info(false);
     assert!(ui.app().bar_stops().is_empty());
     click_authors(&mut ui);
-    for _ in 0..3 {
+    for _ in 0..4 {
         tap(&mut ui, Key::Tab);
     }
     assert_eq!(ui.runtime().focused(), Some(&shortcuts));

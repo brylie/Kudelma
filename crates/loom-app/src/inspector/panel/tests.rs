@@ -220,7 +220,7 @@ fn the_wheel_scrolls_the_column() {
     ui.resize(900.0, 260.0);
     let _ = ui.redraw();
     let column = ids::patch();
-    let at = centre(&mut ui, &tags_part());
+    let at = centre(&mut ui, &authors_part());
     let _ = ui.move_to(at);
     let before = ui.runtime().scroll_offset(&column).expect("the column scrolls");
     let _ = ui.step(&[crate::ui_test::Input::pointer(loom_ui_core::PointerEvent::Scrolled(
@@ -301,15 +301,28 @@ fn tab(ui: &mut Ui, back: bool) {
 
 /// Every control of patch info is in the Tab order, top to bottom as it is
 /// laid out (WCAG 2.2, SC 2.4.3; Brylie's decision, 2026-11-25): Authors,
-/// the tags as one stop, the Tags field, Choose, Keyboard shortcuts, then
+/// each credit's Name, Work, Link, and Remove, Add credit, the tags as one
+/// stop, the Tags field, Choose, Keyboard shortcuts, then
 /// the bar. Back from Authors, the tab list, then the canvas's last tile.
 #[test]
 fn tab_walks_patch_info_top_to_bottom() {
-    use crate::patch_info::tag_remove_id;
+    use crate::patch_info::{credits, tag_remove_id};
     let mut ui = with_tags(&["drone", "dark", "slow"]);
+    ui.send(Message::PatchInfo(Info::AddCredit));
+    let _ = ui.redraw();
+    let _ = ui.typewrite("Ada");
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    // Tall enough to lay out every part without scrolling.
+    ui.resize(1200.0, 1600.0);
+    let _ = ui.redraw();
     let patch = ids::patch();
     let order = [
         authors_part(),
+        credits::field_id(0, credits::Field::Name),
+        credits::field_id(0, credits::Field::Work),
+        credits::field_id(0, credits::Field::Link),
+        credits::remove_id(0),
+        credits::add_id(),
         tag_remove_id("drone"),
         tags_part(),
         ids::part(&patch, "choose_licence"),
@@ -372,6 +385,8 @@ fn the_tags_are_one_toolbar_stop() {
     };
     ui.focus(&authors_part());
     tab(&mut ui, false);
+    assert_eq!(focused(&ui), Some(crate::patch_info::credits::add_id()));
+    tab(&mut ui, false);
     assert_eq!(focused(&ui), Some(tag_remove_id("drone")));
     press(&mut ui, Key::Left);
     assert_eq!(focused(&ui), Some(tag_remove_id("drone")), "Left stops at the first");
@@ -414,6 +429,8 @@ fn removing_the_focused_tag_keeps_the_keyboards_place() {
     };
     ui.focus(&authors_part());
     tab(&mut ui, false);
+    assert_eq!(focused(&ui), Some(crate::patch_info::credits::add_id()));
+    tab(&mut ui, false);
     let _ = ui.tap(Key::Right, Modifiers::NONE);
     enter(&mut ui);
     assert_eq!(ui.app().session.document.info().tags, ["drone", "slow"]);
@@ -439,6 +456,8 @@ fn removing_the_focused_tag_keeps_the_keyboards_place() {
 fn escape_on_a_button_returns_to_the_canvas() {
     let mut ui = patch_info();
     ui.focus(&authors_part());
+    tab(&mut ui, false);
+    assert_eq!(focused(&ui), Some(crate::patch_info::credits::add_id()));
     tab(&mut ui, false);
     assert_eq!(focused(&ui), Some(tags_part()));
     tab(&mut ui, false);
@@ -1150,7 +1169,11 @@ fn tab_after_a_click_stays_in_the_column() {
     assert_eq!(focused(&ui), Some(authors_part()), "the click focuses Authors");
     let before = selection(&ui);
     tab(&mut ui, false);
-    assert_eq!(focused(&ui), Some(tags_part()), "Tab goes on to Tags");
+    assert_eq!(
+        focused(&ui),
+        Some(crate::patch_info::credits::add_id()),
+        "Tab goes on to Add credit"
+    );
     assert_eq!(selection(&ui), before, "Tab selects no tile");
 
     // Each direction from a fresh click, so Shift+Tab starts from the
@@ -1174,7 +1197,7 @@ fn tab_after_a_click_stays_in_the_column() {
     }
 }
 
-/// Ctrl+Tab into the column's Authors field, then Tab, goes on to Tags
+/// Ctrl+Tab into the column's Authors field, then Tab, goes on to Add credit
 /// and selects no tile, as from a click (UX review of #900, finding 1).
 #[test]
 fn tab_after_ctrl_tab_into_the_column_stays_in_it() {
@@ -1188,7 +1211,11 @@ fn tab_after_ctrl_tab_into_the_column_stays_in_it() {
     assert_eq!(focused(&ui), Some(authors_part()), "Ctrl+Tab reaches Authors");
     let before = selection(&ui);
     tab(&mut ui, false);
-    assert_eq!(focused(&ui), Some(tags_part()), "Tab goes on to Tags");
+    assert_eq!(
+        focused(&ui),
+        Some(crate::patch_info::credits::add_id()),
+        "Tab goes on to Add credit"
+    );
     assert_eq!(selection(&ui), before, "Tab selects no tile");
 }
 

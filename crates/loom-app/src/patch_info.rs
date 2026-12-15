@@ -12,6 +12,8 @@ use loom_patch::Metadata;
 use loom_patch::metadata::{self, Licence};
 use serde::Serialize;
 
+pub(crate) mod credits;
+
 /// The history step for one session in a sub-patch's Authors box.
 pub(crate) const EDIT_PART_AUTHORS: &str = "edit sub-patch authors";
 
@@ -85,6 +87,15 @@ pub enum Message {
     PartAuthors(u32, String),
     /// The tag field's text changed. A comma adds what comes before it.
     TagDraft(String),
+    /// The text of a credit's field, as typed, from an edit or a screen
+    /// reader's SetValue, by the credit's key.
+    CreditText(u32, credits::Field, String),
+    /// Enter in a field of a credit puts it in the patch.
+    CreditSubmit(u32),
+    /// The **Add credit** button.
+    AddCredit,
+    /// A credit's **Remove** button.
+    RemoveCredit(u32),
     /// Enter in the tag field adds its text as a tag.
     TagSubmit,
     /// A chip's remove button, by position in the list.
@@ -112,6 +123,8 @@ pub struct State {
     /// The tag whose remove button the tags' one Tab stop lands on: the
     /// one last focused while it is still there.
     pub last_tag: Option<String>,
+    /// The credits' cards, and the one being typed in.
+    pub(crate) credits: credits::State,
     /// The text box for the sub-patch currently selected.
     part: Option<PartAuthors>,
 }
@@ -134,6 +147,7 @@ impl State {
             tag_draft: String::new(),
             tag_note: None,
             last_tag: None,
+            credits: credits::State::new(info.credit_to.len()),
             part: None,
         }
     }
@@ -171,6 +185,8 @@ pub struct PatchRows {
     pub name: String,
     /// The authors, in credit order.
     pub authors: Vec<String>,
+    /// **Credit to:** a card for each credit, the one being added last.
+    pub credits: Vec<credits::Row>,
     /// The tags, as chips.
     pub tags: Vec<String>,
     /// The tag being typed.
@@ -188,6 +204,9 @@ pub struct PatchRows {
     /// **Includes parts by**: authors of sub-patches who are not the
     /// patch's own (Credit for parts).
     pub parts_by: Vec<String>,
+    /// **Includes parts with credit to**: the sentence of each credit of the
+    /// sub-patches that is not the patch's own (Credit for parts).
+    pub parts_credit: Vec<String>,
     /// The patch's audio files against their limit, as `Audio: 3 MB of 10 MB`.
     /// `None` for a patch with no audio (patch-metadata.md, Patch info).
     pub audio: Option<String>,
@@ -208,6 +227,7 @@ impl App {
         PatchRows {
             name: self.patch_name(),
             authors: info.authors.clone(),
+            credits: self.credit_rows(),
             tags: info.tags.clone(),
             tag_draft: self.session.patch_info.tag_draft.clone(),
             tag_note: self.session.patch_info.tag_note.clone(),
@@ -218,6 +238,7 @@ impl App {
                 .into_iter()
                 .filter(|name| !metadata::has_author(&info.authors, name))
                 .collect(),
+            parts_credit: self.part_credit_sentences(),
             audio: (files > 0).then(|| format!("Audio: {amount}")),
         }
     }
@@ -360,6 +381,10 @@ impl App {
                     self.close_part_authors_edit();
                 }
             }
+            Message::CreditText(key, field, text) => self.credit_text(key, field, text),
+            Message::CreditSubmit(key) => self.credit_submit(key),
+            Message::AddCredit => self.add_credit(),
+            Message::RemoveCredit(key) => self.remove_credit(key),
             Message::TagDraft(text) => {
                 self.session.patch_info.tag_note = None;
                 // Each comma ends a tag; the rest stays in the field.
@@ -391,12 +416,13 @@ impl App {
             }
             Message::Leave => {
                 // Escape drops a value field's, the MIDI range's, a
-                // text slot's (module-data.md, Text), or the Tags field's
-                // draft before the focus leaves, which would commit it.
+                // text slot's (module-data.md, Text), the Tags field's, or a
+                // credit's draft before the focus leaves, which would commit it.
                 self.session.value_draft = None;
                 self.session.gestures.clear_text();
                 self.session.learn.set_range_draft(None);
                 self.session.patch_info.tag_draft.clear();
+                self.escape_credit();
                 self.effect(loom_ui::Effects::unfocus());
                 self.toolbar_focus(None);
             }

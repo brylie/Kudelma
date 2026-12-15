@@ -1182,7 +1182,7 @@ fn small(words: &str, colour: Color) -> Element {
 }
 
 /// A button in `role`, keyed `key`, showing `label`, named `name`.
-fn button(key: &'static str, label: &'static str, name: &str, role: ButtonRole) -> Element {
+pub(super) fn button(key: &'static str, label: &'static str, name: &str, role: ButtonRole) -> Element {
     Element::text(label, style::CONTROL_TEXT)
         .padding(style::BUTTON_PADDING)
         .radius(role.tokens().radius)

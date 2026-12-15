@@ -156,6 +156,13 @@ impl App {
         let Inspector::Patch(rows) = self.inspector_model() else {
             return self.inspector_rows_click(id);
         };
+        use crate::patch_info::{Message as Info, credits};
+        if *id == credits::add_id() {
+            return Some(crate::Message::PatchInfo(Info::AddCredit));
+        }
+        if let Some(credit) = rows.credits.iter().find(|credit| *id == credits::remove_id(credit.key)) {
+            return Some(crate::Message::PatchInfo(Info::RemoveCredit(credit.key)));
+        }
         rows.tags
             .iter()
             .position(|name| *id == crate::patch_info::tag_remove_id(name))
@@ -218,9 +225,9 @@ impl App {
     }
 
     /// The inspector's focus stops, in reading order, while its panel owns
-    /// the input: patch info's Authors box, the tags as one stop, on the
-    /// tag last focused or the first, the Tags field, Choose, and Keyboard
-    /// shortcuts, top to bottom as they are laid out (Brylie's decision,
+    /// the input: patch info's Authors box, each credit's Name, Work, Link,
+    /// and Remove, Add credit, the tags as one stop, on the tag last focused
+    /// or the first, the Tags field, Choose, and Keyboard shortcuts, top to bottom as they are laid out (Brylie's decision,
     /// 2026-11-25; the WAI-ARIA toolbar pattern for the tags). The other
     /// variants it draws have none.
     pub(crate) fn inspector_stops(&self) -> Vec<UiId> {
@@ -229,6 +236,12 @@ impl App {
         };
         let patch = ids::patch();
         let mut stops = vec![crate::patch_info::authors_part()];
+        for credit in &rows.credits {
+            use crate::patch_info::credits::{Field, field_id, remove_id};
+            stops.extend(Field::ALL.map(|field| field_id(credit.key, field)));
+            stops.push(remove_id(credit.key));
+        }
+        stops.push(crate::patch_info::credits::add_id());
         let last = self.session.patch_info.last_tag.as_ref();
         let entry = last.filter(|last| rows.tags.contains(last)).or(rows.tags.first());
         stops.extend(entry.map(|tag| crate::patch_info::tag_remove_id(tag)));
@@ -257,8 +270,9 @@ impl App {
     /// tags' one stop. `None` when `from` is no stop of the column's.
     pub(crate) fn inspector_next_stop(&self, from: &UiId, back: bool) -> Option<loom_ui::TabStep<crate::Message>> {
         let stops = self.inspector_stops();
-        let from = if self.inspector_tags().contains(from) {
-            stops.get(1)?
+        let tags = self.inspector_tags();
+        let from = if tags.contains(from) {
+            stops.iter().find(|stop| tags.contains(stop))?
         } else {
             from
         };
@@ -476,8 +490,10 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
         .key("authors")
         .takes_first(ESCAPE)
         .access(Access::new(Role::TextInput, "Authors, one per line")),
-        quiet("Tags"),
+        quiet("Credit to"),
     ];
+    parts.extend(credits(&rows.credits, looks));
+    parts.push(quiet("Tags"));
     // No row at all without tags, so the field sits under its label.
     if !rows.tags.is_empty() {
         let chips = rows.tags.iter().map(|tag| chip(tag, looks));
@@ -543,6 +559,21 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
                 .access(Access::label(words.clone())),
         );
     }
+    if !rows.parts_credit.is_empty() {
+        let words = "Includes parts with credit to:";
+        parts.push(
+            small(words, looks.text)
+                .key("parts_credit")
+                .access(Access::label(words)),
+        );
+        for (index, sentence) in rows.parts_credit.iter().enumerate() {
+            parts.push(
+                small(sentence, looks.quiet)
+                    .key(format!("parts_credit_{index}"))
+                    .access(Access::label(sentence.clone())),
+            );
+        }
+    }
     if let Some(words) = &rows.audio {
         parts.push(rows::audio_amount(words, looks.quiet));
     }
@@ -568,6 +599,76 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     .spacing(style::SPACE_ROW)
     .width(Length::FILL)
     .align_x(Align::Start)
+}
+
+/// Under **Credit to**: a card for each credit, then Add credit, and what a
+/// credit is for while there is none.
+fn credits(rows: &[crate::patch_info::credits::Row], looks: Looks) -> Vec<Element> {
+    const ABOUT: &str = "The person whose idea this patch follows, such as the teacher of a tutorial.";
+    let add = || button("add_credit", "Add credit", "Add credit");
+    if rows.is_empty() {
+        let described = Access::new(Role::Button, "Add credit")
+            .description(ABOUT)
+            .action(Action::Click);
+        return vec![small(ABOUT, looks.quiet), add().access(described)];
+    }
+    let cards = Element::column(rows.iter().map(|row| credit(row, looks)))
+        .spacing(style::SPACE_GAP)
+        .width(Length::FILL)
+        .key("credit");
+    vec![cards, add()]
+}
+
+/// One credit's card: its Name, Work, and Link, what it reads as, and
+/// Remove.
+fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
+    use crate::patch_info::credits::Field;
+    let mut parts = vec![Element::text(row.heading.clone(), style::CONTROL_TEXT).colour(looks.text)];
+    for (field, (text, error)) in Field::ALL.into_iter().zip(row.fields.iter().zip(row.errors)) {
+        let mut access = Access::new(Role::TextInput, field.label());
+        let mut border = (style::FIELD_BORDER, looks.field.border);
+        if let Some(reason) = error {
+            access = access.description(reason).states(States {
+                invalid: true,
+                ..States::default()
+            });
+            border = (style::INVALID_BORDER, looks.danger);
+        }
+        parts.push(Element::text(field.label(), style::BODY_TEXT).colour(looks.quiet));
+        parts.push(
+            Element::field(text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+                .padding(style::FIELD_PADDING)
+                .background(looks.field.fill)
+                .border(border.0, border.1)
+                .radius(looks.field.radius)
+                .width(Length::FILL)
+                .key(field.key())
+                .takes_first(ESCAPE)
+                .access(access),
+        );
+        if let Some(reason) = error {
+            let key = format!("{}_error", field.key());
+            parts.push(rows::warning(reason, true, looks.danger).key(key));
+        }
+    }
+    if let Some(sentence) = &row.sentence {
+        parts.push(
+            small(sentence, looks.quiet)
+                .key("sentence")
+                .access(Access::label(sentence.clone())),
+        );
+    }
+    parts.push(rows::button("remove", "Remove", &row.remove, ButtonRole::Plain));
+    Element::column(parts)
+        .spacing(style::SPACE_GAP)
+        .padding(style::SPACE_ROW)
+        .width(Length::FILL)
+        .align_x(Align::Start)
+        .background(style::CARD_FILL)
+        .border(style::RULE, style::CARD_BORDER)
+        .radius(style::CARD_RADIUS)
+        .key(row.key)
+        .access(Access::new(Role::Group, row.spoken.clone()))
 }
 
 /// One tag's chip: its name and a remove button, keyed by the tag, so the

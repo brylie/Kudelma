@@ -385,39 +385,33 @@ fn a_credit_says_where_the_idea_came_from_and_that_it_is_not_endorsement() {
     );
 }
 
-/// Tidying trims each field, drops a credit with no name, and keeps the
-/// order of the rest.
+/// A link typed without its start gets `https://`, and only http and https
+/// addresses pass (patch-metadata.md, Patch info).
 #[test]
-fn tidy_credits_trims_and_drops_nameless_credits() {
-    let typed = [
-        Credit {
-            name: " Ada ".into(),
-            work: " A work ".into(),
-            url: " https://a.example ".into(),
-        },
-        Credit {
-            name: "   ".into(),
-            work: "Orphan".into(),
-            ..Credit::default()
-        },
-        Credit {
-            name: "Sam".into(),
-            ..Credit::default()
-        },
-    ];
-    let tidy = tidy_credits(typed);
-    assert_eq!(
-        tidy,
-        [
-            Credit {
-                name: "Ada".into(),
-                work: "A work".into(),
-                url: "https://a.example".into()
-            },
-            Credit {
-                name: "Sam".into(),
-                ..Credit::default()
-            },
-        ]
-    );
+fn a_typed_link_is_tidied_or_refused() {
+    for (typed, link) in [
+        ("", ""),
+        ("  ", ""),
+        (" https://video.example/watch?v=1 ", "https://video.example/watch?v=1"),
+        ("http://ada.example", "http://ada.example"),
+        ("video.example/watch", "https://video.example/watch"),
+        ("video.example:8080/a:b", "https://video.example:8080/a:b"),
+    ] {
+        assert_eq!(tidy_link(typed).as_deref(), Some(link), "{typed:?}");
+    }
+    for bad in [
+        "javascript:alert(1.0)",
+        "mailto:ada@video.example",
+        "ada@video.example",
+        "file:///home/a.b",
+        "ftp://video.example",
+        "https://",
+        "https://two words.example",
+        "my video",
+        "video",
+        ".example",
+        "video.example:/a",
+    ] {
+        assert_eq!(tidy_link(bad), None, "{bad:?}");
+    }
 }

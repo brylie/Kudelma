@@ -1,9 +1,10 @@
 //! Text still being typed when the patch is saved (`docs/design/files.md`,
 //! Asking before losing work, Text still being typed; #897).
 //!
-//! Four fields hold a draft, text typed but not yet in the patch: an
-//! inspector value field, patch info's Tags field, a MIDI mapping's Low and
-//! High pair, and a field of an item of the panel that is edited. A save
+//! These fields hold a draft, text typed but not yet in the patch: an
+//! inspector value field, patch info's Tags field and its credits' fields, a
+//! MIDI mapping's Low and High pair, and a field of an item of the panel that
+//! is edited. A save
 //! commits each one first, as Enter would, so the file holds what the user
 //! typed. A draft that cannot commit stops the save, and its field gets the
 //! focus with its reason. An open draft also counts as unsaved, so the
@@ -60,11 +61,12 @@ impl App {
         self.session.value_draft.is_some()
             || self.session.learn.range_draft_param().is_some()
             || !self.session.patch_info.tag_draft.trim().is_empty()
+            || self.has_credit_draft()
             || self.session.pane.edit.has_draft()
     }
 
     /// Commits every open draft, as Enter would. A value, a range, and a
-    /// panel's text each become one undo step; a tag goes into the metadata,
+    /// panel's text each become one undo step; a tag and a credit go into the metadata,
     /// which undo does not cover (patch-metadata.md). A field that still has
     /// the focus shows the committed text. Stops at the first draft that
     /// cannot commit, which stays in its field with its reason.
@@ -75,6 +77,7 @@ impl App {
         self.commit_value_draft()?;
         self.commit_range_draft()?;
         self.commit_tag_draft()?;
+        self.commit_credit_draft()?;
         self.commit_item_draft()
     }
 

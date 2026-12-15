@@ -863,10 +863,15 @@ impl Message {
                 use patch_info::Message as M;
                 let field = match message {
                     // A key on a focused part of patch info, as a field's typing is.
-                    M::Authors(_) | M::PartAuthors(..) | M::TagDraft(_) | M::TagSubmit | M::FocusTag(_) | M::Leave => {
-                        true
-                    }
-                    M::RemoveTag(_) | M::ChooseLicence => false,
+                    M::Authors(_)
+                    | M::PartAuthors(..)
+                    | M::CreditText(..)
+                    | M::CreditSubmit(_)
+                    | M::TagDraft(_)
+                    | M::TagSubmit
+                    | M::FocusTag(_)
+                    | M::Leave => true,
+                    M::AddCredit | M::RemoveCredit(_) | M::RemoveTag(_) | M::ChooseLicence => false,
                 };
                 from(field, InputOwner::Canvas)
             }
