@@ -122,21 +122,6 @@ pub fn tidy_link(text: &str) -> Option<String> {
     (is_host && link_is_valid(&link)).then_some(link)
 }
 
-/// Tidies a list of credits: each field trimmed, and a credit with no name
-/// dropped, since a credit must name someone (patch-library.md, The credit
-/// field). The order is kept.
-pub fn tidy_credits(credits: impl IntoIterator<Item = Credit>) -> Vec<Credit> {
-    credits
-        .into_iter()
-        .map(|credit| Credit {
-            name: credit.name.trim().to_owned(),
-            work: credit.work.trim().to_owned(),
-            url: credit.url.trim().to_owned(),
-        })
-        .filter(|credit| !credit.name.is_empty())
-        .collect()
-}
-
 /// The head of a patch file: the one field the browser reads.
 ///
 /// The patch browser reads only this, so a folder of large patches stays

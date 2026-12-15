@@ -385,43 +385,6 @@ fn a_credit_says_where_the_idea_came_from_and_that_it_is_not_endorsement() {
     );
 }
 
-/// Tidying trims each field, drops a credit with no name, and keeps the
-/// order of the rest.
-#[test]
-fn tidy_credits_trims_and_drops_nameless_credits() {
-    let typed = [
-        Credit {
-            name: " Ada ".into(),
-            work: " A work ".into(),
-            url: " https://a.example ".into(),
-        },
-        Credit {
-            name: "   ".into(),
-            work: "Orphan".into(),
-            ..Credit::default()
-        },
-        Credit {
-            name: "Sam".into(),
-            ..Credit::default()
-        },
-    ];
-    let tidy = tidy_credits(typed);
-    assert_eq!(
-        tidy,
-        [
-            Credit {
-                name: "Ada".into(),
-                work: "A work".into(),
-                url: "https://a.example".into()
-            },
-            Credit {
-                name: "Sam".into(),
-                ..Credit::default()
-            },
-        ]
-    );
-}
-
 /// A link typed without its start gets `https://`, and only http and https
 /// addresses pass (patch-metadata.md, Patch info).
 #[test]
