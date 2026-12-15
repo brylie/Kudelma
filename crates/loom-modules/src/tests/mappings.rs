@@ -124,12 +124,14 @@ fn logarithmic_parameters_map_to_a_millionth() {
 /// A parameter in octaves is a whole number, since the modules round it
 /// (module audit A-22, oscillators.md). Distances are the exceptions, since
 /// they are not transpositions and so are continuous: the Filter Bank's
-/// Spacing between bands (filters.md, Filter Bank), and the Phaser's Depth,
-/// the width of its sweep (phaser.md).
+/// Spacing between bands (filters.md, Filter Bank), Formant's Spacing
+/// between peaks (filters.md, Formant), and the Phaser's Depth, the width
+/// of its sweep (phaser.md).
 #[test]
 fn octaves_are_whole_numbers() {
     let distances = [
         param!(filter::bank::BANK, "spacing"),
+        param!(filter::formant::FORMANT, "spacing"),
         param!(fx::phaser::PHASER, "depth"),
     ];
     for descriptor in crate::ALL {

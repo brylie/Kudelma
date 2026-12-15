@@ -1910,7 +1910,7 @@ impl App {
         let zoom = match self.view_of_tile(tile) {
             canvas::View::Canvas => canvas,
             canvas::View::Pane => self.pane_zoom(),
-            canvas::View::Larger => style::LARGER_ZOOM,
+            canvas::View::Larger => self.session.larger.zoom,
         };
         Some((self.shown_tile(tile)?, zoom))
     }
@@ -2211,6 +2211,7 @@ impl App {
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
         self.a11y.canvas = crate::canvas::live_view(crate::canvas::View::Canvas, cx);
+        self.a11y.larger = crate::canvas::live_view(crate::canvas::View::Larger, cx);
         self.a11y.typed = crate::canvas::live_typed(self, cx);
         self.a11y.list = crate::canvas::live_list(self, cx).map(|list| list.control);
         // What reads the runtime's layout (where a part is for `locate`, the

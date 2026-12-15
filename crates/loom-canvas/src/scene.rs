@@ -846,6 +846,14 @@ impl ModuleView {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
         let origin = self.panel_origin();
         let (w, h) = widget.size();
+        // The larger view's grid has its exact size: the gaps between its
+        // blocks are no whole grid units.
+        if let WidgetViewKind::Grid(grid) = &widget.kind
+            && let Some(size) = grid.larger_size()
+        {
+            let at = self.panel_rect(widget.x, widget.y, w, h).position();
+            return Some(Rect::new(at, size));
+        }
         let push = self.display_push(widget);
         let extra = match widget.kind {
             WidgetViewKind::Scope { .. }

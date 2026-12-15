@@ -116,9 +116,12 @@ crate::group! {
         margin: Spacing,
         /// Inside help's box.
         help_padding: Spacing,
-        /// Inside the larger view of a curve or a step grid
-        /// (panel-widgets.md, Larger view).
+        /// Inside the larger view of a curve or a step grid, at its left
+        /// and right (panel-widgets.md, Larger view).
         larger_padding: Spacing,
+        /// Inside the larger view, at its top and bottom: less, so a grid
+        /// of 4 lanes and 64 steps shows whole in a window 900 high.
+        larger_padding_ends: Spacing,
     }
 }
 

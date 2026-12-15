@@ -57,6 +57,9 @@ fn scene_laid(hidden: bool, layout: crate::GridLayout) -> Scene {
             lane("Chord", LaneForm::Chords),
         ],
         across: 4,
+        steps: 4,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };

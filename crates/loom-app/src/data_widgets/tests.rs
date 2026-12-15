@@ -37,7 +37,13 @@ fn grid(slot: &str) -> (usize, &'static Widget, &'static GridSpec) {
 /// What the grid on `slot` of `module` shows now.
 fn shown(controller: &Controller, module: ModuleId, slot: &str) -> GridData {
     let (_, widget, spec) = grid(slot);
-    grid_data(controller.graph().node(module).unwrap(), widget, spec, None)
+    grid_data(
+        controller.graph().node(module).unwrap(),
+        widget,
+        spec,
+        spec.across,
+        None,
+    )
 }
 
 /// C major.

@@ -24,6 +24,9 @@ fn the_mark_rings_the_cell_inside_its_edge_on_a_band_of_tile() {
             form: LaneForm::Chords,
         }],
         across: 8,
+        steps: 8,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: true,
     };

@@ -143,7 +143,7 @@ pub(crate) fn shapes(
         let marker = Rect::new(
             Point::new(
                 top.center_x() - size.width * 0.5,
-                top.y - controls.playing_marker_gap - size.height,
+                top.y - view.under_marker() - controls.playing_marker_gap - size.height,
             ),
             size,
         );

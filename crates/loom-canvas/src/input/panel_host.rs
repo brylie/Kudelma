@@ -37,8 +37,16 @@ impl CanvasModel<'_> {
         let origin = before.origin + (area.position() - corner);
         // The last place an axis can start: the panel's far edge at the
         // view's, or its near edge when all of it fits.
+        // The larger view's grid keeps its own size, so it stands in the
+        // middle of the room it does not fill.
+        let centred = self.larger_grid().is_some();
         let hold = |origin: f32, start: f32, length: f32, room: f32| {
-            origin.clamp(start, start + (length - room / zoom).max(0.0))
+            let spare = room / zoom - length;
+            if centred && spare > 0.0 {
+                // On a whole pixel, so its cells and marks have clean edges.
+                return ((start - spare * 0.5) * zoom).round() / zoom;
+            }
+            origin.clamp(start, start + (-spare).max(0.0))
         };
         state.camera = Camera {
             origin: Point::new(

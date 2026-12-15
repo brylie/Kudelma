@@ -718,12 +718,12 @@ impl App {
     /// The step grid `index` on tile `tile` as text: each lane's name and
     /// summary, out of the cells the canvas draws.
     fn grid_text(&self, tile: u32, index: usize, view: &loom_canvas::GridView) -> String {
-        let widgets = &self.session.data_widgets;
-        let cells = crate::a11y::tree::GridCells {
-            data: widgets.views().grid(tile, index).cloned().unwrap_or_default(),
-            spoken: widgets.spoken(tile, index).to_vec(),
-            first: widgets.views().first(tile, index),
+        let shown = if view.larger {
+            crate::canvas::View::Larger
+        } else {
+            crate::canvas::View::Canvas
         };
+        let cells = self.session.data_widgets.cells_in(shown, tile, index);
         crate::canvas::access::grid_text(view, &cells)
     }
 

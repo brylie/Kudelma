@@ -371,6 +371,7 @@ impl CanvasModel<'_> {
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;
+                                state.show_cell = true;
                                 out.redraw();
                             }
                         }
@@ -1220,7 +1221,7 @@ impl CanvasModel<'_> {
             hit,
             Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. } | Hit::Curve { .. }
         ) {
-            state.focus.clear();
+            self.press_off_cells(state);
             if self.is_panel() {
                 self.press_panel(state, world, screen, now, out);
                 return;

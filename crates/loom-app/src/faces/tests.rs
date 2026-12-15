@@ -539,7 +539,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         );
         faces[kind] += 1;
     }
-    assert_eq!(faces[0], 6, "SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum");
+    assert_eq!(
+        faces[0], 7,
+        "SVF, One-Pole, Ladder, EQ, Crossover, Spectrum, and Formant"
+    );
     assert_eq!(
         faces[1], 12,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
@@ -1723,4 +1726,23 @@ fn a_percent_readout_reads_as_its_knob() {
     let feedback = &delay.params[param_index!(fx::delay::DELAY, "feedback")];
     assert_eq!(value_words(feedback, 0.055), "5%");
     assert_eq!(value_words(feedback, -0.001), "0%");
+}
+
+/// Formant's face has a tick at each peak, at the places its curve adds a
+/// point, and the same ticks at Depth 0, where the curve is flat. EQ's has
+/// none (module-faces.md, The curve's points).
+#[test]
+fn formant_ticks_each_peak() {
+    let (mut controller, formant) = one(&loom_modules::filter::formant::FORMANT);
+    let node = controller.graph().node(formant).unwrap();
+    let shown = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
+    assert_eq!(shown.ticks.len(), 3, "{:?}", shown.ticks);
+    assert!(shown.ticks.windows(2).all(|pair| pair[0] < pair[1]));
+    // The middle peak is at Center, 1.4 kHz.
+    assert!((shown.ticks[1] - axis_position(1_400.0)).abs() < 1e-4);
+    controller.set_param_named(formant, "depth", 0.0).unwrap();
+    let node = controller.graph().node(formant).unwrap();
+    let flat = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
+    assert_eq!(flat.ticks, shown.ticks);
+    assert!(eq(&[]).ticks.is_empty());
 }

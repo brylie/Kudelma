@@ -63,8 +63,8 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         Piece::CurvePoint { .. } | Piece::CurveSegment(_) => {
             return curve_events(module, index, detail, piece, request);
         }
-        // The expand mark opens the curve's larger view.
-        Piece::CurveExpand => {
+        // The expand mark opens the widget's larger view.
+        Piece::Expand => {
             return match request.action {
                 Action::Click => vec![CanvasEvent::OpenLarger { module, widget: index }],
                 _ => Vec::new(),

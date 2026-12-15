@@ -151,6 +151,10 @@ crate::group! {
         tick: Size,
         /// A tick's width: a mark, in `text_dim`.
         tick_width: Stroke,
+        /// The space between a response curve's foot and its ticks, so a
+        /// handle's centre line, which ends at the foot, does not run into
+        /// the tick under it: layout.
+        tick_gap: Size,
         /// A dot's side, for an input.
         dot: Size,
         /// The output's dot: larger, and ringed round its fill, so the

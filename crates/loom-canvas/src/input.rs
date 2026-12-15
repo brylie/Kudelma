@@ -1784,6 +1784,15 @@ pub struct CanvasInput {
     /// scrolls into view; a view that moved under a cell that stayed takes
     /// the cell along (`grid_scroll.rs`).
     revealed_cell: Option<(u32, usize, usize, usize)>,
+    /// The keys' cell the larger view last looked at: the tile, the grid,
+    /// the lane, and the step (`show_larger_cell`).
+    larger_cell: Option<(u32, usize, usize, usize)>,
+    /// The larger view's size and zoom when it last looked, so a change of
+    /// either shows the keys' cell again.
+    larger_room: Option<(Size, f32)>,
+    /// True when this reaction must show the keys' cell in the larger view
+    /// even if it stayed: a key the grid took, or a focus request.
+    show_cell: bool,
     /// The last press on empty canvas, in screen coordinates, for
     /// double-click.
     last_empty_click: Option<(Instant, Point)>,
@@ -1900,7 +1909,9 @@ impl CanvasInput {
             return;
         }
         self.revealed = target;
-        let Some((module, widget)) = target.filter(|_| self.keyed) else {
+        // The larger view has one widget, and shows its cell instead
+        // (`show_larger_cell`).
+        let Some((module, widget)) = target.filter(|_| self.keyed && !model.larger) else {
             return;
         };
         let Some(tile) = model.scene.module(module) else {
@@ -1985,7 +1996,22 @@ impl CanvasInput {
             Some(Event::Key(KeyEvent::Pressed { .. })) => self.keyed = true,
             _ => {}
         }
+        // A key the larger view's grid took shows its cell and its focus
+        // ring, which a press leaves off.
+        if model.larger
+            && matches!(event, Some(Event::Key(KeyEvent::Pressed { .. })))
+            && out.taken
+            && !matches!(self.interaction, Interaction::Grid { .. })
+            && self.focus.grid_cell().is_some()
+        {
+            self.show_cell = true;
+            if self.focus.tab_control().is_none() {
+                self.focus.keyed();
+                out.redraw();
+            }
+        }
         self.reveal_focus(model, moment.bounds, &mut out);
+        model.show_larger_cell(self, moment.bounds.size(), &mut out);
         self.last_now = Some(moment.now);
         self.tick_faces(model, moment.now, &mut out);
         // Whatever moved the focus, the app hears of it once, here.

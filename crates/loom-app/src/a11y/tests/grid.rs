@@ -100,12 +100,22 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     let grid_node = tree.node_by_id(&grid("pattern"));
     assert_eq!(grid_node.role(), Role::Group);
     assert_eq!(grid_node.name(), Some("Steps"), "its slot's label");
-    assert_eq!(grid_node.description(), Some("Enter goes inside."));
+    let larger = crate::canvas::access::LARGER_KEYS;
+    assert_eq!(
+        grid_node.description(),
+        Some(format!("Enter goes inside. {larger}").as_str())
+    );
     let lanes: Vec<_> = grid_node.children().iter().map(|lane| lane.name()).collect();
     assert_eq!(
         lanes,
-        [Some("Gate and value"), Some("Gate"), Some("Value"), Some("Chord")],
-        "the whole names, never cut"
+        [
+            Some("Gate and value"),
+            Some("Gate"),
+            Some("Value"),
+            Some("Chord"),
+            Some("Larger view, Steps")
+        ],
+        "the whole names, never cut, then the expand mark"
     );
     let lane = |at: usize| tree.node_by_id(&grid("pattern").with("lane").with(at as u64));
     assert_eq!(lane(GATE).description(), Some("Steps on: 1, 5 of 16."));
@@ -230,14 +240,15 @@ fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     let tree = ui.a11y_tree();
     let scale = tree.node_by_id(&grid("scale"));
     assert_eq!(scale.name(), Some("Scale"));
+    let larger = crate::canvas::access::LARGER_KEYS;
     assert_eq!(
         scale.description(),
-        Some("Steps on: 1, 2, 3 of 12. Enter goes inside."),
+        Some(format!("Steps on: 1, 2, 3 of 12. Enter goes inside. {larger}").as_str()),
         "the slot's default holds steps 1 to 3"
     );
     assert_eq!(scale.size_of_set(), Some(12), "the steps it plays");
     let cells = scale.children();
-    assert_eq!(cells.len(), 16, "a node for every drawn step");
+    assert_eq!(cells.len(), 17, "a node for every drawn step, and the expand mark");
     assert_eq!(cells[11].name(), Some("Scale, step 12 of 12"));
     assert_eq!(cells[11].position_in_set(), Some(11));
     assert_eq!(cells[12].name(), Some("Scale, step 13, past the length"));
@@ -250,7 +261,7 @@ fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
         cells[12].description()
     );
     assert!(
-        cells.iter().all(|cell| cell.role() == Role::Switch),
+        cells[..16].iter().all(|cell| cell.role() == Role::Switch),
         "its cells sit in the grid's group, with no lane group between"
     );
     // A dimmed step is a cell like any other: a Click flips it, and it

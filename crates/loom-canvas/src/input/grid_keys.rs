@@ -23,6 +23,8 @@ pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete
 /// What the status line says for a focused chord cell of a grid with chord
 /// lists (p2-modules.md, The chord picker).
 pub const CHORD_PICK_KEYS_HINT: &str = "Delete clears. The lists below set its chord.";
+/// [`CHORD_PICK_KEYS_HINT`] in the larger view, which holds no lists.
+pub const CHORD_LARGER_KEYS_HINT: &str = "Delete clears. The lists on its panel set its chord.";
 /// What the status line says while a value cell is grabbed.
 pub const GRAB_HINT: &str = "Up and Down change it. Page Up and Page Down by 10%. Enter or Escape lets go.";
 /// What the status line says while a cell is grabbed in the Repeat view,
@@ -131,6 +133,12 @@ impl CanvasModel<'_> {
         let lanes = view.lanes.len();
         let shows = self.grid_shows(module, widget);
         let command = modifiers.shortcut();
+        // A press in the larger view leaves the keys on its cell. They wait
+        // for the release, so no key edits in the middle of a drag; Escape,
+        // which cancels the drag, never gets here.
+        if self.larger && matches!(state.interaction, Interaction::Grid { .. }) {
+            return true;
+        }
         if modifiers.alt {
             return false;
         }
@@ -189,6 +197,9 @@ impl CanvasModel<'_> {
                 false
             }
             Key::Escape if command => false,
+            // The larger view opens inside its grid, so Escape there has
+            // only a grab to let go of, and then closes the view.
+            Key::Escape if self.larger && !cell.grab => false,
             Key::Escape => {
                 if cell.grab {
                     self.end_edit_group(out, true);
@@ -206,7 +217,17 @@ impl CanvasModel<'_> {
                     let by = if up { size } else { -size };
                     self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
                 } else {
+                    // With one lane in blocks, the cell over or under this
+                    // one is a block's steps away.
+                    let block = (lanes == 1 && view.blocks() > 1).then(|| view.columns());
                     let next = match named {
+                        Key::Up if block.is_some() => block
+                            .and_then(|by| step.checked_sub(by))
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
+                        Key::Down if block.is_some() => block
+                            .map(|by| step + by)
+                            .filter(|&step| step < self.grid_drawn(module, widget, lane))
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
                         Key::Up => lane
                             .checked_sub(1)
                             .and_then(|lane| self.drawn_cell(module, widget, lane, step)),
@@ -242,8 +263,9 @@ impl CanvasModel<'_> {
                     self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
                 } else if lanes == 1 {
                     // One lane has no lanes to page through: a page is
-                    // the steps across, as the scrollbar's track pages.
-                    let across = usize::from(view.across);
+                    // the steps across, as the scrollbar's track pages, or
+                    // a block in the larger view.
+                    let across = view.columns();
                     let next = if up {
                         step.saturating_sub(across)
                     } else {
@@ -395,9 +417,9 @@ impl CanvasModel<'_> {
             .and_then(|cells| cells.get(cell.step))
             .copied();
         let empty = held.is_some_and(|held| held.is_empty(form, data.shows));
-        // A gate past the length is thin, so the ring and its band cover its
+        // A step past the length is thin, so the ring and its band cover its
         // ends: it is drawn again inside them, closed.
-        let thin = held.filter(|_| form == crate::data_view::LaneForm::Gates && data.past_length(cell.lane, cell.step));
+        let thin = held.filter(|_| data.past_length(cell.lane, cell.step));
         let mut marks = Marks::default();
         if view.layout == crate::GridLayout::Ring {
             let whole = view.sector(place.origin, cell.lane, cell.step, controls.cell_inset);
@@ -427,12 +449,12 @@ impl CanvasModel<'_> {
         if let Some(held) = thin {
             let inner = view.cell_rect(place, cell.lane, cell.step).expand(-controls.cell_inset);
             let within = inner.expand(-(width + px - controls.cell_inset).max(0.0));
-            let old = crate::data_view::thin_body(data.shows, inner, p);
-            let body = crate::data_view::thin_body(data.shows, within, p);
+            let old = crate::data_view::thin_body(form, data.shows, inner, p);
+            let body = crate::data_view::thin_body(form, data.shows, within, p);
             marks.shapes.insert(0, Shape::new(old, 0.0, tile, tile, 0.0));
             marks
                 .shapes
-                .extend(crate::data_view::thin_cell(data.shows, held, body, p));
+                .extend(crate::data_view::thin_cell(form, data.shows, held, body, p));
         } else if empty {
             let inside = width + px;
             marks.shapes.push(super::overlay::marks::ring(
@@ -457,6 +479,7 @@ impl CanvasModel<'_> {
             LaneForm::Gates => GATE_KEYS_HINT,
             LaneForm::Values => VALUE_KEYS_HINT,
             LaneForm::Both => BOTH_KEYS_HINT,
+            LaneForm::Chords if self.grid_picks(module, widget) && self.larger => CHORD_LARGER_KEYS_HINT,
             LaneForm::Chords if self.grid_picks(module, widget) => CHORD_PICK_KEYS_HINT,
             LaneForm::Chords => super::grid_input::CHORD_HINT,
         })

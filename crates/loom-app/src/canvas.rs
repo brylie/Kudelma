@@ -621,7 +621,11 @@ impl Custom<App> for CanvasElement {
             app.session.patch_map.generation.hash(&mut hash);
             // A step grid's cells, and the cell the keys are on with its
             // grab, which its node says.
-            app.session.data_widgets.views().generation().hash(&mut hash);
+            app.session
+                .data_widgets
+                .views_in(self.view)
+                .generation()
+                .hash(&mut hash);
             // The imported tuning a Tuning select says it plays.
             app.imported_names().hash(&mut hash);
             app.a11y
@@ -927,7 +931,7 @@ impl App {
             .display_scale(self.window_scale)
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
-            .data(self.session.data_widgets.views())
+            .data(self.session.data_widgets.views_in(view))
             .current_cells(self.session.grid_cells.current())
             .traces(&self.session.traces)
             .newest(&self.session.face_traces)
@@ -953,6 +957,12 @@ impl App {
     fn edit_group_in(&self, view: View) -> loom_canvas::EditGroupView {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
+        // Under an open larger view the other views hear of no group. They
+        // have no keys, so each would end the group on its next turn, and a
+        // screen reader's repeated Increment would be many undo steps.
+        if self.session.larger.shown.is_some() && view != View::Larger {
+            return EditGroupView::Closed;
+        }
         // A step grid's click waits for a second press, and a drag's wait
         // for room for the moment the status line says so. The pointer, not
         // the keys, made it, so the view that drew the grid wakes for it

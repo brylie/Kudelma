@@ -159,10 +159,22 @@ impl GridView {
         innermost + outside * (DEPTH + GAP)
     }
 
-    /// Half the side of a ring grid's square, in grid units.
+    /// Half the side of a ring grid's square, in grid units: one more in
+    /// the larger view, for the step numbers round the outermost ring.
     pub(super) fn ring_half_units(&self) -> u8 {
         let reach = self.ring_inner(0) + DEPTH + MARGIN;
-        u8::try_from(reach.div_ceil(GRID as u32)).unwrap_or(u8::MAX)
+        let half = reach.div_ceil(GRID as u32) + u32::from(self.larger);
+        u8::try_from(half).unwrap_or(u8::MAX)
+    }
+
+    /// The middle of step `step`'s number in the larger view, outside the
+    /// outermost ring. Two numbers always stand farther apart than two
+    /// cells at the innermost ring's inner edge, 27 units.
+    pub(super) fn ring_number(&self, origin: Point, step: usize) -> Point {
+        let cell = self.sector(origin, 0, step, 0.0);
+        let angle = cell.start + cell.sweep * 0.5;
+        let away = cell.outer + MARGIN as f32 + GRID * 0.5;
+        Point::new(cell.centre.x + away * angle.sin(), cell.centre.y - away * angle.cos())
     }
 
     /// The centre of a ring grid whose top left corner is at `origin`.

@@ -2593,6 +2593,27 @@
           }
         }
       },
+      "block_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "Between two blocks of a step grid in the larger view (panel-widgets.md, Step grid, In the larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "length_mark_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of a lane's length mark, in world units, on a tile and in the larger view: wide enough to keep 3:1 where its edges fall between two pixels, at the default zoom too (panel-widgets.md, Step grid, Length mark).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "curve_now_width": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
@@ -2790,7 +2811,7 @@
       "cell_thin_edge": {
         "$type": "dimension",
         "$value": { "value": 2.25, "unit": "px" },
-        "$description": "The width of the frame of an off gate past its lane's length on rows, a cell only two `cell_strip`s deep. It is wider than `body_edge` so that, at the default zoom, each edge is 3:1 on the tile wherever it falls between two screen pixels.",
+        "$description": "The width of the frame of a step past its lane's length on rows, a cell only two `cell_strip`s thin. It is wider than `body_edge` so that, at the default zoom, each edge is 3:1 on the tile wherever it falls between two screen pixels.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -3230,6 +3251,16 @@
         "$type": "dimension",
         "$value": { "value": 14, "unit": "px" },
         "$description": "The room round the panel, for the marks of an item at its edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "larger_margin": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room round a step grid in the larger view, in screen pixels (panel-widgets.md, Step grid, In the larger view).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -5139,7 +5170,17 @@
       "larger_padding": {
         "$type": "dimension",
         "$value": { "value": 24, "unit": "px" },
-        "$description": "Inside the larger view of a curve or a step grid (panel-widgets.md, Larger view).",
+        "$description": "Inside the larger view of a curve or a step grid, at its left and right (panel-widgets.md, Larger view).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "larger_padding_ends": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "Inside the larger view, at its top and bottom: less, so a grid of 4 lanes and 64 steps shows whole in a window 900 high.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -6192,6 +6233,16 @@
           "org.loomdsp": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "tick_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The space between a response curve's foot and its ticks, so a handle's centre line, which ends at the foot, does not run into the tick under it: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
           }
         }
       },

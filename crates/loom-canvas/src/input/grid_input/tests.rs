@@ -47,6 +47,9 @@ fn scene() -> Scene {
             lane("Chord", LaneForm::Chords),
         ],
         across: 4,
+        steps: 4,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -294,7 +297,7 @@ fn alt_draws_a_line_across_the_lane() {
     let now = Instant::now();
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
     let inset = canvas.style.canvas.controls.cell_inset;
-    let height = |at: Point| view.value_at(place, BOTH, at.y, inset);
+    let height = |at: Point| view.value_at(place, (BOTH, 0), at.y, inset);
     let start = cell(&canvas, BOTH, 3, Vector::new(0.0, -6.0));
     assert_eq!(
         grid_events(press(&canvas, &mut state, start, now)),
@@ -438,7 +441,7 @@ fn a_press_on_a_chord_or_off_the_cells_does_nothing() {
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let now = Instant::now();
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let names = view.name_rect(place.origin, GATE).center();
+    let names = view.name_rect(place.origin, GATE, 0).center();
     for at in [cell(&canvas, CHORD, 0, STILL), names] {
         let mut state = state();
         let mut events = press(&canvas, &mut state, at, now);
@@ -559,12 +562,12 @@ fn a_lane_name_and_a_length_mark_hover() {
     views.set(TILE, GRID_WIDGET, data);
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(place.origin, VALUE).center();
+    let name = view.name_rect(place.origin, VALUE, 0).center();
     let inset = DARK.canvas.controls.cell_inset;
     let gap = view.mark_rect(place, data, GATE, inset).unwrap().center();
     assert_eq!(
         hover_words(&canvas, name).unwrap(),
-        ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE))
+        ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE, 0))
     );
     assert_eq!(
         hover_words(&canvas, gap).unwrap(),
@@ -626,7 +629,7 @@ fn a_cell_says_what_a_press_does() {
     assert_eq!(over(&mut state, BOTH, 2), [Some(BOTH_HINT)]);
     assert_eq!(over(&mut state, CHORD, 3), [Some(CHORD_HINT)]);
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(place.origin, GATE).center();
+    let name = view.name_rect(place.origin, GATE, 0).center();
     assert_eq!(event(&mut state, PointerEvent::Moved, name), [None]);
     assert_eq!(over(&mut state, GATE, 0), [Some(GATE_HINT)]);
     let at = cell(&canvas, GATE, 0, Vector::ZERO);
@@ -1124,6 +1127,9 @@ fn ring_scene() -> Scene {
             form: LaneForm::Gates,
         }],
         across: 8,
+        steps: 8,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };

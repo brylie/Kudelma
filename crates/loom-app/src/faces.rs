@@ -374,7 +374,7 @@ pub(crate) fn value(
         ..
     } = face.draws
     {
-        let places = curve_places(d, face, params);
+        let places = curve_places(d, face, params, sample_rate);
         for index in drawn(face, params, sample_rate, patched) {
             let points: Vec<[f32; 2]> = places
                 .iter()
@@ -443,6 +443,7 @@ pub(crate) fn value(
         picture: loom_canvas::FacePicture::Response,
         choices: Vec::new(),
         handle_meanings: Vec::new(),
+        ticks: peak_ticks(face, params, sample_rate),
     }
 }
 
@@ -464,17 +465,35 @@ fn height(db: f32, range_db: [f32; 2]) -> f32 {
 /// Where a curve's points are across the axis, left to right: evenly
 /// spaced, and one at each shown handle, so that a peak narrower than the
 /// spacing reaches its handle (module-faces.md, The curve's points).
-fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Vec<f32> {
+fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], sample_rate: f32) -> Vec<f32> {
     let last = (CURVE_POINTS - 1) as f32;
     let handles = face.handles.iter().filter_map(|handle| d.param_index(handle.along));
     let handles = handles.filter(|&i| d.is_shown(i, params));
+    // The top of each narrow peak the module names, so it is drawn to its
+    // full height.
+    let peaks = match face.draws {
+        FaceDraw::ResponseCurve { peaks: Some(peaks), .. } => peaks(params, sample_rate),
+        _ => Vec::new(),
+    };
     let mut places: Vec<f32> = (0..CURVE_POINTS)
         .map(|i| i as f32 / last)
         .chain(handles.map(|i| axis_position(params[i])))
+        .chain(peaks.into_iter().map(axis_position).filter(|x| (0.0..=1.0).contains(x)))
         .collect();
     places.sort_by(f32::total_cmp);
     places.dedup();
     places
+}
+
+/// Where a face's peaks are along the axis, for their ticks: each place the
+/// module's `peaks` names that lies on the axis (module-faces.md, The
+/// curve's points).
+fn peak_ticks(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Vec<f32> {
+    let FaceDraw::ResponseCurve { peaks: Some(peaks), .. } = face.draws else {
+        return Vec::new();
+    };
+    let places = peaks(params, sample_rate).into_iter().map(axis_position);
+    places.filter(|x| (0.0..=1.0).contains(x)).collect()
 }
 
 /// A curve's height at `x` on the axis, between its points, and on the
@@ -492,6 +511,19 @@ fn height_at(points: &[[f32; 2]], x: f32) -> f32 {
 /// The spoken line in sentences: the name, then the responses drawn, then
 /// the settings in the knobs' words (module-faces.md, rule 2; G8).
 fn spoken(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurve]) -> Vec<String> {
+    // A face with words of its own speaks them, as a taps face does.
+    if let FaceDraw::ResponseCurve { line: Some(line), .. } = face.draws {
+        return taps::sentences(&line(&loom_core::PanelRead {
+            data: &[],
+            displays: &[],
+            params: &node.params,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+            // Its words speak of its settings, never of a cable.
+            inputs_cabled: 0,
+            link: None,
+        }));
+    }
     let mut parts = vec![format!("{}.", name(d, face, &node.params))];
     if d.outputs.len() > 1 && !curves.is_empty() {
         let names: Vec<String> = curves.iter().map(|c| c.name.to_lowercase()).collect();

@@ -227,6 +227,50 @@ impl CanvasModel<'_> {
         state.revealed_cell = Self::keys_cell(state).map(|(lane, step)| (module, widget, lane, step));
     }
 
+    /// Pans the larger view up or down the least that shows the keys' cell
+    /// whole, with its block's marker and number when it is in the first
+    /// lane: after a key or a focus request moved the keys to it, after any
+    /// key the grid took and any focus request, even on the same cell, and
+    /// after the view changed size or zoom. So no key acts on a cell out of
+    /// sight, and a smaller window hides no focused cell (WCAG 2.2, SC
+    /// 2.4.11). A press, a wheel, and playback pan nothing, so the cell
+    /// being edited stays where it is (panel-widgets.md, Step grid, In the
+    /// larger view).
+    pub(super) fn show_larger_cell(&self, state: &mut CanvasInput, size: Size, out: &mut Reaction) {
+        let shown = state
+            .focus
+            .control()
+            .zip(Self::keys_cell(state))
+            .filter(|_| self.larger)
+            .map(|((module, widget), (lane, step))| (module, widget, lane, step));
+        let room = Some((size, state.camera.zoom));
+        let resized = state.larger_room != room;
+        state.larger_room = room;
+        let asked = std::mem::take(&mut state.show_cell);
+        let moved = state.larger_cell != shown && state.keyed;
+        state.larger_cell = shown;
+        let Some((module, widget, lane, step)) = shown.filter(|_| asked || moved || resized) else {
+            return;
+        };
+        let Some((view, place, _)) = self.grid_parts(module, widget).filter(|(view, ..)| view.larger) else {
+            return;
+        };
+        let cell = view.cell_rect(place, lane, step);
+        let over = if lane == 0 { 2.0 * crate::scene::GRID } else { 0.0 };
+        let top = (cell.y - over - state.camera.origin.y) * state.camera.zoom;
+        let bottom = (cell.y + cell.height - state.camera.origin.y) * state.camera.zoom;
+        // The room round the grid stays in view beside a cell at its edge.
+        let room = self.style.canvas.panel_edit.larger_margin;
+        let by = if top < room {
+            top - room
+        } else if bottom > size.height - room {
+            bottom + room - size.height
+        } else {
+            return;
+        };
+        self.scroll_panel_by(state, Vector::new(0.0, by), size, out);
+    }
+
     /// The cell the keys are on, as (lane, step): the focused cell, or the
     /// cell of an open Set value… field.
     fn keys_cell(state: &CanvasInput) -> Option<(usize, usize)> {
@@ -447,8 +491,8 @@ impl CanvasModel<'_> {
             return;
         };
         let inset = self.style.canvas.controls.cell_inset;
-        let edge = view.step_along(place, data, lane, world);
-        let value = view.value_at(place, lane, world.y, inset);
+        let edge = view.step_along(place, data, (lane, place.first), world);
+        let value = view.value_at(place, (lane, place.first), world.y, inset);
         let next = now + self.scroll_step();
         let Interaction::Grid { drag, due, shows, .. } = &mut state.interaction else {
             return;

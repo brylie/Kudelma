@@ -100,6 +100,13 @@ pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
 /// Inside the larger view of a curve or a step grid.
 pub const LARGER_PADDING: f32 = DARK.chrome.dialog.larger_padding;
 
+/// The padding at the larger view's top and bottom
+/// ([`loom_style::Dialog::larger_padding_ends`]).
+pub const LARGER_PADDING_ENDS: f32 = DARK.chrome.dialog.larger_padding_ends;
+
+/// The room round a step grid in the larger view, on every side.
+pub const LARGER_GRID_MARGIN: f32 = DARK.canvas.panel_edit.larger_margin;
+
 /// The share of the window the larger view takes, each way.
 pub const LARGER_SHARE: f32 = DARK.chrome.panels.larger_share;
 

@@ -17,6 +17,9 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
             })
             .collect(),
         across,
+        steps: steps as u8,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: steps > usize::from(across),
         picker: false,
     };
@@ -237,4 +240,28 @@ fn each_ring_marks_its_step_with_a_strip_outside_it() {
         let bytes = |arcs: &[ArcShape]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
         assert_eq!(bytes(&marks.arcs), bytes(&expected), "{steps:?}");
     }
+}
+
+/// In the larger view the marker stands over the step numbers' row, in the
+/// block that holds the playing step, and never on a number.
+#[test]
+fn the_marker_stands_over_the_numbers_in_its_block() {
+    let (view, data) = grid(2, 16, 40, 40);
+    let view = view.enlarged();
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let playing = GridPlaying {
+        steps: vec![Some(20), Some(20)],
+        column: false,
+    };
+    let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+    let [x, y, width, height] = marks.shapes.last().expect("a marker").rect();
+    let marker = Rect::new(Point::new(x, y), Size::new(width, height));
+    let cell = view.cell_rect(place, 0, 20);
+    let number = view.number_at(place.origin, 20);
+    assert_eq!(marker.center_x(), cell.center_x());
+    assert!(marker.y + marker.height <= number.y - 7.5, "{marker:?} over {number:?}");
+    assert!(
+        marker.y >= view.cell_rect(place, 1, 4).y + 30.0,
+        "under the block above"
+    );
 }
