@@ -176,6 +176,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // bass line coming round three times, and the hat at x2. The rows
         // drifting against each other are checked in `tests/seq_lanes.rs`.
         Some("polymeter") => (96_000, &[]),
+        // 2 s holds a bar at 120 BPM: three beats of the groove, then the
+        // last beat, where Buffer Repeat stutters a sixteenth.
+        Some("broken-beat") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -350,6 +353,9 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/drum-voice.ron", &[5, 6], ONE, ONE),
     ("patch-library/patches/drum-voice.ron", &[6, 6], ONE, ONE),
     ("patch-library/patches/drum-voice.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[6, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[8, 6], ONE, ONE),
     ("patch-library/patches/fm-operator.ron", &[2, 7], ONE, ONE),
     ("patch-library/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
     ("patch-library/patches/fm-operator.ron", &[3, 7], ONE, ONE),
