@@ -54,7 +54,7 @@ body:
     id: traits
     attributes:
       label: Its traits and family
-      description: From its catalogue entry. The family gives its icon (visual-system.md, Family icons).
+      description: From its catalogue entry. The family gives the icon in its header (visual-system.md, Family icons). Say what the module's own icon shows (visual-system.md, Module icons).
     validations:
       required: true
   - type: textarea

@@ -28,6 +28,7 @@ fn the_walk_reaches_every_field_of_every_group() {
         ("type_scale", TypeScale::LEAVES),
         ("faces", Faces::LEAVES),
         ("icons", Icons::LEAVES),
+        ("picture", Picture::LEAVES),
     ];
     for (group, leaves) in expected {
         assert_eq!(walked.get(group).copied().unwrap_or(0), leaves, "{group}");
@@ -258,7 +259,10 @@ fn icon_paths_use_only_lines_curves_and_arcs() {
             assert!(!stroke.is_empty() || !fill.is_empty(), "{path} draws something");
         }
     });
-    assert_eq!(seen, 12, "nine family icons, two triangles, and the drop arrow");
+    assert_eq!(
+        seen, 13,
+        "nine family icons, the question mark, two triangles, and the drop arrow"
+    );
 }
 
 /// The icons are at least 3:1 on what they sit on: a family icon on the

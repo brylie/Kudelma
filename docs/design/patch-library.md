@@ -175,24 +175,26 @@ The picture has a layout of its own. It does not use the places and sizes the mo
 
 #### Squares, names, and lines
 
-Every size and colour here is a style token, in a group of its own, `picture`. The sizes are the first values, and the designer may change them.
+Every size and colour here is a style token, in a group of its own, `picture`. The sizes are the first values, and the designer may change them. The icon is twice its 16-unit grid, so its lines fall on whole pixels.
 
 | Part | Token | First value |
 |---|---|---|
 | A square's side | `picture.square` | 52 px |
 | Its corner radius | `picture.radius` | 8 px |
-| The icon's side | `picture.icon` | 30 px |
+| The icon's side | `picture.icon` | 32 px |
 | The icon's stroke | `picture.icon_stroke` | 2.4 px |
-| The gap between two columns, and the least it may be | `picture.column_gap`, `picture.least_column_gap` | 40 px, 20 px |
+| The gap between two columns, and the least it may be | `picture.column_gap`, `picture.least_column_gap` | 40 px, 22 px |
 | From the top of one square to the next below it | `picture.row` | 96 px |
-| The space between two lanes | `picture.lane` | 28 px |
-| A mono and a stereo line | `picture.line`, `picture.stereo_line` | 1.7 px, 2.7 px |
+| The space between two lanes | `picture.lane` | 24 px |
+| The least space between a lane and a square, or the name above it | `picture.clear` | 10 px |
+| The edge round the whole map | `picture.margin` | 20 px |
+| A mono and a stereo line | `picture.line`, `picture.stereo_line` | 1.75 px, 2.75 px |
 
 - **Squares** all have the same size. The icon is the [module's own](visual-system.md#module-icons), and a sub-patch has the sub-patch icon. A slot shows the icon of the module in it. An empty slot is a dashed outline with no icon. A module this build does not know has a question mark.
-- **Names** are above the square and centred on it, at 11 px. A name wraps at spaces to two lines, each as wide as the square and one column gap, less 4 px so that two names never touch. What does not fit is cut with "…". The number that tells two modules of one type apart is never cut: "Amplifier 28" becomes "Ampl… 28". Every square has its whole name as its title. No name is left out.
+- **Names** are above the square and centred on it, at 11 px. A name wraps at its spaces, and after a hyphen, to two lines, each as wide as the square and one column gap, less 4 px so that two names never touch. What does not fit is cut with "…". The number that tells two modules of one type apart is never cut: "Amplifier 28" becomes "Ampl… 28". Every square has its whole name as its title. No name is left out. *Why 22 px for the least gap:* it is the smallest at which the name of every module fits whole on two lines. A module's number, or a name the player gives, can still make it too long. Widths are estimated, so that the picture is the same on every machine, and a name may be a tenth wider than its estimate.
 - **Lines** run from the middle of the source's right edge to the middle of the target's left edge, so the direction shows. There is one line per pair of modules, coloured by signal type and thicker for stereo.
 - **Modulation** is a dashed line from source to target, and modulation that is off is a dotted line, as on the [map](canvas-accessibility.md#8-the-map). *Why:* without it, a module that only modulates looks connected to nothing.
-- **No line runs behind a square.** A name may have a line behind it, in the gap beside its square, and has an edge in the background colour so it still reads. *Why:* a line that goes in at one side of a square and comes out at the other looks connected to it.
+- **No line runs behind a square, or behind the part of a name that is above its square.** In a square's own column, a line clears both by at least `picture.clear`. The ends of a name reach out over the gaps, and a line may pass behind them there. Names have an edge in the background colour, so they still read. *Why:* a line that goes in at one side of a square and comes out at the other looks connected to it.
 - **The background** is the canvas's own dark colour with a thin border, on a light page too. *Why:* the signal colours are chosen for a dark canvas, and several are hard to see on white.
 
 #### Layout
@@ -203,7 +205,7 @@ Every size and colour here is a style token, in a group of its own, `picture`. T
 4. **Audio Out is in the last column,** and so is a Patch output.
 5. **A line that passes a column has a lane there:** a place of its own in the column's order, as a square has. The line crosses the column straight, along its lane, and bends only in the gaps between columns.
 6. **Each column is ordered to reduce crossings.** The order starts from the modules' IDs. A fixed number of passes, left to right and then right to left, puts each square and lane at the average height of what it joins. The order with the fewest crossings is kept, and the first of those on a tie.
-7. **Heights follow the main path.** In the order of rule 6, each square and lane moves as near as it can to the middle of what it joins, so a chain is a straight line. Two squares are never closer than one row, so a name has its room.
+7. **Heights follow the main path.** In the order of rule 6, each square and lane moves as near as it can to the middle of what it joins, so a chain is a straight line. Two squares are never closer than one row, and a lane clears the squares and names above and below it by `picture.clear`. Every column and every row is on a whole pixel, so edges are sharp.
 8. **Return lines run underneath, from right to left.** Each goes down in the gap after its source, left along a lane of its own below every square in the columns it passes, and up in the gap before its target. The shortest is nearest the squares. A module that feeds itself has a small loop under its own square.
 9. **Modules with no lines go in a row at the bottom,** by ID, from the left. The row wraps at the picture's width. *Why:* they set something for the whole patch, such as its scale, so they belong to no place in the path.
 10. **Ties go by module ID.** *Why:* with the fixed number of passes, the same patch then always gives the same picture.
@@ -212,7 +214,7 @@ Every size and colour here is a style token, in a group of its own, `picture`. T
 
 The site's column of text is 928 px wide. A picture uses the normal column gap when it fits. When it does not, every column gap shrinks by the same amount, as little as is needed and never under the least gap. A patch too wide even then gives a wider picture, which scrolls sideways. Nothing is scaled down, folded into rows, or joined together.
 
-*Why:* closer columns still read well, and a smaller scale does not, since the names are at their least size already. Folding the columns into rows, as text wraps, would cut the one direction the picture has. Joining a run of equal modules into one square would hide modules. In a sketch of all 63 library patches, 60 fit at the normal gap and one more, `lorenz-pad`, fits with a smaller one. The other two scroll: `listening-voices` at 1,212 px, and `polysynth-large`, a benchmark of 97 modules in 31 columns, at 2,292 px.
+*Why:* closer columns still read well, and a smaller scale does not, since the names are at their least size already. Folding the columns into rows, as text wraps, would cut the one direction the picture has. Joining a run of equal modules into one square would hide modules. Of the 63 library patches, 59 fit at the normal gap, and `drifting-bed` and `lorenz-pad` fit with a smaller one. The other two scroll: `listening-voices` at 1,076 px, and `polysynth-large`, a benchmark of 97 modules in 31 columns, at 2,334 px. No name is cut in any of them.
 
 #### The file and its words
 
@@ -259,11 +261,11 @@ File > Browse patch library opens the library browser. It looks and works like [
 - [x] A sub-patch keeps its credits through insert, load, and save, and patch info shows them in full (`inserting_a_file_as_a_copy_makes_a_tile_with_its_ports`, `the_credits_of_parts_are_shown_and_kept`).
 - [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).
 - [x] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without (`picture_writes_a_titled_svg` in `loom-cli`, `a_picture_needs_no_positions_and_is_stable` in `loom-picture`).
-- [ ] The picture has the same modules as the canvas and joins the same pairs, for every library patch.
-- [ ] For every library patch: no two squares overlap, no line runs behind a square, no cable or modulation runs from right to left unless it closes a loop, and Audio Out is in the last column.
-- [ ] Every name is in the picture, at 11 px, with its number whole, and no two names overlap, for every library patch.
-- [ ] A picture is wider than 928 px only when it does not fit at the least column gap.
-- [ ] A loop that can be opened at a modulation or at a cable is opened at the modulation.
+- [x] The picture has the same modules as the canvas and joins the same pairs, for every library patch (`the_picture_has_the_modules_of_the_canvas` in `loom-app`).
+- [x] For every library patch: no two squares overlap, no line in a square's own column runs behind the square or the name above it, no cable or modulation runs from right to left unless it closes a loop, every square is on whole pixels, and Audio Out is in the last column (`every_library_picture_is_clear`; `a_tangled_level_is_clear` checks the first two on levels made at random).
+- [x] Every name is in the picture, at 11 px, with its number whole, and no two names overlap, for every library patch, and none of them is cut (`every_library_picture_is_clear`).
+- [x] A picture is wider than 928 px only when it does not fit at the least column gap (`the_gap_shrinks_to_fit`, `every_library_picture_is_clear`).
+- [x] A loop that can be opened at a modulation or at a cable is opened at the modulation (`a_loop_opens_at_its_modulation`).
 - [x] `loom library build` writes the index, and a detail file, patch file, and picture per patch (`the_library_build_writes_each_picture`); the Astro build writes a page per patch and the list page (the Pages workflow).
 - [ ] The index holds only the fields listed above, and every detail file opens its patch with no index.
 - [ ] Every credit on the site and in the app shows the fixed sentence of rule 3.

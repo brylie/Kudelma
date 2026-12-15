@@ -84,7 +84,8 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 | `swatches` | The 8 user colours of FR-CANVAS-07 and the mix that makes their tints | #942 |
 | `type_scale` | `small`, `body`, `control`, `heading`, `title`, `switch`, and the line height | #942 |
 | `faces` | Each face kind's size, stroke, and marks | #946, #947 |
-| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), their colour, stroke, and sizes | #944, #76 |
+| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), the question mark of a module this build does not know (`icons.unknown`, [Module icons](#module-icons)), their colour, stroke, and sizes | #944, #76 |
+| `picture` | The sizes of the [picture of a patch](patch-library.md#the-picture): its squares, icons, gaps, and lines | ADR-0088 |
 
 **Layout, not look** (navigator, 2026-12-02, #945 build reviews). Every geometry token is read one of two ways, and each way keeps what is drawn and what takes a press together:
 
@@ -683,9 +684,9 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 
 #### Module icons
 
-**Status:** Agreed, M4 ([ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)). Not built yet.
+**Status:** Agreed, M4 ([ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)). Being built: modules whose icon is not drawn yet show their family's, until the last one is.
 
-Every built-in module has an icon of its own, beside its family's. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
+Every module a player can add has an icon of its own, beside its family's. A slot role, such as `loom.slot.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
 
 - **Our own drawings** (ADR-0018). Each draws what its module does, and no two are the same. They use the colour of the family icons, `icons.colour`.
 - **One file each:** `crates/loom-style/icons/<module ID>.svg`, such as `loom.osc.sine.svg`. The ID has no version, so all versions of a module share the icon.
@@ -693,7 +694,7 @@ Every built-in module has an icon of its own, beside its family's. It shows in t
 
   ```xml
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-    <path id="stroke" d="M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="stroke" d="M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
     <path id="fill" d="M7 7H9V9H7Z" fill="currentColor" fill-rule="evenodd"/>
   </svg>
   ```
@@ -1070,7 +1071,7 @@ A new module gets the design system by default if its author answers these befor
 
 1. **Its anatomy.** Header, ports, face, controls, in that order ([Module anatomy](#module-anatomy)): which ports, with their signal types, and which controls.
 2. **Its face archetype,** chosen as [module faces](module-faces.md#choosing-a-face-for-a-new-module) says, or "none yet" with the archetype it will take.
-3. **Its traits and family,** from its [catalogue](../product/module-catalogue.md) entry; the family gives its icon ([Family icons](#family-icons)).
+3. **Its traits and family,** from its [catalogue](../product/module-catalogue.md) entry; the family gives the icon in its header ([Family icons](#family-icons)), and the module needs a drawing of its own for pictures of patches ([Module icons](#module-icons)).
 4. **Its spoken line, written first:** what a screen reader hears from its face, name first ([module faces](module-faces.md), rule 2).
 5. **Every handle's keyboard path:** its knob twin and its keys, which are the twin's ([module faces](module-faces.md), rule 1).
 6. **Its reduced-motion form:** what steps, and what becomes a still picture or text ([module faces](module-faces.md), rule 3).
@@ -1162,9 +1163,10 @@ The style definition, jacks, families, and the inspector:
 - [x] A knob draws an orange pointer line on the knob body, and no part of a knob is white (test on the control geometry).
 - [x] Every family has its icon on tiles, in the browser, and in the app's help overlay (the generated `docs/modules` pages keep the family word and no icon), and a sub-patch tile has its own; each icon is at least 3:1 on the header; the accessible names of a tile and of a browser row include the family word (test; `ui.a11y_tree()` test).
 - [x] The nine family icons are told apart by shape alone: all take the one icon colour, and no two rasterise to the same coverage at 12 px or at 16 px (test).
-- [ ] Every registered module has an icon file, and every icon file names a registered module (test).
-- [ ] No two module icons rasterise to the same coverage at the picture's icon size, and none is empty (test).
-- [ ] A file with anything but the two paths, or with path data the app cannot draw, is refused with its name (test).
+- [ ] Every module a player can add has an icon file (`every_module_has_an_icon`, ignored until the last icon is drawn).
+- [x] Every icon file names a registered module (`the_module_icons_are_modules_and_differ`).
+- [x] No two module icons rasterise to the same coverage at the picture's icon size, and none is empty (`the_module_icons_are_modules_and_differ`).
+- [x] A file with anything but the two paths, or with path data the app cannot draw, is refused with its name (`a_file_in_another_form_is_refused`; the build script adds the name).
 - [x] `icons.warning` and `icons.error` rasterise to different coverage at 12 px and 16 px, the error's mark is a hole in its filled triangle (under half the fill's coverage across the mark at 12 and 16 px, and none at its centre at 24 and 32 px), fill paths are filled by the even-odd rule, and both lie inside their box ([#944](https://github.com/brylie/LoomDSP/issues/944); test).
 - [x] At the header-and-jacks step a tile draws its family icon while the icon is at least `canvas.detail.icon` across on screen, and none below it (test on the scene at a zoom on each side of the threshold). The icon's own edge is Implemented with #944 (`the_header_icon_shows_before_the_name_down_to_its_edge`); the step clause ticks with #945, which brings the steps. The step clause is Implemented with #945: the icon keeps its own edge at every step (`paint_header_icons`), and `the_header_icon_shows_before_the_name_down_to_its_edge` runs on either side of it.
 - [x] At each level-of-detail step a tile draws what its row says, switching at the on-screen thresholds (test on the scene at three zooms). Implemented with #945: `text_too_small_to_read_is_not_painted`, `a_frame_carries_the_camera_and_the_detail_the_zoom_shows`, and `only_a_small_title_leaves_a_bar`.

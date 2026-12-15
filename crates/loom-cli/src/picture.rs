@@ -5,7 +5,7 @@ use crate::svg::svg;
 use crate::{PatchArgs, Result, load_engine};
 use loom_core::EngineConfig;
 use loom_patch::PreparedPatch;
-use loom_picture::{Drawing, Fit, Level, describe};
+use loom_picture::{Drawing, Level, SITE_WIDTH, describe};
 use loom_style::DARK;
 use std::path::Path;
 use std::process::ExitCode;
@@ -24,7 +24,7 @@ impl Picture {
     pub fn of(patch: &PreparedPatch) -> Self {
         let level = Level::new(patch);
         let description = describe(&level);
-        let drawing = Drawing::new(&level, &DARK, Fit::SITE);
+        let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
         Self {
             svg: svg(&drawing, &DARK, &patch.patch.metadata.name, &description),
             description,

@@ -22,6 +22,7 @@ pub(crate) const ICONS: Icons = Icons {
         "M3 6H13V7.5A5 4 0 0 1 3 7.5Z",
     ),
     sub_patch: ("M1.75 1.75H14.25V14.25H1.75ZM5.5 5.5H10.5V10.5H5.5Z", ""),
+    unknown: ("M5 5.25A3 3 0 1 1 8 8.25V10M8 13v.25", ""),
     warning: ("M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25", ""),
     error: (
         "M8 1.75L14.5 13.5H1.5Z",

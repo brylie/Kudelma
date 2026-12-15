@@ -29,6 +29,7 @@ mod jacks;
 pub mod limits;
 pub mod measure;
 mod metrics;
+mod module_icons;
 pub mod text;
 pub mod tile;
 pub mod uses;
@@ -38,6 +39,7 @@ pub use group::{Describer, Group, Icon, Kind, Path, Value, Visitor};
 pub use groups::*;
 pub use jacks::{JackBox, JackShape};
 pub use metrics::DetailZooms;
+pub use module_icons::{module_icon, module_icon_ids};
 
 #[doc(hidden)]
 pub use loom_ui_core::{Color as __Color, Weight as __Weight};
@@ -64,6 +66,8 @@ crate::group! {
         faces: (Faces),
         /// The icons.
         icons: (Icons),
+        /// The picture of a patch.
+        picture: (Picture),
     }
 }
 
@@ -79,6 +83,7 @@ pub const DARK: Style = Style {
     type_scale: dark::TYPE_SCALE,
     faces: dark::FACES,
     icons: dark::ICONS,
+    picture: dark::PICTURE,
 };
 
 impl Style {
