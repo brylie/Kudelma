@@ -375,11 +375,13 @@ fn the_readout_shows_the_row() {
     let params: Vec<f32> = AUTOMATON.params.iter().map(|p| p.default).collect();
     let displays = [0b0000_0000_1000_0011 as f32, 0.0];
     let read = loom_core::PanelRead {
+        data: &[],
         inputs_cabled: 0,
         params: &params,
         displays: &displays,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        link: None,
     };
     assert_eq!(row_text(&read), "1100 0001 0000 0000");
 }

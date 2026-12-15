@@ -1333,7 +1333,8 @@ impl Ui {
             element.input().typed_field(&self.app().view_model(view), bounds)
         };
         let typed = typed(View::Canvas, canvas.bounds).or_else(|| typed(View::Pane, pane?.bounds));
-        crate::places::Places::live(Some(canvas), pane, typed)
+        let larger = self.view(View::Larger);
+        crate::places::Places::live(Some(canvas), pane, larger, typed)
     }
 
     /// The centre of a module's output port, by its stable name.
@@ -1378,6 +1379,18 @@ impl Ui {
     pub(crate) fn control(&mut self, module: u32, param: &str) -> Point {
         let rect = self.control_bounds(module, param);
         self.canvas().to_window(rect.center())
+    }
+
+    /// The centre of a number's step button, − or +, in window
+    /// coordinates, by the parameter's stable name (panel-widgets.md,
+    /// Number).
+    pub(crate) fn step_button(&mut self, module: u32, param: &str, button: loom_canvas::StepButton) -> Point {
+        let rect = self.control_bounds(module, param);
+        let (_, square) = loom_canvas::step_buttons(rect, crate::canvas::canvas_style())
+            .into_iter()
+            .find(|(b, _)| *b == button)
+            .expect("both buttons");
+        self.canvas().to_window(square.center())
     }
 
     /// The centre of a knob's dial and the radius halfway across its range
@@ -1512,5 +1525,9 @@ pub(crate) fn key_released(key: Key, modifiers: Modifiers) -> UiEvent {
 
 #[cfg(test)]
 mod arrow_tests;
+#[cfg(test)]
+mod lanes_face_tests;
+#[cfg(test)]
+mod step_button_tests;
 #[cfg(test)]
 mod tests;

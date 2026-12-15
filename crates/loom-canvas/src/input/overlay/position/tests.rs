@@ -68,13 +68,15 @@ fn a_new_position_wakes_the_window_once() {
 }
 
 /// A snap grid of 4 steps draws 3 upright lines and 3 level ones, inside
-/// the curve's area, at its quarters.
+/// the curve's area, at its quarters; a bar's grid of 3 beats across and 4
+/// steps up draws 11 upright lines and 3 level ones.
 #[test]
 fn a_snap_grid_draws_its_inner_lines() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(200.0, 120.0));
     let layout = CurveLayout::new(rect, &DARK);
     let area = layout.area();
-    let lines = snap_lines(&layout, 4, &DARK);
+    assert_eq!(snap_lines(&layout, [12, 4], &DARK).len(), 11 + 3);
+    let lines = snap_lines(&layout, [4, 4], &DARK);
     assert_eq!(lines.len(), 6);
     let first = rect_of(&lines[0]);
     let quarter = layout.to_world([0.25, 0.0]).x;

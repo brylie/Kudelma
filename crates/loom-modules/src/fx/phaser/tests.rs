@@ -172,11 +172,13 @@ fn the_spoken_line_says_the_sweep() {
             params[index] = value;
         }
         spoken_line(&PanelRead {
+            data: &[],
             displays: &[],
             params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: if cabled { 1 << Phaser::PHASE_IN } else { 0 },
+            link: None,
         })
     };
     assert_eq!(

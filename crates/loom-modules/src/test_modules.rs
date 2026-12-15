@@ -5,7 +5,7 @@
 //! own descriptor. Their IDs start with `test.`, so they never clash with a
 //! real module, except the Buffer Reader, `loom.sample.reader`, which waits
 //! here until each audio file can state its rights (buffer-reader.md,
-//! rule 18), and the Slice Map, `loom.math.slices`, which waits beside it
+//! rule 18), the Slice Map, `loom.math.slices`, which waits beside it
 //! (sampling.md, rule 8). Add them to a registry with [`register`]. They build only
 //! with the `test-modules` feature, so a plugin build does not carry them.
 //!
@@ -703,9 +703,11 @@ const fn buffer_slot(
             max_seconds,
             frame_length,
             wavetable: false,
+            files: true,
         }),
         saved,
         default: DataDefault::Empty,
+        shown_when: None,
     }
 }
 

@@ -8,7 +8,7 @@ use loom_core::{
 };
 use loom_modules::{
     dynamics, env, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand, register_all, route,
-    test_modules, voice,
+    seq, test_modules, voice,
 };
 use std::sync::Arc;
 
@@ -1058,6 +1058,49 @@ fn a_voice_past_a_narrower_phase_cable_keeps_its_mode() {
     )
     .unwrap();
     c.connect_ports(euclid, output!(gate::EUCLID, "gate"), split, input!(voice::SPLIT, "in"))
+        .unwrap();
+    c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    assert_eq!(render(&mut parts), [1.0; 512], "voice 1 follows its phase cable");
+    parts.controller.set(split, param!(voice::SPLIT, "first"), 5.0).unwrap();
+    assert_eq!(render(&mut parts), [0.0; 512], "voice 5 waits for a clock");
+}
+
+/// A phase cable drives the Multi-lane Sequencer in Clock mode voice by
+/// voice: a voice past a narrower phase cable counts as unplugged and
+/// waits for its clock (ADR-0066). Lane 2's gates are all on in a new
+/// module, so the gate shows which voices play.
+#[test]
+fn a_sequencer_voice_past_a_narrower_phase_cable_keeps_its_mode() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let phases = c.add_module(&test_modules::VOICES).unwrap();
+    let clocks = c.add_module(&test_modules::VOICES).unwrap();
+    let lanes = c.add_module(&seq::LANES).unwrap();
+    let split = c.add_module(&voice::SPLIT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(phases, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
+    // The start of step 9 of 16, where a gate is high.
+    c.set(phases, param!(test_modules::VOICES, "value"), 0.5).unwrap();
+    c.set(clocks, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
+    c.set(clocks, param!(test_modules::VOICES, "value"), 0.0).unwrap();
+    c.set(lanes, param!(seq::LANES, "read"), 1.0).unwrap();
+    c.connect_ports(
+        phases,
+        output!(test_modules::VOICES, "out"),
+        lanes,
+        input!(seq::LANES, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        clocks,
+        output!(test_modules::VOICES, "out"),
+        lanes,
+        input!(seq::LANES, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(lanes, output!(seq::LANES, "gate2"), split, input!(voice::SPLIT, "in"))
         .unwrap();
     c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();

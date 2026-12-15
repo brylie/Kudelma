@@ -20,6 +20,7 @@ const BOUNDS: Rect = Rect {
 fn widget(kind: WidgetViewKind, label: &str) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x: 0,
         y: 0,

@@ -146,7 +146,7 @@ pub struct Assignment {
 }
 
 /// A module in the graph.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Node {
     /// The module type.
     pub descriptor: &'static ModuleDescriptor,
@@ -180,6 +180,11 @@ pub struct Node {
     /// Extra engine slots keyed by zero-based voice and stereo side.
     /// The original instance is (0, 0); the controller prepares the rest.
     pub(crate) copy_slots: BTreeMap<(usize, usize), usize>,
+    /// The level of the patch the module is on: the ids of the instances
+    /// it is inside, from the top. Empty at the top level. A named link
+    /// joins a Send and a Receive of one scope only (ADR-0083). Set with
+    /// [`Controller::set_scope`](crate::Controller::set_scope).
+    pub(crate) scope: Vec<u32>,
 }
 
 impl crate::ModuleNames for Node {
@@ -224,6 +229,7 @@ impl Node {
             raw_data: BTreeMap::new(),
             slot,
             copy_slots: BTreeMap::new(),
+            scope: Vec::new(),
             ranges: descriptor.params.iter().map(ParamSpec::default_range).collect(),
             limits: vec![None; descriptor.params.len()],
         }
@@ -232,6 +238,33 @@ impl Node {
     /// The data in slot `index`, if the module declares one.
     pub fn data(&self, index: usize) -> Option<&crate::SlotData> {
         self.data.get(index)
+    }
+
+    /// The level of the patch the module is on (ADR-0083): the ids of the
+    /// instances it is inside. Empty at the top level.
+    pub fn scope(&self) -> &[u32] {
+        &self.scope
+    }
+
+    /// The name of a Send or a Receive: its name slot's text, or the text
+    /// its descriptor declares while the slot is at its default. `None`
+    /// for another module, and for an empty name (ADR-0083).
+    pub fn link_name(&self) -> Option<&str> {
+        self.descriptor.role.link()?;
+        let spec = self.descriptor.data.first()?;
+        let name = match self.data.first() {
+            Some(crate::SlotData::Text(text)) => text,
+            _ => match spec.default {
+                crate::DataDefault::Text(text) => text,
+                _ => "",
+            },
+        };
+        (!name.is_empty()).then_some(name)
+    }
+
+    /// Every slot's current data, in the descriptor's order.
+    pub fn all_data(&self) -> &[crate::SlotData] {
+        &self.data
     }
 
     /// The selected control range of parameter `index`, if it offers ranges.
@@ -282,7 +315,7 @@ impl Node {
 
 /// Modules, cables, modulation assignments, and MIDI mappings. Each input has
 /// at most one cable.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Graph {
     pub(crate) nodes: BTreeMap<ModuleId, Node>,
     /// Cables, keyed by the input they feed.

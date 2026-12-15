@@ -33,6 +33,7 @@ use loom_patch::{Hierarchy, Tile};
 pub fn display_word(kind: &WidgetKind) -> &'static str {
     match kind {
         WidgetKind::Light => "light",
+        WidgetKind::Ring { .. } => "ring",
         WidgetKind::Readout { .. } => "readout",
         WidgetKind::Meter => "meter",
         WidgetKind::Scope => "scope",

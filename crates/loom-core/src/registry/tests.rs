@@ -714,7 +714,10 @@ fn refuses_an_unmodulated_parameter_with_no_choices() {
 
 /// A DSP module with two parameters, one display value, and a panel.
 macro_rules! with_panel {
-        ($width:expr, $height:expr, [$($widget:expr),*]) => {{
+        ($width:expr, $height:expr, [$($widget:expr),*]) => {
+            with_panel!($width, $height, [$($widget),*], [])
+        };
+        ($width:expr, $height:expr, [$($widget:expr),*], [$($label:expr),*]) => {{
             use crate::Widget;
             static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
                 id: "test.panel",
@@ -733,7 +736,7 @@ macro_rules! with_panel {
                     param("hold", 0.0, 1.0, 0.0, "").integer().transient(),
                 ],
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
-                panel: crate::Panel::new($width, $height, &[$($widget),*]),
+                panel: crate::Panel::new($width, $height, &[$($widget),*]).labels(&[$($label),*]),
                 displays: &[display("busy")],
                 data: &[],
                 roles: &[],
@@ -758,6 +761,26 @@ fn accepts_a_panel_that_fits() {
         ]
     );
     assert_eq!(result, Ok(()));
+}
+
+/// A number with step buttons on a whole-number parameter registers, 7
+/// units wide; on a continuous one it is refused, and 5 units, its width
+/// without buttons, do not hold it (panel-widgets.md, Number).
+#[test]
+fn step_buttons_need_a_whole_number_and_seven_units() {
+    assert_eq!(with_panel!(7, 2, [Widget::number(0, 0, "mode").step_buttons()]), Ok(()));
+    let error = with_panel!(9, 2, [Widget::number(0, 0, "level").step_buttons()]).unwrap_err();
+    assert!(
+        error.contains("only a whole-number parameter has step buttons"),
+        "{error}"
+    );
+    let error = with_panel!(5, 2, [Widget::number(0, 0, "mode").step_buttons()]).unwrap_err();
+    assert!(error.contains("outside the panel"), "{error}");
+    assert_eq!(
+        crate::Widget::number(0, 0, "mode").step_buttons().kind.size(0),
+        (7, 2),
+        "each button is a unit-wide square"
+    );
 }
 
 #[test]
@@ -882,12 +905,54 @@ fn refuses_too_many_display_values() {
         params: &[],
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
-        displays: &[display("a"), display("b"), display("c"), display("d"), display("e")],
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+            display("i"),
+        ],
         data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
-    assert!(error.to_string().contains("more than 4 display values"), "{error}");
+    assert!(error.to_string().contains("more than 8 display values"), "{error}");
+}
+
+/// A module with exactly `MAX_DISPLAYS` (8) display values is accepted.
+#[test]
+fn accepts_the_most_display_values() {
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.eight_displays",
+        version: 1,
+        name: "Eight Displays",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+        ],
+        data: &[],
+        roles: &[],
+    };
+    assert_eq!(DESCRIPTOR.displays.len(), crate::MAX_DISPLAYS);
+    Registry::new().register(&DESCRIPTOR).unwrap();
 }
 
 /// A unit delay or audio output with a default the engine would ignore
@@ -1453,9 +1518,11 @@ const fn buffer(
             max_seconds,
             frame_length,
             wavetable: false,
+            files: true,
         }),
         saved: true,
         default: crate::DataDefault::Empty,
+        shown_when: None,
     }
 }
 
@@ -1701,6 +1768,7 @@ fn a_buffer_slot_says_how_many_frames_it_holds() {
         max_seconds,
         frame_length,
         wavetable: false,
+        files: true,
     };
     assert_eq!(spec(1.5, None).max_frames(48_000.0), 72_000);
     assert_eq!(spec(1.5, Some(2048)).max_frames(48_000.0), 256 * 2048);
@@ -1894,15 +1962,18 @@ const fn wavetable(channels: usize, frame_length: Option<u32>, default: crate::D
             max_seconds: 1.0,
             frame_length,
             wavetable: true,
+            files: true,
         }),
         saved: true,
         default,
+        shown_when: None,
     }
 }
 
 /// Criterion "The registry" (wavetables.md): a built-in default needs the
 /// `wavetable` option, and the option needs a mono slot with a frame length of
-/// 256, 512, 1,024, 2,048, or 4,096.
+/// 256, 512, 1,024, 2,048, or 4,096. A slot of no files needs the option too
+/// (module-data.md, Built-in tables only).
 #[test]
 fn the_registry_checks_the_wavetable_option() {
     use crate::{Builtin, DataDefault};
@@ -1931,6 +2002,20 @@ fn the_registry_checks_the_wavetable_option() {
             Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples")
         );
     }
+    static NO_FILES: &[crate::DataSlotSpec] = &[crate::DataSlotSpec {
+        kind: crate::DataKind::Buffer(crate::BufferSpec {
+            channels: 1,
+            max_seconds: 1.0,
+            frame_length: None,
+            wavetable: false,
+            files: false,
+        }),
+        ..buffer("a", 1, 1.0, None)
+    }];
+    assert_eq!(
+        refused(NO_FILES).as_deref(),
+        Some("a buffer slot without files holds built-in tables, so it needs the wavetable option")
+    );
 }
 
 /// A wavetable slot holds 256 frames of 4,096 whatever its frame length and
@@ -1943,6 +2028,7 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
         max_seconds: 1.0,
         frame_length: Some(256),
         wavetable: true,
+        files: true,
     };
     assert_eq!(table.max_frames(48_000.0), crate::MAX_WAVETABLE_SAMPLES);
     assert_eq!(table.max_frames(44_100.0), 1_048_576);
@@ -1950,6 +2036,7 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
     assert_eq!(table.kept_frames(2_000_000, 48_000.0), 1_048_576);
     let frames = crate::BufferSpec {
         wavetable: false,
+        files: true,
         ..table
     };
     assert_eq!(frames.kept_frames(3_000, 48_000.0), 2_816);
@@ -1986,4 +2073,32 @@ fn refuses_impossible_time_parameters() {
     assert!(Registry::new().register(fine).is_ok());
     let at_floor = with_params!(param("time", 0.0, 2.0, 0.001, "s").time());
     assert!(Registry::new().register(at_floor).is_ok());
+}
+
+/// A module's label needs text and room, stays inside its panel, and
+/// never covers a widget; a heading beside a knob is accepted
+/// (panel-widgets.md, Label).
+#[test]
+fn a_panel_label_must_fit() {
+    use crate::LabelSpec;
+    let beside = with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(0, 1, 3, "In 1")]);
+    assert_eq!(beside, Ok(()));
+    let refused = [
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(0, 0, 3, " ")]),
+            "needs text and room",
+        ),
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(4, 0, 3, "Out")]),
+            "outside the panel",
+        ),
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(2, 1, 3, "In")]),
+            "overlaps `level`",
+        ),
+    ];
+    for (result, expected) in refused {
+        let error = result.unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
 }

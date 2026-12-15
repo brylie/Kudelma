@@ -198,4 +198,4 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, rotat
 - A face for each module. Function's number line face and the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) come later.
 - Named states and a table editor for the State Machine: they wait for a table kind of module data.
 - A Shift Register with more than eight outputs.
-- A light per stage or per state, which joins the [#951](https://github.com/brylie/LoomDSP/issues/951) face list. A module publishes at most four display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.
+- A light per stage or per state, which joins the [#951](https://github.com/brylie/LoomDSP/issues/951) face list. A module publishes at most eight display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.

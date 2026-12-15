@@ -6,7 +6,7 @@ use super::*;
 use crate::Message;
 use crate::edits::ArrowEvent;
 use loom_canvas::CanvasEvent;
-use loom_core::{EngineConfig, create_engine, param};
+use loom_core::{EngineConfig, create_engine, data_index, param, param_index};
 use loom_modules::test_modules;
 use std::collections::BTreeMap;
 
@@ -775,6 +775,91 @@ fn cell_point(ui: &mut crate::ui_test::Ui, module: u32, lane: usize, step: usize
     ui.canvas().to_window(centre)
 }
 
+/// Through the window's own events, a cell past its lane's length is a cell
+/// like any other: a press flips a dimmed gate, Right and Space flip the
+/// next, and lengthening the lane plays them with their values, undimmed
+/// (panel-widgets.md, Step grid, Cells).
+#[test]
+fn a_dimmed_cell_edits_and_comes_back_when_the_length_grows() {
+    use loom_ui_core::Key;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let scale = test_modules::SEQUENCE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("scale"))
+        .expect("the Scale grid");
+    let slot = data_index!(test_modules::SEQUENCE, "scale");
+    let on = |ui: &crate::ui_test::Ui, step| match ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(1))
+        .unwrap()
+        .data(slot)
+    {
+        Some(SlotData::Pattern(pattern)) => pattern.step(0, step).on,
+        _ => false,
+    };
+    let shown = |ui: &crate::ui_test::Ui| {
+        ui.app()
+            .session
+            .data_widgets
+            .views()
+            .grid(1, scale)
+            .cloned()
+            .expect("the grid")
+    };
+    let data = shown(&ui);
+    assert_eq!((data.drawn(0), data.played(0)), (16, 12), "a length of 12 draws 16");
+    // A press on step 13, past the length, flips it.
+    let at = {
+        let tile = ui.app().session.scene.module(1).expect("the tile");
+        let rect = tile.widget_bounds(scale).expect("the grid is placed");
+        let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[scale].kind else {
+            panic!("the Scale grid");
+        };
+        let place = loom_canvas::GridPlace::new(loom_ui_core::Point::new(rect.x, rect.y), 0);
+        view.cell_rect(place, 0, 12).center()
+    };
+    let at = ui.canvas().to_window(at);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    assert!(on(&ui, 12), "a press flips a dimmed gate");
+    // With the keys inside on step 13, Right moves on to step 14 and Space
+    // flips it.
+    let cell = crate::a11y::tree::tile_id(1)
+        .with("grid")
+        .with("scale")
+        .with("lane")
+        .with(0u64)
+        .with(12u64);
+    ui.a11y_action(&cell, accesskit::Action::Focus);
+    let _ = ui.redraw();
+    ui.tap(Key::Right, loom_ui_core::Modifiers::NONE);
+    ui.tap(Key::Space, loom_ui_core::Modifiers::NONE);
+    assert!(on(&ui, 13), "Space flips a dimmed gate");
+    // At a length of 16 both play, with their values.
+    let length = param_index!(test_modules::SEQUENCE, "length");
+    ui.app_mut()
+        .session
+        .controller
+        .set_param(ModuleId(1), length, 16.0)
+        .unwrap();
+    let session = &mut ui.app_mut().session;
+    session
+        .data_widgets
+        .refresh(&session.controller, &session.hierarchy, None);
+    let data = shown(&ui);
+    assert_eq!(data.played(0), 16);
+    assert!(!data.past_length(0, 12) && data.lanes[0][12].on && data.lanes[0][13].on);
+}
+
 /// Through the window's own events, a double-click on a gate cell is one
 /// step, and a click on another cell inside the window starts a second:
 /// what the canvas reports before the second press (the press itself, the
@@ -879,7 +964,8 @@ fn a_cell_s_menu_resets_it() {
     right_click(&mut ui, at);
     let menu = ui.app().menu_model().expect("the tile menu");
     assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
-    assert!(menu.items[1].parted, "a line before the tile's items");
+    assert_eq!(menu.items[1].label, crate::menus::OPEN_LARGER);
+    assert!(menu.items[2].parted, "a line before the tile's items");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     assert!(!pattern(ui.app(), ModuleId(1)).step(GATE, 2).on, "reset");
     assert_eq!(ui.app().session.edits.history.len(), 2, "one step");
@@ -925,9 +1011,16 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let value = cell_point(&mut ui, 1, VALUE, 3);
     right_click(&mut ui, value);
     let menu = ui.app().menu_model().expect("the tile menu");
-    let labels: Vec<_> = menu.items.iter().take(2).map(|item| item.label.as_str()).collect();
-    assert_eq!(labels, [crate::menus::SET_CELL, crate::menus::RESET_CELL]);
-    assert!(menu.items[2].parted, "a line before the tile's items");
+    let labels: Vec<_> = menu.items.iter().take(3).map(|item| item.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            crate::menus::SET_CELL,
+            crate::menus::RESET_CELL,
+            crate::menus::OPEN_LARGER
+        ]
+    );
+    assert!(menu.items[3].parted, "a line before the tile's items");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     assert!(ui.app().overlays.tile_menu().is_none(), "the menu closed");
     let _ = ui.redraw();

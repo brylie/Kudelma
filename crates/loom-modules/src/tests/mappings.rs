@@ -65,14 +65,15 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The two Mixers' levels, Amplifier gain, Audio In gain, the
+            // The two Mixers' levels, the Matrix's crossings, Amplifier gain, Audio In gain, the
             // Envelope follower's gain, and every effect's Output read in
             // decibels (modulation.md, Parameter mapping; ADR-0076, rule 2).
             let trim = listed(TRIMS_IN_DB, descriptor, param.name) || param.name == "output";
             let mixer = [&mix::MIXER, &mix::STEREO_MIXER]
                 .iter()
                 .any(|m| std::ptr::eq(*m, *descriptor));
-            if trim || mixer && param.name.starts_with("level") {
+            let crossing = std::ptr::eq(&crate::route::MATRIX, *descriptor) && param.name.starts_with("in");
+            if trim || crossing || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }

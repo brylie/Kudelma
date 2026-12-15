@@ -318,6 +318,16 @@ pub enum CanvasEvent {
         /// Up or right. Down or left is false.
         high: bool,
     },
+    /// Ctrl+Enter (Cmd+Return on a Mac) on a focused curve or step grid,
+    /// or a press on its corner mark: the app opens the widget's larger
+    /// view (panel-widgets.md, Larger view). Sent once per press, never on
+    /// repeat, and never from a larger view itself.
+    OpenLarger {
+        /// Module ID.
+        module: u32,
+        /// The widget's index in the module's panel widgets.
+        widget: usize,
+    },
     /// S on a focused face: the app posts the face's whole line, with every
     /// live value as it is now, as a status message (module-faces.md,
     /// Reading a face's whole state). Sent once per press, never on repeat.

@@ -441,6 +441,24 @@ fn data_that_cannot_be_shown_is_told() {
     );
 }
 
+/// A file named in a slot of built-in tables only is not read: the player is
+/// told why, the slot plays its built-in table, and saving keeps the entry
+/// (module-data.md, Built-in tables only).
+#[test]
+fn a_file_in_a_slot_of_built_in_tables_is_kept_and_told() {
+    let entry = "\"table\": Buffer(file: \"a.audio/pad.flac\")";
+    let text = format!("Patch(version: 1, modules: [(id: 4, kind: \"loom.osc.wavetable@1\", data: {{{entry}}})])");
+    let mut patch = Patch::from_ron(&text).unwrap();
+    let issues = patch.fit_data(&registry());
+    assert_eq!(
+        issues[0].to_string(),
+        "Wavetable \"Table\": this version loads no audio file here until audio files can state their rights. \
+         It plays its built-in table, and saving keeps the file's name"
+    );
+    let kept = through_the_graph(&patch);
+    assert!(kept.to_ron().unwrap().contains(entry), "{}", kept.to_ron().unwrap());
+}
+
 /// One message says the first three and how many more there are. What was cut
 /// comes first. A module is called by the label it was given.
 #[test]
@@ -772,4 +790,27 @@ fn a_long_tuning_name_is_cut() {
     assert_eq!(longest.len(), loom_core::ImportedTuning::MAX_PITCH_CHARS);
     let entries = format!("\"tuning\": Tuning(name: \"x\", pitches: [\"{longest}\"])");
     assert_eq!(imported_of(&entries).expect("a tuning").pitches(), [longest]);
+}
+
+/// Text comes back through its written form as it was, quotes, backslashes and
+/// line breaks included.
+#[test]
+fn text_survives_its_written_form() {
+    let typed = "drums \"left\" \\\n% 2 ü";
+    let text = write::text_of(&SlotData::Text(Arc::from(typed)));
+    assert!(text.starts_with("Text(\""), "{text}");
+    let read = inline(&text);
+    assert_eq!(read.value(), SlotData::Text(Arc::from(typed)), "{text}");
+    assert!(cut_of(&read).is_nothing());
+}
+
+/// Text past what any text slot holds is cut while it is read, and what was
+/// left out is counted in characters.
+#[test]
+fn long_text_is_cut_while_it_is_read() {
+    let long = "é".repeat(loom_core::MAX_TEXT_CHARS + 10);
+    let read = inline(&format!("Text(\"{long}\")"));
+    assert_eq!(cut_of(&read).characters, 10);
+    let SlotData::Text(kept) = read.value() else { panic!() };
+    assert_eq!(kept.chars().count(), loom_core::MAX_TEXT_CHARS);
 }

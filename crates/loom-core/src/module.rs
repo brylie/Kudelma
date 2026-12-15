@@ -94,6 +94,33 @@ pub trait Module: Send + AsAny {
         let _ = values;
     }
 
+    /// Gives `sink` the points of the module's own state made since the
+    /// last call, oldest first, for an XY scope bound to its state
+    /// (`docs/design/telemetry.md`, State probes). A module keeps them in a
+    /// [`StateRing`](crate::StateRing) and drains it here. The engine calls
+    /// it after each block, on the audio thread, only while a state probe
+    /// watches the module, so the rules for `process` apply. It reads the
+    /// points only: it never changes what the module plays.
+    fn state_points(&mut self, sink: &mut crate::StateSink<'_>) {
+        let _ = sink;
+    }
+
+    /// A number that changes whenever [`Module::readout`] would write
+    /// something else, for a module whose face reads a read-out
+    /// (telemetry.md, Module read-outs). The engine copies the read-out
+    /// only when it changes. The rules for `process` apply.
+    fn readout_version(&self) -> u32 {
+        0
+    }
+
+    /// Writes the module's read-out, as many words as its face names. The
+    /// engine calls it after a block in which
+    /// [`Module::readout_version`] changed, on the audio thread, so the
+    /// rules for `process` apply. A read-out never changes the audio.
+    fn readout(&self, words: &mut [u32]) {
+        let _ = words;
+    }
+
     /// Only for the Transport module ([`TRANSPORT_MODULE`](crate::TRANSPORT_MODULE)):
     /// the transport changes to make before the next block. The engine
     /// calls it before every block, on the audio thread, so the rules for

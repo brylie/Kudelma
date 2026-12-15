@@ -117,6 +117,12 @@ pub struct WidgetValue {
     /// notes yet", in place of a value: drawn dim (panel-widgets.md,
     /// Readout).
     pub empty: bool,
+    /// A readout's status line, drawn under its box; empty for none
+    /// (panel-widgets.md, Readout).
+    pub status: String,
+    /// True when the status line is a problem, drawn in the warning text
+    /// style; false for a confirmation, in muted text.
+    pub status_warning: bool,
 }
 
 /// What a Keys widget shows (panel-widgets.md, Keys).
@@ -1082,7 +1088,7 @@ impl ControlGeometry {
                             ));
                         }
                     }
-                    WidgetViewKind::Number { .. } => {
+                    WidgetViewKind::Number { buttons, .. } => {
                         shapes.push(Shape::new(
                             number_box(rect, style),
                             style.canvas.controls.box_radius,
@@ -1090,16 +1096,22 @@ impl ControlGeometry {
                             style.surfaces.control_edge,
                             style.canvas.controls.body_edge,
                         ));
+                        if *buttons {
+                            shapes.extend(step_button_shapes(rect, position, style));
+                        }
                     }
                     // A surface that reads as a display, not an editable box.
-                    WidgetViewKind::Readout { .. } => {
+                    WidgetViewKind::Readout { status, strip, .. } => {
                         shapes.push(Shape::new(
-                            number_box(rect, style),
+                            readout_box(rect, *status, style),
                             style.canvas.controls.display_radius,
                             style.surfaces.tile,
                             style.surfaces.tile_edge,
                             style.canvas.controls.edge,
                         ));
+                        if *strip {
+                            shapes.extend(readout_strip(rect, position, style));
+                        }
                     }
                     WidgetViewKind::Select { .. } => {
                         let box_rect = select_box(rect, style);
@@ -1129,6 +1141,9 @@ impl ControlGeometry {
                             style.surfaces.tile_edge,
                             style.canvas.controls.light_edge,
                         ));
+                    }
+                    WidgetViewKind::Ring { steps } => {
+                        shapes.extend(ring_shapes(rect, *steps, position, style, &mut arcs));
                     }
                     WidgetViewKind::Button => {
                         let on = position >= 0.5;
@@ -1646,6 +1661,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
         // Displays have no parameter, so no assignments.
         (
             WidgetViewKind::Light
+            | WidgetViewKind::Ring { .. }
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
             | WidgetViewKind::Scope { .. }
@@ -1881,6 +1897,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         ),
         // Displays and notes never take focus.
         WidgetViewKind::Light
+        | WidgetViewKind::Ring { .. }
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
         | WidgetViewKind::Scope { .. }
@@ -2459,12 +2476,184 @@ pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
     select_box(rect, style)
 }
 
+/// Which step button of a number: − steps down, + steps up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepButton {
+    /// The − before the text.
+    Down,
+    /// The + after the text.
+    Up,
+}
+
+impl StepButton {
+    /// How far one press moves the value, in whole steps.
+    pub fn sign(self) -> f32 {
+        match self {
+            Self::Down => -1.0,
+            Self::Up => 1.0,
+        }
+    }
+
+    /// True when the value at `position`, from 0 to 1, is already at this
+    /// button's end of the range: the button is drawn dimmed and takes no
+    /// press (panel-widgets.md, Number).
+    pub fn at_end(self, position: f32) -> bool {
+        match self {
+            Self::Down => position <= 0.0,
+            Self::Up => position >= 1.0,
+        }
+    }
+}
+
+/// A number's step buttons in its box `rect`: the − square at the box's
+/// left end and the + square at its right, each as tall as the box
+/// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,
+/// as a bar in the phase colour along the inside of the box's bottom edge,
+/// from the left. At 0 it draws nothing, so a cycle with no place to show
+/// (its module writes 0) shows no bar.
+pub fn readout_strip(rect: Rect, place: f32, style: &Style) -> Option<Shape> {
+    let place = if place.is_finite() { place.clamp(0.0, 1.0) } else { 0.0 };
+    if place <= 0.0 {
+        return None;
+    }
+    let inner = number_box(rect, style).expand(-style.canvas.controls.edge);
+    let height = style.canvas.controls.readout_strip;
+    Some(Shape::new(
+        Rect::new(
+            Point::new(inner.x, inner.y + inner.height - height),
+            Size::new(inner.width * place, height),
+        ),
+        0.0,
+        style.roles.phase,
+        Color::TRANSPARENT,
+        0.0,
+    ))
+}
+
+/// A ring widget's marks in `rect` (panel-widgets.md, Ring): the track in
+/// the edge colour, the part of the cycle played in the phase colour, from
+/// the top clockwise, and the hand at the step playing, `step` counted from
+/// 1 out of `steps`. Step 0 plays nothing and draws the track alone. The
+/// circles go to `arcs`; the hand is returned.
+pub fn ring_shapes(rect: Rect, steps: u16, step: f32, style: &Style, arcs: &mut Vec<ArcShape>) -> Option<Shape> {
+    let [radius, width] = style.canvas.controls.cycle_ring;
+    let centre = rect.center();
+    let tau = std::f32::consts::TAU;
+    arcs.push(ArcShape::new(
+        centre,
+        radius,
+        width,
+        0.0,
+        tau,
+        style.surfaces.control_edge,
+    ));
+    if step < 1.0 || steps == 0 {
+        return None;
+    }
+    let place = ((step.round() - 1.0) / f32::from(steps)).clamp(0.0, 1.0);
+    if place > 0.0 {
+        arcs.push(ArcShape::new(
+            centre,
+            radius,
+            width,
+            0.0,
+            tau * place,
+            style.roles.phase,
+        ));
+    }
+    let hand = crate::face::phase_ring::polar(centre, radius, place);
+    let inner = crate::face::phase_ring::polar(centre, radius * 0.35, place);
+    Some(crate::face::phase_ring::segment(inner, hand, width, style.faces.now))
+}
+
+/// (panel-widgets.md, Number).
+pub fn step_buttons(rect: Rect, style: &Style) -> [(StepButton, Rect); 2] {
+    let boxed = number_box(rect, style);
+    let side = boxed.height;
+    [
+        (
+            StepButton::Down,
+            Rect::new(Point::new(boxed.x, boxed.y), Size::new(side, side)),
+        ),
+        (
+            StepButton::Up,
+            Rect::new(Point::new(boxed.x + boxed.width - side, boxed.y), Size::new(side, side)),
+        ),
+    ]
+}
+
+/// The step button of the number in `rect` under `point`, if any.
+pub(crate) fn step_button_at(rect: Rect, point: Point, style: &Style) -> Option<StepButton> {
+    step_buttons(rect, style)
+        .into_iter()
+        .find(|(_, square)| square.contains(point))
+        .map(|(button, _)| button)
+}
+
+/// The shapes of a number's step buttons in `rect`, its value at
+/// `position`: a rule in `control_edge` between each button and the text,
+/// and the − and + in the Plain role's text colour, or its Off colour on
+/// the button at its end of the range.
+fn step_button_shapes(rect: Rect, position: f32, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let [length, thick] = controls.step_sign;
+    let plain = &style.buttons.plain;
+    let mut shapes = Vec::new();
+    for (button, square) in step_buttons(rect, style) {
+        let rule_x = match button {
+            StepButton::Down => square.x + square.width - controls.edge / 2.0,
+            StepButton::Up => square.x - controls.edge / 2.0,
+        };
+        shapes.push(Shape::new(
+            Rect::new(Point::new(rule_x, square.y), Size::new(controls.edge, square.height)),
+            0.0,
+            style.surfaces.control_edge,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        let colour = if button.at_end(position) {
+            plain.off.text
+        } else {
+            plain.normal.text
+        };
+        let centre = square.center();
+        let mut stroke = |size: Size| {
+            shapes.push(Shape::new(
+                Rect::new(
+                    Point::new(centre.x - size.width / 2.0, centre.y - size.height / 2.0),
+                    size,
+                ),
+                controls.arrow_radius,
+                colour,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        };
+        stroke(Size::new(length, thick));
+        if button == StepButton::Up {
+            stroke(Size::new(thick, length));
+        }
+    }
+    shapes
+}
+
 /// True for a select list that is drawn but opens for nobody: an app list
 /// with nothing to choose, or a control with nothing behind it on an empty
 /// slot. It draws no down mark, so it does not look like it opens, and
 /// keeps its text colour, since its text is information.
 pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
+}
+
+/// A readout's box: as a number box's, in the widget's first two rows. A
+/// status line takes the row under it (panel-widgets.md, Readout).
+pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
+    let rows = if status {
+        Rect::new(rect.position(), Size::new(rect.width, rect.height - GRID))
+    } else {
+        rect
+    };
+    number_box(rows, style)
 }
 
 /// The closed select box, leaving a caption row above it.

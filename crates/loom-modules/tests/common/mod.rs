@@ -159,9 +159,9 @@ pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
 }
 
 /// The modules that wait in the test modules until each audio file can
-/// state its rights: the Buffer Reader (buffer-reader.md, rule 18) and the
-/// Slice Map beside it (sampling.md, rule 8). The shared walks add them by
-/// their IDs, so the walks still reach them (buffer-reader.md, rule 22).
+/// state its rights: the Buffer Reader (buffer-reader.md, rule 18),
+/// and the Slice Map beside it (sampling.md, rule 8). The shared walks add
+/// them by their IDs, so the walks still reach them (buffer-reader.md, rule 22).
 pub const WAITING: [&ModuleDescriptor; 2] = [&sample::READER, &sample::SLICES];
 
 /// The modules the shared walks reach: the DSP modules in [`ALL`], and the
@@ -191,10 +191,13 @@ pub fn audio_slots(descriptor: &'static ModuleDescriptor) -> impl Iterator<Item 
 }
 
 /// The data `descriptor`'s module is given in a walk: the shared test audio
-/// in each audio slot (buffer-reader.md, rule 22), and none for a module
-/// with no audio slot.
+/// in each audio slot (buffer-reader.md, rule 22), each wavetable slot's
+/// default with its levels built, as a render builds them
+/// (`docs/design/wavetables.md`, rule 15), and none for a module with
+/// neither.
 pub fn slot_data(descriptor: &'static ModuleDescriptor) -> Vec<loom_core::SlotData> {
-    if audio_slots(descriptor).next().is_none() {
+    let is_table = |slot: &loom_core::DataSlotSpec| slot.buffer().is_some_and(|spec| spec.wavetable);
+    if audio_slots(descriptor).next().is_none() && !descriptor.data.iter().any(is_table) {
         return Vec::new();
     }
     descriptor
@@ -202,11 +205,28 @@ pub fn slot_data(descriptor: &'static ModuleDescriptor) -> Vec<loom_core::SlotDa
         .map(|slot| {
             if audio_slots(descriptor).any(|audio| audio == slot) {
                 test_audio(1)
+            } else if is_table(slot.spec()) {
+                table_default(slot.spec())
             } else {
                 loom_core::SlotData::Empty
             }
         })
         .collect()
+}
+
+/// A wavetable slot's default, with its levels built.
+fn table_default(spec: &loom_core::DataSlotSpec) -> loom_core::SlotData {
+    use loom_core::{SlotData, TableKey, Wavetable};
+    let value = SlotData::played_default(spec);
+    let Some(key) = TableKey::for_slot(&value, spec) else {
+        return value;
+    };
+    let levels = key.build(&|| false).expect("the levels of a built-in table");
+    let table = match key {
+        TableKey::Builtin(table) => SlotData::Builtin(table),
+        TableKey::Audio { .. } => value,
+    };
+    SlotData::Wavetable(std::sync::Arc::new(Wavetable::new(table, levels)))
 }
 
 /// The shared test audio, one second of a tone with noise, with `channels`

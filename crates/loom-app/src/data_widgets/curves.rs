@@ -23,15 +23,33 @@ const MOST_SPLITS: u32 = 10;
 /// (panel-widgets.md, Curve, Screen reader).
 const LISTED: usize = 8;
 
-/// The canvas view of a curve widget with `spec`.
-pub(crate) fn curve_view(spec: &CurveWidget) -> CurveView {
+/// The canvas view of a curve widget with `spec`, on a module whose
+/// outputs are `outputs`: its colour is the signal of the output it names.
+pub(crate) fn curve_view(spec: &CurveWidget, outputs: &[loom_core::PortSpec]) -> CurveView {
     CurveView {
+        expands: true,
+        quarters: false,
+        signal: spec
+            .signal_of
+            .and_then(|name| outputs.iter().find(|port| port.name == name))
+            .map(|port| crate::scene::signal_role(port.signal)),
         size: spec.size(),
         x_word: spec.x_word.to_owned(),
         y_word: spec.y_word.to_owned(),
-        snap: match spec.snap {
-            loom_core::CurveSnap::Even(steps) => u16::from(steps),
-        },
+        snap: snap_steps(spec.snap, loom_core::TimeSignature::FOUR_FOUR),
+    }
+}
+
+/// How many steps a dragged point snaps to, across and up, for `snap` in a
+/// patch whose bar is `signature` (panel-widgets.md, Curve, Snap).
+pub(crate) fn snap_steps(snap: loom_core::CurveSnap, signature: loom_core::TimeSignature) -> [u16; 2] {
+    let even = u16::from(loom_core::CURVE_SNAP);
+    match snap {
+        loom_core::CurveSnap::Even(steps) => [u16::from(steps); 2],
+        loom_core::CurveSnap::Beats => {
+            let beats = u16::try_from(signature.numerator).unwrap_or(u16::MAX);
+            [beats.saturating_mul(4), even]
+        }
     }
 }
 
@@ -157,6 +175,14 @@ fn split(curve: &Curve, from: [f32; 2], to: [f32; 2], left: u32, line: &mut Vec<
     split(curve, middle, to, left - 1, line);
 }
 
+/// What a screen reader says of point `index` of `count`, at `at`, in the
+/// curve's axis words: "point 3 of 7, time 0.25, level 0.80". The larger
+/// view's readout says the same.
+pub(crate) fn point_words(index: usize, count: usize, x_word: &str, y_word: &str, at: [f32; 2]) -> String {
+    let [x, y] = at;
+    format!("point {} of {count}, {x_word} {x:.2}, {y_word} {y:.2}", index + 1)
+}
+
 /// What a screen reader and the hover text say of a curve of `points`, in
 /// its axis words with two decimals: a summary, "7 points, time 0.00 to
 /// 1.00, level 0.00 to 0.80, highest at time 0.25", then each point,
@@ -181,7 +207,7 @@ pub(crate) fn curve_words(x_word: &str, y_word: &str, points: &[[f32; 2]]) -> St
     );
     if count <= LISTED {
         let listed: Vec<String> = (points.iter().enumerate())
-            .map(|(i, [x, y])| format!("point {} of {count}, {x_word} {x:.2}, {y_word} {y:.2}", i + 1))
+            .map(|(i, &at)| point_words(i, count, x_word, y_word, at))
             .collect();
         words.push_str(": ");
         words.push_str(&listed.join("; "));

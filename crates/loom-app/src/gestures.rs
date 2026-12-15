@@ -79,6 +79,9 @@ pub struct Gestures {
     depth_drag: Option<Option<AssignmentId>>,
     /// Unapplied label text for a placeholder module.
     label_draft: Option<(u32, String)>,
+    /// Unapplied text of a text slot: the module, the slot, and the text
+    /// (module-data.md, Text).
+    text_draft: Option<(u32, usize, String)>,
 }
 
 impl Gestures {
@@ -226,6 +229,24 @@ impl Gestures {
     /// Drops an unapplied label, as undo does.
     pub fn clear_label(&mut self) {
         self.label_draft = None;
+    }
+
+    /// Notes the text typed into slot `index` of `module`, not yet applied.
+    pub fn draft_text(&mut self, module: u32, index: usize, value: String) {
+        self.text_draft = Some((module, index, value));
+    }
+
+    /// The text being typed into slot `index` of `module`, if any.
+    pub fn text_draft(&self, module: u32, index: usize) -> Option<&str> {
+        self.text_draft
+            .as_ref()
+            .filter(|(id, slot, _)| (*id, *slot) == (module, index))
+            .map(|(_, _, value)| value.as_str())
+    }
+
+    /// Drops an unapplied text, as Escape and undo do.
+    pub fn clear_text(&mut self) {
+        self.text_draft = None;
     }
 }
 

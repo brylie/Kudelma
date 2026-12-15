@@ -243,6 +243,32 @@ fn slope_detector() {
         .check(reference!("slope_detector"));
 }
 
+/// Reference render for `loom.mod.curve`: a drawn shape with a bent rise, a
+/// hold, a jump, and a fall, read by a phase that runs through it ten
+/// times a second, so the render holds a cycle every 4,800 frames.
+#[test]
+fn curve() {
+    let points = vec![
+        CurvePoint {
+            bend: 0.6,
+            ..CurvePoint::new(0.0, 0.0)
+        },
+        CurvePoint::new(0.3, 1.0),
+        CurvePoint::new(0.5, 1.0),
+        CurvePoint::new(0.5, 0.4),
+        CurvePoint::new(1.0, 0.0),
+    ];
+    let drawn = SlotData::Curve(std::sync::Arc::new(Curve::of_points(points, Vec::new())));
+    Harness::new(&env::CURVE)
+        .seconds(0.2)
+        .data(data!(env::CURVE, "curve"), drawn)
+        .input(
+            input!(env::CURVE, "phase"),
+            Signal::from_fn(|frame| (frame % 4_800) as f32 / 4_800.0),
+        )
+        .check(reference!("curve"));
+}
+
 /// Reference render for `loom.mod.segment-envelope` with its default shape:
 /// a gate held past the hold point, released, then a retrigger in the
 /// middle of the release.

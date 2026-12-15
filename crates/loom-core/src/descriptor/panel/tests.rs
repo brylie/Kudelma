@@ -310,6 +310,118 @@ fn a_button_binds_only_its_own_parameter() {
     assert_eq!(button.params().collect::<Vec<_>>(), ["gate"]);
 }
 
+/// The display values the ring and strip tests read: a step count and a
+/// trigger.
+static STEP_DISPLAYS: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "step",
+        label: "Step",
+        description: "The step playing, from 1.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 64.0,
+            unit: "",
+            format: crate::DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    },
+    DisplaySpec {
+        name: "hit",
+        label: "Hit",
+        description: "A trigger.",
+        kind: DisplayKind::Trigger,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
+
+/// A whole-number length and a free amount, for the ring tests.
+static RING_PARAMS: [ParamSpec; 2] = [param("steps", 1.0, 64.0, 16.0, "").integer(), GAIN];
+
+/// A ring needs a display value that counts (not a trigger) and a
+/// whole-number length parameter, and it is a 2 × 2 display, not a control
+/// (panel-widgets.md, Ring).
+#[test]
+fn a_ring_needs_a_counted_step_and_a_whole_number_length() {
+    static GOOD: [Widget; 1] = [Widget::ring(0, 0, "step", "steps")];
+    static TRIGGER: [Widget; 1] = [Widget::ring(0, 0, "hit", "steps")];
+    static FREE: [Widget; 1] = [Widget::ring(0, 0, "step", "gain")];
+    static NONE: [Widget; 1] = [Widget::ring(0, 0, "step", "nothing")];
+    let descriptor = |widgets| ModuleDescriptor {
+        displays: &STEP_DISPLAYS,
+        params: &RING_PARAMS,
+        panel: Panel::new(4, 4, widgets),
+        ..NAMED
+    };
+    assert!(descriptor(&GOOD).check_panel().is_ok());
+    assert!(!GOOD[0].is_control(), "a ring is a display");
+    assert_eq!(GOOD[0].kind.size(0), (2, 2));
+    for widgets in [&TRIGGER[..], &FREE[..], &NONE[..]] {
+        let error = descriptor(widgets).check_panel().unwrap_err();
+        assert!(error.contains("a ring needs"), "{error}");
+    }
+}
+
+/// A readout's strip draws a place from 0 to 1, so the registry refuses it
+/// on a display value of another range (panel-widgets.md, Readout, Strip).
+#[test]
+fn a_readout_strip_needs_a_display_from_0_to_1() {
+    static UNIT: [DisplaySpec; 1] = [DisplaySpec {
+        name: "place",
+        label: "Place",
+        description: "A place in a cycle.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }];
+    static ON_UNIT: [Widget; 1] = [Widget::readout(0, 0, 6, "place").strip()];
+    static ON_STEP: [Widget; 1] = [Widget::readout(0, 0, 6, "step").strip()];
+    let with = |displays, widgets| ModuleDescriptor {
+        displays,
+        panel: Panel::new(6, 2, widgets),
+        ..NAMED
+    };
+    assert!(with(&UNIT, &ON_UNIT).check_panel().is_ok());
+    let error = with(&STEP_DISPLAYS, &ON_STEP).check_panel().unwrap_err();
+    assert!(error.contains("strip"), "{error}");
+    // Only a readout takes a strip.
+    assert_eq!(Widget::knob(0, 0, "gain").strip().kind, WidgetKind::Knob);
+}
+
+/// Only a number or a select list stands level with a grid's cells
+/// (panels.md, Level with a grid's rows).
+#[test]
+fn only_a_number_or_a_select_list_stands_level_with_cells() {
+    static NUMBER: [Widget; 1] = [Widget::number(0, 0, "gain").level_with_cells()];
+    static KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain").level_with_cells()];
+    let with = |widgets, width| ModuleDescriptor {
+        panel: Panel::new(width, 3, widgets),
+        ..NAMED
+    };
+    assert!(with(&NUMBER, 5).check_panel().is_ok());
+    let error = with(&KNOB, 3).check_panel().unwrap_err();
+    assert!(error.contains("level with a grid's cells"), "{error}");
+}
+
+/// A panel beside the ports needs more outputs than inputs, so the output
+/// column has rows the inputs do not (panels.md, Beside the ports).
+#[test]
+fn a_panel_beside_the_ports_needs_more_outputs_than_inputs() {
+    static GAIN_KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain")];
+    static ONE: [PortSpec; 1] = [NAMED.inputs[0]];
+    let panel = Panel::new(3, 3, &GAIN_KNOB).beside_ports();
+    let even = ModuleDescriptor { panel, ..NAMED };
+    let error = even.check_panel().unwrap_err();
+    assert!(error.contains("more outputs than inputs"), "{error}");
+    let more = ModuleDescriptor {
+        inputs: &ONE,
+        panel,
+        ..NAMED
+    };
+    assert!(more.check_panel().is_ok());
+}
+
 /// The registry refuses a readout with no display value, on a trigger, or of
 /// another width, and names the widget.
 #[test]
@@ -339,19 +451,27 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
     // 12 units is only for a readout whose module forms its text.
     static WIDE: [Widget; 1] = [Widget::readout(0, 0, 12, "level")];
     static WIDE_TEXT: [Widget; 1] = [Widget::readout_text(0, 0, 12, "level", |_| String::new())];
+    // A readout with its own text may fill a well, 15 wide and 5 tall.
+    static WELL: [Widget; 1] = [Widget::readout_text(0, 0, 15, "level", |_| String::new()).tall(5)];
+    static FLAT: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(0)];
+    static ONE_ROW: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(1)];
     let descriptor = |widgets| ModuleDescriptor {
         displays: &LEVEL,
-        panel: Panel::new(12, 4, widgets),
+        panel: Panel::new(15, 5, widgets),
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
     assert!(descriptor(&WIDE_TEXT).check_panel().is_ok());
+    assert!(descriptor(&WELL).check_panel().is_ok());
+    assert_eq!(WELL[0].kind.size(0), (15, 5), "the text box fills the well");
     assert!(!GOOD[0].is_control(), "a readout is a display");
     for (widgets, why) in [
         (&MISSING[..], "needs a display value"),
         (&TRIGGER[..], "cannot show a trigger"),
         (&WIDTH[..], "3 or 6"),
-        (&WIDE[..], "or 12 with its own text"),
+        (&WIDE[..], "or 12 or more with its own text"),
+        (&FLAT[..], "at least 2 grid rows tall"),
+        (&ONE_ROW[..], "at least 2 grid rows tall"),
     ] {
         let error = descriptor(widgets).check_panel().unwrap_err();
         assert!(error.contains(why) && error.contains("Readout"), "{error}");
@@ -428,6 +548,28 @@ fn an_xy_scope_needs_two_outputs_of_its_module() {
     }
 }
 
+/// A scope of the module's state binds no output, and keeps its own window,
+/// so one scope never reads ports and state both (panel-widgets.md, XY
+/// scope, A module's state).
+#[test]
+fn a_state_scope_binds_no_output() {
+    static STATE: [Widget; 1] = [Widget::xy_state(0, 0).dots()];
+    static WITH_TRAIL: [Widget; 1] = [Widget::xy_state(0, 0).trail_cycles("rate", 4)];
+    static WITH_OUTPUT: [Widget; 1] = [Widget {
+        bind: "out",
+        ..Widget::xy_state(0, 0)
+    }];
+    let descriptor = |widgets| ModuleDescriptor {
+        panel: Panel::new(6, 6, widgets),
+        ..NAMED
+    };
+    assert!(descriptor(&STATE).check_panel().is_ok());
+    for bad in [&WITH_TRAIL, &WITH_OUTPUT] {
+        let problem = descriptor(bad).check_panel().unwrap_err();
+        assert!(problem.contains("binds no output"), "{problem}");
+    }
+}
+
 /// Each widget builder sets its kind, place, and names. The registry only
 /// calls them in `const` panels, which run at compile time, so this test is
 /// where they run as code.
@@ -448,7 +590,10 @@ fn widget_builders_set_kind_place_and_names() {
         one(Widget::fader_horizontal(1, 2, "p"), "p").kind,
         K::Fader { vertical: false }
     ));
-    assert!(matches!(one(Widget::number(1, 2, "p"), "p").kind, K::Number));
+    assert!(matches!(
+        one(Widget::number(1, 2, "p"), "p").kind,
+        K::Number { buttons: false }
+    ));
     assert!(matches!(one(Widget::toggle(1, 2, "p"), "p").kind, K::Toggle));
     assert!(matches!(one(Widget::radio(1, 2, "p"), "p").kind, K::Radio));
     assert!(matches!(
@@ -463,7 +608,13 @@ fn widget_builders_set_kind_place_and_names() {
     ));
     assert!(matches!(
         one(Widget::xy_scope(1, 2, "l", "r"), "l").kind,
-        K::XyScope { y: "r" }
+        K::XyScope {
+            y: "r",
+            trail: None,
+            unipolar: false,
+            dots: false,
+            state: false
+        }
     ));
     assert!(matches!(
         one(Widget::momentary(1, 2, "go"), "go").kind,
@@ -863,7 +1014,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         match kind {
             WidgetKind::Knob
             | WidgetKind::Fader { .. }
-            | WidgetKind::Number
+            | WidgetKind::Number { .. }
             | WidgetKind::Toggle
             | WidgetKind::Radio
             | WidgetKind::Select
@@ -871,6 +1022,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::XyPad { .. }
             | WidgetKind::Range { .. } => true,
             WidgetKind::Light
+            | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
             | WidgetKind::Meter
             | WidgetKind::Scope
@@ -900,7 +1052,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
     for kind in [
         WidgetKind::Knob,
         WidgetKind::Fader { vertical: true },
-        WidgetKind::Number,
+        WidgetKind::Number { buttons: false },
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,
@@ -917,14 +1069,23 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         WidgetKind::Light,
         WidgetKind::Readout {
             width: 3,
+            height: 2,
             text: None,
             empty: None,
+            status: None,
+            strip: false,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
         WidgetKind::Spectrum,
-        WidgetKind::XyScope { y: "y" },
+        WidgetKind::XyScope {
+            y: "y",
+            trail: None,
+            unipolar: false,
+            dots: false,
+            state: false,
+        },
         WidgetKind::Shape {
             width: 6,
             label: "Shape",
@@ -1247,6 +1408,32 @@ fn the_registry_refuses_each_bad_taps_face() {
     };
     let error = module.check_panel().unwrap_err();
     assert!(error.contains("never a level handle"), "{error}");
+}
+
+/// An XY scope's trail is its cycles over the rate, held from 20 ms to 60 s,
+/// and a rate that is not a positive number gives the longest window.
+#[test]
+fn an_xy_trail_is_held_in_its_window() {
+    let trail = XyTrail {
+        rate: "rate",
+        cycles: 16,
+    };
+    assert_eq!(trail.seconds(0.5), 32.0);
+    assert_eq!(trail.seconds(0.01), XY_LONGEST_TRAIL);
+    assert_eq!(trail.seconds(10_000.0), XY_SHORTEST_TRAIL);
+    assert_eq!(trail.seconds(0.0), XY_LONGEST_TRAIL);
+    assert_eq!(trail.seconds(f32::NAN), XY_LONGEST_TRAIL);
+    let widget = Widget::xy_scope(0, 0, "x", "y").trail_cycles("rate", 16);
+    assert_eq!(
+        widget.kind,
+        WidgetKind::XyScope {
+            y: "y",
+            trail: Some(trail),
+            unipolar: false,
+            dots: false,
+            state: false
+        }
+    );
 }
 
 /// Twelve transient whole-number holds from 0 to 1, named `key1` on.

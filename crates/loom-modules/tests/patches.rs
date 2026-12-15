@@ -172,6 +172,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // drum. The rings against four Euclidean Rhythms are checked in
         // `tests/euclidean_rings.rs`.
         Some("euclidean-rings") => (48_000, &[]),
+        // 2 s holds a bar at 120 BPM: the kick on each beat, the 5-step
+        // bass line coming round three times, and the hat at x2. The rows
+        // drifting against each other are checked in `tests/seq_lanes.rs`.
+        Some("polymeter") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -319,6 +323,7 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
     ("patch-library/patches/fm-feedback.ron", &[5], TENTH, ONE),
     ("patch-library/patches/harmonic-tremolo.ron", &[5, 5], ONE, ONE),
+    ("patch-library/patches/lfo-drawn-curve.ron", &[5], ONE, ONE),
     ("patch-library/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
     ("patch-library/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
     ("patch-library/patches/phase-mod.ron", &[5], UNIT, ONE),
@@ -457,11 +462,13 @@ fn the_note_readout_example_names_the_played_note() {
         let read = |index| parts.controller.display(module, index).expect("a display value");
         assert_eq!(read(2), show, "Number {id} plays its saved Show as");
         text(&PanelRead {
+            data: &[],
             displays: &[read(0), read(1), read(2)],
             params: &[0.0],
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,
+            link: None,
         })
     };
     // The saved Show as values: Note is 1, Pitch in Hz 2, Peak dB 3.

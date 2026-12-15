@@ -147,6 +147,7 @@ fn open_in(store: &mut AudioStore, path: &Path) -> Patch {
                 max_seconds: 2.0,
                 frame_length: None,
                 wavetable: false,
+                files: true,
             },
             sample_rate: 48_000.0,
             room: Amounts::ALL,
@@ -241,6 +242,7 @@ fn audio_is_saved_at_its_own_rate() {
         max_seconds: 2.0,
         frame_length: None,
         wavetable: false,
+        files: true,
     };
     let buffer = Buffer::convert(Arc::new(source), &limits, 48_000.0, &|| false).unwrap();
     save(&mut AudioStore::default(), &song(&Arc::new(buffer)), &path);
@@ -1007,6 +1009,7 @@ fn every_scale_comes_back() {
             max_seconds: 1.0,
             frame_length: None,
             wavetable: false,
+            files: true,
         };
         let buffer = Arc::new(Buffer::convert(Arc::new(source), &limits, 48_000.0, &|| false).unwrap());
         save(&mut AudioStore::default(), &song(&buffer), &path);

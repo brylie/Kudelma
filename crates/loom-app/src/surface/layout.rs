@@ -90,7 +90,18 @@ fn surface_widget(
         .is_some_and(|target| loom_core::control_takes_modulation(&kind, &target.spec));
     let kind = match kind {
         WidgetKind::Light => WidgetViewKind::Light,
-        WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+        WidgetKind::Readout {
+            width,
+            height,
+            status,
+            strip,
+            ..
+        } => WidgetViewKind::Readout {
+            width,
+            height,
+            status: status.is_some(),
+            strip,
+        },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),
         },
@@ -136,6 +147,7 @@ fn surface_widget(
         unused,
         given_size: None,
         takes_modulation,
+        level: false,
     }
 }
 
@@ -221,6 +233,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         labels,
         frames,
         designed: true,
+        beside_ports: false,
     }
 }
 
@@ -273,11 +286,12 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     match kind {
         WidgetKind::Knob => WidgetViewKind::Knob { steps },
         WidgetKind::Fader { vertical } => WidgetViewKind::Fader { vertical, steps },
-        WidgetKind::Number => WidgetViewKind::Number {
+        WidgetKind::Number { buttons } => WidgetViewKind::Number {
             steps,
             key_step: spec
                 .and_then(|spec| Some(spec.options.key_step? / (spec.max - spec.min)))
                 .unwrap_or(0.0),
+            buttons,
         },
         WidgetKind::Button { .. } => WidgetViewKind::Button,
         WidgetKind::Toggle => WidgetViewKind::Toggle,

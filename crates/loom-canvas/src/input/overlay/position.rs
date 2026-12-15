@@ -37,18 +37,18 @@ pub(crate) fn shapes(data: &CurveData, layout: &CurveLayout, x: f32, style: &loo
 /// `divisions` even steps across and up: upright lines then level ones,
 /// inside the curve's area, in the faces' decorative grid colour
 /// (panel-widgets.md, Curve, Snap).
-pub(crate) fn snap_lines(layout: &CurveLayout, divisions: u16, style: &loom_style::Style) -> Vec<Shape> {
+pub(crate) fn snap_lines(layout: &CurveLayout, divisions: [u16; 2], style: &loom_style::Style) -> Vec<Shape> {
     let width = style.faces.grid_width;
     let colour = style.faces.grid;
     let area = layout.area();
-    let steps = 1..divisions.max(1);
-    let at = |step: u16| f32::from(step) / f32::from(divisions);
-    let upright = steps.clone().map(|step| {
-        let x = layout.to_world([at(step), 0.0]).x;
+    let [across, up] = divisions.map(|n| n.max(1));
+    let at = |step: u16, of: u16| f32::from(step) / f32::from(of);
+    let upright = (1..across).map(|step| {
+        let x = layout.to_world([at(step, across), 0.0]).x;
         Rect::new(Point::new(x - width * 0.5, area.y), Size::new(width, area.height))
     });
-    let level = steps.map(|step| {
-        let y = layout.to_world([0.0, at(step)]).y;
+    let level = (1..up).map(|step| {
+        let y = layout.to_world([0.0, at(step, up)]).y;
         Rect::new(Point::new(area.x, y - width * 0.5), Size::new(area.width, width))
     });
     upright

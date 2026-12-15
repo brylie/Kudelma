@@ -300,8 +300,11 @@ fn every_display_kind_has_its_word() {
         (
             WidgetKind::Readout {
                 width: 3,
+                height: 2,
                 text: None,
                 empty: None,
+                status: None,
+                strip: false,
             },
             "readout",
         ),
@@ -309,7 +312,16 @@ fn every_display_kind_has_its_word() {
         (WidgetKind::Scope, "scope"),
         (WidgetKind::LevelHistory, "level_history"),
         (WidgetKind::Spectrum, "spectrum"),
-        (WidgetKind::XyScope { y: "y" }, "xy_scope"),
+        (
+            WidgetKind::XyScope {
+                y: "y",
+                trail: None,
+                unipolar: false,
+                dots: false,
+                state: false,
+            },
+            "xy_scope",
+        ),
         (WidgetKind::Knob, "control"),
     ];
     for (kind, word) in kinds {

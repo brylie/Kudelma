@@ -20,6 +20,7 @@ pub(crate) const VIEW: Rect = Rect {
 fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x,
         y: 0,

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Plays a line in the patch scale that moves the way melodies do, each note picked from a style of melody (Folk, Hymn, Song, or Wide) and from what you teach it with Learn. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on.
+Plays a line in the patch scale that moves as melodies do, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved yet: reopening or Panic forgets it.
 
 | | |
 |---|---|
@@ -47,8 +47,9 @@ Plays a line in the patch scale that moves the way melodies do, each note picked
 
 ## Panel
 
-12 by 15 grid units.
+12 by 23 grid units.
 
+- Chain face
 - Select: **Style** (`style`)
 - Select: **Source** (`source`)
 - Number: **Seed** (`seed`)

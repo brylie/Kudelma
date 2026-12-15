@@ -23,8 +23,8 @@ pub use chrome::{
     Space, Stats, Toolbar, Window,
 };
 pub use faces::{
-    CurveLines, CutoffLine, FaceCurve, FaceHandle, FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceWell,
-    Faces,
+    CurveLines, CutoffLine, FaceChain, FaceCurve, FaceHandle, FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps,
+    FaceWell, Faces,
 };
 pub use icons::Icons;
 pub use roles::Roles;

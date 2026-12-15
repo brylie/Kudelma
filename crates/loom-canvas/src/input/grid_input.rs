@@ -93,9 +93,15 @@ impl CanvasModel<'_> {
             if widget.hidden || !rect.contains(world) {
                 return None;
             }
-            let cell = self
-                .grid_parts(module, index)
-                .and_then(|(_, origin, data)| view.cell_at(origin, data, world));
+            // A press on a length mark, in the gap between two cells, does
+            // nothing (panel-widgets.md, Step grid, Length mark).
+            let inset = self.style.canvas.controls.cell_inset;
+            let cell = self.grid_parts(module, index).and_then(|(_, origin, data)| {
+                match view.mark_at(origin, data, world, inset) {
+                    Some(_) => None,
+                    None => view.cell_at(origin, data, world),
+                }
+            });
             Some((index, cell))
         })
     }
@@ -373,7 +379,7 @@ impl CanvasModel<'_> {
         // A step the drag reached may be past the lane's end now, if its
         // length moved during the drag: the run never goes past the cells
         // the lane draws.
-        let drawn = data.lanes.get(lane).map_or(0, Vec::len).min(usize::from(view.across));
+        let drawn = data.drawn(lane).min(usize::from(view.across));
         let Some(end) = drawn.checked_sub(1) else {
             return;
         };

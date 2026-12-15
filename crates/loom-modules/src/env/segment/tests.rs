@@ -252,11 +252,13 @@ fn the_displays_and_the_spoken_line() {
     assert_eq!(values[1], Stage::Holding as u8 as f32);
     let params: Vec<f32> = SEGMENT_ENVELOPE.params.iter().map(|p| p.default).collect();
     let line = spoken_line(&PanelRead {
+        data: &[],
         displays: &values,
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
+        link: None,
     });
     assert_eq!(line, "Segment envelope. Length 1.0 s. Holding.");
 }

@@ -6,7 +6,7 @@ How meter and scope data travels from the audio thread to the UI.
 - **Decision behind it:** [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (lock-free boundary between control and audio threads).
 - **Requirements:** FR-VIS-04, NFR-RT-01, NFR-RT-07. It serves FR-VIS-01 (live values on ports) and FR-VIS-02 (scope on any cable).
 - **Issues:** [#6](https://github.com/brylie/LoomDSP/issues/6), [#619](https://github.com/brylie/LoomDSP/issues/619) (the monitor drains early when its watch list changes), [#637](https://github.com/brylie/LoomDSP/issues/637) (non-finite samples, clip news by meter), [#730](https://github.com/brylie/LoomDSP/issues/730) (the scope's wake rule and drawn size).
-- **Code:** `crates/loom-core/src/telemetry.rs`, `Engine::send_telemetry` in `engine.rs`, probes in `compile/build.rs`. App side: `crates/loom-app/src/live.rs` (probes and levels) and `monitor.rs` (the telemetry thread).
+- **Code:** `crates/loom-core/src/telemetry.rs`, `crates/loom-core/src/state_probe.rs`, `Engine::send_telemetry` and `Engine::send_states` in `engine.rs`, probes in `compile/build.rs`. App side: `crates/loom-app/src/live.rs` (probes and levels) and `monitor.rs` (the telemetry thread).
 
 ## How it works
 
@@ -92,11 +92,45 @@ The XY scope ([panel widgets](panel-widgets.md#xy-scope)) draws one signal again
 - **Both ports must exist.** The controller refuses an output the graph does not have. If `x_output` and `y_output` are the same port, the trace is a diagonal line. A sub-patch's outputs follow the same rule when sub-patches come.
 - No sound change (rule 6); a test checks bit-identical output with and without a pair. The `no_alloc` test covers adding and removing a pair.
 - App side: `XyTrace` keeps 0.1 s of pairs, the longest `time`, and draws the last `time` seconds. It draws at most 2048 points, keeping every Nth pair when there are more ([XY scope](panel-widgets.md#xy-scope)).
+- **What a chunk holds.** `PairChunk::kind` is `PairKind::Ports` for a paired probe, or `PairKind::State { first }` for a [state probe](#state-probes). A reader matches on it, so it never takes a point number for a frame.
+
+## State probes
+
+**Status:** Implemented (2026-12-14), for the [Chaotic source](oscillators.md#chaotic-source)'s scope. Code: `crates/loom-core/src/state_probe.rs`, `Engine::send_states`.
+
+An XY scope of a module's own state draws the system itself, not its outputs. The outputs of a sound source are shaped for the ear: band limited, with the mean taken off. Those shapes are not in the system, so a scope of the outputs shows a picture that is not the system's: a map's points joined by the band limit's in-between samples, or a held value sliding toward zero.
+
+- **The module.** `Module::state_points(&mut self, sink: &mut StateSink)` gives the points of its state made since the last call, oldest first. It does nothing by default. A map gives one point per step, a flow one per integration step or one per frame. The points are the system's values, before anything that shapes the sound.
+- **The buffer.** The module owns it: a `StateRing<N>`, a fixed ring sized when the module is made, so nothing allocates on the audio thread. The module pushes into it in `process` and drains it in `state_points`. A module that is never probed keeps overwriting its ring.
+- **Reading only.** `state_points` only drains the ring. It never changes the module's DSP state, so a module plays the same, bit for bit, with a state probe and without one (`a_state_probe_reads_and_never_changes_the_sound`).
+- **A full ring.** A block that makes more points than `N` loses the oldest. The ring counts them, and `StateSink` passes the count with the next point. The engine numbers past them, so the reader sees a gap, and counts the block in `EngineStats::dropped_pairs`, as a queue drop. The engine runs internal blocks of at most `EngineConfig::max_block` frames, 128 by default, and drains after each. A module that makes at most one point per frame sizes its ring to 1,024 points, eight default blocks, so it never loses points at the default. *Why a counted gap and not a ring sized to the setting:* the module is made without knowing the engine's setting, and a fixed ring keeps the module free of allocation. A larger setting loses points visibly, never silently.
+- **Which voice.** The first voice and left side: the module's original instance, as its [display values](polyphony.md) show voice 1. *Why:* one picture per module, and the same copy every other view reads.
+- **Probe.** `Controller::add_state_probe(module)` returns a `ProbeId` from the same count as every probe, so `Controller::remove_probe` removes it. It keeps its module scheduled, as a pair does, and goes with its module. `has_probe_pair` is true for both kinds.
+- **Engine.** After each block, after the pairs, the engine asks each probed module for its points, from the slot of its first voice, and packs them into `PairChunk`s of kind `PairKind::State { first }`, up to 32 points each, on the pair queue. `first` counts the probe's points from 0 and carries over a schedule swap, so an edit elsewhere shows no gap. `frame` is the first frame of the block that made the points, so a reader can age them. A full queue drops the chunk and counts it in `dropped_pairs`, and its points stay numbered.
+- **Feedback loops.** A module in a loop runs one frame at a time. Its ring collects every frame's points, and the engine drains it after the block, so no point is lost.
+- **App side.** `XyTrace` keeps a state probe's last 2048 points by count, each with its block's frame. A gap in `first` clears them, as a lost chunk does for pairs. It draws those made within the scope's window, 60 s back from the newest point's block.
+
+## Module read-outs
+
+**Status:** Agreed with the navigator on Brylie's handover of 2026-12-13, for Markov's face ([generators](generators.md#markov-mt-seq-10)).
+
+A display value is one number ([panels](panels.md), Display values), and a module has at most four. A face that draws what a module has built up, such as Markov's register and the chances of its next note, needs more: a fixed block of numbers that only the module knows. A **read-out** is that block.
+
+1. **The face says how large it is.** A face that reads one names its size in 32-bit words, as Markov's `FaceDraw::Chain { words }` does, and `ModuleDescriptor::readout_words` reads it from the panel, 0 for most modules. *Why from the face:* only a face reads a read-out, so the face that needs it says so, as a face names its display values. The registry refuses more than `MAX_READOUT` (1024 words, 4 KB). *Why a fixed size:* the store is allocated once, on the control thread, and the audio thread never allocates (hard rule 1).
+2. **The store is a triple buffer**, as ADR-0001 decides for large telemetry where only the latest value matters. It is three buffers of atomic words and one atomic index. The engine writes the back buffer and swaps it with the middle one; the reader swaps the middle one with its own when a new one is there, and reads its own. *Why:* neither side waits, and a reader never sees half of one write and half of another, because the two sides never hold the same buffer. The words are atomics, so the store needs no `unsafe`.
+3. **The module says when it changed.** `Module::readout_version` returns a number that changes whenever the read-out would change, and `Module::readout` writes the words. After each block the engine compares the version with the last one it published for that slot, and only then copies. *Why:* a read-out that changes a few times a bar, as Markov's does at each step, costs nothing in the blocks between. Both methods take `&self`, like `displays`, so the read-out is the same at any block size (hard rule 2).
+4. **A new module always publishes once.** The engine forgets the version it published when a module enters a slot. So a module that a schedule swap brings in with its state handed over ([live patching](live-patching.md)) shows its table at once, and a face that comes on screen late reads the latest one.
+5. **The store lives with the module.** The controller makes it with the module and sends it with `InsertModule`. It goes back through the garbage queue with the module, so the audio thread frees nothing. The controller keeps its own handle and reads through it, keyed by module, so no slot owner check is needed. A copy of the module (a voice, a side, a stack member) does not publish: the module's slot is voice 1, as for display values ([module faces](module-faces.md#one-voice)).
+6. **Probes never change the sound** (rule 6) holds here too: reading is after the block, and `readout` takes `&self`.
+7. **Panic** resets the module ([module test harness](module-test-harness.md), reset contract), which changes its version, so the face shows the reset state after the next block.
+
+The UI reads a read-out only while a face that needs it is on screen, about 30 times a second, as it reads lights, and rebuilds the face's shapes only when the reader got a new buffer.
 
 ## Tests
 
 - `crates/loom-modules/tests/engine.rs` (and, for paired probes, a test that every `PairChunk` frame has the `x` and `y` of the same engine frame, with the queue both drained and full): the scope reproduces the probed signal sample for sample, meters match each block, probes inside feedback loops see every sample, full queues drop telemetry but not audio, and removed probes stop sending.
 - `crates/loom-modules/tests/no_alloc.rs`: every output probed while the graph is edited, with queues both drained and full.
+- `crates/loom-core/tests/state_probe.rs`, a binary of its own for its allocator: points arrive in order with no gap at block sizes 1, 77, and 512 and in a feedback loop; a polyphonic module's points come from voice 1; points past the ring are lost, numbered past, and counted; a full queue drops and counts; the count carries over a swap; a module plays the same with and without a state probe; and adding, reading, and removing state probes never allocates on the audio thread. `crates/loom-app/src/xy/tests.rs`: a state trace keeps the last 2048 points by count, clears on a gap, and drops points older than its window.
 - `crates/loom-app/src/live.rs`: no probes until something asks; meters on screen get probes and lose them off screen; RMS over every frame since the last drain; silent probes are forgotten; telemetry from a running engine reaches meter levels and a triggered trace; probes follow removed modules and the activity switch. Trigger: rising edges, the same phase across frames with a period that is not a whole number of samples, signals with an offset, noise on the edge, flat signals. Gaps clear the history. Range steps.
 
 ## Open points

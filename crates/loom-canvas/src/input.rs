@@ -59,6 +59,7 @@ mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod select_popup;
+mod step_buttons;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
@@ -222,6 +223,10 @@ pub struct CanvasModel<'a> {
     /// The zoom a panel scene is shown at, which only the host sets
     /// (panels.md, The Panel pane).
     panel_zoom: f32,
+    /// True for a larger view: its curves and step grids draw no corner
+    /// mark, and Ctrl+Enter on one opens nothing (panel-widgets.md, Larger
+    /// view). See [`CanvasModel::in_larger_view`].
+    larger: bool,
     /// What a panel shows of its items, and whether it is edited
     /// (panels.md, Edit).
     panel_edit: Option<&'a PanelEdit>,
@@ -285,6 +290,7 @@ pub struct DrawKey {
     display_scale: f32,
     reduced_motion: bool,
     panel_zoom: f32,
+    larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
 }
@@ -510,7 +516,8 @@ impl PointerDrag {
             Interaction::Idle
             | Interaction::Scrolling { .. }
             | Interaction::Expose { .. }
-            | Interaction::GridBar(_) => {
+            | Interaction::GridBar(_)
+            | Interaction::StepButton(_) => {
                 return None;
             }
             Interaction::Panning { .. } => Self::Pan,
@@ -604,6 +611,7 @@ impl<'a> CanvasModel<'a> {
             display_scale: 1.0,
             reduced_motion: false,
             panel_zoom: 1.0,
+            larger: false,
             panel_edit: None,
             expose_tip: None,
             expose_check: None,
@@ -661,6 +669,7 @@ impl<'a> CanvasModel<'a> {
             display_scale,
             reduced_motion,
             panel_zoom,
+            larger,
             panel_edit,
             expose_tip,
             expose_check: _,
@@ -697,6 +706,7 @@ impl<'a> CanvasModel<'a> {
             display_scale: *display_scale,
             reduced_motion: *reduced_motion,
             panel_zoom: *panel_zoom,
+            larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
         }
@@ -787,7 +797,12 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.ring_live(module.id, widget))
                             .map(crate::budget::Newest::Ring),
-                        Some(crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_)) | None => {
+                        Some(
+                            crate::face::FacePicture::Response
+                            | crate::face::FacePicture::Taps(_)
+                            | crate::face::FacePicture::Chain(_),
+                        )
+                        | None => {
                             continue;
                         }
                     }
@@ -1130,6 +1145,19 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// Marks the view as a larger view of one widget (panel-widgets.md,
+    /// Larger view): its widget draws no corner mark, and Ctrl+Enter on it
+    /// opens nothing.
+    pub fn in_larger_view(mut self) -> Self {
+        self.larger = true;
+        self
+    }
+
+    /// True for a larger view. See [`Self::in_larger_view`].
+    pub fn is_larger_view(&self) -> bool {
+        self.larger
+    }
+
     /// True while motion is reduced.
     pub fn is_motion_reduced(&self) -> bool {
         self.reduced_motion
@@ -1318,6 +1346,7 @@ impl<'a> CanvasModel<'a> {
             Interaction::Moving { .. }
                 | Interaction::Resizing { .. }
                 | Interaction::Turning { .. }
+                | Interaction::StepButton(_)
                 | Interaction::Pad { .. }
                 | Interaction::Handle { .. }
                 | Interaction::Range { .. }
@@ -1488,6 +1517,9 @@ enum Interaction {
     /// A step grid's scrollbar is pressed: an arrow, the track, or the
     /// thumb (panel-widgets.md, Step grid, Scrolling).
     GridBar(grid_scroll::BarPress),
+    /// A number's step button is held (panel-widgets.md, Number): one
+    /// gesture, which repeats while held.
+    StepButton(step_buttons::StepPress),
     /// A curve's point or segment is pressed: the curve's drag, from the
     /// press to the release (panel-widgets.md, Curve, Pointer).
     Curve {
@@ -1633,7 +1665,7 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
-            Self::Holding { .. } | Self::Playing { .. } => Cursor::Pointer,
+            Self::Holding { .. } | Self::Playing { .. } | Self::StepButton(_) => Cursor::Pointer,
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
             Self::Grid { drag, moved, .. } => match drag {
@@ -1662,6 +1694,9 @@ enum ChoiceClick {
     /// A press on a curve's empty space, at `x` across the curve, which
     /// adds a point there on release (panel-widgets.md, Curve, Pointer).
     CurveAdd(u32, usize, f32),
+    /// A press on a curve's expand mark, which opens its larger view on
+    /// release (panel-widgets.md, Larger view).
+    OpenLarger(u32, usize),
 }
 
 /// The choice list that is open above the canvas, for the focused control.
@@ -1762,6 +1797,11 @@ pub struct CanvasInput {
     browser_key: Option<u64>,
     /// The focus request key last seen.
     focus_key: Option<u64>,
+    /// True for a view that opened for one control: the focus request
+    /// standing when it first looks is applied, where any other view only
+    /// notes it, as one made before it was there. See
+    /// [`CanvasInput::taking_the_standing_focus`].
+    takes_standing_focus: bool,
     /// The selection as of the last redraw, to notice one that changed
     /// from outside the canvas.
     selection_seen: Option<Vec<u32>>,
@@ -1819,6 +1859,14 @@ pub struct Moment {
 }
 
 impl CanvasInput {
+    /// A canvas for a view that opens for one control, such as a larger
+    /// view of a curve: the focus request standing when it first looks is
+    /// applied, as the one it opened for (panel-widgets.md, Larger view).
+    pub fn taking_the_standing_focus(mut self) -> Self {
+        self.takes_standing_focus = true;
+        self
+    }
+
     /// Handles one event and says what it led to.
     pub fn handle(&mut self, model: &CanvasModel<'_>, event: &Event, moment: Moment) -> Reaction {
         self.run(model, Some(event), moment)
@@ -1929,6 +1977,7 @@ impl CanvasInput {
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
+        model.step_button_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         model.reveal_grid_cell(self, &mut out);
         match event {
@@ -2103,7 +2152,8 @@ impl CanvasInput {
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
         let grid = CanvasModel::grid_due(self);
-        [edit_group, self.hover_text.due(), faces, hint, grid]
+        let step = CanvasModel::step_button_due(self);
+        [edit_group, self.hover_text.due(), faces, hint, grid, step]
             .into_iter()
             .flatten()
             .min()

@@ -409,7 +409,11 @@ impl PatchData {
         let buffer = match value {
             // The engine's value is never in the graph.
             SlotData::Empty | SlotData::Wavetable(_) => return None,
-            SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) | SlotData::Tuning(_) => {
+            SlotData::Curve(_)
+            | SlotData::Pattern(_)
+            | SlotData::Notes(_)
+            | SlotData::Tuning(_)
+            | SlotData::Text(_) => {
                 return Some(Self::Inline(Inline::new(value.clone(), spec.saved)));
             }
             SlotData::Builtin(table) => {
@@ -472,6 +476,12 @@ impl PatchData {
         let (Self::Buffer(buffer), DataKind::Buffer(limits)) = (self, spec.kind) else {
             return None;
         };
+        // A slot of built-in tables only takes no file: the entry is kept as
+        // it is, and nothing reads the file (module-data.md, Built-in tables
+        // only).
+        if !limits.files && (!buffer.file.is_empty() || buffer.audio.is_some()) {
+            return None;
+        }
         Some(match &buffer.audio {
             Some(audio) if audio.misfit(&limits).is_none() => SlotData::Buffer(Arc::clone(audio)),
             _ if buffer.file.is_empty() => SlotData::Empty,
@@ -723,6 +733,16 @@ pub(crate) fn each_in(
         }
         module.slot = part;
     }
+}
+
+/// The name of the built-in table that `raw` names, when this build does not
+/// know it, as `wobble` in `Buffer(builtin: "wobble")`. The slot plays its
+/// default, and the text is kept (`docs/design/wavetables.md`, The patch
+/// file).
+pub fn unknown_table(raw: &RawData) -> Option<String> {
+    let Written::Buffer { file, builtin, .. } = parse(&raw.text)?;
+    let id = builtin.filter(|_| file.is_none())?;
+    Builtin::from_id(&id).is_none().then_some(id)
 }
 
 /// The bytes of data that this build does not know in `modules`, and in the

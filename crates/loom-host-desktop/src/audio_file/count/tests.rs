@@ -12,6 +12,7 @@ fn slot(channels: usize, seconds: f32, frame_length: Option<u32>) -> BufferSpec 
         max_seconds: seconds,
         frame_length,
         wavetable: false,
+        files: true,
     }
 }
 

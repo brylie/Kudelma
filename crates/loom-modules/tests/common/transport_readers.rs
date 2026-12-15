@@ -10,7 +10,7 @@
 //! complete.
 
 use loom_core::{ModuleDescriptor, ModuleRole, PortDefault};
-use loom_modules::{clock, env, fx, gate, note, phase, transport};
+use loom_modules::{clock, env, fx, gate, note, phase, seq, transport};
 
 /// Every module source file under `crates/loom-modules/src` that calls
 /// `ctx.transport()`, with the name of each module descriptor it declares
@@ -21,7 +21,15 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("clock/quantise.rs", &[("QUANTISE", &clock::QUANTISE)]),
     ("env/function.rs", &[("FUNCTION_GENERATOR", &env::FUNCTION_GENERATOR)]),
     ("env/segment.rs", &[("SEGMENT_ENVELOPE", &env::SEGMENT_ENVELOPE)]),
+    (
+        "fx/buffer_repeat.rs",
+        &[("BUFFER_REPEAT", &fx::buffer_repeat::BUFFER_REPEAT)],
+    ),
     ("fx/delay.rs", &[("DELAY", &fx::delay::DELAY)]),
+    (
+        "fx/modulated_delay.rs",
+        &[("MODULATED_DELAY", &fx::modulated_delay::MODULATED_DELAY)],
+    ),
     ("fx/phaser.rs", &[("PHASER", &fx::phaser::PHASER)]),
     ("gate.rs", &[("EUCLID", &gate::EUCLID)]),
     ("gate/automaton.rs", &[("AUTOMATON", &gate::AUTOMATON)]),
@@ -45,6 +53,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
         ],
     ),
     ("phase/span.rs", &[("SPAN", &phase::SPAN)]),
+    ("seq/lanes.rs", &[("LANES", &seq::LANES)]),
     ("transport.rs", &[("TRANSPORT", &transport::TRANSPORT)]),
 ];
 

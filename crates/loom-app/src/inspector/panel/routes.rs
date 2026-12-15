@@ -66,6 +66,33 @@ impl App {
             return Some(message);
         }
         let model = self.inspector_model();
+        if let Inspector::Module(m) = &model {
+            use crate::audio_data::Message as Audio;
+            let panel = ids::panel(m.id);
+            for row in &m.buffers {
+                let Some(table) = &row.table else {
+                    continue;
+                };
+                let (module, at) = (m.id, row.index);
+                if *id == ids::table_list(&panel, row.name) {
+                    return Some(Message::AudioData(Audio::Table {
+                        module,
+                        index: at,
+                        choice: index,
+                    }));
+                }
+                if let Some(lengths) = &table.lengths
+                    && *id == ids::frame_length_list(&panel, row.name)
+                {
+                    let length = *lengths.lengths.get(index)?;
+                    return Some(Message::AudioData(Audio::FrameLength {
+                        module,
+                        index: at,
+                        length,
+                    }));
+                }
+            }
+        }
         if let Inspector::Slot(s) = &model
             && *id == ids::part(&ids::panel(s.id), "part")
         {
@@ -231,6 +258,23 @@ impl App {
             }
             if *id == crate::patch_info::part_authors_id(sub.id) {
                 return crate::patch_info::part_authors_message(sub.id, event);
+            }
+        }
+        if let Inspector::Module(m) = &model {
+            for row in &m.text_slots {
+                if *id != ids::text_field(&ids::panel(m.id), row.name) {
+                    continue;
+                }
+                let (module, index) = (m.id, row.index);
+                return match event {
+                    FieldEvent::Edited(value) => Some(Message::Inspector(Inspect::TextDraft {
+                        module,
+                        index,
+                        value: value.clone(),
+                    })),
+                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::TextApply { module, index })),
+                    _ => None,
+                };
             }
         }
         if let Inspector::Unknown(m) = &model

@@ -15,6 +15,7 @@ fn port(label: &str) -> PortView {
 fn widget(kind: WidgetViewKind, x: u8, y: u8, label: &str) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
         kind,
         x,
         y,
@@ -345,6 +346,7 @@ fn a_number_box_holds_a_tempo_whole() {
         &WidgetViewKind::Number {
             key_step: 0.0,
             steps: 0,
+            buttons: false,
         },
         rect,
         &loom_style::DARK,

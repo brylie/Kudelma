@@ -11,7 +11,7 @@ use loom_ui_core::Key;
 use loom_ui_core::{Modifiers, Point, Rect, Size};
 
 /// Every overlay, and the canvas with none.
-pub(crate) const OWNERS: [InputOwner; 10] = [
+pub(crate) const OWNERS: [InputOwner; 11] = [
     InputOwner::Question,
     InputOwner::Help,
     InputOwner::Chooser,
@@ -21,6 +21,7 @@ pub(crate) const OWNERS: [InputOwner; 10] = [
     InputOwner::RecentList,
     InputOwner::ProbeMenu,
     InputOwner::TileMenu,
+    InputOwner::Larger,
     InputOwner::Canvas,
 ];
 
@@ -81,6 +82,17 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
                 point: None,
                 by_key: false,
             }));
+        }
+        // A Curve module's larger view, as Ctrl+Enter on its curve opens it.
+        InputOwner::Larger => {
+            ui.app_mut().edit(|app| {
+                app.session.controller.add_module(&loom_modules::env::CURVE).unwrap();
+                app.commit();
+            });
+            ui.redraw();
+            let graph = ui.app().session.controller.graph();
+            let curve = graph.nodes().map(|(id, _)| id).max().expect("the curve");
+            ui.app_mut().open_larger(crate::canvas::View::Canvas, curve.0, 0);
         }
         InputOwner::Canvas => {}
     }

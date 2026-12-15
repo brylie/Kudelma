@@ -127,7 +127,7 @@ pub fn voice_label(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) 
 }
 
 /// A line from `from` to `to`, `width` wide, as one turned capsule.
-fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+pub(crate) fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
     let delta = to - from;
     let length = delta.x.hypot(delta.y) + width;
     let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);

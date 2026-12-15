@@ -718,6 +718,7 @@ fn pair_chunk(probe: ProbeId, frame: u64, pair: impl Fn(u64) -> [f32; 2]) -> loo
     let mut chunk = loom_core::PairChunk {
         probe,
         frame,
+        kind: loom_core::PairKind::Ports,
         len: loom_core::PAIR_CHUNK as u32,
         values: [0.0; loom_core::PAIR_CHUNK * 2],
     };
@@ -736,6 +737,8 @@ fn xy_watch() -> WatchList {
                 settings: XyWant {
                     frames: 480,
                     range: 1.0,
+                    centre: 0.0,
+                    dots: false,
                     rotate: false,
                 },
                 drawn: Some(DrawnSize::new(120.0, 120.0)),

@@ -345,3 +345,58 @@ fn the_levels_count_for_the_frames_played() {
         loom_dsp::wavetable::levels::ALL_SAMPLES
     );
 }
+
+/// The Frame length list offers One cycle and each length that holds a frame
+/// and is not the whole file (`docs/design/wavetables.md`, the defaults and
+/// the list).
+#[test]
+fn the_frame_length_list_offers_what_holds_a_frame() {
+    use crate::wavetable_length_choices as choices;
+    assert_eq!(choices(1_500), [1_500, 256, 512, 1_024]);
+    assert_eq!(choices(1_024), [1_024, 256, 512]);
+    assert_eq!(choices(2_048), [2_048, 256, 512, 1_024]);
+    assert_eq!(choices(64 * 1_024), [65_536, 256, 512, 1_024, 2_048, 4_096]);
+    assert_eq!(choices(65_537), [256, 512, 1_024, 2_048, 4_096]);
+    assert_eq!(choices(3), [3]);
+    assert!(choices(1).is_empty());
+}
+
+/// [`COUNTED`] with a slot that shows in Oldest and Quietest, as `unison`
+/// does, and a slot that always shows.
+static COUNTED_SLOTS: ModuleDescriptor = ModuleDescriptor {
+    id: "test.counted_slots",
+    data: &[
+        crate::DataSlotSpec {
+            name: "notes",
+            label: "Notes",
+            description: "A test slot.",
+            kind: crate::DataKind::Notes,
+            saved: true,
+            default: crate::DataDefault::Empty,
+            shown_when: None,
+        }
+        .shown_when("mode", &[0, 1]),
+        crate::DataSlotSpec {
+            name: "always",
+            label: "Always",
+            description: "A test slot.",
+            kind: crate::DataKind::Notes,
+            saved: true,
+            default: crate::DataDefault::Empty,
+            shown_when: None,
+        },
+    ],
+    ..COUNTED
+};
+
+/// A slot hides by the effective choice, as a parameter does, and a slot
+/// with no condition, or an index past the slots, is shown.
+#[test]
+fn a_slot_hides_by_the_effective_choice() {
+    for values in [[8.0, 0.0, 1.0], [8.0, 2.0, 1.0], [1.0, 2.0, 1.0], [1.0, 0.0, 1.0]] {
+        let shown = COUNTED.is_shown(COUNTED_UNISON, &values);
+        assert_eq!(COUNTED_SLOTS.is_slot_shown(0, &values), shown, "{values:?}");
+        assert!(COUNTED_SLOTS.is_slot_shown(1, &values));
+        assert!(COUNTED_SLOTS.is_slot_shown(9, &values));
+    }
+}

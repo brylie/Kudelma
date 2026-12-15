@@ -12,6 +12,7 @@ fn table_slot() -> BufferSpec {
         max_seconds: 1.0,
         frame_length: Some(2_048),
         wavetable: true,
+        files: true,
     }
 }
 

@@ -72,7 +72,7 @@ Why traits: many module types differ only in an option that many other types als
 
 | ID | Trait | What it adds |
 |---|---|---|
-| TR-01 | Shape source | A choice of wave shape: the basic shapes, a blend of them, a wavetable, or a drawn curve. Proposed: window shapes, for grains and fades. |
+| TR-01 | Shape source | A choice of wave shape: the basic shapes, a blend of them, a wavetable, or a drawn curve. A drawn curve on an LFO is a Curve reader (MT-MOD-02) that reads the LFO's phase. Proposed: window shapes, for grains and fades, and a drawn curve on the Oscillator, which needs it made into a band-limited table first. |
 | TR-02 | Timebase | How rate or time is set: in hertz or seconds, in musical divisions locked to the transport, or by an external phase input. |
 | TR-03 | Retrigger | What restarts the module: nothing (free running), each new note, a gate, or the transport. |
 | TR-04 | Spread | A different value of any chosen parameter for each copy in a stack, each voice, or each side of a stereo pair. |
@@ -111,7 +111,7 @@ A role is a contract: a set of port names and core parameter names that a module
 | Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
 | Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. The Segment envelope and the Function generator do not take it: they have no `attack` and `release` |
-| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO. Later: Curve reader |
+| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
 | Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
@@ -129,10 +129,10 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 154 | 108 |
+| M3 | 153 | 107 |
 | M3.5 | 24 | 14 |
 | M4 | 11 | 3 |
-| **Total** | **248** | **126** |
+| **Total** | **247** | **125** |
 
 53 of the types are ideas.
 Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted.

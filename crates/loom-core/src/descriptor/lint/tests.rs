@@ -107,9 +107,11 @@ fn data_slots_are_checked_for_text() {
                 max_seconds: 1.0,
                 frame_length: None,
                 wavetable: false,
+                files: true,
             }),
             saved: true,
             default: crate::DataDefault::Empty,
+            shown_when: None,
         }],
         ..DOCUMENTED
     };
