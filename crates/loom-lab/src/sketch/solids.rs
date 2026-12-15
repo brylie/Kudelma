@@ -1,6 +1,6 @@
 //! Struck and plucked solids: marimba, xylophone, vibraphone, glockenspiel,
 //! tubular bells, singing bowl, kalimba, and celesta. One model, with the
-//! numbers of each instrument in a [`Kind`].
+//! numbers of each instrument in a `Kind`.
 //!
 //! - A solid rings as a few modes. The maker of a marimba cuts an arch under
 //!   each bar until the second mode is in tune with the first. A bell's and a

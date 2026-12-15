@@ -1,5 +1,5 @@
 //! Drums: timpani, tom, bass drum, snare drum, frame drum, and hand drum. One
-//! model, with the numbers of each in a [`Kind`].
+//! model, with the numbers of each in a `Kind`.
 //!
 //! - **The skin** rings as the modes of a round membrane (P. M. Morse,
 //!   *Vibration and Sound*, 1948). Air, a kettle, or a second skin moves their

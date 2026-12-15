@@ -8,7 +8,7 @@
 //!
 //! What is not from a source is said where it stands: the bodies and some
 //! shares are round numbers of our own. They were chosen at 48 kHz, and
-//! [`at_rate`] turns them into the same filter at another rate.
+//! `at_rate` turns them into the same filter at another rate.
 
 pub mod bowed;
 pub mod brass;

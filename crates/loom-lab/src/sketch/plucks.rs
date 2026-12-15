@@ -1,8 +1,8 @@
 //! Plucked strings with a body: nylon-string guitar, harp, steel-string guitar,
 //! lute, koto, and kora. One model, with the numbers of each instrument in a
-//! [`Kind`].
+//! `Kind`.
 //!
-//! - **The string** is [`Wire`]. How long each partial rings is worked out from
+//! - **The string** is `Wire`. How long each partial rings is worked out from
 //!   the string itself: its tension, its stiffness, and three losses, to the
 //!   air, inside the string, and from bending (J. Woodhouse, *Acta Acustica*
 //!   90, 2004, pp. 928 and 945, equation 8).
