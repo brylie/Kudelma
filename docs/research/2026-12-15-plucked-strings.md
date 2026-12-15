@@ -83,6 +83,8 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 
 **Patents.** The string's methods are from 1983 to 1996, and the pluck and the losses follow measurements. One search for patents on the stiffness filters found none, which is not clearance. The search did turn up US 6,011,213, on plucked-string synthesis. It was filed on 1997-09-24, and Google Patents lists it as expired. That was read there on 2026-12-16. Its claims were read only as a summary.
 
+**One patent is open.** US 8,530,736 (Yamaha, filed on 2011-12-02) is about a string and the body it drives, and Google Patents lists it as active until 2031-12-02. It was found on 2026-12-16, after these sketches were built. Under rule 5 of [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md), no string with a body of modes leaves the lab until the maintainer has settled it. The string alone, the bars, the drums, and the shaken instruments have no such part.
+
 ## The koto and the kora
 
 Both come from living traditions, so their names, tunings, and techniques are taken from sources about those traditions.
