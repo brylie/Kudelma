@@ -12,7 +12,7 @@
 //!
 //! The output is byte-stable: patches are sorted by stem, JSON keys are
 //! sorted, and the build time is given, never read from the clock inside
-//! [`build`]. So the same folder always writes the same files.
+//! [`write()`]. So the same folder always writes the same files.
 
 use loom_patch::Patch;
 use loom_patch::metadata::{Credit, Licence, LicenceFilter};

@@ -6,6 +6,9 @@ name: Pages
 # Astro writes the pages from it. The screenshots come from docs/images/ so
 # the repository keeps one copy of each.
 #
+# The paths below include the code that words the data: `library.rs`, and
+# `metadata.rs` for the credit sentence and the licence terms.
+#
 # A pull request that touches the site builds it and publishes nothing, so a
 # broken build shows before it merges.
 #
@@ -20,12 +23,14 @@ on:
       - "docs/modules/**"
       - "patch-library/**"
       - "crates/loom-cli/src/library.rs"
+      - "crates/loom-patch/src/metadata.rs"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "site/**"
       - "patch-library/**"
       - "crates/loom-cli/src/library.rs"
+      - "crates/loom-patch/src/metadata.rs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
