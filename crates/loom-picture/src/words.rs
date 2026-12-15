@@ -84,7 +84,8 @@ fn list<'a>(names: impl Iterator<Item = &'a str>) -> String {
 enum Path {
     /// It runs with the signal.
     Forward(Vec<usize>),
-    /// Its last step closes a loop.
+    /// It is all in one loop, which its last step closes: at its own first
+    /// tile, or at one that is not on the way.
     Back(Vec<usize>),
 }
 
@@ -121,10 +122,36 @@ fn paths(cables: &[Vec<usize>]) -> Vec<Path> {
                 }
                 at = to;
             }
-            paths.push(if closes { Path::Back(path) } else { Path::Forward(path) });
+            if !closes {
+                paths.push(Path::Forward(path));
+                continue;
+            }
+            let split = loop_start(cables, &path);
+            if split > 0 {
+                paths.push(Path::Forward(path[..=split].to_vec()));
+            }
+            paths.push(Path::Back(path.split_off(split)));
         }
     }
     paths
+}
+
+/// Where in `path`, whose last step closes a loop, the loop starts: at the
+/// tile it goes back to, or, when that tile is not on the way there, at the
+/// first one the loop holds. What comes before only leads into the loop.
+fn loop_start(cables: &[Vec<usize>], path: &[usize]) -> usize {
+    let Some((&target, way)) = path.split_last() else {
+        return 0;
+    };
+    if let Some(at) = way.iter().position(|&at| at == target) {
+        return at;
+    }
+    let mut reached = BTreeSet::from([target]);
+    let mut open = vec![target];
+    while let Some(at) = open.pop() {
+        open.extend(cables[at].iter().copied().filter(|&to| reached.insert(to)));
+    }
+    way.iter().position(|at| reached.contains(at)).unwrap_or(0)
 }
 
 /// The tiles in signal order, and the steps that close a loop. It starts

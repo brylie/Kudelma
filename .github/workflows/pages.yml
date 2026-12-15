@@ -9,6 +9,11 @@ name: Pages
 # The paths below include the code that words the data: `library.rs`, and
 # `metadata.rs` for the credit sentence and the licence terms.
 #
+# A picture also depends on each module's name, controls, and size, so a push
+# to main that changes loom-core, loom-modules, or loom-patch publishes too.
+# The pull request paths leave those out, so most pull requests do not build
+# the site.
+#
 # A pull request that touches the site builds it and publishes nothing, so a
 # broken build shows before it merges.
 #
@@ -27,7 +32,9 @@ on:
       - "crates/loom-cli/src/svg.rs"
       - "crates/loom-picture/src/**"
       - "crates/loom-style/src/**"
-      - "crates/loom-patch/src/metadata.rs"
+      - "crates/loom-core/src/**"
+      - "crates/loom-modules/src/**"
+      - "crates/loom-patch/src/**"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:

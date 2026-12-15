@@ -72,6 +72,66 @@ fn the_words_cover_loops_and_loose_modules() {
     assert_eq!(describe(&Level::default()), "0 modules.");
 }
 
+/// A run that leads into a loop is said up to the loop, and the loop from
+/// where it starts, whether the loop is longer than the way out or not, and
+/// also when the run joins it past the tile it goes back to.
+#[test]
+fn a_loop_is_said_from_where_it_starts() {
+    let words = |names: &[&str], cables: &[(u32, u32)]| describe(&row(names, cables));
+    assert_eq!(
+        words(
+            &["Osc", "Mixer", "Filter", "Delay", "Out"],
+            &[(0, 1), (1, 2), (2, 3), (3, 1), (1, 4)],
+        ),
+        "5 modules. Osc to Mixer. Mixer feeds back to itself through Filter and Delay. Mixer to Out."
+    );
+    assert_eq!(
+        words(&["A", "B", "C"], &[(0, 1), (1, 2), (2, 1)]),
+        "3 modules. A to B. B feeds back to itself through C."
+    );
+    // Z joins the loop at its second tile, so Z itself feeds nothing back.
+    assert_eq!(
+        words(&["Z", "T", "Y", "A"], &[(0, 2), (1, 2), (2, 1), (3, 1)]),
+        "4 modules. Z to Y. Y feeds back to T. A to T to Y."
+    );
+}
+
+/// No library patch has a loop said through the module it starts from or
+/// the one it goes back to.
+#[test]
+fn no_loop_goes_through_its_own_ends() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut loops = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let Some(stem) = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|_| path.extension().is_some_and(|e| e == "ron"))
+        else {
+            continue;
+        };
+        let words = picture(&library(stem)).1;
+        for sentence in words.split(". ").filter(|s| s.contains(" feeds back to ")) {
+            loops += 1;
+            let (start, rest) = sentence.split_once(" feeds back to ").unwrap();
+            let Some((target, through)) = rest.split_once(" through ") else {
+                continue;
+            };
+            let through: Vec<&str> = through
+                .trim_end_matches('.')
+                .split(", ")
+                .flat_map(|s| s.split(" and "))
+                .collect();
+            assert!(
+                !through.contains(&start) && !through.contains(&target),
+                "{stem}: {sentence}"
+            );
+        }
+    }
+    assert!(loops > 0, "the library has patches with feedback");
+}
+
 /// Modulation is said after the cables, with what is switched off, and
 /// sub-patches are counted apart.
 #[test]
