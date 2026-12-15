@@ -1,13 +1,13 @@
 // Mandelbrot kit: an M3 showcase patch. It plays on its own; if the
 // transport is stopped, turn on Run.
 //
-// An Escape-Time Fractal (MT-MOD-09) follows a slow circle round the edge
+// An Escape-Time Fractal (MT-MOD-12) follows a slow circle round the edge
 // of the Mandelbrot set, driven by an LFO's two outputs a quarter turn
 // apart. Count says how long each orbit stayed before it escaped: near the
 // edge it is high. On each of eleven hits a bar, Count sets the hit's
 // velocity and how likely Chance is to pick the low drum, so the groove's
 // weight follows the set's outline. Both drums are the built-in Drum voice.
-// Every four bars a Swept Sine (MT-SRC-13) rises from 200 Hz to 4 kHz.
+// Every four bars a Swept Sine (MT-SRC-05) rises from 200 Hz to 4 kHz.
 Patch(
     version: 1,
     metadata: Metadata(

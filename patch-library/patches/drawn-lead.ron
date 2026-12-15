@@ -4,7 +4,7 @@
 // A Euclidean Rhythm plays five notes a bar, and each one steps a
 // seven-note phrase on the Multi-Lane Sequencer (MT-SEQ-01), in C minor
 // pentatonic, so the phrase turns against the rhythm. The Wavetable
-// oscillator (MT-SRC-11) plays its Harmonics table. A Curve (MT-MOD-02),
+// oscillator (MT-SRC-01) plays its Harmonics table. A Curve (MT-MOD-02),
 // read across each bar, moves the table's frame, so the tone grows and
 // thins in the shape drawn on the panel: draw another and hear it. The
 // built-in Envelope filter opens at each note, and a tape echo trails a
@@ -93,13 +93,13 @@ Patch(
         }, position: Some((480.0, 900.0))),
         PatchModule(id: 6, kind: "loom.osc.wavetable@1", params: {"octave": 0.0}, data: {
             "table": Buffer(builtin: "harmonics"),
-        }, position: Some((960.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.25, "sustain": 0.4, "release": 0.25}, position: Some((960.0, 450.0))),
-        PatchModule(id: 8, kind: "loom.level.amplifier@1", position: Some((1440.0, 0.0))),
-        PatchModule(id: 9, kind: "loom.struct.subpatch@1", label: Some("Envelope filter"), subpatch: Some("envelope filter"), params: {"amount": 0.3, "cutoff": 500.0, "res": 0.4}, position: Some((1920.0, 0.0))),
-        PatchModule(id: 10, kind: "loom.fx.delay@2", params: {"mode": 1.0, "time_mode": 1.0, "note": 16.0, "feedback": 0.45, "tone": -0.3, "wobble": 0.5, "spread": 0.6, "mix": 0.3}, position: Some((2400.0, 0.0))),
-        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Level"), params: {"gain": 1.2}, position: Some((2880.0, 0.0))),
-        PatchModule(id: 12, kind: "loom.io.audio-out@1", position: Some((3360.0, 0.0))),
+        }, position: Some((1920.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.25, "sustain": 0.4, "release": 0.25}, position: Some((1920.0, 450.0))),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", position: Some((2400.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.struct.subpatch@1", label: Some("Envelope filter"), subpatch: Some("envelope filter"), params: {"amount": 0.3, "cutoff": 500.0, "res": 0.4}, position: Some((2880.0, 0.0))),
+        PatchModule(id: 10, kind: "loom.fx.delay@2", params: {"mode": 1.0, "time_mode": 1.0, "note": 16.0, "feedback": 0.45, "tone": -0.3, "wobble": 0.5, "spread": 0.6, "mix": 0.3}, position: Some((3360.0, 0.0))),
+        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Level"), params: {"gain": 1.2}, position: Some((3840.0, 0.0))),
+        PatchModule(id: 12, kind: "loom.io.audio-out@1", position: Some((4320.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (3, "trigger"), to: (4, "clock")),

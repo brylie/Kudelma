@@ -4,7 +4,7 @@
 // forever: many partials an octave apart glide up together, each fading in
 // at the bottom and out at the top, so the ear never hears one arrive. Under
 // it, the built-in Cross-modulated pair (MT-SRC-12) holds a metallic drone.
-// A Voronoi Field (MT-MOD-08) lets its cells wander past a still probe: the
+// A Voronoi Field (MT-MOD-09) lets its cells wander past a still probe: the
 // distance to the cell's edge swells and lowers the drone, and each new
 // cell sets the drone's filter. A hall holds it all.
 Patch(

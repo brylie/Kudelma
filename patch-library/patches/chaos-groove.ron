@@ -1,7 +1,7 @@
 // Chaos groove: an M3 showcase patch. It plays on its own; if the
 // transport is stopped, turn on Run.
 //
-// An Iterated Map (MT-MOD-10) runs the logistic map one step each
+// An Iterated Map (MT-MOD-11) runs the logistic map one step each
 // sixteenth, near r = 3.7: chaotic, but it leans on a few values, so the
 // line sounds like a riff that keeps changing its mind. Quantise snaps it
 // to E minor pentatonic. A Curve, read across each beat, draws the accents,
@@ -147,11 +147,11 @@ Patch(
     },
     modules: [
         // The patch's clock: one transport per patch (ADR-0015), 120 BPM.
-        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1600.0))),
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1250.0))),
         // E minor pentatonic.
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
-            "scales": Pattern(lanes: [Steps(on: [4, 7, 9, 11, 2])]),
-        }, position: Some((0.0, 1100.0))),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 4.0}, data: {
+            "scales": Pattern(lanes: [Steps(on: [2, 4, 7, 9, 11])]),
+        }, position: Some((0.0, 1700.0))),
         // The notes: the logistic map, one step each sixteenth (8 Hz at
         // 120 BPM), near r = 3.7, where it is chaotic but leans on a few values.
         PatchModule(id: 3, kind: "loom.pattern.iterated-map@1", params: {"rate": 8.0, "chaos": 0.75}, position: Some((0.0, 0.0))),

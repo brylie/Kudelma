@@ -7,7 +7,7 @@
 // colour and the place change smoothly and never on a loop. They go
 // through a Matrix (MT-ROUTE-04) that turns one place every four bars, so
 // Z and then the others take their turn. The built-in Harmonic tremolo
-// swells the lows and highs in turn, a Phaser (MT-FX-05) sweeps inside the
+// swells the lows and highs in turn, a Phaser (MT-FX-02) sweeps inside the
 // sound, and a shimmer reverb lifts the tail by octaves.
 Patch(
     version: 1,

@@ -4,7 +4,7 @@
 // Markov (MT-SEQ-10) walks D Dorian in eighth notes, in its Song style,
 // which moves mostly by steps with a few leaps, from published statistics
 // of melodies. It plucks the built-in String model (MT-SRC-10). A Segment
-// envelope (MT-ENV-06) opens a low-pass filter on each note and closes it
+// envelope (MT-ENV-02) opens a low-pass filter on each note and closes it
 // as the note ends, and Modulated Delay (MT-DELAY-05) in Ensemble widens
 // the string into a small group. Change Markov's Seed for another line in
 // the same key, or its Style for another way of moving.
@@ -96,8 +96,8 @@ Patch(
         // The patch's clock: one transport per patch (ADR-0015), 120 BPM.
         PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 900.0))),
         // D Dorian: the notes Markov plays, and the key a player would join in.
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
-            "scales": Pattern(lanes: [Steps(on: [0, 2, 3, 5, 7, 9, 10])]),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 2.0}, data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 450.0))),
         // Eight steps a bar, in the Song style, from the D below middle C up
         // an octave and a fifth.
