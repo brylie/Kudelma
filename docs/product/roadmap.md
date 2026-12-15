@@ -226,6 +226,7 @@ Exit criteria:
 
 Scope:
 - Higher-order tools and the designed panels they need ([#1167](https://github.com/brylie/LoomDSP/issues/1167), [#1168](https://github.com/brylie/LoomDSP/issues/1168)), chosen and broken down from the design board ([#1169](https://github.com/brylie/LoomDSP/issues/1169)).
+- Acoustic instruments, calculated with no recordings (FR-LIB-32, UC13). The [specification](../design/physical-instruments.md) gives the goal, the limits, and the gate of each step. The [instrument catalogue](instrument-catalogue.md#the-order) gives the order, in five stages that each end with instruments that play together. The work runs beside the other phases and may start early, because it happens in the [instrument lab](../design/instrument-lab.md) and touches neither the engine nor the app until an instrument is ready.
 - Self-contained patch files with embedded assets (FR-SHARE-01, FR-FILE-06).
 - Missing-module handling for shared patches (FR-SHARE-02).
 - Patch library browser backed by a public git repository, filtered by author, tag, and licence (FR-SHARE-04, FR-SHARE-07).

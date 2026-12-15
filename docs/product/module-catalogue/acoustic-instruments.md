@@ -1,0 +1,23 @@
+# Acoustic instruments
+
+Part of the [module catalogue](../module-catalogue.md), which says how to read an entry and how to change one.
+
+Instruments calculated as they are played, with no recordings. One type is one family, and the player picks the instrument. The [instrument catalogue](../instrument-catalogue.md) lists the instruments, the techniques, and the order to build them. The [specification](../../design/physical-instruments.md) gives the goal and the limits. How each family is split into modules may change as experiments show what works.
+
+| ID | Type | What it does | Traits | Phase | Req. | Status |
+|---|---|---|---|---|---|---|
+| MT-ACOUS-01 | Struck bars and bells | Bars, bells, bowls, and tines struck with a mallet or plucked with a thumb. Builds on the Modal resonator (MT-SRC-06). | | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-02 | Plucked strings | A string plucked by a finger or a pick, with a body: guitars, harps, lutes, zithers. | | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-03 | Bowed strings | A string driven by a bow whose speed, force, and place can each be moved: the violin family and its relatives. | | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-04 | Reeds | A reed on a tube or a cone, driven by breath: clarinets, saxophones, oboes, bassoons. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-05 | Flutes | A jet of air across an edge, driven by breath: flutes, whistles, pan pipes. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-06 | Brass | Lips on a tube, with breath, lip tension, and mutes: trumpets, horns, trombones, tubas. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-07 | Drums | A skin over air, struck by a hand, a stick, or a mallet, with a pitch that falls after a hard hit. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-08 | Shaken and scraped | Many small hits that die away: shakers, rattles, scrapers. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-09 | Struck strings | Strings struck by hammers, which ring together while a pedal is down: pianos, cimbaloms, dulcimers. | | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-10 | Free reeds and organ pipes | Reeds that set their own pitch, and pipes in ranks: accordions, harmonicas, organs. | Seed | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-11 | Buzzing and sympathetic strings | Strings that touch their bridge, or ring because others do: tanpura, sitar, hurdy-gurdy. | | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-12 | Rubbed solids | Bars, glasses, and plates made to sing by rubbing or bowing. | | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-13 | Gongs, cymbals, and steel pans | Metal that grows brighter after a hard hit, as its parts pass energy to each other. | Seed | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-14 | Voices | Sung vowels, alone or as a choir. | Seed | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-15 | Electric strings and tines | A string or a tine heard through a pickup: electric guitars, basses, and pianos. | | M4 | FR-LIB-32 | Idea |

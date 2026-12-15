@@ -45,6 +45,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Roadmap](product/roadmap.md) | Phases, scope per phase, and exit criteria |
 | [Open questions](product/open-questions.md) | Unresolved decisions and known risks |
 | [Module catalogue](product/module-catalogue.md) | Every planned module type, trait, and role, with stable IDs, phases, and requirements |
+| [Instrument catalogue](product/instrument-catalogue.md) | The acoustic instruments to play, in families, with their techniques and the order to build them |
 | [Theory catalogue](product/theory-catalogue.md) | The music theory modules share in `loom-theory`, with stable IDs, from built to idea |
 | [Glossary](product/glossary.md) | Shared vocabulary |
 
@@ -71,6 +72,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Spike recovery, the bell near Nyquist, and make-up gain, 2026-12-12](research/2026-12-12-spike-recovery-and-bell.md) | How long Dynamics and the All-Pass stay affected after a huge spike and the fixes, a matched bell on the EQ's own filter, and a draft for automatic make-up gain |
 | [Wavetable aliasing, 2026-12-04](research/2026-12-wavetable-aliasing.md) | Aliasing and the loss in the top band, measured for each level spacing and length, behind ADR-0065 |
 | [Physical modelling of acoustic instruments, 2026-12-15](research/2026-12-15-physical-modelling.md) | Which models cover which acoustic instruments, what prototypes of them cost, and what playing techniques need, with no recorded audio |
+| [What the instrument lab found, 2026-12-15](research/2026-12-15-instrument-lab-findings.md) | Tuning, attack, level, and cost of the nine instruments in the lab, and what to work on first |
 
 ## Benchmarks
 

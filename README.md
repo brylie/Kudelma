@@ -169,7 +169,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-modules` | Built-in modules, integration tests, and benchmarks. |
 | `crates/loom-patch` | RON patch format: load and save. |
 | `crates/loom-rt` | Small real-time helpers (denormal flushing, smoothing). Reusable outside LoomDSP. |
-| `crates/loom-analysis` | Measurements on recorded audio, for `loom analyze` and audio QA tests, and reading and writing WAV files. |
+| `crates/loom-analysis` | Measurements on recorded audio and on single notes, for `loom analyze`, audio QA tests, and the instrument lab, and reading and writing WAV files. |
 | `crates/loom-test` | The module test harness, for tests only. |
 | `crates/loom-midi` | Short MIDI messages and MIDI clock timing, with no device I/O. |
 | `crates/loom-codecs` | Audio file formats: FLAC, and reading WAV, in safe Rust with no dependencies ([ADR-0061](docs/adr/0061-our-own-audio-codecs.md)). |
@@ -179,6 +179,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-ui` | Our own UI layer: the runtime, layout, panels and widgets, focus, the accessibility tree, text painting, and the `winit` window shell ([UI layer spec](docs/design/ui-layer.md), [how it works](docs/learn/how-the-ui-layer-works.md)). |
 | `crates/loom-canvas` | The patch canvas: input and GPU drawing as plain code, hosted by `loom-ui` ([ADR-0010](docs/adr/0010-own-patch-canvas.md)). |
 | `crates/loom-app` | The desktop app: canvas, inspector, live audio and MIDI. |
+| `crates/loom-lab` | The instrument lab, a developer tool to play, see, and measure a sound algorithm alone ([spec](docs/design/instrument-lab.md)). |
 | `patch-library/patches` | Example patches. |
 | `docs` | Guides, explainers, requirements, roadmap, ADRs, specifications, and benchmarks. |
 

@@ -11,6 +11,7 @@ members = [
     "crates/loom-patch",
     "crates/loom-test",
     "crates/loom-analysis",
+    "crates/loom-lab",
     "crates/loom-host-desktop",
     "crates/loom-cli",
     "crates/loom-ui-core",

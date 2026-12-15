@@ -1,6 +1,6 @@
 # Instrument Lab Prototype
 
-Throwaway code behind the [physical modelling snapshot](../2026-12-15-physical-modelling.md): eight instrument prototypes, their checks, and a page that plays them live. It is evidence, not a design, and not part of the workspace. It uses only Rust's standard library.
+Throwaway code behind the [physical modelling snapshot](../2026-12-15-physical-modelling.md): eight instrument prototypes, their checks, and a page that plays them live. It is evidence, not a design, and not part of the workspace. It uses only Rust's standard library. The [instrument lab](../../design/instrument-lab.md) has since taken its place; use that.
 
 To run it, outside the repository:
 
