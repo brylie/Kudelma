@@ -358,7 +358,7 @@ fn draw_tile(tile: &LevelTile, name: Vec<String>, middle: Point, line_height: f3
     };
     let square = around(picture.square);
     let icon = match tile.icon {
-        TileIcon::Module { id, family } => loom_style::module_icon(id).or_else(|| style.icon(family)),
+        TileIcon::Module(id) => Some(loom_style::module_icon(id).unwrap_or(style.icons.unknown)),
         TileIcon::SubPatch => Some(style.icons.sub_patch),
         TileIcon::Unknown => Some(style.icons.unknown),
         TileIcon::Empty => None,

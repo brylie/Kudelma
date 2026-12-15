@@ -601,7 +601,6 @@ fn the_picture_has_the_modules_of_the_canvas() {
 /// one, and every icon file names a module (ADR-0088). A slot role is no
 /// module, so it has none.
 #[test]
-#[ignore = "the designer is still drawing the icons; remove this line with the last one (PR 1242)"]
 fn every_module_has_an_icon() {
     let registry = loom_modules::registry();
     let modules: std::collections::BTreeSet<&str> = registry

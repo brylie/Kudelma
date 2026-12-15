@@ -12,29 +12,14 @@ use std::collections::BTreeMap;
 /// What a tile's square shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileIcon {
-    /// A module's own icon.
-    Module {
-        /// The module's ID, without a version.
-        id: &'static str,
-        /// The name of its family's icon, for a module with no drawing yet.
-        family: &'static str,
-    },
+    /// The own icon of the module with this ID, which has no version.
+    Module(&'static str),
     /// The one icon of every sub-patch.
     SubPatch,
     /// A module this build does not have.
     Unknown,
     /// A slot with nothing in it.
     Empty,
-}
-
-impl TileIcon {
-    /// The icon of a module of this type.
-    fn of(d: &loom_core::ModuleDescriptor) -> Self {
-        Self::Module {
-            id: d.id,
-            family: d.family.icon(),
-        }
-    }
 }
 
 /// One tile of the level.
@@ -149,7 +134,7 @@ impl Reader<'_> {
                 name,
                 number,
                 icon: match node.unknown {
-                    None => TileIcon::of(node.descriptor),
+                    None => TileIcon::Module(node.descriptor.id),
                     Some(_) => TileIcon::Unknown,
                 },
                 sink: matches!(node.descriptor.role, ModuleRole::AudioOutput),
@@ -173,14 +158,14 @@ impl Reader<'_> {
             Tile::Instance(_) => TileIcon::SubPatch,
             Tile::Port(direction, _) => {
                 let d = self.controller.registry().resolve(direction.kind());
-                d.map_or(TileIcon::Unknown, TileIcon::of)
+                d.map_or(TileIcon::Unknown, |d| TileIcon::Module(d.id))
             }
             Tile::Slot(_) => match self.hierarchy.part_of_slot(id) {
                 None => TileIcon::Empty,
                 Some(part) => match self.graph.node(part) {
                     None => TileIcon::SubPatch,
                     Some(node) if node.unknown.is_some() => TileIcon::Unknown,
-                    Some(node) => TileIcon::of(node.descriptor),
+                    Some(node) => TileIcon::Module(node.descriptor.id),
                 },
             },
             Tile::Module => TileIcon::Unknown,

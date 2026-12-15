@@ -684,11 +684,11 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 
 #### Module icons
 
-**Status:** Agreed, M4 ([ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)). Being built: modules whose icon is not drawn yet show their family's, until the last one is.
+**Status:** Agreed, M4 ([ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)).
 
 Every module a player can add has an icon of its own, beside its family's. A slot role, such as `loom.slot.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
 
-- **Our own drawings** (ADR-0018). Each draws what its module does, and no two are the same. They use the colour of the family icons, `icons.colour`.
+- **Our own drawings** (ADR-0018). Each draws what its module does, and no two are the same. A few, such as Sine's, are the same drawing as their family's icon, since the family shows its best-known module. They use the colour of the family icons, `icons.colour`.
 - **One file each:** `crates/loom-style/icons/<module ID>.svg`, such as `loom.osc.sine.svg`. The ID has no version, so all versions of a module share the icon.
 - **One form.** A file has a 16-unit grid, `0 0` at the top left, and one stroke path, one fill path, or both, as a family icon has. The stroke has round caps and joins, and the fill uses the even-odd rule. A file holds path data only, with no colour of its own, text, style, script, or link:
 
@@ -1163,7 +1163,7 @@ The style definition, jacks, families, and the inspector:
 - [x] A knob draws an orange pointer line on the knob body, and no part of a knob is white (test on the control geometry).
 - [x] Every family has its icon on tiles, in the browser, and in the app's help overlay (the generated `docs/modules` pages keep the family word and no icon), and a sub-patch tile has its own; each icon is at least 3:1 on the header; the accessible names of a tile and of a browser row include the family word (test; `ui.a11y_tree()` test).
 - [x] The nine family icons are told apart by shape alone: all take the one icon colour, and no two rasterise to the same coverage at 12 px or at 16 px (test).
-- [ ] Every module a player can add has an icon file (`every_module_has_an_icon`, ignored until the last icon is drawn).
+- [x] Every module a player can add has an icon file (`every_module_has_an_icon`).
 - [x] Every icon file names a registered module (`the_module_icons_are_modules_and_differ`).
 - [x] No two module icons rasterise to the same coverage at the picture's icon size, and none is empty (`the_module_icons_are_modules_and_differ`).
 - [x] A file with anything but the two paths, or with path data the app cannot draw, is refused with its name (`a_file_in_another_form_is_refused`; the build script adds the name).

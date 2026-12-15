@@ -46,10 +46,7 @@ fn row(names: &[&str], cables: &[(u32, u32)]) -> Level {
         id: at as u32,
         name: (*name).to_string(),
         number: None,
-        icon: TileIcon::Module {
-            id: osc::SAW.id,
-            family: "sources",
-        },
+        icon: TileIcon::Module(osc::SAW.id),
         sink: false,
         sub_patch: false,
     });
@@ -342,7 +339,12 @@ fn every_library_picture_is_clear() {
                 "{stem}: {}",
                 drawn.title
             );
-            assert!(drawn.icon.is_some(), "{stem}: {}", drawn.title);
+            let icon = drawn.icon.map(|(_, icon)| icon);
+            assert!(
+                icon.is_some_and(|icon| icon != DARK.icons.unknown),
+                "{stem}: {}",
+                drawn.title
+            );
         }
     }
 }
