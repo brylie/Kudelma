@@ -61,7 +61,7 @@ The pitch of the sound and the peaks are separate. A note moves its harmonics, b
 
 ## The level
 
-The peaks boost, and close peaks add up: five peaks at 24 dB a quarter octave apart would sum to about +92 dB. So the module turns its output down by the height of its own highest point. **The loudest frequency comes out at the level it went in**, and the rest comes out quieter. Depth is therefore a shape control and not a volume control. A sound whose energy sits between the peaks comes out quieter as Depth rises; add a Level after the module if you want it louder.
+The peaks boost, and close peaks add up: at Resonance 0, five peaks at 24 dB a quarter octave apart would sum to about +92 dB. So the module turns its output down by the height of its own highest point. **The loudest frequency comes out at the level it went in**, and the rest comes out quieter. Depth is therefore a shape control and not a volume control. A sound whose energy sits between the peaks comes out quieter as Depth rises; add a Level after the module if you want it louder.
 
 A peak placed at or above 0.45 of the sample rate fades out over 10 ms, so a high Center with wide Spacing has fewer peaks than its count.
 

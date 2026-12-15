@@ -51,7 +51,7 @@ Even spacing fits the back vowels well. The defaults, three peaks around 1.4 kHz
 
 ## Peaks that add up
 
-Two peaks close together overlap, and where they overlap their boosts add. Five peaks at 24 dB a quarter octave apart reach about +92 dB at their middle. So the module measures the highest point of its own response and turns its output down by that much: its loudest frequency comes out at the level it went in, and the rest comes out quieter. The Depth knob then shapes the sound without making it louder.
+Two peaks close together overlap, and where they overlap their boosts add. With the widest peaks, at Resonance 0, five peaks at 24 dB a quarter octave apart reach about +92 dB at their middle. So the module measures the highest point of its own response and turns its output down by that much: its loudest frequency comes out at the level it went in, and the rest comes out quieter. The Depth knob then shapes the sound without making it louder.
 
 ## Bells, not resonators
 
