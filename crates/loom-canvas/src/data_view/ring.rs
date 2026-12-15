@@ -281,10 +281,27 @@ pub(crate) fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &S
                 mark(Sector { outer, ..body }, arcs);
             }
             GridAttribute::Repeat => {
-                let parts = f32::from(cell.repeat.clamp(1, crate::MOST_REPEAT));
+                let count = cell.repeat.clamp(1, crate::MOST_REPEAT);
+                let parts = f32::from(count);
+                if !cell.on {
+                    // One frame with a line between two parts, as on rows.
+                    mark(body, arcs);
+                    let line = controls.body_edge / body.middle();
+                    let step = (body.sweep - line) / parts;
+                    arcs.extend((1..count).map(|part| {
+                        let start = body.start + f32::from(part) * step;
+                        Sector {
+                            start,
+                            sweep: line,
+                            ..body
+                        }
+                        .fill(value)
+                    }));
+                    return;
+                }
                 let gap = controls.cell_segment_gap / body.middle();
                 let sweep = (body.sweep - gap * (parts - 1.0)) / parts;
-                for part in 0..parts as u8 {
+                for part in 0..count {
                     let start = body.start + f32::from(part) * (sweep + gap);
                     mark(Sector { start, sweep, ..body }, arcs);
                 }

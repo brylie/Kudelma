@@ -249,6 +249,18 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
             })
             .collect::<Vec<_>>()
     };
+    // An off gate's repeat: one outline, and a line between two parts, so
+    // the holes are all as wide.
+    let divided = |parts: u8| {
+        let hole = (20.0 - f32::from(parts + 1) * width) / f32::from(parts);
+        let mut shapes = vec![outlined(inner)];
+        shapes.extend((1..parts).map(|part| {
+            let x = 10.0 + f32::from(part) * (hole + width);
+            let line = Rect::new(Point::new(x, 20.0), Size::new(width, 20.0));
+            Shape::new(line, 0.0, value, value, 0.0)
+        }));
+        shapes
+    };
     let with = |mut shapes: Vec<Shape>| {
         shapes.insert(0, frame);
         shapes
@@ -299,7 +311,7 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
             },
             with_tick(vec![frame]),
         ),
-        (GridAttribute::Repeat, marked, with_tick(with(segments(4, &outlined)))),
+        (GridAttribute::Repeat, marked, with_tick(with(divided(4)))),
         (GridAttribute::Accent, marked, with_tick(vec![frame, outlined(inner)])),
         // A chance of 0 is a sliver on the baseline on an on gate, and on an
         // off one a hollow bar two strips high, so its inside shows: never
@@ -1358,5 +1370,37 @@ fn a_chance_past_a_ring_s_length_keeps_its_scale() {
         assert_eq!((chance.inner, chance.outer), (whole.inner, whole.outer));
         assert!((chance.sweep * chance.middle() - thin).abs() < 1e-3);
         assert_eq!(whole.past_length(GridAttribute::Repeat, &DARK), whole.thin(thin));
+    }
+}
+
+/// An off gate's repeat on a ring is one outline with a line between two
+/// parts, and every hole is as wide, in the length and past it.
+#[test]
+fn an_off_repeat_on_a_ring_is_one_frame_with_dividers() {
+    let controls = &DARK.canvas.controls;
+    let view = rings();
+    let held = GridCell {
+        repeat: 4,
+        ..GridCell::OFF
+    };
+    let whole = view.sector(Point::ORIGIN, 1, 3, controls.cell_inset);
+    for body in [whole, whole.past_length(GridAttribute::Repeat, &DARK)] {
+        let mut arcs = Vec::new();
+        ring::cell(held, GridAttribute::Repeat, body, &DARK, &mut arcs);
+        let line = controls.body_edge / body.middle();
+        let hole = (body.sweep - 5.0 * line) / 4.0;
+        let mut expected = body.frame(controls.body_edge, DARK.surfaces.control_edge).to_vec();
+        expected.extend(body.frame(controls.body_edge, DARK.roles.value));
+        assert_eq!(arcs.len(), expected.len() + 3, "three dividers");
+        let bytes = |arcs: &[ArcShape]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
+        assert_eq!(bytes(&arcs[..8]), bytes(&expected));
+        for (part, arc) in (1u8..).zip(&arcs[8..]) {
+            let start = body.start + f32::from(part) * (hole + line);
+            assert!((arc.start() - start).abs() < 1e-5, "divider {part}");
+        }
+        assert!(
+            hole * body.middle() > 2.0 * controls.body_edge,
+            "the holes are wider than the lines"
+        );
     }
 }

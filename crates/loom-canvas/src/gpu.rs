@@ -83,6 +83,12 @@ impl Arc {
         self.angles[1]
     }
 
+    /// The angle it starts at, in radians clockwise from the top.
+    #[cfg(test)]
+    pub fn start(&self) -> f32 {
+        self.angles[0]
+    }
+
     /// The colour, packed as the GPU reads it.
     #[cfg(test)]
     pub fn colour(&self) -> [f32; 4] {

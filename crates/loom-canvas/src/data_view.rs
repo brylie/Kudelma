@@ -1139,7 +1139,8 @@ fn cell_shapes(form: LaneForm, shows: GridAttribute, cell: GridCell, inner: Rect
 /// The shapes of `cell` in the attribute view `shows`, inside `inner`: its
 /// frame, then its attribute, filled when the step plays and outlined when
 /// it is an off gate (`off`) whose attribute is not the default. A chance
-/// is a bar of its height, a repeat that many segments side by side, and
+/// is a bar of its height, a repeat that many segments side by side, which
+/// on an off gate share the lines between them, and
 /// an accent the whole cell, all on one baseline and one scale.
 fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
@@ -1172,6 +1173,18 @@ fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect
         }
         GridAttribute::Repeat => {
             let parts = cell.repeat.clamp(1, crate::MOST_REPEAT);
+            if off {
+                // One frame with a line between two parts, not a frame each:
+                // the parts stay wide enough to count.
+                shapes.push(mark(inner));
+                let step = (inner.width - width) / f32::from(parts);
+                for part in 1..parts {
+                    let x = inner.x + f32::from(part) * step;
+                    let line = Rect::new(Point::new(x, inner.y), Size::new(width, inner.height));
+                    shapes.push(Shape::new(line, 0.0, value, value, 0.0));
+                }
+                return shapes;
+            }
             let gap = controls.cell_segment_gap;
             let wide = (inner.width - gap * f32::from(parts - 1)) / f32::from(parts);
             for part in 0..parts {
