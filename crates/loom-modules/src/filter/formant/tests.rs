@@ -311,6 +311,16 @@ fn the_spoken_line_lists_the_peaks() {
         spoken(spoken_line, &values(&[(Formant::DEPTH, 0.0)])),
         "Formant. Depth 0 dB: the sound passes unchanged. Resonance 0.40."
     );
+    // The fifth peak would be at 80 kHz, so four of the five sound.
+    let most = [
+        (Formant::CENTER, 5_000.0),
+        (Formant::SPACING, 2.0),
+        (Formant::PEAKS, 5.0),
+    ];
+    assert_eq!(
+        spoken(spoken_line, &values(&most)),
+        "Formant. 4 of 5 peaks: 310 Hz, 1.3 kHz, 5 kHz, 20 kHz. Depth 12 dB, resonance 0.40."
+    );
 }
 
 /// The trim is exactly 0 dB with no gain, and never above 0.

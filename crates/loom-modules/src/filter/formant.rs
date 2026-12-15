@@ -152,7 +152,7 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
         TWO_READOUT_ROWS + 5,
         &[
             Widget::face(2, 0, FORMANT_FACE_COLUMNS, TWO_READOUT_ROWS, &FACE),
-            Widget::number(4, TWO_READOUT_ROWS, "peaks").step_buttons(),
+            Widget::number(4, TWO_READOUT_ROWS, "peaks").step_buttons().wide(8),
             Widget::knob(0, TWO_READOUT_ROWS + 2, "center"),
             Widget::knob(4, TWO_READOUT_ROWS + 2, "spacing"),
             Widget::knob(8, TWO_READOUT_ROWS + 2, "depth"),
@@ -397,23 +397,26 @@ pub(crate) fn settled(params: &[f32], sample_rate: f32) -> ([Shape; MOST], f32) 
     (shapes, trim)
 }
 
-/// Where the face's curve needs a point of its own: the top of each peak
-/// that sounds, so a narrow peak is drawn to its full height
-/// (module-faces.md, The curve's points).
+/// Where each peak of the count is, for the face's curve, which needs a
+/// point at a narrow peak's top, and for its ticks (module-faces.md, The
+/// curve's points). A peak at or above `0.45 f_s` is left out, because it
+/// cannot sound. At Depth 0 the peaks keep their places, so the ticks show
+/// where they will rise.
 fn peak_places(params: &[f32], sample_rate: f32) -> Vec<f32> {
-    let (shapes, _) = settled(params, sample_rate);
-    shapes
-        .iter()
-        .filter_map(|shape| match *shape {
-            Shape::Bell { hz, gain_db, .. } if gain_db != 0.0 => Some(hz),
+    let (settings, count) = Settings::from_params(params);
+    let placed = place(&settings, &[1.0; MOST], sample_rate);
+    (placed.shapes.iter().zip(placed.above).take(count))
+        .filter_map(|(shape, above)| match *shape {
+            Shape::Bell { hz, .. } if !above => Some(hz),
             _ => None,
         })
         .collect()
 }
 
 /// "Formant. 3 peaks: 780 Hz, 1.4 kHz, 2.5 kHz. Depth 12 dB, resonance
-/// 0.40." (filters.md, rule 59). A peak above the top is left out of the list, and at
-/// Depth 0 the line says the sound passes unchanged.
+/// 0.40." (filters.md, rule 59). A peak above the top is left out of the
+/// list, and the count then says so, "4 of 5 peaks", so the words agree with
+/// the Peaks control. At Depth 0 the line says the sound passes unchanged.
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
     let text = |index: usize| FORMANT.params[index].value_text(params[index]);
@@ -425,15 +428,17 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     // The face reads at 48 kHz when it has no rate: only the top peak's
     // place depends on it.
     let places = peak_places(params, 48_000.0);
-    let (settings, _) = Settings::from_params(params);
+    let (settings, count) = Settings::from_params(params);
     if settings.depth_db == 0.0 {
         return format!("Formant. Depth 0 dB: the sound passes unchanged. Resonance {resonance}.");
     }
     let hz: Vec<String> = places.iter().map(|&hz| hz_words(hz)).collect();
-    let peaks = match hz.len() {
-        1 => format!("1 peak: {}", hz[0]),
-        n => format!("{n} peaks: {}", hz.join(", ")),
+    let number = match hz.len() {
+        n if n < count => format!("{n} of {count} peaks"),
+        1 => "1 peak".to_string(),
+        n => format!("{n} peaks"),
     };
+    let peaks = format!("{number}: {}", hz.join(", "));
     format!("Formant. {peaks}. Depth {depth}, resonance {resonance}.")
 }
 

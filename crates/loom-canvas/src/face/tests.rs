@@ -883,14 +883,21 @@ fn no_part_of_a_taps_face_is_white() {
     }
 }
 
-/// Formant's ticks: one at each place, rising from the foot of the plot in
-/// `text_dim` by the tick length, and none at the Reduced step, which draws
-/// the main mark only (module-faces.md, The curve's points).
+/// Formant's ticks: one at each place, whole, under the foot of the plot and
+/// over the readouts, in `text_dim`. The handle's centre line at the middle
+/// peak ends above its tick, so the tick reads apart from it. None at the
+/// Reduced step, which draws the main mark only (module-faces.md, The
+/// curve's points).
 #[test]
-fn a_tick_stands_at_the_foot_of_the_plot_for_each_peak() {
+fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
     let (rect, face) = svf();
     let value = FaceValue {
         curves: vec![flat(0, 0.5)],
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+        }],
         ticks: vec![0.25, 0.5, 0.75],
         ..FaceValue::default()
     };
@@ -905,11 +912,19 @@ fn a_tick_stands_at_the_foot_of_the_plot_for_each_peak() {
     let layout = FaceLayout::drawn(rect, &face, true, false);
     let drawn = ticks(true);
     assert_eq!(drawn.len(), 3);
+    let foot = layout.plot.y + layout.plot.height;
     for (&[x, y, width, height], place) in drawn.iter().zip([0.25, 0.5, 0.75]) {
         assert!((x + width * 0.5 - layout.at(place, 0.0).x).abs() < 1e-3, "{x}");
-        let foot = layout.plot.y + layout.plot.height;
-        assert!((y + height - foot).abs() < 1e-3, "{y} + {height} against {foot}");
+        assert!((y - foot - DARK.faces.line.tick_gap).abs() < 1e-3, "{y} under {foot}");
         assert_eq!(height, DARK.faces.line.tick);
+        assert!(y + height <= layout.readouts.unwrap().y, "{y} over the readouts");
+    }
+    // Nothing the handle draws reaches the middle tick.
+    let (_, _, over) = picture(rect, &face, &value, &[], true, &DARK);
+    assert!(over.len() > 1, "the centre line's dashes and the disc");
+    for mark in over {
+        let [_, y, _, height] = mark.rect();
+        assert!(y + height <= foot + 1e-3, "{y} + {height} past {foot}");
     }
     assert!(ticks(false).is_empty());
 }
