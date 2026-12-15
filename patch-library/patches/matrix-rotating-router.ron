@@ -7,7 +7,7 @@ Patch(
         name: "Matrix rotating router",
         description: "Four notes of a chord through a Matrix that turns one output on each beat; only Out 1 is heard.",
         authors: ["LoomDSP contributors"],
-        tags: ["routing", "matrix", "chord"],
+        tags: ["routing", "matrix", "chord", "tempo"],
         license: "CC0-1.0",
     ),
     modules: [

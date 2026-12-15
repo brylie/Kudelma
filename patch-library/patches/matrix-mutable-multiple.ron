@@ -7,7 +7,7 @@ Patch(
         name: "Matrix mutable multiple",
         description: "One saw copied to four filters by a Matrix, with a mute at each copy. The two brightest start muted.",
         authors: ["LoomDSP contributors"],
-        tags: ["routing", "matrix", "filter"],
+        tags: ["routing", "matrix", "mute"],
         license: "CC0-1.0",
     ),
     modules: [

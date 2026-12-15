@@ -20,7 +20,7 @@ Why: the design is still being found. Keeping early mistakes compatible would fr
 
 ```sh
 mise run check                         # the local check, before you ask for review
-cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron   # desktop app
+cargo run --release -p loom-app -- examples/patches/fm-feedback.ron   # desktop app
 ```
 
 Every other command (tests, reference files, help pages, reports, the command-line tool, and driving the app) is in [docs/dev/commands.md](docs/dev/commands.md). Setup, the hooks, and what CI checks are in [CONTRIBUTING.md](CONTRIBUTING.md#build-and-test).

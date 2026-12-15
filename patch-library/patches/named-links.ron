@@ -5,9 +5,9 @@ Patch(
     version: 1,
     metadata: Metadata(
         name: "Named Links",
-        description: "One note's pitch, sent by the name \"pitch\" to two oscillators with no cable between them.",
+        description: "One note's pitch sent by name to two oscillators, with no cable between them.",
         authors: ["LoomDSP contributors"],
-        tags: ["routing", "links"],
+        tags: ["routing", "send", "receive"],
         license: "CC0-1.0",
     ),
     modules: [
