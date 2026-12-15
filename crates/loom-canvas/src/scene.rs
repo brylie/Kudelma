@@ -4,37 +4,18 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+pub use loom_style::text::{fit_label, text_width};
+/// Tile geometry is plain arithmetic on the style's tokens, so it lives in
+/// `loom-style`, where code with no GPU can use it too.
+pub use loom_style::tile::{
+    BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, tile_size, tile_size_of,
+};
+use loom_style::tile::{PANEL_TOP, content_height, grown_size};
 use loom_style::{DARK, SignalRole};
 use loom_ui_core::{Point, Rect, Size, Vector};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Size of the snap grid and the panel's unit, in world units. Tile
-/// geometry is layout, not look, so it is read from the one definition when
-/// the canvas builds, never from a borrowed style: a style changes no
-/// tile's size, and no saved patch moves (visual-system.md, How the
-/// definition is built).
-pub const GRID: f32 = DARK.canvas.tile.grid;
-/// The fewest grid units a tile is wide.
-pub const MIN_COLUMNS: u8 = 11;
-/// Width of a module tile with a small or empty panel: [`MIN_COLUMNS`]
-/// grid units.
-pub const TILE_WIDTH: f32 = MIN_COLUMNS as f32 * GRID;
-/// Width of each port label column, in grid units: a tile is at least two
-/// of them wide.
-pub const LABEL_COLUMNS: u8 = 4;
-/// Width of the output column beside a panel, in grid units: one unit more
-/// than a label column, so a label of a number and a word, such as
-/// "1 accent", is whole (panels.md, Beside the ports).
-pub const BESIDE_COLUMNS: u8 = 5;
-/// Space between the last port row and the panel.
-const PANEL_TOP: f32 = DARK.canvas.tile.panel_top;
-/// Height of the title row at the top of a tile.
-pub const HEADER: f32 = DARK.canvas.tile.header;
-/// Height of one port row: the port's pointer target.
-pub const ROW: f32 = DARK.canvas.tile.row;
-/// Space under the panel, or under the last port row.
-pub const PADDING: f32 = DARK.canvas.tile.padding;
 /// How far from a jack's centre a press still takes the port, outside its
 /// row: half a row, so the part of the target outside the tile is as tall
 /// as the row inside it.
@@ -655,49 +636,6 @@ pub struct FrameView {
     pub widgets: std::ops::Range<usize>,
 }
 
-/// Size of a tile in world units, for layout code that places tiles before
-/// building a scene (visual-system.md, Module anatomy, The layout): the
-/// header, a row for each port of the side with more, the panel at the
-/// tile's full width, and the padding, rounded up to whole grid units. The
-/// width is the larger of the panel and the two label columns, and at least
-/// [`MIN_COLUMNS`].
-pub fn tile_size(inputs: usize, outputs: usize, panel_width: u8, panel_height: u8) -> Size {
-    tile_size_of(inputs, outputs, (panel_width, panel_height), false)
-}
-
-/// [`tile_size`] for a panel that may stand beside the ports: such a panel
-/// starts under the input rows, left of an output column [`LABEL_COLUMNS`]
-/// wide, and the tile is as tall as the taller of the output column and
-/// the inputs with the panel under them (panels.md, Beside the ports).
-pub fn tile_size_of(inputs: usize, outputs: usize, (width, height): (u8, u8), beside_ports: bool) -> Size {
-    let units = if beside_ports {
-        width.saturating_add(BESIDE_COLUMNS)
-    } else {
-        width
-    };
-    let units = units.max(2 * LABEL_COLUMNS).max(MIN_COLUMNS);
-    let height = (content_height(inputs, outputs, height, beside_ports) / GRID).ceil() * GRID;
-    Size::new(f32::from(units) * GRID, height)
-}
-
-/// The height a tile's parts take, before it rounds up to the grid: the
-/// header, the port rows, and the panel under them, or under the inputs
-/// alone beside the ports.
-fn content_height(inputs: usize, outputs: usize, panel_height: u8, beside_ports: bool) -> f32 {
-    let panel = if panel_height > 0 {
-        PANEL_TOP + f32::from(panel_height) * GRID
-    } else {
-        0.0
-    };
-    if beside_ports {
-        let column = outputs as f32 * ROW;
-        let left = inputs as f32 * ROW + panel;
-        HEADER + column.max(left) + PADDING
-    } else {
-        HEADER + inputs.max(outputs) as f32 * ROW + panel + PADDING
-    }
-}
-
 /// One module tile.
 #[derive(Debug, Clone)]
 pub struct ModuleView {
@@ -759,10 +697,7 @@ impl ModuleView {
     fn size(&self) -> Size {
         let minimum = self.minimum_size();
         match self.size.filter(|_| self.is_growable()) {
-            Some((w, h)) => Size::new(
-                (f32::from(w) * GRID).clamp(minimum.width, minimum.width.max(64.0 * GRID)),
-                (f32::from(h) * GRID).clamp(minimum.height, minimum.height.max(64.0 * GRID)),
-            ),
+            Some(saved) => grown_size(minimum, saved),
             None => minimum,
         }
     }
@@ -1885,48 +1820,6 @@ fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
     let closest = Point::new(a.x + ab.x * t, a.y + ab.y * t);
     let d = p - closest;
     d.x * d.x + d.y * d.y
-}
-
-/// A label cut to fit `width` world units at `size`, with "…" when it is
-/// too long. Used for port labels and panel captions.
-///
-/// Widths are estimated per character, not measured, so drawing never waits
-/// on text layout. Narrow letters such as "i" count for less, so a short
-/// word such as "Division" is not cut where an average width would cut it.
-pub fn fit_label(label: &str, width: f32, size: f32) -> std::borrow::Cow<'_, str> {
-    if text_width(label, size) <= width {
-        return std::borrow::Cow::Borrowed(label);
-    }
-    let room = width / size - glyph_width('…');
-    let mut used = 0.0;
-    let kept: String = label
-        .chars()
-        .take_while(|&c| {
-            used += glyph_width(c);
-            used <= room
-        })
-        .collect();
-    std::borrow::Cow::Owned(format!("{kept}…"))
-}
-
-/// Estimated width of `text` at font size `size`, in the same units as
-/// `size`. See [`fit_label`].
-pub fn text_width(text: &str, size: f32) -> f32 {
-    text.chars().map(glyph_width).sum::<f32>() * size
-}
-
-/// Rough width of a character in a proportional sans font, as a share of
-/// the font size. A little generous, so a label that fits by this count
-/// fits on screen.
-fn glyph_width(c: char) -> f32 {
-    match c {
-        'i' | 'j' | 'l' | 't' | 'f' | 'r' | 'I' | '.' | ',' | ':' | ';' | '\'' | '!' | '|' | ' ' => 0.28,
-        '…' | 'M' | 'W' => 1.0,
-        'm' => 0.82,
-        'w' => 0.72,
-        c if c.is_uppercase() => 0.66,
-        _ => 0.53,
-    }
 }
 
 /// Rounds a world point to the snap grid.

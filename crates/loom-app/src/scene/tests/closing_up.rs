@@ -451,3 +451,20 @@ fn no_tracked_patch_has_overlapping_tiles() {
     }
     assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
 }
+
+/// The size `loom-core` gives a panel, for code that draws no widgets, is
+/// the one the app's closed-up panel has, for every module at every
+/// combination of its mode values.
+#[test]
+fn the_descriptor_gives_the_size_of_the_closed_up_panel() {
+    let mut smaller = 0;
+    for d in loom_modules::registry().iter() {
+        for values in mode_values(d) {
+            let panel = panel_for(d, &values);
+            let size = d.panel_size(&values);
+            assert_eq!(size, (panel.width, panel.height), "{} at {values:?}", d.id);
+            smaller += usize::from(size != (d.panel.width, d.panel.height));
+        }
+    }
+    assert!(smaller > 0, "some panel closes up");
+}

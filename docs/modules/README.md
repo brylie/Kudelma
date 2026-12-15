@@ -36,6 +36,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Dynamics](loom.fx.dynamics.md) | `loom.fx.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
 | [EQ](loom.filter.eq.md) | `loom.filter.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |
 | [Filter Bank](loom.filter.bank.md) | `loom.filter.bank` | Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators. |
+| [Formant](loom.filter.formant.md) | `loom.filter.formant` | A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave. |
 | [Hilbert Pair](loom.filter.hilbert.md) | `loom.filter.hilbert` | Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple. |
 | [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Low-Pass Gate](loom.filter.low-pass-gate.md) | `loom.filter.low-pass-gate` | Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck. |

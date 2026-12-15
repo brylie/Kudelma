@@ -29,6 +29,8 @@ mod jacks;
 pub mod limits;
 pub mod measure;
 mod metrics;
+pub mod text;
+pub mod tile;
 pub mod uses;
 
 pub use colours::{MeterZone, SignalRole};

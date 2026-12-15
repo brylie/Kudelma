@@ -734,7 +734,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 #### A shared place
 
-**Status:** Implemented. Code: `ModuleDescriptor::never_shown_together` in `loom-core/src/descriptor/panel.rs`, `close_up` in `loom-app/src/scene.rs`.
+**Status:** Implemented. Code: `ModuleDescriptor::never_shown_together` in `loom-core/src/descriptor/panel.rs`, `close_up` in `loom-app/src/scene.rs`, `ModuleDescriptor::panel_size` in `loom-core/src/descriptor/panel/closing.rs`.
 
 - Two widgets may stand on the same grid cells when they never show together: both show only under choices of one parameter, and no choice shows both. The Delay's Change (Clean and Diffuse) and Interval (Shimmer) share one place in their row.
 - A control's condition is its parameter's `shown_when`. A display's condition is its own, and so is a step grid's or a curve's.

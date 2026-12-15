@@ -416,3 +416,18 @@ fn a_loaded_patch_has_its_wavetables_built() {
     let (loaded, _) = load_with(registry, &source(&path), EngineConfig::default()).unwrap();
     assert!(loaded.parts.controller.levels_to_build().is_empty());
 }
+
+/// `loom library build` checks every library patch against this build's
+/// modules and writes the index, the detail files, and the patches
+/// (patch-library.md, rule 1).
+#[test]
+fn library_build_writes_the_real_library() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let out = TempDir::new("cli-library");
+    let code = library_build(&folder, out.path(), Some("2026-12-14T10:00:00Z".into())).expect("the library builds");
+    assert_eq!(code, ExitCode::SUCCESS);
+    let index = std::fs::read_to_string(out.path().join("index.json")).unwrap();
+    assert!(index.contains(r#""built":"2026-12-14T10:00:00Z""#), "{index}");
+    assert!(out.path().join("details/subtractive.json").is_file());
+    assert!(out.path().join("patches/subtractive.ron").is_file());
+}

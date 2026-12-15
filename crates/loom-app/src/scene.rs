@@ -10,8 +10,8 @@ use loom_canvas::{
 };
 use loom_core::ModuleNames;
 use loom_core::{
-    Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, ParamKey, ParamSpec,
-    PortDefault, PortSpec, SignalType, WidgetKind, display, param,
+    Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
+    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, display, param,
 };
 use loom_modules::{display, transport};
 use loom_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
@@ -580,19 +580,11 @@ fn close_up_columns(panel: &mut PanelView, hidden: &[bool]) {
     for (widget, &h) in panel.widgets.iter_mut().zip(hidden) {
         widget.hidden = h;
     }
-    let covers = |w: &WidgetView, c: u8| w.x <= c && c < w.x + w.size().0;
-    let mut removed = 0;
-    for c in (0..panel.width).rev() {
-        let by_hidden = panel.widgets.iter().any(|w| w.hidden && covers(w, c));
-        let by_shown = panel.widgets.iter().any(|w| !w.hidden && covers(w, c));
-        if by_hidden && !by_shown {
-            for w in panel.widgets.iter_mut().filter(|w| !w.hidden && w.x > c) {
-                w.x -= 1;
-            }
-            removed += 1;
-        }
+    let closed = closed_by(&panel.widgets, panel.width, |w| (w.x, w.size().0));
+    for w in panel.widgets.iter_mut().filter(|w| !w.hidden) {
+        w.x -= lines_before(&closed, w.x);
     }
-    panel.width -= removed;
+    panel.width -= lines_before(&closed, panel.width);
     // Past the new edge, so nothing takes it for a widget beside another.
     for widget in panel.widgets.iter_mut().filter(|w| w.hidden) {
         widget.x = widget.x.max(panel.width);
@@ -602,9 +594,7 @@ fn close_up_columns(panel: &mut PanelView, hidden: &[bool]) {
 /// The width and height of a module's panel at its default values, in grid
 /// units, which is the size a new tile gets.
 pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
-    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let panel = panel_for(d, &values);
-    (panel.width, panel.height)
+    d.panel_size(&[])
 }
 
 /// Hides the marked widgets and closes the panel up around them, keeping
@@ -662,19 +652,34 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         }
     }
     // Remove grid rows that no shown widget covers but a hidden one did.
-    let covers = |w: &WidgetView, r: u8| w.y <= r && r < w.y + w.size().1;
-    let mut removed = 0;
-    for r in (0..panel.height).rev() {
-        let by_hidden = panel.widgets.iter().any(|w| w.hidden && covers(w, r));
-        let by_shown = panel.widgets.iter().any(|w| !w.hidden && covers(w, r));
-        if by_hidden && !by_shown {
-            for w in panel.widgets.iter_mut().filter(|w| !w.hidden && w.y > r) {
-                w.y -= 1;
-            }
-            removed += 1;
-        }
+    let closed = closed_by(&panel.widgets, panel.height, |w| (w.y, w.size().1));
+    for w in panel.widgets.iter_mut().filter(|w| !w.hidden) {
+        w.y -= lines_before(&closed, w.y);
     }
-    panel.height -= removed;
+    panel.height -= lines_before(&closed, panel.height);
+}
+
+/// The lines a panel `count` lines long loses to its hidden widgets, where
+/// `span` gives a widget's first line and how many it covers
+/// ([`closed_lines`]).
+fn closed_by(widgets: &[WidgetView], count: u8, span: impl Fn(&WidgetView) -> (u8, u8)) -> Vec<u8> {
+    let spans: Vec<PanelSpan> = widgets
+        .iter()
+        .map(|w| {
+            let (start, len) = span(w);
+            PanelSpan {
+                start,
+                len,
+                hidden: w.hidden,
+            }
+        })
+        .collect();
+    closed_lines(count, &spans)
+}
+
+/// How many of the `closed` lines come before `line`.
+fn lines_before(closed: &[u8], line: u8) -> u8 {
+    closed.iter().filter(|&&c| c < line).count() as u8
 }
 
 /// The layout row of `widget` among `widgets`: its own grid row, except that

@@ -46,7 +46,7 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
 }
 
 /// A module's type ID, also for one this build does not have.
-fn node_kind(node: &loom_core::Node) -> &str {
+pub(super) fn node_kind(node: &loom_core::Node) -> &str {
     let unknown = node.unknown.as_ref().map(|unknown| unknown.kind.as_str());
     unknown.unwrap_or(node.descriptor.id)
 }
@@ -421,29 +421,7 @@ impl Hierarchy {
     pub(super) fn member_text(&self, graph: &Graph, level: &ModulePath, member: u32) -> Option<String> {
         let id = self.ids.get(&level.child(member))?;
         self.tile_name(id)
-            .or_else(|| Some(self.module_text(graph, id, &self.hidden())))
-    }
-
-    /// The name a module's tile shows: its type's, and its number on the
-    /// level where more than one of the type shows there. `hidden` is
-    /// [`Hierarchy::hidden`].
-    pub fn module_text(&self, graph: &Graph, module: ModuleId, hidden: &Hidden<'_>) -> String {
-        let Some(node) = graph.node(module) else {
-            return module.0.to_string();
-        };
-        let kind = node_kind(node);
-        let level = self.level_of(module);
-        let another = graph.nodes().any(|(id, other)| {
-            id != module && node_kind(other) == kind && !hidden.contains(id) && self.level_of(id) == level
-        });
-        let name = node.unknown.as_ref().map_or(node.descriptor.name, |unknown| {
-            node.label.as_deref().unwrap_or(&unknown.kind)
-        });
-        if another {
-            format!("{name} {}", self.path_of(module).last())
-        } else {
-            name.to_string()
-        }
+            .or_else(|| Some(super::ModuleNumbers::new(graph, self).name(id)))
     }
 
     /// Refuses one more item on a designed panel that is full. An item that

@@ -8,8 +8,10 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod closing;
 mod curve;
 mod grid;
+pub use closing::{PanelSpan, closed_lines};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_RING_LANES,
@@ -1301,6 +1303,15 @@ impl WidgetKind {
     /// assignment (modulation.md, Making an assignment).
     pub const fn takes_modulation(&self) -> bool {
         self.is_mapped() || matches!(self, Self::Toggle | Self::Radio | Self::Select | Self::Segmented { .. })
+    }
+
+    /// True for a display that takes a resized tile's extra size
+    /// (`docs/design/panels.md`, Resizable tiles).
+    pub const fn is_growable(&self) -> bool {
+        matches!(
+            self,
+            Self::Scope | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. } | Self::Meter
+        )
     }
 
     /// Width and height in grid units, for a parameter with `choices` choice

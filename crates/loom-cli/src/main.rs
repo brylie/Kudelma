@@ -8,9 +8,12 @@
 mod analyze;
 mod capture;
 mod help_pages;
+mod library;
 mod midi_port;
+mod picture;
 mod play;
 mod render;
+mod svg;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
@@ -57,11 +60,25 @@ enum Command {
     },
     /// List audio output and input devices and MIDI input ports.
     Devices,
+    /// Work with the patch library (docs/design/patch-library.md).
+    Library {
+        #[command(subcommand)]
+        action: LibraryAction,
+    },
     /// Load a patch and report what the compiler found (feedback loops,
     /// inserted delays).
     Check {
         #[command(flatten)]
         source: PatchArgs,
+    },
+    /// Draw a patch's modules and cables as an SVG picture, with a
+    /// description in words (docs/design/patch-library.md, The picture).
+    Picture {
+        #[command(flatten)]
+        source: PatchArgs,
+        /// Output SVG file.
+        #[arg(short, long)]
+        output: PathBuf,
     },
     /// Render a patch to a 32-bit float stereo WAV file.
     Render {
@@ -150,6 +167,25 @@ struct PatchArgs {
     library: Option<PathBuf>,
 }
 
+/// What `loom library` does.
+#[derive(Subcommand)]
+enum LibraryAction {
+    /// Check every patch in a folder and write the library's data: the
+    /// index, a detail file per patch, and the patch files.
+    Build {
+        /// The folder of library patches, such as patch-library/patches.
+        folder: PathBuf,
+        /// The folder to write into. It is made if missing.
+        #[arg(short, long, value_name = "DIR")]
+        output: PathBuf,
+        /// The build time to write in the index, as an RFC 3339 time such
+        /// as 2026-12-14T10:00:00Z. Default: now. Give the commit's time to
+        /// get the same files from the same patches.
+        #[arg(long, value_name = "TIME")]
+        built: Option<String>,
+    },
+}
+
 #[derive(clap::Args)]
 struct AudioArgs {
     /// Audio output device (part of the name). Default: system default.
@@ -197,7 +233,11 @@ fn main() -> ExitCode {
             ..
         } => modules(verbose),
         Command::Devices => devices(),
+        Command::Library {
+            action: LibraryAction::Build { folder, output, built },
+        } => library_build(&folder, &output, built),
         Command::Check { source } => check(&source),
+        Command::Picture { source, output } => picture::run(&source, &output),
         Command::Analyze(options) => return analyze::run(&options),
         Command::MidiPort(options) => return midi_port::run(&options),
         Command::Capture(options) => return capture::run(&options),
@@ -481,6 +521,43 @@ fn describe(controller: &Controller, inside: &BTreeMap<ModuleId, String>, id: Mo
         .node(id)
         .map(|n| format!("{} {place}", n.descriptor.name))
         .unwrap_or_else(|| place)
+}
+
+/// `loom library build`: checks each patch loads with no unknown module,
+/// then writes the library's data ([`library`]).
+fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<ExitCode> {
+    let built = match built {
+        Some(time) => time
+            .parse::<jiff::Timestamp>()
+            .map_err(|e| format!("--built {time}: {e}"))?
+            .to_string(),
+        None => jiff::Timestamp::now().round(jiff::Unit::Second)?.to_string(),
+    };
+    let load = |path: &Path| -> std::result::Result<picture::Picture, String> {
+        let source = PatchArgs {
+            patch: path.to_path_buf(),
+            library: None,
+        };
+        let (loaded, lines) =
+            load_with(loom_modules::registry(), &source, EngineConfig::default()).map_err(|e| e.to_string())?;
+        for line in lines {
+            eprintln!("{}: {line}", path.display());
+        }
+        let graph = loaded.parts.controller.graph();
+        let unknown: Vec<&str> = graph
+            .nodes()
+            .filter_map(|(_, node)| node.unknown.as_ref().map(|unknown| unknown.kind.as_str()))
+            .collect();
+        if unknown.is_empty() {
+            Ok(picture::Picture::of(&loaded))
+        } else {
+            Err(format!("uses modules this build does not have: {}", unknown.join(", ")))
+        }
+    };
+    let entries = library::read_folder(folder, load)?;
+    let count = library::write(&entries, output, &built)?;
+    println!("{count} patches written to {}", output.display());
+    Ok(ExitCode::SUCCESS)
 }
 
 fn check(source: &PatchArgs) -> Result<ExitCode> {
