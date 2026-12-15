@@ -302,19 +302,22 @@ pub(crate) fn grid_data(
     }
 }
 
-/// The names of a keys grid's notes, and its root at the base value of the
+/// The cell that is the root of a keys grid, at the base value of the
 /// parameter that says it (panel-widgets.md, Step grid, Layouts, Keys).
+fn root(node: &Node, spec: &GridSpec) -> Option<usize> {
+    let name = spec.lanes.first()?.root?;
+    let value = node.params.get(node.descriptor.param_index(name)?)?;
+    Some((value.round().max(0.0) as usize).min(usize::from(spec.across) - 1))
+}
+
+/// The names of a keys grid's notes, and its [`root`].
 fn notes(node: &Node, spec: &GridSpec) -> loom_canvas::GridNotes {
-    let root = spec.lanes.first().and_then(|lane| lane.root);
-    let value = root
-        .and_then(|name| node.descriptor.param_index(name))
-        .and_then(|index| node.params.get(index));
     loom_canvas::GridNotes {
         names: crate::chord_words::ROOT_NAMES
             .into_iter()
             .map(crate::chord_words::spoken_name)
             .collect(),
-        root: value.map(|value| (value.round().max(0.0) as usize).min(usize::from(spec.across) - 1)),
+        root: root(node, spec),
     }
 }
 
@@ -397,7 +400,7 @@ pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Con
 
 /// What a step grid's cells are worked out from: the module, its slot's
 /// pattern, held so that it is never freed while kept, or none at the
-/// slot's default, and each lane's length parameter's base value. A grid
+/// slot's default, each lane's length parameter's base value, and its root. A grid
 /// is kept by the tile that draws it, and a slot's tile keeps its ID when
 /// the slot takes another part, so the source names the module: two parts
 /// at their defaults would otherwise compare equal.
@@ -406,6 +409,8 @@ struct GridSource {
     module: u32,
     pattern: Option<Arc<Pattern>>,
     lengths: Vec<Option<u32>>,
+    /// The root a keys grid marks, which moves with no edit of the pattern.
+    root: Option<usize>,
     /// What the grid shows, so a pick works its cells out again.
     shows: loom_canvas::GridAttribute,
 }
@@ -417,7 +422,11 @@ impl PartialEq for GridSource {
             (None, None) => true,
             _ => false,
         };
-        self.module == other.module && same_pattern && self.lengths == other.lengths && self.shows == other.shows
+        self.module == other.module
+            && same_pattern
+            && self.lengths == other.lengths
+            && self.root == other.root
+            && self.shows == other.shows
     }
 }
 
@@ -448,6 +457,7 @@ impl GridSource {
             module,
             pattern,
             lengths,
+            root: root(node, spec),
             shows,
         }
     }

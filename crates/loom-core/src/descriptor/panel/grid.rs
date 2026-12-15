@@ -115,7 +115,7 @@ pub enum GridLayout {
     /// and every step its slot holds, so it never scrolls.
     Ring,
     /// One gate lane as a set of notes, one cell for each pitch class, set
-    /// out as the [`KEYS`] keys of one octave of a piano. The first cell is
+    /// out as the 12 keys of one octave of a piano. The first cell is
     /// the tuning's reference pitch class, C.
     Keys,
 }

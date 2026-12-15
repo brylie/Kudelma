@@ -352,7 +352,7 @@ impl App {
     /// curve, "Point 3 of 7, time 0.25, level 0.80", or segment, "Segment 2
     /// of 6, bend 0.30", in the words a screen reader says for it, while
     /// the curve has the keys. Nothing otherwise.
-    fn larger_readout(&self, shown: &Shown) -> String {
+    pub(crate) fn larger_readout(&self, shown: &Shown) -> String {
         let tile = self.session.larger.scene.module(shown.module);
         let widget = tile.and_then(|tile| tile.panel.widgets.get(shown.widget));
         if let Some(WidgetViewKind::Grid(view)) = widget.map(|view| &view.kind) {

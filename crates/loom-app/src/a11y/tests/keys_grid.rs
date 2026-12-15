@@ -108,3 +108,55 @@ fn the_canvas_sizes_the_keys_as_the_registry_does() {
     assert_eq!(view.layout, loom_canvas::GridLayout::Keys);
     assert_eq!(view.size(), d.widget_size(&d.panel.widgets[0]));
 }
+
+/// The root's mark and its word follow its parameter with no edit of the
+/// notes: on the tile as its knob turns, and in an open larger view with
+/// its readout.
+#[test]
+fn the_root_s_mark_follows_its_parameter() {
+    let mut ui = keys();
+    // The key with the bar, and the key whose node says "Root.".
+    let root = |ui: &mut Ui, view: crate::canvas::View, grid: &UiId| {
+        let widgets = &ui.app().session.data_widgets;
+        let data = widgets.views_in(view).grid(1, 0).expect("the grid's cells");
+        let bar = data.notes.as_ref().expect("a set of notes").root;
+        let tree = ui.a11y_tree();
+        let said: Vec<usize> = (0..12)
+            .filter(|&note| {
+                let node = tree.node_by_id(&grid.clone().with("lane").with(0_u64).with(note as u64));
+                node.description().is_some_and(|words| words.contains("Root."))
+            })
+            .collect();
+        (bar, said)
+    };
+    let tile = crate::canvas::View::Canvas;
+    assert_eq!(root(&mut ui, tile, &grid()), (Some(6), vec![6]));
+    let knob = crate::a11y::tree::tile_id(1).with("param").with("root");
+    ui.a11y_action(&knob, Action::Decrement);
+    let _ = ui.redraw();
+    assert_eq!(root(&mut ui, tile, &grid()), (Some(5), vec![5]));
+
+    ui.a11y_action(&grid().with("expand"), Action::Click);
+    let _ = ui.redraw();
+    let _ = ui.redraw();
+    let larger = crate::canvas::View::Larger;
+    let inside = crate::larger::body_id().with(1_u64).with("grid").with("scale");
+    assert_eq!(root(&mut ui, larger, &inside), (Some(5), vec![5]));
+    let readout = |ui: &Ui| {
+        let shown = ui.app().session.larger.shown.as_ref().expect("open");
+        ui.app().larger_readout(shown)
+    };
+    assert_eq!(readout(&ui), "Scale, C, on");
+    // The dialog covers the knob, so the value comes from elsewhere, as
+    // from an undo.
+    let param = loom_core::param_index!(loom_modules::test_modules::KEYS, "root");
+    let app = ui.app_mut();
+    app.session
+        .controller
+        .set_param(loom_core::ModuleId(1), param, 0.0)
+        .expect("a root in range");
+    app.refresh_values();
+    let _ = ui.redraw();
+    assert_eq!(root(&mut ui, larger, &inside), (Some(0), vec![0]));
+    assert_eq!(readout(&ui), "Scale, C, on, root");
+}
