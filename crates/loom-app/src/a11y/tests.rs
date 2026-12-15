@@ -19,6 +19,8 @@ mod grid;
 mod grid_attributes;
 mod grid_scroll;
 mod keys;
+mod keys_grid;
+mod ring;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.

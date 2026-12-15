@@ -10,8 +10,10 @@ mod capture;
 mod help_pages;
 mod library;
 mod midi_port;
+mod picture;
 mod play;
 mod render;
+mod svg;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
@@ -68,6 +70,15 @@ enum Command {
     Check {
         #[command(flatten)]
         source: PatchArgs,
+    },
+    /// Draw a patch's modules and cables as an SVG picture, with a
+    /// description in words (docs/design/patch-library.md, The picture).
+    Picture {
+        #[command(flatten)]
+        source: PatchArgs,
+        /// Output SVG file.
+        #[arg(short, long)]
+        output: PathBuf,
     },
     /// Render a patch to a 32-bit float stereo WAV file.
     Render {
@@ -226,6 +237,7 @@ fn main() -> ExitCode {
             action: LibraryAction::Build { folder, output, built },
         } => library_build(&folder, &output, built),
         Command::Check { source } => check(&source),
+        Command::Picture { source, output } => picture::run(&source, &output),
         Command::Analyze(options) => return analyze::run(&options),
         Command::MidiPort(options) => return midi_port::run(&options),
         Command::Capture(options) => return capture::run(&options),
@@ -521,7 +533,7 @@ fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<
             .to_string(),
         None => jiff::Timestamp::now().round(jiff::Unit::Second)?.to_string(),
     };
-    let load = |path: &Path| -> std::result::Result<(), String> {
+    let load = |path: &Path| -> std::result::Result<picture::Picture, String> {
         let source = PatchArgs {
             patch: path.to_path_buf(),
             library: None,
@@ -537,7 +549,7 @@ fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<
             .filter_map(|(_, node)| node.unknown.as_ref().map(|unknown| unknown.kind.as_str()))
             .collect();
         if unknown.is_empty() {
-            Ok(())
+            Ok(picture::Picture::of(&loaded))
         } else {
             Err(format!("uses modules this build does not have: {}", unknown.join(", ")))
         }

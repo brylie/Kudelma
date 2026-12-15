@@ -7,11 +7,15 @@ use loom_canvas::{GridCell, GridData, GridLaneView};
 /// One lane of `form` named `label`, with a cell for each of `cells`.
 fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, GridCells) {
     let view = GridView {
+        layout: Default::default(),
         lanes: vec![GridLaneView {
             label: label.to_owned(),
             form,
         }],
         across: 16,
+        steps: 16,
+        larger: false,
+        names: loom_canvas::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -66,21 +70,27 @@ fn a_value_lane_counts_values_above_zero() {
 
 /// A grid of one lane says its lane's summary, then how to go inside; named
 /// by its slot's label rather than by its lane, it says the lane's name
-/// first. A grid of more lanes only says how to go inside.
+/// first. A grid of more lanes only says how to go inside. Each ends with
+/// the keys of the larger view, but in that view.
 #[test]
 fn a_one_lane_grid_says_its_lane_first() {
     let (view, cells) = one_lane("Gate", LaneForm::Gates, gates(16, |step| step % 4 == 0));
     assert_eq!(
         grid_description("Gate", &view, Some(&cells)),
-        "Steps on: 1, 5, 9, 13 of 16. Enter goes inside."
+        format!("Steps on: 1, 5, 9, 13 of 16. Enter goes inside. {LARGER_KEYS}")
     );
     assert_eq!(
         grid_description("Rhythm", &view, Some(&cells)),
-        "Gate. Steps on: 1, 5, 9, 13 of 16. Enter goes inside."
+        format!("Gate. Steps on: 1, 5, 9, 13 of 16. Enter goes inside. {LARGER_KEYS}")
     );
     let mut two = view.clone();
     two.lanes.push(two.lanes[0].clone());
-    assert_eq!(grid_description("Rhythm", &two, Some(&cells)), "Enter goes inside.");
+    assert_eq!(
+        grid_description("Rhythm", &two, Some(&cells)),
+        format!("Enter goes inside. {LARGER_KEYS}")
+    );
+    // Inside the larger view no key opens one.
+    assert_eq!(grid_description("Rhythm", &two.enlarged(), Some(&cells)), "");
 }
 
 /// A grab is said, and a let-go only on the same cell: a lane made shorter
@@ -111,4 +121,20 @@ fn a_grab_is_said_and_a_let_go_only_on_its_cell() {
     assert_eq!(grab_said(at(3, false), at(4, false)), None, "a move");
     assert_eq!(grab_said(at(3, true), None), None, "Tab leaves");
     assert_eq!(grab_said(None, at(3, false)), None, "Enter goes inside");
+}
+
+/// The larger view's readout says the cell, what it holds, and only the
+/// attributes that are not at their defaults.
+#[test]
+fn a_readout_adds_only_the_attributes_that_are_set() {
+    let mut cells = gates(16, |step| step == 4);
+    cells[5].chance = 0.5;
+    cells[5].accent = true;
+    let (view, cells) = one_lane("Snare", LaneForm::Gates, cells);
+    let said = |step| cell_readout(&view, &cells, 0, step);
+    assert_eq!(said(4).as_deref(), Some("Snare, step 5 of 16, on"));
+    let set = said(5).expect("a cell");
+    assert!(set.starts_with("Snare, step 6 of 16, off, chance 50%, accent"), "{set}");
+    assert!(!set.contains("repeat"), "{set}");
+    assert_eq!(said(16), None, "no such step");
 }

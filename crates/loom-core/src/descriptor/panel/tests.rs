@@ -666,6 +666,8 @@ static FACE: FaceSpec = FaceSpec {
         magnitude: flat,
         range_db: [-48.0, 24.0],
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -812,6 +814,8 @@ fn the_registry_refuses_each_bad_face() {
             magnitude: flat,
             range_db: [-48.0, 24.0],
             every_response: false,
+            peaks: None,
+            line: None,
         },
         ..FACE
     };
@@ -828,6 +832,8 @@ fn the_registry_refuses_each_bad_face() {
             magnitude: flat,
             range_db: [-48.0, 24.0],
             every_response: false,
+            peaks: None,
+            line: None,
         },
         ..FACE
     };
@@ -1042,10 +1048,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
     fn sample(_: &[f32], x: f32, _: f32) -> f32 {
         x
     }
-    static GRID: GridSpec = GridSpec {
-        lanes: &[GridLane::new("Kick")],
-        across: 4,
-    };
+    static GRID: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 4);
     static CURVE: crate::CurveWidget = crate::CurveWidget::new(9, 6, "time", "level");
     // A face needs a face description of its own; its arm above still
     // makes it choose.

@@ -42,8 +42,12 @@ fn scene() -> Scene {
         form,
     };
     let grid = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Gate", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: ACROSS as u8,
+        steps: ACROSS as u8,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: true,
         picker: false,
     };
@@ -664,7 +668,7 @@ fn the_hints_on_a_grid_that_scrolls() {
     let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);
     let (view, place, _) = rig.parts();
     let row = view.bar_row(place.origin).unwrap().center();
-    let name = view.name_rect(place.origin, GATE).center();
+    let name = view.name_rect(place.origin, GATE, 0).center();
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, row), Some(SCROLL_HINT));
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, name), Some(SCROLL_HINT));
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, rig.cell(GATE, 0)), None);
@@ -737,4 +741,91 @@ fn a_lane_scrolled_out_of_view_hands_its_cell_to_another() {
     rig.send(Some(Event::Redraw), None, now);
     assert_eq!(rig.field(), None);
     assert_eq!(rig.on(), Some((GATE, 7, false)));
+}
+
+/// A paint on a scrolled grid reaches the steps in view past the number
+/// the grid draws across, and not only the first of them.
+#[test]
+fn a_paint_on_a_scrolled_grid_reaches_every_step_in_view() {
+    let now = Instant::now();
+    let mut rig = Rig::new(12);
+    rig.views.set_first(TILE, GRID_WIDGET, 6);
+    let (from, to) = (rig.cell(GATE, 7), rig.cell(GATE, 9));
+    let mut events = rig.press(from, now);
+    events.extend(rig.move_to(to, now));
+    events.extend(rig.release(to, now));
+    let painted: BTreeSet<usize> = (edits(&events).iter())
+        .filter_map(|(edit, _)| match edit {
+            GridEdit::Set { steps, .. } => Some(steps.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(painted, BTreeSet::from([7, 8, 9]));
+}
+
+/// In the larger view a grid of one lane wraps into blocks, so Up and Down
+/// move 16 steps, to the cell seen over or under, and stay put where there
+/// is none; with two lanes they move between the lanes.
+#[test]
+fn up_and_down_on_one_lane_move_a_block() {
+    let now = Instant::now();
+    let larger = |lanes: usize| {
+        let mut rig = Rig::new(40);
+        let mut tile = rig.scene.modules()[0].clone();
+        if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+            view.lanes.truncate(lanes);
+            view.steps = 40;
+            **view = view.enlarged();
+        }
+        rig.scene = Scene::new(vec![tile], Vec::new());
+        rig.enter(now);
+        rig
+    };
+    let mut rig = larger(1);
+    let mut after = |key: Key| {
+        rig.key(key, now);
+        rig.on().expect("the keys stay inside").1
+    };
+    assert_eq!(after(Key::Up), 0, "nothing over the first block");
+    assert_eq!(after(Key::Down), 16);
+    for _ in 0..8 {
+        after(Key::Right);
+    }
+    assert_eq!(after(Key::Down), 24, "no step 40 in the short last block");
+    assert_eq!(after(Key::Up), 8);
+    let mut rig = larger(2);
+    rig.key(Key::Down, now);
+    assert_eq!(rig.on(), Some((LEVEL, 0, false)));
+}
+
+/// On a grid of one lane that scrolls, the expand mark's press area reaches
+/// over the scrollbar's forward arrow: the arrow wins there, and the mark
+/// opens the larger view on its own row.
+#[test]
+fn the_scrollbar_wins_over_the_expand_mark() {
+    let now = Instant::now();
+    let mut rig = Rig::new(40);
+    let mut tile = rig.scene.modules()[0].clone();
+    if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.lanes.truncate(1);
+    }
+    let rect = tile.widget_bounds(GRID_WIDGET).expect("drawn");
+    rig.scene = Scene::new(vec![tile], Vec::new());
+    let (view, ..) = rig.parts();
+    let target = view.expand_target(rect, &loom_style::DARK).expect("a mark");
+    let arrow = rig.bar().forward;
+    let both = Point::new(target.center_x(), arrow.y + arrow.height - 1.0);
+    assert!(
+        target.contains(both) && arrow.contains(both),
+        "{target:?} over {arrow:?}"
+    );
+    let opens = |events: &[CanvasEvent]| events.iter().any(|e| matches!(e, CanvasEvent::OpenLarger { .. }));
+    let mut events = rig.press(both, now);
+    events.extend(rig.release(both, now));
+    assert_eq!(scrolls(&events), [1]);
+    assert!(!opens(&events));
+    let mut events = rig.press(target.center(), now);
+    events.extend(rig.release(target.center(), now));
+    assert!(scrolls(&events).is_empty() && opens(&events));
 }

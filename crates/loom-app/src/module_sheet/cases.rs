@@ -136,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, gate, lfo, route, seq, time};
+use loom_modules::{display, dynamics, eq, filter, fx, gate, lfo, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -206,6 +206,13 @@ const ALL_PASS: &[Case] = &[
     Case::of("Feedback -0.95", &[("feedback", Number(-0.95))]),
     Case::of("Feedback 0.95", &[("feedback", Number(0.95))]),
 ];
+
+/// Formant's case: the peaks with no gain, whose ticks still show where they
+/// will rise (module-faces.md, The curve's points).
+const FORMANT: &[Case] = &[Case::of(
+    "Peaks 3, Depth 0 dB",
+    &[("peaks", Number(3.0)), ("depth", Number(0.0))],
+)];
 
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
 /// place, and Amount and Offset at their main use, upside down, flat, and
@@ -336,7 +343,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 11] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 12] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
@@ -344,6 +351,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 11] = [
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
+    (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),

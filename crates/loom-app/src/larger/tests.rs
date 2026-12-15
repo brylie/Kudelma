@@ -14,6 +14,8 @@ use loom_modules::test_modules;
 use loom_ui_core::{Key, Modifiers, Point, UiId};
 use std::sync::Arc;
 
+mod grid;
+
 /// The "shape" curve of `test.sequence`: widget 6 of module 1, so a test
 /// that passes is not one that only works for widget 0.
 const SHAPE: (u32, usize) = (1, 6);
@@ -349,10 +351,11 @@ fn a_step_grid_opens_as_a_pattern() {
     let _ = ui.redraw();
     let shown = ui.app().session.larger.shown.as_ref().expect("the view is open");
     let tile = ui.app().session.scene.module(1).expect("the tile");
-    assert_eq!(
-        shown.title,
-        super::larger_title(&tile.title, &tile.panel.widgets[grid].label)
+    assert!(
+        tile.panel.widgets[grid].label.is_empty(),
+        "its lanes have names, so it has no caption"
     );
+    assert_eq!(shown.title, format!("{}: Steps", tile.title), "its slot's label");
     assert_eq!(ui.app().input_owner(), InputOwner::Larger);
 }
 
@@ -396,7 +399,7 @@ fn a_click_on_the_expand_mark_opens_it() {
 }
 
 /// A screen reader meets the expand mark as a "Larger view" button inside
-/// the curve's group, and its Click opens the view. The curve's
+/// the curve's group, with the curve's name as the module has several, and its Click opens the view. The curve's
 /// description says the keys that open it.
 #[test]
 fn a_reader_opens_the_larger_view_by_its_button() {
@@ -405,7 +408,7 @@ fn a_reader_opens_the_larger_view_by_its_button() {
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&button);
     assert_eq!(node.role(), Role::Button);
-    assert_eq!(node.name(), Some(crate::canvas::access::LARGER_NAME));
+    assert_eq!(node.name(), Some("Larger view, Shape"));
     let group = tree.node_by_id(&shape());
     assert!(
         group

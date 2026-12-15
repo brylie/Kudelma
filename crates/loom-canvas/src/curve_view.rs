@@ -467,7 +467,7 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
 /// opposite corners, top right and bottom left, in `surfaces.text_dim`
 /// (panel-widgets.md, Larger view). Each arrow is its shaft and the two
 /// strokes of its head along the square's edges.
-fn expand_mark(mark: Rect, style: &Style) -> Vec<Segment> {
+pub(crate) fn expand_mark(mark: Rect, style: &Style) -> Vec<Segment> {
     let controls = &style.canvas.controls;
     let (width, min_px) = (controls.curve_expand_width, style.canvas.trace.min_px);
     let colour = style.surfaces.text_dim;

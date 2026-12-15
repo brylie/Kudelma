@@ -1305,7 +1305,7 @@ impl Ui {
     }
 
     /// Where a view of the patch is, and its camera.
-    fn view(&mut self, view: View) -> Option<CanvasView> {
+    pub(crate) fn view(&mut self, view: View) -> Option<CanvasView> {
         self.lay_out_panels();
         let bounds = self.runtime().bounds(&view.id())?;
         let element = self.runtime().custom::<CanvasElement>(&view.id())?;

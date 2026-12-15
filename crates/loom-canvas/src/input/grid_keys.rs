@@ -7,6 +7,7 @@
 //! step.
 
 use super::focus::GridFocus;
+use super::overlay::playing::Marks;
 use super::panel_input::KeyPress;
 use super::*;
 use crate::data_view::{GridCell, LaneForm};
@@ -22,6 +23,8 @@ pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete
 /// What the status line says for a focused chord cell of a grid with chord
 /// lists (p2-modules.md, The chord picker).
 pub const CHORD_PICK_KEYS_HINT: &str = "Delete clears. The lists below set its chord.";
+/// [`CHORD_PICK_KEYS_HINT`] in the larger view, which holds no lists.
+pub const CHORD_LARGER_KEYS_HINT: &str = "Delete clears. The lists on its panel set its chord.";
 /// What the status line says while a value cell is grabbed.
 pub const GRAB_HINT: &str = "Up and Down change it. Page Up and Page Down by 10%. Enter or Escape lets go.";
 /// What the status line says while a cell is grabbed in the Repeat view,
@@ -130,6 +133,12 @@ impl CanvasModel<'_> {
         let lanes = view.lanes.len();
         let shows = self.grid_shows(module, widget);
         let command = modifiers.shortcut();
+        // A press in the larger view leaves the keys on its cell. They wait
+        // for the release, so no key edits in the middle of a drag; Escape,
+        // which cancels the drag, never gets here.
+        if self.larger && matches!(state.interaction, Interaction::Grid { .. }) {
+            return true;
+        }
         if modifiers.alt {
             return false;
         }
@@ -188,6 +197,9 @@ impl CanvasModel<'_> {
                 false
             }
             Key::Escape if command => false,
+            // The larger view opens inside its grid, so Escape there has
+            // only a grab to let go of, and then closes the view.
+            Key::Escape if self.larger && !cell.grab => false,
             Key::Escape => {
                 if cell.grab {
                     self.end_edit_group(out, true);
@@ -205,7 +217,17 @@ impl CanvasModel<'_> {
                     let by = if up { size } else { -size };
                     self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
                 } else {
+                    // With one lane in blocks, the cell over or under this
+                    // one is a block's steps away.
+                    let block = (lanes == 1 && view.blocks() > 1).then(|| view.columns());
                     let next = match named {
+                        Key::Up if block.is_some() => block
+                            .and_then(|by| step.checked_sub(by))
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
+                        Key::Down if block.is_some() => block
+                            .map(|by| step + by)
+                            .filter(|&step| step < self.grid_drawn(module, widget, lane))
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
                         Key::Up => lane
                             .checked_sub(1)
                             .and_then(|lane| self.drawn_cell(module, widget, lane, step)),
@@ -241,8 +263,9 @@ impl CanvasModel<'_> {
                     self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
                 } else if lanes == 1 {
                     // One lane has no lanes to page through: a page is
-                    // the steps across, as the scrollbar's track pages.
-                    let across = usize::from(view.across);
+                    // the steps across, as the scrollbar's track pages, or
+                    // a block in the larger view.
+                    let across = view.columns();
                     let next = if up {
                         step.saturating_sub(across)
                     } else {
@@ -366,26 +389,89 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The focused cell's ring, inside a step grid: its outer edge on the
-    /// cell's bound, `part_focus_ring_width` screen pixels wide and twice
-    /// that during a grab, with a band of tile colour one screen pixel wide
-    /// inside it, over the cell's frame. So the ring touches only tile
-    /// colour, on both sides, whatever the cell holds, and a grab shows by
-    /// width, not colour (panel-widgets.md, Step grid, Keyboard). `px` is
-    /// one screen pixel in world units. `None` before the grid has data.
-    pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<[Shape; 2]> {
-        let (view, origin, _) = self.grid_parts(module, widget)?;
-        let bound = view.cell_rect(origin, cell.lane, cell.step);
+    /// The focused cell's ring, inside a step grid: `part_focus_ring_width`
+    /// screen pixels wide and twice that during a grab, with a band of tile
+    /// colour one screen pixel wide inside it, over the cell's frame. So the
+    /// ring touches only tile colour, on both sides, whatever the cell
+    /// holds, and a grab shows by width, not colour. Its outer edge is the
+    /// cell's bound, or on a playing cell, the inner edge of the playing
+    /// step's mark, so both show. An empty cell's frame is drawn again
+    /// inside the band, so focus on it is a double line (panel-widgets.md,
+    /// Step grid, Keyboard). `px` is one screen pixel in world units. `None`
+    /// before the grid has data.
+    pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<Marks> {
+        let (view, place, data) = self.grid_parts(module, widget)?;
         let p = self.style;
         let controls = &p.canvas.controls;
         let width = p.canvas.part_focus_ring_width * px * if cell.grab { 2.0 } else { 1.0 };
-        let radius = controls.cell_radius + controls.cell_inset;
-        let inner = bound.expand(-width);
-        let tile = p.surfaces.tile;
-        Some([
-            super::overlay::marks::ring(inner, (radius - width).max(0.0), px, tile),
-            super::overlay::marks::ring(bound, radius, width, p.canvas.part_focus_ring),
-        ])
+        let (tile, colour, edge) = (p.surfaces.tile, p.canvas.part_focus_ring, p.surfaces.control_edge);
+        let within = if self.cell_plays(module, widget, cell.lane, cell.step) {
+            // A playing key has its outline on its own edge, as a ring's
+            // cell has, and a rows cell on its square's.
+            let inset = if view.layout == crate::GridLayout::Keys {
+                controls.cell_inset
+            } else {
+                0.0
+            };
+            inset + super::overlay::playing::depth(px, p)
+        } else {
+            0.0
+        };
+        let form = view.lanes.get(cell.lane)?.form;
+        let held = data
+            .lanes
+            .get(cell.lane)
+            .and_then(|cells| cells.get(cell.step))
+            .copied();
+        let empty = held.is_some_and(|held| held.is_empty(form, data.shows));
+        // A step past the length is thin, so the ring and its band cover its
+        // ends: it is drawn again inside them, closed.
+        let thin = held.filter(|_| data.past_length(cell.lane, cell.step));
+        let mut marks = Marks::default();
+        if view.layout == crate::GridLayout::Ring {
+            let whole = view.sector(place.origin, cell.lane, cell.step, controls.cell_inset);
+            let bound = whole.trim(within);
+            if thin.is_some() {
+                marks.arcs.push(whole.past_length(data.shows, p).fill(tile));
+            }
+            marks.arcs.extend(bound.frame(width + px, tile));
+            marks.arcs.extend(bound.frame(width, colour));
+            if let Some(held) = thin {
+                let body = bound.trim(width + px).past_length(data.shows, p);
+                crate::data_view::ring::cell(held, data.shows, body, p, &mut marks.arcs);
+            } else if empty {
+                marks
+                    .arcs
+                    .extend(bound.trim(width + px).frame(controls.body_edge, edge));
+            }
+            return Some(marks);
+        }
+        let bound = view.cell_rect(place, cell.lane, cell.step).expand(-within);
+        let radius = (controls.cell_radius + controls.cell_inset - within).max(0.0);
+        let round = |by: f32| (radius - by).max(0.0);
+        marks.shapes = vec![
+            super::overlay::marks::ring(bound.expand(-width), round(width), px, tile),
+            super::overlay::marks::ring(bound, radius, width, colour),
+        ];
+        if let Some(held) = thin {
+            let inner = view.cell_rect(place, cell.lane, cell.step).expand(-controls.cell_inset);
+            let within = inner.expand(-(width + px - controls.cell_inset).max(0.0));
+            let old = crate::data_view::thin_body(form, data.shows, inner, p);
+            let body = crate::data_view::thin_body(form, data.shows, within, p);
+            marks.shapes.insert(0, Shape::new(old, 0.0, tile, tile, 0.0));
+            marks
+                .shapes
+                .extend(crate::data_view::thin_cell(form, data.shows, held, body, p));
+        } else if empty {
+            let inside = width + px;
+            marks.shapes.push(super::overlay::marks::ring(
+                bound.expand(-inside),
+                round(inside),
+                controls.body_edge,
+                edge,
+            ));
+        }
+        Some(marks)
     }
 
     /// What the status line says for the focused cell, inside a step grid:
@@ -400,6 +486,7 @@ impl CanvasModel<'_> {
             LaneForm::Gates => GATE_KEYS_HINT,
             LaneForm::Values => VALUE_KEYS_HINT,
             LaneForm::Both => BOTH_KEYS_HINT,
+            LaneForm::Chords if self.grid_picks(module, widget) && self.larger => CHORD_LARGER_KEYS_HINT,
             LaneForm::Chords if self.grid_picks(module, widget) => CHORD_PICK_KEYS_HINT,
             LaneForm::Chords => super::grid_input::CHORD_HINT,
         })

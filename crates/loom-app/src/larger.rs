@@ -13,7 +13,7 @@ use crate::canvas::{CANVAS, View};
 use crate::input_owner::InputOwner;
 use crate::style::{self, Role as ButtonRole};
 use crate::{App, Message};
-use loom_canvas::{CanvasEvent, CanvasModel, ModuleView, Scene, WidgetViewKind};
+use loom_canvas::{CanvasEvent, CanvasModel, GridView, ModuleView, Scene, WidgetViewKind};
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Effects, Element, Layer, Length, TabStep};
 use loom_ui_core::{Color, Point, Size, UiId};
@@ -55,6 +55,10 @@ pub(crate) struct Larger {
     pub(crate) scene: Scene,
     /// The scene's one tile, always selected, so its widget takes the keys.
     pub(crate) selection: BTreeSet<u32>,
+    /// The zoom of its body: [`style::LARGER_ZOOM`] for a curve, and what
+    /// [`grid_zoom`] says for a step grid. Set when the view opens or changes
+    /// size, so no edit moves what is under the pointer.
+    pub(crate) zoom: f32,
     /// A gesture on the widget is going on now.
     gesture: bool,
 }
@@ -65,6 +69,7 @@ impl Default for Larger {
             shown: None,
             scene: Scene::new(Vec::new(), Vec::new()),
             selection: BTreeSet::new(),
+            zoom: style::LARGER_ZOOM,
             gesture: false,
         }
     }
@@ -82,14 +87,17 @@ pub(crate) struct Shown {
     /// The dialog's title and accessible name: the module's name and the
     /// widget's caption, "LFO: Shape", or the name once when they match.
     pub(crate) title: String,
+    /// True when the keys were inside a step grid, on a cell, so they go
+    /// back to the cell they are on at the close.
+    inside: bool,
 }
 
 /// What the dialog draws: its title and size, its readout, and its looks.
 #[derive(PartialEq)]
 struct Model {
     title: String,
-    /// The selected point's or segment's words, as a screen reader says
-    /// them, or nothing.
+    /// The words for the selected point or segment, or the grid's current
+    /// cell, as a screen reader says them, or nothing.
     readout: String,
     size: Size,
     scrim: Color,
@@ -129,7 +137,14 @@ impl App {
         else {
             return;
         };
-        let title = larger_title(&tile.title, &view.label);
+        // A grid of several lanes draws no caption, so the title takes the
+        // name its group has for a screen reader, its slot's label.
+        let ids = view.label.is_empty().then(|| self.a11y_widget_ids(&self.ui_snapshot()));
+        let named = ids
+            .as_ref()
+            .and_then(|ids| Some(ids.detail(module, widget)?.name.as_str()));
+        let title = larger_title(&tile.title, named.unwrap_or(&view.label));
+        let inside = self.a11y.focus_in(from) == Some((module, widget)) && self.a11y.cell.is_some();
         // What the opener holds ends first, as its widget is covered.
         self.release_view(from);
         self.session.larger.shown = Some(Shown {
@@ -137,11 +152,11 @@ impl App {
             module,
             widget,
             title: title.clone(),
+            inside,
         });
         self.session.seen.larger = Some(crate::seen::Seen::default());
         self.refresh_larger();
-        self.a11y.request_in(View::Larger, Some((module, widget)));
-        self.effect(Effects::focus(body_id()));
+        self.focus_larger_widget();
         self.alerts.say(title);
     }
 
@@ -163,7 +178,9 @@ impl App {
         self.session.seen.larger = None;
         self.refresh_larger();
         if self.view_tile(shown.from, shown.module).is_some() {
-            self.a11y.request_in(shown.from, Some((shown.module, shown.widget)));
+            let control = (shown.module, shown.widget);
+            let cell = self.current_cell_in(shown.from, control).filter(|_| shown.inside);
+            self.request_widget(shown.from, control, cell);
             self.effect(Effects::focus(shown.from.id()));
         } else {
             self.effect(Effects::unfocus());
@@ -176,16 +193,30 @@ impl App {
     /// module is deleted or its level is left.
     pub(crate) fn refresh_larger(&mut self) {
         let Some(shown) = self.session.larger.shown.clone() else {
+            let _ = self.session.data_widgets.set_larger(None);
             self.session.larger.scene = Scene::new(Vec::new(), Vec::new());
             self.session.larger.selection.clear();
             return;
         };
         let units = self.larger_units();
-        let scene = self
-            .view_tile(shown.from, shown.module)
-            .and_then(|tile| larger_scene(tile, shown.widget, units));
+        let room = self.larger_room();
+        let tile = self.view_tile(shown.from, shown.module);
+        let widget = tile.and_then(|tile| tile.panel.widgets.get(shown.widget));
+        let grid = match widget.map(|view| &view.kind) {
+            Some(WidgetViewKind::Grid(grid)) => Some(grid_zoom(&enlarged(grid, room), room)),
+            _ => None,
+        };
+        let scene = tile.and_then(|tile| larger_scene(tile, shown.widget, units, room));
         match scene {
             Some(scene) => {
+                self.session.larger.zoom = grid.unwrap_or(style::LARGER_ZOOM);
+                let key = (shown.module, shown.widget);
+                if self.session.data_widgets.set_larger(grid.map(|_| key)) {
+                    let session = &mut self.session;
+                    session
+                        .data_widgets
+                        .refresh(&session.controller, &session.hierarchy, session.grid.newest_any());
+                }
                 self.session.larger.scene = scene;
                 self.session.larger.selection = [shown.module].into();
             }
@@ -217,7 +248,7 @@ impl App {
     pub(crate) fn larger_model(&self) -> CanvasModel<'_> {
         self.base_model(View::Larger, &self.session.larger.scene, self.larger_focus_policy())
             .level(self.session.level_key, None)
-            .panel_zoom(style::LARGER_ZOOM)
+            .panel_zoom(self.session.larger.zoom)
             .in_larger_view()
     }
 
@@ -253,14 +284,22 @@ impl App {
         )
     }
 
-    /// The widget's size in grid units at the larger view's zoom: the
-    /// dialog's room under its title bar.
-    fn larger_units(&self) -> (u8, u8) {
+    /// The room of the dialog's body on screen: between its title and its
+    /// readout.
+    fn larger_room(&self) -> Size {
         let size = self.larger_size();
+        let rows = style::LARGER_TITLE_HEIGHT + style::LARGER_READOUT_HEIGHT;
+        Size::new(
+            size.width - 2.0 * style::LARGER_PADDING,
+            size.height - 2.0 * style::LARGER_PADDING_ENDS - rows,
+        )
+    }
+
+    /// A curve's size in grid units at the larger view's zoom: the dialog's
+    /// room under its title bar.
+    fn larger_units(&self) -> (u8, u8) {
+        let Size { width, height } = self.larger_room();
         let unit = loom_canvas::GRID * style::LARGER_ZOOM;
-        let width = size.width - 2.0 * style::LARGER_PADDING;
-        let height =
-            size.height - 2.0 * style::LARGER_PADDING - style::LARGER_TITLE_HEIGHT - style::LARGER_READOUT_HEIGHT;
         let fit = |room: f32| (room / unit).floor().clamp(4.0, f32::from(u8::MAX)) as u8;
         // The panel's own margin around its widgets takes one unit a side.
         (fit(width).saturating_sub(2), fit(height).saturating_sub(2))
@@ -286,23 +325,52 @@ impl App {
         view.panel_with(larger_id(), Layer::Overlays, model, build);
     }
 
-    /// What the readout under the widget says: the selected point of the
+    /// The current cell of the step grid `control` as `view` draws it, or
+    /// its first, kept inside the steps drawn there. `None` for a curve.
+    fn current_cell_in(&self, view: View, control: (u32, usize)) -> Option<(usize, usize)> {
+        let data = self.session.data_widgets.views_in(view).grid(control.0, control.1)?;
+        let current = self.session.grid_cells.current().get(control.0, control.1);
+        let (lane, step) = current.unwrap_or((0, 0));
+        let lane = lane.min(data.lanes.len().checked_sub(1)?);
+        Some((lane, step.min(data.drawn(lane).checked_sub(1)?)))
+    }
+
+    /// Asks `view` to give `control` the keys, inside a step grid on `cell`.
+    /// What an earlier request named inside a widget is dropped.
+    fn request_widget(&mut self, view: View, control: (u32, usize), cell: Option<(usize, usize)>) {
+        self.a11y.focus_handle = None;
+        self.a11y.focus_cell = cell;
+        self.a11y.focus_piano = None;
+        self.a11y.focus_curve = None;
+        self.a11y.focus_typing = false;
+        self.a11y.request_in(view, Some(control));
+    }
+
+    /// What the readout under the widget says. For a step grid, its current
+    /// cell ([`crate::canvas::access::cell_readout`]), whatever has the
+    /// keys, so the row is never empty. For a curve: the selected point of the
     /// curve, "Point 3 of 7, time 0.25, level 0.80", or segment, "Segment 2
     /// of 6, bend 0.30", in the words a screen reader says for it, while
     /// the curve has the keys. Nothing otherwise.
-    fn larger_readout(&self, shown: &Shown) -> String {
+    pub(crate) fn larger_readout(&self, shown: &Shown) -> String {
+        let tile = self.session.larger.scene.module(shown.module);
+        let widget = tile.and_then(|tile| tile.panel.widgets.get(shown.widget));
+        if let Some(WidgetViewKind::Grid(view)) = widget.map(|view| &view.kind) {
+            let cells = self
+                .session
+                .data_widgets
+                .cells_in(View::Larger, shown.module, shown.widget);
+            return self
+                .current_cell_in(View::Larger, (shown.module, shown.widget))
+                .and_then(|(lane, step)| crate::canvas::access::cell_readout(view, &cells, lane, step))
+                .unwrap_or_default();
+        }
         let focused = self.a11y.focus_in(View::Larger) == Some((shown.module, shown.widget));
         let (Some(part), true) = (self.a11y.curve.map(|curve| curve.part), focused) else {
             return String::new();
         };
-        let view = self
-            .session
-            .larger
-            .scene
-            .module(shown.module)
-            .and_then(|tile| tile.panel.widgets.get(shown.widget));
         let (Some(WidgetViewKind::Curve(view)), Some(data)) = (
-            view.map(|view| &view.kind),
+            widget.map(|view| &view.kind),
             self.session.data_widgets.views().curve(shown.module, shown.widget),
         ) else {
             return String::new();
@@ -352,11 +420,13 @@ impl App {
         self.effect(Effects::focus(close_id()));
     }
 
-    /// Gives the larger view's widget the keys again.
+    /// Gives the larger view's widget the keys, inside a step grid on its
+    /// current cell.
     pub(crate) fn focus_larger_widget(&mut self) {
         if let Some(shown) = &self.session.larger.shown {
             let control = (shown.module, shown.widget);
-            self.a11y.request_in(View::Larger, Some(control));
+            let cell = self.current_cell_in(View::Larger, control);
+            self.request_widget(View::Larger, control, cell);
             self.effect(Effects::focus(body_id()));
         }
     }
@@ -439,7 +509,7 @@ fn larger_word(view: &loom_canvas::WidgetView) -> Option<&'static str> {
 }
 
 /// The dialog's title: the module's name `name` and the widget's caption
-/// `caption`, "LFO: Shape", or the name alone when the two match or the
+/// `caption`, or the slot's label where the widget draws no caption, "LFO: Shape", or the name alone when the two match or the
 /// widget has no caption.
 fn larger_title(name: &str, caption: &str) -> String {
     if caption.is_empty() || caption.eq_ignore_ascii_case(name) {
@@ -457,15 +527,40 @@ fn capitalised(words: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
+/// The zoom a step grid draws at in `room`, the larger view's body: a grid
+/// of one block, and a ring, as large as fits, from 100% to
+/// [`style::LARGER_ZOOM`], and a grid of more blocks at 100%, where a cell
+/// is still a 24 px target (panel-widgets.md, Step grid, In the larger
+/// view).
+fn grid_zoom(grid: &GridView, room: Size) -> f32 {
+    let margin = 2.0 * style::LARGER_GRID_MARGIN;
+    match grid.larger_size() {
+        Some(size) if grid.blocks() == 1 => {
+            let fits = ((room.width - margin) / size.width).min((room.height - margin) / size.height);
+            fits.clamp(1.0, style::LARGER_ZOOM)
+        }
+        _ => 1.0,
+    }
+}
+
+/// `grid` as the larger view draws it in `room`, its body: every step, and
+/// its lane names whole as far as the view has room for them at 100%, beside
+/// its scrollbar.
+fn enlarged(grid: &GridView, room: Size) -> GridView {
+    let beside = 2.0 * style::LARGER_GRID_MARGIN + crate::canvas::canvas_style().scroll_gutter();
+    grid.enlarged().with_whole_names(room.width - beside)
+}
+
 /// The larger view's scene: `tile` alone, with only `widget` shown, at the
 /// panel's corner and `units` in size. A curve leaves room left of it and
 /// a row above and below for its values and axis words, and has no caption,
 /// as the title names it. Every other widget stays in the
 /// panel, hidden, so the widget keeps its index. `None` when the widget
 /// has no larger view.
-fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8)) -> Option<Scene> {
+fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8), room: Size) -> Option<Scene> {
     larger_word(tile.panel.widgets.get(widget)?)?;
     let mut tile = tile.clone();
+    let mut drawn = units;
     for (index, view) in tile.panel.widgets.iter_mut().enumerate() {
         if index == widget {
             view.x = 1;
@@ -483,12 +578,22 @@ fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8)) -> Option<Sce
                 view.given_size = Some((units.0.saturating_sub(axis), units.1.saturating_sub(5)));
                 view.label.clear();
             }
+            // A grid has its own size, of every step its slot holds.
+            if let WidgetViewKind::Grid(grid) = &mut view.kind {
+                **grid = enlarged(grid, room);
+                if let Some(size) = grid.larger_size() {
+                    let units = |room: f32| (room / loom_canvas::GRID).ceil().min(253.0) as u8;
+                    drawn = (units(size.width), units(size.height));
+                    view.given_size = Some(drawn);
+                }
+                view.label.clear();
+            }
         } else {
             view.hidden = true;
         }
     }
-    tile.panel.width = units.0.saturating_add(2);
-    tile.panel.height = units.1.saturating_add(2);
+    tile.panel.width = drawn.0.saturating_add(2);
+    tile.panel.height = drawn.1.saturating_add(2);
     tile.panel.labels.clear();
     tile.panel.frames.clear();
     tile.position = Point::ORIGIN;
@@ -531,7 +636,12 @@ fn build(model: &Model) -> Element {
         .height(Length::Fixed(style::LARGER_READOUT_HEIGHT))
         .width(Length::FILL);
     let dialog = Element::column([title, body, readout])
-        .padding(style::LARGER_PADDING)
+        .padding(loom_ui::Padding {
+            top: style::LARGER_PADDING_ENDS,
+            right: style::LARGER_PADDING,
+            bottom: style::LARGER_PADDING_ENDS,
+            left: style::LARGER_PADDING,
+        })
         .width(Length::Fixed(model.size.width))
         .height(Length::Fixed(model.size.height))
         .background(model.fill)

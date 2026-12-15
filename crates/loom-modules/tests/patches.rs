@@ -176,6 +176,28 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // bass line coming round three times, and the hat at x2. The rows
         // drifting against each other are checked in `tests/seq_lanes.rs`.
         Some("polymeter") => (96_000, &[]),
+        // 2 s holds a bar at 120 BPM: three beats of the groove, then the
+        // last beat, where Buffer Repeat stutters a sixteenth.
+        Some("broken-beat") => (96_000, &[]),
+        // 2 s holds the pendulum's first four strikes, from 0.5 s, and the
+        // hall under them. The swing's timing is checked by its own module
+        // reference.
+        Some("pendulum-bells") => (96_000, &[]),
+        // 1 s holds two beats: four of Markov's eighth notes on the string.
+        Some("markov-strings") => (48_000, &[]),
+        // 2 s holds the first chord's 1.5 s swell. The slow moves of the
+        // attractor and the Matrix's turns are checked by their modules'
+        // tests, not by this render.
+        Some("lorenz-pad") => (96_000, &[]),
+        // 1 s holds the first notes of the phrase as the curve opens the
+        // table.
+        Some("drawn-lead") => (48_000, &[]),
+        // 1 s holds two beats of the riff on both voices.
+        Some("chaos-groove") => (48_000, &[]),
+        // 1 s holds the glissando and the drone as they start.
+        Some("shepard-drift") => (48_000, &[]),
+        // 1 s holds two beats of the two drums and the start of the riser.
+        Some("mandelbrot-kit") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -350,6 +372,9 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/drum-voice.ron", &[5, 6], ONE, ONE),
     ("patch-library/patches/drum-voice.ron", &[6, 6], ONE, ONE),
     ("patch-library/patches/drum-voice.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[6, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[8, 6], ONE, ONE),
     ("patch-library/patches/fm-operator.ron", &[2, 7], ONE, ONE),
     ("patch-library/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
     ("patch-library/patches/fm-operator.ron", &[3, 7], ONE, ONE),
@@ -357,6 +382,35 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/synth-voice.ron", &[2, 5], ONE, ONE),
     ("patch-library/patches/synth-voice.ron", &[2, 12], ONE, ONE),
     ("patch-library/patches/vibrato.ron", &[3, 8], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[4], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[15, 7], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[15, 13], FIVE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[16, 7], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[16, 13], FIVE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[21], ONE, ONE),
+    ("patch-library/patches/drawn-lead.ron", &[9, 4], ONE, ONE),
+    ("patch-library/patches/drawn-lead.ron", &[9, 5], ONE, ONE),
+    ("patch-library/patches/lorenz-pad.ron", &[13], ONE, ONE),
+    ("patch-library/patches/lorenz-pad.ron", &[14], ONE, ONE),
+    ("patch-library/patches/lorenz-pad.ron", &[15, 5], ONE, ONE),
+    ("patch-library/patches/mandelbrot-kit.ron", &[7], ONE, ONE),
+    ("patch-library/patches/mandelbrot-kit.ron", &[8, 6], ONE, ONE),
+    ("patch-library/patches/mandelbrot-kit.ron", &[9, 6], ONE, ONE),
+    ("patch-library/patches/markov-strings.ron", &[4, 16], ONE, ONE),
+    ("patch-library/patches/markov-strings.ron", &[6], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[7, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[7, 13], FIVE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[8, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[8, 13], FIVE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[9, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[9, 13], FIVE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[10, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[10, 13], FIVE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[2, 7], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[2, 10, 4], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's

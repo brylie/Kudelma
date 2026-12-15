@@ -8,12 +8,14 @@
 //!   (rule 11);
 //! - `details/<stem>.json`: everything else about one patch, enough to
 //!   check and open it with no index;
-//! - `patches/<stem>.ron`: the patch file, unchanged.
+//! - `patches/<stem>.ron`: the patch file, unchanged;
+//! - `pictures/<stem>.svg`: its picture.
 //!
 //! The output is byte-stable: patches are sorted by stem, JSON keys are
 //! sorted, and the build time is given, never read from the clock inside
 //! [`write()`]. So the same folder always writes the same files.
 
+use crate::picture::Picture;
 use loom_patch::Patch;
 use loom_patch::metadata::{Credit, Licence, LicenceFilter, link_is_valid};
 use loom_patch::slot::SLOT_KIND;
@@ -84,6 +86,8 @@ pub struct Entry {
     pub bytes: Vec<u8>,
     /// The parsed patch.
     pub patch: Patch,
+    /// Its picture, with the description in words.
+    pub picture: Picture,
 }
 
 /// True when `stem` is lower-case ASCII letters and digits, in groups
@@ -227,6 +231,8 @@ pub fn detail_json(entry: &Entry) -> Value {
         "file": format!("../patches/{}.ron", entry.stem),
         "bytes": entry.bytes.len(),
         "sha256": sha256_hex(&entry.bytes),
+        "picture": format!("../pictures/{}.svg", entry.stem),
+        "picture_description": entry.picture.description,
     })
 }
 
@@ -247,7 +253,7 @@ fn text(value: &Value, pretty: bool) -> String {
 /// Reads every `.ron` file directly in `folder`, sorted by stem, and checks
 /// each stem and each patch's metadata. `load` checks that a patch loads
 /// with this build's modules; it returns why when it does not.
-pub fn read_folder(folder: &Path, load: impl Fn(&Path) -> Result<(), String>) -> Result<Vec<Entry>, Problem> {
+pub fn read_folder(folder: &Path, load: impl Fn(&Path) -> Result<Picture, String>) -> Result<Vec<Entry>, Problem> {
     let listing = std::fs::read_dir(folder).map_err(|e| Problem::Io(format!("{}: {e}", folder.display())))?;
     let mut paths: Vec<PathBuf> = Vec::new();
     for item in listing {
@@ -279,8 +285,13 @@ pub fn read_folder(folder: &Path, load: impl Fn(&Path) -> Result<(), String>) ->
         if patch.has_audio() {
             return Err(Problem::Audio(file));
         }
-        load(&path).map_err(|why| Problem::Patch(file.clone(), why))?;
-        entries.push(Entry { stem, bytes, patch });
+        let picture = load(&path).map_err(|why| Problem::Patch(file.clone(), why))?;
+        entries.push(Entry {
+            stem,
+            bytes,
+            patch,
+            picture,
+        });
     }
     if entries.is_empty() {
         return Err(Problem::Empty);
@@ -305,13 +316,13 @@ fn stems_built_before(out: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Writes the index, the detail files, and the patch copies into `out`,
+/// Writes the index, the detail files, the patch copies, and the pictures into `out`,
 /// making its folders. Deletes the files of a patch that the index of an
 /// earlier build there lists and this one does not; no other file is
 /// touched. Returns the number of patches written.
 pub fn write(entries: &[Entry], out: &Path, built: &str) -> Result<usize, Problem> {
     let io = |path: &Path, e: std::io::Error| Problem::Io(format!("{}: {e}", path.display()));
-    for folder in ["details", "patches"] {
+    for folder in ["details", "patches", "pictures"] {
         let dir = out.join(folder);
         std::fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
     }
@@ -320,7 +331,11 @@ pub fn write(entries: &[Entry], out: &Path, built: &str) -> Result<usize, Proble
         .iter()
         .filter(|stem| !kept.contains(stem.as_str()))
     {
-        for file in [format!("details/{stem}.json"), format!("patches/{stem}.ron")] {
+        for file in [
+            format!("details/{stem}.json"),
+            format!("patches/{stem}.ron"),
+            format!("pictures/{stem}.svg"),
+        ] {
             let path = out.join(file);
             match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(&path, e)),
@@ -335,6 +350,8 @@ pub fn write(entries: &[Entry], out: &Path, built: &str) -> Result<usize, Proble
         std::fs::write(&detail, text(&detail_json(entry), true)).map_err(|e| io(&detail, e))?;
         let copy = out.join("patches").join(format!("{}.ron", entry.stem));
         std::fs::write(&copy, &entry.bytes).map_err(|e| io(&copy, e))?;
+        let picture = out.join("pictures").join(format!("{}.svg", entry.stem));
+        std::fs::write(&picture, &entry.picture.svg).map_err(|e| io(&picture, e))?;
     }
     Ok(entries.len())
 }

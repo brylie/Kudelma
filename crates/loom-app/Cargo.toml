@@ -87,6 +87,7 @@ loom-codecs.workspace = true
 loom-analysis.workspace = true
 loom-test.workspace = true
 loom-patch = { workspace = true, features = ["test-follows"] }
+loom-picture.workspace = true
 # `test-ui`: lets the tests in `tests/` import `Ui`.
 loom-app = { path = ".", features = ["test-ui"] }
 # `testing`: the recording painter, so a test reads what the runtime paints.

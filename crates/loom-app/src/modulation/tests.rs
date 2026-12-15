@@ -199,11 +199,11 @@ fn polarity_follows_the_source_unless_overridden() {
     assert_eq!(reaches(controller.graph())[&(filter, cutoff)], vec![off(0.25, Bipolar)]);
 }
 
-/// The name a module shows on its tile and the name put in front of an
-/// exposed name that is taken are one name, with and without a number, and
-/// for a module this build does not have.
+/// A module is named by its type, with its number only where its level shows
+/// another of the type, and a module this build does not have by its label
+/// or its kind.
 #[test]
-fn an_exposed_name_uses_the_name_the_tile_shows() {
+fn a_module_has_a_number_only_where_it_needs_one() {
     use loom_core::{EngineConfig, create_engine};
 
     let text = r#"Patch(
@@ -224,9 +224,14 @@ fn an_exposed_name_uses_the_name_the_tile_shows() {
     let graph = controller.graph();
     let hierarchy = loom_patch::Hierarchy::from_patch(&patch, graph, ids, controller.registry()).unwrap();
     let names = Names::new(graph, &hierarchy);
-    let hidden = hierarchy.hidden();
-    assert_eq!(names.module(ModuleId(2)), "SVF 2");
-    for (module, _) in graph.nodes() {
-        assert_eq!(hierarchy.module_text(graph, module, &hidden), names.module(module));
-    }
+    let shown: Vec<String> = (1..=6).map(|id| names.module(ModuleId(id))).collect();
+    let expected = [
+        "SVF 1",
+        "SVF 2",
+        "Envelope",
+        "other.thing@1 4",
+        "other.thing@1 5",
+        "Mine",
+    ];
+    assert_eq!(shown, expected);
 }

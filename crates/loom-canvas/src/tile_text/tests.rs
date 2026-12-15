@@ -491,8 +491,12 @@ fn grid_of(names: &[&str]) -> ModuleView {
         })
         .collect();
     let view = crate::GridView {
+        layout: Default::default(),
         lanes,
         across: 4,
+        steps: 4,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };

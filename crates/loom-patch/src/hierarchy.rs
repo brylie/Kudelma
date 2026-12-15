@@ -48,6 +48,8 @@ mod exposed;
 pub use exposed::{ItemIndex, shown_item};
 mod library;
 mod links;
+mod names;
+pub use names::ModuleNumbers;
 mod panels;
 pub use panels::PANEL_FULL;
 mod query;

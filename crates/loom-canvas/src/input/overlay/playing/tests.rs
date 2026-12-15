@@ -3,11 +3,13 @@
 
 use super::*;
 use crate::data_view::{GridCell, GridLaneView, LaneForm};
+use loom_style::DARK;
 
 /// A grid of `lanes` gate lanes, `across` steps wide, each drawing
 /// `drawn` steps of a slot of `steps`.
 fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, GridData) {
     let view = GridView {
+        layout: Default::default(),
         lanes: (0..lanes)
             .map(|lane| GridLaneView {
                 label: format!("Lane {lane}"),
@@ -15,6 +17,9 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
             })
             .collect(),
         across,
+        steps: steps as u8,
+        larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: steps > usize::from(across),
         picker: false,
     };
@@ -54,7 +59,7 @@ fn band(shape: &Shape) -> bool {
 /// to `first`: the outlines and markers, without their bands.
 fn marks_of(view: &GridView, data: &GridData, first: usize, playing: GridPlaying) -> Vec<Shape> {
     let place = GridPlace::new(Point::new(0.0, 0.0), first);
-    let mut shapes = shapes(view, data, place, &playing, 1.0, &loom_style::DARK);
+    let mut shapes = shapes(view, data, place, &playing, 1.0, &loom_style::DARK).shapes;
     shapes.retain(|shape| !band(shape));
     shapes
 }
@@ -196,11 +201,98 @@ fn the_outline_keeps_its_width_on_screen() {
     let place = GridPlace::new(Point::new(0.0, 0.0), 0);
     let controls = &loom_style::DARK.canvas.controls;
     for px in [1.0, 0.5] {
-        let drawn = shapes(&view, &data, place, &playing, px, &loom_style::DARK);
+        let drawn = shapes(&view, &data, place, &playing, px, &loom_style::DARK).shapes;
         let (outline, inside) = (&drawn[0], &drawn[1]);
         assert_eq!(outline.border_width(), controls.playing_width * px);
         assert!(band(inside), "{px}");
         assert_eq!(inside.border_width(), controls.edge * px);
         assert_eq!(rect_of(inside), rect_of(outline).expand(-controls.playing_width * px));
+    }
+}
+
+/// On a ring each lane marks its own step: the outline inside the cell's
+/// edge and a strip outside it, so two lanes on different steps each show
+/// theirs. One display for every lane marks each ring's cell, not a column.
+#[test]
+fn each_ring_marks_its_step_with_a_strip_outside_it() {
+    let (rows, data) = grid(2, 8, 8, 8);
+    let view = GridView {
+        layout: crate::GridLayout::Ring,
+        ..rows
+    };
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    for (steps, column) in [([2, 5], false), ([3, 3], true)] {
+        let playing = GridPlaying {
+            steps: steps.map(Some).to_vec(),
+            column,
+        };
+        let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+        assert!(marks.shapes.is_empty());
+        let mut expected = Vec::new();
+        // Marks come by step, then by lane.
+        for (lane, step) in steps.into_iter().enumerate() {
+            let cell = view.sector(Point::ORIGIN, lane, step, DARK.canvas.controls.cell_inset);
+            let arcs = ring::playing(cell, 1.0, &DARK);
+            let colour = cell.fill(DARK.roles.light_on).colour();
+            assert_eq!(arcs.last().unwrap().colour(), colour, "the strip");
+            expected.extend(arcs);
+        }
+        let bytes = |arcs: &[ArcShape]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
+        assert_eq!(bytes(&marks.arcs), bytes(&expected), "{steps:?}");
+    }
+}
+
+/// In the larger view the marker stands over the step numbers' row, in the
+/// block that holds the playing step, and never on a number.
+#[test]
+fn the_marker_stands_over_the_numbers_in_its_block() {
+    let (view, data) = grid(2, 16, 40, 40);
+    let view = view.enlarged();
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let playing = GridPlaying {
+        steps: vec![Some(20), Some(20)],
+        column: false,
+    };
+    let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+    let [x, y, width, height] = marks.shapes.last().expect("a marker").rect();
+    let marker = Rect::new(Point::new(x, y), Size::new(width, height));
+    let cell = view.cell_rect(place, 0, 20);
+    let number = view.number_at(place.origin, 20);
+    assert_eq!(marker.center_x(), cell.center_x());
+    assert!(marker.y + marker.height <= number.y - 7.5, "{marker:?} over {number:?}");
+    assert!(
+        marker.y >= view.cell_rect(place, 1, 4).y + 30.0,
+        "under the block above"
+    );
+}
+
+/// A playing key has the outline on its own edge and a strip joined to it on
+/// its outer side: over an upper key, and under a lower one.
+#[test]
+fn a_playing_key_has_a_strip_on_its_outer_side() {
+    let (mut view, data) = grid(1, 12, 12, 12);
+    view.layout = crate::GridLayout::Keys;
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let controls = &DARK.canvas.controls;
+    for (key, upper) in [(0, false), (1, true), (4, false), (10, true)] {
+        let playing = GridPlaying {
+            steps: vec![Some(key)],
+            column: false,
+        };
+        let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+        let [line, _, strip] = &marks.shapes[..] else {
+            panic!("an outline, its band, and a strip: {}", marks.shapes.len());
+        };
+        let drawn = view.cell_rect(place, 0, key).expand(-controls.cell_inset);
+        assert_eq!(rect_of(line), drawn);
+        let strip = rect_of(strip);
+        let (top, bottom) = (strip.y, strip.y + strip.height);
+        if upper {
+            assert_eq!(top, drawn.y - controls.cell_strip);
+            assert!(bottom > drawn.y, "joined to the outline");
+        } else {
+            assert_eq!(bottom, drawn.y + drawn.height + controls.cell_strip);
+            assert!(top < drawn.y + drawn.height, "joined to the outline");
+        }
     }
 }

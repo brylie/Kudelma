@@ -12,8 +12,11 @@ fn library_folder() -> PathBuf {
 
 /// A load check that passes every patch, for tests about the rest of the
 /// build.
-fn loads(_: &Path) -> Result<(), String> {
-    Ok(())
+fn loads(_: &Path) -> Result<Picture, String> {
+    Ok(Picture {
+        svg: "<svg/>".into(),
+        description: "1 module.".into(),
+    })
 }
 
 /// A small library patch with all the metadata the library needs.
@@ -167,6 +170,9 @@ fn a_detail_file_opens_its_patch_alone() {
     let detail: Value = serde_json::from_str(&std::fs::read_to_string(details.join("drone.json")).unwrap()).unwrap();
     let patch = std::fs::read(details.join(detail["file"].as_str().unwrap())).unwrap();
     assert_eq!(patch, GOOD.as_bytes(), "the patch file, unchanged");
+    let picture = std::fs::read_to_string(details.join(detail["picture"].as_str().unwrap())).unwrap();
+    assert_eq!(picture, "<svg/>");
+    assert_eq!(detail["picture_description"], "1 module.");
     assert_eq!(detail["bytes"], patch.len());
     assert_eq!(detail["sha256"], sha256_hex(&patch));
     assert_eq!(detail["description"], "A held sine.");
@@ -288,7 +294,9 @@ fn a_dropped_patch_leaves_no_files_behind() {
     for (file, there) in [
         ("details/a.json", true),
         ("patches/a.ron", true),
+        ("pictures/a.svg", true),
         ("details/b.json", false),
+        ("pictures/b.svg", false),
         ("patches/b.ron", false),
     ] {
         assert_eq!(out.path().join(file).exists(), there, "{file}");
