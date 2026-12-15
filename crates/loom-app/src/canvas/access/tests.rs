@@ -124,3 +124,19 @@ fn a_grab_is_said_and_a_let_go_only_on_its_cell() {
     assert_eq!(grab_said(at(3, true), None), None, "Tab leaves");
     assert_eq!(grab_said(None, at(3, false)), None, "Enter goes inside");
 }
+
+/// The larger view's readout says the cell, what it holds, and only the
+/// attributes that are not at their defaults.
+#[test]
+fn a_readout_adds_only_the_attributes_that_are_set() {
+    let mut cells = gates(16, |step| step == 4);
+    cells[5].chance = 0.5;
+    cells[5].accent = true;
+    let (view, cells) = one_lane("Snare", LaneForm::Gates, cells);
+    let said = |step| cell_readout(&view, &cells, 0, step);
+    assert_eq!(said(4).as_deref(), Some("Snare, step 5 of 16, on"));
+    let set = said(5).expect("a cell");
+    assert!(set.starts_with("Snare, step 6 of 16, off, chance 50%, accent"), "{set}");
+    assert!(!set.contains("repeat"), "{set}");
+    assert_eq!(said(16), None, "no such step");
+}

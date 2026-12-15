@@ -745,8 +745,8 @@ fn a_lane_past_its_length_has_a_mark_and_thin_cells() {
     let thin = Shape::new(strip, controls.cell_radius, value, value, controls.body_edge);
     let room = view.mark_rect(place, &short, 0, inset).unwrap();
     let line = Rect::new(
-        Point::new(room.center().x - controls.edge / 2.0, room.y + inset),
-        Size::new(controls.edge, side - 2.0 * inset),
+        Point::new(room.center().x - controls.length_mark_width / 2.0, room.y + inset),
+        Size::new(controls.length_mark_width, side - 2.0 * inset),
     );
     assert!(same(&shapes[2..4], &[thin, Shape::new(line, 0.0, edge, edge, 0.0)]));
     let cell = inner(1, 1);

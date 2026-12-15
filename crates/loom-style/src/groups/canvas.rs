@@ -507,6 +507,11 @@ crate::group! {
         /// Between two blocks of a step grid in the larger view
         /// (panel-widgets.md, Step grid, In the larger view).
         block_gap: Spacing,
+        /// The width of a lane's length mark, in world units, on a tile and
+        /// in the larger view: wide enough to keep 3:1 where its edges fall
+        /// between two pixels, at the default zoom too (panel-widgets.md,
+        /// Step grid, Length mark).
+        length_mark_width: Stroke,
         /// The width of a curve's live position line, in world units, in
         /// `faces.now` (panel-widgets.md, Curve, Live position).
         curve_now_width: Stroke,

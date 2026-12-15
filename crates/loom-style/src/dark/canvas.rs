@@ -199,6 +199,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         curve_expand_width: 1.5,
         curve_expand_target: 24.0,
         block_gap: 8.0,
+        length_mark_width: 2.0,
         curve_now_width: 1.5,
         curve_now_dot: 10.0,
         curve_line_target: 6.0,

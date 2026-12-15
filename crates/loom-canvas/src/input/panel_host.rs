@@ -43,7 +43,8 @@ impl CanvasModel<'_> {
         let hold = |origin: f32, start: f32, length: f32, room: f32| {
             let spare = room / zoom - length;
             if centred && spare > 0.0 {
-                return start - spare * 0.5;
+                // On a whole pixel, so its cells and marks have clean edges.
+                return ((start - spare * 0.5) * zoom).round() / zoom;
             }
             origin.clamp(start, start + (-spare).max(0.0))
         };

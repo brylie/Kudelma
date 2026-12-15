@@ -119,7 +119,7 @@ fn each_step_has_its_number_outside_the_cells() {
     for step in 0..40 {
         let at = view.number_at(place.origin, step);
         let cell = view.cell_rect(place, 0, step);
-        assert_eq!((at.x, at.y), (cell.center_x(), cell.y - 22.5));
+        assert_eq!((at.x, at.y), (cell.center_x(), cell.y - 7.5));
         assert_eq!(view.cell_at(place, &cells, at), None);
     }
     let ring = GridView {

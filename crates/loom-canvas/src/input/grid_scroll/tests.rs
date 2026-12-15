@@ -741,3 +741,59 @@ fn a_lane_scrolled_out_of_view_hands_its_cell_to_another() {
     assert_eq!(rig.field(), None);
     assert_eq!(rig.on(), Some((GATE, 7, false)));
 }
+
+/// A paint on a scrolled grid reaches the steps in view past the number
+/// the grid draws across, and not only the first of them.
+#[test]
+fn a_paint_on_a_scrolled_grid_reaches_every_step_in_view() {
+    let now = Instant::now();
+    let mut rig = Rig::new(12);
+    rig.views.set_first(TILE, GRID_WIDGET, 6);
+    let (from, to) = (rig.cell(GATE, 7), rig.cell(GATE, 9));
+    let mut events = rig.press(from, now);
+    events.extend(rig.move_to(to, now));
+    events.extend(rig.release(to, now));
+    let painted: BTreeSet<usize> = (edits(&events).iter())
+        .filter_map(|(edit, _)| match edit {
+            GridEdit::Set { steps, .. } => Some(steps.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(painted, BTreeSet::from([7, 8, 9]));
+}
+
+/// In the larger view a grid of one lane wraps into blocks, so Up and Down
+/// move 16 steps, to the cell seen over or under, and stay put where there
+/// is none; with two lanes they move between the lanes.
+#[test]
+fn up_and_down_on_one_lane_move_a_block() {
+    let now = Instant::now();
+    let larger = |lanes: usize| {
+        let mut rig = Rig::new(40);
+        let mut tile = rig.scene.modules()[0].clone();
+        if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+            view.lanes.truncate(lanes);
+            view.steps = 40;
+            **view = view.enlarged();
+        }
+        rig.scene = Scene::new(vec![tile], Vec::new());
+        rig.enter(now);
+        rig
+    };
+    let mut rig = larger(1);
+    let mut after = |key: Key| {
+        rig.key(key, now);
+        rig.on().expect("the keys stay inside").1
+    };
+    assert_eq!(after(Key::Up), 0, "nothing over the first block");
+    assert_eq!(after(Key::Down), 16);
+    for _ in 0..8 {
+        after(Key::Right);
+    }
+    assert_eq!(after(Key::Down), 24, "no step 40 in the short last block");
+    assert_eq!(after(Key::Up), 8);
+    let mut rig = larger(2);
+    rig.key(Key::Down, now);
+    assert_eq!(rig.on(), Some((LEVEL, 0, false)));
+}

@@ -351,10 +351,11 @@ fn a_step_grid_opens_as_a_pattern() {
     let _ = ui.redraw();
     let shown = ui.app().session.larger.shown.as_ref().expect("the view is open");
     let tile = ui.app().session.scene.module(1).expect("the tile");
-    assert_eq!(
-        shown.title,
-        super::larger_title(&tile.title, &tile.panel.widgets[grid].label)
+    assert!(
+        tile.panel.widgets[grid].label.is_empty(),
+        "its lanes have names, so it has no caption"
     );
+    assert_eq!(shown.title, format!("{}: Steps", tile.title), "its slot's label");
     assert_eq!(ui.app().input_owner(), InputOwner::Larger);
 }
 

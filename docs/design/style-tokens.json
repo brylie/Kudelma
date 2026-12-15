@@ -2603,6 +2603,17 @@
           }
         }
       },
+      "length_mark_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of a lane's length mark, in world units, on a tile and in the larger view: wide enough to keep 3:1 where its edges fall between two pixels, at the default zoom too (panel-widgets.md, Step grid, Length mark).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "curve_now_width": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },

@@ -187,7 +187,7 @@ impl GridView {
     }
 
     /// The rows over a block's lanes, in canvas units: the marker's, and in
-    /// the larger view the step numbers' above it.
+    /// the larger view the step numbers' under it, right over the cells.
     fn head(&self) -> f32 {
         if self.larger { 2.0 * GRID } else { GRID }
     }
@@ -217,14 +217,20 @@ impl GridView {
         ))
     }
 
+    /// The room between a block's first lane and its marker row, in canvas
+    /// units: the step numbers' row in the larger view.
+    pub(crate) fn under_marker(&self) -> f32 {
+        self.head() - GRID
+    }
+
     /// Where step `step`'s number goes in the larger view: the middle of
-    /// its row over the step's column, or outside the outermost ring.
+    /// its row right over the step's column, or outside the outermost ring.
     pub fn number_at(&self, origin: Point, step: usize) -> Point {
         if self.layout == GridLayout::Ring {
             return self.ring_number(origin, step);
         }
         let cell = self.cell_rect(GridPlace::new(origin, 0), 0, step);
-        Point::new(cell.center_x(), cell.y - 1.5 * GRID)
+        Point::new(cell.center_x(), cell.y - 0.5 * GRID)
     }
 
     /// The square of the expand mark, `mark` on a side, on a tile's grid at
@@ -1149,9 +1155,10 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         // The length mark: an upright line in the gap after the last played
         // cell, as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
         if let Some(room) = view.mark_rect(place, data, lane, inset) {
+            let width = controls.length_mark_width;
             let line = Rect::new(
-                Point::new(room.center().x - controls.edge / 2.0, room.y + inset),
-                Size::new(controls.edge, room.height - 2.0 * inset),
+                Point::new(room.center().x - width / 2.0, room.y + inset),
+                Size::new(width, room.height - 2.0 * inset),
             );
             let edge = style.surfaces.control_edge;
             shapes.push(Shape::new(line, 0.0, edge, edge, 0.0));

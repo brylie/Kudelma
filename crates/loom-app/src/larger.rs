@@ -137,7 +137,13 @@ impl App {
         else {
             return;
         };
-        let title = larger_title(&tile.title, &view.label);
+        // A grid of several lanes draws no caption, so the title takes the
+        // name its group has for a screen reader, its slot's label.
+        let ids = view.label.is_empty().then(|| self.a11y_widget_ids(&self.ui_snapshot()));
+        let named = ids
+            .as_ref()
+            .and_then(|ids| Some(ids.detail(module, widget)?.name.as_str()));
+        let title = larger_title(&tile.title, named.unwrap_or(&view.label));
         let inside = self.a11y.focus_in(from) == Some((module, widget)) && self.a11y.cell.is_some();
         // What the opener holds ends first, as its widget is covered.
         self.release_view(from);
@@ -503,7 +509,7 @@ fn larger_word(view: &loom_canvas::WidgetView) -> Option<&'static str> {
 }
 
 /// The dialog's title: the module's name `name` and the widget's caption
-/// `caption`, "LFO: Shape", or the name alone when the two match or the
+/// `caption`, or the slot's label where the widget draws no caption, "LFO: Shape", or the name alone when the two match or the
 /// widget has no caption.
 fn larger_title(name: &str, caption: &str) -> String {
     if caption.is_empty() || caption.eq_ignore_ascii_case(name) {
