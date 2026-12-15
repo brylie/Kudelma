@@ -59,6 +59,7 @@ fn scene_laid(hidden: bool, layout: crate::GridLayout) -> Scene {
         across: 4,
         steps: 4,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };

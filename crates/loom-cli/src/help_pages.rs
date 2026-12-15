@@ -428,11 +428,14 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             format!("Readout: {display}")
         }
         WidgetKind::Ring { steps } => {
+            // The length goes with the name, as the description is a whole
+            // sentence.
+            let of = param(steps);
             let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
-                || format!("`{}`", w.bind()),
-                |v| format!("{}: {}", name(v.label, v.name), cell(v.description)),
+                || format!("`{}`, out of {of}", w.bind()),
+                |v| format!("{}, out of {of}: {}", name(v.label, v.name), cell(v.description)),
             );
-            format!("Ring: {display}, out of {}", param(steps))
+            format!("Ring: {display}")
         }
         WidgetKind::Meter if d.meter_display(w).is_some() => {
             let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(

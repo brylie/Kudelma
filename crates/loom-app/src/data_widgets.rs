@@ -81,6 +81,7 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) 
         across: spec.across,
         steps: slot_steps(d, widget),
         larger: false,
+        names: loom_canvas::LABEL_UNITS,
         layout: match spec.layout {
             loom_core::GridLayout::Rows => loom_canvas::GridLayout::Rows,
             loom_core::GridLayout::Ring => loom_canvas::GridLayout::Ring,

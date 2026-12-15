@@ -15,6 +15,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         across: 16,
         steps: 16,
         larger: false,
+        names: loom_canvas::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -89,10 +90,7 @@ fn a_one_lane_grid_says_its_lane_first() {
         format!("Enter goes inside. {LARGER_KEYS}")
     );
     // Inside the larger view no key opens one.
-    assert_eq!(
-        grid_description("Rhythm", &two.enlarged(), Some(&cells)),
-        "Enter goes inside."
-    );
+    assert_eq!(grid_description("Rhythm", &two.enlarged(), Some(&cells)), "");
 }
 
 /// A grab is said, and a let-go only on the same cell: a lane made shorter

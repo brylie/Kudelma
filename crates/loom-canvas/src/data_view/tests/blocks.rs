@@ -12,6 +12,7 @@ fn on_a_tile(lanes: usize, steps: u8) -> GridView {
         across: steps.min(16),
         steps,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: steps > 16,
         picker: false,
     }
@@ -173,4 +174,23 @@ fn the_expand_mark_stands_clear_of_the_cells() {
         }
         assert_eq!(view.enlarged().expand(rect, 12.0), None);
     }
+}
+
+/// The names column widens to the longest name and no farther. A name too
+/// long for the room is cut with "…", and the grid keeps inside the room.
+#[test]
+fn a_name_too_long_for_the_larger_view_is_cut() {
+    let named = |label: &str, room: f32| {
+        let mut view = on_a_tile(2, 64).enlarged();
+        view.lanes[1].label = label.into();
+        let view = view.with_whole_names(room);
+        let width = view.larger_size().expect("a larger grid").width;
+        assert!(width <= room, "{width} in {room}");
+        (view.names, view.lane_name(1).into_owned())
+    };
+    let (units, shown) = named("Closed hat", 1000.0);
+    assert!(units > LABEL_UNITS && units < 8, "{units}");
+    assert_eq!(shown, "Closed hat");
+    let (_, shown) = named("The second closed hat, played with the other hand", 600.0);
+    assert!(shown.ends_with('…') && shown.len() > 10, "{shown}");
 }

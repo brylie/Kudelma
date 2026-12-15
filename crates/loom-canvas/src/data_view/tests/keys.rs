@@ -12,6 +12,7 @@ fn keys() -> GridView {
         across: 12,
         steps: 12,
         larger: false,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     }

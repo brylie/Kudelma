@@ -202,7 +202,7 @@ fn the_grid_s_expand_mark_opens_it() {
     let button = grid.clone().with("expand");
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&button);
-    assert_eq!((node.role(), node.name()), (Role::Button, Some("Larger view")));
+    assert_eq!((node.role(), node.name()), (Role::Button, Some("Larger view, Rows")));
     let group = tree.node_by_id(&grid);
     assert!(
         group
@@ -316,4 +316,225 @@ fn the_larger_keys_say_their_notes() {
     assert_eq!(readout(&ui), "Scale, C sharp, off");
     let (view, _) = drawn(&ui);
     assert_eq!(view.layout, loom_canvas::GridLayout::Keys);
+}
+
+/// Where `rect` is whole inside `view`, up and down.
+fn whole_in(rect: Rect, view: Rect) -> bool {
+    rect.y >= view.y && rect.y + rect.height <= view.y + view.height
+}
+
+/// A key never edits a cell out of sight: with the keys on the first cell
+/// and the wheel at the end, Space flips the cell and shows it. A screen
+/// reader's Focus on the cell the keys are on already shows it too.
+#[test]
+fn a_key_and_a_reader_s_focus_show_a_cell_scrolled_away() {
+    let mut ui = open_in("length", (1440.0, 900.0));
+    let view = body(&mut ui);
+    let _ = ui.move_to(view.center());
+    for by_key in [true, false] {
+        wheel(&mut ui, -9000.0);
+        assert!(!whole_in(cell(&mut ui, 0, 0), view), "scrolled away");
+        if by_key {
+            tap(&mut ui, Key::Space);
+        } else {
+            ui.a11y_action(&cell_id("length", 0, 0), Action::Focus);
+        }
+        settle(&mut ui);
+        assert_eq!(readout(&ui), "Row 1, step 1 of 64, on");
+        assert!(whole_in(cell(&mut ui, 0, 0), view), "by key: {by_key}");
+    }
+}
+
+/// A window made smaller keeps the focused cell in view (WCAG 2.2, SC
+/// 2.4.11).
+#[test]
+fn a_smaller_window_keeps_the_focused_cell_in_view() {
+    let mut ui = open_in("length", (1440.0, 900.0));
+    ui.a11y_action(&cell_id("length", 6, 62), Action::Focus);
+    settle(&mut ui);
+    for size in [(1440.0, 500.0), (800.0, 480.0)] {
+        ui.resize(size.0, size.1);
+        settle(&mut ui);
+        let (at, view) = (cell(&mut ui, 6, 62), body(&mut ui));
+        assert!(whole_in(at, view), "{at:?} in {view:?} at {size:?}");
+    }
+}
+
+/// Presses and lets go at `at`, in the window.
+fn click(ui: &mut Ui, at: Point) {
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.release();
+    settle(ui);
+}
+
+/// A click on a cell gives it the keys, so Right goes on from there. A press
+/// beside the cells leaves them where they are.
+#[test]
+fn a_click_leaves_the_keys_on_its_cell() {
+    let mut ui = open_in("length", (1440.0, 900.0));
+    let fifth = cell(&mut ui, 0, 4).center();
+    click(&mut ui, fifth);
+    assert_eq!(readout(&ui), "Row 1, step 5 of 64, on");
+    tap(&mut ui, Key::Right);
+    settle(&mut ui);
+    assert_eq!(readout(&ui), "Row 1, step 6 of 64, off");
+    let name = cell(&mut ui, 0, 0);
+    click(&mut ui, Point::new(name.x - 20.0, name.center_y()));
+    let view = body(&mut ui);
+    click(&mut ui, Point::new(view.x + 3.0, view.center_y()));
+    tap(&mut ui, Key::Right);
+    settle(&mut ui);
+    assert_eq!(readout(&ui), "Row 1, step 7 of 64, off");
+}
+
+/// While a press paints, the keys wait, so none edits in the middle of the
+/// drag.
+#[test]
+fn the_keys_wait_for_a_held_press() {
+    let mut ui = open_in("length", (1440.0, 900.0));
+    let fifth = cell(&mut ui, 0, 4).center();
+    let _ = ui.move_to(fifth);
+    let _ = ui.press();
+    tap(&mut ui, Key::Space);
+    tap(&mut ui, Key::Right);
+    settle(&mut ui);
+    assert_eq!(readout(&ui), "Row 1, step 5 of 64, on");
+    let _ = ui.release();
+    tap(&mut ui, Key::Space);
+    settle(&mut ui);
+    assert_eq!(readout(&ui), "Row 1, step 5 of 64, off");
+}
+
+/// The view opens on the tile's current cell, in whichever block that is,
+/// and shows it. Closing it gives the keys back to the cell they are on,
+/// since they were inside when it opened, and the tile shows that cell.
+#[test]
+fn it_opens_on_a_later_block_s_cell_and_gives_the_keys_back() {
+    let mut ui = sequence(Pattern::empty());
+    ui.resize(1440.0, 900.0);
+    let on_tile = |lane: u64, step: u64| {
+        let grid = crate::a11y::tree::tile_id(1).with("grid").with("length");
+        grid.with("lane").with(lane).with(step)
+    };
+    // Focus, then End: the tile scrolls to step 64.
+    ui.a11y_action(&on_tile(5, 0), Action::Focus);
+    settle(&mut ui);
+    tap(&mut ui, Key::End);
+    settle(&mut ui);
+    let widget = grid_of(&ui, "length");
+    let first = |ui: &Ui| ui.app().session.data_widgets.views_in(View::Canvas).first(1, widget);
+    assert_eq!(first(&ui), 48);
+    let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
+    settle(&mut ui);
+    assert!(is_open(&ui), "Ctrl+Enter inside the grid opens it");
+    assert_eq!(readout(&ui), "Row 6, step 64 of 64, off");
+    let (at, view) = (cell(&mut ui, 5, 63), body(&mut ui));
+    assert!(whole_in(at, view));
+    tap(&mut ui, Key::Left);
+    settle(&mut ui);
+    tap(&mut ui, Key::Escape);
+    settle(&mut ui);
+    assert!(!is_open(&ui));
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&on_tile(5, 62)));
+    assert_eq!(first(&ui), 48, "the tile kept its own scroll");
+}
+
+/// A grid's own menu has "Open larger view".
+#[test]
+fn the_grid_s_menu_opens_it() {
+    let mut ui = sequence(Pattern::empty());
+    let grid = crate::a11y::tree::tile_id(1).with("grid").with("length");
+    ui.a11y_action(&grid, Action::Focus);
+    settle(&mut ui);
+    let _ = ui.tap(Key::Enter, Modifiers::ALT);
+    let _ = ui.redraw();
+    assert!(menu_offers_larger(&ui));
+    ui.a11y_action(&open_larger_item(), Action::Click);
+    settle(&mut ui);
+    let shown = ui.app().session.larger.shown.as_ref().expect("open");
+    assert_eq!(shown.widget, grid_of(&ui, "length"));
+}
+
+/// A screen reader opens a cell's menu in the larger view, whose Reset acts
+/// on that cell.
+#[test]
+fn a_reader_opens_a_cell_s_menu_inside() {
+    let mut ui = open_in("length", (1440.0, 900.0));
+    ui.a11y_action(&cell_id("length", 2, 40), Action::Click);
+    settle(&mut ui);
+    let widget = grid_of(&ui, "length");
+    let on = |ui: &Ui| {
+        let views = ui.app().session.data_widgets.views_in(View::Larger);
+        views.grid(1, widget).expect("the grid").lanes[2][40].on
+    };
+    assert!(on(&ui));
+    ui.a11y_action(&cell_id("length", 2, 40), Action::ShowContextMenu);
+    let menu = ui.app().menu_model().expect("the cell's menu");
+    assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    settle(&mut ui);
+    assert!(!on(&ui));
+}
+
+/// A window that changes size sets the zoom of one block again and keeps
+/// the grid in the middle.
+#[test]
+fn a_resize_sets_the_zoom_and_keeps_the_grid_centred() {
+    let mut ui = open_in("scale", (1440.0, 900.0));
+    for (width, height) in [(700.0, 420.0), (1440.0, 900.0)] {
+        ui.resize(width, height);
+        settle(&mut ui);
+        let zoom = ui.app().session.larger.zoom;
+        assert_eq!(zoom < crate::style::LARGER_ZOOM, width < 1000.0, "{zoom}");
+        let (_, rect) = drawn(&ui);
+        let grid = ui.view(View::Larger).expect("open").rect_to_window(rect);
+        let view = body(&mut ui);
+        assert!((grid.center_x() - view.center_x()).abs() < 1.0, "{grid:?} in {view:?}");
+        assert!((grid.center_y() - view.center_y()).abs() < 1.0, "{grid:?} in {view:?}");
+    }
+}
+
+/// The names column is as wide as its longest name where the view has room,
+/// and never takes room from 16 steps at 100%: the smallest view shows no
+/// sideways scroll.
+#[test]
+fn the_names_show_whole_where_there_is_room() {
+    let mut ui = open_in("pattern", (1440.0, 900.0));
+    let whole = |view: &GridView| (0..view.lanes.len()).all(|lane| view.lane_name(lane) == view.lanes[lane].label);
+    let (view, _) = drawn(&ui);
+    assert!(view.names > loom_canvas::LABEL_UNITS && whole(&view), "{}", view.names);
+    ui.resize(640.0, 360.0);
+    settle(&mut ui);
+    let (view, rect) = drawn(&ui);
+    let zoom = ui.app().session.larger.zoom;
+    assert!(zoom >= 1.0);
+    assert!(
+        rect.width * zoom <= body(&mut ui).width,
+        "{rect:?}, {} units",
+        view.names
+    );
+}
+
+/// A screen reader's presses of Increment on one cell of the larger view
+/// join into one undo step, as they do on the tile.
+#[test]
+fn repeated_increments_are_one_undo_step() {
+    let mut ui = open_in("pattern", (1440.0, 900.0));
+    let widget = grid_of(&ui, "pattern");
+    let value = |ui: &Ui| {
+        let views = ui.app().session.data_widgets.views_in(View::Larger);
+        views.grid(1, widget).expect("the grid").lanes[2][3].value
+    };
+    let before = value(&ui);
+    for _ in 0..3 {
+        ui.a11y_action(&cell_id("pattern", 2, 3), Action::Increment);
+        let _ = ui.redraw();
+    }
+    assert!(value(&ui) > before + 0.02, "{}", value(&ui));
+    ui.wait(std::time::Duration::from_secs(5));
+    settle(&mut ui);
+    ui.app_mut().undo();
+    settle(&mut ui);
+    assert_eq!(value(&ui), before, "one undo takes all three");
 }

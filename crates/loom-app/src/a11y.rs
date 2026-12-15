@@ -1111,12 +1111,21 @@ impl crate::App {
                     _ => return Vec::new(),
                 },
             };
-            // In the larger view it opens at the corner of the widget,
-            // whose tile has no frame there.
+            // In the larger view it opens at the cell, or else at the corner
+            // of the widget, whose tile has no frame there.
             let shown = match self.view_of_tile(module) {
                 View::Larger => widget
-                    .and_then(|widget| self.session.larger.scene.module(module)?.widget_bounds(widget))
-                    .map(|rect| rect.position())
+                    .and_then(|widget| {
+                        let tile = self.session.larger.scene.module(module)?;
+                        let corner = tile.widget_bounds(widget)?.position();
+                        Some(match (&tile.panel.widgets.get(widget)?.kind, cell) {
+                            (loom_canvas::WidgetViewKind::Grid(view), Some((lane, step))) => {
+                                let place = loom_canvas::GridPlace::new(corner, 0);
+                                view.cell_rect(place, lane, step).position()
+                            }
+                            _ => corner,
+                        })
+                    })
                     .zip(self.a11y.larger),
                 _ => (snapshot.tiles.iter().find(|tile| tile.id == module))
                     .map(|tile| loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y))

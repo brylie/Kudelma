@@ -957,14 +957,17 @@ impl App {
     fn edit_group_in(&self, view: View) -> loom_canvas::EditGroupView {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
+        // Under an open larger view the other views hear of no group. They
+        // have no keys, so each would end the group on its next turn, and a
+        // screen reader's repeated Increment would be many undo steps.
+        if self.session.larger.shown.is_some() && view != View::Larger {
+            return EditGroupView::Closed;
+        }
         // A step grid's click waits for a second press, and a drag's wait
         // for room for the moment the status line says so. The pointer, not
         // the keys, made it, so the view that drew the grid wakes for it
-        // whichever view has the keys; waking both does no harm. Under an
-        // open larger view the others hear nothing of it: the canvas there
-        // has no keys, so it would ask to end the group on every turn.
-        let covered = self.session.larger.shown.is_some() && view != View::Larger;
-        if let Some(due) = self.grid_group_due().filter(|_| !covered) {
+        // whichever view has the keys; waking both does no harm.
+        if let Some(due) = self.grid_group_due() {
             return EditGroupView::Open { due };
         }
         // Only the view with the keys hears the key that ends the group:

@@ -164,6 +164,14 @@ impl FocusState {
         }
     }
 
+    /// A key was used on the focused control, so its focus ring shows, even
+    /// when a press gave it the focus.
+    pub(super) fn keyed(&mut self) {
+        if let Self::Control(c) = self {
+            c.via_tab = true;
+        }
+    }
+
     /// A pointer press on the canvas: the focus is now the pointer's, and
     /// the keyboard leaves a range's inside and lets go of its grab
     /// (panel-widgets.md, rule 4). An open list or field has already taken

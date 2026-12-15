@@ -129,6 +129,10 @@ pub const BLOCK_STEPS: u8 = 16;
 /// The gap between two blocks, in canvas units.
 const BLOCK_GAP: f32 = loom_style::DARK.canvas.controls.block_gap;
 
+/// The room left of the lane names in the larger view, in canvas units, so
+/// they stand clear of the focus frame.
+const NAMES_EDGE: f32 = loom_style::DARK.canvas.panel_edit.larger_margin;
+
 /// One lane of a step grid, as the panel declares it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridLaneView {
@@ -157,6 +161,10 @@ pub struct GridView {
     pub layout: GridLayout,
     /// Every step its slot holds, which its larger view draws.
     pub steps: u8,
+    /// Grid units of the column of lane names, on a rows grid of more than
+    /// one lane: [`LABEL_UNITS`] on a tile, and as wide as its names need in
+    /// the larger view ([`Self::with_whole_names`]).
+    pub names: u8,
     /// True in the larger view: every step is drawn, rows in blocks of
     /// [`BLOCK_STEPS`], with a number over each step. On a tile, false: the
     /// grid has the expand mark that opens the larger view.
@@ -173,6 +181,23 @@ impl GridView {
             larger: true,
             ..self.clone()
         }
+    }
+
+    /// This larger grid with its column of lane names widened to its longest
+    /// name, as far as the whole grid then fits in `room`, a width in canvas
+    /// units. Never narrower than a tile's.
+    pub fn with_whole_names(mut self, room: f32) -> Self {
+        self.names = LABEL_UNITS;
+        let fits = |view: &Self| view.larger_size().is_some_and(|size| size.width <= room);
+        let cut = |view: &Self| (0..view.lanes.len()).any(|lane| view.lane_name(lane) != view.lanes[lane].label);
+        while self.label_units() > 0 && self.names < u8::MAX && cut(&self) {
+            self.names += 1;
+            if !fits(&self) {
+                self.names -= 1;
+                break;
+            }
+        }
+        self
     }
 
     /// The steps in one row of cells: a block's in the larger view, else
@@ -267,12 +292,22 @@ impl GridView {
         Some(self.expand(rect, controls.curve_expand)?.expand(beyond))
     }
 
-    /// Grid units of the column of lane names: [`LABEL_UNITS`] with more
+    /// The room left of the column of lane names: [`NAMES_EDGE`] in the larger
+    /// view, taken from the room right of the cells, and none on a tile.
+    fn names_edge(&self) -> f32 {
+        if self.larger && self.label_units() > 0 {
+            NAMES_EDGE
+        } else {
+            0.0
+        }
+    }
+
+    /// Grid units of the column of lane names: [`Self::names`] with more
     /// than one lane. A grid of one lane has none: its lane's name is its
     /// caption, in a row under its cells.
     pub fn label_units(&self) -> u8 {
         if self.lanes.len() > 1 && self.layout == GridLayout::Rows {
-            LABEL_UNITS
+            self.names
         } else {
             0
         }
@@ -325,7 +360,7 @@ impl GridView {
         let side = f32::from(CELL_UNITS) * GRID;
         let top = self.lane_origin(origin, lane, block).y;
         Rect::new(
-            Point::new(origin.x, top),
+            Point::new(origin.x + self.names_edge(), top),
             Size::new(f32::from(self.label_units()) * GRID, side),
         )
     }
@@ -345,7 +380,7 @@ impl GridView {
     pub fn lane_origin(&self, origin: Point, lane: usize, block: usize) -> Point {
         let side = f32::from(CELL_UNITS) * GRID;
         Point::new(
-            origin.x + f32::from(self.label_units()) * GRID,
+            origin.x + self.names_edge() + f32::from(self.label_units()) * GRID,
             origin.y + block as f32 * self.block_pitch() + self.head() + lane as f32 * side,
         )
     }
