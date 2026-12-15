@@ -1,0 +1,132 @@
+// Lorenz pad: an M3 showcase patch. It plays on its own; if the transport
+// is stopped, turn on Run.
+//
+// A four-voice saw pad plays I, vi, IV, and V, one chord a bar. An
+// Attractor (MT-MOD-06) runs Lorenz's system slowly: its X moves the
+// filter's cutoff and its Y moves the pad between left and right, so the
+// colour and the place change smoothly and never on a loop. They go
+// through a Matrix (MT-ROUTE-04) that turns one place every four bars, so
+// Z and then the others take their turn. The built-in Harmonic tremolo
+// swells the lows and highs in turn, a Phaser (MT-FX-05) sweeps inside the
+// sound, and a shimmer reverb lifts the tail by octaves.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Lorenz pad",
+        description: "A saw pad whose colour and place follow Lorenz's attractor through a rotating Matrix, with a harmonic tremolo, a phaser, and a shimmer reverb.",
+        authors: ["LoomDSP contributors"],
+        tags: ["pad", "chaos", "modulation", "showcase"],
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "harmonic tremolo": SubPatch(
+            metadata: Metadata(
+                name: "Harmonic tremolo",
+                description: "The lows and the highs swing in turn, one up while the other is down: a softer, phasey tremolo.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.crossover@1", label: Some("Split"), params: {"bands": 0.0, "low_split": 800.0}, position: Some((240.0, 0.0))),
+                PatchModule(id: 4, kind: "loom.mod.lfo@1", label: Some("Swing"), params: {"rate": 4.0, "amount": 0.5, "offset": 0.5}, position: Some((0.0, 450.0))),
+                PatchModule(id: 5, kind: "loom.level.factor-offset@1", label: Some("Flip"), params: {"factor": -1.0, "offset": 1.0}, position: Some((330.0, 450.0))),
+                PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Low swing"), position: Some((570.0, 0.0))),
+                PatchModule(id: 7, kind: "loom.level.amplifier@1", label: Some("High swing"), position: Some((570.0, 225.0))),
+                PatchModule(id: 8, kind: "loom.mix.mixer@1", label: Some("Bands"), position: Some((840.0, 0.0))),
+                PatchModule(id: 9, kind: "loom.mix.crossfade@1", label: Some("Depth"), params: {"law": 1.0, "mix": 0.7}, position: Some((1140.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out"), position: Some((1440.0, 0.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (3, "in")),
+                PatchCable(from: (3, "low"), to: (6, "in")),
+                PatchCable(from: (3, "high"), to: (7, "in")),
+                PatchCable(from: (4, "out"), to: (6, "level")),
+                PatchCable(from: (4, "out"), to: (5, "in")),
+                PatchCable(from: (5, "out"), to: (7, "level")),
+                PatchCable(from: (6, "out"), to: (8, "in1")),
+                PatchCable(from: (7, "out"), to: (8, "in2")),
+                PatchCable(from: (1, "out"), to: (9, "a")),
+                PatchCable(from: (8, "out"), to: (9, "b")),
+                PatchCable(from: (9, "out"), to: (2, "in")),
+            ],
+            exposed: [
+                Exposed(name: "rate", module: 4, param: "rate", range: Some((0.1, 20.0))),
+                Exposed(name: "sync", module: 4, param: "sync"),
+                Exposed(name: "cycles", module: 4, param: "cycles"),
+                Exposed(name: "shape", module: 4, param: "shape"),
+                Exposed(name: "depth", module: 9, param: "mix", range: Some((0.0, 1.0))),
+            ],
+            panel: Some(Panel(
+                size: (21, 9),
+                widgets: [
+                    Widget(kind: Select, at: (1, 1), bind: "sync", caption: Some("Sync")),
+                    Widget(kind: Number, at: (8, 1), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Select, at: (14, 1), bind: "shape", caption: Some("Shape")),
+                    Widget(kind: Knob, at: (5, 4), bind: "rate", caption: Some("Rate")),
+                    Widget(kind: Knob, at: (13, 4), bind: "depth", caption: Some("Depth")),
+                ],
+            )),
+        ),
+    },
+    modules: [
+        // The patch's clock: one transport per patch (ADR-0015), slow, at 70 BPM.
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 70.0}, position: Some((0.0, 1400.0))),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+        }, position: Some((0.0, 900.0))),
+        // One chord a bar, for four bars: I, vi, IV, and V, each as a 7th.
+        // The gate is high for nearly the whole bar, so each chord strikes anew.
+        PatchModule(id: 3, kind: "loom.gate.euclidean@1", label: Some("Chord gate"), params: {"steps": 1.0, "hits": 1.0, "length": 0.97}, position: Some((0.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.note.chord@1", params: {"steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
+            "chords": Pattern(lanes: [Chords(chords: {
+                0: Chord(root: Degree(1), shape: "scale7"),
+                1: Chord(root: Degree(6), shape: "scale7"),
+                2: Chord(root: Degree(4), shape: "scale7"),
+                3: Chord(root: Degree(5), shape: "scale7"),
+            })]),
+        }, position: Some((480.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.osc.saw@1", label: Some("Pad"), position: Some((960.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.25}, position: Some((1440.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"attack": 1.5, "decay": 2.0, "sustain": 0.8, "release": 2.5}, position: Some((1440.0, 450.0))),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.2}, position: Some((1920.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.voice.merge@1", position: Some((2400.0, 0.0))),
+        // Lorenz's attractor, slow: X swings from lobe to lobe, Y follows it,
+        // and Z rises once a turn. None of them repeats.
+        PatchModule(id: 10, kind: "loom.pattern.attractor@1", params: {"rate": 0.08}, position: Some((480.0, 900.0))),
+        // The Matrix sends X to the filter and Y to the pan. Every four bars it
+        // turns one place, so another coordinate moves each.
+        PatchModule(id: 11, kind: "loom.route.matrix@1", position: Some((960.0, 900.0))),
+        PatchModule(id: 12, kind: "loom.clock.divide@1", params: {"division": 4.0}, position: Some((480.0, 1400.0))),
+        PatchModule(id: 13, kind: "loom.level.factor-offset@1", label: Some("Cutoff span"), params: {"factor": 0.15}, position: Some((1440.0, 900.0))),
+        PatchModule(id: 14, kind: "loom.level.factor-offset@1", label: Some("Pan span"), params: {"factor": 0.8}, position: Some((1440.0, 1200.0))),
+        PatchModule(id: 15, kind: "loom.struct.subpatch@1", label: Some("Harmonic tremolo"), subpatch: Some("harmonic tremolo"), params: {"rate": 0.2, "depth": 0.6}, position: Some((2880.0, 0.0))),
+        PatchModule(id: 16, kind: "loom.mix.pan@1", position: Some((3360.0, 0.0))),
+        PatchModule(id: 17, kind: "loom.fx.phaser@1", params: {"rate": 0.07, "feedback": 0.4, "mix": 0.4}, position: Some((3840.0, 0.0))),
+        PatchModule(id: 18, kind: "loom.fx.reverb@2", params: {"mode": 5.0, "decay": 8.0, "size": 0.85, "mix": 0.4}, position: Some((4320.0, 0.0))),
+        PatchModule(id: 19, kind: "loom.io.audio-out@1", position: Some((4800.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (3, "gate"), to: (4, "gate")),
+        PatchCable(from: (4, "pitch"), to: (5, "pitch")),
+        PatchCable(from: (4, "gate"), to: (7, "gate")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (6, "low_pass"), to: (8, "in")),
+        PatchCable(from: (7, "out"), to: (8, "level")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+        PatchCable(from: (10, "x"), to: (11, "in1")),
+        PatchCable(from: (10, "y"), to: (11, "in2")),
+        PatchCable(from: (10, "z"), to: (11, "in3")),
+        PatchCable(from: (1, "on_bar"), to: (12, "clock")),
+        PatchCable(from: (12, "trigger"), to: (11, "rotate")),
+        PatchCable(from: (11, "out1"), to: (13, "in")),
+        PatchCable(from: (13, "out"), to: (6, "cutoff")),
+        PatchCable(from: (11, "out2"), to: (14, "in")),
+        PatchCable(from: (14, "out"), to: (16, "pan")),
+        PatchCable(from: (9, "out"), to: (15, "in")),
+        PatchCable(from: (15, "out"), to: (16, "in")),
+        PatchCable(from: (16, "out"), to: (17, "in")),
+        PatchCable(from: (17, "out"), to: (18, "in")),
+        PatchCable(from: (18, "out"), to: (19, "in")),
+    ],
+)

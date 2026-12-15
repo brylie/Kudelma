@@ -1,0 +1,118 @@
+// Drawn lead: an M3 showcase patch. It plays on its own; if the transport
+// is stopped, turn on Run. Add a Keyboard to play over it.
+//
+// A Euclidean Rhythm plays five notes a bar, and each one steps a
+// seven-note phrase on the Multi-Lane Sequencer (MT-SEQ-01), in C minor
+// pentatonic, so the phrase turns against the rhythm. The Wavetable
+// oscillator (MT-SRC-11) plays its Harmonics table. A Curve (MT-MOD-02),
+// read across each bar, moves the table's frame, so the tone grows and
+// thins in the shape drawn on the panel: draw another and hear it. The
+// built-in Envelope filter opens at each note, and a tape echo trails a
+// dotted eighth behind.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Drawn lead",
+        description: "A wavetable lead whose tone follows a curve drawn over the bar, playing a Euclidean phrase through an envelope filter and a tape echo.",
+        authors: ["LoomDSP contributors"],
+        tags: ["lead", "wavetable", "curve", "showcase"],
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "envelope filter": SubPatch(
+            metadata: Metadata(
+                name: "Envelope filter",
+                description: "A resonant filter that opens as you play louder, for an auto-wah, or as its sweep input moves, for a wah: cable a pedal there.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("sweep"), position: Some((0.0, 450.0))),
+                PatchModule(id: 3, kind: "loom.mod.envelope-follower@1", label: Some("Level"), params: {"attack": 0.005, "release": 0.08}, position: Some((240.0, 225.0))),
+                PatchModule(id: 4, kind: "loom.level.factor-offset@1", label: Some("Sensitivity"), params: {"factor": 0.25}, position: Some((570.0, 225.0))),
+                PatchModule(id: 5, kind: "loom.level.factor-offset@1", label: Some("Pedal span"), params: {"factor": 0.4}, position: Some((570.0, 450.0))),
+                PatchModule(id: 6, kind: "loom.math.add@1", label: Some("Opening"), position: Some((870.0, 225.0))),
+                PatchModule(id: 7, kind: "loom.filter.multimode@2", label: Some("Wah"), params: {"cutoff": 300.0, "resonance": 0.5}, position: Some((1140.0, 0.0))),
+                PatchModule(id: 9, kind: "loom.level.amplifier@1", label: Some("Trim"), params: {"gain": 0.2}, position: Some((1440.0, 0.0))),
+                PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("out"), position: Some((1680.0, 0.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (3, "in")),
+                PatchCable(from: (1, "out"), to: (7, "in")),
+                PatchCable(from: (3, "out"), to: (4, "in")),
+                PatchCable(from: (2, "out"), to: (5, "in")),
+                PatchCable(from: (4, "out"), to: (6, "a")),
+                PatchCable(from: (5, "out"), to: (6, "b")),
+                PatchCable(from: (6, "out"), to: (7, "cutoff")),
+                PatchCable(from: (7, "band_pass"), to: (9, "in")),
+                PatchCable(from: (9, "out"), to: (8, "in")),
+            ],
+            exposed: [
+                Exposed(name: "amount", module: 4, param: "factor", range: Some((0.0, 0.5))),
+                Exposed(name: "cutoff", module: 7, param: "cutoff", range: Some((100.0, 2000.0))),
+                Exposed(name: "res", module: 7, param: "resonance", range: Some((0.0, 1.0))),
+                Exposed(name: "attack", module: 3, param: "attack", range: Some((0.001, 0.1))),
+                Exposed(name: "release", module: 3, param: "release", range: Some((0.01, 1.0))),
+            ],
+            panel: Some(Panel(
+                size: (17, 9),
+                widgets: [
+                    Widget(kind: Knob, at: (1, 1), bind: "amount", caption: Some("Amount")),
+                    Widget(kind: Knob, at: (7, 1), bind: "cutoff", caption: Some("Cutoff")),
+                    Widget(kind: Knob, at: (13, 1), bind: "res", caption: Some("Resonance")),
+                    Widget(kind: Knob, at: (4, 5), bind: "attack", caption: Some("Attack")),
+                    Widget(kind: Knob, at: (10, 5), bind: "release", caption: Some("Release")),
+                ],
+            )),
+        ),
+    },
+    modules: [
+        // The patch's clock: one transport per patch (ADR-0015), 110 BPM.
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 110.0}, position: Some((0.0, 1400.0))),
+        // C minor pentatonic: the notes of the phrase, and of a player's own.
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
+        }, position: Some((0.0, 900.0))),
+        // Five notes spread over the bar's sixteenths.
+        PatchModule(id: 3, kind: "loom.gate.euclidean@1", label: Some("Rhythm"), params: {"hits": 5.0, "length": 0.6}, position: Some((0.0, 0.0))),
+        // Each hit steps a seven-note phrase, so the notes fall on other
+        // beats each bar.
+        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Phrase"), params: {"read": 1.0, "steps2": 7.0}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: []),
+                Steps(on: [0, 1, 2, 3, 4, 5, 6], values: [0.5, 0.6, 0.7, 0.6, 0.8, 0.5, 0.4]),
+                Steps(on: []),
+                Steps(on: []),
+            ]),
+        }, position: Some((480.0, 0.0))),
+        // The drawn curve, read across each bar, chooses the table's frame:
+        // one harmonic at the bottom, many at the top.
+        PatchModule(id: 5, kind: "loom.mod.curve@1", data: {
+            "curve": Curve(points: [(0.0, 0.0, 0.0), (0.25, 0.9, 0.3), (0.5, 0.35, -0.3), (0.75, 1.0, 0.0), (1.0, 0.0, 0.0)]),
+        }, position: Some((480.0, 900.0))),
+        PatchModule(id: 6, kind: "loom.osc.wavetable@1", params: {"octave": 0.0}, data: {
+            "table": Buffer(builtin: "harmonics"),
+        }, position: Some((960.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.25, "sustain": 0.4, "release": 0.25}, position: Some((960.0, 450.0))),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", position: Some((1440.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.struct.subpatch@1", label: Some("Envelope filter"), subpatch: Some("envelope filter"), params: {"amount": 0.3, "cutoff": 500.0, "res": 0.4}, position: Some((1920.0, 0.0))),
+        PatchModule(id: 10, kind: "loom.fx.delay@2", params: {"mode": 1.0, "time_mode": 1.0, "note": 16.0, "feedback": 0.45, "tone": -0.3, "wobble": 0.5, "spread": 0.6, "mix": 0.3}, position: Some((2400.0, 0.0))),
+        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Level"), params: {"gain": 1.2}, position: Some((2880.0, 0.0))),
+        PatchModule(id: 12, kind: "loom.io.audio-out@1", position: Some((3360.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (3, "trigger"), to: (4, "clock")),
+        PatchCable(from: (4, "value2"), to: (6, "pitch")),
+        PatchCable(from: (3, "gate"), to: (7, "gate")),
+        PatchCable(from: (6, "out"), to: (8, "in")),
+        PatchCable(from: (7, "out"), to: (8, "level")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+        PatchCable(from: (10, "out"), to: (11, "in")),
+        PatchCable(from: (11, "out"), to: (12, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (5, "out"), target: (6, "position"), depth: 1.0),
+    ],
+)
