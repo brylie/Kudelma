@@ -21,6 +21,30 @@ pub fn flow_places(sizes: &[(u8, u8)]) -> Vec<(u8, u8)> {
     last
 }
 
+/// Width and height of a surface that shows `items`, in grid units: its
+/// designed panel's, or the derived one's, and at least [`LEAST_PANEL`].
+/// What a derived panel has no place for does not count.
+pub(crate) fn surface_size(panel: Option<&DesignedPanel>, items: &[PanelItem]) -> (u8, u8) {
+    let unit = |n: i64| u8::try_from(n).unwrap_or(u8::MAX);
+    if let Some(panel) = panel {
+        if panel.widgets.is_empty() && panel.labels.is_empty() && panel.frames.is_empty() {
+            return LEAST_PANEL;
+        }
+        return (
+            unit(panel.size.0).max(LEAST_PANEL.0),
+            unit(panel.size.1).max(LEAST_PANEL.1),
+        );
+    }
+    if items.is_empty() {
+        return LEAST_PANEL;
+    }
+    let sizes: Vec<(u8, u8)> = items.iter().map(|(_, facts)| facts.size(&facts.own)).collect();
+    let ends = flow_places(&sizes).into_iter().zip(&sizes);
+    ends.fold((LEAST_PANEL.0, 0), |(width, height), ((x, y), (w, h))| {
+        (width.max(x + w), height.max(y + h))
+    })
+}
+
 /// Where things of these sizes go in rows `wrap` wide, up to the last one
 /// that ends where a tile can.
 fn flow(sizes: &[(u8, u8)], wrap: u16) -> Vec<(u8, u8)> {

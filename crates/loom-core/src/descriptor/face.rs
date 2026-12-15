@@ -119,6 +119,13 @@ impl Handle {
 /// so the face does not draw it.
 pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
 
+/// Where a response curve has a peak narrower than its even points, in Hz:
+/// the module's parameter values and the sample rate. The face puts a point
+/// on each, so the peak is drawn to its full height, as Formant's are
+/// (module-faces.md, The curve's points). It runs on the control thread,
+/// with the magnitude.
+pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
+
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -445,6 +452,13 @@ pub enum FaceDraw {
         /// band; false to draw each patched output's, and the first when
         /// none is patched, as SVF does (module-faces.md, SVF's responses).
         every_response: bool,
+        /// The places of its narrow peaks, for a curve with peaks narrower
+        /// than its even points, as Formant's; `None` for the rest.
+        peaks: Option<ResponsePeaks>,
+        /// Its own words after its name, through the panel's spoken path,
+        /// as Formant lists its peaks; `None` speaks the handle settings
+        /// (module-faces.md, A face on a tile).
+        line: Option<super::PanelText>,
     },
     /// A response measured from an output's spectrum probe, as Spectrum's
     /// face draws it (module-faces.md, Spectrum's face).

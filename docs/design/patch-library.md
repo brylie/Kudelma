@@ -9,7 +9,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The rest is not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. `loom library build` is `crates/loom-cli/src/library.rs`, tested in `library/tests.rs`; its detail files have no `picture` yet, as `loom picture` is not built. The site is the Astro project in `site/` (`site/README.md`), built and deployed by `.github/workflows/pages.yml`; its patch pages show no picture until there is one. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -84,7 +84,7 @@ Wherever a credit is shown, it reads the same way:
 
 > Idea from *Patches that tune themselves* by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP.
 
-With no `work`, it reads "Idea from Ada Example." With a `url`, the work's title (or the name, when there is no title) is the link. Patch info shows the credits under the authors, under the heading **Credit to**, and edits them like the authors: one credit per row, with its name, work, and link.
+With no `work`, the first sentence reads "Idea from Ada Example." and the second stays. With a `url`, the work's title (or the name, when there is no title) is the link. Patch info shows the credits under the authors, under the heading **Credit to**, and edits them like the authors: one credit per row, with its name, work, and link.
 
 ### Two levels: the index and the detail files
 
@@ -125,10 +125,11 @@ The patch file and the picture are separate files, fetched only when needed.
   "name": "Drifting drone",
   "description": "Three slow oscillators that tune each other, so the chord never settles.",
   "authors": ["LoomDSP contributors"],
-  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123"}],
+  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123", "sentence": "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP."}],
   "tags": ["drone", "generative"],
   "license": "CC0-1.0",
-  "modules": ["loom.osc.sine@1", "loom.io.audio-out@1"],
+  "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
+  "modules": ["loom.io.audio-out@1", "loom.osc.sine@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
   "sha256": "…",
@@ -136,11 +137,23 @@ The patch file and the picture are separate files, fetched only when needed.
 }
 ```
 
+Each credit carries its `sentence` (rule 3), so the site shows the same words as the app. `license_terms` gives the licence's line in plain words, its page, and its answers to the two licence filters, by [rule 9 of patch metadata](patch-metadata.md#rules). `loom` writes them, so the site filters as the app does without reading licence expressions itself.
+
 A detail file stands on its own: with it alone, a patch can be checked and opened, without the index. Paths are relative to the file that names them, so the library can move to another host unchanged.
 
 ### The published site
 
-The site is built with Astro. The Pages workflow first runs `loom library build patch-library -o <dir>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `loom library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+
+`loom library build` stops, naming the file, when:
+
+- a file name is not lower-case letters and digits joined by single hyphens, or is `creators`, `details`, `index`, `patches`, or `pictures`, which the site uses for its own paths;
+- a file is not a patch, does not load, or uses a module this build does not have;
+- a patch uses audio files, at its top level or in a sub-patch, since a download is the patch file alone;
+- a patch has no name, description, tag, or licence (a blank tag does not count);
+- a credit has no name, or a link that is not an `http` or `https` address.
+
+The same folder always gives the same files: patches are sorted by file name, JSON keys are sorted, and `--built` gives the build time (the commit's time in the workflow; now, when left out). The index is written compact, since every opening of the browser downloads it; detail files are written pretty. Building again into the same folder deletes the files of patches that the earlier index lists and the new one does not, and no others.
 
 | Path | What it holds | Written by |
 |---|---|---|
@@ -191,7 +204,7 @@ File > Browse patch library opens the library browser. It looks and works like [
 
 ## Acceptance criteria
 
-- [ ] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field.
+- [x] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field (`credits_survive_load_and_save_exactly`, `a_patch_without_metadata_writes_no_new_fields`).
 - [ ] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per row.
 - [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).
 - [ ] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without.

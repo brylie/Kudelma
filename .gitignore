@@ -30,7 +30,6 @@ rustc-ice-*.txt
 
 # Release archives (scripts/package-release.sh)
 /dist
-/site/images/
 
 # Python bytecode, from running the research scripts
 __pycache__/
@@ -38,3 +37,10 @@ __pycache__/
 # Written from the registry by `mise run all-modules-patch`, never committed
 # (tests build it in memory), so module pull requests do not conflict on it.
 /examples/dev/all-modules.ron
+# The website's build: its packages, its output, and the files the Pages
+# workflow copies in (site/README.md).
+/site/node_modules/
+/site/dist/
+/site/.astro/
+/site/public/images/
+/site/public/library/

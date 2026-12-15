@@ -48,6 +48,7 @@ pub(crate) const FACES: Faces = Faces {
         axis_width: 2.0,
         tick: 4.0,
         tick_width: 1.5,
+        tick_gap: 1.0,
         dot: 8.0,
         output_dot: 14.0,
         arrow_width: 3.0,

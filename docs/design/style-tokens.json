@@ -6269,6 +6269,16 @@
           }
         }
       },
+      "tick_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The space between a response curve's foot and its ticks, so a handle's centre line, which ends at the foot, does not run into the tick under it: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "dot": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },

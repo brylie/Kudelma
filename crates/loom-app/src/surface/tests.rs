@@ -1260,3 +1260,41 @@ fn an_exposed_hover_text_replaces_the_inner_description() {
     let damping = hover("Damping");
     assert!(!damping.is_empty() && !damping.contains("higher notes"), "{damping}");
 }
+
+/// The size `loom-patch` gives a surface, for code that draws no widgets, is
+/// the one the app's surface has, for every sub-patch of every patch in the
+/// library, at any depth.
+#[test]
+fn the_hierarchy_gives_the_size_of_every_library_surface() {
+    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut files: Vec<_> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "ron"))
+        .collect();
+    files.sort();
+    let (mut designed, mut derived) = (0, 0);
+    for path in files {
+        let (controller, hierarchy, _) = load(&std::fs::read_to_string(&path).unwrap());
+        let graph = controller.graph();
+        let mut levels = vec![ModulePath::root()];
+        while let Some(level) = levels.pop() {
+            for (id, tile) in hierarchy.structural_tiles(&level) {
+                if !matches!(tile, loom_patch::Tile::Instance(_)) {
+                    continue;
+                }
+                levels.push(hierarchy.path_of(id));
+                let panel = surface_panel(graph, &hierarchy, id);
+                let size = hierarchy.surface_size(graph, id);
+                assert_eq!(
+                    size,
+                    Some((panel.width, panel.height)),
+                    "{} tile {id:?}",
+                    path.display()
+                );
+                *(if panel.designed { &mut designed } else { &mut derived }) += 1;
+            }
+        }
+    }
+    assert!(designed > 0 && derived > 0, "{designed} designed, {derived} derived");
+}

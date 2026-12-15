@@ -16,6 +16,7 @@ pub mod all_pass_stage;
 pub mod bank;
 pub mod biquad;
 pub mod comb;
+pub mod formant;
 pub mod hilbert;
 pub mod low_pass_gate;
 pub mod slope;
@@ -213,6 +214,8 @@ static SVF_FACE: FaceSpec = FaceSpec {
         magnitude: svf_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -446,6 +449,8 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         magnitude: onepole_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -667,6 +672,8 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         magnitude: ladder_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -926,6 +933,8 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         magnitude: crossover_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: true,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -1076,6 +1085,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &biquad::BIQUAD,
     &hilbert::HILBERT,
     &bank::BANK,
+    &formant::FORMANT,
 ];
 
 #[cfg(test)]
