@@ -700,7 +700,7 @@ Every module a player can add has an icon of its own, beside its family's. A slo
   ```
 
   *Why so strict:* the file opens in any browser or drawing program, and the build still needs no SVG reader, only these two lines. The stroke width in the file is for looking at it alone. Where the icon is drawn, a token sets it.
-- **How a module finds its icon:** `loom_style::module_icon(id)` looks the ID up in a table that the crate's build script makes from the folder. No list names the files, so two pull requests that each add a module do not conflict. A file that is not in the form above stops the build with its name and the reason.
+- **How a module finds its icon:** `loom_style::module_icon(id)` looks the ID up in a table that the crate's build script makes from the folder. No list names the files, so two pull requests that each add a module do not conflict. A file that is not in the form above stops the build with its name and the reason. Hidden files, such as macOS's `.DS_Store`, are skipped.
 - **They are not tokens,** so the token export does not list them. Their colour, size, and stroke are.
 - **A module this build does not know** has a question mark, `icons.unknown`, a token as the sub-patch icon is.
 

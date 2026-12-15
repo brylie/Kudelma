@@ -54,6 +54,26 @@ fn a_loop_opens_at_its_modulation() {
     }
 }
 
+/// The loop found is one that no other loop leads into, wherever the search
+/// starts, with loops inside it counted as part of it.
+#[test]
+fn the_first_loop_has_no_loop_before_it() {
+    // 0, 1, 2 and 3 are one loop made of two. It feeds the loop 4, 5, which
+    // feeds 6, a tile alone.
+    let pairs = [(0, 1), (1, 0), (1, 2), (2, 3), (3, 1), (3, 4), (4, 5), (5, 4), (5, 6)];
+    let sources = targets(7, pairs.iter().map(|&(from, to)| (to, from)));
+    let mut placed = [false; 7];
+    for start in 0..7 {
+        let mut found = first_loop(&sources, &placed, start);
+        found.sort_unstable();
+        assert_eq!(found, [0, 1, 2, 3], "from {start}");
+    }
+    placed[..4].fill(true);
+    let mut found = first_loop(&sources, &placed, 6);
+    found.sort_unstable();
+    assert_eq!(found, [4, 5]);
+}
+
 /// Two lines that start in the order they end do not cross, whatever the
 /// modules' IDs.
 #[test]

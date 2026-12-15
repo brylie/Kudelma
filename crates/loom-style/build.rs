@@ -15,6 +15,11 @@ fn main() {
     for entry in fs::read_dir(&folder).expect("the icons folder") {
         let path = entry.expect("an icon file").path();
         let name = path.file_name().expect("a file name").to_string_lossy().into_owned();
+        // Hidden files are the system's, such as the .DS_Store that macOS
+        // leaves in a folder someone opens.
+        if name.starts_with('.') {
+            continue;
+        }
         let id = name
             .strip_suffix(".svg")
             .unwrap_or_else(|| panic!("{}: not an SVG file", path.display()));

@@ -7,7 +7,8 @@
 //! It knows no names and draws nothing. A tile is its index, in the order
 //! of the modules' IDs, and every tie goes to the lower one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
 
 /// How often the columns are ordered by what they join, alternating from
 /// the left and from the right.
@@ -97,54 +98,116 @@ fn open_loops(count: usize, edges: &[Edge]) -> (Vec<Pair>, Vec<Pair>) {
         .filter(|pair| !cables.contains(pair))
         .collect();
     let mut back: BTreeSet<Pair> = cables.iter().chain(&others).copied().filter(|(a, b)| a == b).collect();
+    let ahead: Vec<Pair> = cables.difference(&back).copied().collect();
+    let feeds = targets(count, ahead.iter().copied());
+    let sources = targets(count, ahead.iter().map(|&(from, to)| (to, from)));
     let mut placed = vec![false; count];
-    let mut left = count;
-    while left > 0 {
-        let sources = |tile: usize, done: bool| {
-            cables
-                .iter()
-                .filter(|&&(from, to)| to == tile && from != to && placed[from] == done)
-                .count()
-        };
-        let waiting = || (0..count).filter(|&tile| !placed[tile]);
-        let next = waiting().find(|&tile| sources(tile, false) == 0).or_else(|| {
-            let reach = |from: usize| reached(count, &cables, from, &placed);
-            let all: BTreeMap<usize, Vec<bool>> = waiting().map(|tile| (tile, reach(tile))).collect();
-            // In a loop that no other loop leads into: everything that
-            // reaches the tile is reached by it.
-            waiting()
-                .filter(|&tile| all.iter().all(|(&other, reach)| !reach[tile] || all[&tile][other]))
-                .max_by_key(|&tile| (sources(tile, true), std::cmp::Reverse(tile)))
+    // How many sources of each tile are not placed yet.
+    let mut waits: Vec<usize> = sources.iter().map(Vec::len).collect();
+    let mut ready: BTreeSet<usize> = (0..count).filter(|&tile| waits[tile] == 0).collect();
+    // Every tile under this one is placed.
+    let mut first = 0;
+    loop {
+        while first < count && placed[first] {
+            first += 1;
+        }
+        if first == count {
+            break;
+        }
+        let next = ready.pop_first().unwrap_or_else(|| {
+            // Which such loop goes first changes nothing: none leads into
+            // another.
+            let entered = |tile: usize| sources[tile].iter().filter(|&&from| placed[from]).count();
+            let looped = first_loop(&sources, &placed, first);
+            let most = looped.into_iter().max_by_key(|&tile| (entered(tile), Reverse(tile)));
+            most.unwrap_or(first)
         });
-        let Some(next) = next else { break };
-        back.extend(cables.iter().filter(|&&(from, to)| to == next && !placed[from]));
+        back.extend(
+            sources[next]
+                .iter()
+                .filter(|&&from| !placed[from])
+                .map(|&from| (from, next)),
+        );
         placed[next] = true;
-        left -= 1;
+        for &to in feeds[next].iter().filter(|&&to| !placed[to]) {
+            waits[to] -= 1;
+            if waits[to] == 0 {
+                ready.insert(to);
+            }
+        }
     }
     let mut forward: BTreeSet<Pair> = cables.difference(&back).copied().collect();
-    let none = vec![false; count];
+    let mut feeds = targets(count, forward.iter().copied());
     for &(from, to) in &others {
-        if from == to || reached(count, &forward, to, &none)[from] {
+        if from == to || leads(&feeds, to, from) {
             back.insert((from, to));
         } else {
             forward.insert((from, to));
+            feeds[from].push(to);
         }
     }
     (forward.into_iter().collect(), back.into_iter().collect())
 }
 
-/// Which tiles the lines lead to from `start`, itself included, going
-/// through none of `without`.
-fn reached(count: usize, pairs: &BTreeSet<Pair>, start: usize, without: &[bool]) -> Vec<bool> {
-    let mut seen = vec![false; count];
+/// For each tile, what the pairs that start at it end at.
+fn targets(count: usize, pairs: impl Iterator<Item = Pair>) -> Vec<Vec<usize>> {
+    let mut targets = vec![Vec::new(); count];
+    for (from, to) in pairs {
+        targets[from].push(to);
+    }
+    targets
+}
+
+/// The tiles of a loop that no other loop leads into, found by going from
+/// `start` to its sources, and to theirs, among the tiles not placed yet.
+///
+/// The tiles found so far are in parts, each a loop or a tile alone, and
+/// each fed by the next. A way back to an earlier part joins all the parts
+/// from there on into one. The last part is the answer once nothing more
+/// feeds it. Each cable is followed once.
+fn first_loop(sources: &[Vec<usize>], placed: &[bool], start: usize) -> Vec<usize> {
+    let mut place = vec![None; sources.len()];
+    let mut found = Vec::new();
+    // The sources still to follow.
+    let mut open = Vec::new();
+    // Where each part starts in `found` and in `open`.
+    let mut parts: Vec<(usize, usize)> = Vec::new();
+    let mut next = start;
+    loop {
+        match place[next] {
+            None => {
+                place[next] = Some(found.len());
+                parts.push((found.len(), open.len()));
+                found.push(next);
+                open.extend(sources[next].iter().copied().filter(|&from| !placed[from]));
+            }
+            Some(at) => {
+                while parts.last().is_some_and(|&(first, _)| first > at) {
+                    parts.pop();
+                }
+            }
+        }
+        let (first, followed) = parts.last().copied().unwrap_or_default();
+        match open.pop() {
+            Some(from) if open.len() >= followed => next = from,
+            _ => return found.split_off(first),
+        }
+    }
+}
+
+/// True when the lines lead from `start` to `end`.
+fn leads(feeds: &[Vec<usize>], start: usize, end: usize) -> bool {
+    let mut seen = vec![false; feeds.len()];
     let mut open = vec![start];
     while let Some(tile) = open.pop() {
-        if without[tile] || std::mem::replace(&mut seen[tile], true) {
-            continue;
+        if tile == end {
+            return true;
         }
-        open.extend(pairs.range((tile, 0)..=(tile, usize::MAX)).map(|&(_, to)| to));
+        if !std::mem::replace(&mut seen[tile], true) {
+            open.extend(&feeds[tile]);
+        }
     }
-    seen
+    false
 }
 
 /// The tiles with every source before what it feeds. `pairs` has no loop.
@@ -154,10 +217,11 @@ fn sorted(count: usize, pairs: &[Pair]) -> Vec<usize> {
         waits[to] += 1;
     }
     let mut ready: BTreeSet<usize> = (0..count).filter(|&tile| waits[tile] == 0).collect();
+    let feeds = targets(count, pairs.iter().copied());
     let mut order = Vec::with_capacity(count);
     while let Some(tile) = ready.pop_first() {
         order.push(tile);
-        for &(_, to) in pairs.iter().filter(|&&(from, _)| from == tile) {
+        for &to in &feeds[tile] {
             waits[to] -= 1;
             if waits[to] == 0 {
                 ready.insert(to);
@@ -325,13 +389,13 @@ impl Grid {
     /// side and then the other, and keeps the order with the fewest
     /// crossings.
     fn order(&mut self) {
+        let mut places = self.places();
         let mut best = (self.crossings(), self.columns.clone());
         for pass in 0..ORDER_PASSES {
             let from_left = pass % 2 == 0;
             let count = self.columns.len();
             for step in 0..count {
                 let column = if from_left { step } else { count - 1 - step };
-                let places = self.places();
                 let wanted = |&item: &usize| {
                     let joined = self.joined(item, from_left);
                     let sum: usize = joined.iter().map(|&other| places[other]).sum();
@@ -343,6 +407,9 @@ impl Grid {
                 let mut keyed: Vec<(f32, usize)> = self.columns[column].iter().map(|i| (wanted(i), *i)).collect();
                 keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
                 self.columns[column] = keyed.into_iter().map(|(_, item)| item).collect();
+                for (place, &item) in self.columns[column].iter().enumerate() {
+                    places[item] = place;
+                }
             }
             let crossings = self.crossings();
             if crossings < best.0 {
