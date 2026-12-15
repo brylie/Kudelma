@@ -312,7 +312,7 @@ def ci(run_id: str | None) -> dict:
     for job in meta.get("jobs", []):
         # A Test matrix job, and the Coverage tests shards ("Coverage tests
         # (1/4)" and so on), whose tests are read as one job.
-        if not re.match(r"Test \(|Coverage tests \(", job["name"]):
+        if not re.match(r"Test \(|Coverage tests \(|Module sweeps", job["name"]):
             continue
         # nextest colours its output. gh 2.98 and later refuse to print
         # escape sequences unless told to; older gh has no such flag.
