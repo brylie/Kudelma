@@ -9,7 +9,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. `loom library build` is `crates/loom-cli/src/library.rs`, tested in `library/tests.rs`; its detail files have no `picture` yet, as `loom picture` is not built. The rest is not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and `tidy_credits` are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. `loom library build` is `crates/loom-cli/src/library.rs`, tested in `library/tests.rs`; its detail files have no `picture` yet, as `loom picture` is not built. The site is the Astro project in `site/` (`site/README.md`), built and deployed by `.github/workflows/pages.yml`; its patch pages show no picture until there is one. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -125,10 +125,11 @@ The patch file and the picture are separate files, fetched only when needed.
   "name": "Drifting drone",
   "description": "Three slow oscillators that tune each other, so the chord never settles.",
   "authors": ["LoomDSP contributors"],
-  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123"}],
+  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123", "sentence": "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP."}],
   "tags": ["drone", "generative"],
   "license": "CC0-1.0",
-  "modules": ["loom.osc.sine@1", "loom.io.audio-out@1"],
+  "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
+  "modules": ["loom.io.audio-out@1", "loom.osc.sine@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
   "sha256": "…",
@@ -136,11 +137,13 @@ The patch file and the picture are separate files, fetched only when needed.
 }
 ```
 
+Each credit carries its `sentence` (rule 3), so the site shows the same words as the app. `license_terms` gives the licence's line in plain words, its page, and its answers to the two licence filters, by [rule 9 of patch metadata](patch-metadata.md#rules). `loom` writes them, so the site filters as the app does without reading licence expressions itself.
+
 A detail file stands on its own: with it alone, a patch can be checked and opened, without the index. Paths are relative to the file that names them, so the library can move to another host unchanged.
 
 ### The published site
 
-The site is built with Astro. The Pages workflow first runs `loom library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `loom library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
 
 `loom library build` stops, naming the file, when:
 

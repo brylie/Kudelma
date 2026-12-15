@@ -171,7 +171,12 @@ fn a_detail_file_opens_its_patch_alone() {
     assert_eq!(detail["description"], "A held sine.");
     assert_eq!(
         detail["credit_to"],
-        json!([{"name": "Ada Example", "work": "Held tones", "url": "https://video.example/a"}])
+        json!([{
+            "name": "Ada Example",
+            "work": "Held tones",
+            "url": "https://video.example/a",
+            "sentence": "Idea from Held tones by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP.",
+        }])
     );
     assert_eq!(detail["modules"], json!([io::AUDIO_OUT.kind(), osc::SINE.kind()]));
 }
@@ -218,4 +223,29 @@ fn the_library_builds_the_same_files_twice() {
     let index: Value =
         serde_json::from_str(&std::fs::read_to_string(first.path().join("index.json")).unwrap()).unwrap();
     assert_eq!(index["patches"].as_array().unwrap().len(), entries.len());
+}
+
+/// The licence terms answer the licence filters as the app does: CC0
+/// allows both, a no-derivatives licence allows no change, and a
+/// non-commercial one no commercial use.
+#[test]
+fn license_terms_answer_the_licence_filters() {
+    let cc0 = license_terms(Some("CC0-1.0"));
+    assert_eq!(
+        (cc0["lets_me_change"].as_bool(), cc0["allows_commercial_use"].as_bool()),
+        (Some(true), Some(true))
+    );
+    assert!(
+        cc0["url"].as_str().is_some_and(|url| url.starts_with("https://")),
+        "{cc0}"
+    );
+    let nd = license_terms(Some("CC-BY-ND-4.0"));
+    assert_eq!(nd["lets_me_change"], false);
+    assert_eq!(nd["allows_commercial_use"], true);
+    let nc = license_terms(Some("CC-BY-NC-4.0"));
+    assert_eq!(nc["lets_me_change"], true);
+    assert_eq!(nc["allows_commercial_use"], false);
+    let unknown = license_terms(Some("LicenseRef-mine"));
+    assert_eq!(unknown["lets_me_change"], false);
+    assert_eq!(unknown["allows_commercial_use"], false);
 }

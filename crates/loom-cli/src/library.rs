@@ -15,7 +15,7 @@
 //! [`build`]. So the same folder always writes the same files.
 
 use loom_patch::Patch;
-use loom_patch::metadata::Credit;
+use loom_patch::metadata::{Credit, Licence, LicenceFilter};
 use loom_patch::slot::SLOT_KIND;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -150,9 +150,11 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A credit as JSON, with only the fields it has.
+/// A credit as JSON, with only the fields it has, and the sentence every
+/// view shows for it (rule 3), so the site never words it itself.
 fn credit_json(credit: &Credit) -> Value {
     let mut fields = serde_json::Map::new();
+    fields.insert("sentence".into(), json!(credit.sentence()));
     fields.insert("name".into(), json!(credit.name));
     if !credit.work.is_empty() {
         fields.insert("work".into(), json!(credit.work));
@@ -183,6 +185,31 @@ pub fn index_json(entries: &[Entry], built: &str) -> Value {
     json!({ "format": FORMAT, "built": built, "patches": rows })
 }
 
+/// What a patch's licence allows, in the words patch info uses, and its
+/// answers to the licence filters (patch-metadata.md, Patch browser
+/// filters), so the site filters as the app does without its own reading
+/// of SPDX.
+pub fn license_terms(license: Option<&str>) -> Value {
+    let (summary, url) = match Licence::of(license) {
+        Licence::Known(info) => (info.summary, info.url),
+        other => (other.short(), None),
+    };
+    let mut fields = serde_json::Map::new();
+    fields.insert("summary".into(), json!(summary));
+    if let Some(url) = url {
+        fields.insert("url".into(), json!(url));
+    }
+    fields.insert(
+        "lets_me_change".into(),
+        json!(LicenceFilter::LetsMeChange.matches(license)),
+    );
+    fields.insert(
+        "allows_commercial_use".into(),
+        json!(LicenceFilter::AllowsCommercialUse.matches(license)),
+    );
+    Value::Object(fields)
+}
+
 /// One entry's detail file: everything the browser shows about it, and
 /// enough to check and open it with no index. Paths are relative to the
 /// detail file.
@@ -197,6 +224,7 @@ pub fn detail_json(entry: &Entry) -> Value {
         "credit_to": meta.credit_to.iter().map(credit_json).collect::<Vec<_>>(),
         "tags": meta.tags,
         "license": meta.license,
+        "license_terms": license_terms(meta.license.as_deref()),
         "modules": module_kinds(&entry.patch),
         "file": format!("../patches/{}.ron", entry.stem),
         "bytes": entry.bytes.len(),

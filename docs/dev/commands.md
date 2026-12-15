@@ -60,6 +60,8 @@ cargo run --release -p loom-cli -- midi-port "Loom Pad"   # virtual MIDI control
 cargo run --release -p loom-cli -- library build patch-library/patches -o /tmp/library --built 2026-12-14T10:00:00Z   # check the library patches and write the patch library's index, detail files, and patch copies (patch-library.md)
 ```
 
+The website, with the patch library's pages, is an Astro project in `site/`. [site/README.md](../../site/README.md) gives the commands to preview and build it.
+
 ## Measuring the app
 
 Frame rate, rebuilds, and CPU load ([M1 canvas benchmarks](../benchmarks/p1-canvas.md), [frame meter](../design/frame-meter.md)).
