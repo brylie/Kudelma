@@ -13,6 +13,7 @@ const SLOT: DataSlotSpec = DataSlotSpec {
     kind: DataKind::Tuning,
     saved: true,
     default: DataDefault::Empty,
+    shown_when: None,
 };
 
 /// The pitches of the 5-limit just set, as a Scala file writes them.

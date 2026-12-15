@@ -9,16 +9,18 @@ use crate::common;
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings, input, param};
 use loom_modules::{
-    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
-    osc, pattern, phase, phys, pitch, rand, route, structure, time, transport, ui, voice,
+    ALL, chaos, clock, display, distort, dynamics, env, eq, field, filter, fx, gate, io, level, lfo, logic, math, midi,
+    mix, note, osc, pattern, phase, phys, pitch, rand, route, seq, structure, time, transport, ui, voice,
 };
 use loom_test::{Harness, Signal, reference};
 
+mod chaos_set;
 mod clock_set;
 mod display_set;
 mod dynamics_set;
 mod env_set;
 mod eq_set;
+mod field_set;
 mod filter_set;
 mod gate_set;
 mod io_set;
@@ -35,6 +37,7 @@ mod phase_set;
 mod phys_set;
 mod pitch_set;
 mod rand_set;
+mod seq_set;
 mod structure_set;
 mod time_set;
 mod transport_set;
@@ -288,6 +291,43 @@ fn mute() {
         .check(reference!("mute"));
 }
 
+/// Reference render for `loom.route.matrix`: four tones, half of one in a
+/// second output, turned one output on by a rotate gate every 400 frames,
+/// with a 2 ms fade and a reset near the end.
+#[test]
+fn matrix_rotate() {
+    Harness::new(&route::MATRIX)
+        .seconds(0.05)
+        .param(param!(route::MATRIX, "fade"), 0.002)
+        .param(param!(route::MATRIX, "in1_to_out2"), 0.5)
+        .param(param!(route::MATRIX, "mute_in3_to_out3"), 1.0)
+        .input(
+            input!(route::MATRIX, "in1"),
+            Signal::from_fn(|frame| (frame as f32 * 0.03).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "in2"),
+            Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "in3"),
+            Signal::from_fn(|frame| (frame as f32 * 0.07).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "in4"),
+            Signal::from_fn(|frame| (frame as f32 * 0.11).sin() * 0.5),
+        )
+        .input(
+            input!(route::MATRIX, "rotate"),
+            Signal::from_fn(|frame| if frame % 400 < 200 { 1.0 } else { 0.0 }),
+        )
+        .input(
+            input!(route::MATRIX, "reset"),
+            Signal::from_fn(|frame| if (2_000..2_100).contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("matrix_rotate"));
+}
+
 /// Reference render for `loom.struct.sum`: three members at gain 0.5.
 #[test]
 fn struct_sum() {
@@ -363,6 +403,7 @@ fn every_dsp_module_has_a_reference_test() {
         &osc::PULSE,
         &osc::TRIANGLE,
         &osc::NOISE,
+        &osc::WAVETABLE,
         &osc::SWEEP,
         &osc::MODAL,
         &osc::ADDITIVE,
@@ -384,9 +425,11 @@ fn every_dsp_module_has_a_reference_test() {
         &distort::shaper::SHAPER,
         &distort::reducer::REDUCER,
         &distort::drive::DRIVE,
+        &fx::buffer_repeat::BUFFER_REPEAT,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &fx::ring::RING,
+        &fx::modulated_delay::MODULATED_DELAY,
         &fx::phaser::PHASER,
         &eq::EQ,
         &filter::CROSSOVER,
@@ -453,6 +496,7 @@ fn every_dsp_module_has_a_reference_test() {
         &route::SELECTOR,
         &route::DISTRIBUTOR,
         &route::MUTE,
+        &route::MATRIX,
         &mix::PAN,
         &mix::WIDTH,
         &mix::MID_SIDE_SPLIT,
@@ -468,9 +512,14 @@ fn every_dsp_module_has_a_reference_test() {
         &phase::FROM_CLOCK,
         &phase::COUPLED,
         &rand::FRACTAL_NOISE,
+        &chaos::ATTRACTOR,
+        &chaos::ITERATED_MAP,
+        &chaos::CHAOTIC_SOURCE,
         &phys::BOUNCE,
         &pattern::ESCAPE_TIME,
         &phys::BROWNIAN,
+        &field::VORONOI,
+        &phys::PENDULUM,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,
@@ -489,11 +538,18 @@ fn every_dsp_module_has_a_reference_test() {
         &structure::modes::SELECT,
         &env::ENVELOPE_FOLLOWER,
         &env::FUNCTION_GENERATOR,
+        &env::CURVE,
         &env::SEGMENT_ENVELOPE,
         &note::NOTE_VALUES,
+        &seq::LANES,
         &ui::XY_PAD,
         &ui::KEYBOARD,
         &midi::KEY_STATE,
+        // Joined as cables before the graph compiles, so a link is heard
+        // only in a patch: `patch-library/patches/named-links.ron`, checked by
+        // `patches::every_example_patch_matches_its_reference`.
+        &route::SEND,
+        &route::RECEIVE,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {
@@ -603,6 +659,104 @@ fn ring_modulator() {
         .check(reference!("ring_modulator"));
 }
 
+/// The Modulated delay in Chorus mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_chorus() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 0.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .check(reference!("modulated_delay_chorus"));
+}
+
+/// The Modulated delay in Ensemble mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_ensemble() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 1.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "copies"), 4.0)
+        .check(reference!("modulated_delay_ensemble"));
+}
+
+/// The Modulated delay in Flanger mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_flanger() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 2.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "delay"), 0.002)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "feedback"), 0.7)
+        .check(reference!("modulated_delay_flanger"));
+}
+
+/// The Modulated delay in Through-zero mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_through_zero() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 3.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "delay"), 0.002)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "depth"), 1.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "feedback"), -0.5)
+        .check(reference!("modulated_delay_through_zero"));
+}
+
+/// The Modulated delay in Vibrato mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_vibrato() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "depth"), 0.5)
+        .check(reference!("modulated_delay_vibrato"));
+}
+
+/// The Modulated delay in Doubler mode on a falling tone, swept at
+/// 4 Hz so the copy moves within the render (modulated-delay.md, rules).
+#[test]
+fn modulated_delay_doubler() {
+    Harness::new(&fx::modulated_delay::MODULATED_DELAY)
+        .seconds(0.25)
+        .input(
+            input!(fx::modulated_delay::MODULATED_DELAY, "in"),
+            Signal::from_fn(falling_tone),
+        )
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "mode"), 5.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "rate"), 4.0)
+        .param(param!(fx::modulated_delay::MODULATED_DELAY, "seed"), 3.0)
+        .check(reference!("modulated_delay_doubler"));
+}
+
 /// The Phaser on a falling tone, 6 stages swept at 4 Hz over 3 octaves
 /// with 70% feedback, so the notches move through the tone and the loop
 /// rings; the stereo offset makes the right side differ (phaser.md, rules).
@@ -650,6 +804,42 @@ fn delay_effect() {
             .param(param!(fx::delay::DELAY, "mix"), 0.5)
             .check(path);
     }
+}
+
+/// A sine sweep through Buffer Repeat: a forward or backward repeat from
+/// 0.1 s to 0.35 s, then a stop from 0.4 s. `reverse` is 0 or 1.
+fn buffer_repeat_render(reverse: f32) -> Harness {
+    let sweep =
+        |rate: f32| Signal::from_fn(move |frame| 0.4 * (frame as f32 * rate * (1.0 + frame as f32 / 24_000.0)).sin());
+    let gate = |from: f32, to: f32| {
+        Signal::from_fn(move |frame| {
+            let t = frame as f32 / 48_000.0;
+            if t >= from && t < to { 1.0 } else { 0.0 }
+        })
+    };
+    Harness::new(&fx::buffer_repeat::BUFFER_REPEAT)
+        .seconds(0.6)
+        .stereo_input(
+            input!(fx::buffer_repeat::BUFFER_REPEAT, "in"),
+            [sweep(0.03), sweep(0.04)],
+        )
+        .input(input!(fx::buffer_repeat::BUFFER_REPEAT, "repeat"), gate(0.1, 0.35))
+        .input(input!(fx::buffer_repeat::BUFFER_REPEAT, "stop"), gate(0.4, 1.0))
+        .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "length"), 0.04)
+        .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "reverse"), reverse)
+        .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "stop_time"), 0.15)
+}
+
+/// Buffer Repeat, forwards: the slice loops, then the sound slows to a halt.
+#[test]
+fn buffer_repeat_forward() {
+    buffer_repeat_render(0.0).check(reference!("buffer_repeat_forward"));
+}
+
+/// Buffer Repeat, backwards: each repeat after the first plays end to start.
+#[test]
+fn buffer_repeat_reverse() {
+    buffer_repeat_render(1.0).check(reference!("buffer_repeat_reverse"));
 }
 
 /// A stereo burst through a Reverb, at a short decay so the render holds its

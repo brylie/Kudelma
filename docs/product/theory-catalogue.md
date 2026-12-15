@@ -122,7 +122,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | TH-RHY-01 | Metre and accent | Strong and weak beats from a time signature, and their weight. | MT-SEQ-04, MT-NOTE-05 | Idea | Textbook |
 | TH-RHY-02 | Euclidean rhythms | Spreads a number of hits as evenly as possible over a number of steps. It stays in `loom-dsp`, where it is built. | MT-GATE-02 | Built (`loom-dsp`) | Paper |
 | TH-RHY-03 | Necklace rhythms | Rhythms counted the same under rotation, and how to list or choose them. | MT-GATE-02, MT-SEQ-04 | Idea | Paper |
-| TH-RHY-04 | Polyrhythm and polymeter | Two or more pulses against each other, and lanes of different lengths, and where they meet again. | MT-SEQ-01, FR-LIB-14 | Idea | Textbook |
+| TH-RHY-04 | Polyrhythm and polymeter | Two or more pulses against each other, and lanes of different lengths, and where they meet again. The lanes' meeting point is built in `loom.seq.lanes` ([polymeter](../learn/polymeter.md)). | MT-SEQ-01, FR-LIB-14 | Built (`loom-modules`) | Textbook |
 | TH-RHY-05 | Swing and groove | Moves off-beats later, or each step by its own amount, from a stored shape. | MT-SEQ-01, MT-NOTE-05 | Idea | Paper |
 | TH-RHY-06 | Subdivision | Splits a beat into equal parts, tuplets included. | MT-SEQ-01 | Idea | Textbook |
 

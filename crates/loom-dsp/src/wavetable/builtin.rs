@@ -62,6 +62,17 @@ impl Builtin {
         }
     }
 
+    /// The table's name, as the Table list shows it.
+    #[inline]
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Basic => "Basic",
+            Self::Harmonics => "Harmonics",
+            Self::PulseWidth => "Pulse width",
+        }
+    }
+
     /// The table with this ID, if there is one.
     #[inline]
     #[must_use]

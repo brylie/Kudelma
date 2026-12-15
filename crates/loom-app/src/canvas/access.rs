@@ -62,14 +62,24 @@ pub(crate) fn canvas_nodes(
             Size::new(world.width, world.height),
         ))
     };
+    // The tile a larger view shows is covered by it, and its widgets'
+    // nodes are the larger view's.
+    let covered = |id: u32| snapshot.larger.as_ref().is_some_and(|larger| larger.tile.id == id);
     if shown == View::Pane {
         // The pane's one tile has no node: its widgets sit in the pane.
-        if let Some(pane) = &snapshot.pane {
+        if let Some(pane) = snapshot.pane.as_ref().filter(|pane| !covered(pane.tile.id)) {
             panel_nodes(&pane.tile, false, typed, list, ids, &window, nodes);
         }
         return;
     }
-    for tile in &snapshot.tiles {
+    if shown == View::Larger {
+        // Nor has the larger view's: its one widget sits in the dialog.
+        if let Some(larger) = &snapshot.larger {
+            panel_nodes(&larger.tile, false, typed, list, ids, &window, nodes);
+        }
+        return;
+    }
+    for tile in snapshot.tiles.iter().filter(|tile| !covered(tile.id)) {
         let tile_rect = window(tile.bounds);
         // The family word is in the name, since the header's icon is
         // decorative: "SVF, Filters and effects" (visual-system.md, Family
@@ -371,10 +381,15 @@ fn panel_nodes(
     designed.add_before(tile.widgets.len(), nodes, window);
 }
 
-/// A step grid cell's name: its lane, its step, and the lane's drawn
-/// length, "Pitch, step 3 of 16".
-fn cell_name(lane: &str, step: usize, drawn: usize) -> String {
-    format!("{lane}, step {} of {drawn}", step + 1)
+/// A step grid cell's name: its lane, its step, and the lane's played
+/// length, "Pitch, step 3 of 16", or "Row 1, step 13, past the length" for
+/// a dimmed cell past it.
+fn cell_name(lane: &str, step: usize, played: usize) -> String {
+    if step >= played {
+        format!("{lane}, step {}, past the length", step + 1)
+    } else {
+        format!("{lane}, step {} of {played}", step + 1)
+    }
 }
 
 /// The open value field's node, named for what it sets: "Cutoff value".
@@ -519,9 +534,15 @@ fn choice_count(kind: &WidgetViewKind) -> Option<usize> {
     }
 }
 
-/// A slider that a screen reader can step and set.
+/// A slider that a screen reader can step and set, or a spin button for a
+/// number with step buttons. Each value of an XY pad or a range is a
+/// slider too.
 fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) -> Access {
-    Access::new(Role::Slider, name)
+    let role = match kind {
+        WidgetViewKind::Number { buttons: true, .. } => Role::SpinButton,
+        _ => Role::Slider,
+    };
+    Access::new(role, name)
         .value(slider_value(kind, spec, position))
         .action(Action::Increment)
         .action(Action::Decrement)
@@ -556,7 +577,7 @@ fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
     };
     let access = Access::new(role, widget.label.clone()).states(off);
     match role {
-        Role::Slider => {
+        Role::Slider | Role::SpinButton => {
             // With no parameter to ask, the control's travel, so the node
             // still has the number a slider must have (rule 2).
             let value = match detail {
@@ -587,6 +608,9 @@ fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
 /// that is not a control is an image.
 pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
     match kind {
+        // A number with step buttons is one spin button: its buttons have
+        // no nodes of their own (panel-widgets.md, Number).
+        WidgetViewKind::Number { buttons: true, .. } => Role::SpinButton,
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => Role::Slider,
         WidgetViewKind::Toggle => Role::Switch,
         WidgetViewKind::Button => Role::Button,
@@ -652,8 +676,14 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // A curve is a picture named by its slot, its summary and points
         // read in its axis words as its description (panel-widgets.md,
         // Curve, Screen reader).
-        WidgetViewKind::Curve(_) => {
-            return Access::new(Role::Group, detail.name.clone()).description(widget.text.clone());
+        // One that opens a larger view says how the keys open it.
+        WidgetViewKind::Curve(view) => {
+            let text = if view.expands {
+                format!("{} {LARGER_KEYS}", widget.text)
+            } else {
+                widget.text.clone()
+            };
+            return Access::new(Role::Group, detail.name.clone()).description(text);
         }
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
@@ -711,7 +741,17 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // adapter gives a label node's label in place of its value
         // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the
         // value says both, as "Cents: 12.5 cents" (rule 17).
+        // Its status line follows, so both are heard: "Name: drums. No
+        // Send with this name" (panel-widgets.md, Readout).
+        WidgetViewKind::Readout { .. } if !widget.status.is_empty() => {
+            return Access::label(format!("{}: {}. {}", detail.name, widget.text, widget.status));
+        }
         WidgetViewKind::Readout { .. } => return Access::label(format!("{}: {}", detail.name, widget.text)),
+        // A ring is a picture of its cycle, whose value says the step out
+        // of the length: "step 5 of 12" (panel-widgets.md, Ring).
+        WidgetViewKind::Ring { .. } => {
+            return Access::new(Role::Image, detail.name.clone()).value(Value::Text(widget.text.clone()));
+        }
         WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope => {
             if widget.trace.is_some_and(|trace| trace.invalid) {
                 let mark = loom_canvas::Trace::INVALID_LABEL;
@@ -761,7 +801,7 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
     let access = Access::new(Role::Group, name).description(grid_description(name, view, cells));
     // A grid of one lane holds its cells itself, so it says how many.
     match (view.lanes.len(), cells) {
-        (1, Some(cells)) => access.size_of_set(cells.drawn(0)),
+        (1, Some(cells)) => access.size_of_set(cells.played(0)),
         _ => access,
     }
 }
@@ -852,6 +892,17 @@ pub(crate) fn curve_said() -> [String; 3] {
         sentences(&[GRABBED.to_owned(), loom_canvas::SEGMENT_GRAB_HINT.to_owned()]),
     ]
 }
+
+/// The name of a curve's expand mark, as a screen reader says it.
+pub(crate) const LARGER_NAME: &str = "Larger view";
+
+/// What a curve that opens a larger view adds to its description: the
+/// keys that open it.
+const LARGER_KEYS: &str = if cfg!(target_os = "macos") {
+    "Cmd+Return opens a larger view."
+} else {
+    "Ctrl+Enter opens a larger view."
+};
 
 /// Adds a curve's sliders inside its group: for each point one of its
 /// place across and one of its height, read in the curve's axis words
@@ -959,6 +1010,26 @@ fn curve_nodes(
             built.focusable();
         }
     }
+    // The expand mark, a button that opens the larger view, after the
+    // curve's points and segments.
+    let target = layout.expand_target(style.canvas.controls.curve_expand_target);
+    if let Some(target) = target.filter(|_| view.expands) {
+        let access = Access::new(Role::Button, LARGER_NAME.to_string()).action(Action::Click);
+        let built = add(
+            nodes,
+            &piece_id(id, kind, Piece::CurveExpand),
+            access,
+            window(WorldRect {
+                x: target.x,
+                y: target.y,
+                width: target.width,
+                height: target.height,
+            }),
+        );
+        if focusable {
+            built.focusable();
+        }
+    }
 }
 
 /// What a screen reader hears when Enter or Escape lets a cell's value go.
@@ -999,12 +1070,13 @@ fn sentences(words: &[String]) -> String {
         .join(" ")
 }
 
-/// A lane's summary, out of the steps it draws: a gate lane's steps that
+/// A lane's summary, out of the steps it plays: a gate lane's steps that
 /// are on ("Steps on: 1, 5 of 16"), or how many above 8 ("12 of 64 steps
 /// on"); a value, both, or chord lane's count of steps with a value above
 /// 0 or a chord ("Values set on 7 of 16 steps").
 fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
-    let drawn = cells.drawn(lane);
+    // The steps it plays, not the dimmed ones past its length.
+    let drawn = cells.played(lane);
     let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
     match form {
         LaneForm::Gates => {
@@ -1123,7 +1195,7 @@ impl GridNodes<'_> {
         let one_lane = self.view.lanes.len() == 1;
         let place = |origin: Point| loom_canvas::GridPlace::new(origin, self.cells.first);
         for (lane, lane_view) in self.view.lanes.iter().enumerate() {
-            let drawn = self.cells.drawn(lane);
+            let played = self.cells.played(lane);
             let shown = self.cells.in_view(self.view.across, lane);
             // A grid of one lane is its lane's group: its cells sit in the
             // grid's node, which says its summary.
@@ -1141,7 +1213,7 @@ impl GridNodes<'_> {
                 words.extend(attribute_note(lane_view.form, self.cells.data.shows));
                 let group = Access::new(Role::Group, lane_view.label.clone())
                     .description(sentences(&words))
-                    .size_of_set(drawn);
+                    .size_of_set(played);
                 add(nodes, &piece_id(self.id, self.kind, Piece::Lane(lane)), group, row);
             }
             // A step out of view has no node: it has no place to report.
@@ -1152,7 +1224,7 @@ impl GridNodes<'_> {
                 });
                 let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
                 if let Some(typed) = self.field.filter(|typed| typed.cell == Some((lane, step))) {
-                    let name = cell_name(&lane_view.label, step, drawn);
+                    let name = cell_name(&lane_view.label, step, played);
                     add(
                         nodes,
                         &id.clone().with("field"),
@@ -1166,7 +1238,11 @@ impl GridNodes<'_> {
                 let grab = self
                     .focused
                     .is_some_and(|cell| (cell.lane, cell.step) == (lane, step) && cell.grab);
-                let mut access = self.cell_access(lane, step, drawn, grab).position_in_set(step);
+                let mut access = self.cell_access(lane, step, played, grab);
+                // A dimmed cell is no member of the lane's set.
+                if step < played {
+                    access = access.position_in_set(step);
+                }
                 if self.menu && lane_view.form != LaneForm::Chords {
                     access = access.action(Action::ShowContextMenu);
                 }
@@ -1224,9 +1300,21 @@ impl GridNodes<'_> {
     /// Click, and a chord cell a read-only text input whose value is its
     /// chord. A grabbed cell says so, with the keys that change it. In an
     /// attribute view the cell is its attribute ([`attribute_access`]).
-    fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
+    fn cell_access(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
+        let access = self.cell_node(lane, step, played, grab);
+        // A dimmed cell says that it does not play (panel-widgets.md, Step
+        // grid, Cells).
+        if step >= played {
+            access.note(loom_canvas::PAST_LENGTH)
+        } else {
+            access
+        }
+    }
+
+    /// [`Self::cell_access`] without the note of a dimmed cell.
+    fn cell_node(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
-        let name = cell_name(&lane_view.label, step, drawn);
+        let name = cell_name(&lane_view.label, step, played);
         let cell = self.cells.data.lanes[lane][step];
         let shows = self.cells.data.shows;
         if let Some(words) = shows.words(lane_view.form, cell) {
@@ -1395,7 +1483,7 @@ fn add_list(
     // the canvas it is in the tile, also when a slot's part is what `id` is
     // under: a part has no node of its own.
     let holder = match View::of(id) {
-        Some(View::Pane) => Vec::new(),
+        Some(View::Pane | View::Larger) => Vec::new(),
         _ => inside(&tile_id(designed.tile.id)),
     };
     built.held_in(holder);
@@ -1451,7 +1539,8 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Cell { .. }
         | Piece::Bar
         | Piece::CurvePoint { .. }
-        | Piece::CurveSegment(_) => Access::label(detail.name.clone()),
+        | Piece::CurveSegment(_)
+        | Piece::CurveExpand => Access::label(detail.name.clone()),
         // A key is a toggle button with a pressed state. A click latches
         // it, as Enter does, because a click cannot hold
         // (panel-widgets.md, Keys).
@@ -1487,7 +1576,8 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::Cell { .. }
         | Piece::Bar
         | Piece::CurvePoint { .. }
-        | Piece::CurveSegment(_) => None,
+        | Piece::CurveSegment(_)
+        | Piece::CurveExpand => None,
         Piece::Key(key) => Some(loom_canvas::key_rect(core, key, crate::canvas::canvas_style())),
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(

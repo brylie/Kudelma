@@ -312,7 +312,13 @@ impl crate::App {
         let graph = self.session.controller.graph();
         let hierarchy = &self.session.hierarchy;
         let mut ids = tree::WidgetIds::default();
-        if !self.pointer_reaches_window() {
+        // The larger view is a modal over the canvas but is no cover for
+        // its own widget, whose nodes say what has the keys.
+        let owner = self.input_owner();
+        if !matches!(
+            owner,
+            crate::input_owner::InputOwner::Canvas | crate::input_owner::InputOwner::Larger
+        ) {
             ids.set_covered();
         }
         ids.focused_port = self.session.outline.focus_port;
@@ -412,6 +418,17 @@ impl crate::App {
                 self.session.pane.scene.module(pane.tile.id),
             );
         }
+        // The larger view's widget is its tile's while it is open: the
+        // dialog is modal, and the tile it covers gives no nodes.
+        if let Some(larger) = &snapshot.larger {
+            let under = crate::larger::body_id().with(larger.tile.id);
+            self.add_widget_ids(
+                &mut ids,
+                &larger.tile,
+                &under,
+                self.session.larger.scene.module(larger.tile.id),
+            );
+        }
         ids
     }
 
@@ -481,7 +498,11 @@ impl crate::App {
                 // A chord list names the step it edits (p2-modules.md, The
                 // chord picker).
                 name
-            } else if !view.label.is_empty() {
+            } else if !view.label.is_empty() && !view.level {
+                // A caption names its control, except on a box level with a
+                // grid's cells, whose caption heads a column: that box is
+                // named by its parameter, below (panels.md, Level with a
+                // grid's rows).
                 view.label.clone()
             } else if let Some(keys) = self
                 .session
@@ -493,7 +514,10 @@ impl crate::App {
                 // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
                 let module = node.map_or("Keys", |node| node.descriptor.name);
                 format!("{module}, {}", keys.range_words())
-            } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
+            } else if matches!(
+                view.kind,
+                loom_canvas::WidgetViewKind::Grid(_) | loom_canvas::WidgetViewKind::Ring { .. }
+            ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID.
                 view.hover.title.clone()
@@ -776,6 +800,9 @@ impl crate::App {
             .filter(|id| {
                 id.is_under(&crate::overlays::access::question_id())
                     || id.is_under(&crate::overlays::access::help_id())
+                    || (self.session.larger.shown.is_some()
+                        && id.is_under(&crate::larger::larger_id())
+                        && !id.is_under(&crate::larger::body_id()))
                     || id.is_under(&crate::licence_chooser::panel::licence_id())
                     || id.is_under(&crate::settings::preferences_id())
                     || self.runtime_menu().is_some_and(|menu| id.is_under(&menu.id))
@@ -796,6 +823,7 @@ impl crate::App {
                 accesskit::Action::Click => self
                     .question_click(&id)
                     .or_else(|| self.help_click(&id))
+                    .or_else(|| self.larger_click(&id))
                     .or_else(|| self.chooser_click(&id))
                     .or_else(|| self.preferences_click(&id))
                     .or_else(|| self.menu_click(&id))
@@ -969,6 +997,7 @@ impl crate::App {
         match view {
             View::Canvas => self.canvas_event(loom_canvas::CanvasEvent::PointerDown),
             View::Pane => self.pane_event(loom_canvas::CanvasEvent::PointerDown),
+            View::Larger => self.larger_event(loom_canvas::CanvasEvent::PointerDown),
         }
         // The runtime's focus goes to the view, which then reports the
         // control as the focused part.

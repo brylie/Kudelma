@@ -236,3 +236,21 @@ fn a_point_s_menu_moves_a_marker_to_it() {
     let menu = ui.app().menu_model().expect("the point's menu");
     assert_eq!(menu.items[0].label, "Move Start marker here");
 }
+
+/// The Segment envelope's panel curve is editable: lowering its second
+/// point's height from the default 1 takes 1% off, and the curve reads the
+/// new height (modulation-sources.md, Segment envelope, Panel).
+#[test]
+fn the_segment_envelope_s_panel_curve_is_editable() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.mod.segment-envelope@1")])"#;
+    let mut ui = Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    let height = point(1, true);
+    assert_eq!(ui.a11y_tree().node_by_id(&height).number(), Some(1.0));
+    ui.a11y_action(&height, Action::Decrement);
+    let _ = ui.redraw();
+    let now = ui.a11y_tree().node_by_id(&height).number().unwrap();
+    assert!((now - 0.99).abs() < 1e-6, "the height is now {now}");
+}

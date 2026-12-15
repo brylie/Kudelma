@@ -21,7 +21,12 @@ fn size_of(node: &Node) -> loom_ui_core::Size {
         tile_size(node.input_count(), node.output_count(), 10, 4)
     } else {
         let panel = crate::scene::panel_for(d, &node.params);
-        tile_size(d.inputs.len(), d.outputs.len(), panel.width, panel.height)
+        loom_canvas::tile_size_of(
+            d.inputs.len(),
+            d.outputs.len(),
+            (panel.width, panel.height),
+            panel.beside_ports,
+        )
     }
 }
 

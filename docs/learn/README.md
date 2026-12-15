@@ -8,12 +8,14 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 
 | Explainer | Teaches |
 |---|---|
+| [Chorus and flanging](chorus-and-flanging.md) | Why a delay whose time moves bends the pitch, why a short swept delay mixed with the dry sound flanges and a longer one choruses, and what through-zero means. |
 | [Phase and cycles](phase-and-cycles.md) | What a phase is, how to find the end of a cycle, crossings and turnarounds. |
 | [Automation over song time](automation-over-song-time.md) | Why a curve over a whole piece follows the song's position and not a phase, why a lane holds its value before and after its points, and why each lane is an output. |
 | [Stereo cables](stereo-cables.md) | Why stereo is inferred and not on every cable, why most modules run as copies, and how each signal type is downmixed to mono. |
 | [Output safety](output-safety.md) | Why DC harms speakers, why a hard clip is not enough, what a limiter's lookahead costs, and why audio fades in. |
 | [Hot patching](hot-patching.md) | Why a new cable into a running patch can click, what state must carry over, and why a crossfade does not hide a cold start. |
 | [Endless pitch](endless-pitch.md) | Why a tone made of octaves under a fixed window seems to rise forever, and why the window must be fixed. |
+| [Stutter and tape stop](stutter-and-tape-stop.md) | How a stutter loops what just happened, why its seams need a splice that sums to 1, and how a tape stop is a read whose speed falls. |
 | [Plucked strings](plucked-strings.md) | How a loop one period long turns a burst of noise into a string, why higher notes die sooner, and how the pick point and a harder pluck change the tone. |
 | [Feedback loops and the unit delay](feedback-loops.md) | Why a loop needs a one-sample delay, why loops run one sample at a time, and where the compiler puts the delay. |
 | [Reading a patch by ear](reading-a-patch-by-ear.md) | Why a screen reader needs an overview before details, why the outline lists modules in signal-flow order, and why it handles its own keys. |
@@ -35,6 +37,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Filters near half the sample rate](filters-near-half-the-sample-rate.md) | Why a digital bell gets narrower near the top of the range, why a filter's curve depends on the sample rate, and what can fix it. |
 | [Poles, zeros, and the biquad](poles-and-zeros.md) | What the five numbers of a biquad do, where poles and zeros come from, why some settings blow up and how the stability triangle stops that, and why the same numbers give another filter at another sample rate. |
 | [Licences for shared patches](patch-licences.md) | What a licence on a patch says, why two questions pick a Creative Commons licence, how SPDX expressions combine, and why the licence filters treat unknown terms as no. |
+| [Polymeter](polymeter.md) | Why loops of different lengths make a pattern that keeps changing, when they meet again, and how a rate per loop changes that. |
 | [Euclidean rhythms](euclidean-rhythms.md) | How to spread hits evenly with one line of arithmetic, why so many traditional rhythms come out of it, and why a clocked pattern waits for its first clock. |
 | [Cellular automata](cellular-automata.md) | How a row of steps grows the next row from its neighbours, why one number from 0 to 255 names every rule, and why some rules give order and others look random. |
 | [Markov chains](markov-chains.md) | How a table of what followed what plays a line that sounds like the one it learned from but never quite repeats, and why counting moves fills the table. |
@@ -42,6 +45,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Reading an XY scope](reading-an-xy-scope.md) | What one signal against another shows, why a circle means a quarter cycle, what stereo width looks like, and why samples must be paired. |
 | [Reading a spectrum](reading-a-spectrum.md) | What an FFT gives, why a window is needed, why low columns hold no bin, and why the line falls slowly. |
 | [Repeatable randomness](repeatable-randomness.md) | Why a random part plays the same after a reload, why a small seed needs mixing, why each lane has its own stream, and why a walk bounces. |
+| [Chaos and sensitivity](chaos-and-sensitivity.md) | Why some simple systems never repeat, why a tiny change grows, and how chaotic modules still sound the same on every machine. |
 | [Coupled oscillators](coupled-oscillators.md) | How separate rhythms fall into step when each nudges the others, and how to hear it with Coupled Phases. |
 | [Voices and polyphony](voices-and-polyphony.md) | What a voice is, why a bundle's width is inferred from the source, why a polysynth steals and which voice it takes, why a stolen note is one sample late, why a chord change keeps its shared notes, how notes from a sequencer reach many voices, and why there is no event cable. |
 | [Unison: copies, spread, and why a stack sums at 1/√N](unison.md) | Why identical copies add 6 dB and different ones 3 dB, why a stack scales by 1/√N and a layer does not, why spread is a share of the knob built from modulation, the constant-power pan law, and how a select's fade turns back without a click. |

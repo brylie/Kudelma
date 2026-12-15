@@ -177,6 +177,13 @@ impl CanvasElement {
             Some(still) => CanvasInput::still(&app.view_model(view), still, app.clock.now()),
             None => CanvasInput::default(),
         };
+        // The larger view opens for one widget, whose focus request stands
+        // as it opens.
+        let input = if view == View::Larger {
+            input.taking_the_standing_focus()
+        } else {
+            input
+        };
         Self {
             view,
             input,
@@ -553,6 +560,7 @@ impl Custom<App> for CanvasElement {
         match self.view {
             View::Canvas => app.canvas_has_a_part(),
             View::Pane => app.view_focus(self.view).is_some() || self.edited_part(app).is_some(),
+            View::Larger => app.view_focus(self.view).is_some(),
         }
     }
 
@@ -625,6 +633,19 @@ impl Custom<App> for CanvasElement {
             (app.a11y.curve, app.a11y.curve_level).hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
+            // Whether a panel covers the widgets' nodes, and which tile the
+            // larger view takes from the canvas (a11y.rs, `a11y_widget_ids`).
+            matches!(
+                app.input_owner(),
+                crate::input_owner::InputOwner::Canvas | crate::input_owner::InputOwner::Larger
+            )
+            .hash(&mut hash);
+            app.session
+                .larger
+                .shown
+                .as_ref()
+                .map(|shown| (shown.module, shown.widget))
+                .hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
             let camera = self.input.view(Rect::default()).camera;
             (
@@ -892,7 +913,7 @@ impl App {
 
     /// What every view's model shows: `scene`, drawn with what moves in it,
     /// and what the keys and a screen reader do there.
-    fn base_model<'a>(
+    pub(crate) fn base_model<'a>(
         &'a self,
         view: View,
         scene: &'a loom_canvas::Scene,
@@ -939,7 +960,14 @@ impl App {
         if let Some(due) = self.grid_group_due() {
             return EditGroupView::Open { due };
         }
-        if (view == View::Pane) != self.view_has_focus(View::Pane) {
+        // Only the view with the keys hears the key that ends the group:
+        // the Panel pane or the larger view while it has the focus, else
+        // the canvas.
+        let holder = [View::Pane, View::Larger]
+            .into_iter()
+            .find(|view| self.view_has_focus(*view))
+            .unwrap_or(View::Canvas);
+        if view != holder {
             return EditGroupView::Closed;
         }
         // Quick presses of an arrow on a panel that is arranged wait as

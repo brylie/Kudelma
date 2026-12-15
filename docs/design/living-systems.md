@@ -3,11 +3,11 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Bounce, Brownian, Fractal Noise, Coupled Phases, and Escape-Time Fractal.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Attractor, Bounce, Brownian, Pendulum, Fractal Noise, Coupled Phases, Voronoi Field, Iterated Map, and Escape-Time Fractal.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
-- **Background:** [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
+- **Background:** [chaos and sensitivity](../learn/chaos-and-sensitivity.md), [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; modules in `crates/loom-modules/src/phys.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; exact sine and cosine in `crates/loom-dsp/src/exact.rs`; modules in `crates/loom-modules/src/chaos.rs`, `phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -137,6 +137,124 @@ Rules:
 7. **Bound:** phases stay in 0 to 1.
 8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
+## Voronoi Field (MT-MOD-09)
+
+`loom.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
+
+**Theory.** Each point of the plane belongs to its nearest seed point: a Voronoi diagram. S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996, reads such a plane through F1 and F2, the distances to the nearest and the second-nearest seed. The edge between the nearest two cells is the line of points equally far from both seeds. The difference of the two squared distances changes linearly along the line between the seeds, so the distance from the probe to that edge is `(F2^2 - F1^2) / (2 |s2 - s1|)` (first principles). The plane runs from -1 to 1 each way and wraps at its edges, like the surface of a ring, so no cell is cut by a wall; every distance is measured the short way around.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| X, Y | In, -1 to 1 | 0 | The probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
+| Reset | Gate in | 0 | A rising edge puts every seed point back at its start. |
+| Cell | Out, 0 to 1, stepped | | The nearest seed's number over Seeds less 1. |
+| Edge | Out, 0 to 1 | | The distance to the edge between the nearest two cells, times the square root of Seeds, clamped at 1: 0 on an edge, near 1 in the middle of an average cell. |
+| Cross | Trigger out | | Fires when the nearest seed changes, whether the probe moved or the cells did. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Seeds (`seeds`) | 2 to 16, whole | 8 | A number box on the tile. The first Seeds of 16 seeded points, so adding one keeps the others where they are. |
+| Drift (`drift`) | 0.001 to 10 Hz, logarithmic | 0.05 | How fast the seed points wander: how many new random turns each takes per second. |
+| Seed (`seed`) | 1 to 65,535 | 1 | Picks the starts and the wander. In the inspector. |
+
+Rules:
+
+1. **Each seed point wanders on gradient noise.** Each coordinate is a seeded start plus twice one layer of the same gradient noise as Fractal Noise, wrapped onto the plane. The noise clock moves Drift lattice points per second, counted in frames. *Why:* the wander is smooth, and a place is a function of the seed and the clock alone, so a reset or a copy repeats it exactly.
+2. **Seed points have numbers that stay.** Seed point `k` takes its own noise layers, so changing Seeds adds or removes only the last ones.
+3. **The edge is to the nearest two cells only.** *Why:* it is the classic F2 minus F1 reading, cheap and smooth inside a cell. Near a corner where three cells meet, another cell's edge can be a little closer.
+4. **One stream word per voice and side,** from the module's streams, so each voice of a polyphonic patch has its own cells.
+5. **One light** flashes at each crossing.
+6. **Bound:** every place and the probe are wrapped onto the plane, so every distance is at most the plane's half diagonal. A probe or Drift that is not a finite number reads as 0 or as the knob.
+7. **Exact:** only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, so the reference compares at tolerance 0.
+8. **Face:** none yet. It takes the State space archetype, with the cells and the probe, when that is built.
+
+## Pendulum (MT-MOD-07)
+
+`loom.phys.pendulum`, Physics. Two equal arms hinged end to end, swinging under gravity. Lifted a little, they swing almost regularly; lifted high, they tumble over the top and never repeat. Two releases a hair apart soon part ways ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
+
+**Theory (first principles, from the Lagrangian; the method is in H. Goldstein, C. Poole, and J. Safko, *Classical Mechanics*, 3rd ed., 2002, chapter 1).** With unit arms and masses, angles `a1` and `a2` from straight down, and `d = a1 - a2`, the accelerations solve `2 a1'' + cos(d) a2'' = -sin(d) w2^2 - 2 g sin(a1)` and `cos(d) a1'' + a2'' = sin(d) w1^2 - g sin(a2)`. Their determinant, `1 + sin^2(d)`, is never below 1, so they always solve. Small swings have two shapes with `w^2 = g (2 -+ sqrt 2)`; `g` is set so the slow one lasts one unit of system time. Friction subtracts `8 F w` from each acceleration, where `F` is the Friction setting, so every small swing fades by `e^(-4 F)` each slow swing. The `Stepper` runs it at 256 steps a slow swing (rule 10).
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Release | Gate in | The play gate | A rising edge lifts both arms by Lift and lets go, even mid-swing. |
+| Angle 1 | Phase out | | The inner arm's angle: 0.5 hangs straight down, and 0 and 1 meet at the top. |
+| Angle 2 | Phase out | | The outer arm's angle, the same way. |
+| X | Out, -1 to 1 | | The tip across: the mean of the two arms' sines. |
+| Y | Out, -1 to 1 | | The tip's height: -1 hanging straight down, 1 straight up. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Rate (`rate`) | 0.01 to 10 Hz, logarithmic | 0.5 Hz | Slow small swings per second. A larger swing takes longer, as a real one does. |
+| Lift (`lift`) | 0 to 1, shown as a percent | 0.75 | How high both arms start, as a share of a half turn: 0 hangs, 50% holds them level, 100% holds them straight up. |
+| Friction (`friction`) | 0 to 1, shown as a percent | 0 | 0 swings for ever; at 100% a small swing loses 98% of its size each swing. |
+
+Rules:
+
+1. **The play gate releases it,** and before a release it hangs at rest. *Why:* as Bounce, pressing play starts it with no cable.
+2. **Sine and cosine are exact** (`loom_dsp::exact`): a reduction by `π/2` in three parts (W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980, chapter 8) and Taylor series, from `+`, `-`, `*`, `/`, and `floor` only. Its reference renders compare at tolerance 0, and golden bits pin it. *Why:* the platform's `sin` and `cos` may differ in their last bit between machines, and chaos grows that into two different sounds (rule 1).
+3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
+4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
+5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
+6. **The panel** is 9 by 9: an XY scope of the tip (X and Y) at the top, with no caption, and Rate, Lift, and Friction in a row below. *Why:* the tip's path is the pendulum's character, and the scope already freezes to a still snapshot under reduced motion.
+7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+
+## Attractor (MT-MOD-06)
+
+`loom.pattern.attractor`, Pattern. A point that moves on a strange attractor: Lorenz's flow (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) or Hénon's map (M. Hénon, "A Two-Dimensional Mapping with a Strange Attractor", 1976). It never repeats and never leaves the shape. One control, Chaos, moves each system from a still point, through cycles, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapters 9 and 12).
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Phase | Phase in | Its own phase at Rate | Drives the system. Lorenz moves on by 128 steps of 1/128 of its time per cycle of the phase; Hénon takes one step each time the phase wraps. A cable replaces the own phase. |
+| Reset | Gate in | The transport's reset | A rising edge puts the point back at its start, so the same path plays from bar 1. |
+| X | Out, -1 to 1 | | Lorenz's x / 20, or Hénon's x / 1.5. |
+| Y | Out, -1 to 1 | | Lorenz's y / 30, or Hénon's y / 0.5. |
+| Z | Out, -1 to 1 | | Lorenz's (z - 25) / 25. 0 for Hénon, which has two coordinates. |
+| Side | Gate out | | High while x is above 0: which lobe Lorenz is on, or which half Hénon is in. |
+| Step | Trigger out | | Fires at each local maximum of Lorenz's z, the sequence Lorenz studied, each peak setting the next (Lorenz 1963); or at each step of Hénon's map. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| System (`system`) | Lorenz, Hénon | Lorenz | A select list. |
+| Rate (`rate`) | 0.01 to 20 Hz, logarithmic | 0.5 Hz | The own phase's rate. Ignored while Phase has a cable. |
+| Chaos (`chaos`) | 0 to 1, shown as a percent | 1 | Lorenz's ρ from 14 to 28 (σ = 10, β = 8/3): below about 24.74 every path settles on one of two still points, and 28 is Lorenz's own chaotic setting. Hénon's `a` from 0.2 to 1.4 with `b = 0.3`: a still point below about 0.37, then cycles of 2, 4, and 8, then chaos, and 1.4 is Hénon's own setting. |
+
+Rules:
+
+1. **Lorenz runs in fixed steps** of 1/128 of its time with the `Stepper` (rule 10), and starts at (1, 1, 1), off the still point at the origin. A phase that moves more than half a cycle in one frame moves nothing, so a jump in a cable is not read as a run of steps.
+2. **Hénon steps on a wrap** of the phase, so a clock's phase patched in steps it once per beat. A path that escapes (only possible at settings outside Chaos's range) starts again from (0, 0), as `systems::henon` does.
+3. **A Chaos change takes effect at the next step.** *Why:* a change is a new system from the point where it is, as a turned knob on a real flow would be.
+4. **Spans are fixed** (rule 7): they cover each system's attractor at full Chaos, and a value past them is held at -1 or 1.
+5. **The scope follows System.** The panel (9 by 11) shows an XY scope of X against Z for Lorenz, its two lobes seen from the side, and of X against Y for Hénon; then the System list; then Rate, Chaos, and a Step light, with every row centred. The scope shows the last 16 cycles of the phase (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 32 s at the default Rate, so the shape builds up: both lobes for Lorenz as a line, and Hénon's last 16 steps as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path. *Why:* each system's own picture is the one a player recognises from the books.
+6. **Bound:** Lorenz's speed is bounded on its attractor, and the `Stepper` holds at the last good state if a step would leave the finite numbers. Settings that are not finite move nothing.
+7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+
+## Iterated map (MT-MOD-11)
+
+`loom.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
+
+| Port | Kind | Unpatched | What it does |
+|---|---|---|---|
+| Phase | Phase in | Its own phase at Rate | The map takes one step each time the phase wraps, as Attractor's Hénon does. A cable replaces the own phase. |
+| Reset | Gate in | The transport's reset | A rising edge puts the value back at Start. |
+| Out | Out, 0 to 1 | | The value after the last step. It holds between steps. |
+| Previous | Out, 0 to 1 | | The value before the last step. With Out it is one point of the return map, `x(n+1)` against `x(n)`. |
+| Step | Trigger out | | Fires at each step. |
+
+| Parameter | Range | Default | Notes |
+|---|---|---|---|
+| Rate (`rate`) | 0.01 to 20 Hz, logarithmic | 2 Hz | The own phase's rate. Ignored while Phase has a cable. |
+| Chaos (`chaos`) | 0 to 1, shown as a percent | 1 | `r = 2.8 + 1.2 × Chaos`. Below `r = 3` (about 17%) the value settles on `1 − 1/r`. From 3 it cycles through 2 values, from `1 + sqrt(6)` ≈ 3.449 (54%) through 4, from about 3.544 (62%) through 8, and from about 3.5699 (64%) it is chaotic (M. J. Feigenbaum, 1978). At 100%, `r = 4` covers the whole range. *Why not from 0:* below `r = 1` the map dies to 0, which is no use as a source. |
+| Start (`start`) | 0 to 1 | 0.5 | Where Reset puts the value. `systems::logistic` keeps it 2^-32 off 0 and 1, where the map would stay for ever. |
+
+Rules:
+
+1. **Exact arithmetic only** (`*` and `-`), so every machine gives the same bits (rule 1). Its reference render compares at tolerance 0.
+2. **A Chaos change takes effect at the next step**, as in Attractor.
+3. **One phase reader.** Iterated Map and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
+4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
+5. **Panel** (9 by 11): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
+6. **Face:** none yet.
+
 ## Escape-Time Fractal (MT-MOD-12)
 
 `loom.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
@@ -170,20 +288,27 @@ Rules:
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
 8. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built, in the scope's place.
 
+## At audio rate
+
+The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, Hénon, and Lorenz from this page, with a stochastic wave, as a sound source. It keeps their arithmetic and their spans, and changes their Chaos ranges so no setting is a still point.
+
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `bounce`, `brownian`, `fractal_noise`, `coupled_phases`, `escape_time`). All but Brownian compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
+- [x] Attractor's Lorenz settles on its still point at ρ = 14 and visits both lobes at 28, with each Step at a maximum of z; Hénon settles at `a = 0.2`, cycles with period 2 at 0.8, and stays on its attractor at 1.4; a phase cable drives it and a held phase stops it (`systems::attractor` tests; `chaos` tests).
+- [x] Iterated Map settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
+- [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
+- [x] Voronoi Field: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).
 - [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; a named set uses its own `c`; the Count readout says inside; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).
 - [x] Each has a help page in `docs/modules/`.
 
 ## Out of scope
 
-- The modules of #995 and #996 not listed here (Attractor, Pendulum, Iterated map, Voronoi field), which follow in their own changes with their own sections.
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
 - The catalogue's "Proposed" parts: a cooling Brownian mode.

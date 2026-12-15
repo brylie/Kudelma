@@ -156,3 +156,14 @@ fn a_new_curve_is_worked_out_once_and_its_default_returns() {
     assert_eq!(drawn(&app), straight, "the default line returns");
     assert_eq!(app.session.data_widgets.builds(), builds + 2);
 }
+
+/// Even steps are the same across and up; beats are four a beat across,
+/// whatever the beat's note value, and the default even steps up.
+#[test]
+fn a_snap_takes_its_steps_from_the_bar() {
+    use loom_core::{CurveSnap, TimeSignature};
+    assert_eq!(snap_steps(CurveSnap::Even(8), TimeSignature::new(3, 4)), [8, 8]);
+    assert_eq!(snap_steps(CurveSnap::Beats, TimeSignature::FOUR_FOUR), [16, 16]);
+    assert_eq!(snap_steps(CurveSnap::Beats, TimeSignature::new(3, 4)), [12, 16]);
+    assert_eq!(snap_steps(CurveSnap::Beats, TimeSignature::new(7, 8)), [28, 16]);
+}

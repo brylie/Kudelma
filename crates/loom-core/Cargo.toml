@@ -43,5 +43,9 @@ path = "tests/stereo_no_alloc.rs"
 name = "transport_no_alloc"
 path = "tests/transport_no_alloc.rs"
 
+[[test]]
+name = "state_probe"
+path = "tests/state_probe.rs"
+
 [lints]
 workspace = true

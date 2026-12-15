@@ -51,6 +51,9 @@ pub struct Trace {
     /// `None` before the first analysis and while no bin is above the
     /// floor (module-faces.md, Spectrum's face).
     pub peak: Option<[f32; 2]>,
+    /// An XY scope that draws each point as a dot, not a line through them
+    /// (panel-widgets.md, XY scope, Dots).
+    pub dots: bool,
 }
 
 impl Trace {
@@ -371,6 +374,23 @@ impl TraceGeometry {
                     // app sends one point at the Reduced step, drawn as a dot.
                     if let [only] = trace.points.as_slice() {
                         segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area, style));
+                    } else if trace.dots {
+                        // A map's points are a set, not a path: one dot each,
+                        // a zero-length segment, and one dot for a run of the
+                        // same point, as a held value repeats it.
+                        let (fadest, dot) = (style.canvas.trace.xy_fadest, style.canvas.trace.xy_dot);
+                        let last = trace.points.len().saturating_sub(1).max(1) as f32;
+                        let mut previous = None;
+                        for (i, &point) in trace.points.iter().enumerate() {
+                            if previous == Some(point) {
+                                continue;
+                            }
+                            previous = Some(point);
+                            let colour = style.trace_fade(fadest + (1.0 - fadest) * i as f32 / last);
+                            let p = at(point);
+                            segments.push(Segment::with_width(p, p, colour, area, dot, style.canvas.trace.min_px));
+                        }
+                        continue;
                     }
                     let last = trace.points.len().saturating_sub(2).max(1) as f32;
                     segments.extend(trace.points.windows(2).enumerate().map(|(i, pair)| {

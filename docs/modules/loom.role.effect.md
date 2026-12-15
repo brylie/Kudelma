@@ -28,11 +28,13 @@ ID `loom.role.effect` · Version 1
 
 - [All-Pass](loom.filter.all-pass.md)
 - [Bit Reducer](loom.distort.reducer.md)
+- [Buffer Repeat](loom.fx.buffer-repeat.md)
 - [Delay](loom.fx.delay.md)
 - [Delay Line](loom.fx.delay-line.md)
 - [Drive](loom.distort.drive.md)
 - [Dynamics](loom.fx.dynamics.md)
 - [EQ](loom.filter.eq.md)
+- [Modulated Delay](loom.fx.modulated-delay.md)
 - [Phaser](loom.fx.phaser.md)
 - [Reverb](loom.fx.reverb.md)
 - [Ring Modulator](loom.fx.ring.md)

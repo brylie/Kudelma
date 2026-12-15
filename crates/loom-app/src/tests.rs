@@ -2021,9 +2021,9 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(lfo.0)));
     let shape = rows(&app, lfo).into_iter().find(|p| p.label == "Shape").unwrap();
     let inspector::ParamControl::PickList { choices, selected } = control(&shape) else {
-        panic!("five shapes are a pick list: {shape:?}");
+        panic!("six shapes are a pick list: {shape:?}");
     };
-    assert_eq!(choices.len(), 5);
+    assert_eq!(choices.len(), 6);
     assert_eq!(selected, 0);
 }
 

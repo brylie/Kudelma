@@ -1,5 +1,5 @@
 use super::*;
-use loom_canvas::tile_size as canvas_tile_size;
+use loom_canvas::tile_size_of;
 use loom_core::{EngineConfig, create_engine, input, output};
 use loom_modules::{display, env, filter, io, lfo, math, midi, osc, phase, test_modules, time, transport};
 
@@ -39,7 +39,12 @@ fn assert_no_overlap(controller: &Controller, positions: &BTreeMap<u32, (f32, f3
         .nodes()
         .map(|(id, node)| {
             let d = node.descriptor;
-            let size = canvas_tile_size(d.inputs.len(), d.outputs.len(), d.panel.width, d.panel.height);
+            let size = tile_size_of(
+                d.inputs.len(),
+                d.outputs.len(),
+                (d.panel.width, d.panel.height),
+                d.panel.beside_ports,
+            );
             (id.0, positions[&id.0], size)
         })
         .collect();

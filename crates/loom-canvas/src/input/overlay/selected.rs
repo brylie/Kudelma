@@ -53,7 +53,7 @@ impl CanvasModel<'_> {
         data: &crate::GridData,
     ) -> Option<(usize, usize)> {
         let (lane, step) = self.current_cell(module, widget).unwrap_or((0, 0));
-        let drawn = data.lanes.get(lane).map_or(0, Vec::len);
+        let drawn = data.drawn(lane);
         drawn.checked_sub(1).map(|last| (lane, step.min(last)))
     }
 

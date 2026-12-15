@@ -164,8 +164,9 @@ pub enum DisplayKind {
     Trigger,
 }
 
-/// Most display values one module can publish.
-pub const MAX_DISPLAYS: usize = 4;
+/// Most display values one module can publish: enough for the multi-lane
+/// sequencer's four playing steps and its line-up place and length.
+pub const MAX_DISPLAYS: usize = 8;
 
 #[cfg(test)]
 mod tests;

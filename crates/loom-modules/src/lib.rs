@@ -13,6 +13,7 @@ use loom_core::{LoomError, ModuleDescriptor, Registry};
 use std::sync::Arc;
 
 mod cached;
+pub mod chaos;
 pub mod clock;
 pub mod display;
 pub mod distort;
@@ -20,6 +21,7 @@ pub mod dynamics;
 pub mod env;
 pub mod eq;
 mod fade;
+pub mod field;
 pub mod filter;
 pub mod fx;
 pub mod gate;
@@ -41,6 +43,7 @@ pub mod rand;
 pub mod route;
 #[cfg(feature = "test-modules")]
 pub mod sample;
+pub mod seq;
 mod steps;
 pub mod structure;
 #[cfg(feature = "test-modules")]
@@ -57,12 +60,14 @@ pub mod voice;
 /// sees: the browser's groups are [`loom_core::Family`].
 pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     // keep-sorted start
+    chaos::MODULES,
     clock::MODULES,
     display::MODULES,
     distort::MODULES,
     dynamics::MODULES,
     env::MODULES,
     eq::MODULES,
+    field::MODULES,
     filter::MODULES,
     fx::MODULES,
     gate::MODULES,
@@ -81,6 +86,7 @@ pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     pitch::MODULES,
     rand::MODULES,
     route::MODULES,
+    seq::MODULES,
     structure::MODULES,
     time::MODULES,
     transport::MODULES,

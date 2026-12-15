@@ -19,22 +19,22 @@ mod seconds;
 pub use category::{CATEGORIES, Category, category_by_slug};
 pub use data::{
     BufferSpec, CurveMarker, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS,
-    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, MarkerFlag, PatternSpec, WAVETABLE_FRAME,
-    builtin_level_samples, wavetable_default_length, wavetable_frames, wavetable_length_problem,
-    wavetable_level_samples,
+    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_TEXT_CHARS, MAX_WAVETABLE_SAMPLES, MarkerFlag, PatternSpec,
+    TextSpec, WAVETABLE_FRAME, builtin_level_samples, wavetable_default_length, wavetable_frames,
+    wavetable_length_choices, wavetable_length_problem, wavetable_level_samples,
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
-    ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
-    Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
+    CHAIN_NOTES, ChainState, ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude,
+    RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
 pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveSnap, CurveWidget, GridLane, GridSpec,
-    KEYS_IN_WIDGET, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind,
-    control_takes_modulation,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, CurveSnap, CurveWidget, GridLane, GridSpec,
+    KEYS_IN_WIDGET, LABEL_UNITS, LabelSpec, MAX_ACROSS, MAX_SELECT_VALUES, Panel, PanelRead, PanelStatus, PanelText,
+    StatusLine, Widget, WidgetKind, XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,
@@ -92,13 +92,36 @@ pub enum ModuleRole {
     /// Must have exactly two inputs and no outputs, and no parameters or
     /// display values.
     AudioOutput,
+    /// One end of a named link, a Send or a Receive (ADR-0083). The control
+    /// thread joins the two ends as a cable before it compiles the graph, so
+    /// neither runs while joined. An unjoined Receive runs, and outputs 0.
+    /// Its first data slot is a text slot that holds the link's name.
+    Link {
+        /// Creates the module, for a Receive that runs unjoined.
+        create: ModuleFactory,
+        /// Which end it is.
+        end: LinkEnd,
+    },
+}
+
+/// Which end of a named link a module is (ADR-0083).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkEnd {
+    /// Takes a signal at its one input, and has no outputs.
+    Send,
+    /// Gives the signal of the Send of its name at its one output, and has
+    /// no inputs.
+    Receive,
 }
 
 impl ModuleRole {
     /// The factory for a role implemented by a module instance.
     pub const fn factory(self) -> Option<ModuleFactory> {
         match self {
-            Self::Dsp(create) | Self::Transport { create, .. } | Self::Scale { create, .. } => Some(create),
+            Self::Dsp(create)
+            | Self::Transport { create, .. }
+            | Self::Scale { create, .. }
+            | Self::Link { create, .. } => Some(create),
             Self::UnitDelay | Self::AudioOutput => None,
         }
     }
@@ -107,6 +130,14 @@ impl ModuleRole {
     pub const fn transport_run_input(self) -> Option<usize> {
         match self {
             Self::Transport { run_input, .. } => Some(run_input),
+            _ => None,
+        }
+    }
+
+    /// Which end of a named link this is, for a Send or a Receive.
+    pub const fn link(self) -> Option<LinkEnd> {
+        match self {
+            Self::Link { end, .. } => Some(end),
             _ => None,
         }
     }
@@ -139,6 +170,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
             ModuleRole::AudioOutput => f.write_str("AudioOutput"),
+            ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
         }
     }
 }
@@ -259,6 +291,19 @@ impl core::fmt::Display for ModuleDescriptor {
 }
 
 impl ModuleDescriptor {
+    /// How many words its read-out has: what its face names, and 0 for a
+    /// module whose face reads none (telemetry.md, Module read-outs).
+    pub fn readout_words(&self) -> usize {
+        self.panel
+            .widgets
+            .iter()
+            .find_map(|widget| match widget.face_spec()?.draws {
+                FaceDraw::Chain { words, .. } => Some(words),
+                _ => None,
+            })
+            .unwrap_or(0)
+    }
+
     /// Index of the input with this name.
     ///
     /// A `const fn`, so a module can name its ports by looking them up in
@@ -369,7 +414,19 @@ impl ModuleDescriptor {
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
-        let Some(when) = self.params.get(index).and_then(|p| p.options.shown_when) else {
+        self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+    }
+
+    /// True when data slot `index` shows its row and its controls for these
+    /// values (ADR-0030), as [`ModuleDescriptor::is_shown`] is for a
+    /// parameter. A hidden slot still holds its data, and its audio counts.
+    pub fn is_slot_shown(&self, index: usize, values: &[f32]) -> bool {
+        self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
+    }
+
+    /// True when `when` holds for these values, or there is no `when`.
+    fn holds(&self, when: Option<ShownWhen>, values: &[f32]) -> bool {
+        let Some(when) = when else {
             return true;
         };
         let Some(mode) = self.param_index(when.param) else {

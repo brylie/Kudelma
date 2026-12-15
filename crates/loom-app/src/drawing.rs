@@ -104,6 +104,10 @@ impl WindowPainter {
         for layer in [loom_ui::Layer::Overlays, loom_ui::Layer::Question] {
             panels.paint(layer, &mut ListPainter::new(text, &mut above), &style);
         }
+        // A custom element in a panel over the window, as the larger
+        // view's canvas in its dialog, draws at its place in that list's
+        // paint order too (ui-layer.md, section 9, rule 4).
+        let over = panels.frame_plan(&above);
         let paint_target = Target {
             size: target.size,
             scale: target.scale,
@@ -127,6 +131,7 @@ impl WindowPainter {
         let _ = self.below.prepare(target.device, target.queue, &below, paint_target);
         let _ = self.above.prepare(target.device, target.queue, &above, paint_target);
         panels.prepare_gpu(&plan, &gpu);
+        panels.prepare_gpu(&over, &gpu);
         let mut encoder = target.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("loom-app frame"),
         });
@@ -160,7 +165,7 @@ impl WindowPainter {
                 occlusion_query_set: None,
             });
             panels.draw_frame(&plan, &self.below, &mut pass, &gpu);
-            self.above.draw(&mut pass);
+            panels.draw_frame(&over, &self.above, &mut pass, &gpu);
         }
         target.queue.submit([encoder.finish()]);
     }

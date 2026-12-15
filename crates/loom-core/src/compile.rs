@@ -408,12 +408,15 @@ pub(crate) fn compile_with_fades(
         .values()
         .filter_map(|(target, _)| target.output())
         .map(|from| from.module)
-        .chain(pairs.values().flat_map(|pair| [pair.x.module, pair.y.module]))
+        .chain(pairs.values().flat_map(|pair| pair.modules()))
         .collect();
     let pairs: BTreeMap<ProbeId, (PairProbe, bool)> = pairs
         .iter()
         .map(|(&id, &pair)| {
-            let y_empty = pair.y_input.is_some_and(|input| graph.source_of(input).is_none());
+            let y_empty = match pair {
+                PairProbe::Ports { y_input, .. } => y_input.is_some_and(|input| graph.source_of(input).is_none()),
+                PairProbe::State(_) => false,
+            };
             (id, (pair, y_empty))
         })
         .collect();

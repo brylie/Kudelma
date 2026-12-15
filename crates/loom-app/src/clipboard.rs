@@ -488,18 +488,27 @@ impl Group {
     }
 
     /// What the group adds to the audio of a patch, for an engine at `rate`.
-    /// `store` knows how large the files are.
+    /// `store` knows how large the files are. A built-in table that it plays
+    /// has a place of its own, which may come twice: the patch counts it once.
     pub fn audio(&self, registry: &Registry, store: &AudioStore, rate: f32) -> Vec<Place> {
         let mut added = Vec::new();
+        let mut tables = loom_host_desktop::audio_folder::Tables::default();
         let mut patch = Patch::new("");
         for member in &self.members {
             if let Member::Module(module) = member {
                 for (spec, value) in module.descriptor.data.iter().zip(&module.data) {
+                    if spec.buffer().is_some_and(|limits| limits.wavetable) {
+                        tables.add(loom_core::Builtin::Basic);
+                        if let loom_core::SlotData::Builtin(table) = value {
+                            tables.add(*table);
+                        }
+                    }
                     let entry = PatchData::from_slot(value, spec);
                     added.extend(entry.and_then(|entry| store.place_added(&entry, spec.buffer(), rate)));
                 }
             }
         }
+        added.extend(tables.places());
         self.each_list(&mut |modules| patch.modules.extend_from_slice(modules));
         added.extend(store.places_added(patch, registry, rate));
         added

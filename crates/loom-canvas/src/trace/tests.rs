@@ -30,6 +30,7 @@ fn scope_scene() -> Scene {
                 unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
             }],
             ..PanelView::default()
         },
@@ -180,6 +181,7 @@ fn history_scene() -> Scene {
             unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
         }],
         ..PanelView::default()
     };
@@ -314,6 +316,46 @@ fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
     assert_eq!(middle.segments.len(), 1);
     let (from, to) = middle.segments[0].ends();
     assert_eq!(from, to, "a dot");
+}
+
+/// An XY scope in dot mode draws each point as a dot, the newest
+/// brightest, and one dot for a run of the same point (panel-widgets.md, XY
+/// scope, Dots).
+#[test]
+fn an_xy_scope_in_dot_mode_draws_dots() {
+    let mut scene_module = history_scene().modules()[0].clone();
+    scene_module.panel.widgets[0].kind = WidgetViewKind::XyScope;
+    let scene = Scene::new(vec![scene_module], Vec::new());
+    let style = loom_style::DARK;
+    let mut traces = ScopeTraces::new();
+    traces.set(
+        7,
+        0,
+        Trace {
+            points: vec![[0.0, 0.0], [0.0, 0.0], [0.5, 0.5], [1.0, 0.0], [1.0, 0.0]],
+            dots: true,
+            ..Trace::default()
+        },
+    );
+    let geometry = TraceGeometry::build(
+        &scene,
+        &traces,
+        &crate::budget::MovingFaces::default(),
+        None,
+        crate::Steps::default(),
+        &style,
+    );
+    assert_eq!(geometry.segments.len(), 3);
+    for segment in &geometry.segments {
+        let (from, to) = segment.ends();
+        assert_eq!(from, to, "a dot");
+        assert_eq!(segment.width(), style.canvas.trace.xy_dot);
+    }
+    assert_ne!(
+        geometry.segments[0].colour(),
+        geometry.segments[2].colour(),
+        "older dots fade"
+    );
 }
 
 /// A grown XY scope stays square and centred, so a circle stays a circle, and

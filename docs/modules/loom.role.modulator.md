@@ -24,6 +24,7 @@ None.
 
 ## Modules that fill this role
 
+- [Curve](loom.mod.curve.md)
 - [LFO](loom.mod.lfo.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

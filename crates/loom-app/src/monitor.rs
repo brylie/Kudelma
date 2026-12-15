@@ -149,6 +149,10 @@ pub struct XyWant {
     /// The value at each edge of the frame.
     pub range: f32,
     /// True to turn the trace by 45 degrees.
+    /// The value at the middle of the frame.
+    pub centre: f32,
+    /// True to draw each point as a dot.
+    pub dots: bool,
     pub rotate: bool,
 }
 
@@ -314,23 +318,26 @@ impl Watcher {
         self.xy.retain(|probe, _| watch.xy.contains_key(probe));
         self.shown_xy.retain(|probe, _| watch.xy.contains_key(probe));
         for chunk in chunks {
-            if watch.xy.contains_key(&chunk.probe) {
-                self.xy
-                    .entry(chunk.probe)
-                    .or_insert_with(|| XyTrace::new(sample_rate))
-                    .push(&chunk);
+            if let Some(want) = watch.xy.get(&chunk.probe) {
+                let trace = self.xy.entry(chunk.probe).or_insert_with(|| XyTrace::new(sample_rate));
+                trace.set_window(want.settings.frames);
+                trace.push(&chunk);
             }
         }
         watch
             .xy
             .iter()
             .filter_map(|(probe, want)| {
-                let trace = self.xy.get(probe)?.trace(
-                    want.settings.frames,
-                    want.settings.range,
-                    want.settings.rotate,
-                    watch.full_traces,
-                );
+                let trace = loom_canvas::Trace {
+                    dots: want.settings.dots,
+                    ..self.xy.get(probe)?.trace_centred(
+                        want.settings.frames,
+                        want.settings.range,
+                        want.settings.centre,
+                        want.settings.rotate,
+                        watch.full_traces,
+                    )
+                };
                 let shown = self.shown_xy.get(probe);
                 let mark_changed = shown.is_some_and(|last| last.invalid) != trace.invalid;
                 let points = shown.map_or(&[][..], |last| last.points.as_slice());
@@ -463,7 +470,13 @@ impl Watcher {
             .map(|(&probe, want)| {
                 let xy = self.xy.entry(probe).or_insert_with(|| XyTrace::new(sample_rate));
                 let s = want.settings;
-                (probe, xy.trace(s.frames, s.range, s.rotate, watch.full_traces))
+                (
+                    probe,
+                    loom_canvas::Trace {
+                        dots: s.dots,
+                        ..xy.trace_centred(s.frames, s.range, s.centre, s.rotate, watch.full_traces)
+                    },
+                )
             })
             .collect();
         update.activity = watch

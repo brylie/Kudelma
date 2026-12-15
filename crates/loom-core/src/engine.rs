@@ -19,7 +19,10 @@ use crate::midi_map::{
 use crate::module::{Module, PortIo, ProcessContext};
 use crate::panic::{PanicState, PanicTrigger, TriggerWatch};
 use crate::safety::{OutputSafety, SafetyStage};
-use crate::telemetry::{MeterReading, PAIR_CHUNK, PairChunk, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure};
+use crate::state_probe::StateSink;
+use crate::telemetry::{
+    MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure,
+};
 use crate::transport::{
     MidiClock, TRANSPORT_GRID, TimeSignature, Transport, TransportRequest, TransportSettings, clamp_tempo,
 };
@@ -157,6 +160,8 @@ pub(crate) enum Command {
         triggers: u8,
         /// One value per data slot of the module's descriptor.
         data: Box<[crate::SlotData]>,
+        /// The store its face reads, if its face names a read-out.
+        readout: Option<Arc<crate::ReadoutStore>>,
     },
     RemoveModule {
         slot: usize,
@@ -212,10 +217,15 @@ pub(crate) enum Command {
     ReleaseInput(crate::MidiInputId),
 }
 
+/// A slot's read-out store, and the version last published to it: `None`
+/// until the module first publishes (telemetry.md, Module read-outs).
+type SlotReadout = (Arc<crate::ReadoutStore>, Option<u32>);
+
 pub(crate) enum Garbage {
     Module(
         #[expect(dead_code, reason = "dropped on the control thread")] Option<Box<dyn Module>>,
         #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::SlotData]>,
+        #[expect(dead_code, reason = "dropped on the control thread")] Option<Arc<crate::ReadoutStore>>,
     ),
     Data(
         #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::data::SlotSwap]>,
@@ -303,6 +313,11 @@ pub struct Engine {
     /// Display values per slot (0 for most modules), and where they go.
     display_counts: Box<[u8]>,
     displays: Arc<DisplayTable>,
+    /// Each slot's read-out store and the version last published to it;
+    /// None for most slots (telemetry.md, Module read-outs).
+    readouts: Box<[Option<SlotReadout>]>,
+    /// Room to write one read-out before it is published, allocated once.
+    readout_words: Box<[u32]>,
     live: Arc<LiveTable>,
     schedule: Box<Schedule>,
     commands: Consumer<Command>,
@@ -392,6 +407,8 @@ impl Engine {
             data: (0..config.max_modules).map(|_| Box::default()).collect(),
             display_counts: vec![0; config.max_modules].into_boxed_slice(),
             displays,
+            readouts: (0..config.max_modules).map(|_| None).collect(),
+            readout_words: vec![0; crate::MAX_READOUT].into_boxed_slice(),
             live,
             schedule: Box::new(Schedule::empty()),
             commands,
@@ -590,6 +607,7 @@ impl Engine {
             );
             self.send_telemetry(n);
             self.publish_displays();
+            self.publish_readouts();
             self.publish_live(n);
             self.frame += n as u64;
             self.last_frames = n;
@@ -740,6 +758,29 @@ impl Engine {
     }
 
     /// Asks every module that has display values for them, after a block.
+    /// Copies each read-out whose module says it changed into its store
+    /// (telemetry.md, Module read-outs). Costs one call per module with a
+    /// read-out in a block where nothing changed.
+    fn publish_readouts(&mut self) {
+        for (slot, entry) in self.readouts.iter_mut().enumerate() {
+            let Some((store, published)) = entry else {
+                continue;
+            };
+            let Some(module) = self.slots[slot].as_ref() else {
+                continue;
+            };
+            let version = module.readout_version();
+            if *published == Some(version) {
+                continue;
+            }
+            let words = &mut self.readout_words[..store.len()];
+            words.fill(0);
+            module.readout(words);
+            store.publish(words);
+            *published = Some(version);
+        }
+    }
+
     fn publish_displays(&self) {
         for (slot, &count) in self.display_counts.iter().enumerate() {
             if count == 0 {
@@ -794,11 +835,14 @@ impl Engine {
                     displays,
                     triggers,
                     data,
+                    readout,
                 } => {
                     let old = self.slots[slot].replace(module);
                     let old_data = std::mem::replace(&mut self.data[slot], data);
-                    if old.is_some() || !old_data.is_empty() {
-                        self.discard(Garbage::Module(old, old_data));
+                    // A new module always publishes once: no version yet.
+                    let old_readout = std::mem::replace(&mut self.readouts[slot], readout.map(|r| (r, None)));
+                    if old.is_some() || !old_data.is_empty() || old_readout.is_some() {
+                        self.discard(Garbage::Module(old, old_data, old_readout.map(|(r, _)| r)));
                     }
                     self.display_counts[slot] = displays;
                     self.displays.claim(slot, id, triggers);
@@ -806,8 +850,9 @@ impl Engine {
                 Command::RemoveModule { slot } => {
                     let old = self.slots[slot].take();
                     let old_data = std::mem::take(&mut self.data[slot]);
-                    if old.is_some() || !old_data.is_empty() {
-                        self.discard(Garbage::Module(old, old_data));
+                    let old_readout = self.readouts[slot].take();
+                    if old.is_some() || !old_data.is_empty() || old_readout.is_some() {
+                        self.discard(Garbage::Module(old, old_data, old_readout.map(|(r, _)| r)));
                     }
                     self.display_counts[slot] = 0;
                     self.displays.release(slot);
@@ -866,6 +911,16 @@ impl Engine {
                     // The new schedule has not run yet, so a second swap
                     // before the next block has no last values to read.
                     self.last_frames = 0;
+                    // A state probe keeps counting its points across the
+                    // swap, so a reader sees no gap that is not one. Both
+                    // lists are sorted by probe ID.
+                    let mut old = self.schedule.states.iter().peekable();
+                    for state in &mut schedule.states {
+                        while old.next_if(|o| o.id < state.id).is_some() {}
+                        if let Some(o) = old.next_if(|o| o.id == state.id) {
+                            state.next = o.next;
+                        }
+                    }
                     let slots = &self.slots;
                     schedule.take_smooth_state_from(&self.schedule, |slot, param| {
                         slots[slot].as_ref().and_then(|module| module.param_glide(param))
@@ -1109,6 +1164,7 @@ impl Engine {
                 let mut chunk = PairChunk {
                     probe: pair.id,
                     frame: self.frame + start as u64,
+                    kind: PairKind::Ports,
                     len: len as u32,
                     values: [0.0; PAIR_CHUNK * 2],
                 };
@@ -1123,6 +1179,68 @@ impl Engine {
                 if self.telemetry.pairs.push(chunk).is_err() {
                     self.stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
                 }
+            }
+        }
+        self.send_states();
+    }
+
+    /// Asks each module a state probe watches for its new points, and sends
+    /// them in pair chunks of kind [`PairKind::State`]. A chunk the queue
+    /// has no room for is dropped and counted, and its points are still
+    /// numbered, so the reader sees the gap (`docs/design/telemetry.md`, State
+    /// probes).
+    fn send_states(&mut self) {
+        let frame = self.frame;
+        for state in &mut self.schedule.states {
+            let Some(module) = self.slots[state.slot as usize].as_mut() else {
+                continue;
+            };
+            let id = state.id;
+            let mut chunk = PairChunk {
+                probe: id,
+                frame,
+                kind: PairKind::State { first: state.next },
+                len: 0,
+                values: [0.0; PAIR_CHUNK * 2],
+            };
+            let telemetry = &mut self.telemetry;
+            let stats = &self.stats;
+            let next = &mut state.next;
+            let mut send = |chunk: &mut PairChunk| {
+                if chunk.len == 0 {
+                    return;
+                }
+                if telemetry.pairs.push(*chunk).is_err() {
+                    stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
+                }
+                chunk.len = 0;
+            };
+            let (trailing, lost) = {
+                let mut point = |p: [f32; 2], skipped: u64| {
+                    if skipped > 0 {
+                        // A gap: what came before it goes in its own chunk.
+                        send(&mut chunk);
+                        *next += skipped;
+                        chunk.kind = PairKind::State { first: *next };
+                    }
+                    let len = chunk.len as usize;
+                    chunk.values[len * 2] = p[0];
+                    chunk.values[len * 2 + 1] = p[1];
+                    chunk.len += 1;
+                    *next += 1;
+                    if chunk.len as usize == PAIR_CHUNK {
+                        send(&mut chunk);
+                        chunk.kind = PairKind::State { first: *next };
+                    }
+                };
+                let mut sink = StateSink::new(&mut point);
+                module.state_points(&mut sink);
+                (sink.trailing_lost(), sink.lost_count())
+            };
+            *next += trailing;
+            send(&mut chunk);
+            if lost > 0 {
+                stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
             }
         }
     }

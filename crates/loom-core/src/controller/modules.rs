@@ -206,6 +206,23 @@ impl Controller {
         true
     }
 
+    /// Sets the level of the patch a module is on: the ids of the instances
+    /// it is inside, empty at the top level. A named link joins a Send and
+    /// a Receive of one scope only (ADR-0083), so a change on a Send or a
+    /// Receive needs a commit. Returns false if the module is absent.
+    pub fn set_scope(&mut self, id: ModuleId, scope: &[u32]) -> bool {
+        let Some(node) = self.graph.nodes.get_mut(&id) else {
+            return false;
+        };
+        if node.scope != scope {
+            node.scope = scope.to_vec();
+            if node.descriptor.role.link().is_some() {
+                self.dirty = true;
+            }
+        }
+        true
+    }
+
     /// Why this patch would refuse a module of `descriptor`, whatever its
     /// ID: today only a second Transport, since a patch has exactly one
     /// (clock.md). Adding asks this, and so does the module browser, which
@@ -255,6 +272,7 @@ impl Controller {
                         .filter(|(_, d)| d.kind == crate::descriptor::DisplayKind::Trigger)
                         .fold(0, |mask, (i, _)| mask | (1 << i)),
                     data: descriptor.data.iter().map(crate::SlotData::played_default).collect(),
+                    readout: self.make_readout(id, descriptor),
                 };
                 self.slots.hold(slot, fresh);
                 Some(slot)
@@ -291,6 +309,7 @@ impl Controller {
         self.probes.remove_on(id);
         self.graph.midi_mappings.retain(|_, mapping| mapping.target != id);
         self.tables.retain(|&(module, _), _| module != id);
+        self.readouts.remove(&id);
         if let Some(slot) = node.slot {
             self.slots.release(slot);
         }
@@ -299,6 +318,20 @@ impl Controller {
         }
         self.mark_dirty();
         Ok(())
+    }
+
+    /// A read-out store for a module whose face names one, kept here and
+    /// handed to the engine with the module (telemetry.md, Module
+    /// read-outs). None for every other module.
+    fn make_readout(&mut self, id: ModuleId, descriptor: &ModuleDescriptor) -> Option<Arc<crate::ReadoutStore>> {
+        let words = descriptor.readout_words();
+        if words == 0 {
+            self.readouts.remove(&id);
+            return None;
+        }
+        let store = Arc::new(crate::ReadoutStore::new(words));
+        self.readouts.insert(id, Arc::clone(&store));
+        Some(store)
     }
 
     /// How many more modules that run DSP the engine can take now. Undo

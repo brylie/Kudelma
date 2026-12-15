@@ -665,7 +665,12 @@ impl Flat {
 
     fn add_modules(&self, controller: &mut Controller, map: &dyn Fn(ModuleId) -> ModuleId) -> Result<(), PatchError> {
         for module in &self.modules {
-            module.module.add_to(controller, map(module.id))?;
+            let id = map(module.id);
+            module.module.add_to(controller, id)?;
+            // The level it is on, so a named link joins on one level only
+            // (ADR-0083).
+            let level = module.path.parent().unwrap_or_else(ModulePath::root);
+            controller.set_scope(id, &level.0);
         }
         Ok(())
     }

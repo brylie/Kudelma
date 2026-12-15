@@ -59,7 +59,7 @@ impl CanvasModel<'_> {
     /// does not have.
     pub(super) fn grid_drawn(&self, module: u32, widget: usize, lane: usize) -> usize {
         self.grid_parts(module, widget)
-            .and_then(|(_, _, data)| Some(data.lanes.get(lane)?.len()))
+            .map(|(_, _, data)| data.drawn(lane))
             .unwrap_or(0)
     }
 

@@ -16,6 +16,18 @@ pub(super) enum Set {
     Choice(&'static str),
 }
 
+/// Another module in a case's patch, out of the picture, for a module whose
+/// look depends on others, such as a Send and its Receives (routing.md,
+/// Send and receive).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Companion {
+    /// What it is, at its defaults.
+    pub(super) module: &'static ModuleDescriptor,
+    /// True to give it the lowest id, 0, before the pictured module's: the
+    /// Send that keeps a name two Sends share.
+    pub(super) first: bool,
+}
+
 /// One named cell.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Case {
@@ -37,6 +49,15 @@ pub(super) struct Case {
     pub(super) held: Option<(&'static str, f32)>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
+    /// Other modules in the patch, drawn in no cell.
+    pub(super) companions: &'static [Companion],
+    /// True to play the case as the Driven cell is played, with its
+    /// sources cabled in, so a moving picture shows.
+    pub(super) driven: bool,
+    /// True to put a Scale and Tuning module playing C major in the
+    /// patch, and play the cell close up, for a module that follows the
+    /// patch scale.
+    pub(super) in_major: bool,
 }
 
 impl Case {
@@ -51,7 +72,28 @@ impl Case {
             hover: None,
             held: None,
             zoom: None,
+            companions: &[],
+            driven: false,
+            in_major: false,
         }
+    }
+
+    /// The case with these other modules in its patch.
+    const fn with(mut self, companions: &'static [Companion]) -> Self {
+        self.companions = companions;
+        self
+    }
+
+    /// The case played as the Driven cell is, its sources cabled in.
+    const fn driven(mut self) -> Self {
+        self.driven = true;
+        self
+    }
+
+    /// The case played in C major, from a Scale and Tuning module.
+    const fn in_major(mut self) -> Self {
+        self.in_major = true;
+        self
     }
 
     /// The case with `input` held at `value`.
@@ -94,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, fx, lfo, time};
+use loom_modules::{display, dynamics, eq, fx, gate, lfo, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -249,16 +291,68 @@ const EQ: &[Case] = &[
     ),
 ];
 
+/// A companion at its defaults, after the pictured module.
+const fn after(module: &'static ModuleDescriptor) -> Companion {
+    Companion { module, first: false }
+}
+
+/// Two Receives of the default name, which join a Send of it.
+const TWO_RECEIVES: &[Companion] = &[after(&route::RECEIVE), after(&route::RECEIVE)];
+
+/// A Send of the default name with the lowest id, which keeps the name.
+const SEND_FIRST: &[Companion] = &[Companion {
+    module: &route::SEND,
+    first: true,
+}];
+
+/// A Send of the default name, which a Receive of it joins.
+const ONE_SEND: &[Companion] = &[after(&route::SEND)];
+
+/// The Send's cases: joined, and its name kept by another Send. Its plain
+/// cells show it with no Receive (routing.md, Send and receive, rule 10).
+const SEND: &[Case] = &[
+    Case::of("Joined: two Receives of its name", &[]).with(TWO_RECEIVES),
+    Case::of("Another Send, placed first, uses its name", &[]).with(SEND_FIRST),
+];
+
+/// The Receive's case: joined. Its plain cells show it with no Send.
+const RECEIVE: &[Case] = &[Case::of("Joined: a Send of its name", &[]).with(ONE_SEND)];
+
+/// The Multi-Lane Sequencer's cases: rows of different lengths at half
+/// rate, played, so the rings and the grid show the rows drifting apart
+/// (p2-modules.md, Multi-lane sequencer).
+const LANES: &[Case] = &[Case::of(
+    "Driven, rows of 16, 5, 7 and 12 steps at ×½",
+    &[
+        ("steps2", Number(5.0)),
+        ("steps3", Number(7.0)),
+        ("steps4", Number(12.0)),
+        ("rate1", Choice("×½")),
+        ("rate2", Choice("×½")),
+        ("rate3", Choice("×½")),
+        ("rate4", Choice("×½")),
+    ],
+)
+.driven()];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 7] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 11] = [
     (&dynamics::DYNAMICS, DYNAMICS),
+    (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&lfo::LFO, LFO),
+    (&route::SEND, SEND),
+    (&route::RECEIVE, RECEIVE),
+    (&seq::LANES, LANES),
 ];
+
+/// Markov as a player meets it: in a seven-note scale, not the module
+/// view's twelve notes, so its face shows the register a melody uses.
+const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

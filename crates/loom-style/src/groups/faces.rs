@@ -49,6 +49,9 @@ crate::group! {
         ring: (FaceRing),
         /// A taps face's stems and labels (module-faces.md, The taps face).
         taps: (FaceTaps),
+        /// A chain face's notes, moves, and marks (module-faces.md, The
+        /// chain form).
+        chain: (FaceChain),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -263,6 +266,37 @@ crate::group! {
 }
 
 crate::group! {
+    /// A chain face's parts (module-faces.md, The chain form): notes on a
+    /// line, moves as arcs, and the note now. The note now is `now`, the
+    /// moves out of it are the pitch role, and the other notes' edges are
+    /// `text_dim`.
+    pub struct FaceChain {
+        /// The arcs of every move but the note now's: decoration, so it
+        /// needs no contrast.
+        web: Colour,
+        /// The thinnest arc, a move with a small share of its note's moves.
+        arc_min: Stroke,
+        /// The widest arc, a note's only move.
+        arc_max: Stroke,
+        /// A learned note's hollow dot: its radius.
+        dot: Size,
+        /// The note now's filled dot: its radius.
+        dot_now: Size,
+        /// A learned note's dot's edge.
+        dot_edge: Stroke,
+        /// The dashed ring round the note just heard: its gap outside the
+        /// dot, and its dash and space.
+        heard_gap: Size,
+        heard_dash: [Size; 2],
+        /// An empty slot's tick on the line, while nothing is learned:
+        /// decoration.
+        tick: Size,
+        /// A repeat's loop above its dot: its height.
+        repeat: Size,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -278,5 +312,7 @@ crate::group! {
         /// A taps face with its row of readouts: width and height. Under
         /// it the face leaves the row out, and its words keep the values.
         taps_readouts: [Size; 2],
+        /// A chain face with its row of readouts: width and height.
+        chain: [Size; 2],
     }
 }

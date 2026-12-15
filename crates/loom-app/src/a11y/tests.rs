@@ -558,6 +558,39 @@ fn app_with_every_widget() -> App {
     })
 }
 
+/// A number with step buttons is one spin button: named by its caption,
+/// with its value and range, stepped by Increment and Decrement, and with
+/// no nodes for its buttons (panel-widgets.md, Number, Step buttons).
+#[test]
+fn a_number_with_step_buttons_is_one_spin_button() {
+    let patch = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/polymeter.ron");
+    let mut ui = crate::ui_test::Ui::with_app(App::new(crate::Args {
+        patch: Some(patch),
+        ..crate::tests::app_args()
+    }));
+    // The patch's Multi-Lane Sequencer.
+    let module = 2;
+    let widget = loom_modules::seq::LANES
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.binds("steps1"))
+        .unwrap();
+    let update = tree(&mut ui);
+    let found = node(&update, widget_node(&mut ui, module, widget));
+    assert_eq!(found.role(), Role::SpinButton);
+    assert_eq!(found.label(), Some("Steps 1"));
+    assert_eq!(found.numeric_value(), Some(16.0));
+    assert_eq!(
+        (found.min_numeric_value(), found.max_numeric_value()),
+        (Some(1.0), Some(64.0))
+    );
+    for action in [Action::Increment, Action::Decrement, Action::SetValue] {
+        assert!(found.supports_action(action));
+    }
+    assert!(found.children().is_empty(), "the buttons have no nodes");
+}
+
 /// The first visible widget drawn as `kind` that has a node: its tile and
 /// its panel index.
 fn first_of(app: &App, kind: &str) -> (u32, usize) {
@@ -6390,7 +6423,10 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     assert_eq!(node.role(), Role::Group);
     assert!(node.supports_action(Action::Focus), "a Tab stop");
     assert_eq!(node.label(), Some("Curve"), "its slot's label, not its name");
-    assert_eq!(node.description(), Some(widget.text.as_str()));
+    // Its summary, then the keys that open its larger view.
+    let description = node.description().expect("a description");
+    assert!(description.starts_with(widget.text.as_str()), "{description}");
+    assert!(description.ends_with("opens a larger view."), "{description}");
 }
 
 /// The Delay's face description in tape-echo.ron, read each 33 ms frame

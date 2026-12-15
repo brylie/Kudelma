@@ -39,6 +39,8 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
         WidgetKind::Light | WidgetKind::Readout { .. } => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter if descriptor.meter_display(widget).is_some() => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter | WidgetKind::Scope => Some(ItemRef::output(widget.bind())),
+        // A ring draws its step out of its module's length parameter, which
+        // a surface does not carry, so it is not exposed, as no control is.
         _ => None,
     }
 }
