@@ -76,6 +76,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Struck bars and bells, 2026-12-15](research/2026-12-15-struck-bars-and-bells.md) | Marimba, xylophone, vibraphone, glockenspiel, tubular bells, singing bowl, kalimba, and celesta in the lab: the recipe, the measurements, and published numbers beside them |
 | [Plucked strings, 2026-12-15](research/2026-12-15-plucked-strings.md) | Nylon and steel guitar, harp, lute, koto, and kora in the lab: the recipe, the measurements, and published numbers beside them |
 | [Drums, 2026-12-15](research/2026-12-15-drums.md) | Timpani, tom, bass drum, snare, frame drum, and hand drum in the lab: the recipe, the measurements, and published numbers beside them |
+| [Shaken and scraped instruments, 2026-12-15](research/2026-12-15-shaken-and-scraped.md) | Maracas, shaker, tambourine, sleigh bells, and güiro in the lab: the recipe, the measurements, and how little was published to compare with |
 
 ## Benchmarks
 

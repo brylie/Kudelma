@@ -1,0 +1,5 @@
+# A hand shakes a shaker, with no keys: an LFO moves it, and a random source moves its softness.
+instrument = shaker
+seconds = 8
+lfo = hand 2.2 0.6
+random = softness 3 0.3

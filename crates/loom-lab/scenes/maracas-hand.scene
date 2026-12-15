@@ -1,0 +1,5 @@
+# A hand shakes a maraca, with no keys: an LFO moves it, and a random source moves how long the seeds settle.
+instrument = maracas
+seconds = 8
+lfo = hand 2.2 0.6
+random = settling 1 0.4

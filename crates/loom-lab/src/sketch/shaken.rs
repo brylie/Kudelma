@@ -40,6 +40,8 @@ struct Kind {
     one_each: bool,
     /// Hits in a second for the fewest and the most beads.
     hits: [f32; 2],
+    /// How many beads it usually has, from 0 to 100.
+    beads: f32,
     /// How long the beads take to settle by 60 dB at a middle setting, in
     /// seconds.
     settle: f32,
@@ -65,12 +67,13 @@ const MARACAS: Kind = Kind {
         (1500.0, 0.005, 0.12),
     ],
     one_each: false,
-    hits: [150.0, 2500.0],
+    hits: [600.0, 14_000.0],
+    beads: 50.0,
     settle: 0.14,
     throw: 0.006,
     thump: 0.0,
     back: 0.45,
-    level: 0.5,
+    level: 0.29,
 };
 
 /// A metal tube with steel shot. Most of its sound is above 6 kHz.
@@ -82,12 +85,13 @@ const SHAKER: Kind = Kind {
         (3900.0, 0.003, 0.15),
     ],
     one_each: false,
-    hits: [400.0, 6000.0],
+    hits: [1500.0, 20_000.0],
+    beads: 60.0,
     settle: 0.16,
     throw: 0.02,
     thump: 0.0,
     back: 0.6,
-    level: 0.5,
+    level: 0.25,
 };
 
 /// Pairs of small plates in a frame with a skin.
@@ -109,6 +113,7 @@ const TAMBOURINE: Kind = Kind {
     ],
     one_each: true,
     hits: [60.0, 500.0],
+    beads: 60.0,
     settle: 0.32,
     throw: 0.004,
     thump: 0.5,
@@ -138,6 +143,7 @@ const SLEIGH_BELLS: Kind = Kind {
     ],
     one_each: true,
     hits: [40.0, 400.0],
+    beads: 60.0,
     settle: 0.45,
     throw: 0.01,
     thump: 0.0,
@@ -157,6 +163,7 @@ const GUIRO: Kind = Kind {
     ],
     one_each: false,
     hits: [0.0, 0.0],
+    beads: 0.0,
     settle: 0.1,
     throw: 0.005,
     thump: 0.0,
@@ -182,10 +189,10 @@ const fn shaken(beads: f32) -> [Control; 6] {
     ]
 }
 
-const MARACAS_CONTROLS: [Control; 6] = shaken(50.0);
-const SHAKER_CONTROLS: [Control; 6] = shaken(60.0);
-const TAMBOURINE_CONTROLS: [Control; 6] = shaken(60.0);
-const SLEIGH_BELLS_CONTROLS: [Control; 6] = shaken(60.0);
+const MARACAS_CONTROLS: [Control; 6] = shaken(MARACAS.beads);
+const SHAKER_CONTROLS: [Control; 6] = shaken(SHAKER.beads);
+const TAMBOURINE_CONTROLS: [Control; 6] = shaken(TAMBOURINE.beads);
+const SLEIGH_BELLS_CONTROLS: [Control; 6] = shaken(SLEIGH_BELLS.beads);
 const GUIRO_CONTROLS: [Control; 6] = [
     Control::new("hand", "Where the stick is", "%", [-100.0, 100.0], 0.0),
     Control::new("notches", "Distance between notches", "mm", [2.0, 12.0], 5.0).ratio(),
@@ -203,7 +210,7 @@ macro_rules! entry {
             name: $name,
             sketch: true,
             source: $source,
-            struck: false,
+            struck: true,
             pitches: &[],
             tuned: Tuned::Repeats,
             controls: &$controls,
@@ -322,7 +329,18 @@ impl Hand {
 const FULL_SHAKE: f32 = 25.0;
 
 /// The most energy the beads can hold. A full note gives 1.
-const MOST_ENERGY: f32 = 1.5;
+const MOST_ENERGY: f32 = 1.0;
+
+/// How much of the difference in loudness is taken away when there are more hits
+/// or longer modes, as a power of either. Random hits add up as the root of how
+/// many ring at once, so 0.5 would take away all of it.
+const EVENED: f32 = 0.25;
+
+/// How loud each hit is when `often` come in a second, where `usual` is the
+/// usual number, and the modes ring `ring` times as long.
+fn evens(usual: f32, often: f32, ring: f32) -> f32 {
+    (usual / (often.max(1.0) * ring)).powf(EVENED)
+}
 
 /// One shaken instrument.
 struct Shaken {
@@ -333,6 +351,11 @@ struct Shaken {
     thrown: f32,
     throw: f32,
     energy: f32,
+    /// Hits in a second, and how loud each is, for the settings they were worked
+    /// out from.
+    often: f32,
+    even: f32,
+    made: [f32; 2],
     /// Seconds until the next hit.
     next: f32,
     seed: u32,
@@ -351,6 +374,9 @@ impl Shaken {
             thrown: 0.0,
             throw: per_sample(kind.throw, rate),
             energy: 0.0,
+            often: 0.0,
+            even: 1.0,
+            made: [f32::NAN; 2],
             next: 0.0,
             seed: 88_172_645,
             gate: false,
@@ -363,7 +389,7 @@ impl Shaken {
     #[inline]
     fn hit(&mut self) {
         let kind = self.shell.kind;
-        let strength = self.energy * next_white(&mut self.seed);
+        let strength = self.energy * self.even * next_white(&mut self.seed);
         if kind.one_each {
             let first = if kind.thump > 0.0 { SKIN } else { 0 };
             let place = next_white(&mut self.seed) * 0.5 + 0.5;
@@ -400,8 +426,13 @@ impl Instrument for Shaken {
         self.energy -= self.energy * 6.9 / (kind.settle * settling * self.rate);
         self.energy = self.energy.min(MOST_ENERGY);
         if self.energy > 1e-4 {
-            let [few, many] = kind.hits;
-            let often = few * (many / few).powf(share(beads));
+            if self.made != [beads, ring] {
+                self.made = [beads, ring];
+                let [few, many] = kind.hits;
+                let hits = |beads: f32| few * (many / few).powf(share(beads));
+                self.often = hits(beads);
+                self.even = evens(hits(kind.beads), self.often, ring);
+            }
             self.next -= 1.0 / self.rate;
             // Several hits can fall in one sample, but never without end.
             for _ in 0..8 {
@@ -410,7 +441,7 @@ impl Instrument for Shaken {
                 }
                 self.hit();
                 let chance = (next_white(&mut self.seed) * 0.5 + 0.5).max(1e-6);
-                self.next -= chance.ln() / often;
+                self.next -= chance.ln() / self.often;
             }
         }
         if kind.thump > 0.0 {
@@ -428,6 +459,13 @@ impl Instrument for Shaken {
 /// How long the notched part is, in metres: the way from one end of the hand's
 /// range to the other.
 const LENGTH: f32 = 0.25;
+
+/// The fastest a hand can scrape, in metres a second.
+const FASTEST: f32 = 2.5;
+
+/// Pushes in a second at which a tick is as loud as set: a middle stroke over
+/// middle notches.
+const TICKS: f32 = 240.0;
 
 /// One scraped instrument.
 struct Scraped {
@@ -480,9 +518,10 @@ impl Instrument for Scraped {
         self.left -= self.speed / self.rate;
         let (moved, _) = self.hand.tick(share(hand));
         // The range from -1 to 1 is the whole length.
-        let moved = moved.abs() * 0.5 * LENGTH;
+        let moved = (moved.abs() * 0.5 * LENGTH).min(FASTEST);
         let speed = self.speed + moved;
-        self.passed += 2.0 * speed / (notches * 0.001) / self.rate;
+        let often = 2.0 * speed / (notches * 0.001);
+        self.passed += often / self.rate;
         if self.passed >= 1.0 {
             self.passed = self.passed.fract();
             // Loudness goes with the root of the speed times the force (K. van
@@ -492,7 +531,7 @@ impl Instrument for Scraped {
             let size = if self.slope { 1.0 } else { 0.45 };
             self.slope = !self.slope;
             let rough = 1.0 + 0.3 * next_white(&mut self.seed);
-            let strength = size * rough * force * speed.sqrt();
+            let strength = size * rough * force * speed.sqrt() * evens(TICKS, often, ring);
             (0..self.shell.kind.modes.len()).for_each(|k| self.shell.ring.hit(k, strength));
         }
         self.shell.ring.tick(0.0, 1.0)
@@ -502,3 +541,6 @@ impl Instrument for Scraped {
         size_of::<Self>()
     }
 }
+
+#[cfg(test)]
+mod tests;
