@@ -54,3 +54,22 @@ export function moduleOf(kind) {
   const title = readFileSync(path, "utf8").split("\n", 1)[0].replace(/^#\s*/, "").trim();
   return { id, name: title || id, url: `https://github.com/brylie/LoomDSP/blob/main/${page}` };
 }
+
+/**
+ * A credit's sentence in three parts, so the page can link the work, or the
+ * name when there is no work, where it stands (patch-library.md, The credit
+ * field): the words before it, the linked words, and the words after. With
+ * no link, all of it is in the first part.
+ */
+export function creditParts(credit) {
+  if (!credit.url) {
+    return [credit.sentence, "", ""];
+  }
+  const linked = credit.work?.trim() || credit.name.trim();
+  const start = credit.sentence.indexOf(`from ${linked}`) + "from ".length;
+  if (start < "from ".length) {
+    throw new Error(`The sentence does not name "${linked}": ${credit.sentence}`);
+  }
+  const end = start + linked.length;
+  return [credit.sentence.slice(0, start), linked, credit.sentence.slice(end)];
+}

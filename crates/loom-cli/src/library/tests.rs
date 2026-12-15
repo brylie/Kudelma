@@ -88,10 +88,11 @@ fn a_credit_link_is_http_or_https() {
 fn the_build_refuses_missing_metadata_and_bad_credits() {
     let good = Patch::from_ron(GOOD).unwrap();
     assert_eq!(check_metadata("drone.ron", &good), Ok(()));
-    let edits: [(&str, Edit); 6] = [
+    let edits: [(&str, Edit); 7] = [
         ("a name", |p| p.metadata.name.clear()),
         ("a description", |p| p.metadata.description = " ".into()),
         ("at least one tag", |p| p.metadata.tags.clear()),
+        ("at least one tag", |p| p.metadata.tags = vec![" ".into()]),
         ("a licence", |p| p.metadata.license = None),
         ("no name", |p| p.metadata.credit_to[0].name.clear()),
         ("http or https", |p| {
@@ -248,4 +249,92 @@ fn license_terms_answer_the_licence_filters() {
     let unknown = license_terms(Some("LicenseRef-mine"));
     assert_eq!(unknown["lets_me_change"], false);
     assert_eq!(unknown["allows_commercial_use"], false);
+}
+
+/// A `.ron` entry the build cannot look at stops it, rather than leaving
+/// that patch out without a word. A folder named like a patch is no patch.
+#[cfg(unix)]
+#[test]
+fn a_file_the_build_cannot_look_at_stops_it() {
+    let dir = folder_with("library-dangling", &[("drone.ron", GOOD)]);
+    std::fs::create_dir(dir.path().join("folder.ron")).unwrap();
+    assert_eq!(read_folder(dir.path(), loads).map(|e| e.len()).ok(), Some(1));
+    std::os::unix::fs::symlink(dir.path().join("gone"), dir.path().join("lost.ron")).unwrap();
+    let problem = read_folder(dir.path(), loads).err();
+    assert!(
+        matches!(&problem, Some(Problem::Io(why)) if why.contains("lost.ron")),
+        "{problem:?}"
+    );
+}
+
+/// A patch dropped from the library loses its files at the next build into
+/// the same folder. A file the library did not write stays.
+#[test]
+fn a_dropped_patch_leaves_no_files_behind() {
+    let dir = folder_with("library-drop", &[("a.ron", GOOD), ("b.ron", GOOD)]);
+    let out = TempDir::new("library-drop-out");
+    let build = || {
+        write(
+            &read_folder(dir.path(), loads).unwrap(),
+            out.path(),
+            "2026-12-14T10:00:00Z",
+        )
+    };
+    assert_eq!(build(), Ok(2));
+    let mine = out.path().join("patches/mine.ron");
+    std::fs::write(&mine, "mine").unwrap();
+    std::fs::remove_file(dir.path().join("b.ron")).unwrap();
+    assert_eq!(build(), Ok(1));
+    for (file, there) in [
+        ("details/a.json", true),
+        ("patches/a.ron", true),
+        ("details/b.json", false),
+        ("patches/b.ron", false),
+    ] {
+        assert_eq!(out.path().join(file).exists(), there, "{file}");
+    }
+    assert!(mine.exists(), "a file no index lists stays");
+}
+
+/// An earlier index cannot lead the clean-up out of the output folder.
+#[test]
+fn an_earlier_index_names_only_valid_stems() {
+    let text = r#"{"patches": [{"stem": "../../x"}, {"stem": "ok"}, {}]}"#;
+    let out = folder_with("library-stems", &[("index.json", text)]);
+    assert_eq!(stems_built_before(out.path()), ["ok"]);
+    let bad = folder_with("library-no-index", &[("index.json", "not JSON")]);
+    assert!(stems_built_before(bad.path()).is_empty());
+}
+
+/// A patch that names audio files is refused, wherever the audio is: in a
+/// module, or in the part a slot holds inside a sub-patch. A built-in table
+/// has no file, so it is fine.
+#[test]
+fn a_patch_with_audio_files_is_refused() {
+    let modules = "modules: [(id: 1, kind: \"loom.osc.sine@1\")";
+    let with = |data: &str| {
+        let text = GOOD.replace(
+            modules,
+            &format!("modules: [(id: 1, kind: \"loom.osc.sine@1\", {data})"),
+        );
+        assert_ne!(text, GOOD);
+        text
+    };
+    let audio = r#"data: {"table": Buffer(file: "Drone.audio/a-1-table.1.flac")}"#;
+    let plain = with(audio);
+    let held = with(&format!(
+        r#"slot: Some(Slot(role: "oscillator", held: {{Module("loom.osc.sine@1"): Held({audio})}}))"#
+    ));
+    let definition = format!(
+        "subpatches: {{\"x\": SubPatch(modules: [(id: 1, kind: \"loom.osc.sine@1\", {audio})])}},\n    modules:"
+    );
+    let inside = GOOD.replace("modules:", &definition);
+    for (place, text) in [("a module", plain), ("a held part", held), ("a sub-patch", inside)] {
+        let dir = folder_with("library-audio", &[("drone.ron", &text)]);
+        let problem = read_folder(dir.path(), loads).err();
+        assert_eq!(problem, Some(Problem::Audio("drone.ron".into())), "{place}");
+    }
+    let builtin = with(r#"data: {"table": Buffer(builtin: "harmonics")}"#);
+    let dir = folder_with("library-builtin", &[("drone.ron", &builtin)]);
+    assert_eq!(read_folder(dir.path(), loads).map(|e| e.len()).ok(), Some(1));
 }
