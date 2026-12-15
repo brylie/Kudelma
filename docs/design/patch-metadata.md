@@ -60,10 +60,29 @@ Patch info is shown in the inspector when no module is selected, under the patch
 | Field | Shown as | Edited with |
 |---|---|---|
 | Authors | One name per line, in credit order | A text box with one author per line. Empty lines are dropped. |
+| Credit to | A card for each credit, with its Name, Work, and Link, and the sentence it reads as ([Credit to](#credit-to)) | Three text fields in each card, **Remove**, and **Add credit** under the last card. |
 | Tags | Small chips | A text field: type a tag and press Enter or comma to add it. Leaving the field by any means adds what is typed too, except an overlay or a question that opens and takes the focus, which is not leaving: the field keeps its draft and gets the focus back when it closes. Escape drops it, as the inspector's value fields commit (Brylie's decision, 2026-11-25; [panel widgets](panel-widgets.md), Typing a value). Saving adds a tag still being typed, and a tag the rules refuse stops the save ([files](files.md#asking-before-losing-work)). Each chip has a remove button. |
 | Licence | The licence's short name and a one-line summary, with a link to the full text. "No licence stated" when empty. | A **Choose** button opens the licence chooser. An **Other** choice takes any SPDX expression. |
 
 Under the fields, a line gives the patch's audio, as its limit counts it, against that limit: `Audio: 3.2 MB of 10 MB`. A patch with no audio has no such line. It counts and rounds as [module data](module-data.md#limits) says.
+
+### Credit to
+
+Under the authors, patch info shows and edits where the patch's idea came from ([the credit field](patch-library.md#the-credit-field), ADR-0085). Each credit is a card headed "Credit 1", "Credit 2", and so on, always open, with its three fields one under the other, the credit's sentence in small quiet text, and **Remove**. A credit with no name yet has no sentence.
+
+- **No credits:** one line says "The person whose idea this patch follows, such as the teacher of a tutorial.", above **Add credit**. It is also the button's description. It goes once there is a credit.
+- **Add credit** opens an empty card at the end, with the focus in its Name. The credit is in the patch once it has a name.
+- **A field commits** on Enter, and when the focus leaves it. The sentence follows then.
+- **Name** cannot be empty: "A credit needs a name."
+- **Link** takes only `http` and `https` addresses, by the same check as `loom library build`: "A link starts with https:// or http://." An address typed without its start, such as `video.example/watch`, gets `https://`.
+- **A refused field** keeps its text, with the warning outline and its reason, while the focus is anywhere in the credit. When the focus leaves the credit, the field goes back to what the patch has, and the status line says "The credit's name was not changed: a credit needs a name", or the same for the link. *Why:* only Remove takes a credit out of the patch, so an emptied field never does it by accident.
+- **A new credit with no name** goes when the focus leaves it, and the status line says "Credit not added: it needs a name". One with nothing typed goes without a notice.
+- **An overlay or a question** that takes the focus is not leaving, as for Tags. **Escape** drops the focused field's text and gives the keys back to the canvas. **Saving** commits what is typed, and a refused field stops the save ([files](files.md#asking-before-losing-work)).
+- **Remove** takes the credit out at once, and the status line says "Removed the credit to Ada Example". The focus goes to the Name of the next credit, else of the one before, else to **Add credit**. *Why a Name and not the next Remove:* a removal is no undo step, so a second Enter must remove nothing.
+- **What a file holds is kept.** A link of another kind, or a credit with no name, loads, shows with its warning, and is saved as written until the player changes it (rule 1). Such a link is never something to click.
+- **The link is text,** not underlined, since the app cannot open a web page yet.
+
+With a screen reader, each card is a group named "Credit 1, Ada Example", or "Credit 2, no name yet". Remove is named for its credit, "Remove credit to Ada Example", or "Remove credit 2" for one with no name. A refused field is marked invalid, with the reason as its description. The stops are in [UI layer](ui-layer.md), section 6, rule 3, Patch info's stops.
 
 ### Licence chooser
 
@@ -100,6 +119,7 @@ The dialog is named by its title and has no description, since nothing stands be
 A sub-patch keeps the authors of the patch it came from ([sub-patches](sub-patches.md#library)). Inserting a library item copies its authors into the sub-patch's definition, and a copy of the tile keeps them.
 
 - Patch info shows an **Includes parts by** line: every author of every sub-patch in the patch, at any depth, who is not already in the patch's own authors, in the order first found. It is computed, not stored. *Why:* the patch's author list stays the player's own choice, and part credit appears and disappears with the parts.
+- A sub-patch keeps its **Credit to** list in the same way. After **Includes parts by**, patch info shows the line "Includes parts with credit to:" and then the [full sentence](patch-library.md#the-credit-field) of each credit of every sub-patch, at any depth, in the order first found. It is read only and computed. Repeats are left out, and so are credits the patch has itself: the same name, ignoring case, with the same work and link. *Why the full sentence:* "Includes parts by Ada Example" would say that they made a part, and they did not.
 - Editing inside a sub-patch does not change its authors. Select a sub-patch tile and edit the Authors box in its inspector to change its credit. The edit marks the patch unsaved. Typing makes one [undo step](undo.md#what-is-undoable) when the box loses focus, the selection changes, or Undo or Save is requested. Changing the stored authors of a linked sub-patch unlinks it so a library update cannot overwrite the edit. The status bar says the sub-patch is now a copy, and undo restores the link with the previous authors.
 - Clipboard copies of plain modules still carry no authors.
 
@@ -192,7 +212,7 @@ Settled on 2026-11-01 from the written leanings: the phase split above; patch in
 
 Points the spec left open, settled while building (M2). Each is small; say so in review if one should change.
 
-- **Root Patch info edits are not undo steps.** Authors, tags, and the licence change at once and mark the patch unsaved, but undo and redo do not cover them. The text fields have no undo of their own, so while one has focus the undo shortcuts do nothing, rather than undo a canvas edit behind it. Added to [undo: what is not undoable](undo.md#what-is-not-undoable).
+- **Root Patch info edits are not undo steps.** Authors, credits, tags, and the licence change at once and mark the patch unsaved, but undo and redo do not cover them. While one of the text fields has focus, a credit's included, the undo shortcuts undo and redo the typing in that field, and never a canvas edit behind it. Added to [undo: what is not undoable](undo.md#what-is-not-undoable).
 - **Author filter.** "Matches" means the author contains the typed text, ignoring case, so `ada` finds `Ada Lovelace`.
 - **Search** matches when every word typed is in the name, description, or tags, as the module browser does.
 - **Tags longer than 32 characters** are cut to 32 by tidying, not refused.

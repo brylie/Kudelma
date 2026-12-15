@@ -66,6 +66,12 @@ pub struct Credit {
 }
 
 impl Credit {
+    /// Whether the two are one credit: the same work and link, and the same
+    /// name, ignoring case, as authors are compared.
+    pub fn same_as(&self, other: &Self) -> bool {
+        self.name.to_lowercase() == other.name.to_lowercase() && self.work == other.work && self.url == other.url
+    }
+
     /// The credit as the site and the app show it, always with the line
     /// that the person did not make the patch and does not endorse LoomDSP
     /// (patch-library.md, rule 3): "Idea from *work* by *name*. *name* did
@@ -82,6 +88,38 @@ impl Credit {
         };
         format!("Idea from {source}. {name} did not make this patch and does not endorse LoomDSP.")
     }
+}
+
+/// True when `url` is an http or https link with something after the
+/// scheme. Nothing else is a link a credit may have: a file is written by
+/// others, so a `javascript:` or `file:` address in one never opens.
+pub fn link_is_valid(url: &str) -> bool {
+    ["https://", "http://"].iter().any(|scheme| {
+        url.strip_prefix(scheme)
+            .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace))
+    })
+}
+
+/// Typed text as a credit's link: trimmed, and with `https://` put before
+/// an address typed without its start, as `video.example/watch`. Empty text
+/// is no link. `None` for text that is no http or https link.
+pub fn tidy_link(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() || link_is_valid(text) {
+        return Some(text.to_owned());
+    }
+    // Only a host name, with a port if it has one, may start it, so
+    // `mailto:ada@video.example` and `file:///a.b` are not made links.
+    let host = text.split(['/', '?', '#']).next().unwrap_or_default();
+    let (name, port) = host.split_once(':').unwrap_or((host, "0"));
+    let is_host = name.contains('.')
+        && name
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '-'))
+        && !port.is_empty()
+        && port.bytes().all(|b| b.is_ascii_digit());
+    let link = format!("https://{text}");
+    (is_host && link_is_valid(&link)).then_some(link)
 }
 
 /// Tidies a list of credits: each field trimmed, and a credit with no name

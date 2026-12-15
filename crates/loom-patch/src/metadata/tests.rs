@@ -421,3 +421,34 @@ fn tidy_credits_trims_and_drops_nameless_credits() {
         ]
     );
 }
+
+/// A link typed without its start gets `https://`, and only http and https
+/// addresses pass (patch-metadata.md, Patch info).
+#[test]
+fn a_typed_link_is_tidied_or_refused() {
+    for (typed, link) in [
+        ("", ""),
+        ("  ", ""),
+        (" https://video.example/watch?v=1 ", "https://video.example/watch?v=1"),
+        ("http://ada.example", "http://ada.example"),
+        ("video.example/watch", "https://video.example/watch"),
+        ("video.example:8080/a:b", "https://video.example:8080/a:b"),
+    ] {
+        assert_eq!(tidy_link(typed).as_deref(), Some(link), "{typed:?}");
+    }
+    for bad in [
+        "javascript:alert(1.0)",
+        "mailto:ada@video.example",
+        "ada@video.example",
+        "file:///home/a.b",
+        "ftp://video.example",
+        "https://",
+        "https://two words.example",
+        "my video",
+        "video",
+        ".example",
+        "video.example:/a",
+    ] {
+        assert_eq!(tidy_link(bad), None, "{bad:?}");
+    }
+}

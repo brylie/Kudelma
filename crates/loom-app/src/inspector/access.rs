@@ -142,6 +142,23 @@ fn patch(rows: &crate::patch_info::PatchRows) -> Item {
         // and its text, and focus, but no SetValue.
         authors(crate::patch_info::authors_part()),
     ];
+    for credit in &rows.credits {
+        use crate::patch_info::credits::{Field, card_id, field_id, remove_id};
+        let key = credit.key;
+        let mut inside: Vec<Item> = Field::ALL
+            .into_iter()
+            .map(|one| field(field_id(key, one), SetText::Credit(key, one)))
+            .collect();
+        inside.push(Item::button(
+            remove_id(key),
+            Some(AppMessage::PatchInfo(Info::RemoveCredit(key))),
+        ));
+        parts.push(Item::group(card_id(key), inside));
+    }
+    parts.push(Item::button(
+        crate::patch_info::credits::add_id(),
+        Some(AppMessage::PatchInfo(Info::AddCredit)),
+    ));
     for (index, tag) in rows.tags.iter().enumerate() {
         let key = ids::part(&panel, "tag").with(tag.as_str());
         parts.push(Item::group(

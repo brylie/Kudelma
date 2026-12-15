@@ -109,6 +109,8 @@ pub(crate) enum SetText {
     },
     /// A new tag for the patch.
     Tag,
+    /// A field of one of the patch's credits, by the credit's key.
+    Credit(u32, crate::patch_info::credits::Field),
     /// The text of a row of the panel's item that is selected in Edit.
     PanelText(loom_patch::arrange::PanelPart, crate::pane::edit::inspect::Row),
 }
@@ -185,6 +187,10 @@ impl SetText {
                 let part = part.clone();
                 vec![Message::PanelEdit(Edit::Field(*row, Field::Set { part, text }))]
             }
+            Self::Credit(key, field) => vec![
+                Message::PatchInfo(crate::patch_info::Message::CreditText(*key, *field, text)),
+                Message::PatchInfo(crate::patch_info::Message::CreditSubmit(*key)),
+            ],
             Self::Tag => vec![
                 Message::PatchInfo(crate::patch_info::Message::TagDraft(text)),
                 Message::PatchInfo(crate::patch_info::Message::TagSubmit),

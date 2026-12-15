@@ -238,7 +238,7 @@ fn the_midi_limit_follows_the_outermost_surface_range() {
 /// is exposed, out through a port (sub-patches.md, Library).
 const VOICE_FILE: &str = r#"Patch(
     version: 1,
-    metadata: Metadata(name: "Voice", authors: ["Ada"]),
+    metadata: Metadata(name: "Voice", authors: ["Ada"], credit_to: [Credit(name: "Sam", work: "Held tones")]),
     modules: [
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
@@ -320,6 +320,11 @@ fn inserting_a_file_as_a_copy_makes_a_tile_with_its_ports() {
     let definition = &saved.subpatches["voice"];
     assert_eq!(definition.library, None);
     assert_eq!(definition.metadata.authors, ["Ada"], "the file's credit travels");
+    assert_eq!(
+        definition.metadata.credit_to[0].name, "Sam",
+        "and where its idea came from"
+    );
+    assert_eq!(hierarchy.part_credits().count(), 1);
     assert_eq!(definition.exposed.len(), 1);
     let (again, again_hierarchy) = load(&saved);
     assert_eq!(

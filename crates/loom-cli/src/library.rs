@@ -15,7 +15,7 @@
 //! [`write()`]. So the same folder always writes the same files.
 
 use loom_patch::Patch;
-use loom_patch::metadata::{Credit, Licence, LicenceFilter};
+use loom_patch::metadata::{Credit, Licence, LicenceFilter, link_is_valid};
 use loom_patch::slot::SLOT_KIND;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -95,15 +95,6 @@ pub fn stem_is_valid(stem: &str) -> bool {
         && stem
             .split('-')
             .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
-}
-
-/// True when `url` is an http or https link with something after the
-/// scheme.
-pub fn link_is_valid(url: &str) -> bool {
-    ["https://", "http://"].iter().any(|scheme| {
-        url.strip_prefix(scheme)
-            .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace))
-    })
 }
 
 /// Checks the metadata and credits the library needs: a name, a
