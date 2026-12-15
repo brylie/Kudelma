@@ -71,7 +71,7 @@ fn the_page_plays_live() {
 /// The page plays a scene as the command does, bit for bit on one machine.
 #[test]
 fn the_page_plays_what_the_command_plays() {
-    let text = "instrument = plucked-string\nseconds = 1\nnote = 0 1 220\nlfo = body 3 0.2";
+    let text = "instrument = nylon-guitar\nseconds = 1\nnote = 0 1 220\nlfo = body 3 0.2";
     let expected = Player::of_scene(Scene::parse(text).unwrap(), RATE).play(0.2);
     lab_play_scene(write(text), RATE);
     let heard: Vec<f32> = (0..9600 / BLOCK).flat_map(|_| run()).collect();

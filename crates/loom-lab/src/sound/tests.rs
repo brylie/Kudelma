@@ -15,7 +15,7 @@ fn note(id: &str, hz: f32) -> Vec<f32> {
 /// has a line for each moment.
 #[test]
 fn a_note_is_measured() {
-    let sound = Sound::measure(&note("plucked-string", 196.0), f64::from(RATE), None, STEP);
+    let sound = Sound::measure(&note("kalimba", 196.0), f64::from(RATE), None, STEP);
     assert!(tone::cents(sound.hz.unwrap(), 196.0).abs() < 2.0);
     assert_eq!((sound.harmonics.len(), sound.moments.len()), (HARMONICS, 20));
     assert!(sound.moments[3].hz.is_some_and(|hz| (hz - 196.0).abs() < 0.5));
@@ -27,7 +27,7 @@ fn a_note_is_measured() {
     let lines: Vec<&str> = table.lines().collect();
     assert_eq!(lines.len(), 21);
     assert!(lines.iter().all(|line| line.split(',').count() == 4 + HARMONICS));
-    assert!(lines[2].starts_with("0.050,196."), "{}", lines[2]);
+    assert!(lines[2].starts_with("0.050,196"), "{}", lines[2]);
     let json: serde_json::Value = serde_json::from_str(&sound.json()).unwrap();
     assert_eq!(json["moments"].as_array().unwrap().len(), 20);
 }

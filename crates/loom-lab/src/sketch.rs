@@ -14,11 +14,12 @@ pub mod bowed;
 pub mod brass;
 pub mod drum;
 pub mod flute;
-pub mod plucked;
+pub mod plucks;
 pub mod reed;
 mod ring;
 pub mod shaken;
 pub mod solids;
+mod string;
 
 use crate::instrument::Play;
 use loom_dsp::delay::DelayLine;

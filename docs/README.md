@@ -74,6 +74,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Physical modelling of acoustic instruments, 2026-12-15](research/2026-12-15-physical-modelling.md) | Which models cover which acoustic instruments, what prototypes of them cost, and what playing techniques need, with no recorded audio |
 | [What the instrument lab found, 2026-12-15](research/2026-12-15-instrument-lab-findings.md) | Tuning, attack, level, and cost of the nine instruments in the lab, and what to work on first |
 | [Struck bars and bells, 2026-12-15](research/2026-12-15-struck-bars-and-bells.md) | Marimba, xylophone, vibraphone, glockenspiel, tubular bells, singing bowl, kalimba, and celesta in the lab: the recipe, the measurements, and published numbers beside them |
+| [Plucked strings, 2026-12-15](research/2026-12-15-plucked-strings.md) | Nylon and steel guitar, harp, lute, koto, and kora in the lab: the recipe, the measurements, and published numbers beside them |
 
 ## Benchmarks
 
