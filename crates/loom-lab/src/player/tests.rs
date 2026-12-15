@@ -206,7 +206,7 @@ fn one_note_playing_is_smooth() {
     player.lift(60);
     assert!(held(&player).is_empty());
     // A struck instrument strikes each key.
-    let mut struck = Player::new(find("struck-solid").unwrap(), RATE);
+    let mut struck = Player::new(find("marimba").unwrap(), RATE);
     struck.set_one_note(true);
     struck.press(60, 260.0, 1.0);
     let _ = struck.play(0.01);

@@ -16,8 +16,9 @@ pub mod drum;
 pub mod flute;
 pub mod plucked;
 pub mod reed;
-pub mod shaker;
-pub mod solid;
+mod ring;
+pub mod shaken;
+pub mod solids;
 
 use crate::instrument::Play;
 use loom_dsp::delay::DelayLine;

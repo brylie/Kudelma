@@ -84,8 +84,8 @@ fn a_scene_is_rendered_and_measured() {
 fn a_report_is_saved_and_compared() {
     let folder = tempfile::tempdir().unwrap();
     let saved = folder.path().join("before.json").display().to_string();
-    assert!(printed(&["report", "struck-solid", "--save", &saved]).contains("64 copies"));
-    let again = printed(&["report", "struck-solid", "--against", &saved]);
+    assert!(printed(&["report", "marimba", "--save", &saved]).contains("64 copies"));
+    let again = printed(&["report", "marimba", "--against", &saved]);
     assert!(
         again.contains("Nothing changed.") || again.contains("% of real time"),
         "{again}"

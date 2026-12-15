@@ -24,7 +24,7 @@ fn a_scene_is_read() {
     assert_eq!(scene.lfo, Some(force));
     assert_eq!(scene.notes.len(), 2);
     assert_eq!(scene.notes[1].hz, 220.5);
-    let solid = Scene::parse("instrument = struck-solid\nbody = singing BOWL").unwrap();
+    let solid = Scene::parse("instrument = modal-resonator\nbody = mEMBRANE").unwrap();
     assert_eq!(solid.controls[0], 3.0);
 }
 
@@ -52,7 +52,7 @@ fn a_mistake_names_its_line() {
     ] {
         assert!(after(line).starts_with("line 2: "), "{line}");
     }
-    assert!(problem("instrument = struck-solid\nbody = jelly").contains("Tuned bar, Kalimba"));
+    assert!(problem("instrument = modal-resonator\nbody = jelly").contains("String, Bar"));
 }
 
 /// A note that starts where another ends goes on with its voice. One that
@@ -101,7 +101,7 @@ fn a_scene_holds_several_instruments() {
     assert_eq!(catalogue()[other.instrument].id, "shaker");
     assert_eq!((other.level, other.notes[0].velocity), (-6.0, 1.0));
     let beads = Lfo {
-        control: 0,
+        control: 1,
         hz: 4.0,
         depth: 0.25,
     };

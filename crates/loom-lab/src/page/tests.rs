@@ -45,8 +45,8 @@ fn the_page_reads_the_catalogue() {
     assert_eq!(list.as_array().unwrap().len(), catalogue().len());
     assert_eq!(list[0]["id"], "bowed-string");
     assert_eq!(list[0]["controls"][1]["scale"], "ratio");
-    let solid = &list[find("struck-solid").unwrap()];
-    assert_eq!(solid["controls"][0]["scale"]["choice"][2], "Bell");
+    let solid = &list[find("modal-resonator").unwrap()];
+    assert_eq!(solid["controls"][0]["scale"]["choice"][2], "Plate");
 }
 
 /// Live play: silence with no instrument, then a note that follows the calls.
