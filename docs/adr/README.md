@@ -138,4 +138,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0084](0084-the-patch-library-is-served-as-static-files-from-the-project-site.md) | The patch library is served as static files from the project site | Accepted |
 | [0085](0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) | A patch credits where its idea came from, never as author | Accepted |
 | [0086](0086-no-module-evaluates-typed-formulas-or-code.md) | No module evaluates typed formulas or code | Accepted |
+| [0087](0087-build-from-published-methods-free-of-known-patents.md) | Build from published methods that are free of known patents | Accepted |
 <!-- adr-index end -->

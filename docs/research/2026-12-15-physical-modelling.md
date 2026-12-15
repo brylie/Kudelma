@@ -12,15 +12,16 @@ Do not update this snapshot later; write a new one.
 - The maintainer supplied a list of instruments and playing techniques (General MIDI 1 and 2, orchestral, folk, regional, and historical instruments). It is used here as a coverage check. The outline is ours: it sorts by how the sound is made.
 - Published theory was searched for each kind of instrument. [Sources](#sources) says how far each one was checked.
 - Small prototypes of a struck bar, a plucked string, a bowed string, a reed with a cylinder, and a shaker were written from published structures and first principles, then checked for pitch and timed. No other project's source code was opened ([ADR-0018](../adr/0018-clean-room-module-development.md)). The program is [2026-12-15-physical-modelling-spike.rs](2026-12-15-physical-modelling-spike.rs), and its first lines say how to run it. It uses Rust's standard library and our own `loom-dsp`, and nothing else.
+- A [second round](#a-second-round) added a flute, brass, struck solids, and a drum, and a page that plays them live. Its code is in [2026-12-15-physical-modelling-lab](2026-12-15-physical-modelling-lab/README.md).
 - Two ideas in the bowed prototype come from general knowledge, with no source opened for them: solving friction against the string's wave, and remembering whether the string sticks or slips. A specification must find and cite their sources.
-- One search result summarised another project's flute code in a sentence. Its page was not opened, and no flute was prototyped.
+- One search result summarised another project's flute code in a sentence. Its page was not opened. The flute prototype does not use the curve that sentence named.
 
 **Limits.**
 
-- **Nothing was listened to.** Being in tune and steady says nothing about realism.
+- Listening was informal. The maintainer heard the first five sounds and liked them very much. Nothing was compared with a recording, and nobody else listened.
 - The friction curve, the string's impedance, and the instrument body in the prototypes are our own values. Their bow forces in newtons cannot be compared with a real violin's.
 - Aliasing was not measured.
-- Brass, flutes, free reeds, drums, gongs, pianos, and voices were not prototyped.
+- Free reeds, gongs, pianos, and voices were not prototyped.
 - The timings are inner loops with steady controls, on a busy machine (load average about 44 on 10 cores). They leave out the graph, modulation, and the player's gestures.
 
 ## Summary
@@ -57,10 +58,10 @@ Finite differences give the most physical detail, but the trumpet above used 86%
 | Bowed solids | Bowed vibraphone and crotales, glass armonica, waterphone | Modal with friction | The same friction, on modes | None |
 | Single reeds, cylinder | Clarinets | Waveguide with a reed | Reed, register changes, tone holes, noise | Prototyped |
 | Reeds, cone | Saxophones, oboe, bassoon, shawm, shehnai, bagpipe chanters | As above with a cone | A cone needs a more complex mouthpiece join [1] | Read |
-| Lips | Trumpet, horn, trombone, tuba, didgeridoo, alphorn, carnyx | Waveguide with a lip resonator | Lips, bell, mutes, the bright edge of loud notes | Read |
-| Air jets | Flutes, recorder, shakuhachi, ney, pan flute, flue organ pipes | Waveguide with a delayed jet | The jet, breath noise, overblowing | Search |
+| Lips | Trumpet, horn, trombone, tuba, didgeridoo, alphorn, carnyx | Waveguide with a lip resonator | Lips, bell, mutes, the bright edge of loud notes | Read, prototyped |
+| Air jets | Flutes, recorder, shakuhachi, ney, pan flute, flue organ pipes | Waveguide with a delayed jet | The jet, breath noise, overblowing | Search, prototyped |
 | Free reeds | Accordion, harmonica, sheng, harmonium | Reed that sets its own pitch | A free reed, a hand or mouth cavity | Search |
-| Drums | Timpani, toms, taiko, congas, djembe, frame drums, tabla | Modal membrane | Air loading, pitch that falls after a hard hit, hand strokes, snares | Built in part |
+| Drums | Timpani, toms, taiko, congas, djembe, frame drums, tabla | Modal membrane | Air loading, pitch that falls after a hard hit, hand strokes, snares | Built in part, prototyped |
 | Nonlinear metal | Gongs, tam-tam, cymbals, steel pans | Modes that pass energy to each other | Mode coupling | Search |
 | Shaken and scraped | Maracas, shekere, cabasa, sleigh bells, guiro, rainstick | Statistical | A scrape that follows a movement | Prototyped |
 | Voices | Choir, solo voices, konnakol | Source and formants | Vowels, consonants, words | None |
@@ -143,6 +144,28 @@ Other limits that matter for an orchestra:
 - One audio thread runs the whole graph ([ADR-0001](../adr/0001-lock-free-control-audio-boundary.md)).
 - Memory is small: the prototype bowed string holds 32 KB of delay lines.
 
+### A second round
+
+Eight instruments in one program, each with four controls that can move at any time.
+
+| Model | Worst pitch error, 110 to 880 Hz | ns a frame |
+|---|---:|---:|
+| Bowed string, with body | 2.0 cents | 38 |
+| Plucked string, with body | 0.1 cents | 36 |
+| Reed and cylinder | 7.3 cents | 33 |
+| Flute | 4.7 cents | 26 |
+| Brass | 11.6 cents | 27 |
+| Struck bar | 0.1 cents | 23 |
+| Drum | not measured | 27 |
+| Shaker | no pitch | 28 |
+
+The strings cost about twice the first round, because every control is smoothed and every setting is worked out at each frame.
+
+- **Many copies.** Four bowed voices with bodies took 0.8% of real time, 16 took 3.4%, and 64 took 13.5%. Each holds about 33 KB. This still leaves out the graph.
+- **Wrong settings play wrong notes, as on the real instrument.** The flute jumps to its octave when the jet length leaves a narrow range. The first brass settings played about 250 cents sharp, and a scan of 120 settings found 14 that stayed within 40 cents at four pitches. Tuning tools matter as much as the model.
+- **Random controls for 20 s** gave no infinite or missing values. Four of the eight reached the safety limit of 4.0 at times, so levels need work.
+- The bell's partials and the body are round numbers from general knowledge, not measurements.
+
 ## Playing techniques
 
 ### What a bow stroke is
@@ -189,7 +212,8 @@ Three things do not fit one voice:
 
 - **Body data.** An archive of bridge measurements from more than 60 guitars is published under CC BY 4.0 [8]. The record was seen, not the files. No open set for violins was confirmed.
 - **Copyright.** Copyright covers how something is written, not the idea or the equation. We may build a published method in our own code. We may not copy or closely follow someone's code, text, figures, presets, or data without a licence. Our code should be an independent work, not a derivative one: a derivative work needs the owner's permission. [ADR-0018](../adr/0018-clean-room-module-development.md) covers this part.
-- **Patents are a separate risk.** A patent covers the method itself. Working clean-room does not avoid one, and a published paper may describe a patented method. The project has no rule for this today.
+- **Recordings may be measured.** Harmonics, envelopes, and decay times are facts about a sound. But a sample library's terms can forbid this use, so the safe sources are our own recordings and ones with an open licence.
+- **Patents are a separate risk.** A patent covers the method itself. Working clean-room does not avoid one, and a published paper may describe a patented method. The rule proposed beside this snapshot is [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md).
 - **Age lowers the risk.** A patent usually lasts about 20 years from filing, so a method published well before 2006 is the safer choice. A newer patent can still cover an improvement or a combination. See the table below.
 - **What was checked.** Google Patents lists the two main waveguide patents, US 4,984,276 and US 5,212,334, as expired, and also US 7,534,953 on reed synthesis (expired 2025-07-18). Google calls its status "an assumption". These are three US numbers, not a patent search, and nothing here is legal advice.
 - **Names and traditions.** The list holds instruments with living, some sacred, traditions, and a few terms that are dated or offensive. Names, tunings, and techniques need sources from the traditions themselves before they reach a module or a preset.
@@ -209,18 +233,17 @@ For a decision record:
 2. Does "no samples" allow small tables of measured modes?
 3. Which modules does a player see: one per mechanism, or one per instrument family?
 4. Where does the gesture layer live, and how does a technique reach it: a select list, a key switch, a cable, or all three?
-5. What is the patent rule? One option: each model's specification names the published method it uses and its date, prefers methods older than 20 years, and gets a check by someone qualified before a release where the method is newer.
 
 For more research:
 
-6. Do the prototypes sound convincing? This comes first, and needs ears.
-7. How much do friction and reed models alias?
-8. What do breath and lip gestures look like, as measured?
-9. Can a light mode-coupling model give a believable gong?
-10. How is realism judged: which recordings, which listeners, which test?
-11. What does a whole voice cost inside the engine?
+5. Do the prototypes sound convincing? This comes first, and needs more ears.
+6. How much do friction and reed models alias?
+7. What do breath and lip gestures look like, as measured?
+8. Can a light mode-coupling model give a believable gong?
+9. How is realism judged: which recordings, which listeners, which test?
+10. What does a whole voice cost inside the engine?
 
-The bowed string is the most useful next test. It has the hardest gestures of the prototyped models, and question 11 can be answered with it.
+The bowed string is the most useful next test. It has the hardest gestures of the prototyped models, and question 10 can be answered with it.
 
 ## Sources
 
