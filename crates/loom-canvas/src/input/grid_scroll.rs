@@ -447,7 +447,7 @@ impl CanvasModel<'_> {
             return;
         };
         let inset = self.style.canvas.controls.cell_inset;
-        let edge = view.step_along(place, data, lane, world.x);
+        let edge = view.step_along(place, data, lane, world);
         let value = view.value_at(place, lane, world.y, inset);
         let next = now + self.scroll_step();
         let Interaction::Grid { drag, due, shows, .. } = &mut state.interaction else {

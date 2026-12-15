@@ -7,7 +7,7 @@
 use crate::common;
 
 use common::transport_readers::follows_transport;
-use common::{choice_options, dsp_modules, failure, in_part, in_parts};
+use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use loom_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
 use loom_modules::{ALL, distort, fx, level, math, mix, note, phase, time};
 use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
@@ -123,10 +123,7 @@ impl Run {
             busy,
             option,
         };
-        std::iter::once(None)
-            .chain(choice_options(descriptor, |spec| spec.default).into_iter().map(Some))
-            .map(run)
-            .collect()
+        settings(descriptor, |spec| spec.default).map(run).collect()
     }
 
     /// The harness this run checks.
@@ -657,26 +654,36 @@ fn drive_recovers_with_low_cut_at_its_top() {
     }
 }
 
-/// Each note source in [`NOTE_SOURCES_HOLD`] still fails the bounded check
-/// with every input huge in every run its entry excuses, so the list cannot
-/// go stale or excuse more than it needs.
-#[test]
-fn every_note_source_hold_is_needed() {
-    let mut unneeded = Vec::new();
-    for (id, busy) in NOTE_SOURCES_HOLD {
+/// The modules of [`NOTE_SOURCES_HOLD`], each with the inputs its entry
+/// excuses.
+fn held_note_sources() -> impl Iterator<Item = (&'static ModuleDescriptor, Option<bool>)> {
+    NOTE_SOURCES_HOLD.iter().map(|(id, busy)| {
         let descriptor = ALL
             .iter()
             .find(|descriptor| descriptor.id == *id)
             .unwrap_or_else(|| panic!("{id} is not a module"));
-        let runs = RUNS
-            .into_iter()
-            .filter(|(_, run_busy)| busy.is_none_or(|busy| busy == *run_busy))
-            .flat_map(|(running, run_busy)| Run::each(descriptor, running, run_busy));
-        for run in runs {
-            if failure(id, || run.harness().check_extreme_stays_bounded_all()).is_none() {
-                let running = if run.running { "playing" } else { "stopped" };
-                unneeded.push(format!("{id}, {}, {running}", run.what()));
-            }
+        (*descriptor, *busy)
+    })
+}
+
+/// Every run an entry of [`NOTE_SOURCES_HOLD`] excuses.
+fn held_runs() -> impl Iterator<Item = Run> {
+    held_note_sources().flat_map(|(descriptor, busy)| {
+        RUNS.into_iter()
+            .filter(move |(_, run_busy)| busy.is_none_or(|busy| busy == *run_busy))
+            .flat_map(move |(running, run_busy)| Run::each(descriptor, running, run_busy))
+    })
+}
+
+/// The runs of [`held_runs`] in part `part` ([`in_part`]) each fail the
+/// bounded check with every input huge.
+fn check_holds_needed(part: usize) {
+    let mut unneeded = Vec::new();
+    for run in in_part(held_runs(), part) {
+        let id = run.descriptor.id;
+        if failure(id, || run.harness().check_extreme_stays_bounded_all()).is_none() {
+            let running = if run.running { "playing" } else { "stopped" };
+            unneeded.push(format!("{id}, {}, {running}", run.what()));
         }
     }
     assert!(
@@ -685,6 +692,14 @@ fn every_note_source_hold_is_needed() {
         unneeded.join("\n")
     );
 }
+
+in_parts!(
+    /// Each note source in [`NOTE_SOURCES_HOLD`] still fails the bounded check
+    /// with every input huge in every run its entry excuses, so the list cannot
+    /// go stale or excuse more than it needs.
+    every_note_source_hold_is_needed,
+    check_holds_needed
+);
 
 /// Each note source in [`NOTE_SOURCES_BOUNDED_ON_BUSY`] still fails the
 /// recovery check with every input huge in every run on busy inputs, and is
@@ -839,27 +854,76 @@ fn note_source_recovers(run: &Run, huge: &[InputKey]) {
     );
 }
 
-/// Each note source the shared check lets off with finite outputs
-/// ([`NOTE_SOURCES_HOLD`], [`FINITE_INPUTS`]) still recovers: at one voice
-/// on busy inputs, once clean notes have followed the huge one, in every run
-/// of its choices, with every input huge at once and with each listed input
-/// alone. So the lists cannot hide a module that sticks.
-#[test]
-fn every_note_source_recovers_after_clean_notes() {
-    for (id, _) in NOTE_SOURCES_HOLD {
-        let descriptor = ALL
-            .iter()
-            .find(|descriptor| descriptor.id == *id)
-            .unwrap_or_else(|| panic!("{id} is not a module"));
-        let every: Vec<InputKey> = descriptor.input_keys().collect();
-        for running in [false, true] {
-            for run in Run::each(descriptor, running, true) {
-                note_source_recovers(&run, &every);
-                for (input, _) in FINITE_INPUTS.iter().filter(|(input, _)| input.is_of(descriptor)) {
-                    note_source_recovers(&run, &[*input]);
-                }
-            }
+/// The inputs of `descriptor` listed in [`FINITE_INPUTS`].
+fn listed_inputs(descriptor: &'static ModuleDescriptor) -> impl Iterator<Item = InputKey> {
+    (FINITE_INPUTS.iter())
+        .map(|(input, _)| *input)
+        .filter(move |input| input.is_of(descriptor))
+}
+
+/// Every case of [`every_note_source_recovers_after_clean_notes`]: each held
+/// note source in each run on busy inputs, with every input huge at once, and
+/// with each of its [`listed_inputs`] alone.
+fn recovery_cases() -> impl Iterator<Item = (Run, Vec<InputKey>)> {
+    held_note_sources().flat_map(|(descriptor, _)| {
+        [false, true]
+            .into_iter()
+            .flat_map(move |running| Run::each(descriptor, running, true))
+            .flat_map(move |run| {
+                std::iter::once(descriptor.input_keys().collect())
+                    .chain(listed_inputs(descriptor).map(|input| vec![input]))
+                    .map(move |huge| (run, huge))
+            })
+    })
+}
+
+in_parts!(
+    /// Each note source the shared check lets off with finite outputs
+    /// ([`NOTE_SOURCES_HOLD`], [`FINITE_INPUTS`]) still recovers: at one voice
+    /// on busy inputs, once clean notes have followed the huge one, in every run
+    /// of its choices, with every input huge at once and with each listed input
+    /// alone. So the lists cannot hide a module that sticks. *Why split by case
+    /// and not only by module:* Note Repeat alone took two thirds of the time.
+    every_note_source_recovers_after_clean_notes,
+    |part| {
+        for (run, huge) in in_part(recovery_cases(), part) {
+            note_source_recovers(&run, &huge);
         }
+    }
+);
+
+/// The note source sweeps' parts together run every entry of
+/// [`NOTE_SOURCES_HOLD`] in every run it is checked in, and every entry of
+/// [`FINITE_INPUTS`] alone, each once.
+#[test]
+fn the_parts_hold_every_note_source_case() {
+    let name = |run: &Run| format!("{}, {}, playing {}", run.descriptor.id, run.what(), run.running);
+    assert_parts_hold_each_case_once(|| held_runs().map(|run| name(&run)));
+    assert_parts_hold_each_case_once(|| {
+        recovery_cases().map(|(run, huge)| {
+            let huge: Vec<&str> = huge.iter().map(|key| key.name()).collect();
+            format!("{}, {huge:?}", name(&run))
+        })
+    });
+    for (id, busy) in NOTE_SOURCES_HOLD {
+        let of = |run: &Run| run.descriptor.id == *id;
+        let descriptor = held_note_sources().find(|(d, _)| d.id == *id).unwrap().0;
+        let choices = settings(descriptor, |spec| spec.default).count();
+        // Stopped and playing, on the inputs the entry names.
+        let kinds = if busy.is_some() { 2 } else { 4 };
+        assert_eq!(held_runs().filter(of).count(), kinds * choices, "{id}");
+        // Stopped and playing, with every input huge and each listed one.
+        let huge = 1 + listed_inputs(descriptor).count();
+        let cases = recovery_cases().filter(|(run, _)| of(run)).count();
+        assert_eq!(cases, 2 * choices * huge, "{id}");
+    }
+    for (input, _) in FINITE_INPUTS {
+        assert!(
+            recovery_cases().any(|(_, huge)| huge == [*input]),
+            "{} `{}` is never checked alone",
+            input.descriptor().id,
+            input.name()
+        );
     }
 }
 

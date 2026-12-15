@@ -579,6 +579,54 @@ pub fn failure(id: &str, check: impl FnOnce()) -> Option<String> {
     })
 }
 
+/// The settings a sweep runs a module in: its baseline, `None`, then each of
+/// [`choice_options`].
+pub fn settings(
+    descriptor: &'static ModuleDescriptor,
+    baseline: impl Fn(&ParamSpec) -> f32,
+) -> impl Iterator<Item = Option<(loom_core::ParamKey, f32)>> {
+    std::iter::once(None).chain(choice_options(descriptor, baseline).into_iter().map(Some))
+}
+
+/// Runs `check` on the harness `build` makes for `descriptor`, in one of its
+/// [`settings`]. A failure names the option as well as the module.
+pub fn setting_failure(
+    descriptor: &'static ModuleDescriptor,
+    option: Option<(loom_core::ParamKey, f32)>,
+    build: impl Fn() -> Harness,
+    check: impl Fn(&Harness),
+) -> Option<String> {
+    let mut harness = build();
+    if let Some((name, value)) = option {
+        harness = harness.param(name, value);
+    }
+    failure(descriptor.id, || check(&harness)).map(|message| {
+        let setting = option.map_or_else(
+            || "baseline".to_string(),
+            |(key, value)| format!("{} = {value}", key.name()),
+        );
+        format!("{setting}: {message}")
+    })
+}
+
+/// Panics unless the parts ([`in_part`]) of the list `cases` makes hold each
+/// of its cases once, no two cases are alike, and no part is empty. A sweep
+/// split by module and setting calls it, so no case is left out.
+pub fn assert_parts_hold_each_case_once<I>(cases: impl Fn() -> I)
+where
+    I: Iterator<Item = String>,
+{
+    let mut all: Vec<String> = cases().collect();
+    let parts: Vec<Vec<String>> = (0..PARTS).map(|part| in_part(cases(), part).collect()).collect();
+    assert!(parts.iter().all(|part| !part.is_empty()), "a part checks nothing");
+    let mut split: Vec<String> = parts.into_iter().flatten().collect();
+    all.sort_unstable();
+    split.sort_unstable();
+    assert_eq!(split, all, "the parts together are not the whole list");
+    all.dedup();
+    assert_eq!(split.len(), all.len(), "two cases are alike");
+}
+
 /// Runs the baseline and each choice separately, preserving the other parameters.
 /// Failures name the option as well as the module; the caller names the scenario.
 pub fn choice_failures(
@@ -587,21 +635,8 @@ pub fn choice_failures(
     build: impl Fn() -> Harness,
     check: impl Fn(&Harness),
 ) -> Vec<String> {
-    std::iter::once(None)
-        .chain(choice_options(descriptor, baseline).into_iter().map(Some))
-        .filter_map(|option| {
-            let mut harness = build();
-            if let Some((name, value)) = option {
-                harness = harness.param(name, value);
-            }
-            failure(descriptor.id, || check(&harness)).map(|message| {
-                let setting = option.map_or_else(
-                    || "baseline".to_string(),
-                    |(key, value)| format!("{} = {value}", key.name()),
-                );
-                format!("{setting}: {message}")
-            })
-        })
+    settings(descriptor, baseline)
+        .filter_map(|option| setting_failure(descriptor, option, &build, &check))
         .collect()
 }
 

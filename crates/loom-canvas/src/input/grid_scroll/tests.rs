@@ -42,6 +42,7 @@ fn scene() -> Scene {
         form,
     };
     let grid = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Gate", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: ACROSS as u8,
         scrolls: true,

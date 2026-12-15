@@ -83,6 +83,12 @@ impl Arc {
         self.angles[1]
     }
 
+    /// The angle it starts at, in radians clockwise from the top.
+    #[cfg(test)]
+    pub fn start(&self) -> f32 {
+        self.angles[0]
+    }
+
     /// The colour, packed as the GPU reads it.
     #[cfg(test)]
     pub fn colour(&self) -> [f32; 4] {
@@ -566,6 +572,8 @@ pub struct Overlay {
     /// Cables in front of the tiles: those of selected and hovered modules,
     /// and the one being dragged.
     pub cables: Vec<Cable>,
+    /// Marks on a ring grid's cells, under the shapes.
+    pub arcs: Vec<Arc>,
     /// Shapes (outlines, highlights).
     pub shapes: Vec<Shape>,
 }
@@ -690,6 +698,7 @@ pub struct CanvasRenderer {
     scene_cables: InstanceBuffer,
     scene_shapes: InstanceBuffer,
     overlay_cables: InstanceBuffer,
+    overlay_arcs: InstanceBuffer,
     overlay_shapes: InstanceBuffer,
     control_arcs: InstanceBuffer,
     control_shapes: InstanceBuffer,
@@ -704,6 +713,8 @@ pub struct CanvasRenderer {
     trace_fills: InstanceBuffer,
     /// Step grids' cells: the one buffer a changed pattern uploads.
     data_shapes: InstanceBuffer,
+    /// Ring grids' cells: uploaded with the other grids'.
+    data_arcs: InstanceBuffer,
     /// Curves' lines: uploaded with the step grids' cells.
     data_lines: InstanceBuffer,
     /// Curves' points and flags, over their lines: uploaded with them.
@@ -721,7 +732,7 @@ pub struct CanvasRenderer {
     data_uploaded: Option<BuildKey>,
     /// The overlay last uploaded, as bytes: cables, then shapes. A frame
     /// whose overlay is the same uploads nothing.
-    overlay_uploaded: (Vec<u8>, Vec<u8>),
+    overlay_uploaded: (Vec<u8>, Vec<u8>, Vec<u8>),
     tiles: u32,
     markers: u32,
     plan: DrawPlan,
@@ -876,6 +887,7 @@ impl CanvasRenderer {
             scene_cables: InstanceBuffer::new(device, "loom-canvas scene cables"),
             scene_shapes: InstanceBuffer::new(device, "loom-canvas scene shapes"),
             overlay_cables: InstanceBuffer::new(device, "loom-canvas overlay cables"),
+            overlay_arcs: InstanceBuffer::new(device, "loom-canvas overlay arcs"),
             overlay_shapes: InstanceBuffer::new(device, "loom-canvas overlay shapes"),
             control_arcs: InstanceBuffer::new(device, "loom-canvas control arcs"),
             control_shapes: InstanceBuffer::new(device, "loom-canvas control shapes"),
@@ -884,6 +896,7 @@ impl CanvasRenderer {
             trace_segments: InstanceBuffer::new(device, "loom-canvas trace segments"),
             trace_fills: InstanceBuffer::new(device, "loom-canvas trace fills"),
             data_shapes: InstanceBuffer::new(device, "loom-canvas step grids"),
+            data_arcs: InstanceBuffer::new(device, "loom-canvas ring grids"),
             data_lines: InstanceBuffer::new(device, "loom-canvas curve lines"),
             data_over: InstanceBuffer::new(device, "loom-canvas curve points"),
             background: InstanceBuffer::new(device, "loom-canvas background"),
@@ -894,7 +907,7 @@ impl CanvasRenderer {
             controls_uploaded: None,
             traces_uploaded: None,
             data_uploaded: None,
-            overlay_uploaded: (Vec::new(), Vec::new()),
+            overlay_uploaded: (Vec::new(), Vec::new(), Vec::new()),
             tiles: 0,
             markers: 0,
             plan: DrawPlan::default(),
@@ -989,6 +1002,7 @@ impl CanvasRenderer {
             && take_data_upload(&mut self.data_uploaded, data.key)
         {
             self.data_shapes.upload(device, queue, &data.shapes);
+            self.data_arcs.upload(device, queue, &data.arcs);
             self.data_lines.upload(device, queue, &data.lines);
             self.data_over.upload(device, queue, &data.over);
         }
@@ -997,7 +1011,8 @@ impl CanvasRenderer {
         // controls.
         let cables: &[u8] = bytemuck::cast_slice(&frame.overlay.cables);
         let shapes: &[u8] = bytemuck::cast_slice(&frame.overlay.shapes);
-        if self.overlay_uploaded.0 != cables || self.overlay_uploaded.1 != shapes {
+        let arcs: &[u8] = bytemuck::cast_slice(&frame.overlay.arcs);
+        if self.overlay_uploaded.0 != cables || self.overlay_uploaded.1 != shapes || self.overlay_uploaded.2 != arcs {
             stats::count(Counter::OverlayUploads);
         }
         if self.overlay_uploaded.0 != cables {
@@ -1007,6 +1022,10 @@ impl CanvasRenderer {
         if self.overlay_uploaded.1 != shapes {
             self.overlay_shapes.upload(device, queue, &frame.overlay.shapes);
             self.overlay_uploaded.1 = shapes.to_vec();
+        }
+        if self.overlay_uploaded.2 != arcs {
+            self.overlay_arcs.upload(device, queue, &frame.overlay.arcs);
+            self.overlay_uploaded.2 = arcs.to_vec();
         }
         self.plan = DrawPlan {
             bars: frame.bars.clone(),
@@ -1064,10 +1083,15 @@ impl CanvasRenderer {
         } else {
             (0, 0)
         };
-        let (data, data_lines, data_over) = if plan.data {
-            (self.data_shapes.len(), self.data_lines.len(), self.data_over.len())
+        let (data, data_arcs, data_lines, data_over) = if plan.data {
+            (
+                self.data_shapes.len(),
+                self.data_arcs.len(),
+                self.data_lines.len(),
+                self.data_over.len(),
+            )
         } else {
-            (0, 0, 0)
+            (0, 0, 0, 0)
         };
         let bars = plan.bars.iter().map(|bars| {
             (
@@ -1101,10 +1125,12 @@ impl CanvasRenderer {
             (&self.traces, &self.control_lines, 4, 0..lines),
             (&self.shapes, &self.control_over, 4, 0..over),
             (&self.shapes, &self.data_shapes, 4, 0..data),
+            (&self.arcs, &self.data_arcs, 4, 0..data_arcs),
             (&self.traces, &self.data_lines, 4, 0..data_lines),
             (&self.shapes, &self.data_over, 4, 0..data_over),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
+            (&self.arcs, &self.overlay_arcs, 4, 0..self.overlay_arcs.len()),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),
         ]);
         for (render, buffer, vertices, instances) in layers {

@@ -39,6 +39,7 @@ fn scene() -> Scene {
         form,
     };
     let grid = GridView {
+        layout: Default::default(),
         lanes: vec![
             lane("Gate", LaneForm::Gates),
             lane("Level", LaneForm::Values),
@@ -1111,4 +1112,67 @@ fn a_gesture_keeps_the_view_it_began_in() {
         )),
         "{edits:?}"
     );
+}
+
+/// A tile whose panel is one gate lane of 8 steps, drawn as a ring.
+fn ring_scene() -> Scene {
+    let mut scene = scene();
+    let grid = GridView {
+        layout: crate::GridLayout::Ring,
+        lanes: vec![GridLaneView {
+            label: "Gate".into(),
+            form: LaneForm::Gates,
+        }],
+        across: 8,
+        scrolls: false,
+        picker: false,
+    };
+    let mut tile = scene.module(TILE).unwrap().clone();
+    tile.panel.widgets[GRID_WIDGET].kind = WidgetViewKind::Grid(Box::new(grid));
+    tile.panel.height = 16;
+    scene = Scene::new(vec![tile], Vec::new());
+    scene
+}
+
+/// The ring's 8 cells, all off.
+fn ring_views() -> DataViews {
+    let mut views = DataViews::default();
+    views.set(
+        TILE,
+        GRID_WIDGET,
+        GridData {
+            lanes: vec![vec![GridCell::new(false, 0.0); 8]],
+            ..GridData::default()
+        },
+    );
+    views
+}
+
+/// A drag round a ring paints the shorter way between its steps, so a run
+/// across the top paints the lane's end and its start, never the whole
+/// lane between them (panel-widgets.md, Step grid, Layouts).
+#[test]
+fn a_paint_round_a_ring_takes_the_shorter_way() {
+    let (scene, views, selected) = (ring_scene(), ring_views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let set = |steps: std::ops::RangeInclusive<usize>| {
+        edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps,
+                on: true,
+            },
+            true,
+        )
+    };
+    let first = press(&canvas, &mut state, cell(&canvas, GATE, 7, STILL), now);
+    assert_eq!(grid_events(first)[0], pressed(GATE, 7, false));
+    let over_the_top = drag(&canvas, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(grid_events(over_the_top), [set(7..=7), set(0..=0)]);
+    let on = drag(&canvas, &mut state, cell(&canvas, GATE, 2, STILL), now);
+    assert_eq!(grid_events(on), [set(0..=2)], "the short way, not over the top");
+    let back = drag(&canvas, &mut state, cell(&canvas, GATE, 7, STILL), now);
+    assert_eq!(grid_events(back), [set(7..=7), set(0..=2)], "back over the top");
 }

@@ -1202,6 +1202,9 @@ impl GridNodes<'_> {
             if !one_lane {
                 // The lane's row covers its name and its cells in view.
                 let row = self.origin.map_or(bounds, |origin| {
+                    if self.view.layout == loom_canvas::GridLayout::Ring {
+                        return window(world(self.view.ring_rect(origin, lane)));
+                    }
                     let start = self.view.lane_origin(origin, lane);
                     window(world(Rect::new(
                         Point::new(origin.x, start.y),

@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) mod marks;
-mod playing;
+pub(super) mod playing;
 mod position;
 mod selected;
 
@@ -575,9 +575,7 @@ impl CanvasModel<'_> {
                     .push(Shape::new(bar, 0.0, p.roles.focus, p.roles.focus, 0.0));
             }
             if let Some(cell) = state.focus.grid_cell() {
-                overlay
-                    .shapes
-                    .extend(self.cell_focus(module, widget, cell, px).into_iter().flatten());
+                overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
             }
         }
         // The selected part of a curve shows after a click too: it is what
