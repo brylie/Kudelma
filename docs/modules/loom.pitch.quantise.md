@@ -34,10 +34,11 @@ Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 
 ## Panel
 
-6 by 4 grid units.
+16 by 10 grid units.
 
 - Select: **Mode** (`mode`)
 - Select: **Scale** (`scale`)
+- Step grid: **Scale notes** (`scale`), lanes Own scale
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

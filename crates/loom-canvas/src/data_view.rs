@@ -927,6 +927,33 @@ impl GridData {
         step_number(step, self.notes.is_some())
     }
 
+    /// What lane `label` is called: which of several sets of notes the grid
+    /// shows, "Scale 2", or its own label.
+    pub fn lane_name<'a>(&'a self, label: &'a str) -> &'a str {
+        match &self.notes {
+            Some(notes) if !notes.name.is_empty() => &notes.name,
+            _ => label,
+        }
+    }
+
+    /// True for a set of notes with none in it.
+    pub fn no_notes(&self) -> bool {
+        self.notes.is_some() && self.lanes.iter().flatten().all(|cell| !cell.on)
+    }
+
+    /// The caption of a keys grid whose lane is `label`: the set it shows,
+    /// and that it holds no notes, "Scale 2: no notes". `None` in any other
+    /// layout, whose caption never changes.
+    pub fn notes_caption(&self, label: &str) -> Option<String> {
+        self.notes.as_ref()?;
+        let name = self.lane_name(label);
+        Some(if self.no_notes() {
+            format!("{name}: no notes")
+        } else {
+            name.to_owned()
+        })
+    }
+
     /// How many cells lane `lane` draws: its played cells and the dimmed
     /// ones past its length. Keys, scrolling, presses, and the screen
     /// reader's cells reach every drawn cell.

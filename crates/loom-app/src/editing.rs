@@ -508,6 +508,7 @@ impl App {
             }
         };
         step.keep_held(forward, &self.session.hierarchy);
+        let sets = self.set_patterns();
         let room = match undo::check(&step, forward, &self.session.controller, &self.session.hierarchy) {
             Ok(room) => room,
             Err(why) => {
@@ -594,7 +595,13 @@ impl App {
                     Some(lost) => self.alerts.warn(lost),
                     // Spoken: what a player's command changed is a status
                     // message they wait for (WCAG 2.2, SC 4.1.3).
-                    None if committed => self.alerts.announce(done),
+                    None if committed => {
+                        let hidden = self.hidden_set_changed(&sets).map(|set| {
+                            let did = if forward { "Redid" } else { "Undid" };
+                            format!("{did} a change to {set}.")
+                        });
+                        self.alerts.announce(hidden.unwrap_or(done));
+                    }
                     None => {}
                 }
             }

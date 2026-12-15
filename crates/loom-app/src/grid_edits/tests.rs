@@ -854,7 +854,7 @@ fn a_dimmed_cell_edits_and_comes_back_when_the_length_grows() {
     let session = &mut ui.app_mut().session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let data = shown(&ui);
     assert_eq!(data.played(0), 16);
     assert!(!data.past_length(0, 12) && data.lanes[0][12].on && data.lanes[0][13].on);

@@ -199,13 +199,13 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(ScaleModule::new())),
     panel: Panel::new(
-        9,
-        6,
+        16,
+        13,
         &[
-            Widget::select(0, 0, "tuning").wide(9),
-            Widget::select(0, 2, "mode"),
-            Widget::readout(6, 2, 3, "active"),
-            Widget::number(2, 4, "scales"),
+            Widget::select(1, 0, "tuning").wide(14),
+            Widget::grid(1, 2, "scales", &SCALES_GRID),
+            Widget::select(1, 11, "mode"),
+            Widget::number(9, 11, "scales"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -247,6 +247,20 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     ],
     roles: &[],
 };
+
+/// The notes of the active scale, with its root.
+static SCALES_GRID: loom_core::GridSpec = loom_core::GridSpec::keys(&[
+    loom_core::GridLane::new("Scale").root("root1"),
+    loom_core::GridLane::new("Scale").root("root2"),
+    loom_core::GridLane::new("Scale").root("root3"),
+    loom_core::GridLane::new("Scale").root("root4"),
+    loom_core::GridLane::new("Scale").root("root5"),
+    loom_core::GridLane::new("Scale").root("root6"),
+    loom_core::GridLane::new("Scale").root("root7"),
+    loom_core::GridLane::new("Scale").root("root8"),
+])
+.one_of("active", "scales")
+.empty("Pitch quantisers that follow it pass pitch through unchanged.");
 
 /// `loom.pitch.scale`: the patch's tuning and scales.
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {

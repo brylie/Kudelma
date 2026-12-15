@@ -144,6 +144,18 @@ crate::group! {
         /// The larger view's readout row under its widget: the selected
         /// point's words.
         larger_readout: Size,
+        /// The list over a step grid in the larger view that picks which of
+        /// its module's sets it shows: 9 grid units, as a list on a tile.
+        larger_list: Size,
+        /// The room over that list's caption, so its letters start 8 px under
+        /// the edge of the fill.
+        larger_list_top: Size,
+        /// That list's caption row.
+        larger_caption: Size,
+        /// That list's own row, at least a pointer target high.
+        larger_list_row: Size,
+        /// The room between that list and the grid: 1 grid unit.
+        larger_list_gap: Size,
         /// The zoom the larger view draws its widget at, so its points and
         /// lines are larger than on a tile at 100%.
         larger_zoom: Ratio,

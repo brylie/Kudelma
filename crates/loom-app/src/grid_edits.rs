@@ -19,12 +19,16 @@ use crate::App;
 use crate::alerts::Cause;
 use crate::edits::{ClickEvent, ClickGroup, GridCell};
 use loom_canvas::{GridAttribute, GridEdit};
-use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
+use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step, WidgetKind};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod tests;
+
+/// What the status line and the larger view say of a keys grid with every
+/// note off (panel-widgets.md, Step grid, Layouts, Keys).
+pub(crate) const NO_NOTES: &str = "No notes in the scale.";
 
 /// What the status line says while a value waits for room in the engine's
 /// queue: a pattern, or a commit of the graph.
@@ -89,6 +93,20 @@ pub(crate) struct Start {
     data: SlotData,
     /// The slot's text from a newer build, if it had one.
     raw: Option<RawData>,
+}
+
+/// What the slot of a grid that shows one of several sets held, before an
+/// undo or a redo.
+#[derive(Debug, Clone)]
+pub(crate) struct SetPattern {
+    /// The module.
+    module: ModuleId,
+    /// The tile that draws the grid.
+    tile: u32,
+    /// The grid's index in its panel's widgets.
+    widget: usize,
+    /// The slot's pattern.
+    pattern: Arc<Pattern>,
 }
 
 /// A step grid's edit in progress. It lives in the patch session, so New
@@ -297,6 +315,7 @@ impl App {
     /// What lane `lane` of the step grid `widget` on `tile` holds.
     pub(crate) fn grid_lane_kind(&self, tile: u32, widget: usize, lane: usize) -> Option<LaneKind> {
         let (module, slot) = self.grid_slot(tile, widget)?;
+        let lane = self.session.data_widgets.slot_lane(tile, widget, lane);
         let node = self.session.controller.graph().node(module)?;
         match node.descriptor.data[slot].kind {
             DataKind::Pattern(pattern) => pattern.lanes.get(lane).copied(),
@@ -363,6 +382,10 @@ impl App {
     pub(crate) fn grid_press(&mut self, cell: GridCell, again: bool) {
         let slot = self.grid_slot(cell.tile, cell.widget);
         self.press_slot(cell, again, slot);
+        // The press keeps the lane it began on, whatever becomes active.
+        if self.session.data_widgets.hold_lane(cell.tile, cell.widget, again) {
+            self.refresh_grids();
+        }
     }
 
     /// A press on the data widget at `cell`, which edits `found`, the
@@ -437,10 +460,16 @@ impl App {
             };
             self.click_event(ClickEvent::Press { cell, again: false });
         }
+        // The canvas counts the lanes it draws; the slot may hold more.
+        let lane = self.session.data_widgets.slot_lane(tile, widget, edit.lane());
         if let Some((pattern, default)) = self.grid_pattern(module, slot)
-            && let Some(next) = edited(&pattern, &default, edit, shows)
+            && let Some(next) = edited(&pattern, &default, &edit.in_lane(lane), shows)
         {
+            let had_notes = !self.session.data_widgets.no_notes(tile, widget);
             self.put_unsent(module, slot, SlotData::Pattern(Arc::new(next)), moving);
+            if had_notes && self.session.data_widgets.no_notes(tile, widget) {
+                self.say_no_notes(module, widget);
+            }
         }
         if bare {
             let waiting = self.session.grid.waiting();
@@ -474,6 +503,7 @@ impl App {
     pub(crate) fn grid_release(&mut self, moved: bool, hold_for: Duration) {
         self.session.grid.start = None;
         self.send_grid();
+        self.let_lane_go();
         let hold = (!moved).then(|| self.clock.now() + hold_for);
         let waiting = self.session.grid.waiting();
         self.click_event(ClickEvent::Release { hold, waiting });
@@ -496,9 +526,12 @@ impl App {
     /// once, before the engine has it.
     pub(crate) fn refresh_grids(&mut self) {
         let session = &mut self.session;
-        session
-            .data_widgets
-            .refresh(&session.controller, &session.hierarchy, session.grid.newest_any());
+        session.data_widgets.refresh(
+            &session.controller,
+            &session.hierarchy,
+            session.grid.newest_any(),
+            &session.lights,
+        );
     }
 
     /// Escape during a press on a step grid: the slot goes back to what the
@@ -529,8 +562,82 @@ impl App {
             }
             self.refresh_engine_busy();
         }
+        self.let_lane_go();
         let waiting = self.session.grid.waiting();
         self.click_event(ClickEvent::Release { hold: None, waiting });
+    }
+
+    /// Lets go of the lane a press kept, and draws the active one.
+    fn let_lane_go(&mut self) {
+        if self.session.data_widgets.let_lane_go() {
+            self.refresh_grids();
+        }
+    }
+
+    /// The patterns of every grid that shows one of several sets, for
+    /// [`Self::hidden_set_changed`] to compare with after an undo or a redo.
+    pub(crate) fn set_patterns(&self) -> Vec<SetPattern> {
+        let mut patterns = Vec::new();
+        for (id, node) in self.session.controller.graph().nodes() {
+            let tile = crate::surface::drawn_tile(&self.session.hierarchy, id.0);
+            for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+                let WidgetKind::Grid { spec } = w.kind else { continue };
+                if spec.one_of.is_some()
+                    && let Some((_, slot)) = self.grid_slot(tile, widget)
+                    && let Some((pattern, _)) = self.grid_pattern(id, slot)
+                {
+                    patterns.push(SetPattern {
+                        module: id,
+                        tile,
+                        widget,
+                        pattern,
+                    });
+                }
+            }
+        }
+        patterns
+    }
+
+    /// The name of the one set that differs from `before` while its grid
+    /// shows another, "Scale 2". Nothing on the screen moves then, so the
+    /// status line has to say which one an undo changed. `None` when the
+    /// shown set changed, or more than one did.
+    pub(crate) fn hidden_set_changed(&self, before: &[SetPattern]) -> Option<String> {
+        let mut changed = self.set_patterns().into_iter().flat_map(|now| {
+            let old = (before.iter())
+                .find(|old| (old.module, old.widget) == (now.module, now.widget))
+                .map(|old| old.pattern.clone());
+            (0..Pattern::MAX_LANES)
+                .filter(|&lane| {
+                    (old.as_ref()).is_some_and(|old| {
+                        (0..Pattern::MAX_STEPS).any(|step| old.step(lane, step) != now.pattern.step(lane, step))
+                    })
+                })
+                .map(|lane| (now.module, now.tile, now.widget, lane))
+                .collect::<Vec<_>>()
+        });
+        let (module, tile, widget, lane) = changed.next()?;
+        if changed.next().is_some() || self.session.data_widgets.slot_lane(tile, widget, 0) == lane {
+            return None;
+        }
+        let d = self.session.controller.graph().node(module)?.descriptor;
+        let WidgetKind::Grid { spec } = d.panel.widgets.get(widget)?.kind else {
+            return None;
+        };
+        Some(format!("{} {}", spec.lanes.get(lane)?.label, lane + 1))
+    }
+
+    /// Says what `module` does now that the last note of the set its grid
+    /// `widget` shows went off, once, as it goes: nothing turns a note on
+    /// again but the player (panel-widgets.md, Step grid, Layouts, Keys).
+    fn say_no_notes(&mut self, module: ModuleId, widget: usize) {
+        let node = self.session.controller.graph().node(module);
+        let Some(WidgetKind::Grid { spec }) = node.map(|node| node.descriptor.panel.widgets[widget].kind) else {
+            return;
+        };
+        if !spec.empty.is_empty() {
+            self.alerts.announce(format!("{NO_NOTES} {}", spec.empty));
+        }
     }
 
     /// Each change that gives `module`'s slot `slot` the value `data`: the

@@ -3,7 +3,7 @@
 How a patch holds one tuning and a set of scales, how pitch modules follow them without cables, and how the patch changes key by itself.
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3 (2026-11-01). The choices marked "Settled" were made with the maintainer. Built: the tunings and scales (`loom-theory`), the Scale and Tuning module with its built-in tunings, Scala import, the follow edge, and the one-per-patch refusals. Not built yet: the keys grid.
+- **Status:** Agreed, M3 (2026-11-01). The choices marked "Settled" were made with the maintainer. Built: the tunings and scales (`loom-theory`), the Scale and Tuning module with its built-in tunings, Scala import, the follow edge, the one-per-patch refusals, and the panel with its keys grid.
 - **Decision behind it:** [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch). Settles OQ-22.
 - **Use case and requirements:** FR-LIB-29, FR-SIG-05, FR-LIB-19. Trait TR-08 (scale awareness).
 - **Builds on:** [Module data](module-data.md) (the scales are a pattern slot), [Panel widgets: step grid](panel-widgets.md#step-grid) (the keys layout), [Clock and transport](clock.md) (the same pattern of patch-wide state).
@@ -55,7 +55,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 | Outputs | `root` (pitch of the active root in octave 0), `changed` (trigger when the active scale changes), `scale` (the active scale as a phase, 0 to 1: scale k of N, from 0, is `k / N`, rounded up to the smallest `f32` whose `floor(x × N)` is k) |
 | Parameters | `tuning`: a choice of the built-in tunings, named "5 equal" to "53 equal", "Just 5-limit", and "Just 7-limit" (default "12 equal"), and "Imported", which plays the `tuning` slot's tuning, and 12 equal until one is imported. Picking Imported with nothing imported says so in the status line: `No tuning imported yet. Playing 12 equal. Use Import Scala file, near the end of the inspector.` While Imported is chosen, a screen reader hears after the select's value `Imported, none yet` or `Imported: Werckmeister III`. `mode`: 0 Step (default), 1 Select. `scales`: whole number 1 to 8, default 1. `root1` to `root8`: whole number 0 to 63, default 0, clamped to the tuning's classes. `tuning`, `scales`, and the roots change the patch's tables, so an edit recompiles, and modulation and MIDI cannot target them |
 | Data | `scales`: a pattern slot of 8 gate lanes, one cell per pitch class; every cell of every lane starts on. `tuning` ("Tuning file"): the imported tuning, when there is one |
-| Panel | A select list for `tuning`; a step grid in the keys layout showing the active scale, with its root marked; a select list for `mode`; a number for `scales` ([panels](panels.md), principle 11); a readout of the active scale, from 1 (the display value `active`). The [larger view](panel-widgets.md#larger-view) shows every stored scale as a row. |
+| Panel | A select list for `tuning`; a [step grid in the keys layout](panel-widgets.md#step-grid) with the notes of the active scale and its root marked, whose caption names the scale ("Scale 2", the display value `active`); after one empty unit, so the caption reads with its keys, a select list for `mode`; a number for `scales` ([panels](panels.md), principle 11). In the grid's [larger view](panel-widgets.md#in-the-larger-view) a list picks which scale in use to see and edit. The roots are set in the inspector. |
 
 **Settled:** one tuning and up to eight scales.
 

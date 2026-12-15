@@ -33,7 +33,7 @@ fn sequence(pattern: Pattern) -> Ui {
     let session = &mut app.session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let mut ui = Ui::with_app(app);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);

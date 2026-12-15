@@ -9,14 +9,21 @@
 //! reset, a key change, a tuning change, an empty scale, and an input that
 //! is not a number do.
 
-use super::{own_scale_slot, scale_param};
+use super::{CLASSES, own_scale_slot, scale_param};
 use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, data_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index,
+    display_index, param_index,
 };
 use loom_theory::snap::{self, Note, cents_of_pitch};
+
+/// The notes of the module's own scale, with the note it holds. The scale
+/// counts no steps, so it has no root.
+static OWN_GRID: loom_core::GridSpec =
+    loom_core::GridSpec::keys(&[loom_core::GridLane::new("Own scale").playing("note")])
+        .empty("Pitch passes through unchanged.");
 
 /// `loom.pitch.quantise`: snaps a pitch to the nearest note of a scale.
 pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
@@ -84,11 +91,32 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantiser::new())),
-    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "scale")]),
-    displays: &[],
+    panel: Panel::new(
+        16,
+        10,
+        &[
+            Widget::select(1, 0, "mode"),
+            Widget::select(9, 0, "scale"),
+            Widget::grid(1, 2, "scale", &OWN_GRID).shown_when("scale", &[1]),
+        ],
+    ),
+    displays: &[DisplaySpec {
+        name: "note",
+        label: "Note",
+        description: "The note the output holds, as a step of the tuning counted from 1. 0 while it holds none.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: CLASSES as f32,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    }],
     data: &[own_scale_slot(
         "The module's own scale, used when Scale is Own: one cell per step of the tuning. A cell that is on puts that step in the scale. It starts with every note on.",
-    )],
+    )
+    .shown_when("scale", &[1])],
     roles: &[],
 };
 
@@ -98,6 +126,9 @@ const SCALE: usize = param_index!(QUANTISE, "scale");
 
 /// The `scale` data slot.
 const SCALE_DATA: usize = data_index!(QUANTISE, "scale");
+
+/// The `note` display.
+const NOTE_DISPLAY: usize = display_index!(QUANTISE, "note");
 
 /// How far past the midpoint the input must go, as a share of the gap.
 const HYSTERESIS: f64 = 0.1;
@@ -304,6 +335,11 @@ impl Module for Quantiser {
             SCALE => self.own = value >= 0.5,
             _ => {}
         }
+    }
+
+    /// The class of the note held, counted from 1, or 0 for none.
+    fn displays(&self, values: &mut [f32]) {
+        values[NOTE_DISPLAY] = self.note.map_or(0.0, |note| (note.class + 1) as f32);
     }
 
     fn reset(&mut self) {

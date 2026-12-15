@@ -199,7 +199,7 @@ fn a_shorter_length_clamps_the_scroll() {
         let session = &mut app.session;
         session
             .data_widgets
-            .refresh(&session.controller, &session.hierarchy, None);
+            .refresh(&session.controller, &session.hierarchy, None, &session.lights);
         app.session.data_widgets.views().first(1, widget)
     };
     assert_eq!(set_steps(&mut app, 20.0), 12);

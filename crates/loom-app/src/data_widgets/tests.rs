@@ -155,18 +155,18 @@ fn the_views_follow_the_graph() {
     let views = |widgets: &DataWidgets, widget| widgets.views().grid(module.0, widget).cloned();
     assert!(views(&widgets, pattern).is_some() && views(&widgets, scale).is_some());
     let (generation, builds) = (widgets.views().generation(), widgets.builds());
-    widgets.refresh(&controller, &Hierarchy::default(), None);
+    widgets.refresh(&controller, &Hierarchy::default(), None, &BTreeMap::new());
     assert_eq!(widgets.views().generation(), generation, "nothing changed");
     assert_eq!(widgets.builds(), builds, "no cells worked out");
     let length = param_index!(SEQUENCE, "length");
     controller.set_param(module, length, 4.0).unwrap();
-    widgets.refresh(&controller, &Hierarchy::default(), None);
+    widgets.refresh(&controller, &Hierarchy::default(), None, &BTreeMap::new());
     assert_eq!(views(&widgets, scale).unwrap().played(0), 4);
     assert_eq!(widgets.builds(), builds + 1, "only the grid with the length");
     assert_ne!(widgets.views().generation(), generation);
     controller.remove_module(module).unwrap();
     controller.commit().unwrap();
-    widgets.refresh(&controller, &Hierarchy::default(), None);
+    widgets.refresh(&controller, &Hierarchy::default(), None, &BTreeMap::new());
     assert!(views(&widgets, scale).is_none(), "forgotten");
 }
 
@@ -213,7 +213,7 @@ fn new_data_works_its_grid_out_again() {
     controller
         .set_data_all(vec![(module, slot, SlotData::Pattern(Arc::new(pattern)))])
         .unwrap();
-    widgets.refresh(&controller, &Hierarchy::default(), None);
+    widgets.refresh(&controller, &Hierarchy::default(), None, &BTreeMap::new());
     assert_eq!(widgets.builds(), builds + 1);
     let (index, _, _) = grid("pattern");
     assert!(widgets.views().grid(module.0, index).unwrap().lanes[1][0].on);

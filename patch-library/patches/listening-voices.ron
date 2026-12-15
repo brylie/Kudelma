@@ -56,7 +56,7 @@ Patch(
         // Melody: one line, three steps of it
         PatchModule(id: 6, kind: "loom.mod.random@1", params: {"low": 0.0, "high": 0.15, "seed": 13.0}, position: Some((270.0, 435.0))),
         PatchModule(id: 7, kind: "loom.pitch.quantise@1", position: Some((495.0, 435.0))),
-        PatchModule(id: 8, kind: "loom.logic.shift-register@1", label: Some("Three steps of one line"), params: {"mode": 1.0, "source": 1.0}, position: Some((705.0, 435.0))),
+        PatchModule(id: 8, kind: "loom.logic.shift-register@1", label: Some("Three steps of one line"), params: {"mode": 1.0, "source": 1.0}, position: Some((750.0, 435.0))),
         // Lead
         PatchModule(id: 9, kind: "loom.osc.sine@1", label: Some("Lead"), position: Some((960.0, 435.0))),
         PatchModule(id: 10, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 0.005, "decay": 1.5}, position: Some((1170.0, 435.0))),
@@ -71,10 +71,10 @@ Patch(
         PatchModule(id: 22, kind: "loom.math.constant@1", params: {"value": 0.05}, position: Some((855.0, 1290.0))),
         PatchModule(id: 23, kind: "loom.logic.compare@1", label: Some("Filter closed"), params: {"mode": 1.0}, position: Some((855.0, 1500.0))),
         PatchModule(id: 17, kind: "loom.pitch.quantise@1", label: Some("Low note, held"), params: {"mode": 1.0}, position: Some((1065.0, 1290.0))),
-        PatchModule(id: 18, kind: "loom.pitch.math@1", params: {"octave": -1.0}, position: Some((1275.0, 1290.0))),
-        PatchModule(id: 19, kind: "loom.osc.triangle@1", label: Some("Low voice"), position: Some((1590.0, 1290.0))),
-        PatchModule(id: 20, kind: "loom.filter.multimode@2", params: {"cutoff": 150.0, "resonance": 0.15}, position: Some((1800.0, 1290.0))),
-        PatchModule(id: 21, kind: "loom.level.amplifier@1", params: {"gain": 0.18}, position: Some((2010.0, 1290.0))),
+        PatchModule(id: 18, kind: "loom.pitch.math@1", params: {"octave": -1.0}, position: Some((1335.0, 1290.0))),
+        PatchModule(id: 19, kind: "loom.osc.triangle@1", label: Some("Low voice"), position: Some((1650.0, 1290.0))),
+        PatchModule(id: 20, kind: "loom.filter.multimode@2", params: {"cutoff": 150.0, "resonance": 0.15}, position: Some((1860.0, 1290.0))),
+        PatchModule(id: 21, kind: "loom.level.amplifier@1", params: {"gain": 0.18}, position: Some((2070.0, 1290.0))),
         // Listening: the lead's level, and whether it is rising
         PatchModule(id: 24, kind: "loom.mod.envelope-follower@1", label: Some("Listens to the lead"), params: {"attack": 0.01, "release": 1.0}, position: Some((1740.0, 435.0))),
         PatchModule(id: 25, kind: "loom.level.slew@1", params: {"rise": 0.8, "fall": 0.8}, position: Some((2100.0, 435.0))),

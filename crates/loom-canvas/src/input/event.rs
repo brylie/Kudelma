@@ -743,6 +743,30 @@ pub enum GridEdit {
     },
 }
 
+impl GridEdit {
+    /// The lane it edits.
+    pub fn lane(&self) -> usize {
+        match self {
+            Self::Set { lane, .. } | Self::Value { lane, .. } | Self::Draw { lane, .. } | Self::Reset { lane, .. } => {
+                *lane
+            }
+        }
+    }
+
+    /// The same edit of lane `to`: where the app keeps a drawn lane in
+    /// another lane of its slot.
+    #[must_use]
+    pub fn in_lane(&self, to: usize) -> Self {
+        let mut edit = self.clone();
+        match &mut edit {
+            Self::Set { lane, .. } | Self::Value { lane, .. } | Self::Draw { lane, .. } | Self::Reset { lane, .. } => {
+                *lane = to;
+            }
+        }
+        edit
+    }
+}
+
 /// The part selected inside a curve, as the app hears of it: a point or a
 /// segment, and true while a grab lets the arrows change it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

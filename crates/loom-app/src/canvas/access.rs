@@ -398,7 +398,7 @@ fn panel_nodes(
 fn cell_name(label: &str, data: &loom_canvas::GridData, lane: usize, step: usize) -> String {
     let (number, played) = (data.number(step), data.played(lane));
     if let Some(note) = data.notes.as_ref().and_then(|notes| notes.names.get(step)) {
-        format!("{label}, {note}")
+        format!("{}, {note}", data.lane_name(label))
     } else if step >= played {
         format!("{label}, step {number}, past the length")
     } else {
@@ -727,7 +727,9 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // cells are inside it (`GridNodes`; panel-widgets.md, Step grid,
         // Screen reader).
         WidgetViewKind::Grid(view) => {
-            return grid_access(&detail.name, view, detail.grid.as_ref());
+            let cells = detail.grid.as_ref();
+            let name = cells.map_or(detail.name.as_str(), |cells| cells.data.lane_name(&detail.name));
+            return grid_access(name, view, cells);
         }
         // A curve is a picture named by its slot, its summary and points
         // read in its axis words as its description (panel-widgets.md,
@@ -877,7 +879,7 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
 fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> String {
     let mut words = Vec::new();
     if let ([lane], Some(cells)) = (view.lanes.as_slice(), cells) {
-        if lane.label != name {
+        if cells.data.lane_name(&lane.label) != name {
             words.push(lane.label.clone());
         }
         words.push(lane_summary(lane.form, cells, 0));

@@ -134,6 +134,23 @@ pub struct GridSpec {
     pub across: u8,
     /// Where the cells go: rows, or rings.
     pub layout: GridLayout,
+    /// What says which lane is drawn, on a grid that shows one lane of its
+    /// slot at a time. `None` draws them all.
+    pub one_of: Option<LaneChoice>,
+    /// What the module does while a set of notes is empty, a whole sentence
+    /// the status line adds when the last note goes off. Keys layout only.
+    pub empty: &'static str,
+}
+
+/// What says which one of its slot's lanes a step grid draws
+/// (panel-widgets.md, Step grid, Layouts, Keys).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LaneChoice {
+    /// The display value that says which lane is active, counted from 1.
+    pub display: &'static str,
+    /// The whole-number parameter that says how many lanes are in use, from
+    /// the first.
+    pub count: &'static str,
 }
 
 /// One lane of a step grid. Whether it holds gates, values, both, or
@@ -193,6 +210,8 @@ impl GridSpec {
             lanes,
             across,
             layout: GridLayout::Rows,
+            one_of: None,
+            empty: "",
         }
     }
 
@@ -202,13 +221,35 @@ impl GridSpec {
         self
     }
 
-    /// A grid of one lane in the keys layout: a set of notes.
+    /// A grid in the keys layout: one lane as a set of notes.
     pub const fn keys(lanes: &'static [GridLane]) -> Self {
         Self {
             lanes,
             across: KEYS,
             layout: GridLayout::Keys,
+            one_of: None,
+            empty: "",
         }
+    }
+
+    /// This keys grid, drawing one lane of its slot at a time: the one the
+    /// display value `display` says, of as many as the parameter `count` says.
+    pub const fn one_of(mut self, display: &'static str, count: &'static str) -> Self {
+        self.one_of = Some(LaneChoice { display, count });
+        self
+    }
+
+    /// This keys grid, whose module does what the sentence `says` while the
+    /// set has no notes.
+    pub const fn empty(mut self, says: &'static str) -> Self {
+        self.empty = says;
+        self
+    }
+
+    /// The lanes the grid draws at once: one of them on a grid that shows
+    /// one at a time, else all.
+    pub const fn drawn_lanes(&self) -> usize {
+        if self.one_of.is_some() { 1 } else { self.lanes.len() }
     }
 
     /// Width in grid units of the column of lane names: [`LABEL_UNITS`]
@@ -249,7 +290,7 @@ impl GridSpec {
     /// Rows under the cells for the caption: one on a grid of one lane,
     /// whose lane's name is its caption, as a knob's sits under the knob.
     pub const fn caption_rows(&self) -> u8 {
-        if self.lanes.len() == 1 { 1 } else { 0 }
+        if self.drawn_lanes() == 1 { 1 } else { 0 }
     }
 
     /// Width and height in grid units, with no scrollbar: the column of
@@ -460,7 +501,7 @@ impl ModuleDescriptor {
             }
         }
         if spec.layout == GridLayout::Keys {
-            if pattern.lanes.len() != 1 || pattern.lanes[0] != LaneKind::Gates {
+            if pattern.lanes.iter().any(|lane| *lane != LaneKind::Gates) || spec.drawn_lanes() != 1 {
                 return Err("a keys grid shows one gate lane: each key is in the set or out of it");
             }
             if pattern.steps != loom_theory::MAX_CLASSES {
@@ -469,8 +510,27 @@ impl ModuleDescriptor {
             if pattern.attributes {
                 return Err("a keys grid has no step attributes: a note in a set has no chance, repeat, or accent");
             }
-            if spec.lanes[0].length.is_some() {
+            if spec.lanes.iter().any(|lane| lane.length.is_some()) {
                 return Err("a keys grid has no length: every key can be in the set");
+            }
+        }
+        if spec.layout != GridLayout::Keys && (spec.one_of.is_some() || !spec.empty.is_empty()) {
+            return Err("only a keys grid draws one lane at a time, or says what an empty set does");
+        }
+        if let Some(choice) = spec.one_of {
+            if !(self.displays.iter()).any(|d| d.name == choice.display && d.kind == DisplayKind::Level) {
+                return Err("the lane a grid draws is a display value of this module, and not a trigger");
+            }
+            let fits = self
+                .param_index(choice.count)
+                .map(|i| &self.params[i])
+                .is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= spec.lanes.len() as f32);
+            if !fits {
+                return Err("how many lanes are in use is a whole-number parameter from 1 up to the slot's lanes");
+            }
+            // Its light reads which lane is active, not a playing step.
+            if spec.lanes.iter().any(|lane| lane.playing.is_some()) {
+                return Err("a grid that draws one lane at a time has no playing step");
             }
         }
         for lane in spec.lanes {

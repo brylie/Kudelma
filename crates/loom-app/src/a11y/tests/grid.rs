@@ -51,7 +51,7 @@ pub(super) fn sequence(pattern: Pattern) -> Ui {
     let session = &mut app.session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let mut ui = Ui::with_app(app);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
@@ -235,7 +235,7 @@ fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     let session = &mut ui.app_mut().session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
     let scale = tree.node_by_id(&grid("scale"));

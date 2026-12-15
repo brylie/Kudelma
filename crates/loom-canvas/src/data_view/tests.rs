@@ -1160,6 +1160,77 @@ fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
     assert_eq!(RenderCounts::this_thread().data_builds, builds, "no picture built");
 }
 
+/// A chord grid in a larger view whose Close has the keys draws neither the
+/// ring round it nor the one on its cell, and keeps the mark on the
+/// selected step: the lists edit that step whatever has the keys.
+#[test]
+fn the_selected_step_keeps_its_mark_while_the_keys_are_beside_it() {
+    let chords = GridView {
+        steps: 4,
+        larger: true,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
+        layout: Default::default(),
+        lanes: vec![lane("Chord", LaneForm::Chords)],
+        across: 4,
+        scrolls: false,
+        picker: true,
+    };
+    let scene = Scene::new(vec![tile(1, 0.0, chords)], vec![]);
+    let selected = BTreeSet::from([1]);
+    let mut views = DataViews::default();
+    views.set(
+        1,
+        1,
+        GridData {
+            lanes: vec![vec![at(0.0); 4]],
+            chord_marks: vec![vec![ChordMark::Empty; 4]],
+            ..GridData::default()
+        },
+    );
+    let drawn = |beside: bool| {
+        let model = CanvasModel::new(&scene, &selected)
+            .data(&views)
+            .in_larger_view()
+            .focus_policy(crate::CanvasFocusPolicy {
+                text_field_keys: beside,
+                ..crate::CanvasFocusPolicy::default()
+            });
+        let state = CanvasInput::still(
+            &model,
+            crate::Still {
+                focus: Some((1, 1)),
+                cell: Some((0, 2)),
+                ..crate::Still::default()
+            },
+            std::time::Instant::now(),
+        );
+        let frame = state.frame(&model, Size::new(800.0, 600.0), &FrameCache::default());
+        let count = |colour| {
+            let like = Shape::new(Rect::default(), 0.0, colour, colour, 1.0).border();
+            (frame.overlay.shapes.iter())
+                .filter(|shape| shape.border() == like)
+                .count()
+        };
+        let cell = count(DARK.canvas.part_focus_ring);
+        // A selected tile's own edge is in the selection colour too.
+        (count(DARK.roles.focus), cell > 0, count(DARK.roles.selection))
+    };
+    let (rings, cell, marks) = drawn(false);
+    assert_eq!((rings, cell), (1, true));
+    assert!(marks >= 1);
+    let without = {
+        let unmarked = CanvasModel::new(&scene, &selected).in_larger_view();
+        let frame = CanvasInput::default().frame(&unmarked, Size::new(800.0, 600.0), &FrameCache::default());
+        let like = Shape::new(Rect::default(), 0.0, DARK.roles.selection, DARK.roles.selection, 1.0).border();
+        (frame.overlay.shapes.iter())
+            .filter(|shape| shape.border() == like)
+            .count()
+    };
+    assert_eq!(marks, without + 1, "the step's mark");
+    assert_eq!(drawn(true), (0, false, marks), "the rings go, the mark stays");
+}
+
 /// Two gate lanes of 8 steps as rings.
 fn rings() -> GridView {
     GridView {

@@ -507,7 +507,7 @@ impl CanvasModel<'_> {
                     format!("Step {} of {}, {holds}", data.number(step), data.played(lane))
                 };
                 Some((
-                    &lane_view.label,
+                    data.lane_name(&lane_view.label),
                     hover,
                     Some(Cow::from(words)),
                     view.cell_rect(origin, lane, step),

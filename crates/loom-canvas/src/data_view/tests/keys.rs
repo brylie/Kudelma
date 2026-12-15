@@ -27,6 +27,7 @@ fn key_data(root: Option<usize>) -> GridData {
             names: Vec::new(),
             numbered: false,
             root,
+            name: String::new(),
         }),
         ..GridData::default()
     }

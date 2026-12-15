@@ -484,8 +484,11 @@ impl CanvasModel<'_> {
         self.corner_marks(state, &mut overlay);
         // The focus ring shows for keyboard focus only. After a click or a
         // drag the pointer already shows where the user is, and the ring
-        // would only crowd the value text (#92).
-        if let Some((module, widget)) = state.focus.tab_control()
+        // would only crowd the value text (#92). In a larger view the widget
+        // keeps its place while the dialog's list or button has the keys,
+        // so it draws no ring then: one ring at a time.
+        let keys_beside = self.larger && self.focus_policy.text_field_keys;
+        if let Some((module, widget)) = state.focus.tab_control().filter(|_| !keys_beside)
             && self.selection.contains(&module)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))

@@ -299,3 +299,17 @@ fn the_steps_start_is_kept_only_inside_the_options() {
     assert_eq!(past.start(), Some(1));
     assert_eq!(Select::new("Rate", rates(), None, style).start(), None);
 }
+
+/// A select whose options have words of their own is heard by them, as its
+/// value and as each option, while its labels stay as they are. An option
+/// without words is heard by its label.
+#[test]
+fn a_select_is_heard_by_its_spoken_words() {
+    let labels = vec!["Scale 1, root C".to_string(), "Scale 2, root Eb".to_string()];
+    let select = Select::new("Scale", labels, Some(1), SELECT);
+    assert_eq!(select.words(1), "Scale 2, root Eb");
+    let select = select.spoken(vec!["Scale 1, root C".into(), "Scale 2, root E flat".into()]);
+    assert_eq!(select.label(), "Scale 2, root Eb");
+    assert_eq!(select.words(1), "Scale 2, root E flat");
+    assert_eq!(select.words(2), "", "past the end");
+}

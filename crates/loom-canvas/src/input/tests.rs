@@ -286,6 +286,37 @@ fn a_control_focused_by_keyboard_has_a_ring_clear_of_its_caption() {
     assert_eq!(canvas.overlay(&clicked, &LinesCache::default()).shapes.len(), unfocused);
 }
 
+/// While another part of a larger view's dialog has the keys, its widget
+/// draws no focus ring, and draws it again when they come back. A view that
+/// is not a larger one keeps its ring beside a focused text field.
+#[test]
+fn a_larger_view_draws_no_ring_while_the_keys_are_beside_it() {
+    let mut m = module(1, 0.0);
+    m.panel = panel();
+    let scene = Scene::new(vec![m], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let tabbed = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let rings = |larger: bool, beside: bool| {
+        let model = CanvasModel::new(&scene, &selected).focus_policy(CanvasFocusPolicy {
+            text_field_keys: beside,
+            ..CanvasFocusPolicy::default()
+        });
+        let model = if larger { model.in_larger_view() } else { model };
+        let overlay = model.overlay(&tabbed, &LinesCache::default());
+        let focus = loom_style::DARK.roles.focus;
+        let focus = [focus.r, focus.g, focus.b];
+        (overlay.shapes.iter())
+            .filter(|shape| shape.border()[..3] == focus)
+            .count()
+    };
+    assert_eq!(rings(true, false), 1);
+    assert_eq!(rings(true, true), 0);
+    assert_eq!(rings(false, true), 1);
+}
+
 /// Keyboard focus left on a control that went inert, such as one bound
 /// to a slot whose part was just removed, draws no ring: it is not a
 /// control any more (sub-patches.md, Empty slots).
