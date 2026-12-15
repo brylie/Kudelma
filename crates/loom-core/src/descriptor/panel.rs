@@ -8,8 +8,10 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod closing;
 mod curve;
 mod grid;
+pub use closing::{PanelSpan, closed_lines};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 

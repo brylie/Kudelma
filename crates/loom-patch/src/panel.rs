@@ -29,6 +29,7 @@ mod settle;
 pub mod test_support;
 
 pub use flow::flow_places;
+pub(crate) use flow::surface_size;
 pub use grid::Area;
 pub use keys::MarkKey;
 pub use kinds::ItemFacts;
