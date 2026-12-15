@@ -61,6 +61,30 @@ impl ChordField {
     }
 }
 
+/// Most steps a ring draws round its circle. A ring shows its whole slot,
+/// so its `across` is its slot's steps, up to this. Past 24 cells a cell
+/// can fall under the 24 px target; the keys and the larger view are then
+/// the equivalent control (panel-widgets.md, Step grid, Size).
+pub const MAX_RING_STEPS: u8 = 32;
+
+/// Most lanes a step grid in the ring layout draws: rings inside each
+/// other, the first lane outermost (panel-widgets.md, Step grid, Layouts).
+pub const MAX_RING_LANES: usize = 4;
+
+/// Where a step grid draws its cells. Gestures, keys, screen reader text,
+/// and data are the same in every layout (panel-widgets.md, Step grid,
+/// Layouts).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GridLayout {
+    /// Each lane a row of cells, left to right: the default.
+    #[default]
+    Rows,
+    /// Each lane a ring of cells, clockwise from the top, the first lane
+    /// outermost. It draws gate lanes only, up to [`MAX_RING_LANES`] of them,
+    /// and every step its slot holds, so it never scrolls.
+    Ring,
+}
+
 /// What a step grid shows of its pattern slot. The widget's `bind` names
 /// the slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,8 +92,11 @@ pub struct GridSpec {
     /// One entry for each lane of the slot, in the slot's order.
     pub lanes: &'static [GridLane],
     /// Steps drawn across, 1 to [`MAX_ACROSS`], and no more than the slot
-    /// holds. A slot with more steps scrolls sideways.
+    /// holds. A slot with more steps scrolls sideways. On a ring, the
+    /// steps of its slot, up to [`MAX_RING_STEPS`]: a ring never scrolls.
     pub across: u8,
+    /// Where the cells go: rows, or rings.
+    pub layout: GridLayout,
 }
 
 /// One lane of a step grid. Whether it holds gates, values, both, or
@@ -112,10 +139,59 @@ impl GridLane {
 }
 
 impl GridSpec {
+    /// A grid of `lanes`, `across` steps wide, in rows.
+    pub const fn new(lanes: &'static [GridLane], across: u8) -> Self {
+        Self {
+            lanes,
+            across,
+            layout: GridLayout::Rows,
+        }
+    }
+
+    /// This grid, drawn as rings.
+    pub const fn ring(mut self) -> Self {
+        self.layout = GridLayout::Ring;
+        self
+    }
+
     /// Width in grid units of the column of lane names: [`LABEL_UNITS`]
-    /// with more than one lane, else none.
+    /// with more than one lane in rows, else none. A ring has no column:
+    /// its lanes' names are their hover text and their reader groups.
     pub const fn label_units(&self) -> u8 {
-        if self.lanes.len() > 1 { LABEL_UNITS } else { 0 }
+        if self.lanes.len() > 1 && matches!(self.layout, GridLayout::Rows) {
+            LABEL_UNITS
+        } else {
+            0
+        }
+    }
+
+    /// Grid units from a ring grid's centre to the middle of its innermost
+    /// ring: enough round for `across` cells of [`CELL_UNITS`], and never
+    /// less than a cell.
+    pub const fn inner_ring_units(across: u8) -> u8 {
+        // The circle's length, 2πr, holds `across` cells: r ≥ across × cell
+        // ÷ 2π, in thousandths so the sum stays whole.
+        let need = (across as u32 * CELL_UNITS as u32 * 1000).div_ceil(6283);
+        if need < CELL_UNITS as u32 {
+            CELL_UNITS
+        } else {
+            need as u8
+        }
+    }
+
+    /// Grid units from a ring grid's centre to the middle of lane `lane`'s
+    /// ring: the first lane outermost, the rings a cell and a unit apart, so
+    /// each ring's playing dot sits clear of the ring outside it.
+    pub const fn ring_units(&self, lane: usize) -> u8 {
+        let outside = self.lanes.len().saturating_sub(1).saturating_sub(lane) as u8;
+        Self::inner_ring_units(self.across).saturating_add((CELL_UNITS + 1).saturating_mul(outside))
+    }
+
+    /// Half the side of a ring grid's square, in grid units: the first
+    /// ring, half a cell past it, and a unit for the playing step's dot on
+    /// its outer edge.
+    pub const fn ring_half_units(&self) -> u8 {
+        self.ring_units(0).saturating_add(CELL_UNITS / 2).saturating_add(1)
     }
 
     /// Rows under the cells for the caption: one on a grid of one lane,
@@ -128,6 +204,10 @@ impl GridSpec {
     /// lane names, two units a step across, two a lane, one row above for
     /// the playing step's marker, and the caption's row of a one-lane grid.
     pub const fn size(&self) -> (u8, u8) {
+        if matches!(self.layout, GridLayout::Ring) {
+            let side = self.ring_half_units().saturating_mul(2);
+            return (side, side.saturating_add(self.caption_rows()));
+        }
         // Saturates, so a grid too big for any panel is refused by the
         // panel's bounds check, never wrapped or overflowed.
         let lanes = if self.lanes.len() > u8::MAX as usize {
@@ -276,7 +356,15 @@ impl ModuleDescriptor {
         };
         // Checked before the slot, since the panel sizes the grid by it
         // whatever the slot holds.
-        if spec.across == 0 || spec.across > MAX_ACROSS {
+        let most = if spec.layout == GridLayout::Ring {
+            MAX_RING_STEPS
+        } else {
+            MAX_ACROSS
+        };
+        if spec.across == 0 || spec.across > most {
+            if spec.layout == GridLayout::Ring {
+                return Err("a ring draws 1 to 32 steps, and every step its slot holds");
+            }
             return Err("a step grid draws 1 to 16 steps across, and no more than its slot holds");
         }
         // A slot that makes no sense is the slot check's to report.
@@ -297,8 +385,21 @@ impl ModuleDescriptor {
         if spec.lanes.len() != pattern.lanes.len() {
             return Err("a step grid names each lane of its slot, in order");
         }
+        if spec.layout == GridLayout::Ring && usize::from(spec.across) != pattern.steps {
+            return Err("a ring draws 1 to 32 steps, and every step its slot holds");
+        }
         if usize::from(spec.across) > pattern.steps {
             return Err("a step grid draws 1 to 16 steps across, and no more than its slot holds");
+        }
+        if spec.layout == GridLayout::Ring {
+            if pattern.lanes.iter().any(|lane| *lane != LaneKind::Gates) {
+                return Err(
+                    "a ring draws gate lanes only: a value is set by height, and a ring has no single up and down",
+                );
+            }
+            if spec.lanes.len() > MAX_RING_LANES {
+                return Err("a ring grid draws 1 to 4 lanes");
+            }
         }
         for lane in spec.lanes {
             if lane.label.trim().is_empty() {

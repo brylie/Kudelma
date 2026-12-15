@@ -21,6 +21,7 @@ fn lane(label: &str, form: LaneForm) -> GridLaneView {
 /// A grid of a gate lane and a value lane, 4 across.
 fn grid() -> GridView {
     GridView {
+        layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: 4,
         scrolls: false,
@@ -89,12 +90,14 @@ fn data(first: bool) -> GridData {
 fn a_grid_is_two_units_a_step_and_a_lane() {
     assert_eq!(grid().size(), (LABEL_UNITS + 8, 5));
     let scrolling = GridView {
+        layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
     };
     assert_eq!(scrolling.size(), (LABEL_UNITS + 8, 5 + BAR_UNITS));
     let alone = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates)],
         ..grid()
     };
@@ -472,6 +475,7 @@ fn a_lane_name_is_found_in_its_row_of_the_column() {
         "the marker row"
     );
     let alone = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates)],
         ..grid()
     };
@@ -615,15 +619,20 @@ fn a_drag_along_a_lane_stays_in_its_steps() {
     let origin = Point::new(0.0, 0.0);
     let place = GridPlace::new(origin, 0);
     let data = data(true);
-    let x = |lane: usize, step: usize| view.cell_rect(place, lane, step).center().x;
+    let x = |lane: usize, step: usize| Point::new(view.cell_rect(place, lane, step).center().x, 0.0);
+    let at = |x: f32| Point::new(x, 0.0);
     assert_eq!(view.step_along(place, &data, 0, x(0, 2)), Some(2));
-    assert_eq!(view.step_along(place, &data, 0, -100.0), Some(0), "left of the lane");
     assert_eq!(
-        view.step_along(place, &data, 0, 1000.0),
+        view.step_along(place, &data, 0, at(-100.0)),
+        Some(0),
+        "left of the lane"
+    );
+    assert_eq!(
+        view.step_along(place, &data, 0, at(1000.0)),
         Some(2),
         "past its last drawn step"
     );
-    assert_eq!(view.step_along(place, &data, 1, 1000.0), Some(1));
+    assert_eq!(view.step_along(place, &data, 1, at(1000.0)), Some(1));
     let empty = GridData {
         lanes: vec![vec![], vec![]],
         ..GridData::default()
@@ -749,6 +758,7 @@ fn the_length_words_name_the_control() {
 #[test]
 fn a_scroll_builds_only_its_grid_s_picture() {
     let scrolling = GridView {
+        layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
@@ -795,6 +805,7 @@ fn a_scroll_builds_only_its_grid_s_picture() {
 /// [`grid`] with a scrollbar.
 fn grid_with_bar() -> GridView {
     GridView {
+        layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
@@ -1021,6 +1032,7 @@ fn a_new_playing_step_moves_only_the_marks() {
 #[test]
 fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
     let chords = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Chord", LaneForm::Chords)],
         across: 4,
         scrolls: false,
@@ -1073,4 +1085,110 @@ fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
         "{first:?} then {third:?}"
     );
     assert_eq!(RenderCounts::this_thread().data_builds, builds, "no picture built");
+}
+
+/// Two gate lanes of 8 steps as rings.
+fn rings() -> GridView {
+    GridView {
+        layout: GridLayout::Ring,
+        lanes: vec![lane("Kick", LaneForm::Gates), lane("Hat", LaneForm::Gates)],
+        across: 8,
+        scrolls: false,
+        picker: false,
+    }
+}
+
+/// Every cell of `view`'s lanes, off, 8 to a lane.
+fn ring_data(view: &GridView) -> GridData {
+    GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); usize::from(view.across)]; view.lanes.len()],
+        ..GridData::default()
+    }
+}
+
+/// A ring grid is a square round its rings, with no column of lane names
+/// and no scrollbar, and its cells go clockwise from the top, the first
+/// lane outermost.
+#[test]
+fn a_ring_s_cells_go_clockwise_from_the_top() {
+    let view = rings();
+    let (width, height) = view.size();
+    assert_eq!(width, height, "two lanes, so no caption row");
+    assert_eq!(view.label_units(), 0);
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let centre = view.ring_centre(Point::ORIGIN);
+    assert_eq!(
+        centre,
+        Point::new(f32::from(width) * GRID / 2.0, f32::from(width) * GRID / 2.0)
+    );
+    let middle = |lane, step| view.cell_rect(place, lane, step).center();
+    let near = |a: Point, b: Point| (a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3;
+    for lane in 0..2 {
+        let radius = f32::from(view.ring_units(lane)) * GRID;
+        assert!(
+            near(middle(lane, 0), Point::new(centre.x, centre.y - radius)),
+            "step 0 at the top"
+        );
+        assert!(
+            near(middle(lane, 2), Point::new(centre.x + radius, centre.y)),
+            "a quarter on, at the right"
+        );
+        assert!(
+            near(middle(lane, 4), Point::new(centre.x, centre.y + radius)),
+            "half way, at the bottom"
+        );
+    }
+    assert!(view.ring_units(0) > view.ring_units(1), "the first lane outermost");
+    // Every cell keeps clear of the next one round and of the next ring.
+    for lane in 0..2 {
+        for step in 0..8 {
+            let cell = view.cell_rect(place, lane, step);
+            assert!(
+                !cell.intersects(view.cell_rect(place, lane, (step + 1) % 8)),
+                "{lane} {step}"
+            );
+            let ring = view.ring_rect(Point::ORIGIN, lane).expand(1e-3);
+            let inside = cell.x >= ring.x
+                && cell.y >= ring.y
+                && cell.x + cell.width <= ring.x + ring.width
+                && cell.y + cell.height <= ring.y + ring.height;
+            assert!(inside, "lane {lane} step {step} inside its ring's square");
+        }
+    }
+    let one = GridView {
+        lanes: vec![lane("Kick", LaneForm::Gates)],
+        ..rings()
+    };
+    assert_eq!(one.size().1, one.size().0 + 1, "one lane has its caption's row");
+}
+
+/// A press finds the cell under it in a ring, and a drag along a lane
+/// finds the nearest step by its angle round the centre, wherever the
+/// pointer is.
+#[test]
+fn a_ring_finds_its_cells_by_place_and_by_angle() {
+    let view = rings();
+    let data = ring_data(&view);
+    let place = GridPlace::new(Point::new(30.0, 45.0), 0);
+    for lane in 0..2 {
+        for step in 0..8 {
+            let cell = view.cell_rect(place, lane, step);
+            assert_eq!(view.cell_at(place, &data, cell.center()), Some((lane, step)));
+            assert_eq!(view.step_along(place, &data, 1 - lane, cell.center()), Some(step));
+        }
+    }
+    let centre = view.ring_centre(place.origin);
+    assert_eq!(view.cell_at(place, &data, centre), None, "the middle holds no cell");
+    let far_left = Point::new(centre.x - 1000.0, centre.y);
+    assert_eq!(
+        view.step_along(place, &data, 0, far_left),
+        Some(6),
+        "far out at the left is a quarter back"
+    );
+    assert_eq!(view.beside(place, -1000.0), 0, "a ring never scrolls");
+    assert_eq!(
+        view.mark_rect(place, &data, 0, 2.0),
+        None,
+        "a ring's length shows by its dimmed cells"
+    );
 }

@@ -90,6 +90,32 @@ pub(crate) fn shapes(
             None => {}
         }
     }
+    if view.layout == crate::GridLayout::Ring {
+        // Each ring marks its own step: the outline on the cell, and a dot
+        // on the ring's outer edge, so lanes on different steps each show
+        // theirs (panel-widgets.md, Step grid, Layouts).
+        let centre = view.ring_centre(place.origin);
+        let diameter = controls.playing_marker_height;
+        for (step, lanes) in &columns {
+            for &lane in lanes {
+                let cell = view.cell_rect(place, lane, *step);
+                if playing.column {
+                    shapes.extend(outline(cell));
+                }
+                let middle = cell.center();
+                let (dx, dy) = (middle.x - centre.x, middle.y - centre.y);
+                let length = dx.hypot(dy).max(f32::EPSILON);
+                let out = cell.width * 0.5 + controls.playing_marker_gap + diameter * 0.5;
+                let dot = Point::new(middle.x + dx / length * out, middle.y + dy / length * out);
+                let rect = Rect::new(
+                    Point::new(dot.x - diameter * 0.5, dot.y - diameter * 0.5),
+                    Size::new(diameter, diameter),
+                );
+                shapes.push(Shape::new(rect, diameter * 0.5, colour, Color::TRANSPARENT, 0.0));
+            }
+        }
+        return shapes;
+    }
     for (step, lanes) in &columns {
         let step = *step;
         let top = view.cell_rect(place, 0, step);

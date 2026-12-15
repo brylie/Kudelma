@@ -8,6 +8,7 @@ use crate::data_view::{GridCell, GridLaneView, LaneForm};
 /// `drawn` steps of a slot of `steps`.
 fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, GridData) {
     let view = GridView {
+        layout: Default::default(),
         lanes: (0..lanes)
             .map(|lane| GridLaneView {
                 label: format!("Lane {lane}"),
@@ -202,5 +203,49 @@ fn the_outline_keeps_its_width_on_screen() {
         assert!(band(inside), "{px}");
         assert_eq!(inside.border_width(), controls.edge * px);
         assert_eq!(rect_of(inside), rect_of(outline).expand(-controls.playing_width * px));
+    }
+}
+
+/// On a ring each lane marks its own step: an outline on the cell and a
+/// filled dot just outside it, on the line from the centre through the
+/// cell, so two lanes on different steps each show theirs. One display for
+/// every lane outlines each ring's cell, not a column.
+#[test]
+fn each_ring_marks_its_step_with_a_dot_outside_it() {
+    let (rows, data) = grid(2, 8, 8, 8);
+    let view = GridView {
+        layout: crate::GridLayout::Ring,
+        ..rows
+    };
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let centre = view.ring_centre(Point::ORIGIN);
+    for (steps, column) in [(vec![Some(2), Some(5)], false), (vec![Some(3), Some(3)], true)] {
+        let shapes = marks_of(
+            &view,
+            &data,
+            0,
+            GridPlaying {
+                steps: steps.clone(),
+                column,
+            },
+        );
+        let (dots, outlines): (Vec<_>, Vec<_>) = shapes.iter().partition(|shape| filled(shape));
+        assert_eq!(dots.len(), 2, "a dot for each lane");
+        assert_eq!(outlines.len(), 2, "an outline on each lane's cell");
+        for (lane, step) in steps.iter().enumerate() {
+            let cell = view.cell_rect(place, lane, step.unwrap());
+            assert!(
+                outlines.iter().any(|shape| rect_of(shape) == cell),
+                "lane {lane}'s outline"
+            );
+            let dot = rect_of(&dots[lane]).center();
+            let (out, from) = (cell.center() - centre, dot - centre);
+            let across = out.x * from.y - out.y * from.x;
+            assert!(across.abs() < 1e-2, "lane {lane}'s dot on the line through its cell");
+            assert!(
+                from.x.hypot(from.y) > out.x.hypot(out.y) + cell.width / 2.0,
+                "outside its cell"
+            );
+        }
     }
 }

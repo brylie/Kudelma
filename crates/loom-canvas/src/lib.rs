@@ -69,8 +69,8 @@ pub use curve_view::{
 };
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell, GridData,
-    GridLaneView, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark, PAST_LENGTH, chord_prompt, chord_text_room,
-    length_words,
+    GridLaneView, GridLayout, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark, PAST_LENGTH, chord_prompt,
+    chord_text_room, length_words,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};

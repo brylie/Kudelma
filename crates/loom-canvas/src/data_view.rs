@@ -103,6 +103,18 @@ pub enum LaneForm {
     Chords,
 }
 
+/// Where a step grid draws its cells: as loom-core's `GridLayout` says
+/// (panel-widgets.md, Step grid, Layouts).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GridLayout {
+    /// Each lane a row of cells, left to right.
+    #[default]
+    Rows,
+    /// Each lane a ring of cells, clockwise from the top, the first lane
+    /// outermost. Every step its slot holds is drawn, so it never scrolls.
+    Ring,
+}
+
 /// One lane of a step grid, as the panel declares it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridLaneView {
@@ -127,6 +139,8 @@ pub struct GridView {
     /// The chord picker): Delete clears a chord cell, and the status line
     /// says the lists set the chord.
     pub picker: bool,
+    /// Where the cells go: rows, or rings.
+    pub layout: GridLayout,
 }
 
 impl GridView {
@@ -134,13 +148,68 @@ impl GridView {
     /// than one lane. A grid of one lane has none: its lane's name is its
     /// caption, in a row under its cells.
     pub fn label_units(&self) -> u8 {
-        if self.lanes.len() > 1 { LABEL_UNITS } else { 0 }
+        if self.lanes.len() > 1 && self.layout == GridLayout::Rows {
+            LABEL_UNITS
+        } else {
+            0
+        }
+    }
+
+    /// Grid units from a ring grid's centre to the middle of its innermost
+    /// ring: enough round for `across` cells, and never less than a cell,
+    /// as loom-core's `GridSpec::inner_ring_units` says.
+    fn inner_ring_units(&self) -> u8 {
+        let need = (u32::from(self.across) * u32::from(CELL_UNITS) * 1000).div_ceil(6283);
+        u8::try_from(need.max(u32::from(CELL_UNITS))).unwrap_or(u8::MAX)
+    }
+
+    /// Grid units from a ring grid's centre to the middle of lane `lane`'s
+    /// ring: the first lane outermost, the rings a cell and a unit apart, so
+    /// each ring's playing dot sits clear of the ring outside it.
+    pub fn ring_units(&self, lane: usize) -> u8 {
+        let outside = self.lanes.len().saturating_sub(1).saturating_sub(lane);
+        let outside = u8::try_from(outside).unwrap_or(u8::MAX);
+        self.inner_ring_units()
+            .saturating_add((CELL_UNITS + 1).saturating_mul(outside))
+    }
+
+    /// Half the side of a ring grid's square, in grid units: the first ring,
+    /// half a cell past it, and a unit for the playing step's dot.
+    fn ring_half_units(&self) -> u8 {
+        self.ring_units(0).saturating_add(CELL_UNITS / 2).saturating_add(1)
+    }
+
+    /// The centre of a ring grid whose top left corner is at `origin`.
+    pub fn ring_centre(&self, origin: Point) -> Point {
+        let half = f32::from(self.ring_half_units()) * GRID;
+        Point::new(origin.x + half, origin.y + half)
+    }
+
+    /// The square round lane `lane`'s ring, on a ring grid whose top left
+    /// corner is at `origin`: its cells' outer edges.
+    pub fn ring_rect(&self, origin: Point, lane: usize) -> Rect {
+        let centre = self.ring_centre(origin);
+        let reach = (f32::from(self.ring_units(lane)) + f32::from(CELL_UNITS) / 2.0) * GRID;
+        Rect::new(
+            Point::new(centre.x - reach, centre.y - reach),
+            Size::new(2.0 * reach, 2.0 * reach),
+        )
+    }
+
+    /// The angle of step `step` on a ring, in radians clockwise from the
+    /// top: the steps share the circle evenly.
+    fn ring_angle(&self, step: usize) -> f32 {
+        std::f32::consts::TAU * step as f32 / f32::from(self.across.max(1))
     }
 
     /// Width and height in grid units: the column of lane names, two a step
     /// and a lane, a row above for the playing step's marker, one below for
     /// a scrollbar, and the caption's row under a grid of one lane.
     pub fn size(&self) -> (u8, u8) {
+        if self.layout == GridLayout::Ring {
+            let side = self.ring_half_units().saturating_mul(2);
+            return (side, side.saturating_add(u8::from(self.lanes.len() == 1)));
+        }
         let lanes = u8::try_from(self.lanes.len()).unwrap_or(u8::MAX);
         let caption = u8::from(self.lanes.len() == 1);
         let bar = if self.scrolls { BAR_UNITS } else { 0 };
@@ -195,6 +264,16 @@ impl GridView {
     /// of the first column or right of the last.
     pub fn cell_rect(&self, place: GridPlace, lane: usize, step: usize) -> Rect {
         let side = f32::from(CELL_UNITS) * GRID;
+        if self.layout == GridLayout::Ring {
+            // Clockwise from the top: x by the sine, y up by the cosine.
+            let (centre, angle) = (self.ring_centre(place.origin), self.ring_angle(step));
+            let radius = f32::from(self.ring_units(lane)) * GRID;
+            let middle = Point::new(centre.x + radius * angle.sin(), centre.y - radius * angle.cos());
+            return Rect::new(
+                Point::new(middle.x - side / 2.0, middle.y - side / 2.0),
+                Size::new(side, side),
+            );
+        }
         let start = self.lane_origin(place.origin, lane);
         let column = step as f32 - place.first as f32;
         Rect::new(Point::new(start.x + column * side, start.y), Size::new(side, side))
@@ -231,6 +310,13 @@ impl GridView {
     /// names, the marker row, the rows under the lanes, and past a lane's
     /// drawn steps, where no cell is drawn.
     pub fn cell_at(&self, place: GridPlace, data: &GridData, point: Point) -> Option<(usize, usize)> {
+        if self.layout == GridLayout::Ring {
+            return (0..self.lanes.len()).find_map(|lane| {
+                self.in_view(place, data, lane)
+                    .find(|&step| self.cell_rect(place, lane, step).contains(point))
+                    .map(|step| (lane, step))
+            });
+        }
         let side = f32::from(CELL_UNITS) * GRID;
         let start = self.lane_origin(place.origin, 0);
         let (x, y) = ((point.x - start.x) / side, (point.y - start.y) / side);
@@ -253,6 +339,10 @@ impl GridView {
     /// every cell it draws, and while the line is out of view
     /// (panel-widgets.md, Step grid, Length mark).
     pub fn mark_rect(&self, place: GridPlace, data: &GridData, lane: usize, inset: f32) -> Option<Rect> {
+        // A ring shows its length by its dimmed cells alone.
+        if self.layout == GridLayout::Ring {
+            return None;
+        }
         let played = data.played(lane);
         let end = place.first + usize::from(self.across);
         if lane >= self.lanes.len() || played >= data.drawn(lane) || played <= place.first || played >= end {
@@ -278,11 +368,22 @@ impl GridView {
     /// view, for a drag that runs along a lane: the pointer may be past
     /// either end, or on another lane, and the drag still stays in its lane.
     /// `None` when the lane draws no step in view.
-    pub fn step_along(&self, place: GridPlace, data: &GridData, lane: usize, x: f32) -> Option<usize> {
+    pub fn step_along(&self, place: GridPlace, data: &GridData, lane: usize, point: Point) -> Option<usize> {
         let side = f32::from(CELL_UNITS) * GRID;
         let view = self.in_view(place, data, lane);
         let last = view.end.checked_sub(1).filter(|&last| last >= view.start)?;
-        let along = ((x - self.lane_origin(place.origin, lane).x) / side).floor();
+        if self.layout == GridLayout::Ring {
+            // The nearest step by its angle round the centre, clockwise from
+            // the top, wherever the pointer is from the centre.
+            let centre = self.ring_centre(place.origin);
+            let turn = (point.x - centre.x)
+                .atan2(centre.y - point.y)
+                .rem_euclid(std::f32::consts::TAU);
+            let across = f32::from(self.across.max(1));
+            let step = (turn / std::f32::consts::TAU * across).round() as usize % usize::from(self.across.max(1));
+            return Some(step.min(last));
+        }
+        let along = ((point.x - self.lane_origin(place.origin, lane).x) / side).floor();
         Some(if along < 0.0 {
             view.start
         } else {
@@ -295,6 +396,10 @@ impl GridView {
     /// Autoscroll steps that way while it is not 0 (panel-widgets.md, Step
     /// grid, Scrolling).
     pub fn beside(&self, place: GridPlace, x: f32) -> i8 {
+        // A ring shows every step, so it never scrolls.
+        if self.layout == GridLayout::Ring {
+            return 0;
+        }
         let start = self.lane_origin(place.origin, 0).x;
         let end = start + f32::from(self.across) * f32::from(CELL_UNITS) * GRID;
         if x < start {

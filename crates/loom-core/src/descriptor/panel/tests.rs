@@ -1042,10 +1042,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
     fn sample(_: &[f32], x: f32, _: f32) -> f32 {
         x
     }
-    static GRID: GridSpec = GridSpec {
-        lanes: &[GridLane::new("Kick")],
-        across: 4,
-    };
+    static GRID: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 4);
     static CURVE: crate::CurveWidget = crate::CurveWidget::new(9, 6, "time", "level");
     // A face needs a face description of its own; its arm above still
     // makes it choose.

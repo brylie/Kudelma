@@ -25,6 +25,11 @@ fn scene() -> Scene {
 
 /// [`scene`], with the grid hidden by a mode if `hidden`.
 fn scene_hiding(hidden: bool) -> Scene {
+    scene_laid(hidden, crate::GridLayout::Rows)
+}
+
+/// [`scene`], with the grid hidden by a mode if `hidden`, in `layout`.
+fn scene_laid(hidden: bool, layout: crate::GridLayout) -> Scene {
     let widget = |kind, y| WidgetView {
         kind,
         x: 0,
@@ -44,6 +49,7 @@ fn scene_hiding(hidden: bool) -> Scene {
         form,
     };
     let grid = GridView {
+        layout,
         lanes: vec![
             lane("Gate", LaneForm::Gates),
             lane("Level", LaneForm::Values),
@@ -1203,5 +1209,50 @@ fn a_focused_cell_that_plays_keeps_its_focus_ring() {
     assert!(
         overlay.shapes[playing].border_width() > overlay.shapes[focus].border_width(),
         "a wider stroke than the focus ring's"
+    );
+}
+
+/// The same key presses land on the same cell in rows and in rings, lanes
+/// of different lengths included: a layout changes where the cells are
+/// drawn, not how the keys move between them (panel-widgets.md, Step grid,
+/// Layouts).
+#[test]
+fn rows_and_rings_give_the_same_cell_for_the_same_keys() {
+    let selected = BTreeSet::from([TILE]);
+    let views = views([4, 2, 4, 3]);
+    let walk = |layout| {
+        let scene = scene_laid(false, layout);
+        let canvas = CanvasModel::new(&scene, &selected).data(&views);
+        let mut state = focused();
+        press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+        let mut cells = vec![on(&state)];
+        for key in [
+            Key::Right,
+            Key::Right,
+            Key::Right,
+            Key::Right,
+            Key::Down,
+            Key::Down,
+            Key::Left,
+            Key::Down,
+            Key::Up,
+            Key::Home,
+            Key::End,
+            Key::PageDown,
+            Key::PageUp,
+            Key::Left,
+        ] {
+            press(&canvas, &mut state, key, Modifiers::NONE);
+            cells.push(on(&state));
+        }
+        cells
+    };
+    let rows = walk(crate::GridLayout::Rows);
+    assert_eq!(rows, walk(crate::GridLayout::Ring));
+    assert_eq!(rows[4], Some((GATE, 3, false)), "Right stops at the lane's end");
+    assert_eq!(
+        rows[5],
+        Some((VALUE, 1, false)),
+        "Down lands on a shorter lane's last cell"
     );
 }
