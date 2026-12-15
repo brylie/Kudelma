@@ -24,6 +24,7 @@ loom-modules.workspace = true
 loom-patch.workspace = true
 loom-picture.workspace = true
 loom-style.workspace = true
+loom-ui-core.workspace = true
 loom-host-desktop.workspace = true
 loom-rt.workspace = true
 clap.workspace = true

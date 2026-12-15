@@ -11,6 +11,9 @@ use std::collections::BTreeMap;
 const MARGIN: f32 = 16.0;
 /// The space between a tile's edge and its name, in finished pixels.
 const INSET: f32 = 4.0;
+/// The least space between a name's last baseline and its tile's bottom
+/// edge, in finished pixels.
+const UNDER_NAME: f32 = 2.0;
 /// The most lines a name takes.
 const MOST_LINES: usize = 3;
 /// The least and the most a line leaves its tile sideways before it turns.
@@ -61,7 +64,13 @@ pub struct DrawnLine {
     pub dash: Option<f32>,
 }
 
-/// A picture, ready to draw: first the lines, then the tiles over them.
+/// How strongly a line shows where it passes behind a tile. Enough to follow
+/// it, and little enough that a name over it stays easy to read (at least
+/// 4.5:1 in the style's colours).
+pub const BEHIND: f32 = 0.35;
+
+/// A picture, ready to draw: the lines, the tiles' boxes over them, the
+/// lines again at [`BEHIND`] inside the boxes, then the names and icons.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Drawing {
     /// Its size in finished pixels.
@@ -151,12 +160,15 @@ fn curve(from: Rect, to: Rect) -> [Point; 4] {
 fn draw_tile(tile: &LevelTile, bounds: Rect, text_size: f32, style: &Style) -> DrawnTile {
     let line_height = text_size * style.type_scale.line_height;
     let room = bounds.height - 2.0 * INSET;
-    // At least one line: a tile is never without its name.
+    // The last line may reach into the inset, as no letter of it needs the
+    // whole line height. At least one: a tile is never without its name.
+    let baseline = |line: usize| INSET + line as f32 * line_height + text_size;
     let most = (1..=MOST_LINES)
         .rev()
-        .find(|&lines| lines as f32 * line_height <= room)
+        .find(|&lines| baseline(lines - 1) <= bounds.height - UNDER_NAME)
         .unwrap_or(1);
-    let names = wrap(&tile.name, tile.number, bounds.width - 2.0 * INSET, text_size, most);
+    let width = bounds.width - 2.0 * INSET;
+    let names = wrap(&tile.name, tile.number, width, text_size, most);
     let used = names.len() as f32 * line_height;
     let side = style.icons.row;
     let icon = tile
@@ -167,10 +179,10 @@ fn draw_tile(tile: &LevelTile, bounds: Rect, text_size: f32, style: &Style) -> D
             let at = Point::new(bounds.x + INSET, bounds.y + INSET + used + INSET);
             (Rect::new(at, Size::new(side, side)), icon)
         });
-    let lines = names.into_iter().enumerate().map(|(line, text)| {
-        let baseline = bounds.y + INSET + line as f32 * line_height + text_size;
-        (Point::new(bounds.x + INSET, baseline), text)
-    });
+    let lines = names
+        .into_iter()
+        .enumerate()
+        .map(|(line, text)| (Point::new(bounds.x + INSET, bounds.y + baseline(line)), text));
     DrawnTile {
         bounds,
         title: tile.title(),

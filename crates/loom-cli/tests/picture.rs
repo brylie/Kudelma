@@ -36,3 +36,39 @@ fn picture_writes_a_titled_svg() {
     let missing = temp.path().join("no-folder/picture.svg");
     assert!(!run(&missing).status.success());
 }
+
+/// The library build writes the picture that `loom picture` writes, beside
+/// its description.
+#[test]
+fn the_library_build_writes_each_picture() {
+    let temp = TempDir::new("cli-library-picture");
+    let folder = temp.path().join("patches");
+    std::fs::create_dir(&folder).unwrap();
+    let source = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../patch-library/patches/modulation.ron"
+    );
+    std::fs::copy(source, folder.join("modulation.ron")).unwrap();
+    let loom = |args: &[&std::ffi::OsStr]| {
+        let done = Command::new(env!("CARGO_BIN_EXE_loom")).args(args).output().unwrap();
+        assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+        String::from_utf8(done.stdout).unwrap()
+    };
+    let out = temp.path().join("library");
+    loom(&[
+        "library".as_ref(),
+        "build".as_ref(),
+        folder.as_ref(),
+        "-o".as_ref(),
+        out.as_ref(),
+    ]);
+    let alone = temp.path().join("alone.svg");
+    let words = loom(&["picture".as_ref(), source.as_ref(), "-o".as_ref(), alone.as_ref()]);
+    assert_eq!(
+        std::fs::read(out.join("pictures/modulation.svg")).unwrap(),
+        std::fs::read(&alone).unwrap()
+    );
+    let detail = std::fs::read_to_string(out.join("details/modulation.json")).unwrap();
+    let detail: serde_json::Value = serde_json::from_str(&detail).unwrap();
+    assert_eq!(detail["picture_description"], words.trim());
+}

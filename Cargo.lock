@@ -2146,6 +2146,7 @@ dependencies = [
  "loom-rt",
  "loom-style",
  "loom-test",
+ "loom-ui-core",
  "serde_json",
  "sha2",
 ]

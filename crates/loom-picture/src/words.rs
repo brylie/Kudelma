@@ -4,7 +4,7 @@ use crate::{Level, LinkKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Says how many modules the level has, how its cables run, what modulates
-/// what, and which modules nothing joins: "5 modules. MIDI Note to Add to
+/// what, and which modules nothing joins: "6 modules. MIDI Note to Add to
 /// Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
 ///
 /// Each pair of tiles that cables join is said once.

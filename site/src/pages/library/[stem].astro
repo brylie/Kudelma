@@ -17,6 +17,9 @@ const here = `${base}library/details/`;
 // Paths in a detail file are relative to the detail file.
 const file = new URL(patch.file, `https://x${here}`).pathname;
 const picture = patch.picture ? new URL(patch.picture, `https://x${here}`).pathname : null;
+const inWords = patch.picture_description;
+// Longer than this, the words would push the rest of the page away.
+const LONG = 400;
 const terms = patch.license_terms;
 const kib = (patch.bytes / 1024).toFixed(1);
 ---
@@ -27,7 +30,24 @@ const kib = (patch.bytes / 1024).toFixed(1);
     <p class="lead">{patch.description}</p>
     <p class="tags">{patch.tags.map((tag) => <span class="chip">{tag}</span>)}</p>
 
-    {picture && <img class="picture" src={picture} alt="" />}
+    {picture && (
+      <>
+        <div class="picture" tabindex="0" role="region" aria-label={`Picture of ${patch.name}`}>
+          <img src={picture} alt={`How the modules of ${patch.name} are connected`} />
+        </div>
+        {inWords.includes(" modulates ") && <p class="hint">Dashed lines are modulation.</p>}
+        {inWords.length > LONG ? (
+          <details>
+            <summary>The picture in words</summary>
+            <ul class="words">
+              {inWords.split(/(?<=\.) /).map((sentence) => <li>{sentence}</li>)}
+            </ul>
+          </details>
+        ) : (
+          <p>{inWords}</p>
+        )}
+      </>
+    )}
 
     <p class="actions">
       <a class="button" href={file} download={`${stem}.ron`}>Download the patch</a>

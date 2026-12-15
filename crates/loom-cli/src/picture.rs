@@ -1,15 +1,17 @@
 //! `loom picture PATCH -o FILE.svg`: a patch's modules and cables as a
 //! still picture (docs/design/patch-library.md, The picture).
 
+use crate::svg::svg;
 use crate::{PatchArgs, Result, load_engine};
 use loom_core::EngineConfig;
 use loom_patch::PreparedPatch;
-use loom_picture::{Drawing, Fit, Level, describe, svg};
+use loom_picture::{Drawing, Fit, Level, describe};
 use loom_style::DARK;
 use std::path::Path;
 use std::process::ExitCode;
 
 /// A patch's picture: the SVG file's text, and its description in words.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picture {
     /// The SVG file.
     pub svg: String,

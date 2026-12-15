@@ -13,6 +13,7 @@ mod midi_port;
 mod picture;
 mod play;
 mod render;
+mod svg;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
@@ -532,7 +533,7 @@ fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<
             .to_string(),
         None => jiff::Timestamp::now().round(jiff::Unit::Second)?.to_string(),
     };
-    let load = |path: &Path| -> std::result::Result<(), String> {
+    let load = |path: &Path| -> std::result::Result<picture::Picture, String> {
         let source = PatchArgs {
             patch: path.to_path_buf(),
             library: None,
@@ -548,7 +549,7 @@ fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<
             .filter_map(|(_, node)| node.unknown.as_ref().map(|unknown| unknown.kind.as_str()))
             .collect();
         if unknown.is_empty() {
-            Ok(())
+            Ok(picture::Picture::of(&loaded))
         } else {
             Err(format!("uses modules this build does not have: {}", unknown.join(", ")))
         }

@@ -1,6 +1,6 @@
 //! A drawing written as an SVG file.
 
-use crate::Drawing;
+use loom_picture::{BEHIND, Drawing};
 use loom_style::{Icons, Style};
 use loom_ui_core::Color;
 use std::fmt::Write;
@@ -40,7 +40,7 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
         hex(surfaces.canvas),
         hex(surfaces.tile_edge),
     )?;
-    writeln!(out, r#"<g fill="none">"#)?;
+    writeln!(out, r#"<g id="lines" fill="none">"#)?;
     for line in &drawing.lines {
         let [a, b, c, d] = line.points;
         write!(
@@ -63,6 +63,31 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
         writeln!(out, "/>")?;
     }
     writeln!(out, "</g>")?;
+    let mut shapes = String::new();
+    writeln!(
+        out,
+        r#"<g fill="{}" stroke="{}" stroke-width="{:.1}">"#,
+        hex(surfaces.tile),
+        hex(surfaces.tile_edge),
+        map.tile_edge
+    )?;
+    for tile in &drawing.tiles {
+        let rect = tile.bounds;
+        let shape = format!(
+            r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}"/>"#,
+            rect.x, rect.y, rect.width, rect.height, map.radius,
+        );
+        writeln!(out, "<g><title>{}</title>{shape}</g>", escape(&tile.title))?;
+        shapes += &shape;
+    }
+    writeln!(out, "</g>")?;
+    // The lines again, faintly, inside the tiles only: a line that goes in
+    // at one side of a tile and out at another is seen to pass behind it.
+    writeln!(out, r#"<clipPath id="tiles">{shapes}</clipPath>"#)?;
+    writeln!(
+        out,
+        r##"<g clip-path="url(#tiles)"><use href="#lines" opacity="{BEHIND}"/></g>"##
+    )?;
     writeln!(
         out,
         r#"<g font-family="{FONTS}" font-size="{:.1}" fill="{}">"#,
@@ -70,20 +95,6 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
         hex(surfaces.text)
     )?;
     for tile in &drawing.tiles {
-        let rect = tile.bounds;
-        write!(
-            out,
-            r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}" fill="{}" stroke="{}" stroke-width="{:.1}"/>"#,
-            escape(&tile.title),
-            rect.x,
-            rect.y,
-            rect.width,
-            rect.height,
-            map.radius,
-            hex(surfaces.tile),
-            hex(surfaces.tile_edge),
-            map.tile_edge,
-        )?;
         for (at, text) in &tile.lines {
             write!(out, r#"<text x="{:.1}" y="{:.1}">{}</text>"#, at.x, at.y, escape(text))?;
         }
@@ -107,7 +118,7 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
             }
             write!(out, "</g>")?;
         }
-        writeln!(out, "</g>")?;
+        writeln!(out)?;
     }
     writeln!(out, "</g>\n</svg>")
 }
@@ -134,3 +145,6 @@ fn escape(text: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

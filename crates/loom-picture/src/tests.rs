@@ -20,11 +20,10 @@ fn library(stem: &str) -> PreparedPatch {
     prepared(&std::fs::read_to_string(format!("{folder}/{stem}.ron")).unwrap())
 }
 
-/// The picture's SVG at the site's size.
-fn picture(patch: &PreparedPatch) -> String {
+/// The picture at the site's size, and its words.
+fn picture(patch: &PreparedPatch) -> (Drawing, String) {
     let level = Level::new(patch);
-    let drawing = Drawing::new(&level, &DARK, Fit::SITE);
-    svg(&drawing, &DARK, &patch.patch.metadata.name, &describe(&level))
+    (Drawing::new(&level, &DARK, Fit::SITE), describe(&level))
 }
 
 /// A level of tiles named `names` in a row, joined by `cables`.
@@ -157,6 +156,39 @@ fn lines_show_direction_and_kind() {
     assert_eq!(on.colour, DARK.roles.assignment);
 }
 
+/// A short tile still shows a name on two lines, with its number whole, when
+/// the second one's letters stay inside it, and one line when they do not.
+#[test]
+fn a_short_tile_has_a_second_line() {
+    let lines = |height: f32| {
+        // At the least scale, where names are 11 px.
+        let mut level = row(&["Voice Spread"; 40], &[]);
+        level.tiles[0].number = Some(18);
+        level.tiles[0].bounds = Rect::new(Point::ORIGIN, Size::new(180.0, height));
+        let tile = Drawing::new(&level, &DARK, Fit::SITE).tiles.remove(0);
+        tile.lines.into_iter().map(|(_, text)| text).collect::<Vec<_>>()
+    };
+    let two = lines(120.0);
+    assert_eq!(two.len(), 2, "{two:?}");
+    assert!(two[0] == "Voice" && two[1].ends_with("18"), "{two:?}");
+    assert_eq!(lines(75.0).len(), 1);
+}
+
+/// A name over a line behind its tile keeps the contrast text needs
+/// (WCAG 1.4.3), for every line colour.
+#[test]
+fn a_line_behind_a_name_leaves_it_readable() {
+    use loom_style::SignalRole;
+    let (tile, text) = (DARK.surfaces.tile, DARK.surfaces.text);
+    let mix = |a: f32, b: f32| a * (1.0 - BEHIND) + b * BEHIND;
+    let lines = SignalRole::ALL.map(|role| DARK.signal(role));
+    for line in lines.into_iter().chain([DARK.roles.assignment]) {
+        let under = loom_ui_core::Color::rgb(mix(tile.r, line.r), mix(tile.g, line.g), mix(tile.b, line.b));
+        let contrast = loom_style::measure::contrast_ratio(text, under);
+        assert!(contrast >= 4.5, "{line:?}: {contrast}");
+    }
+}
+
 /// The icon is left out of a tile with room for its name only.
 #[test]
 fn the_icon_gives_way_to_the_name() {
@@ -169,22 +201,19 @@ fn the_icon_gives_way_to_the_name() {
     assert_eq!(small.lines.len(), 1);
 }
 
-/// The file has the patch's name as its title and the description in
-/// words, for a patch with saved positions and one without, and the same
-/// patch gives the same bytes.
+/// A patch has the same words with saved positions and without, gives the
+/// same picture each time, and is placed with no tile over another.
 #[test]
-fn a_picture_has_a_title_and_words_and_is_stable() {
+fn a_picture_needs_no_positions_and_is_stable() {
     let patch = library("fm-feedback");
     let mut bare = library("fm-feedback");
     for module in &mut bare.patch.modules {
         module.position = None;
     }
     for patch in [&patch, &bare] {
-        let file = picture(patch);
-        let name = &patch.patch.metadata.name;
-        assert!(file.contains(&format!("<title id=\"title\">{name}</title>")), "{file}");
-        assert!(file.contains("Sine feeds back to Add through Scale."), "{file}");
-        assert_eq!(file, picture(patch));
+        let (_, words) = picture(patch);
+        assert!(words.contains("Sine feeds back to Add through Scale."), "{words}");
+        assert_eq!(picture(patch), picture(patch));
     }
     assert_eq!(picture(&patch), picture(&library("fm-feedback")));
     let level = Level::new(&bare);
@@ -195,17 +224,6 @@ fn a_picture_has_a_title_and_words_and_is_stable() {
             assert!(apart, "{} covers {}", tile.name, other.name);
         }
     }
-}
-
-/// A name written by someone else stays text: it cannot add to the file.
-#[test]
-fn names_are_escaped() {
-    let level = row(&["<script>&\"\u{1}"], &[]);
-    let drawing = Drawing::new(&level, &DARK, Fit::SITE);
-    let file = svg(&drawing, &DARK, "</title><script>", "a & b");
-    assert!(!file.contains("<script"), "{file}");
-    assert!(!file.contains('\u{1}'), "{file}");
-    assert!(file.contains("&lt;/title&gt;") && file.contains("a &amp; b"), "{file}");
 }
 
 /// A module this build does not have still has a tile, with its label and no
@@ -222,4 +240,22 @@ fn an_unknown_module_has_a_tile() {
     assert_eq!(level.tiles[0].title(), "Mine");
     assert_eq!(level.tiles[0].icon, None);
     assert_eq!(level.links.len(), 1);
+}
+
+/// The crate depends on the patch, the style, and plain types, and on
+/// nothing that draws, so the app, the command-line tool, and a web build
+/// can all use it. `scripts/check-portable.sh` holds it to no files and no
+/// clock.
+#[test]
+fn it_depends_on_no_drawing_code() {
+    let manifest = include_str!("../Cargo.toml");
+    let (_, rest) = manifest.split_once("\n[dependencies]\n").unwrap();
+    let names: Vec<&str> = rest
+        .lines()
+        .take_while(|line| !line.starts_with('['))
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.split(['.', ' ', '=']).next())
+        .collect();
+    assert_eq!(names, ["loom-core", "loom-patch", "loom-style", "loom-ui-core"]);
+    assert_eq!(manifest.matches("dependencies").count(), 2, "no other dependency table");
 }
