@@ -361,3 +361,103 @@ fn the_knobs_report_their_glide() {
     }
     assert!(module.param_glide(Formant::PEAKS).is_none());
 }
+
+/// Rule 54: a silent peak held at the limit does not wake the trim. With 3
+/// peaks and Center moving from 4 to 5 kHz, the fifth peak's place stays
+/// past the top, so it is held, at gain 0. The trim's key stays the first
+/// frame's on every frame, so the trim is computed once.
+#[test]
+fn a_silent_peak_held_at_the_limit_does_not_wake_the_trim() {
+    let params = [(Formant::CENTER, 4_000.0), (Formant::PEAKS, 3.0)];
+    let mut module = formant(&params);
+    let rise = 1.25f32.log2() * 0.1;
+    let mut first = None;
+    for frame in 0..=100 {
+        let center = rise * frame as f32 / 100.0;
+        process(&mut module, &[&[0.1], &[center]], 1, 1);
+        let settings = Settings {
+            center_hz: module.used_center,
+            ..Settings::from_params(&values(&params)).0
+        };
+        let placed = place(&settings, &module.levels, RATE);
+        assert!(placed.held[4] && module.levels[4] == 0.0, "frame {frame}");
+        let first = *first.get_or_insert(TrimKey::of(&placed, &settings));
+        module
+            .trim
+            .get(first, |_| panic!("frame {frame}: the trim was computed again"));
+    }
+    assert!((module.used_center - 5_000.0).abs() < 1.0, "{}", module.used_center);
+}
+
+/// Rule 53: the trim built from the key is the trim of the placed peaks, so
+/// leaving a silent peak's place out of the key changes nothing.
+#[test]
+fn the_key_gives_the_trim_of_the_placed_peaks() {
+    for center in [100.0, 1_400.0, 5_000.0] {
+        for spacing in [0.25, 0.85, 2.0] {
+            for count in 1..=MOST {
+                let params = values(&[
+                    (Formant::CENTER, center),
+                    (Formant::SPACING, spacing),
+                    (Formant::PEAKS, count as f32),
+                ]);
+                let (settings, _) = Settings::from_params(&params);
+                let levels = std::array::from_fn(|i| f32::from(i < count));
+                let placed = place(&settings, &levels, RATE);
+                let (key, wanted) = (TrimKey::of(&placed, &settings).trim(), trim_db(&placed.shapes));
+                assert!((key - wanted).abs() < 0.01, "{params:?}: {key} dB, not {wanted} dB");
+            }
+        }
+    }
+}
+
+/// Rule 51: an extreme center input keeps the centre finite and above 0, the
+/// output finite, and the trim holding the level (rule 53). Far down, every
+/// peak is held at 5 Hz, so a sine there comes out at its own level, not up
+/// to 36 dB louder. Far up, every peak fades out, and a sine near the top
+/// does not swell while they do.
+#[test]
+fn an_extreme_center_keeps_the_trim() {
+    for far in [2.0, 1e6, 1e30, f32::MAX, f32::INFINITY] {
+        for center in [-far, far] {
+            let mut module = formant(&[]);
+            let input = sine(21_000.0, 0.25, 0.1);
+            let out = process(&mut module, &[&input, &vec![center; input.len()]], 1, 64);
+            let top = out[0].iter().fold(0.0f32, |top, y| top.max(y.abs()));
+            assert!(out[0].iter().all(|y| y.is_finite()), "center {center}");
+            assert!(top < 0.3, "center {center}: {top} from a sine of 0.25");
+            let used = module.used_center;
+            assert!(used.is_finite() && used > 0.0, "center {center}: {used} Hz");
+        }
+        // Three narrow peaks at 5 Hz take over a second to settle.
+        let input = sine(5.0, 0.25, 4.0);
+        let out = process(&mut formant(&[]), &[&input, &vec![-far; input.len()]], 1, 512);
+        let low = 20.0 * (amplitude_at(&out[0], 5.0) / 0.25).log10();
+        assert!(low.abs() < 0.5, "center -{far}: {low} dB at 5 Hz");
+    }
+}
+
+/// Rule 51: the centre's own limits move no peak. At each limit every place
+/// a peak can have is already held at 5 Hz or above the top.
+#[test]
+fn the_center_limits_move_no_peak() {
+    let range = &FORMANT.params[Formant::SPACING];
+    for spacing in [range.min, range.max] {
+        for middle in [0.0, middle_of(MOST)] {
+            let at = |center_hz: f32| {
+                let settings = Settings {
+                    center_hz: held_center(center_hz, RATE),
+                    spacing,
+                    middle,
+                    depth_db: 12.0,
+                    q: 3.0,
+                };
+                place(&settings, &[1.0; MOST], RATE)
+            };
+            for shape in at(0.0).shapes {
+                assert!(matches!(shape, Shape::Bell { hz, .. } if hz == LOWEST_HZ), "{shape:?}");
+            }
+            assert_eq!(at(f32::INFINITY).above, [true; MOST]);
+        }
+    }
+}

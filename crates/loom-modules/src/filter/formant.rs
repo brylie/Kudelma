@@ -32,6 +32,11 @@ const HIGHEST_SHARE: f32 = 0.45;
 /// (filters.md, rule 2).
 const LOWEST_HZ: f32 = 5.0;
 
+/// The furthest a peak can be from the centre, as a ratio: 8 octaves, the
+/// first to the last peak at the widest spacing, 2 octaves. A test checks it
+/// against the spacing's range.
+const REACH: f32 = (1 << (2 * (MOST - 1))) as f32;
+
 /// The Q at Resonance 1. It is 1 at Resonance 0.
 const MOST_Q: f32 = 20.0;
 
@@ -260,6 +265,22 @@ pub(crate) fn peak_count(value: f32) -> usize {
     }
 }
 
+/// The centre the peaks are placed around (filters.md, rule 51): NaN reads
+/// the default, and the rest is held [`REACH`] past the peaks' own
+/// limits. No peak is further than that from the centre, so every peak is
+/// already at its limit there and the hold moves none. *Why:* an extreme
+/// center input makes the centre 0 or infinite in hertz, and the trim needs
+/// each peak's distance from it.
+#[inline]
+fn held_center(center_hz: f32, sample_rate: f32) -> f32 {
+    held(
+        center_hz,
+        FORMANT.params[Formant::CENTER].default,
+        LOWEST_HZ / REACH,
+        HIGHEST_SHARE * sample_rate * REACH,
+    )
+}
+
 /// The index of the middle peak for `count` peaks: `(count − 1) / 2`.
 #[inline]
 fn middle_of(count: usize) -> f32 {
@@ -465,7 +486,8 @@ fn hz_words(hz: f32) -> String {
 
 /// What the trim depends on: each peak's place relative to the first's, in
 /// octaves, its gain, and the Q. The shape of a sum of bells does not move
-/// with the centre on a log axis, so a centre that moves leaves it.
+/// with the centre on a log axis, so a centre that moves leaves it. A peak
+/// at gain 0 adds nothing to the sum, so its place reads 0.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct TrimKey {
     places: [f32; MOST],
@@ -478,7 +500,9 @@ impl TrimKey {
         let mut places = [0.0; MOST];
         let mut gains = [0.0; MOST];
         for i in 0..MOST {
-            if let Shape::Bell { hz, gain_db, .. } = placed.shapes[i] {
+            if let Shape::Bell { hz, gain_db, .. } = placed.shapes[i]
+                && gain_db != 0.0
+            {
                 // A peak in range sits at its ideal offset, so float
                 // rounding of a moving centre does not wake the trim.
                 places[i] = if placed.held[i] {
@@ -625,12 +649,7 @@ impl Module for Formant {
         for i in 0..input.len() {
             let x = guard_ringing(input[i]);
             let center = center_p.map_or(i, self.center.tick(), pitch::from_hz);
-            let center_hz = pitch::to_hz(center + center_in[i]);
-            let center_hz = if center_hz.is_nan() {
-                spec(Self::CENTER).default
-            } else {
-                center_hz
-            };
+            let center_hz = held_center(pitch::to_hz(center + center_in[i]), rate);
             let s = spec(Self::SPACING);
             let spacing = held(spacing_p.at_or(i, self.spacing.tick()), s.default, s.min, s.max);
             let d = spec(Self::DEPTH);
