@@ -1,8 +1,8 @@
 //! A single reed on a cylinder, as on a clarinet. The pressure across the reed
 //! both drives air through it and presses it shut.
 
-use super::{Gesture, Steady, bytes_with, line, share};
-use crate::instrument::{Control, Entry, Instrument, Play};
+use super::{Gesture, Kept, Steady, at_rate, bytes_with, lag, line, share};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::delay::DelayLine;
 use loom_dsp::noise::next_white;
 
@@ -14,7 +14,8 @@ pub const ENTRY: Entry = Entry {
     source: "Quasi-static reed on a digital waveguide: J. O. Smith, ICMC 1986; N. H. Fletcher, Rep. Prog. Phys. 62, 1999, section 6",
     struck: false,
     pitches: &[110.0, 220.0, 440.0, 880.0],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         // 100 % is the pressure that presses the reed shut. A note needs a
         // third of it or a little more.
         Control::new("breath", "Breath (100 % shuts the reed)", "%", [0.0, 110.0], 50.0),
@@ -31,6 +32,10 @@ struct Reed {
     breath: Gesture,
     tube: DelayLine,
     dulled: f32,
+    bright: Kept,
+    /// Noise has more of its sound out of hearing at a high rate, so it is
+    /// louder there.
+    noisy: f32,
     seed: u32,
     steady: Steady,
 }
@@ -43,6 +48,8 @@ impl Reed {
             breath: Gesture::new(rate),
             tube: line(rate),
             dulled: 0.0,
+            bright: Kept::new(),
+            noisy: (rate / 48_000.0).sqrt(),
             seed: 88_172_645,
             steady: Steady::new(0.01, rate),
         }
@@ -70,15 +77,16 @@ fn drop_across(open: f32, zeta: f32) -> f32 {
 
 impl Instrument for Reed {
     #[inline]
-    fn tick(&mut self, play: &Play) -> f32 {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
         self.breath.tick(play);
-        let [breath, opening, noise, brightness] = play.controls;
-        let rough = 1.0 + 0.25 * share(noise) * next_white(&mut self.seed);
+        let [breath, opening, noise, brightness] = play.settings();
+        let rough = 1.0 + 0.25 * share(noise) * next_white(&mut self.seed) * self.noisy;
         let mouth = share(breath) * self.breath.level * rough;
-        let bright = 0.25 + 0.6 * share(brightness);
+        let rate = self.rate;
+        let bright = self.bright.of(brightness, |set| at_rate(0.25 + 0.6 * share(set), rate));
         // A tube shut at one end is a quarter of a wave long, so the wave goes
         // down and back twice in one period. The filter's own delay comes off.
-        let turn = self.rate / self.breath.hz * 0.5 - (1.0 - bright) / bright;
+        let turn = self.rate / self.breath.hz * 0.5 - lag(bright);
         let back = self.tube.read(f64::from(turn));
         self.dulled += bright * (back - self.dulled);
         let arriving = -0.97 * self.dulled;

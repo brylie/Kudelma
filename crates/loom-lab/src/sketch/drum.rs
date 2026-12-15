@@ -2,7 +2,7 @@
 //! and snares.
 
 use super::{Modes, per_sample, share};
-use crate::instrument::{Control, Entry, Instrument, Play};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::modal::Body;
 use loom_dsp::noise::next_white;
 use std::f32::consts::PI;
@@ -15,7 +15,8 @@ pub const ENTRY: Entry = Entry {
     source: "Modal synthesis of a membrane: P. M. Morse, Vibration and Sound, 1948; N. H. Fletcher and T. D. Rossing, The Physics of Musical Instruments, 2nd ed., 1998",
     struck: true,
     pitches: &[],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         Control::new("place", "Distance from the middle", "%", [0.0, 95.0], 30.0),
         Control::new("drop", "Pitch drop", "%", [0.0, 50.0], 15.0),
         Control::new("ring", "Ring", "s", [0.1, 2.0], 0.75).ratio(),
@@ -79,7 +80,7 @@ impl Drum {
 
 impl Instrument for Drum {
     #[inline]
-    fn tick(&mut self, play: &Play) -> f32 {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
         if play.strike {
             if self.hz != play.hz {
                 self.modes.stop();
@@ -91,7 +92,7 @@ impl Instrument for Drum {
         }
         self.pull -= self.ease * self.pull;
         if self.age.is_multiple_of(LOOK) {
-            self.tune(play.controls);
+            self.tune(play.settings());
         }
         let touch = self.rate * TOUCH;
         let age = self.age as f32;

@@ -1,7 +1,7 @@
 //! The modal resonator of `loom-dsp`, struck: a real algorithm in the lab,
 //! not a sketch.
 
-use crate::instrument::{CONTROLS, Control, Entry, Instrument, Play};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::modal::{Bank, Body, Settings};
 
 /// How many modes ring.
@@ -19,7 +19,8 @@ pub const ENTRY: Entry = Entry {
     source: "loom-dsp modal: modal synthesis, N. H. Fletcher and T. D. Rossing, The Physics of Musical Instruments, 2nd ed., 1998",
     struck: true,
     pitches: &[110.0, 220.0, 440.0, 880.0],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         Control::choice("body", "Body", &["String", "Bar", "Plate", "Membrane", "Tube"]),
         Control::new("decay", "Decay", "s", [0.1, 10.0], 2.0).ratio(),
         Control::new("damping", "Damping of high modes", "%", [0.0, 100.0], 5.0),
@@ -33,7 +34,7 @@ struct Modal {
     bank: Bank,
     rate: f64,
     hz: f32,
-    made: Option<(f32, [f32; CONTROLS])>,
+    made: Option<(f32, [f32; 4])>,
     wait: u32,
     velocity: f32,
 }
@@ -53,7 +54,7 @@ impl Modal {
 }
 
 impl Instrument for Modal {
-    fn tick(&mut self, play: &Play) -> f32 {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
         if play.strike {
             self.hz = play.hz;
             self.wait = 0;
@@ -61,10 +62,10 @@ impl Instrument for Modal {
         }
         if self.wait == 0 {
             self.wait = LOOK;
-            let wanted = (self.hz, play.controls);
+            let wanted = (self.hz, play.settings());
             if self.made != Some(wanted) {
                 self.made = Some(wanted);
-                let [body, decay, damping, position] = play.controls;
+                let [body, decay, damping, position] = play.settings();
                 self.bank.set(
                     Settings {
                         body: Body::ALL[(body as usize).min(Body::ALL.len() - 1)],

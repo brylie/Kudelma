@@ -1,7 +1,7 @@
 //! The player: notes, voices, the LFO, and what it does with bad samples.
 
 use super::*;
-use crate::instrument::{Control, find};
+use crate::instrument::{Control, Tuned, find};
 use crate::scene::Note;
 
 /// The rate of every test.
@@ -49,7 +49,12 @@ fn a_scene_plays_the_same_every_time() {
 #[test]
 fn notes_start_on_time_and_overlap() {
     let modal = find("modal-resonator").unwrap();
-    let note = |start, hz| Note { start, length: 0.1, hz };
+    let note = |start, hz| Note {
+        start,
+        length: 0.1,
+        hz,
+        velocity: 1.0,
+    };
     let mut scene = Scene::of_one_note(modal, 200.0, 0.1, 0.5);
     scene.notes = vec![note(0.1, 200.0), note(0.15, 310.0)];
     let mut player = Player::of_scene(scene.clone(), RATE);
@@ -96,7 +101,7 @@ fn the_lfo_moves_one_control() {
 struct Broken(u32);
 
 impl Instrument for Broken {
-    fn tick(&mut self, _: &Play) -> f32 {
+    fn tick(&mut self, _: &Play<'_>) -> f32 {
         self.0 += 1;
         if self.0 == 3 { f32::NAN } else { 9.0 }
     }
@@ -117,11 +122,13 @@ fn bad_samples_are_held_and_counted() {
         source: "",
         struck: false,
         pitches: &[],
-        controls: [Control::new("a", "A", "", [0.0, 1.0], 0.0); CONTROLS],
+        tuned: Tuned::Repeats,
+        controls: &[Control::new("a", "A", "", [0.0, 1.0], 0.0)],
         make: |_| Box::new(Broken(0)),
     };
     let mut player = Player::new(0, RATE);
     player.entry = &BROKEN;
+    (player.targets, player.controls) = (vec![0.0], vec![0.0]);
     player.set_voices(1);
     let heard: Vec<f32> = (0..4).map(|_| player.tick()).collect();
     assert_eq!(heard, [LIMIT, LIMIT, 0.0, LIMIT]);
@@ -232,4 +239,49 @@ fn the_pitch_wheel_bends_a_held_note() {
     let found = loom_analysis::tone::pitch(&sound[38_400..], f64::from(RATE), 100.0, 500.0).unwrap();
     let off = loom_analysis::tone::cents(found.hz, 220.0);
     assert!((off - 200.0).abs() < 10.0, "{off}");
+}
+
+/// Instruments of one scene add up, each at its own level.
+#[test]
+fn instruments_of_a_scene_add_up() {
+    let part = |text: &str| Player::of_scene(Scene::parse(text).unwrap(), RATE).play(0.5);
+    let (reed, shaker) = (
+        "instrument = reed\nnote = 0 1 220\n",
+        "instrument = shaker\nnote = 0 1 220\n",
+    );
+    let both = part(&format!("{reed}{shaker}level = -6.0206\n"));
+    for ((sum, a), b) in both.iter().zip(part(reed)).zip(part(shaker)) {
+        assert!((sum - (a + 0.5 * b)).abs() < 1e-5);
+    }
+}
+
+/// The random source steps its control over the range it is given, the same
+/// every time.
+#[test]
+fn the_random_source_steps() {
+    let run = || {
+        let mut player = Player::new(find("reed").unwrap(), RATE);
+        player.random = Some(Lfo {
+            control: 1,
+            hz: 10.0,
+            depth: 0.3,
+        });
+        // The end of each step, when the glide has got there.
+        let values: Vec<f32> = (0..40)
+            .map(|_| {
+                let _ = player.play(0.1);
+                player.controls[1]
+            })
+            .collect();
+        values
+    };
+    let values = run();
+    assert_eq!(values, run());
+    let low = values.iter().copied().fold(f32::MAX, f32::min);
+    let high = values.iter().copied().fold(f32::MIN, f32::max);
+    // The middle is 49, and 0.3 of the range is 22.5.
+    assert!(
+        (26.0..35.0).contains(&low) && (63.0..72.0).contains(&high),
+        "{low} {high}"
+    );
 }

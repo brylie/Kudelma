@@ -6,7 +6,8 @@ mod serve;
 
 use clap::{Parser, Subcommand};
 use loom_analysis::{Audio, read_wav, write_wav};
-use loom_lab::report::{self, RATE, Report};
+use loom_lab::player::{HIGHEST, LOWEST};
+use loom_lab::report::{self, Report};
 use loom_lab::sound::{STEP, Sound};
 use loom_lab::{Player, Scene, catalogue, find, picture};
 use std::path::{Path, PathBuf};
@@ -47,6 +48,9 @@ enum Command {
         /// The folder for the files.
         #[arg(short, long, default_value = "target/lab")]
         out: PathBuf,
+        /// Samples a second.
+        #[arg(long, default_value_t = 48_000, value_parser = clap::value_parser!(u32).range(8_000..=192_000))]
+        rate: u32,
         #[command(flatten)]
         part: Part,
     },
@@ -62,6 +66,9 @@ enum Command {
         /// How many values.
         #[arg(long, default_value_t = 11, value_parser = clap::value_parser!(u16).range(2..=200))]
         steps: u16,
+        /// Samples a second.
+        #[arg(long, default_value_t = 48_000, value_parser = clap::value_parser!(u32).range(8_000..=192_000))]
+        rate: u32,
     },
     /// Measure instruments: tuning, onset, level, random controls, and cost.
     Report {
@@ -132,13 +139,19 @@ fn run(command: Command) -> Result<(), Failure> {
             list();
             Ok(())
         }
-        Command::Render { scenes, out, part } => render(&scenes, &out, &part),
+        Command::Render {
+            scenes,
+            out,
+            rate,
+            part,
+        } => render(&scenes, &out, rate, &part),
         Command::Sweep {
             instrument,
             control,
             hz,
             steps,
-        } => sweep(&instrument, &control, hz, steps),
+            rate,
+        } => sweep(&instrument, &control, hz, steps, rate),
         Command::Report {
             instruments,
             save,
@@ -153,7 +166,7 @@ fn list() {
     for entry in catalogue() {
         let sketch = if entry.sketch { " (sketch)" } else { "" };
         println!("{}{sketch}\n  {}", entry.id, entry.source);
-        for control in &entry.controls {
+        for control in entry.controls {
             println!(
                 "  {:12} {} to {} {}, {} at the start",
                 control.id, control.min, control.max, control.unit, control.default
@@ -180,17 +193,17 @@ fn write_numbers(path: &Path, samples: &[f32], sound: &Sound) -> Result<String, 
 }
 
 /// Prints what one control does to a note.
-fn sweep(instrument: &str, control: &str, hz: f32, steps: u16) -> Result<(), Failure> {
+fn sweep(instrument: &str, control: &str, hz: f32, steps: u16, rate: u32) -> Result<(), Failure> {
     let index = find(instrument).ok_or_else(|| format!("no instrument \"{instrument}\" (see `loom-lab list`)"))?;
     let controls = &catalogue()[index].controls;
     let place = controls.iter().position(|known| known.id == control).ok_or_else(|| {
         let known: Vec<&str> = controls.iter().map(|known| known.id).collect();
         format!("{instrument} has no \"{control}\". It has {}", known.join(", "))
     })?;
-    if !(30.0..=4000.0).contains(&hz) {
-        return Err("a note is from 30 to 4000 Hz".into());
+    if !(LOWEST..=HIGHEST).contains(&hz) {
+        return Err(format!("a note is from {LOWEST} to {HIGHEST} Hz").into());
     }
-    print!("{}", report::sweep(index, place, hz, steps.into()));
+    print!("{}", report::sweep(index, place, hz, steps.into(), rate as f32));
     Ok(())
 }
 
@@ -216,7 +229,7 @@ fn measure(files: &[PathBuf], hz: Option<f64>, out: Option<&Path>, part: &Part) 
 }
 
 /// Renders each scene, measures it, and writes its files.
-fn render(scenes: &[PathBuf], out: &Path, part: &Part) -> Result<(), Failure> {
+fn render(scenes: &[PathBuf], out: &Path, rate: u32, part: &Part) -> Result<(), Failure> {
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let mut jobs: Vec<(String, Scene)> = Vec::new();
     for path in scenes {
@@ -232,19 +245,18 @@ fn render(scenes: &[PathBuf], out: &Path, part: &Part) -> Result<(), Failure> {
     }
     for (name, scene) in jobs {
         let first = scene.notes.first().map(|note| f64::from(note.hz));
-        let has_pitch = !catalogue()[scene.instrument].pitches.is_empty();
+        let has_pitch = scene.others.is_empty() && !catalogue()[scene.instrument].pitches.is_empty();
         let seconds = scene.seconds;
-        let mut player = Player::of_scene(scene, RATE);
+        let mut player = Player::of_scene(scene, rate as f32);
         let samples = player.play(seconds);
-        let rate = f64::from(RATE);
-        let measured = part.of(&samples, rate);
-        let sound = Sound::measure(measured, rate, first.filter(|_| has_pitch), part.step);
+        let measured = part.of(&samples, f64::from(rate));
+        let sound = Sound::measure(measured, f64::from(rate), first.filter(|_| has_pitch), part.step);
         print!("{}", write_numbers(&out.join(&name), measured, &sound)?);
         let path = out.join(&name).with_added_extension("wav");
         write_wav(
             &path,
             &Audio {
-                sample_rate: RATE as u32,
+                sample_rate: rate,
                 channels: vec![samples],
             },
         )?;

@@ -2,7 +2,7 @@
 //! line that loses a little of its top at each turn.
 
 use super::{Gesture, Modes, bytes_with, line, share, wooden_body};
-use crate::instrument::{Control, Entry, Instrument, Play};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::delay::DelayLine;
 use loom_dsp::noise::next_white;
 
@@ -14,7 +14,8 @@ pub const ENTRY: Entry = Entry {
     source: "Karplus-Strong with extensions: K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, Computer Music Journal 7(2), 1983",
     struck: true,
     pitches: &[110.0, 220.0, 440.0, 880.0],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         Control::new("pluck-place", "Distance from the bridge", "%", [4.0, 50.0], 18.0),
         Control::new("softness", "Pick softness", "%", [0.0, 100.0], 30.0),
         Control::new("ring", "Ring", "s", [0.15, 7.0], 2.7).ratio(),
@@ -57,9 +58,9 @@ impl Plucked {
 
 impl Instrument for Plucked {
     #[inline]
-    fn tick(&mut self, play: &Play) -> f32 {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
         self.hand.tick(play);
-        let [place, softness, ring, body] = play.controls;
+        let [place, softness, ring, body] = play.settings();
         let period = self.rate / self.hand.hz;
         if play.strike {
             self.left = period as u32;

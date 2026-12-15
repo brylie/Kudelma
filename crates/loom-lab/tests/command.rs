@@ -107,7 +107,7 @@ fn mistakes_are_explained() {
     assert!(complaint(&["report", "kazoo"]).contains("no instrument \"kazoo\""));
     assert!(complaint(&["sweep", "kazoo", "breath"]).contains("no instrument"));
     assert!(complaint(&["sweep", "reed", "x"]).contains("It has breath"));
-    assert!(complaint(&["sweep", "reed", "breath", "--hz", "5"]).contains("30 to 4000"));
+    assert!(complaint(&["sweep", "reed", "breath", "--hz", "5"]).contains("30 to 5000"));
     assert!(complaint(&["render", "missing.scene"]).contains("missing.scene"));
     assert!(complaint(&["measure", "missing.wav"]).contains("missing.wav"));
     let folder = tempfile::tempdir().unwrap();

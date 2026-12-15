@@ -2,7 +2,7 @@
 //! The beads are counted by chance, not followed one by one.
 
 use super::{Gesture, Modes, per_sample, share};
-use crate::instrument::{Control, Entry, Instrument, Play};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::noise::next_white;
 
 /// The instrument's line in the catalogue.
@@ -13,7 +13,8 @@ pub const ENTRY: Entry = Entry {
     source: "Statistical collisions: P. R. Cook, Physically Informed Sonic Modeling, Computer Music Journal 21(3), 1997",
     struck: true,
     pitches: &[],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         Control::new("beads", "Number of beads", "%", [0.0, 100.0], 50.0),
         Control::new("shell-hz", "Shell pitch", "Hz", [1000.0, 6000.0], 4100.0).ratio(),
         Control::new("settling", "Settling time", "s", [0.15, 2.5], 0.4).ratio(),
@@ -59,9 +60,9 @@ impl Shaker {
 
 impl Instrument for Shaker {
     #[inline]
-    fn tick(&mut self, play: &Play) -> f32 {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
         self.hand.tick(play);
-        let [beads, shell_hz, settling, shell] = play.controls;
+        let [beads, shell_hz, settling, shell] = play.settings();
         if self.made != shell_hz {
             self.made = shell_hz;
             for k in 0..MODES {

@@ -73,7 +73,7 @@ It also prints a summary of about ten lines, which is enough for most questions.
 
 `loom-lab` renders scenes, measures them and recordings, and serves the page.
 
-A **scene** is a small text file: an instrument, its settings, an LFO, and its notes. Notes that overlap play on separate voices. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
+A **scene** is a small text file: one or more instruments, each with its settings, an LFO, a random source, and its notes. Notes that overlap play on separate voices. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
 
 ```text
 instrument = bowed-string
@@ -83,21 +83,35 @@ lfo = bow-speed 0.5 0.25
 note = 0.0 3.5 196
 ```
 
-An `lfo` is a control, a rate in hertz, and a depth as a share of the control's range. A `note` is a start, a length, and a pitch: two times in seconds and a frequency in hertz. A setting that is left out has its default. A name or value the lab does not know is an error that names the line.
+An `lfo` is a control, a rate in hertz, and a depth as a share of the control's range. A `random` has the same three values, and moves its control to a new random place that many times a second, the same places every time. A `note` is a start, a length, a pitch, and a velocity: two times in seconds, a frequency from 30 to 5000 Hz, and how hard it is played from 0 to 1. The velocity is 1 when it is left out. A `level` in decibels turns one instrument up or down. Each further line that names an instrument starts the part of another one, so a scene can hold a whole group. The page shows the controls of the first. A setting that is left out has its default. A name or value the lab does not know is an error that names the line.
 
 The report measures each instrument, and `measure` and `render` measure one sound:
 
 | Measurement | Why |
 |---|---|
-| Pitch error over the range | A model can sound fine at one note and be out of tune at others. |
+| Pitch error over the range, hard and soft | A model can sound fine at one note and be out of tune at others. |
 | Onset time | An attack that speaks too late feels wrong to play. |
 | Level, and how many samples reached the limit | A model can build up when its controls move. |
+| Loudness of each note, hard and soft | Some notes of an instrument can be much weaker than others. |
+| The same notes at 44.1 and 96 kHz | A filter set for one rate changes the sound at another. |
 | Random controls | The output stays finite and bounded. |
 | Harmonic envelopes | The level and decay of each harmonic, for a scene or a recording. |
 | Partials | The strongest steady parts of the sound and their pitches. A bell's or a drum's do not line up as harmonics. |
 | Cost of 1, 4, 16, and 64 copies, and memory for each | An ensemble runs many at once. |
 
-It can save a report, compare a run with a saved one, and say what changed.
+It can save a report, compare a run with a saved one, and say what changed. `render` and `sweep` take a `--rate`.
+
+An instrument has as many controls as it needs, at least one, and is measured at notes over its own normal range. A bell or a drum repeats at no pitch, so its tuning is that of the one partial that carries its pitch.
+
+**How the numbers are judged.** The [limits](physical-instruments.md#limits) leave three things to be put in numbers. The lab reads them so:
+
+| Words | Measured as | Passes when |
+|---|---|---|
+| Even loudness | The K-weighted level of the loudest fifth of a second of each note at full velocity, over the normal range | The loudest and the softest note are within 6 dB |
+| Nearly the same sound at another rate | The level in each octave from 62.5 Hz to 8 kHz over the whole note, against 48 kHz. An octave more than 30 dB below the loudest does not count. | No octave differs by more than 1.5 dB, or 3 dB for an instrument made of random hits |
+| Room for other notes | The highest sample of one note at full velocity | At most 0.5 |
+
+*Why 3 dB for random hits:* another rate draws other random numbers, so two runs at one rate differ by a decibel or two as well.
 
 ## Rules
 

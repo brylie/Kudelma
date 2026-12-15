@@ -177,3 +177,45 @@ fn brightness_is_the_middle_of_the_spectrum() {
     spectrum.read(&[], &mut levels);
     assert_eq!(brightness(&levels, RATE), None);
 }
+
+/// A partial is placed within half a cent beside a stronger neighbour, and one
+/// that is not there is not found.
+#[test]
+fn a_partial_is_found_near_a_pitch() {
+    let rate = 48_000.0;
+    let sound: Vec<f32> = (0..19_200)
+        .map(|i| {
+            let t = f64::from(i) / rate;
+            (0.5 * (TAU * 163.0 * t).sin() + 0.2 * (TAU * 201.3 * t).sin()) as f32
+        })
+        .collect();
+    let found = partial_near(&sound, rate, 200.0, 100.0).unwrap();
+    assert!(cents(found, 201.3).abs() < 0.5, "{found}");
+    assert_eq!(partial_near(&[0.0; 9600], rate, 200.0, 100.0), None);
+    assert_eq!(partial_near(&sound, rate, 0.0, 100.0), None);
+}
+
+/// A sine's level is in its own octave, the same at any rate.
+#[test]
+fn bands_hold_a_sine() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        let sound: Vec<f32> = (0..(rate * 0.7) as usize)
+            .map(|i| (0.5 * (TAU * 1000.0 * i as f64 / rate).sin()) as f32)
+            .collect();
+        let read = bands(&sound, rate);
+        assert!((read[4] + 6.02).abs() < 0.1, "{read:?}");
+        assert!(read[0] < -40.0 && read[7] < -40.0, "{read:?}");
+    }
+}
+
+/// The loudest fifth of a second does not depend on the silence around it.
+#[test]
+fn the_loudest_part_counts() {
+    let rate = 48_000.0;
+    let sine = |i: usize| (0.5 * (TAU * 1000.0 * i as f64 / rate).sin()) as f32;
+    let long: Vec<f32> = (0..96_000).map(sine).collect();
+    let short: Vec<f32> = (0..96_000).map(|i| if i < 14_400 { sine(i) } else { 0.0 }).collect();
+    assert!((loudest(&long, rate) - loudest(&short, rate)).abs() < 0.1);
+    assert!((loudest(&long, rate) - loudness(&long, rate)).abs() < 0.1);
+    assert_eq!(loudest(&[], rate), SILENCE_DB);
+}

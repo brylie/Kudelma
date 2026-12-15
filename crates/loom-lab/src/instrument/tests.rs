@@ -8,7 +8,7 @@ use super::*;
 fn the_catalogue_is_well_formed() {
     let plain = |id: &str| {
         id.chars().all(|c| c.is_ascii_lowercase() || c == '-')
-            && !["instrument", "seconds", "lfo", "note"].contains(&id)
+            && !["instrument", "seconds", "level", "lfo", "random", "note"].contains(&id)
     };
     for (i, entry) in catalogue().iter().enumerate() {
         assert!(plain(entry.id), "{}", entry.id);
@@ -18,6 +18,7 @@ fn the_catalogue_is_well_formed() {
             "{} names no year",
             entry.id
         );
+        assert!(!entry.controls.is_empty());
         for (k, control) in entry.controls.iter().enumerate() {
             assert!(plain(control.id), "{}", control.id);
             assert!(entry.controls[..k].iter().all(|other| other.id != control.id));

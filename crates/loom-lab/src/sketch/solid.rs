@@ -2,7 +2,7 @@
 //! a kalimba tine, a church bell, and a singing bowl.
 
 use super::{Modes, share};
-use crate::instrument::{Control, Entry, Instrument, Play};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use std::f32::consts::PI;
 
 /// The instrument's line in the catalogue.
@@ -13,7 +13,8 @@ pub const ENTRY: Entry = Entry {
     source: "Modal synthesis: N. H. Fletcher and T. D. Rossing, The Physics of Musical Instruments, 2nd ed., 1998; bell ratios from N. H. Fletcher, Rep. Prog. Phys. 62, 1999, section 13",
     struck: true,
     pitches: &[110.0, 220.0, 440.0, 880.0],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         Control::choice("body", "Body", &["Tuned bar", "Kalimba", "Bell", "Singing bowl"]),
         Control::new("hardness", "Mallet hardness", "%", [0.0, 100.0], 50.0),
         Control::new("ring", "Ring", "%", [0.0, 100.0], 50.0),
@@ -90,8 +91,8 @@ impl Solid {
 
 impl Instrument for Solid {
     #[inline]
-    fn tick(&mut self, play: &Play) -> f32 {
-        let [body, hardness, ring, strength] = play.controls;
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
+        let [body, hardness, ring, strength] = play.settings();
         if play.strike {
             // A struck body keeps its pitch until the next strike.
             if self.hz != play.hz {

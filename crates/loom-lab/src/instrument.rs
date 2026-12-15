@@ -3,9 +3,6 @@
 use crate::{modal, sketch};
 use serde::Serialize;
 
-/// How many controls every instrument has.
-pub const CONTROLS: usize = 4;
-
 /// How a control's value moves along its slider.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -110,7 +107,7 @@ impl Control {
 
 /// What an instrument is told at each sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Play {
+pub struct Play<'a> {
     /// The pitch of the note, in hertz.
     pub hz: f32,
     /// Whether the note is held.
@@ -121,13 +118,38 @@ pub struct Play {
     /// it. The player turns a blown or bowed one down by it.
     pub velocity: f32,
     /// The controls' values, in the order of [`Entry::controls`].
-    pub controls: [f32; CONTROLS],
+    pub controls: &'a [f32],
+}
+
+impl Play<'_> {
+    /// The first `N` controls' values, so an instrument can name each. All are
+    /// 0 when there are fewer.
+    #[inline]
+    #[must_use]
+    pub fn settings<const N: usize>(&self) -> [f32; N] {
+        match self.controls.first_chunk() {
+            Some(values) => *values,
+            None => [0.0; N],
+        }
+    }
+}
+
+/// What makes an instrument's pitch, and so how its tuning is measured.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Tuned {
+    /// The sound repeats at the pitch, as a string's or a pipe's does.
+    Repeats,
+    /// One partial carries the pitch, at this ratio to the note. A bell's or a
+    /// drum's other partials are not its harmonics, so the sound as a whole
+    /// repeats at no pitch.
+    Partial(f32),
 }
 
 /// One copy of an instrument: plain DSP code that plays one note.
 pub trait Instrument: Send {
     /// The next sample. It never allocates.
-    fn tick(&mut self, play: &Play) -> f32;
+    fn tick(&mut self, play: &Play<'_>) -> f32;
 
     /// The bytes one copy takes, its buffers included.
     fn bytes(&self) -> usize;
@@ -150,8 +172,10 @@ pub struct Entry {
     /// The pitches its tuning is measured at, in hertz. Empty for an
     /// instrument with no clear pitch.
     pub pitches: &'static [f32],
-    /// Its settings.
-    pub controls: [Control; CONTROLS],
+    /// What makes its pitch.
+    pub tuned: Tuned,
+    /// Its settings: at least one, and as many as it needs.
+    pub controls: &'static [Control],
     /// Makes one copy for a sample rate.
     #[serde(skip)]
     pub make: fn(f32) -> Box<dyn Instrument>,

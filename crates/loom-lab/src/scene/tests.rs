@@ -85,3 +85,29 @@ fn the_scenes_in_the_repository_are_read() {
     }
     assert!(count >= 2);
 }
+
+/// A scene can hold several instruments, each with its own settings, level,
+/// random source, and notes, and is as long as its longest part.
+#[test]
+fn a_scene_holds_several_instruments() {
+    let scene = Scene::parse(
+        "seconds = 2\ninstrument = reed\nbreath = 60\nnote = 0 1 220 0.5\ninstrument = shaker\nlevel = -6\nseconds = 5\nrandom = beads 4 0.25\nnote = 1 1 220\n",
+    )
+    .unwrap();
+    assert_eq!((scene.seconds, scene.level, scene.notes[0].velocity), (5.0, 0.0, 0.5));
+    let [other] = &scene.others[..] else {
+        panic!("{scene:?}")
+    };
+    assert_eq!(catalogue()[other.instrument].id, "shaker");
+    assert_eq!((other.level, other.notes[0].velocity), (-6.0, 1.0));
+    let beads = Lfo {
+        control: 0,
+        hz: 4.0,
+        depth: 0.25,
+    };
+    assert_eq!((other.random, other.lfo, scene.random), (Some(beads), None, None));
+    let bad = "instrument = reed\nnote = 0 1 220\ninstrument = shaker\nbreath = 1";
+    assert!(problem(bad).starts_with("line 4: shaker has no \"breath\""));
+    assert!(problem("instrument = reed\nlevel = 40").contains("-60 to 12 dB"));
+    assert!(problem("instrument = reed\nnote = 0 1 220 2").contains("velocity from 0 to 1"));
+}

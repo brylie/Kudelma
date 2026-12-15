@@ -7,8 +7,8 @@
 //! rule 2).
 //!
 //! What is not from a source is said where it stands: the bodies and some
-//! shares are round numbers chosen by ear. Filters inside the loops are set
-//! for 48 kHz, so a sketch sounds a little different at another rate.
+//! shares are round numbers chosen by ear. They were chosen at 48 kHz, and
+//! [`at_rate`] turns them into the same filter at another rate.
 
 pub mod bowed;
 pub mod brass;
@@ -31,6 +31,49 @@ pub const LOWEST_HZ: f32 = 30.0;
 /// for a time constant of `seconds`.
 fn per_sample(seconds: f32, rate: f32) -> f32 {
     1.0 - (-1.0 / (seconds * rate)).exp()
+}
+
+/// The share of a one-pole filter that does at `rate` what `share` does at
+/// 48 kHz.
+fn at_rate(share: f32, rate: f32) -> f32 {
+    if rate == 48_000.0 {
+        return share;
+    }
+    1.0 - (1.0 - share).powf(48_000.0 / rate)
+}
+
+/// How far a one-pole filter of `share` delays a slow wave, in samples.
+fn lag(share: f32) -> f32 {
+    (1.0 - share) / share
+}
+
+/// A value worked out from a setting, kept until the setting changes.
+#[derive(Clone, Copy)]
+struct Kept {
+    from: f32,
+    value: f32,
+}
+
+impl Kept {
+    /// Nothing worked out yet.
+    fn new() -> Self {
+        Self {
+            from: f32::NAN,
+            value: 0.0,
+        }
+    }
+
+    /// What `work` makes of `from`.
+    #[inline]
+    fn of(&mut self, from: f32, work: impl FnOnce(f32) -> f32) -> f32 {
+        if self.from != from {
+            *self = Self {
+                from,
+                value: work(from),
+            };
+        }
+        self.value
+    }
 }
 
 /// A line that holds one period of the lowest pitch, with room to spare.
@@ -64,7 +107,7 @@ impl Gesture {
 
     /// Moves one sample on.
     #[inline]
-    fn tick(&mut self, play: &Play) {
+    fn tick(&mut self, play: &Play<'_>) {
         let (target, share) = if play.gate { (1.0, self.rise) } else { (0.0, self.fall) };
         self.level += share * (target - self.level);
         let hz = play.hz.max(LOWEST_HZ);

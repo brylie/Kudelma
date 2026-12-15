@@ -228,6 +228,86 @@ pub fn partials(levels: &[f32], rate: f64, count: usize) -> Vec<Partial> {
         .collect()
 }
 
+/// The frequency of the strongest partial within `within` cents of `hz`, read
+/// over all of `samples`. `None` when the level falls towards `hz` from outside
+/// that range, or there is only silence.
+///
+/// The range is read in steps a quarter as wide as the window can tell apart,
+/// and a parabola through the highest three places the peak, as for
+/// [`partials`].
+#[must_use]
+pub fn partial_near(samples: &[f32], rate: f64, hz: f64, within: f64) -> Option<f64> {
+    if samples.len() < 4 || !(hz > 0.0 && within > 0.0 && rate > 0.0) {
+        return None;
+    }
+    let low = hz * (-within / 1200.0).exp2();
+    let high = hz * (within / 1200.0).exp2();
+    let step = (rate / samples.len() as f64 / 4.0).min((high - low) / 8.0);
+    let steps = ((high - low) / step).ceil() as usize;
+    let levels: Vec<f64> = (0..=steps)
+        .map(|i| level_at(samples, rate, low + step * i as f64))
+        .collect();
+    let at = (1..steps)
+        .filter(|&i| levels[i] >= levels[i - 1] && levels[i] > levels[i + 1])
+        .max_by(|&a, &b| levels[a].total_cmp(&levels[b]))?;
+    if levels[at] <= SILENCE_DB {
+        return None;
+    }
+    let (before, top, after) = (levels[at - 1], levels[at], levels[at + 1]);
+    let between = 0.5 * (before - after) / (before - 2.0 * top + after);
+    Some(low + step * (at as f64 + between))
+}
+
+/// The middle of each band that [`bands`] reads, in hertz. They end where a
+/// sound at 44.1 kHz still holds the whole band.
+pub const BANDS: [f64; 8] = [62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0];
+
+/// The level in each octave of [`BANDS`] over all of `samples`, in decibels:
+/// the colour of a sound with no pitch, or of the same note at two sample
+/// rates.
+#[must_use]
+pub fn bands(samples: &[f32], rate: f64) -> [f64; 8] {
+    let fft = Fft::new(samples.len().max(2).next_power_of_two());
+    let len = samples.len().max(2).next_power_of_two();
+    let mut work: Vec<Complex> = (0..len)
+        .map(|i| {
+            let x = samples.get(i).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
+            Complex::new(f64::from(x), 0.0)
+        })
+        .collect();
+    fft.forward(&mut work);
+    BANDS.map(|middle| {
+        let edge = |hz: f64| ((hz * len as f64 / rate).round() as usize).min(len / 2);
+        let (low, high) = (edge(middle / SQRT_2), edge(middle * SQRT_2));
+        let sum: f64 = work[low..high]
+            .iter()
+            .map(|bin| bin.re * bin.re + bin.im * bin.im)
+            .sum();
+        // Both halves of the spectrum, and a sine of peak 1 at 0 dB.
+        level((4.0 * sum / len as f64 / samples.len().max(1) as f64).sqrt())
+    })
+}
+
+/// How loud the loudest fifth of a second sounds, as [`loudness`]: about how
+/// long the ear takes to add up the loudness of a short sound (E. Zwicker and
+/// H. Fastl, *Psychoacoustics*, 1990). It compares a note that rings long with
+/// one that does not.
+#[must_use]
+pub fn loudest(samples: &[f32], rate: f64) -> f64 {
+    let mut weighting = loom_dsp::loudness::KWeighting::new(rate as f32);
+    let squares: Vec<f64> = samples
+        .iter()
+        .map(|&x| f64::from(weighting.tick(if x.is_finite() { x } else { 0.0 })).powi(2))
+        .collect();
+    let window = ((0.2 * rate) as usize).max(1);
+    let hop = (window / 20).max(1);
+    let most = (0..squares.len())
+        .step_by(hop)
+        .map(|at| squares[at..(at + window).min(squares.len())].iter().sum::<f64>())
+        .fold(0.0, f64::max);
+    level((2.0 * most / window as f64).sqrt())
+}
+
 /// How bright a sound is: the mean frequency of `levels` from
 /// [`Spectrum::read`], weighted by size, in hertz. `None` for silence.
 #[must_use]

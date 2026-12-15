@@ -1,9 +1,9 @@
-//! Scenes: an instrument, its settings, an LFO, and notes, as a small text
-//! file that the page and the command both read
+//! Scenes: instruments, their settings, an LFO, a random source, and notes, as
+//! a small text file that the page and the command both read
 //! (`docs/design/instrument-lab.md`, The command).
 
-use crate::instrument::{CONTROLS, Control, Entry, Scale, catalogue, find};
-use crate::player::MOST_VOICES;
+use crate::instrument::{Control, Entry, Scale, catalogue, find};
+use crate::player::{HIGHEST, LOWEST, MOST_VOICES};
 use serde::Serialize;
 
 /// The longest scene, in seconds.
@@ -13,12 +13,12 @@ pub const LONGEST: f64 = 600.0;
 /// in seconds.
 const RINGS_ON: f64 = 1.0;
 
-/// A slow wave that moves one control.
+/// A slow wave, or a random value that steps, that moves one control.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Lfo {
     /// The control's place in the instrument's list.
     pub control: usize,
-    /// Cycles a second.
+    /// Cycles or steps a second.
     pub hz: f32,
     /// How far it moves to each side, as a share of the control's range.
     pub depth: f32,
@@ -33,6 +33,8 @@ pub struct Note {
     pub length: f64,
     /// Its pitch, in hertz.
     pub hz: f32,
+    /// How hard it is played, from 0 to 1.
+    pub velocity: f32,
 }
 
 /// What to play.
@@ -43,11 +45,18 @@ pub struct Scene {
     /// How long the scene is, in seconds.
     pub seconds: f64,
     /// Every control's value.
-    pub controls: [f32; CONTROLS],
+    pub controls: Vec<f32>,
     /// The LFO, if one moves a control.
     pub lfo: Option<Lfo>,
+    /// The random source, if one moves a control.
+    pub random: Option<Lfo>,
+    /// How loud the instrument is, in decibels.
+    pub level: f32,
     /// The notes, in the file's order.
     pub notes: Vec<Note>,
+    /// The other instruments that play with this one, as scenes with no others
+    /// of their own.
+    pub others: Vec<Self>,
 }
 
 /// Why a scene file cannot be read.
@@ -122,13 +131,28 @@ impl Scene {
         Self {
             instrument,
             seconds,
-            controls: catalogue()[instrument].controls.map(|control| control.default),
+            controls: catalogue()[instrument]
+                .controls
+                .iter()
+                .map(|control| control.default)
+                .collect(),
             lfo: None,
-            notes: vec![Note { start: 0.0, length, hz }],
+            random: None,
+            level: 0.0,
+            notes: vec![Note {
+                start: 0.0,
+                length,
+                hz,
+                velocity: 1.0,
+            }],
+            others: Vec::new(),
         }
     }
 
     /// Reads a scene file.
+    ///
+    /// Each line that names an instrument after the first starts the part of
+    /// another one. The scene is as long as its longest part.
     ///
     /// # Errors
     ///
@@ -147,6 +171,28 @@ impl Scene {
             })?;
             lines.push((i + 1, name.trim(), value.trim()));
         }
+        let mut starts: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].1 == "instrument").collect();
+        // What stands before the first instrument belongs to it.
+        if let Some(first) = starts.first_mut() {
+            *first = 0;
+        }
+        let ends = starts.iter().copied().skip(1).chain([lines.len()]);
+        let mut parts = starts
+            .iter()
+            .zip(ends)
+            .map(|(&start, end)| Self::part(&lines[start..end]))
+            .collect::<Result<Vec<_>, _>>()?;
+        if parts.is_empty() {
+            return Self::part(&lines);
+        }
+        let mut scene = parts.remove(0);
+        scene.seconds = parts.iter().fold(scene.seconds, |most, part| most.max(part.seconds));
+        scene.others = parts;
+        Ok(scene)
+    }
+
+    /// Reads the lines of one instrument.
+    fn part(lines: &[(usize, &str, &str)]) -> Result<Self, SceneError> {
         // The instrument comes first, as it says which names the rest may use.
         let (line, id) = lines
             .iter()
@@ -167,7 +213,7 @@ impl Scene {
             notes: Vec::new(),
             ..Self::of_one_note(instrument, 220.0, 0.0, 4.0)
         };
-        for (line, name, value) in lines {
+        for &(line, name, value) in lines {
             scene
                 .read_line(name, value)
                 .map_err(|problem| SceneError { line, problem })?;
@@ -193,29 +239,48 @@ impl Scene {
                 }
                 self.seconds = seconds;
             }
-            "lfo" => {
-                let what = "an \"lfo\" is a control, a rate in hertz, and a depth from 0 to 1";
+            "level" => {
+                let [level] = numbers::<1>(text, "\"level\" is a number")?;
+                if !(-60.0..=12.0).contains(&level) {
+                    return Err(format!("\"level\" goes from -60 to 12 dB, not {level}"));
+                }
+                self.level = level as f32;
+            }
+            "lfo" | "random" => {
+                let what = "an \"lfo\" or a \"random\" is a control, a rate in hertz, and a depth from 0 to 1";
                 let (id, rest) = text.split_once(' ').ok_or(what)?;
                 let [hz, depth] = numbers::<2>(rest, what)?;
                 if !(0.0..=100.0).contains(&hz) || !(0.0..=1.0).contains(&depth) {
                     return Err(format!("{what}, not \"{text}\""));
                 }
-                self.lfo = Some(Lfo {
+                let source = Some(Lfo {
                     control: control_index(entry, id)?,
                     hz: hz as f32,
                     depth: depth as f32,
                 });
+                if name == "lfo" {
+                    self.lfo = source;
+                } else {
+                    self.random = source;
+                }
             }
             "note" => {
-                let what = "a \"note\" is a start, a length, and a pitch from 30 to 4000 Hz";
-                let [start, length, hz] = numbers::<3>(text, what)?;
-                if start < 0.0 || length < 0.0 || !(30.0..=4000.0).contains(&hz) {
+                let what = format!(
+                    "a \"note\" is a start, a length, a pitch from {LOWEST} to {HIGHEST} Hz, and perhaps a velocity from 0 to 1"
+                );
+                let ([start, length, hz], velocity) = match numbers::<4>(text, &what) {
+                    Ok([start, length, hz, velocity]) => ([start, length, hz], velocity),
+                    Err(_) => (numbers::<3>(text, &what)?, 1.0),
+                };
+                let pitches = f64::from(LOWEST)..=f64::from(HIGHEST);
+                if start < 0.0 || length < 0.0 || !pitches.contains(&hz) || !(0.0..=1.0).contains(&velocity) {
                     return Err(format!("{what}, not \"{text}\""));
                 }
                 self.notes.push(Note {
                     start,
                     length,
                     hz: hz as f32,
+                    velocity: velocity as f32,
                 });
             }
             id => {

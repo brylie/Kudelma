@@ -1,11 +1,18 @@
 //! Plays one instrument: live from the page, or from a scene.
 
-use crate::instrument::{CONTROLS, Entry, Instrument, Play, Scale, catalogue};
+use crate::instrument::{Entry, Instrument, Play, Scale, catalogue};
 use crate::scene::{Lfo, Scene};
 use std::f64::consts::TAU;
 
 /// The largest sample the lab lets out.
 pub const LIMIT: f32 = 1.0;
+
+/// The lowest pitch the lab plays, in hertz.
+pub const LOWEST: f32 = 30.0;
+
+/// The highest pitch the lab plays, in hertz: above a glockenspiel's and a
+/// celesta's top C, at 4186 Hz.
+pub const HIGHEST: f32 = 5000.0;
 
 /// The most notes a scene can hold at once.
 pub const MOST_VOICES: usize = 16;
@@ -60,16 +67,27 @@ struct Run {
     frame: u64,
 }
 
+/// Value number `step` of the random source, from -1 to 1: the same every time.
+fn scattered(step: u32) -> f32 {
+    // A step of its own for each seed, as neighbours give near values.
+    let mut seed = step.wrapping_mul(2_654_435_761) | 1;
+    for _ in 0..4 {
+        loom_dsp::noise::next_white(&mut seed);
+    }
+    loom_dsp::noise::next_white(&mut seed)
+}
+
 /// Plays one instrument of the [`catalogue`] on one or more voices.
 pub struct Player {
     entry: &'static Entry,
     rate: f32,
     voices: Vec<Voice>,
-    targets: [f32; CONTROLS],
-    controls: [f32; CONTROLS],
+    targets: Vec<f32>,
+    controls: Vec<f32>,
     glide: f32,
     lfo: Option<Lfo>,
-    /// Samples since the LFO started.
+    random: Option<Lfo>,
+    /// Samples since the LFO and the random source started.
     lfo_frame: u64,
     run: Option<Run>,
     faults: Faults,
@@ -79,6 +97,10 @@ pub struct Player {
     /// What every pitch is multiplied by.
     bend: f32,
     notes: u64,
+    /// What this instrument is multiplied by.
+    level: f32,
+    /// The other instruments of a scene.
+    others: Vec<Self>,
 }
 
 impl Player {
@@ -87,15 +109,16 @@ impl Player {
     #[must_use]
     pub fn new(index: usize, rate: f32) -> Self {
         let entry = &catalogue()[index.min(catalogue().len() - 1)];
-        let defaults = entry.controls.map(|control| control.default);
+        let defaults: Vec<f32> = entry.controls.iter().map(|control| control.default).collect();
         let mut player = Self {
             entry,
             rate,
             voices: Vec::new(),
-            targets: defaults,
+            targets: defaults.clone(),
             controls: defaults,
             glide: 1.0 - (-1.0 / (GLIDE_SECONDS * rate)).exp(),
             lfo: None,
+            random: None,
             lfo_frame: 0,
             run: None,
             faults: Faults::default(),
@@ -103,6 +126,8 @@ impl Player {
             one_note: false,
             bend: 1.0,
             notes: 0,
+            level: 1.0,
+            others: Vec::new(),
         };
         player.set_voices(1);
         player
@@ -110,11 +135,15 @@ impl Player {
 
     /// A player of `scene` from its start.
     #[must_use]
-    pub fn of_scene(scene: Scene, rate: f32) -> Self {
+    pub fn of_scene(mut scene: Scene, rate: f32) -> Self {
         let mut player = Self::new(scene.instrument, rate);
-        player.targets = scene.controls;
-        player.controls = scene.controls;
+        player.targets.clone_from(&scene.controls);
+        player.controls.clone_from(&scene.controls);
         player.lfo = scene.lfo;
+        player.random = scene.random;
+        player.level = 10f32.powf(scene.level / 20.0);
+        let others = std::mem::take(&mut scene.others);
+        player.others = others.into_iter().map(|other| Self::of_scene(other, rate)).collect();
         let voices = scene.voices();
         player.set_voices(voices.iter().max().map_or(1, |most| most + 1));
         player.run = Some(Run {
@@ -134,7 +163,13 @@ impl Player {
     /// What went wrong so far.
     #[must_use]
     pub fn faults(&self) -> Faults {
-        self.faults
+        self.others.iter().fold(self.faults, |sum, other| {
+            let more = other.faults();
+            Faults {
+                not_finite: sum.not_finite + more.not_finite,
+                limited: sum.limited + more.limited,
+            }
+        })
     }
 
     /// The bytes of every copy.
@@ -183,7 +218,11 @@ impl Player {
             voice.key = key;
             voice.order = self.notes;
             voice.velocity = velocity;
-            voice.hz = if hz.is_finite() { hz.clamp(30.0, 4000.0) } else { 220.0 };
+            voice.hz = if hz.is_finite() {
+                hz.clamp(LOWEST, HIGHEST)
+            } else {
+                220.0
+            };
             voice.gate = true;
             voice.strike = true;
         }
@@ -192,7 +231,7 @@ impl Player {
     /// Moves the pitch of voice `voice` without a new note.
     fn bend(&mut self, voice: usize, hz: f32) {
         if let Some(voice) = self.voices.get_mut(voice).filter(|_| hz.is_finite()) {
-            voice.hz = hz.clamp(30.0, 4000.0);
+            voice.hz = hz.clamp(LOWEST, HIGHEST);
         }
     }
 
@@ -294,7 +333,7 @@ impl Player {
         }
         for (note, &voice) in run.scene.notes.iter().zip(&run.voices) {
             if at(note.start) == run.frame {
-                self.note(voice, note.hz);
+                self.start(voice, None, note.hz, note.velocity);
             }
         }
         self.run = Some(Run {
@@ -305,14 +344,28 @@ impl Player {
 
     /// The next sample.
     pub fn tick(&mut self) -> f32 {
+        let sum = self.sum();
+        if sum.abs() > LIMIT {
+            self.faults.limited += 1;
+        }
+        sum.clamp(-LIMIT, LIMIT)
+    }
+
+    /// The next sample of this instrument and the others, not yet held at the
+    /// limit.
+    fn sum(&mut self) -> f32 {
         self.follow_scene();
         let struck = self.entry.struck && self.voices.iter().any(|voice| voice.strike);
-        for i in 0..CONTROLS {
+        for i in 0..self.targets.len() {
             let mut target = self.targets[i];
             if let Some(lfo) = self.lfo.filter(|lfo| lfo.control == i) {
                 let turns = self.lfo_frame as f64 * f64::from(lfo.hz) / f64::from(self.rate);
                 let swing = (TAU * turns.fract()).sin() as f32;
                 target = self.entry.controls[i].moved(target, lfo.depth * swing);
+            }
+            if let Some(random) = self.random.filter(|random| random.control == i) {
+                let step = (self.lfo_frame as f64 * f64::from(random.hz) / f64::from(self.rate)) as u32;
+                target = self.entry.controls[i].moved(target, random.depth * scattered(step));
             }
             let choice = matches!(self.entry.controls[i].scale, Scale::Choice(_));
             self.controls[i] = if struck || choice {
@@ -335,7 +388,7 @@ impl Player {
                 gate: voice.gate,
                 strike: std::mem::take(&mut voice.strike),
                 velocity: voice.velocity,
-                controls: self.controls,
+                controls: &self.controls,
             });
             if sample.is_finite() {
                 sum += sample * voice.gain;
@@ -344,10 +397,9 @@ impl Player {
                 voice.instrument = (self.entry.make)(self.rate);
             }
         }
-        if sum.abs() > LIMIT {
-            self.faults.limited += 1;
-        }
-        sum.clamp(-LIMIT, LIMIT)
+        self.others
+            .iter_mut()
+            .fold(sum * self.level, |sum, other| sum + other.sum())
     }
 
     /// Fills `out` with the next samples.

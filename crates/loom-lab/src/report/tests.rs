@@ -59,7 +59,11 @@ fn sample() -> Report {
             onset: Some(0.1),
             peak: 0.5,
             limited: 0,
+            loudness: Some(-12.0),
+            soft_loudness: Some(-24.0),
+            soft_cents: Some(0.0),
         }],
+        rates: Vec::new(),
         random: Random {
             seconds: 20.0,
             peak: 0.9,
@@ -117,11 +121,34 @@ fn the_text_gives_the_numbers() {
 /// A sweep has a line for each value, from one end of the range to the other.
 #[test]
 fn a_sweep_crosses_the_range() {
-    let text = sweep(find("reed").unwrap(), 0, 220.0, 3);
+    let text = sweep(find("reed").unwrap(), 0, 220.0, 3, RATE);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 5, "{text}");
     assert!(lines[0].starts_with("reed, breath at 220 Hz"));
     // No breath has no pitch, and half the range plays the note.
     assert!(lines[2].contains("0.000           -"), "{text}");
     assert!(lines[3].contains("55.000      220."), "{text}");
+}
+
+/// The spread is from the softest to the loudest note, and one note has none.
+#[test]
+fn the_spread_is_over_the_notes() {
+    let mut report = sample();
+    assert_eq!(report.spread(), None);
+    let mut high = report.tuning[0].clone();
+    high.loudness = Some(-20.0);
+    report.tuning.push(high);
+    assert_eq!(report.spread(), Some(8.0));
+    assert!(report.text().contains("8.0 dB from softest"));
+}
+
+/// An instrument at its own rate differs in nothing, and the bank of modes in
+/// little at another.
+#[test]
+fn rates_are_compared() {
+    let modal = find("modal-resonator").unwrap();
+    let same = at_rate(modal, RATE);
+    assert_eq!(same.band, 0.0);
+    let other = at_rate(modal, 96_000.0);
+    assert!(other.band.abs() < 1.0 && other.cents.unwrap().abs() < 1.0, "{other:?}");
 }

@@ -1,8 +1,8 @@
 //! A brass instrument: the player's lip is a spring that the breath blows
 //! open, on a tube where loud waves steepen.
 
-use super::{Gesture, Steady, bytes_with, line, share};
-use crate::instrument::{Control, Entry, Instrument, Play};
+use super::{Gesture, Kept, Steady, at_rate, bytes_with, lag, line, share};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::delay::DelayLine;
 use loom_dsp::noise::next_white;
 use std::f32::consts::TAU;
@@ -15,7 +15,8 @@ pub const ENTRY: Entry = Entry {
     source: "One-mass lip valve on a digital waveguide: N. H. Fletcher, Rep. Prog. Phys. 62, 1999, section 7; steepening as a delay that follows pressure: R. Msallam et al., Acta Acustica 86(4), 2000",
     struck: false,
     pitches: &[110.0, 220.0, 440.0, 880.0],
-    controls: [
+    tuned: Tuned::Repeats,
+    controls: &[
         Control::new("breath", "Breath", "%", [0.0, 160.0], 96.0),
         Control::new("lip", "Lip pitch", "% of the note", [50.0, 90.0], 70.0),
         Control::new("brassiness", "Brassiness", "%", [0.0, 100.0], 30.0),
@@ -36,6 +37,8 @@ struct Brass {
     breath: Gesture,
     tube: DelayLine,
     dulled: f32,
+    dulling: f32,
+    muffling: Kept,
     steady: Steady,
     /// The wave that came back last, which sets the next one's speed.
     last: f32,
@@ -53,6 +56,8 @@ impl Brass {
             breath: Gesture::new(rate),
             tube: line(rate),
             dulled: 0.0,
+            dulling: at_rate(0.5, rate),
+            muffling: Kept::new(),
             steady: Steady::new(0.042, rate),
             last: 0.0,
             lip: 0.0,
@@ -65,17 +70,19 @@ impl Brass {
 
 impl Instrument for Brass {
     #[inline]
-    fn tick(&mut self, play: &Play) -> f32 {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
         self.breath.tick(play);
-        let [breath, lip, brassiness, mute] = play.controls;
+        let [breath, lip, brassiness, mute] = play.settings();
         let mouth = share(breath) * self.breath.level * (1.0 + 0.01 * next_white(&mut self.seed));
         let turn = TAU * self.breath.hz * share(lip) / self.rate;
         let period = self.rate / self.breath.hz;
+        // Up to 0.2 ms for a wave of pressure 1.
+        let steepening = 10.0 * share(brassiness) * self.rate / 48_000.0;
         let back = self
             .tube
-            .read(f64::from(period - 1.0 - 10.0 * share(brassiness) * self.last));
+            .read(f64::from(period - lag(self.dulling) - steepening * self.last));
         self.last = back.clamp(-1.5, 1.5);
-        self.dulled += 0.5 * (back - self.dulled);
+        self.dulled += self.dulling * (back - self.dulled);
         let arriving = self.steady.tick(0.9 * self.dulled);
         // The flow through the lips is their opening times the root of the
         // pressure drop. With the tube's answer that is a quadratic.
@@ -87,9 +94,11 @@ impl Instrument for Brass {
         self.lip_speed += turn * turn * (target - self.lip) - turn * LIP_LOSS * self.lip_speed;
         self.lip = (self.lip + self.lip_speed).clamp(-2.0, 3.0);
         self.tube.write(pressure - arriving);
+        let rate = self.rate;
+        let muffling = self.muffling.of(mute, |set| at_rate(0.04 + 0.5 * share(set), rate));
         let mute = share(mute);
         let thin = back - self.muffled;
-        self.muffled += (0.04 + 0.5 * mute) * thin;
+        self.muffled += muffling * thin;
         (back * (1.0 - mute) + 1.5 * thin * mute) * 0.5
     }
 

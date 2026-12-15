@@ -40,7 +40,7 @@ fn a_gesture_follows_the_note() {
         gate: true,
         strike: true,
         velocity: 1.0,
-        controls: [0.0; 4],
+        controls: &[0.0; 4],
     };
     hand.tick(&play);
     assert_eq!(hand.hz, 300.0);
@@ -98,4 +98,17 @@ fn a_copy_knows_its_size() {
         assert!((64..64 * 1024).contains(&bytes), "{}: {bytes}", entry.id);
     }
     assert!((find("bowed-string").map(|i| (catalogue()[i].make)(RATE).bytes())) > Some(16_000));
+}
+
+/// A filter set for 48 kHz does the same at another rate.
+#[test]
+fn a_filter_keeps_its_tone_at_another_rate() {
+    assert!((at_rate(0.6, RATE) - 0.6).abs() < 1e-6);
+    let seconds = |share: f32, rate: f32| -1.0 / (1.0 - share).ln() / rate;
+    let (here, there) = (seconds(0.3, RATE), seconds(at_rate(0.3, 96_000.0), 96_000.0));
+    assert!((here / there - 1.0).abs() < 1e-4);
+    assert_eq!(lag(0.5), 1.0);
+    let mut kept = Kept::new();
+    assert_eq!(kept.of(2.0, |x| x + 1.0), 3.0);
+    assert_eq!(kept.of(2.0, |_| unreachable!()), 3.0);
 }
