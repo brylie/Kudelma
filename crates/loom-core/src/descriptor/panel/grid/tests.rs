@@ -521,3 +521,85 @@ fn a_ring_grid_is_a_square_round_its_rings() {
     let module = ring_module(&SLOT, "gates", three);
     assert!(!module.grid_scrolls(&module.panel.widgets[0]), "a ring never scrolls");
 }
+
+/// A keys grid is one lane of 12 gates with no length and no attributes,
+/// 14 by 7 units and its caption, and its root is a whole number that names
+/// a key. Only a keys grid marks a root (panel-widgets.md, Step grid,
+/// Layouts, Keys).
+#[test]
+fn the_registry_refuses_each_bad_keys_grid() {
+    const ATTRIBUTES: DataSlotSpec = DataSlotSpec {
+        kind: DataKind::Pattern(crate::PatternSpec {
+            lanes: &[LaneKind::Gates],
+            steps: 12,
+            attributes: true,
+        }),
+        ..pattern("marked", &[LaneKind::Gates], 12)
+    };
+    static SLOTS: [DataSlotSpec; 5] = [
+        pattern("notes", &[LaneKind::Gates], 12),
+        pattern("values", &[LaneKind::Values], 12),
+        pattern("two", &[LaneKind::Gates; 2], 12),
+        pattern("long", &[LaneKind::Gates], 16),
+        ATTRIBUTES,
+    ];
+    const ROOT: crate::ParamSpec = crate::ParamSpec {
+        name: "root",
+        label: "Root",
+        description: "The root.",
+        min: 0.0,
+        max: 11.0,
+        default: 0.0,
+        unit: "",
+        options: crate::ParamOptions::DEFAULT,
+    };
+    static PARAMS: [crate::ParamSpec; 3] = [
+        ROOT.integer(),
+        crate::ParamSpec {
+            name: "past",
+            max: 12.0,
+            ..ROOT
+        }
+        .integer(),
+        crate::ParamSpec { name: "loose", ..ROOT },
+    ];
+    let check = |slot, spec: GridSpec| {
+        let module = ModuleDescriptor {
+            params: &PARAMS,
+            ..ring_module(&SLOTS, slot, spec)
+        };
+        module.check_panel()
+    };
+    const NOTES: GridLane = GridLane::new("Scale");
+    let one = |lane: GridLane| -> &'static [GridLane] { Box::leak(Box::new([lane])) };
+    let good = GridSpec::keys(one(NOTES.root("root")));
+    assert!(check("notes", good).is_ok(), "{:?}", check("notes", good));
+    assert_eq!(good.size(), (14, 8));
+    let cases = [
+        ("values", GridSpec::keys(&[NOTES]), "one gate lane"),
+        ("two", GridSpec::keys(&[NOTES, NOTES]), "one gate lane"),
+        ("long", GridSpec::keys(&[NOTES]), "holds 12 steps"),
+        ("marked", GridSpec::keys(&[NOTES]), "no step attributes"),
+        ("notes", GridSpec::keys(one(NOTES.length("root"))), "no length"),
+        (
+            "notes",
+            GridSpec::keys(one(NOTES.root("none"))),
+            "root is a whole-number",
+        ),
+        (
+            "notes",
+            GridSpec::keys(one(NOTES.root("past"))),
+            "root is a whole-number",
+        ),
+        (
+            "notes",
+            GridSpec::keys(one(NOTES.root("loose"))),
+            "root is a whole-number",
+        ),
+        ("notes", GridSpec::new(one(NOTES.root("root")), 12), "only a keys grid"),
+    ];
+    for (slot, spec, expected) in cases {
+        let error = check(slot, spec).expect_err(expected);
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+}

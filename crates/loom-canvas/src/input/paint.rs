@@ -300,6 +300,10 @@ impl CanvasModel<'_> {
             let Some(rect) = module.widget_bounds(index).filter(|_| view.larger && !widget.hidden) else {
                 continue;
             };
+            // A key's place says which note it is.
+            if view.layout == crate::GridLayout::Keys {
+                continue;
+            }
             for step in 0..usize::from(view.across) {
                 painter.text(&one_line(
                     &(step + 1).to_string(),

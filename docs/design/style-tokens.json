@@ -2850,6 +2850,39 @@
             "kind": "size"
           }
         }
+      },
+      "root_bar": {
+        "$description": "The bar that marks the root on a keys grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 15, "unit": "px" },
+          "$description": "The bar that marks the root on a keys grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The bar that marks the root on a keys grid: its width and its depth (panel-widgets.md, Step grid, Layouts).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "root_bar_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between that bar and its key: past the playing strip, so the bar stays where it is when the root plays.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
       }
     },
     "clock_mark": {

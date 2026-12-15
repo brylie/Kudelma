@@ -6,7 +6,7 @@
 //! is heard spoken ("B flat"), since a reader may say "Bb" as one word or as
 //! two letters, and "sus2" and "6" are heard as "suspended 2" and "major 6".
 
-use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, NoteName, Pattern};
+use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, Pattern};
 use std::borrow::Cow;
 
 /// Which form of a word: the lists and the hover text show the written one,
@@ -178,7 +178,7 @@ pub(crate) fn cell_symbol(chord: &Chord) -> Option<(String, String)> {
 }
 
 /// A note's name as it is said: the letter, then "sharp" or "flat".
-fn spoken_name(name: NoteName) -> String {
+pub(crate) fn spoken_name(name: impl std::fmt::Display) -> String {
     let written = name.to_string();
     let mut letters = written.chars();
     let letter = letters.next().map(String::from).unwrap_or_default();

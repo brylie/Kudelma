@@ -497,7 +497,7 @@ impl CanvasModel<'_> {
             return;
         };
         let edit = match drag {
-            GridDrag::Paint { on, last } if *last != edge => {
+            GridDrag::Paint { on, last, .. } if *last != edge => {
                 let edit = GridEdit::Set {
                     lane,
                     steps: edge.min(*last)..=edge.max(*last),

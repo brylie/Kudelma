@@ -6,6 +6,7 @@ use loom_style::DARK;
 use std::collections::BTreeSet;
 
 mod blocks;
+mod keys;
 
 /// True when the two lists hold the same shapes, byte for byte.
 fn same(a: &[Shape], b: &[Shape]) -> bool {

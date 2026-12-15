@@ -400,7 +400,14 @@ impl CanvasModel<'_> {
         let width = p.canvas.part_focus_ring_width * px * if cell.grab { 2.0 } else { 1.0 };
         let (tile, colour, edge) = (p.surfaces.tile, p.canvas.part_focus_ring, p.surfaces.control_edge);
         let within = if self.cell_plays(module, widget, cell.lane, cell.step) {
-            super::overlay::playing::depth(px, p)
+            // A playing key has its outline on its own edge, as a ring's
+            // cell has, and a rows cell on its square's.
+            let inset = if view.layout == crate::GridLayout::Keys {
+                controls.cell_inset
+            } else {
+                0.0
+            };
+            inset + super::overlay::playing::depth(px, p)
         } else {
             0.0
         };

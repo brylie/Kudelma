@@ -45,8 +45,9 @@ pub const CHORD_PICK_SCROLL_HINT: &str = "Click to select. The lists below set i
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum GridDrag {
     /// A gate lane: each cell the pointer passes takes `on`, the state the
-    /// pressed cell took. `last` is the step it passed last.
-    Paint { on: bool, last: usize },
+    /// pressed cell took. `last` is the step it passed last, and `at` where
+    /// the pointer was then, for a layout whose cells are in no line.
+    Paint { on: bool, last: usize, at: Point },
     /// A value cell, changed relatively as a fader: `last` is where the
     /// pointer was along the drag, and `value` the value last sent.
     Value { drag: ValueDrag, last: f32, value: f32 },
@@ -337,7 +338,11 @@ impl CanvasModel<'_> {
                             on,
                         },
                     );
-                    GridDrag::Paint { on, last: step }
+                    GridDrag::Paint {
+                        on,
+                        last: step,
+                        at: state.camera.to_world(screen),
+                    }
                 }
                 LaneForm::Values => GridDrag::Value {
                     drag,
@@ -419,7 +424,22 @@ impl CanvasModel<'_> {
             return;
         };
         match drag {
-            GridDrag::Paint { on, last } => {
+            GridDrag::Paint { on, last, at } if view.layout == crate::GridLayout::Keys => {
+                // Each key the pointer passes, and none between two keys in
+                // pitch that it did not pass.
+                for now in crate::data_view::keys::passed(view, origin, *at, world) {
+                    if now != *last && now <= end {
+                        send(GridEdit::Set {
+                            lane,
+                            steps: now..=now,
+                            on: *on,
+                        });
+                        *last = now;
+                    }
+                }
+                *at = world;
+            }
+            GridDrag::Paint { on, last, .. } => {
                 *last = (*last).min(end);
                 if let Some(now) = view.step_along(origin, data, (lane, *last), world)
                     && now != *last

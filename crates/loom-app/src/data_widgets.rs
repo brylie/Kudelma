@@ -84,6 +84,7 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) 
         layout: match spec.layout {
             loom_core::GridLayout::Rows => loom_canvas::GridLayout::Rows,
             loom_core::GridLayout::Ring => loom_canvas::GridLayout::Ring,
+            loom_core::GridLayout::Keys => loom_canvas::GridLayout::Keys,
         },
         scrolls: d.grid_scrolls(widget),
         picker: d.panel.widgets.iter().any(|w| {
@@ -296,6 +297,23 @@ pub(crate) fn grid_data(
         chord_marks: shown.chord_marks(),
         // The Value view: `DataWidgets::refresh` gives the grid's own.
         shows: loom_canvas::GridAttribute::Value,
+        notes: (spec.layout == loom_core::GridLayout::Keys).then(|| notes(node, spec)),
+    }
+}
+
+/// The names of a keys grid's notes, and its root at the base value of the
+/// parameter that says it (panel-widgets.md, Step grid, Layouts, Keys).
+fn notes(node: &Node, spec: &GridSpec) -> loom_canvas::GridNotes {
+    let root = spec.lanes.first().and_then(|lane| lane.root);
+    let value = root
+        .and_then(|name| node.descriptor.param_index(name))
+        .and_then(|index| node.params.get(index));
+    loom_canvas::GridNotes {
+        names: crate::chord_words::ROOT_NAMES
+            .into_iter()
+            .map(crate::chord_words::spoken_name)
+            .collect(),
+        root: value.map(|value| (value.round().max(0.0) as usize).min(usize::from(spec.across) - 1)),
     }
 }
 

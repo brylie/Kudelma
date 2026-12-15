@@ -264,3 +264,34 @@ fn the_marker_stands_over_the_numbers_in_its_block() {
         "under the block above"
     );
 }
+
+/// A playing key has the outline on its own edge and a strip joined to it on
+/// its outer side: over an upper key, and under a lower one.
+#[test]
+fn a_playing_key_has_a_strip_on_its_outer_side() {
+    let (mut view, data) = grid(1, 12, 12, 12);
+    view.layout = crate::GridLayout::Keys;
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let controls = &DARK.canvas.controls;
+    for (key, upper) in [(0, false), (1, true), (4, false), (10, true)] {
+        let playing = GridPlaying {
+            steps: vec![Some(key)],
+            column: false,
+        };
+        let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
+        let [line, _, strip] = &marks.shapes[..] else {
+            panic!("an outline, its band, and a strip: {}", marks.shapes.len());
+        };
+        let drawn = view.cell_rect(place, 0, key).expand(-controls.cell_inset);
+        assert_eq!(rect_of(line), drawn);
+        let strip = rect_of(strip);
+        let (top, bottom) = (strip.y, strip.y + strip.height);
+        if upper {
+            assert_eq!(top, drawn.y - controls.cell_strip);
+            assert!(bottom > drawn.y, "joined to the outline");
+        } else {
+            assert_eq!(bottom, drawn.y + drawn.height + controls.cell_strip);
+            assert!(top < drawn.y + drawn.height, "joined to the outline");
+        }
+    }
+}

@@ -296,3 +296,24 @@ fn four_lanes_of_64_fit_a_window_900_high() {
     let place = GridPlace::new(Point::ORIGIN, 0);
     assert!(four.cell_rect(place, 3, 63).y < size.height);
 }
+
+/// The larger view of a set of notes is the same piano, larger, and its
+/// readout gives the note's name and says the root.
+#[test]
+fn the_larger_keys_say_their_notes() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.keys@1")])"#;
+    let mut ui = Ui::with_app(crate::tests::app_with_text(text));
+    ui.resize(1440.0, 900.0);
+    ui.centre_on(1);
+    let _ = ui.redraw();
+    let button = crate::a11y::tree::tile_id(1).with("grid").with("scale").with("expand");
+    ui.a11y_action(&button, Action::Click);
+    settle(&mut ui);
+    assert!(is_open(&ui));
+    assert_eq!(readout(&ui), "Scale, C, on, root");
+    let _ = ui.key_down(Key::Right, false);
+    settle(&mut ui);
+    assert_eq!(readout(&ui), "Scale, C sharp, off");
+    let (view, _) = drawn(&ui);
+    assert_eq!(view.layout, loom_canvas::GridLayout::Keys);
+}

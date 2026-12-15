@@ -488,8 +488,16 @@ impl CanvasModel<'_> {
                         .and_then(|chords| chords.get(step)?.clone())
                         .unwrap_or_else(|| "no chord".to_owned()),
                 };
-                // A step past the length says so in place of "of 16".
-                let words = if data.past_length(lane, step) {
+                // A note says its name, and that it is the root. A step past
+                // the length says so in place of "of 16".
+                let words = if let Some(notes) = &data.notes {
+                    let name = notes.names.get(step).map_or("", String::as_str);
+                    if notes.root == Some(step) {
+                        format!("{name}, {holds}, {}", crate::ROOT_WORD)
+                    } else {
+                        format!("{name}, {holds}")
+                    }
+                } else if data.past_length(lane, step) {
                     format!(
                         "Step {}, past the length, {holds}. {}",
                         step + 1,

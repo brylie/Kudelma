@@ -388,13 +388,24 @@ fn panel_nodes(
 /// A step grid cell's name: its lane, its step, and the lane's played
 /// length, "Pitch, step 3 of 16", or "Row 1, step 13, past the length" for
 /// a dimmed cell past it.
-fn cell_name(lane: &str, step: usize, played: usize) -> String {
-    if step >= played {
+fn cell_name(lane: &str, notes: Option<&loom_canvas::GridNotes>, step: usize, played: usize) -> String {
+    if let Some(note) = notes.and_then(|notes| notes.names.get(step)) {
+        format!("{lane}, {note}")
+    } else if step >= played {
         format!("{lane}, step {}, past the length", step + 1)
     } else {
         format!("{lane}, step {} of {played}", step + 1)
     }
 }
+
+/// True when cell `step` of a keys grid showing `cells` is its root.
+fn is_root(cells: &GridCells, step: usize) -> bool {
+    cells.data.notes.as_ref().is_some_and(|notes| notes.root == Some(step))
+}
+
+/// What a root's cell says after its name and state: its bar is a shape, so
+/// a reader needs the word.
+const ROOT_NOTE: &str = "Root.";
 
 /// What the larger view's readout says of cell `(lane, step)`: its name
 /// and what it holds, then each attribute that is not its default,
@@ -414,7 +425,10 @@ pub(crate) fn cell_readout(view: &GridView, cells: &GridCells, lane: usize, step
             .and_then(|chords| chords.get(step)?.clone())
             .unwrap_or_else(|| "no chord".to_owned()),
     };
-    let mut words = vec![cell_name(&lane_view.label, step, cells.played(lane)), holds];
+    let mut words = vec![
+        cell_name(&lane_view.label, cells.data.notes.as_ref(), step, cells.played(lane)),
+        holds,
+    ];
     // The gate is said already, so each attribute is said as a value
     // lane's is, with no "gate off" after it.
     let attributes = [GridAttribute::Chance, GridAttribute::Repeat, GridAttribute::Accent];
@@ -423,6 +437,9 @@ pub(crate) fn cell_readout(view: &GridView, cells: &GridCells, lane: usize, step
             .filter(|shows| lane_view.form != LaneForm::Chords && !cell.shows_default(*shows))
             .filter_map(|shows| shows.words(LaneForm::Values, cell)),
     );
+    if is_root(cells, step) {
+        words.push(loom_canvas::ROOT_WORD.to_owned());
+    }
     Some(words.join(", "))
 }
 
@@ -1120,6 +1137,16 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
     match form {
         LaneForm::Gates => {
             let on: Vec<usize> = (0..drawn).filter(|&step| shown[step].on).collect();
+            if let Some(notes) = &cells.data.notes {
+                if on.is_empty() || on.len() > LISTED_STEPS {
+                    return format!("{} of {drawn} notes on", on.len());
+                }
+                let names: Vec<&str> = on
+                    .iter()
+                    .filter_map(|&note| Some(notes.names.get(note)?.as_str()))
+                    .collect();
+                return format!("Notes on: {}", names.join(", "));
+            }
             if on.is_empty() || on.len() > LISTED_STEPS {
                 format!("{} of {drawn} steps on", on.len())
             } else {
@@ -1271,7 +1298,7 @@ impl GridNodes<'_> {
                 });
                 let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
                 if let Some(typed) = self.field.filter(|typed| typed.cell == Some((lane, step))) {
-                    let name = cell_name(&lane_view.label, step, played);
+                    let name = cell_name(&lane_view.label, self.cells.data.notes.as_ref(), step, played);
                     add(
                         nodes,
                         &id.clone().with("field"),
@@ -1373,6 +1400,8 @@ impl GridNodes<'_> {
         // grid, Cells).
         if step >= played {
             access.note(loom_canvas::PAST_LENGTH)
+        } else if is_root(self.cells, step) {
+            access.note(ROOT_NOTE)
         } else {
             access
         }
@@ -1381,7 +1410,7 @@ impl GridNodes<'_> {
     /// [`Self::cell_access`] without the note of a dimmed cell.
     fn cell_node(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
-        let name = cell_name(&lane_view.label, step, played);
+        let name = cell_name(&lane_view.label, self.cells.data.notes.as_ref(), step, played);
         let cell = self.cells.data.lanes[lane][step];
         let shows = self.cells.data.shows;
         if let Some(words) = shows.words(lane_view.form, cell) {

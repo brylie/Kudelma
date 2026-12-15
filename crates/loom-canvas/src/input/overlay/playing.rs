@@ -8,7 +8,7 @@
 
 use super::marks;
 use crate::controls::GridPlaying;
-use crate::data_view::{GridData, GridPlace, GridView, ring};
+use crate::data_view::{GridData, GridPlace, GridView, keys, ring};
 use crate::gpu::Arc as ArcShape;
 use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
 use loom_ui::paint::Shape;
@@ -123,6 +123,23 @@ pub(crate) fn shapes(
         return Marks {
             shapes: Vec::new(),
             arcs: cells.flat_map(|cell| ring::playing(cell, px, style)).collect(),
+        };
+    }
+    if view.layout == crate::GridLayout::Keys {
+        // The outline on the key's own edge, and a strip joined to it on the
+        // outer side: a marker over the upper row would not say which key.
+        shapes = (columns.iter())
+            .flat_map(|(key, _)| {
+                let drawn = view.cell_rect(place, 0, *key).expand(-controls.cell_inset);
+                let size = Size::new(drawn.width, controls.cell_strip + width);
+                let strip = keys::outside(*key, drawn, size, -width);
+                let [line, inside] = outline(drawn);
+                [line, inside, Shape::new(strip, 0.0, colour, Color::TRANSPARENT, 0.0)]
+            })
+            .collect();
+        return Marks {
+            shapes,
+            arcs: Vec::new(),
         };
     }
     for (step, lanes) in &columns {

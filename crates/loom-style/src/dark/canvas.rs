@@ -219,6 +219,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         cell_thin_edge: 2.25,
         ring_pointer: [8.0, 6.0],
         ring_pointer_gap: 3.0,
+        root_bar: [15.0, 4.0],
+        root_bar_gap: 6.0,
     },
     tile: Tile {
         grid: 15.0,

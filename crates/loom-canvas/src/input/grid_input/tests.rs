@@ -1180,3 +1180,41 @@ fn a_paint_round_a_ring_takes_the_shorter_way() {
     let back = drag(&canvas, &mut state, cell(&canvas, GATE, 7, STILL), now);
     assert_eq!(grid_events(back), [set(7..=7), set(0..=2)], "back over the top");
 }
+
+/// A paint on piano keys takes each key the pointer passes and none
+/// between: from C to E along the lower keys, C sharp and E flat stay
+/// (panel-widgets.md, Step grid, Layouts, Keys).
+#[test]
+fn a_paint_over_keys_takes_only_the_keys_it_passes() {
+    let mut tile = ring_scene().module(TILE).unwrap().clone();
+    if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.layout = crate::GridLayout::Keys;
+        (view.across, view.steps) = (12, 12);
+    }
+    let (scene, selected) = (Scene::new(vec![tile], Vec::new()), BTreeSet::new());
+    let mut views = DataViews::default();
+    let data = GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); 12]],
+        ..GridData::default()
+    };
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let set = |key: usize| {
+        edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: key..=key,
+                on: true,
+            },
+            true,
+        )
+    };
+    let first = press(&canvas, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(grid_events(first)[0], pressed(GATE, 0, false));
+    let along = drag(&canvas, &mut state, cell(&canvas, GATE, 4, STILL), now);
+    assert_eq!(grid_events(along), [set(2), set(4)], "D and E, in one fast move");
+    let up = drag(&canvas, &mut state, cell(&canvas, GATE, 3, STILL), now);
+    assert_eq!(grid_events(up), [set(3)], "E flat, over them");
+}

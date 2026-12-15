@@ -576,6 +576,12 @@ crate::group! {
         ring_pointer: [Size; 2],
         /// The room between that pointer and the innermost ring.
         ring_pointer_gap: Size,
+        /// The bar that marks the root on a keys grid: its width and its
+        /// depth (panel-widgets.md, Step grid, Layouts).
+        root_bar: [Size; 2],
+        /// The room between that bar and its key: past the playing strip,
+        /// so the bar stays where it is when the root plays.
+        root_bar_gap: Spacing,
     }
 }
 
