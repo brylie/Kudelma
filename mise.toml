@@ -173,11 +173,11 @@ run = [
 ]
 
 [tasks.wasm]
-description = "Build the engine crates, the audio codecs, music theory, the style definition, and the instrument lab for WebAssembly (hard rule 6, ADR-0054, ADR-0061, ADR-0067)"
+description = "Build the engine crates, the audio codecs, music theory, the style definition, the instrument lab, and the web player for WebAssembly (hard rule 6, ADR-0054, ADR-0061, ADR-0067, ADR-0089)"
 # Warnings as errors, as in CI. This target is built only here, so the flag
 # does not cause rebuilds of the native build.
 env = { RUSTFLAGS = "-D warnings" }
-run = "cargo build --target wasm32-unknown-unknown -p loom-rt -p loom-dsp -p loom-theory -p loom-midi -p loom-codecs -p loom-core -p loom-modules -p loom-patch -p loom-style -p loom-picture -p loom-analysis -p loom-lab --lib"
+run = "cargo build --target wasm32-unknown-unknown -p loom-rt -p loom-dsp -p loom-theory -p loom-midi -p loom-codecs -p loom-core -p loom-modules -p loom-patch -p loom-style -p loom-picture -p loom-analysis -p loom-lab -p loom-web --lib"
 
 [tasks.lab]
 description = "Serve the instrument lab: play, see, and measure a sound algorithm in the browser; it builds again when the source changes (docs/design/instrument-lab.md)"

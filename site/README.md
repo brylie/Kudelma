@@ -25,6 +25,15 @@ npm run dev
 
 Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `site/dist/`, and `npm run preview` serves that.
 
+## The live player
+
+`src/components/Player.astro` plays one patch with the real engine ([web player](../docs/design/web-player.md)). `featured.json` names the patch and the parameters its sliders turn. The worklet is `public/player/worklet.js`. Build the engine's file before a preview:
+
+```sh
+cargo build --profile web --target wasm32-unknown-unknown -p loom-web
+cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/   # git ignores it
+```
+
 ## Sound clips
 
 `scripts/clips.mjs` renders a clip of each patch in `featured.json` with `loom render`, brings the clips to one loudness, fades the end out, and packs them as FLAC ([ADR-0026](../docs/adr/0026-browser-demo-feasibility.md)). Every build renders them again, so a clip is never older than its patch. A patch that needs a player makes no sound here, and the script stops and says so.

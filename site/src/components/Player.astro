@@ -1,0 +1,179 @@
+---
+// Plays a patch with the LoomDSP engine in the page (docs/design/web-player.md).
+// Nothing is downloaded until Start. Without JavaScript, the panel says so.
+interface Props {
+  stem: string;
+  name: string;
+  /** Parameters of modules at the patch's top level, by the patch file's IDs. */
+  controls: { name: string; module: number; param: string }[];
+}
+const { stem, name, controls } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<div
+  class="player"
+  data-engine={`${base}player/loom_web.wasm`}
+  data-worklet={`${base}player/worklet.js`}
+  data-patch={`${base}library/patches/${stem}.ron`}
+  data-controls={JSON.stringify(controls)}
+  role="group"
+  aria-label={`${name}, live`}>
+  <noscript><p>This needs JavaScript. The clips on this page play without it.</p></noscript>
+  <canvas width="1200" height="240" aria-hidden="true"></canvas>
+  <div class="panel">
+    <button type="button" class="button">Start</button>
+    {controls.map((control, index) => (
+      <p class="slider">
+        <label for={`turn-${index}`}>{control.name}</label>
+        <output for={`turn-${index}`}></output>
+        <input id={`turn-${index}`} type="range" min="0" max="1" step="0.01" value="0.5" disabled>
+      </p>
+    ))}
+  </div>
+  <p class="hint" role="status">Press Start to load the engine (about 1.3 MB). The sliders work once it plays.</p>
+</div>
+
+<script>
+  type State = { index: number; position: number; value: Uint8Array };
+
+  for (const player of document.querySelectorAll<HTMLElement>(".player")) {
+    const button = player.querySelector("button")!;
+    const sliders = [...player.querySelectorAll("input")];
+    const outputs = [...player.querySelectorAll("output")];
+    const status = player.querySelector<HTMLElement>("[role=status]")!;
+    const canvas = player.querySelector("canvas")!;
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    let audio: AudioContext | null = null;
+    let node: AudioWorkletNode | null = null;
+    let level: GainNode | null = null;
+    let scope: AnalyserNode | null = null;
+    let playing = false;
+
+    const show = ({ index, position, value }: State, move: boolean) => {
+      const words = new TextDecoder().decode(value);
+      if (move) sliders[index].value = String(position);
+      sliders[index].setAttribute("aria-valuetext", words);
+      outputs[index].textContent = words;
+    };
+
+    /** The sound as a line. A player who asks for less motion gets none. */
+    const draw = () => {
+      const paint = canvas.getContext("2d")!;
+      const { width, height } = canvas;
+      paint.clearRect(0, 0, width, height);
+      paint.beginPath();
+      if (scope && playing && !still.matches) {
+        const samples = new Float32Array(scope.fftSize);
+        scope.getFloatTimeDomainData(samples);
+        samples.forEach((sample, n) => paint.lineTo((n / samples.length) * width, (0.5 - sample) * height));
+        requestAnimationFrame(draw);
+      } else {
+        paint.moveTo(0, height / 2);
+        paint.lineTo(width, height / 2);
+      }
+      paint.strokeStyle = "#35e6f5";
+      paint.lineWidth = 3;
+      paint.stroke();
+    };
+
+    const set = (on: boolean) => {
+      playing = on;
+      button.textContent = on ? "Stop" : "Start";
+      button.removeAttribute("aria-busy");
+    };
+
+    const close = () => {
+      node?.port.close();
+      void audio?.close();
+      audio = node = level = scope = null;
+      for (const slider of sliders) slider.disabled = true;
+    };
+
+    const fail = (reason: string) => {
+      console.error(`LoomDSP player: ${reason}`);
+      close();
+      set(false);
+      status.textContent = "The live version did not work in this browser. You can still hear the patch with the button at the top of the page.";
+    };
+
+    const bytes = async (url: string) => {
+      const reply = await fetch(url);
+      if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+      return new Uint8Array(await reply.arrayBuffer());
+    };
+
+    /** Loads everything and resolves when the patch is ready to sound. */
+    const load = async (context: AudioContext) => {
+      const { engine, worklet, patch, controls } = player.dataset;
+      const [code, text] = await Promise.all([bytes(engine!), bytes(patch!), context.audioWorklet.addModule(worklet!)]);
+      const encoder = new TextEncoder();
+      const wanted = (JSON.parse(controls!) as { module: number; param: string }[]).map(({ module, param }) => ({
+        module,
+        param: encoder.encode(param),
+      }));
+      const made = new AudioWorkletNode(context, "loom-patch", {
+        numberOfInputs: 0,
+        outputChannelCount: [2],
+        processorOptions: { engine: code, patch: text, controls: wanted },
+      });
+      node = made;
+      level = new GainNode(context, { gain: 0.7 });
+      scope = new AnalyserNode(context, { fftSize: 2048 });
+      made.connect(level).connect(scope).connect(context.destination);
+      made.onprocessorerror = () => fail("the audio thread stopped");
+      await new Promise<void>((resolve, reject) => {
+        made.port.onmessage = ({ data }) => {
+          if (data.ready) {
+            data.ready.forEach((state: State) => show(state, true));
+            for (const slider of sliders) slider.disabled = false;
+            resolve();
+          }
+          if (data.turned) show(data.turned, false);
+          if (data.refused) reject(new Error(new TextDecoder().decode(data.refused)));
+          if (data.failed) {
+            reject(new Error(data.failed));
+            if (playing) fail(data.failed);
+          }
+        };
+      });
+    };
+
+    const stop = () => {
+      if (!playing) return;
+      set(false);
+      status.textContent = "Stopped. Start goes on from the same place.";
+      // A short fade, so the stop does not click.
+      level!.gain.setTargetAtTime(0, audio!.currentTime, 0.02);
+      setTimeout(() => !playing && void audio?.suspend(), 150);
+    };
+
+    button.addEventListener("click", async () => {
+      if (button.getAttribute("aria-busy")) return;
+      if (playing) return stop();
+      document.dispatchEvent(new CustomEvent("loom:sound"));
+      button.setAttribute("aria-busy", "true");
+      try {
+        // Made and started inside the click, or some browsers keep it silent.
+        audio ??= new AudioContext({ latencyHint: "playback" });
+        void audio.resume();
+        if (!node) {
+          button.textContent = "Loading";
+          status.textContent = "Loading the engine and the patch.";
+          await load(audio);
+        }
+        level!.gain.setTargetAtTime(0.7, audio.currentTime, 0.02);
+        set(true);
+        status.textContent = "Playing. Turn the sliders.";
+        draw();
+      } catch (error) {
+        fail(String(error));
+      }
+    });
+
+    sliders.forEach((slider, index) =>
+      slider.addEventListener("input", () => node?.port.postMessage({ index, position: slider.valueAsNumber })),
+    );
+    document.addEventListener("loom:sound", stop);
+    draw();
+  }
+</script>

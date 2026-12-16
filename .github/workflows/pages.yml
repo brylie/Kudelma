@@ -33,6 +33,7 @@ on:
       - "crates/loom-cli/src/svg.rs"
       - "crates/loom-picture/src/**"
       - "crates/loom-style/src/**"
+      - "crates/loom-web/**"
       - "crates/loom-core/src/**"
       - "crates/loom-modules/src/**"
       - "crates/loom-patch/src/**"
@@ -46,6 +47,7 @@ on:
       - "crates/loom-cli/src/svg.rs"
       - "crates/loom-picture/src/**"
       - "crates/loom-style/src/**"
+      - "crates/loom-web/**"
       - "crates/loom-patch/src/metadata.rs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -101,6 +103,11 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - name: Render the sound clips
         run: node site/scripts/clips.mjs target/release/loom
+      - name: Build the web player
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --profile web --target wasm32-unknown-unknown -p loom-web
+          cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
       - name: Build the pages
         working-directory: site
         run: |

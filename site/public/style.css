@@ -151,3 +151,15 @@ section.wrap { padding-block: 3.5rem; }
 .filters summary { font-weight: 600; width: fit-content; }
 .filters details[open] summary { margin-bottom: 0.75rem; }
 .filters fieldset { margin-top: 0.75rem; }
+
+/* The live player: dark in both themes, like a module. */
+.player { --accent: #ff8a4c; --accent-fg: #15151a; --muted: #b9bac4; --fg: #ecece6; margin-top: 1.5rem; padding: 1.25rem; border-radius: 0.75rem; background: #1c1e23; color: var(--fg); }
+.player canvas { display: block; width: 100%; height: 8rem; border-radius: 0.5rem; background: #14151a; }
+.player .panel { display: grid; gap: 1.25rem 1.75rem; align-items: center; margin: 1.25rem 0 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.player button { font: inherit; font-weight: 600; border-radius: 999px; cursor: pointer; justify-self: start; min-width: 8rem; }
+.player button:focus-visible, .player input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.slider { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0; }
+.slider label { font-weight: 600; }
+.slider output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.slider input { width: 100%; height: 1.75rem; margin: 0; accent-color: var(--accent); }
+.player .hint { margin: 0; }

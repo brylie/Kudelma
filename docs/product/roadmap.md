@@ -276,7 +276,7 @@ Exit criteria:
 
 Go/no-go check before starting:
 - Does our UI layer (`loom-ui` on wgpu/WebGPU, with a web driver) run the canvas at 60 fps in current browsers?
-- Is the WASM engine fast enough for the reference patch inside an AudioWorklet?
+- Is the WASM engine fast enough for the reference patch inside an AudioWorklet? The [web player](../design/web-player.md) on the website plays one patch this way ([ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md)), which answers it for a patch of 36 modules and not yet for the reference patch.
 - Does someone in the community want to own this work?
 
 Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM-*), web runtime rules (NFR-WEB-*), ADR-0003.

@@ -45,3 +45,4 @@ __pycache__/
 /site/public/clips/
 /site/public/images/
 /site/public/library/
+/site/public/player/*.wasm

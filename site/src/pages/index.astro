@@ -3,10 +3,12 @@
 // every word about a patch comes from the library's own data (site/README.md).
 import Base from "../layouts/Base.astro";
 import Clip from "../components/Clip.astro";
+import Player from "../components/Player.astro";
 import { detail } from "../lib/library.js";
 import featured from "../lib/featured.json";
 const base = import.meta.env.BASE_URL;
 const hero = detail(featured.hero);
+const live = detail(featured.player.stem);
 const gallery = featured.gallery.map((stem) => ({ stem, ...detail(stem) }));
 ---
 <Base
@@ -22,10 +24,16 @@ const gallery = featured.gallery.map((stem) => ({ stem, ...detail(stem) }));
         <p class="lead">LoomDSP is a free modular synthesizer for your computer. Connect small modules, hear every change as you make it, and play the result live.</p>
         <div class="actions">
           <Clip stem={featured.hero} name={hero.name} label="Hear this patch" big />
-          <a class="button ghost" href="#get">Get LoomDSP</a>
+          <a class="button ghost" href="#play">Change it as it plays</a>
         </div>
       </div>
       <img class="canvas" src={`${base}images/patch-${featured.hero}.png`} width="2880" height="1300" alt={`The patch ${hero.name} in LoomDSP. ${hero.description}`}>
+    </section>
+
+    <section id="play" class="wrap">
+      <h2>Play one here</h2>
+      <p class="lead">This is the real LoomDSP engine, running {live.name} in your browser. Turn the sliders while it plays. Making your own patches needs the desktop app.</p>
+      <Player stem={featured.player.stem} name={live.name} controls={featured.player.controls} />
     </section>
 
     <section id="listen" class="wrap">

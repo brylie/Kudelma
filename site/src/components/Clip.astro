@@ -23,7 +23,7 @@ const src = `${import.meta.env.BASE_URL}clips/${stem}.flac`;
 </div>
 
 <script>
-  const clips = [...document.querySelectorAll<HTMLElement>(".clip")].map((clip) => {
+  for (const clip of document.querySelectorAll<HTMLElement>(".clip")) {
     const audio = clip.querySelector("audio")!;
     const button = clip.querySelector("button")!;
     const label = button.querySelector(".label")!;
@@ -41,8 +41,8 @@ const src = `${import.meta.env.BASE_URL}clips/${stem}.flac`;
     button.hidden = false;
     button.addEventListener("click", async () => {
       const playing = clip.classList.contains("playing");
-      // One clip at a time.
-      clips.forEach((other) => other.stop());
+      // One sound at a time: every clip, and the player, stops on this event.
+      document.dispatchEvent(new CustomEvent("loom:sound"));
       if (playing) return;
       problem.textContent = "";
       show(true);
@@ -60,6 +60,6 @@ const src = `${import.meta.env.BASE_URL}clips/${stem}.flac`;
       const done = audio.duration > 0 ? audio.currentTime / audio.duration : 0;
       button.style.setProperty("--done", `${done * 100}%`);
     });
-    return { stop };
-  });
+    document.addEventListener("loom:sound", stop);
+  }
 </script>
