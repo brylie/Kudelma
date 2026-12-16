@@ -75,27 +75,30 @@ These are the [outline's levels](canvas-accessibility.md#2-levels-of-detail), in
 3. **Equal places go by module ID.** Two modules at the same place take two rows, the lower ID first. *Why:* the same patch always gives the same picture, and no icon covers another.
 4. **It is never saved.** It is worked out from the tiles' places, when one of them, or a cable, changes. *Why:* two sets of places would drift apart.
 5. **Sizes are the `picture` tokens** of the library picture: the square, the icon, the radius, the lines, and 11 px names. A column is `picture.square` plus `picture.column_gap`, and a row is `picture.row`. No name is left out at 100%. *Why:* a player who knows the pictures on the site can read this view at once.
-6. **One line for each pair of connected modules,** coloured by signal type and thicker for stereo. Modulation is dashed, and dotted when it is off. Lines go round names and icons, as in the library picture.
+6. **One line for each pair of connected modules,** coloured by signal type and thicker for stereo. Modulation is dashed, and dotted when it is off.
+7. **Every line is one smooth arc** from the right edge of the source to the left edge of the target. It has no corners, and it does not follow the rows and columns as a line of the library picture does. *Why:* this view is for how the sound flows, and one curve is easy to follow with the eye (Brylie, 2026-12-16).
+8. **An arc bends clear of the icons it passes.** Of the arcs that cross the fewest other icons, the shortest is used, and one that stays off the names is preferred. In a very full patch an arc can still pass behind an icon or a name. *Why:* a line that goes behind an icon looks connected to it. An arc also shows a cable that skips over its neighbour, which a straight line hides.
+9. **Arcs count when a patch is fitted to the screen,** as one can rise above the top row.
 
 ### The change
 
-7. **The change is one move of 280 ms and not a blend tied to the wheel.** The canvas never rests between the two views. *Why:* a half-shrunk tile can be neither read nor used.
-8. **The two edges are apart:** 68.2% on the way out, the edge of the Reduced step, and 75% on the way in. *Why:* with one edge, a small movement of the fingers would switch the view back and forth.
-9. **The anchor stays in place.** It is the module under the pointer, or the nearest one. From the keyboard, it is the focused module, then the selected one, then the one nearest the middle. If the whole patch fits in icons view, the patch then slides only as far as it must to be in view.
-10. **Reduced motion changes the view at once,** with no movement. *Why:* large movement on screen makes some people ill (WCAG 2.2, SC 2.3.3).
-11. **It reads the patch and never writes to it.** A change of view is no undo step and does not mark the patch as changed.
+10. **The change is one move of 280 ms and not a blend tied to the wheel.** The canvas never rests between the two views. *Why:* a half-shrunk tile can be neither read nor used.
+11. **The two edges are apart:** 68.2% on the way out, the edge of the Reduced step, and 75% on the way in. *Why:* with one edge, a small movement of the fingers would switch the view back and forth.
+12. **The anchor stays in place.** It is the module under the pointer, or the nearest one. From the keyboard, it is the focused module, then the selected one, then the one nearest the middle. If the whole patch fits in icons view, the patch then slides only as far as it must to be in view.
+13. **Reduced motion changes the view at once,** with no movement. *Why:* large movement on screen makes some people ill (WCAG 2.2, SC 2.3.3).
+14. **It reads the patch and never writes to it.** A change of view is no undo step and does not mark the patch as changed.
 
 ### Focus and screen readers
 
-12. **Focus stays on the same module.** When a control or a port has the focus on the way out, the module's icon takes it. On the way back it returns to that control or port, if the focus has not moved. *Why:* focus is never on something that is not drawn.
-13. **The change is said once,** politely: the view, then the focused module at its new level. "Icons. Arpeggiator. From Chord. To Sine, Envelope 18." With nothing focused, it says the patch level. *Why:* the arrow keys do different things in the two views, so the player must know which one they are in.
-14. **Arrow keys walk between icons, and move tiles in tiles view.** *Why:* an icon has no place of its own that could be moved, and a grid of things is walked with the arrow keys (WAI-ARIA APG, Grid pattern).
-15. **The outline stays as it is.** It gives the order of the signal, and icons view gives the place. Both read the patch map, so they never disagree.
+15. **Focus stays on the same module.** When a control or a port has the focus on the way out, the module's icon takes it. On the way back it returns to that control or port, if the focus has not moved. *Why:* focus is never on something that is not drawn.
+16. **The change is said once,** politely: the view, then the focused module at its new level. "Icons. Arpeggiator. From Chord. To Sine, Envelope 18." With nothing focused, it says the patch level. *Why:* the arrow keys do different things in the two views, so the player must know which one they are in.
+17. **Arrow keys walk between icons, and move tiles in tiles view.** *Why:* an icon has no place of its own that could be moved, and a grid of things is walked with the arrow keys (WAI-ARIA APG, Grid pattern).
+18. **The outline stays as it is.** It gives the order of the signal, and icons view gives the place. Both read the patch map, so they never disagree.
 
 ### What icons view does not do
 
-16. **No cable is made or removed in icons view.** *Why:* one line stands for every cable between two modules, so the picture can not say which port is meant.
-17. **The small map is hidden in icons view when it is set to Auto and the whole patch fits.** *Why:* it would show the same thing twice.
+19. **No cable is made or removed in icons view.** *Why:* one line stands for every cable between two modules, so the picture can not say which port is meant.
+20. **The small map is hidden in icons view when it is set to Auto and the whole patch fits.** *Why:* it would show the same thing twice.
 
 ## What was measured
 
@@ -111,12 +114,13 @@ The one that does not fit is the benchmark of 97 modules, at 1,564 by 864 px. It
 ## Acceptance criteria
 
 - [ ] For every library patch, the tightened layout keeps rule 1 for each pair of modules, and no two icons are in one place.
+- [ ] Every line is a single curve with no corner. In the library patches, no arc that crosses an icon is used where one of the arcs tried crosses none.
 - [ ] The same patch gives the same layout each time, and a change of view leaves the patch file and the undo history as they were.
 - [ ] Zooming out at 68.2% and in at 75% changes the view once each; moving between them changes nothing.
 - [ ] The anchor's centre moves by less than 1 px through the change, when the patch does not need to slide.
 - [ ] With reduced motion, the first frame after the change is the final one.
 - [ ] A focused knob gives its focus to the icon on the way out, and has it again on the way in.
-- [ ] The change is announced once, in the words of rule 13.
+- [ ] The change is announced once, in the words of rule 16.
 - [ ] Every action in the two tables works with the keyboard alone, with no F-key, Page Up, Page Down, Home, End, or number pad.
 - [ ] The change holds the canvas's frame budget with the 97-module patch.
 - [ ] A player who uses a screen reader can find a named module, say what feeds it, and reach its first knob. (manual)
