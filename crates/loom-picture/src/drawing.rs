@@ -1,7 +1,7 @@
 //! A level turned into squares, lines, and text, in finished pixels
 //! (patch-library.md, The picture).
 
-use crate::arc::{Field, bends};
+use crate::curve::{self, CLEAR, Gate};
 use crate::layout::{Columns, Edge, Heights, Pair, Room, Spaces};
 use crate::{Level, LevelTile, Link, LinkKind, TileIcon};
 use loom_style::text::{fit_label, text_width};
@@ -23,6 +23,8 @@ const WIDER: f32 = 1.1;
 const MOST_LINES: usize = 2;
 /// How far under its square a module's line to itself runs.
 const OWN_LOOP: f32 = 8.0;
+/// The space between two lines that pass in one free place.
+const APART: f32 = 7.0;
 /// The furthest a line that goes back reaches into a gap.
 const BEND: f32 = 16.0;
 
@@ -189,15 +191,10 @@ impl Drawing {
                 Rect::new(at, Size::new(picture.square, room.above + half))
             })
             .collect();
-        let field = Field {
-            tiles: &covered,
-            size,
-            row: picture.row,
-            gap: across.gap,
-        };
-        let bends = bends();
+        places.lift_returns(&columns, &covered);
+        let ways = places.forward_ways(&columns, &covered, size.height);
         let lines = links.iter().filter_map(|(pair, link)| {
-            let (start, steps) = places.way(&columns, *pair, &field, &bends)?;
+            let (start, steps) = places.way(&columns, *pair, &ways)?;
             let (colour, width, dash) = look(link, style);
             Some(DrawnLine {
                 start,
@@ -309,52 +306,155 @@ impl Places {
         self.bottom += by;
     }
 
-    /// A line's start and its way to its end: one arc where one is clear, and
-    /// otherwise the way the layout keeps free for it.
-    fn way(&self, columns: &Columns, pair: Pair, field: &Field, bends: &[(f32, f32)]) -> Option<(Point, Vec<Step>)> {
+    /// Where a line between two tiles starts and ends.
+    fn ends(&self, pair: Pair) -> (Point, Point) {
         let (from, to) = (self.middles[pair.0], self.middles[pair.1]);
         let half = self.across.square / 2.0;
-        let (start, end) = (Point::new(from.x + half, from.y), Point::new(to.x - half, to.y));
-        if pair.0 != pair.1
-            && let Some([a, b]) = field.arc(start, end, pair, bends)
-        {
-            let flat = a.y == start.y && b.y == start.y && end.y == start.y;
-            return Some((
-                start,
-                vec![if flat {
-                    Step::Line(end)
-                } else {
-                    Step::Curve([a, b, end])
-                }],
-            ));
+        (Point::new(from.x + half, from.y), Point::new(to.x - half, to.y))
+    }
+
+    /// The way of each forward line: its plain curve where that is clear, and
+    /// otherwise the gentlest line through the nearest free places.
+    fn forward_ways(&self, columns: &Columns, covered: &[Rect], height: f32) -> Vec<Vec<Step>> {
+        let free: Vec<Vec<(f32, f32)>> = (0..columns.count())
+            .map(|column| free(columns, column, covered, height))
+            .collect();
+        let mut ways: Vec<Vec<Step>> = Vec::new();
+        // Each line with no plain curve, with its first column and its place
+        // in each.
+        let mut bound: Vec<(usize, usize, Vec<usize>)> = Vec::new();
+        // How high the straight way between a line's ends is in a column.
+        let straight = |line: usize, column: usize| {
+            let (start, end) = self.ends(columns.forward[line]);
+            let x = self.across.left(column) + self.across.square / 2.0;
+            start.y + (end.y - start.y) * (x - start.x) / (end.x - start.x)
+        };
+        for (line, &pair) in columns.forward.iter().enumerate() {
+            let (start, end) = self.ends(pair);
+            ways.push(match curve::plain(start, end, covered, pair) {
+                Some(_) if start.y == end.y => vec![Step::Line(end)],
+                Some([a, b]) => vec![Step::Curve([a, b, end])],
+                None => {
+                    let first = columns.of[pair.0].map_or(0, |of| of + 1);
+                    let last = columns.of[pair.1].unwrap_or(first);
+                    let places: Vec<&[(f32, f32)]> = free[first..last].iter().map(Vec::as_slice).collect();
+                    let heights: Vec<f32> = (first..last).map(|column| straight(line, column)).collect();
+                    bound.push((line, first, curve::channels(start.y, end.y, &places, &heights)));
+                    Vec::new()
+                }
+            });
         }
+        for (line, first, chosen) in &bound {
+            let gates: Vec<Gate> = chosen
+                .iter()
+                .enumerate()
+                .map(|(passed, &place)| {
+                    let column = first + passed;
+                    let (top, bottom) = free[column][place];
+                    // The lines that share this place keep their order in it.
+                    let here = |other: usize| (straight(other, column), other);
+                    let shares = bound.iter().filter(|(_, first, chosen)| {
+                        column.checked_sub(*first).and_then(|passed| chosen.get(passed)) == Some(&place)
+                    });
+                    let (mut over, mut under) = (0.0, 0.0);
+                    for (other, ..) in shares.filter(|(other, ..)| other != line) {
+                        if here(*other) < here(*line) {
+                            over += 1.0;
+                        } else {
+                            under += 1.0;
+                        }
+                    }
+                    let apart = APART.min((bottom - top) / (over + under + 1.0));
+                    Gate {
+                        across: (self.across.left(column), self.across.right(column)),
+                        between: (top + over * apart, bottom - under * apart),
+                    }
+                })
+                .collect();
+            let (start, end) = self.ends(columns.forward[*line]);
+            ways[*line] = curve::eased(start, end, &gates).into_iter().map(Step::Curve).collect();
+        }
+        ways
+    }
+
+    /// A line's start and its way to its end, from `ways` for a forward line.
+    fn way(&self, columns: &Columns, pair: Pair, ways: &[Vec<Step>]) -> Option<(Point, Vec<Step>)> {
+        let (start, end) = self.ends(pair);
         if let Ok(at) = columns.forward.binary_search(&pair) {
-            let first = columns.of[pair.0]? + 1;
-            let mut steps = Vec::new();
-            let mut now = start;
-            for (passed, &lane) in self.heights.lanes[at].iter().enumerate() {
-                let column = first + passed;
-                steps.push(bend(now, Point::new(self.across.left(column), lane)));
-                now = Point::new(self.across.right(column), lane);
-                steps.push(Step::Line(now));
-            }
-            steps.push(bend(now, end));
-            return Some((start, steps));
+            return Some((start, ways[at].clone()));
         }
         let at = columns.back.binary_search(&pair).ok()?;
-        let low = self.heights.back[at].unwrap_or(from.y + half + OWN_LOOP);
-        Some((start, under(start, end, low, BEND.min(self.across.gap / 2.0 - 2.0))))
+        Some((start, under(start, end, self.low(pair, at), self.bend())))
+    }
+
+    /// How far a line that goes back reaches into a gap.
+    fn bend(&self) -> f32 {
+        BEND.min(self.across.gap / 2.0 - 2.0)
+    }
+
+    /// How low the line of the pair `at` in `columns.back` runs.
+    fn low(&self, pair: Pair, at: usize) -> f32 {
+        self.heights.back[at].unwrap_or(self.middles[pair.0].y + self.across.square / 2.0 + OWN_LOOP)
+    }
+
+    /// Moves each line that goes back up to the first free place under the
+    /// two tiles it joins, the shortest line first. One with no such place
+    /// keeps its lane under everything.
+    fn lift_returns(&mut self, columns: &Columns, covered: &[Rect]) {
+        let mut lines: Vec<usize> = (0..columns.back.len())
+            .filter(|&at| self.heights.back[at].is_some())
+            .collect();
+        let length = |at: usize| {
+            let (start, end) = self.ends(columns.back[at]);
+            start.x - end.x
+        };
+        lines.sort_by(|&a, &b| length(a).total_cmp(&length(b)).then(a.cmp(&b)));
+        let mut taken: Vec<(f32, f32, f32)> = Vec::new();
+        for at in lines {
+            let pair = columns.back[at];
+            let (start, end) = self.ends(pair);
+            let lane = self.low(pair, at);
+            let first = start.y.max(end.y) + self.across.square / 2.0 + OWN_LOOP;
+            let apart = |low: f32| {
+                let beside = |&(left, right, other): &(f32, f32, f32)| {
+                    left < start.x && end.x < right && (other - low).abs() < APART
+                };
+                !taken.iter().any(beside)
+            };
+            let clear = |low: f32| {
+                let mut now = start;
+                under(start, end, low, self.bend()).into_iter().all(|step| {
+                    let (a, b, to) = match step {
+                        Step::Line(to) => (now, to, to),
+                        Step::Curve([a, b, to]) => (a, b, to),
+                    };
+                    let from = std::mem::replace(&mut now, to);
+                    curve::clears([from, a, b, to], covered, pair)
+                })
+            };
+            let tried = (0..).map(|step| first + step as f32).take_while(|&low| low < lane);
+            let low = tried.into_iter().find(|&low| apart(low) && clear(low)).unwrap_or(lane);
+            taken.push((end.x, start.x, low));
+            self.heights.back[at] = Some(low);
+        }
     }
 }
 
-/// The step from one column to the next: straight when the heights are the
-/// same, and otherwise a curve that leaves and arrives level.
-fn bend(from: Point, to: Point) -> Step {
-    if from.y == to.y {
-        return Step::Line(to);
+/// The places in a column where a line can pass, from the top: between its
+/// squares and names, and over and under them all.
+fn free(columns: &Columns, column: usize, covered: &[Rect], height: f32) -> Vec<(f32, f32)> {
+    let here = covered.iter().zip(&columns.of).filter(|(_, of)| **of == Some(column));
+    let mut rects: Vec<&Rect> = here.map(|(rect, _)| rect).collect();
+    rects.sort_by(|a, b| a.y.total_cmp(&b.y));
+    let mut top = CLEAR;
+    let mut places = Vec::new();
+    for rect in rects {
+        places.push((top, rect.y - CLEAR));
+        top = rect.y + rect.height + CLEAR;
     }
-    let middle = (from.x + to.x) / 2.0;
-    Step::Curve([Point::new(middle, from.y), Point::new(middle, to.y), to])
+    places.push((top, height - CLEAR));
+    places.retain(|(top, bottom)| top <= bottom);
+    places
 }
 
 /// The way back from a tile's right edge to a left edge: round in the gap

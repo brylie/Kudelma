@@ -6,6 +6,7 @@ use loom_patch::{Patch, PreparedPatch};
 use loom_style::DARK;
 use loom_style::text::text_width;
 use loom_ui_core::{Point, Rect};
+use std::collections::BTreeMap;
 
 /// A patch text, ready to draw.
 fn prepared(text: &str) -> PreparedPatch {
@@ -405,36 +406,91 @@ fn directions(line: &DrawnLine) -> Vec<(Point, Point)> {
     found
 }
 
-/// No line has a corner, and nearly every line of the library is one arc.
-/// The others go the way the layout keeps free, where no arc tried is clear.
+/// How far a line goes above or below the heights of its two ends.
+fn swing(line: &DrawnLine) -> f32 {
+    let points = along(line);
+    let end = points.last().unwrap_or(&line.start).y;
+    let (top, bottom) = (line.start.y.min(end), line.start.y.max(end));
+    points.iter().map(|p| (top - p.y).max(p.y - bottom)).fold(0.0, f32::max)
+}
+
+/// True when a column between a line's ends has no free place, tall enough
+/// for a line and its space, within `reach` of the heights of those ends.
+fn is_shut(drawing: &Drawing, line: &DrawnLine, reach: f32) -> bool {
+    let end = *along(line).last().unwrap_or(&line.start);
+    let (top, bottom) = (line.start.y.min(end.y) - reach, line.start.y.max(end.y) + reach);
+    let passed = |tile: &&DrawnTile| tile.square.x >= line.start.x && tile.square.x + tile.square.width <= end.x;
+    // The layout also keeps the leading over a name's letters free.
+    let needed = 2.0 * crate::curve::CLEAR + 3.0;
+    let mut columns: BTreeMap<i32, Vec<(f32, f32)>> = BTreeMap::new();
+    for tile in drawing.tiles.iter().filter(passed) {
+        let top = name_box(tile, drawing.text_size).map_or(tile.square.y, |name| name.y);
+        let covered = (top, tile.square.y + tile.square.height);
+        columns.entry(tile.square.x as i32).or_default().push(covered);
+    }
+    columns.values_mut().any(|covered| {
+        covered.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut free = top;
+        for &(from, to) in covered.iter() {
+            if from.min(bottom) - free >= needed {
+                return false;
+            }
+            free = free.max(to);
+        }
+        bottom - free < needed
+    })
+}
+
+/// Lines are calm in every library picture: no corner, level where they
+/// leave and arrive, and forwards never more than one row above or below
+/// their two ends, unless a column is shut that far. Nearly all are one plain curve between those heights.
 #[test]
-fn lines_are_smooth_arcs() {
-    let (mut arcs, mut all) = (0, 0);
+fn lines_are_calm() {
+    let (mut plain, mut all) = (0, 0);
     for (stem, patch) in every_library_patch() {
         let drawing = Drawing::new(&Level::new(&patch), &DARK, SITE_WIDTH);
         for line in &drawing.lines {
-            all += 1;
-            arcs += usize::from(line.steps.len() == 1);
-            for pair in directions(line).windows(2) {
+            let directions = directions(line);
+            for pair in directions.windows(2) {
                 let (into, out) = (pair[0].1, pair[1].0);
-                let along = into.x * out.x + into.y * out.y;
-                assert!(along > 0.999, "{stem}: a corner in {line:?}");
+                assert!(into.x * out.x + into.y * out.y > 0.999, "{stem}: a corner in {line:?}");
+            }
+            for level in [directions[0].0, directions[directions.len() - 1].1] {
+                assert!(level.x > 0.999, "{stem}: an end that is not level in {line:?}");
+            }
+            let end = along(line).last().unwrap().x;
+            if end < line.start.x {
+                continue;
+            }
+            all += 1;
+            let swing = swing(line);
+            let row = DARK.picture.row;
+            assert!(
+                swing <= row || is_shut(&drawing, line, row),
+                "{stem}: {swing} px out: {:?}",
+                line.start
+            );
+            if line.steps.len() == 1 {
+                plain += 1;
+                assert!(swing < 0.01, "{stem}: {swing} px out");
             }
         }
     }
-    assert!(arcs * 20 > all * 19, "{arcs} of {all} lines are one arc");
+    assert!(plain * 10 > all * 9, "{plain} of {all} lines are plain");
 }
 
-/// A cable that skips over a tile of its row bends round it, and one that
-/// goes back turns round in one arc.
+/// A cable that skips over a tile of its row goes round it by little more
+/// than the tile needs, and one that goes back runs close under the tiles.
 #[test]
-fn an_arc_bends_round_what_it_passes() {
+fn a_line_goes_round_by_as_little_as_it_can() {
     let level = row(&["Saw", "Filter", "Mixer"], &[(0, 1), (1, 2), (0, 2), (2, 0)]);
     let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
     check("a skip and a loop", &drawing);
-    for line in &drawing.lines {
-        assert_eq!(line.steps.len(), 1, "{line:?}");
-    }
+    let square = drawing.tiles[1].square;
+    let below = swing(&drawing.lines[2]);
+    assert!(below > 0.0 && below < square.height + 20.0, "{below}");
+    let back = swing(&drawing.lines[3]);
+    assert!(back > square.height / 2.0 && back < square.height, "{back}");
 }
 
 /// The gap between columns shrinks only when the picture would be too wide,
