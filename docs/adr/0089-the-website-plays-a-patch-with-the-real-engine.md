@@ -32,5 +32,5 @@ It is a demonstration, not a supported runtime. Nothing else may come to depend 
 - A visitor can play a living patch with no install.
 - Every publish of the site builds and ships the engine for the web, so a change that breaks it there shows early.
 - The engine's file, about 1.3 MB compressed, is inside the 2 MB of NFR-WEB-03 with every module in it. It is downloaded only when a visitor presses Start.
-- The sound is not bit-identical to the desktop's. The maths functions of the two platforms differ in the last digits, and a patch that feeds back on itself makes that grow. The player makes no promise of the same sound.
+- The sound is not bit-identical to the desktop's. Over 24 seconds the largest difference of a sample was 0.009 for this patch and 0.12 for another. The likely cause, not tested, is that the platforms' maths functions differ in their last digits. This conflicts with [vision](../product/vision.md) principle 15, the same patch giving the same sound bit for bit on any computer. The player does not keep that promise yet, and the principle stands. `loom_dsp::exact`, which gives the same bits on every machine, is the existing way to close the gap.
 - `loom-web` is one more crate to keep building.

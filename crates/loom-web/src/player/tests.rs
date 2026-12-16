@@ -19,10 +19,29 @@ fn peak(player: &mut Player, blocks: usize) -> f32 {
         .fold(0.0, |peak, sample| peak.max(sample.abs()))
 }
 
+/// The part of the site's own list that describes the live player: the
+/// patch's file name, then its sliders.
+fn featured() -> (String, String) {
+    let list = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../site/src/lib/featured.json");
+    let list = std::fs::read_to_string(list).unwrap();
+    let section = after(&list, "\"player\"").to_string();
+    (quoted(after(&section, "\"stem\":")), section)
+}
+
+/// What follows `key` in `text`.
+fn after<'a>(text: &'a str, key: &str) -> &'a str {
+    text.split_once(key).unwrap().1
+}
+
+/// The first quoted word of `text`.
+fn quoted(text: &str) -> String {
+    text.split('"').nth(1).unwrap().to_string()
+}
+
 /// The website's patch sounds with nobody playing it, in both channels.
 #[test]
 fn the_websites_patch_plays_itself() {
-    let mut player = Player::open(&library("drifting-bed"), RATE).unwrap();
+    let mut player = Player::open(&library(&featured().0), RATE).unwrap();
     let (mut left, mut right) = (0.0f32, 0.0f32);
     for _ in 0..1500 {
         let (l, r) = player.run().split_at(BLOCK);
@@ -38,18 +57,13 @@ fn the_websites_patch_plays_itself() {
 /// browser. The names are read from the site's own list.
 #[test]
 fn the_websites_sliders_are_in_its_patch() {
-    let list = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../site/src/lib/featured.json");
-    let list = std::fs::read_to_string(list).unwrap();
-    let after = |text: &str, key: &str| text.split_once(key).unwrap().1.to_string();
-    let quoted = |text: &str| text.split('"').nth(1).unwrap().to_string();
-    let section = after(&list, "\"player\"");
-    let stem = quoted(&after(&section, "\"stem\":"));
+    let (stem, section) = featured();
     let mut player = Player::open(&library(&stem), RATE).unwrap();
     let controls: Vec<&str> = section.split("\"module\":").skip(1).collect();
     assert!(!controls.is_empty());
     for control in controls {
         let digits: String = control.trim().chars().take_while(char::is_ascii_digit).collect();
-        let param = quoted(&after(control, "\"param\":"));
+        let param = quoted(after(control, "\"param\":"));
         let module = digits.parse().unwrap();
         assert!(player.control(module, &param).is_some(), "{module} {param}");
     }

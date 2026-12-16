@@ -20,7 +20,7 @@ The front page has a panel with a Start button, a picture of the sound, and a fe
 2. **The patch is the library's own file,** unchanged.
 3. **A slider turns one parameter of one module** at the patch's top level. It starts where the patch has it, moves with the parameter's own mapping, and shows the value in the app's words, rounded to three digits.
 4. **Stop keeps the place.** Start goes on from there.
-5. **One sound at a time.** The player and the sound clips stop each other.
+5. **One sound at a time.** The player and the sound clips stop each other. A clip that starts while the player still loads ends the load.
 6. **The output safety stage is on,** as in the desktop app, and the player is a little quieter than full level.
 7. **A failure is said in words** and points to the recorded clip. The rest of the page still works.
 8. **The page says it is not the editor:** making patches needs the desktop app.

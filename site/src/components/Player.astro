@@ -48,6 +48,8 @@ const base = import.meta.env.BASE_URL;
     let level: GainNode | null = null;
     let scope: AnalyserNode | null = null;
     let playing = false;
+    /** The load under way. Another sound aborts it. */
+    let loading: AbortController | null = null;
 
     const show = ({ index, position, value }: State, move: boolean) => {
       const words = new TextDecoder().decode(value);
@@ -83,6 +85,8 @@ const base = import.meta.env.BASE_URL;
     };
 
     const close = () => {
+      loading?.abort();
+      loading = null;
       node?.port.close();
       void audio?.close();
       audio = node = level = scope = null;
@@ -96,16 +100,22 @@ const base = import.meta.env.BASE_URL;
       status.textContent = "The live version did not work in this browser. You can still hear the patch with the button at the top of the page.";
     };
 
-    const bytes = async (url: string) => {
-      const reply = await fetch(url);
+    const bytes = async (url: string, signal: AbortSignal) => {
+      const reply = await fetch(url, { signal });
       if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
       return new Uint8Array(await reply.arrayBuffer());
     };
 
-    /** Loads everything and resolves when the patch is ready to sound. */
-    const load = async (context: AudioContext) => {
+    /** Loads everything and resolves when the patch is ready to sound. An
+        aborted load throws, or never resolves, and changes nothing here. */
+    const load = async (context: AudioContext, signal: AbortSignal) => {
       const { engine, worklet, patch, controls } = player.dataset;
-      const [code, text] = await Promise.all([bytes(engine!), bytes(patch!), context.audioWorklet.addModule(worklet!)]);
+      const [code, text] = await Promise.all([
+        bytes(engine!, signal),
+        bytes(patch!, signal),
+        context.audioWorklet.addModule(worklet!),
+      ]);
+      signal.throwIfAborted();
       const encoder = new TextEncoder();
       const wanted = (JSON.parse(controls!) as { module: number; param: string }[]).map(({ module, param }) => ({
         module,
@@ -122,6 +132,7 @@ const base = import.meta.env.BASE_URL;
       made.connect(level).connect(scope).connect(context.destination);
       made.onprocessorerror = () => fail("the audio thread stopped");
       await new Promise<void>((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
         made.port.onmessage = ({ data }) => {
           if (data.ready) {
             data.ready.forEach((state: State) => show(state, true));
@@ -139,6 +150,12 @@ const base = import.meta.env.BASE_URL;
     };
 
     const stop = () => {
+      if (loading) {
+        close();
+        set(false);
+        status.textContent = "Stopped before it had loaded.";
+        return;
+      }
       if (!playing) return;
       set(false);
       status.textContent = "Stopped. Start goes on from the same place.";
@@ -152,6 +169,7 @@ const base = import.meta.env.BASE_URL;
       if (playing) return stop();
       document.dispatchEvent(new CustomEvent("loom:sound"));
       button.setAttribute("aria-busy", "true");
+      const attempt = new AbortController();
       try {
         // Made and started inside the click, or some browsers keep it silent.
         audio ??= new AudioContext({ latencyHint: "playback" });
@@ -159,14 +177,17 @@ const base = import.meta.env.BASE_URL;
         if (!node) {
           button.textContent = "Loading";
           status.textContent = "Loading the engine and the patch.";
-          await load(audio);
+          loading = attempt;
+          await load(audio, attempt.signal);
+          loading = null;
         }
         level!.gain.setTargetAtTime(0.7, audio.currentTime, 0.02);
         set(true);
         status.textContent = "Playing. Turn the sliders.";
         draw();
       } catch (error) {
-        fail(String(error));
+        // Another sound took over while this one loaded, which is no fault.
+        if (!attempt.signal.aborted) fail(String(error));
       }
     });
 
