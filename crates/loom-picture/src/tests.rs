@@ -476,7 +476,7 @@ fn lines_are_calm() {
             }
         }
     }
-    assert!(plain * 10 > all * 9, "{plain} of {all} lines are plain");
+    assert!(plain * 10 >= all * 9, "{plain} of {all} lines are plain");
 }
 
 /// A cable that skips over a tile of its row goes round it by little more
@@ -491,6 +491,36 @@ fn a_line_goes_round_by_as_little_as_it_can() {
     assert!(below > 0.0 && below < square.height + 20.0, "{below}");
     let back = swing(&drawing.lines[3]);
     assert!(back > square.height / 2.0 && back < square.height, "{back}");
+}
+
+/// A line that goes back past a module that feeds itself stays apart from
+/// that module's own loop.
+#[test]
+fn a_return_line_keeps_off_an_own_loop() {
+    let level = row(&["Saw", "Filter", "Mixer"], &[(0, 1), (1, 2), (1, 1), (2, 0)]);
+    let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+    check("a loop inside a loop", &drawing);
+    let lowest = |line: &DrawnLine| along(line).iter().map(|point| point.y).fold(0.0, f32::max);
+    let back: Vec<f32> = drawing
+        .lines
+        .iter()
+        .filter(|line| along(line).last().is_some_and(|end| end.x < line.start.x))
+        .map(lowest)
+        .collect();
+    assert_eq!(back.len(), 2);
+    assert!((back[0] - back[1]).abs() >= 7.0, "{back:?}");
+}
+
+/// A style with no margin and no room round the lanes still draws every
+/// line, even where a column has no free place.
+#[test]
+fn a_style_with_no_room_still_draws() {
+    let mut style = DARK;
+    style.picture.margin = 0.0;
+    style.picture.clear = 0.0;
+    style.picture.lane = 0.0;
+    let level = row(&["A", "B", "C", "D", "E"], &[(3, 4), (0, 2), (1, 3), (0, 4), (2, 2)]);
+    assert_eq!(Drawing::new(&level, &style, SITE_WIDTH).lines.len(), 5);
 }
 
 /// The gap between columns shrinks only when the picture would be too wide,

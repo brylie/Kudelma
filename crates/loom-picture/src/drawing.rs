@@ -409,7 +409,14 @@ impl Places {
             start.x - end.x
         };
         lines.sort_by(|&a, &b| length(a).total_cmp(&length(b)).then(a.cmp(&b)));
-        let mut taken: Vec<(f32, f32, f32)> = Vec::new();
+        // A module's own loop does not move, so the others keep off it.
+        let own = (0..columns.back.len()).filter(|&at| self.heights.back[at].is_none());
+        let mut taken: Vec<(f32, f32, f32)> = own
+            .map(|at| {
+                let (start, end) = self.ends(columns.back[at]);
+                (end.x, start.x, self.low(columns.back[at], at))
+            })
+            .collect();
         for at in lines {
             let pair = columns.back[at];
             let (start, end) = self.ends(pair);
@@ -441,7 +448,7 @@ impl Places {
 }
 
 /// The places in a column where a line can pass, from the top: between its
-/// squares and names, and over and under them all.
+/// squares and names, and over and under them all. There is always one.
 fn free(columns: &Columns, column: usize, covered: &[Rect], height: f32) -> Vec<(f32, f32)> {
     let here = covered.iter().zip(&columns.of).filter(|(_, of)| **of == Some(column));
     let mut rects: Vec<&Rect> = here.map(|(rect, _)| rect).collect();
@@ -454,6 +461,11 @@ fn free(columns: &Columns, column: usize, covered: &[Rect], height: f32) -> Vec<
     }
     places.push((top, height - CLEAR));
     places.retain(|(top, bottom)| top <= bottom);
+    if places.is_empty() {
+        // Only a style with almost no room comes here. The line goes as low
+        // as the picture allows.
+        places.push((height, height));
+    }
     places
 }
 
