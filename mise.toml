@@ -365,6 +365,19 @@ raw = true
 description = "Copy new Claude Code transcripts and spool files into the devtel archive"
 run = "python3 scripts/devtel/devtel.py import"
 
+[tasks.devtel-ci-import]
+description = "Read new GitHub Actions runs through gh into the devtel archive (the only devtel task that uses the network)"
+usage = 'flag "--days <days>" default="14" help="How many days back"'
+run = "python3 scripts/devtel/devtel.py ci-import --days ${usage_days}"
+
+[tasks.devtel-ci-report]
+description = "Print how long CI takes: runs, jobs, steps, the weekly trend, and the slowest tests"
+usage = """
+flag "--days <days>" default="14" help="How many days back"
+flag "--branch <branch>" default="" help="Only the runs of this branch"
+"""
+run = 'python3 scripts/devtel/devtel.py ci-report --days ${usage_days} --branch "${usage_branch}"'
+
 [tasks.reference-report]
 description = "List the reference renders that are not bit-identical to this machine's render (rewrites nothing)"
 run = "python scripts/reference_report.py"
