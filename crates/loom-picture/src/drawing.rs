@@ -1,6 +1,7 @@
 //! A level turned into squares, lines, and text, in finished pixels
 //! (patch-library.md, The picture).
 
+use crate::arc::{Field, bends};
 use crate::layout::{Columns, Edge, Heights, Pair, Room, Spaces};
 use crate::{Level, LevelTile, Link, LinkKind, TileIcon};
 use loom_style::text::{fit_label, text_width};
@@ -22,8 +23,8 @@ const WIDER: f32 = 1.1;
 const MOST_LINES: usize = 2;
 /// How far under its square a module's line to itself runs.
 const OWN_LOOP: f32 = 8.0;
-/// The largest bend of a line that goes back.
-const BEND: f32 = 10.0;
+/// The furthest a line that goes back reaches into a gap.
+const BEND: f32 = 16.0;
 
 /// A tile as drawn.
 #[derive(Debug, Clone, PartialEq)]
@@ -178,8 +179,25 @@ impl Drawing {
         let mut places = Places::new(&columns, heights, &rooms, across, picture, width);
         places.shift(picture.margin);
 
+        let size = Size::new(places.width, places.bottom + picture.margin);
+        let covered: Vec<Rect> = places
+            .middles
+            .iter()
+            .zip(&rooms)
+            .map(|(middle, room)| {
+                let at = Point::new(middle.x - half, middle.y - room.above);
+                Rect::new(at, Size::new(picture.square, room.above + half))
+            })
+            .collect();
+        let field = Field {
+            tiles: &covered,
+            size,
+            row: picture.row,
+            gap: across.gap,
+        };
+        let bends = bends();
         let lines = links.iter().filter_map(|(pair, link)| {
-            let (start, steps) = places.way(&columns, *pair)?;
+            let (start, steps) = places.way(&columns, *pair, &field, &bends)?;
             let (colour, width, dash) = look(link, style);
             Some(DrawnLine {
                 start,
@@ -191,7 +209,7 @@ impl Drawing {
         });
         let tiles = level.tiles.iter().zip(names).zip(&places.middles);
         Self {
-            size: Size::new(places.width, places.bottom + picture.margin),
+            size,
             text_size,
             lines: lines.collect(),
             tiles: tiles
@@ -291,11 +309,25 @@ impl Places {
         self.bottom += by;
     }
 
-    /// A line's start and its way to its end.
-    fn way(&self, columns: &Columns, pair: Pair) -> Option<(Point, Vec<Step>)> {
+    /// A line's start and its way to its end: one arc where one is clear, and
+    /// otherwise the way the layout keeps free for it.
+    fn way(&self, columns: &Columns, pair: Pair, field: &Field, bends: &[(f32, f32)]) -> Option<(Point, Vec<Step>)> {
         let (from, to) = (self.middles[pair.0], self.middles[pair.1]);
         let half = self.across.square / 2.0;
         let (start, end) = (Point::new(from.x + half, from.y), Point::new(to.x - half, to.y));
+        if pair.0 != pair.1
+            && let Some([a, b]) = field.arc(start, end, pair, bends)
+        {
+            let flat = a.y == start.y && b.y == start.y && end.y == start.y;
+            return Some((
+                start,
+                vec![if flat {
+                    Step::Line(end)
+                } else {
+                    Step::Curve([a, b, end])
+                }],
+            ));
+        }
         if let Ok(at) = columns.forward.binary_search(&pair) {
             let first = columns.of[pair.0]? + 1;
             let mut steps = Vec::new();
@@ -325,24 +357,18 @@ fn bend(from: Point, to: Point) -> Step {
     Step::Curve([Point::new(middle, from.y), Point::new(middle, to.y), to])
 }
 
-/// The way back from a tile's right edge to a left edge: down in the gap
-/// after the first, level at `low`, and up in the gap before the second.
+/// The way back from a tile's right edge to a left edge: round in the gap
+/// after the first, level at `low`, and round in the gap before the second.
+/// It goes `r` out into each gap.
 fn under(from: Point, to: Point, low: f32, r: f32) -> Vec<Step> {
-    let corner = |a: Point, at: Point, b: Point| {
-        // Close to a quarter circle.
-        let near = |p: Point| Point::new(p.x + (at.x - p.x) * 0.55, p.y + (at.y - p.y) * 0.55);
-        Step::Curve([near(a), near(b), b])
-    };
-    let (right, left) = (from.x + r, to.x - r);
+    // A curve with both control points this far out reaches three quarters
+    // of the way to them.
+    let out = r / 0.75;
     let p = Point::new;
     vec![
-        corner(from, p(right, from.y), p(right, from.y + r)),
-        Step::Line(p(right, low - r)),
-        corner(p(right, low - r), p(right, low), p(from.x, low)),
+        Step::Curve([p(from.x + out, from.y), p(from.x + out, low), p(from.x, low)]),
         Step::Line(p(to.x, low)),
-        corner(p(to.x, low), p(left, low), p(left, low - r)),
-        Step::Line(p(left, to.y + r)),
-        corner(p(left, to.y + r), p(left, to.y), to),
+        Step::Curve([p(to.x - out, low), p(to.x - out, to.y), to]),
     ]
 }
 

@@ -12,6 +12,7 @@
 //! gives the same picture. Text widths are estimated, never measured with a
 //! font, so it is the same on every machine too.
 
+mod arc;
 mod drawing;
 mod layout;
 mod level;

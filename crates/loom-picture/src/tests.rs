@@ -384,6 +384,59 @@ fn a_tangled_level_is_clear() {
     }
 }
 
+/// The steps of a line that turn it, as the directions it leaves and enters
+/// each in.
+fn directions(line: &DrawnLine) -> Vec<(Point, Point)> {
+    let unit = |from: Point, to: Point| {
+        let (x, y) = (to.x - from.x, to.y - from.y);
+        let long = (x * x + y * y).sqrt();
+        Point::new(x / long, y / long)
+    };
+    let mut now = line.start;
+    let mut found = Vec::new();
+    for step in &line.steps {
+        let (out, into, end) = match *step {
+            Step::Line(to) => (unit(now, to), unit(now, to), to),
+            Step::Curve([a, b, to]) => (unit(now, a), unit(b, to), to),
+        };
+        found.push((out, into));
+        now = end;
+    }
+    found
+}
+
+/// No line has a corner, and nearly every line of the library is one arc.
+/// The others go the way the layout keeps free, where no arc tried is clear.
+#[test]
+fn lines_are_smooth_arcs() {
+    let (mut arcs, mut all) = (0, 0);
+    for (stem, patch) in every_library_patch() {
+        let drawing = Drawing::new(&Level::new(&patch), &DARK, SITE_WIDTH);
+        for line in &drawing.lines {
+            all += 1;
+            arcs += usize::from(line.steps.len() == 1);
+            for pair in directions(line).windows(2) {
+                let (into, out) = (pair[0].1, pair[1].0);
+                let along = into.x * out.x + into.y * out.y;
+                assert!(along > 0.999, "{stem}: a corner in {line:?}");
+            }
+        }
+    }
+    assert!(arcs * 20 > all * 19, "{arcs} of {all} lines are one arc");
+}
+
+/// A cable that skips over a tile of its row bends round it, and one that
+/// goes back turns round in one arc.
+#[test]
+fn an_arc_bends_round_what_it_passes() {
+    let level = row(&["Saw", "Filter", "Mixer"], &[(0, 1), (1, 2), (0, 2), (2, 0)]);
+    let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+    check("a skip and a loop", &drawing);
+    for line in &drawing.lines {
+        assert_eq!(line.steps.len(), 1, "{line:?}");
+    }
+}
+
 /// The gap between columns shrinks only when the picture would be too wide,
 /// and no further than its least.
 #[test]
