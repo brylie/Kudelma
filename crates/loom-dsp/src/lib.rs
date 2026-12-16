@@ -45,6 +45,8 @@ pub mod reverb;
 pub mod ring;
 pub mod sample_read;
 pub mod shaper;
+mod share;
+pub mod skins;
 pub mod slew;
 pub mod solids;
 pub mod string;

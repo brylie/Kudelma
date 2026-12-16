@@ -1,4 +1,5 @@
-//! What each drum must do, beside what the lab's report measures.
+//! How each drum sounds, beside what the lab's report measures. The tables and
+//! the promises of the algorithm are tested in `loom-dsp`.
 
 use super::*;
 use crate::instrument::{catalogue, find};
@@ -8,13 +9,13 @@ use loom_analysis::tone;
 
 const RATE: f32 = 48_000.0;
 
-const ALL: [(&str, &Kind); 6] = [
-    ("timpani", &TIMPANI),
-    ("tom", &TOM),
-    ("bass-drum", &BASS_DRUM),
-    ("snare-drum", &SNARE_DRUM),
-    ("frame-drum", &FRAME_DRUM),
-    ("hand-drum", &HAND_DRUM),
+const ALL: [(&str, Drum); 6] = [
+    ("timpani", Drum::Timpani),
+    ("tom", Drum::Tom),
+    ("bass-drum", Drum::BassDrum),
+    ("snare-drum", Drum::SnareDrum),
+    ("frame-drum", Drum::FrameDrum),
+    ("hand-drum", Drum::HandDrum),
 ];
 
 /// A hard stick, in percent, as the lab counts it.
@@ -45,17 +46,6 @@ fn size(sound: &[f32], from: f32, to: f32) -> f32 {
     (part.iter().map(|x| x * x).sum::<f32>() / part.len() as f32).sqrt()
 }
 
-/// No mode moves at the rim, so every rim is a zero of its Bessel function.
-#[test]
-fn the_rim_stands_still() {
-    for (across, zeros) in ZEROS.iter().enumerate() {
-        for &zero in zeros {
-            let at = bessel(across as u32, f64::from(zero));
-            assert!(at.abs() < 1e-4, "J{across}({zero}) is {at}");
-        }
-    }
-}
-
 /// On the drum that was measured, the timpani's modes ring where and as long as
 /// the table says.
 #[test]
@@ -68,27 +58,6 @@ fn timpani_ring_as_measured() {
         let part = |from: usize| level(&sound[from..from + 9600], hz as f32);
         let ring = 60.0 * 0.3 / (part(9600) - part(24_000));
         assert!((ring / seconds - 1.0).abs() < 0.12, "{hz} Hz rings {ring} s");
-    }
-}
-
-/// A hard blow starts sharp and comes down, and a soft one hardly moves. The tom
-/// starts as far up as Dahl measured.
-#[test]
-fn a_hard_blow_starts_sharp() {
-    let mut skin = Skin::new(&TOM, RATE);
-    skin.look(116.0, 1.0, 1.0, 0.0);
-    for (velocity, from, to) in [(1.0, 300.0, 360.0), (0.25, 5.0, 30.0)] {
-        skin.pull = 0.0;
-        skin.strike(50.0, 75.0, velocity);
-        skin.look(116.0, 1.0, 1.0, 0.0);
-        let cents = 1200.0 * skin.sharp.log2();
-        assert!((from..to).contains(&cents), "{velocity}: {cents} cents");
-        // Dahl's drum is back after about 0.15 s.
-        for _ in 0..(0.3 * RATE) as u32 / LOOK {
-            skin.look(116.0, 1.0, 1.0, 0.0);
-        }
-        let cents = 1200.0 * skin.sharp.log2();
-        assert!(cents < 0.03 * to, "{velocity}: still {cents} cents");
     }
 }
 
@@ -108,12 +77,6 @@ fn the_place_chooses_the_modes() {
         level(&sound[2400..], 130.81) - level(&sound[2400..], 130.81 * 0.81)
     };
     assert!(at(100.0) < at(25.0) - 12.0, "{} and {}", at(100.0), at(25.0));
-    for (_, kind) in ALL {
-        let skin = Skin::new(kind, RATE);
-        let lines = kind.modes.iter().position(|mode| mode.across > 0).unwrap();
-        assert!(skin.takes(lines, from_middle(100.0)).abs() < 0.15);
-        assert!(skin.takes(lines, from_middle(50.0)).abs() > 0.4);
-    }
 }
 
 /// The snares keep still under a soft stroke, rattle under a hard one, and come
@@ -139,9 +102,9 @@ fn snares_need_a_push() {
 /// A hand on the skin stops it.
 #[test]
 fn a_hand_stops_the_skin() {
-    for (id, kind) in ALL {
+    for (id, drum) in ALL {
         let left = |damp: f32| {
-            let sound = played(id, kind.hz, 0.5, 0.5, &[("damp", damp)]);
+            let sound = played(id, drum.usual_hz(), 0.5, 0.5, &[("damp", damp)]);
             size(&sound, 0.1, 0.15)
         };
         assert!(left(80.0) < 0.1 * left(0.0), "{id}");
@@ -151,11 +114,11 @@ fn a_hand_stops_the_skin() {
 /// A roll at full strength grows to a level and stays there.
 #[test]
 fn a_roll_does_not_run_away() {
-    for (id, kind) in ALL {
+    for (id, drum) in ALL {
         let mut player = Player::new(find(id).unwrap(), RATE);
         let mut tops = Vec::new();
         for _ in 0..60 {
-            player.note(0, kind.hz);
+            player.note(0, drum.usual_hz());
             let sound = player.play(0.06);
             tops.push(sound.iter().fold(0.0f32, |a, b| a.max(b.abs())));
         }

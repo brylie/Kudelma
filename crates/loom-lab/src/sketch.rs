@@ -16,7 +16,6 @@ pub mod flute;
 pub mod reed;
 pub mod section;
 pub mod shaken;
-pub mod skins;
 mod wood;
 
 use crate::instrument::Play;

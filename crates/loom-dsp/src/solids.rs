@@ -19,6 +19,7 @@
 
 use crate::modal::beam;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
+use crate::share::through;
 
 /// Which solid rings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -569,12 +570,7 @@ impl Solid {
 
     /// The mallet that `relative` asks for, where 0.5 is the usual one.
     fn mallet_of(&self, relative: f32) -> f32 {
-        let usual = self.instrument.kind().hardness;
-        if relative <= 0.5 {
-            usual * 2.0 * relative
-        } else {
-            usual + (1.0 - usual) * (2.0 * relative - 1.0)
-        }
+        through([0.0, self.instrument.kind().hardness, 1.0], relative)
     }
 
     /// How much of a push partial `k` takes at `place`, a share of the length

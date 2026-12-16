@@ -827,3 +827,21 @@ fn plucked_strings_never_allocate() {
         string.reset();
     });
 }
+
+/// Each drum, and the change from one to the next at a stroke, a tuned skin,
+/// and a reset.
+#[test]
+fn drums_never_allocate() {
+    use loom_dsp::skins::{Instrument, Settings, Skin};
+    let mut skin = Skin::new(RATE, 1);
+    assert_no_alloc(|| {
+        for instrument in Instrument::ALL {
+            for i in 0..FRAMES {
+                let settings = Settings::usual(instrument, 110.0 + i as f32);
+                let _ = skin.tick(&settings, (i % 300 == 0).then_some(1.0));
+            }
+        }
+        skin.reseed(2);
+        skin.reset(3);
+    });
+}

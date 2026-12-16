@@ -14,14 +14,153 @@
 //! - **Snares** are wires that lie on the lower skin. They rattle only when the
 //!   skin moves far enough to throw them off, and they land a little late.
 
-use super::{at_rate, per_sample, share};
-use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use loom_dsp::modal::bessel;
-use loom_dsp::noise::next_white;
-use loom_dsp::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use std::f32::consts::PI;
+use crate::modal::bessel;
+use crate::noise::next_white;
+use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
+use crate::share::{at_rate, per_sample, through};
+use core::f32::consts::PI;
+
+/// Which skin is struck.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Instrument {
+    /// A skin over a closed kettle, which sings a note.
+    Timpani,
+    /// A drum with two skins, whose pitch falls after a hard stroke.
+    Tom,
+    /// A wide, loose concert drum.
+    BassDrum,
+    /// A drum with wires under its lower skin.
+    SnareDrum,
+    /// One skin on an open frame.
+    FrameDrum,
+    /// A goblet or a barrel played with bare hands.
+    HandDrum,
+}
+
+impl Instrument {
+    /// Every drum, in the order of a list.
+    pub const ALL: [Self; 6] = [
+        Self::Timpani,
+        Self::Tom,
+        Self::BassDrum,
+        Self::SnareDrum,
+        Self::FrameDrum,
+        Self::HandDrum,
+    ];
+
+    /// Its numbers.
+    const fn kind(self) -> &'static Kind {
+        match self {
+            Self::Timpani => &TIMPANI,
+            Self::Tom => &TOM,
+            Self::BassDrum => &BASS_DRUM,
+            Self::SnareDrum => &SNARE_DRUM,
+            Self::FrameDrum => &FRAME_DRUM,
+            Self::HandDrum => &HAND_DRUM,
+        }
+    }
+
+    /// The note of the drum that its numbers come from, in hertz.
+    #[inline]
+    #[must_use]
+    pub const fn usual_hz(self) -> f32 {
+        self.kind().hz
+    }
+
+    /// The stick it is usually struck with, from 0, felt or the palm, to 1, wood
+    /// or the fingers.
+    #[inline]
+    #[must_use]
+    pub const fn usual_hardness(self) -> f32 {
+        self.kind().usual[0]
+    }
+
+    /// Where it is usually struck, from 0 at the rim to 1 in the middle.
+    #[inline]
+    #[must_use]
+    pub const fn usual_place(self) -> f32 {
+        self.kind().usual[1]
+    }
+
+    /// Whether wires lie under its lower skin.
+    #[inline]
+    #[must_use]
+    pub const fn has_snares(self) -> bool {
+        self.kind().wires.is_some()
+    }
+
+    /// How hard the stick is for a knob from 0 to 1, where the middle is this
+    /// drum's usual one.
+    #[inline]
+    #[must_use]
+    pub fn hardness_at(self, knob: f32) -> f32 {
+        through([0.0, self.usual_hardness(), 1.0], knob)
+    }
+
+    /// Where a stroke lands for a knob from 0, the rim, to 1, the middle of the
+    /// skin, where half is this drum's usual place.
+    #[inline]
+    #[must_use]
+    pub fn place_at(self, knob: f32) -> f32 {
+        through([0.0, self.usual_place(), 1.0], knob)
+    }
+
+    /// How long the mode that carries the note at `hz` takes to fall by 60 dB, in
+    /// seconds. A smaller drum rings for less long.
+    #[inline]
+    #[must_use]
+    pub fn rings_for(self, hz: f32) -> f32 {
+        let kind = self.kind();
+        kind.modes[0].ring * (kind.hz / hz).sqrt()
+    }
+}
+
+/// What a drum is told.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Which drum the next stroke plays.
+    pub instrument: Instrument,
+    /// The note the skin settles on, in hertz, above 0. It is followed while the
+    /// skin rings, as a pedal tunes a kettle.
+    pub hz: f32,
+    /// The next stroke's stick, from 0, felt or the palm, to 1, wood or the
+    /// fingers.
+    pub hardness: f32,
+    /// Where the next stroke lands, from 0 at the rim to 1 in the middle.
+    pub place: f32,
+    /// How far a hard stroke falls in pitch, beside the real drum.
+    pub drop: f32,
+    /// How long it rings beside the real one, above 0.
+    pub ring: f32,
+    /// How firmly a hand lies on the skin, from 0 to 1.
+    pub damp: f32,
+    /// How loud the wires are, from 0 to 1.
+    pub snares: f32,
+    /// How tight the wires are, from 0 to 1.
+    pub tension: f32,
+}
+
+impl Settings {
+    /// `instrument` as it is usually played, at `hz`.
+    #[inline]
+    #[must_use]
+    pub const fn usual(instrument: Instrument, hz: f32) -> Self {
+        Self {
+            instrument,
+            hz,
+            hardness: instrument.usual_hardness(),
+            place: instrument.usual_place(),
+            drop: 1.0,
+            ring: 1.0,
+            damp: 0.0,
+            snares: 0.6,
+            tension: 0.4,
+        }
+    }
+}
 
 /// One mode of a skin.
+#[derive(Debug)]
 struct Mode {
     /// Its pitch as a ratio to the mode that carries the note.
     ratio: f32,
@@ -56,6 +195,7 @@ const fn m(across: usize, circle: usize, ratio: f32, ring: f32) -> Mode {
 }
 
 /// The wires under a snare drum.
+#[derive(Debug)]
 struct Wires {
     /// How loud they are beside the skin.
     level: f32,
@@ -64,6 +204,7 @@ struct Wires {
 }
 
 /// The numbers of one drum.
+#[derive(Debug)]
 struct Kind {
     /// The modes with a pitch of their own.
     modes: &'static [Mode],
@@ -80,13 +221,13 @@ struct Kind {
     /// How long the softest and the hardest stroke push, in seconds.
     touch: [f32; 2],
     /// The stick it is usually played with, and where, from the rim at 0 to the
-    /// middle at 100.
+    /// middle at 1.
     usual: [f32; 2],
     wires: Option<Wires>,
 }
 
 // Where a number below has no source beside it, it is our own round number, set
-// by measuring in the lab. Nobody has judged them by ear yet.
+// by measuring in the lab.
 //
 // **The time of a push.** A drumstick stays on a skin for 5.5 to 8 ms (S. Dahl,
 // *TMH-QPSR* 38(1), 1997), but it does not push evenly. The push still has
@@ -116,7 +257,7 @@ const TIMPANI: Kind = Kind {
     high_ring: 0.18,
     falls: [0.006, 0.08],
     touch: [0.007, 0.0008],
-    usual: [40.0, 25.0],
+    usual: [0.4, 0.25],
     wires: None,
 };
 
@@ -142,7 +283,7 @@ const TOM: Kind = Kind {
     high_ring: 0.07,
     falls: [0.22, 0.075],
     touch: [0.006, 0.0005],
-    usual: [50.0, 75.0],
+    usual: [0.5, 0.75],
     wires: None,
 };
 
@@ -168,7 +309,7 @@ const BASS_DRUM: Kind = Kind {
     high_ring: 0.35,
     falls: [0.09, 0.37],
     touch: [0.012, 0.0012],
-    usual: [40.0, 80.0],
+    usual: [0.4, 0.8],
     wires: None,
 };
 
@@ -194,7 +335,7 @@ const SNARE_DRUM: Kind = Kind {
     high_ring: 0.05,
     falls: [0.022, 0.02],
     touch: [0.004, 0.0003],
-    usual: [60.0, 80.0],
+    usual: [0.6, 0.8],
     wires: Some(Wires {
         level: 10.0,
         from: 0.06,
@@ -222,7 +363,7 @@ const FRAME_DRUM: Kind = Kind {
     high_ring: 0.06,
     falls: [0.03, 0.05],
     touch: [0.005, 0.0004],
-    usual: [45.0, 45.0],
+    usual: [0.45, 0.45],
     wires: None,
 };
 
@@ -250,7 +391,7 @@ const HAND_DRUM: Kind = Kind {
     high_ring: 0.045,
     falls: [0.02, 0.04],
     touch: [0.007, 0.0005],
-    usual: [50.0, 40.0],
+    usual: [0.5, 0.4],
     wires: None,
 };
 
@@ -263,126 +404,8 @@ const INNERMOST: f32 = 0.06;
 
 /// The place and the stick as a share of the skin's radius.
 fn from_middle(place: f32) -> f32 {
-    (1.0 - share(place)).clamp(INNERMOST, OUTERMOST)
+    (1.0 - place).clamp(INNERMOST, OUTERMOST)
 }
-
-const HARDNESS: &str = "Stick (0 % is soft felt, 100 % is wood)";
-
-/// The controls of a drum.
-const fn controls(name: &'static str, [hardness, place]: [f32; 2]) -> [Control; 5] {
-    [
-        Control::new("hardness", name, "%", [0.0, 100.0], hardness),
-        Control::new(
-            "place",
-            "Place (0 % is the rim, 100 % is the middle)",
-            "%",
-            [0.0, 100.0],
-            place,
-        ),
-        Control::new("drop", "Pitch drop", "x", [0.0, 3.0], 1.0),
-        Control::new("ring", "Ring", "x", [0.2, 3.0], 1.0).ratio(),
-        Control::new("damp", "Hand on the skin", "%", [0.0, 100.0], 0.0),
-    ]
-}
-
-const TIMPANI_CONTROLS: [Control; 5] = controls(HARDNESS, TIMPANI.usual);
-const TOM_CONTROLS: [Control; 5] = controls(HARDNESS, TOM.usual);
-const BASS_DRUM_CONTROLS: [Control; 5] = controls(HARDNESS, BASS_DRUM.usual);
-const SNARE_DRUM_CONTROLS: [Control; 7] = {
-    let [a, b, c, d, e] = controls(HARDNESS, SNARE_DRUM.usual);
-    [
-        a,
-        b,
-        c,
-        d,
-        e,
-        Control::new("snares", "Snares", "%", [0.0, 100.0], 60.0),
-        Control::new("tension", "How tight the snares are", "%", [0.0, 100.0], 40.0),
-    ]
-};
-const HAND: &str = "Hand (0 % is the palm, 100 % is the fingers)";
-const FRAME_DRUM_CONTROLS: [Control; 5] = controls(HAND, FRAME_DRUM.usual);
-const HAND_DRUM_CONTROLS: [Control; 5] = controls(HAND, HAND_DRUM.usual);
-
-/// One line of the catalogue. The last number is when the pitch has settled, in
-/// seconds.
-macro_rules! entry {
-    ($id:literal, $name:literal, $pitches:expr, $controls:ident, $kind:ident, $settled:literal, $source:literal) => {
-        Entry {
-            id: $id,
-            name: $name,
-            sketch: true,
-            source: $source,
-            struck: true,
-            pitches: &$pitches,
-            tuned: Tuned::Falls($settled),
-            controls: &$controls,
-            make: |rate| Box::new(Skin::new(&$kind, rate)),
-        }
-    };
-}
-
-/// The timpani's line in the catalogue: from a large drum's lowest note to a
-/// small one's highest.
-pub const TIMPANI_ENTRY: Entry = entry!(
-    "timpani",
-    "Timpani",
-    [65.41, 87.31, 116.54, 146.83, 174.61],
-    TIMPANI_CONTROLS,
-    TIMPANI,
-    0.3,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: R. Christian et al., 1984, in A. M. Packer, MSc, Durham, 1993"
-);
-/// The tom's.
-pub const TOM_ENTRY: Entry = entry!(
-    "tom",
-    "Tom",
-    [73.42, 98.0, 130.81, 174.61],
-    TOM_CONTROLS,
-    TOM,
-    0.5,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: J. Gärder, MSc, Chalmers, 2005; fall of pitch from S. Dahl, TMH-QPSR 38(1), 1997"
-);
-/// The bass drum's.
-pub const BASS_DRUM_ENTRY: Entry = entry!(
-    "bass-drum",
-    "Bass drum",
-    [36.71, 41.2, 49.0, 61.74],
-    BASS_DRUM_CONTROLS,
-    BASS_DRUM,
-    2.5,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes and fall of pitch: N. H. Fletcher and H. Bassett, JASA 64, 1978"
-);
-/// The snare drum's.
-pub const SNARE_DRUM_ENTRY: Entry = entry!(
-    "snare-drum",
-    "Snare drum",
-    [146.83, 185.0, 220.0, 261.63],
-    SNARE_DRUM_CONTROLS,
-    SNARE_DRUM,
-    0.08,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: T. D. Rossing, Physics Today, March 1992; wires with a threshold, as T. D. Rossing describes them, 2000"
-);
-/// The frame drum's.
-pub const FRAME_DRUM_ENTRY: Entry = entry!(
-    "frame-drum",
-    "Frame drum",
-    [110.0, 146.83, 174.61, 220.0],
-    FRAME_DRUM_CONTROLS,
-    FRAME_DRUM,
-    0.3,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: G. Tronel, University of Illinois, 2010"
-);
-/// The hand drum's.
-pub const HAND_DRUM_ENTRY: Entry = entry!(
-    "hand-drum",
-    "Hand drum",
-    [220.0, 293.66, 349.23, 440.0],
-    HAND_DRUM_CONTROLS,
-    HAND_DRUM,
-    0.2,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: K. Sørensen, University of Illinois, 2009; the shell's tone from T. D. Rossing, Acoust. Sci. & Tech. 22(3), 2001"
-);
 
 /// How many modes a drum has, the drawn ones included.
 const MODES: usize = 32;
@@ -402,7 +425,7 @@ const MOST_TOGETHER: f32 = 0.8;
 /// How high a sum of modes reaches. All of them at once is their sum, which
 /// hardly ever happens, and the root of their squares is too little. This is
 /// the mean of the two, as a ratio.
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Reach {
     sum: f32,
     squares: f32,
@@ -452,16 +475,34 @@ fn pushed(hz: f32, seconds: f32) -> f32 {
 }
 
 /// One mode as it is tuned now.
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Heard {
     hz: f32,
     seconds: f32,
     level: f32,
 }
 
+/// How much of its height the swing keeps from one look to the next, at 48 kHz.
+const SWING_KEEPS: f32 = 0.97;
+
+/// How long what rang takes to fall by 1/e when another drum takes its place, in
+/// seconds. Our own number: long enough that the change is no click.
+const PARTING: f32 = 0.001;
+
 /// One drum.
-struct Skin {
-    kind: &'static Kind,
+///
+/// ```
+/// use loom_dsp::skins::{Instrument, Settings, Skin};
+///
+/// let mut skin = Skin::new(48_000.0, 1);
+/// let tom = Settings::usual(Instrument::Tom, 110.0);
+/// let first = skin.tick(&tom, Some(1.0));
+/// assert!(first.is_finite());
+/// assert!((0..480).any(|_| skin.tick(&tom, None) != 0.0));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Skin {
+    instrument: Instrument,
     rate: f32,
     ring: Ring<MODES>,
     modes: [Heard; MODES],
@@ -473,8 +514,8 @@ struct Skin {
     even: f32,
     usual: f32,
     made: Option<[f32; 2]>,
-    /// How far blows have stretched the skin, from 0, and how much of it goes
-    /// between two looks.
+    /// How far blows have stretched the skin, from 0, and how much of it stays
+    /// from one look to the next.
     pull: f32,
     eases: f32,
     /// How much sharper the modes are now.
@@ -482,39 +523,108 @@ struct Skin {
     held: f32,
     wait: u32,
     rattle: Rattle,
+    /// What the skin gave last, and what is left of another drum that a stroke
+    /// cut off.
+    last: f32,
+    parting: f32,
+    parts: f32,
+    /// The highest sample since the last look, and how far it swings.
+    highest: f32,
+    swing: f32,
+    swing_keeps: f32,
 }
 
 impl Skin {
-    /// A drum at rest.
-    fn new(kind: &'static Kind, rate: f32) -> Self {
-        Self {
-            kind,
+    /// A drum at rest, at a sample rate above 0. `seed`, which is not 0, picks
+    /// the noise of the wires.
+    #[inline]
+    #[must_use]
+    pub fn new(rate: f32, seed: u32) -> Self {
+        debug_assert!(rate > 0.0);
+        let mut skin = Self {
+            instrument: Instrument::Tom,
             rate,
             ring: Ring::new(rate),
             modes: [Heard::default(); MODES],
             mallet: Mallet::new(),
-            hz: kind.hz,
+            hz: 0.0,
             even: 1.0,
             usual: 1.0,
             made: None,
             pull: 0.0,
-            eases: (-(LOOK as f32) / (kind.falls[1] * rate)).exp(),
+            eases: 0.0,
             sharp: 1.0,
             held: 1.0,
             wait: 0,
-            rattle: Rattle::new(rate),
-        }
+            rattle: Rattle::new(rate, seed),
+            last: 0.0,
+            parting: 0.0,
+            parts: (-1.0 / (PARTING * rate)).exp(),
+            highest: 0.0,
+            swing: 0.0,
+            swing_keeps: SWING_KEEPS.powf(48_000.0 / rate),
+        };
+        skin.become_one(Instrument::Tom);
+        skin
+    }
+
+    /// Back to the state of [`new`](Self::new) with `seed`.
+    #[inline]
+    pub fn reset(&mut self, seed: u32) {
+        *self = Self::new(self.rate, seed);
+    }
+
+    /// Starts the noise of the wires again from `seed`, which is not 0. The
+    /// skin rings on.
+    #[inline]
+    pub fn reseed(&mut self, seed: u32) {
+        debug_assert!(seed != 0);
+        self.rattle.seed = seed;
+    }
+
+    /// How far it swings now, near 1 for a hard stroke.
+    #[inline]
+    #[must_use]
+    pub const fn swing(&self) -> f32 {
+        self.swing
+    }
+
+    /// How far the wires are thrown now, near 1 after a hard stroke, and 0 on a
+    /// drum with none.
+    #[inline]
+    #[must_use]
+    pub fn rattles(&self) -> f32 {
+        self.rattle.landing / MOST
+    }
+
+    /// Which drum it is since the last stroke.
+    #[inline]
+    #[must_use]
+    pub const fn instrument(&self) -> Instrument {
+        self.instrument
+    }
+
+    /// Turns into `instrument`, at rest.
+    fn become_one(&mut self, instrument: Instrument) {
+        self.instrument = instrument;
+        self.ring.stop();
+        self.hz = 0.0;
+        self.made = None;
+        self.pull = 0.0;
+        self.sharp = 1.0;
+        self.eases = (-(LOOK as f32) / (instrument.kind().falls[1] * self.rate)).exp();
+        self.rattle.rest();
     }
 
     /// How long a stick pushes, in seconds, for a full blow.
     fn touch(&self, hardness: f32) -> f32 {
-        let [soft, hard] = self.kind.touch;
-        soft * (hard / soft).powf(share(hardness))
+        let [soft, hard] = self.instrument.kind().touch;
+        soft * (hard / soft).powf(hardness)
     }
 
     /// How much of a push mode `k` takes at `r` from the middle.
     fn takes(&self, k: usize, r: f32) -> f32 {
-        match self.kind.modes.get(k) {
+        match self.instrument.kind().modes.get(k) {
             Some(mode) => moves(mode, r),
             // Each drawn mode stands for many, so no place leaves it out. There
             // are more of them that move near the rim.
@@ -524,7 +634,7 @@ impl Skin {
 
     /// Works out each mode for this note, before it is evened out.
     fn lay_out(&mut self) {
-        let kind = self.kind;
+        let kind = self.instrument.kind();
         let smaller = (kind.hz / self.hz).sqrt();
         let measured = kind.modes.len();
         let last = self.hz * kind.modes[measured - 1].ratio;
@@ -609,7 +719,7 @@ impl Skin {
         self.pull *= self.eases;
         // The pitch goes with the root of the tension, and the stretch with the
         // square of how far the skin moves (Fletcher and Bassett, 1978, eq. 7).
-        let full = (1.0 + self.kind.falls[0]).powi(2) - 1.0;
+        let full = (1.0 + self.instrument.kind().falls[0]).powi(2) - 1.0;
         let sharp = if self.pull < 1e-4 {
             1.0
         } else {
@@ -625,7 +735,7 @@ impl Skin {
         }
         self.ring.rest();
         self.held = if damp > 0.0 {
-            let seconds = 3.0 * (0.03f32 / 3.0).powf(share(damp));
+            let seconds = 3.0 * (0.03f32 / 3.0).powf(damp);
             (-LN_1000 / (seconds * self.rate)).exp()
         } else {
             1.0
@@ -633,39 +743,55 @@ impl Skin {
     }
 }
 
-impl Instrument for Skin {
+impl Skin {
+    /// The next sample. `strike` is the strength of a stroke that lands now, from
+    /// 0 to 1.
+    ///
+    /// The drum, the stick, and the place act at the next stroke. The other
+    /// settings act at once, with no click.
     #[inline]
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [hardness, place, drop, ring, damp] = play.settings();
-        if play.strike {
+    pub fn tick(&mut self, settings: &Settings, strike: Option<f32>) -> f32 {
+        debug_assert!(settings.hz > 0.0 && settings.ring > 0.0);
+        let Settings {
+            hz, drop, ring, damp, ..
+        } = *settings;
+        if let Some(velocity) = strike {
+            if self.instrument != settings.instrument {
+                self.parting += self.last;
+                self.become_one(settings.instrument);
+            }
             // The note is laid out first, as the strength of the blow asks
             // which modes it wakes.
-            self.look(play.hz, drop, ring, damp);
-            self.strike(hardness, place, play.velocity);
+            self.look(hz, drop, ring, damp);
+            self.strike(settings.hardness, settings.place, velocity);
             self.wait = 0;
         }
         if self.wait == 0 {
             self.wait = LOOK;
-            self.look(play.hz, drop, ring, damp);
+            self.look(hz, drop, ring, damp);
+            self.swing = (self.highest / MOST).max(self.swing * self.swing_keeps);
+            self.highest = 0.0;
         }
         self.wait -= 1;
         let (push, keep) = self.mallet.tick();
-        let skin = self.ring.tick(push, keep * self.held);
-        let (Some(wires), [.., snares, tension]) = (&self.kind.wires, play.controls) else {
-            return skin;
+        let mut skin = self.ring.tick(push, keep * self.held);
+        self.highest = self.highest.max(skin.abs());
+        if let Some(wires) = &self.instrument.kind().wires {
+            skin += self.rattle.tick(skin, wires, [settings.snares, settings.tension, damp]);
+        }
+        self.last = skin + self.parting;
+        self.parting = if self.parting.abs() < 1e-9 {
+            0.0
+        } else {
+            self.parting * self.parts
         };
-        skin + self
-            .rattle
-            .tick(skin, wires, [share(*snares), share(*tension), share(damp)])
-    }
-
-    fn bytes(&self) -> usize {
-        size_of::<Self>()
+        self.last
     }
 }
 
 /// Snares that rattle on a skin: noise that follows how far the skin throws
 /// them.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Rattle {
     seed: u32,
     /// The throw, followed twice, so the wires land late.
@@ -686,9 +812,10 @@ struct Rattle {
 
 impl Rattle {
     /// Wires at rest.
-    fn new(rate: f32) -> Self {
+    fn new(rate: f32, seed: u32) -> Self {
+        debug_assert!(seed != 0);
         Self {
-            seed: 88_172_645,
+            seed,
             thrown: 0.0,
             landing: 0.0,
             rises: per_sample(0.002, rate),
@@ -699,6 +826,12 @@ impl Rattle {
             high_share: at_rate(0.5, rate),
             size: (rate / 48_000.0).sqrt(),
         }
+    }
+
+    /// Stills the wires. Their noise goes on from where it is.
+    fn rest(&mut self) {
+        self.thrown = 0.0;
+        self.landing = 0.0;
     }
 
     /// What the wires add while the skin is at `skin`.
@@ -716,6 +849,7 @@ impl Rattle {
         self.thrown += share * (over - self.thrown);
         self.landing += self.rises * (self.thrown - self.landing);
         if self.landing < 1e-6 {
+            // Too little to hear, and never so small that it slows the processor.
             return 0.0;
         }
         let hiss = next_white(&mut self.seed) * self.size;

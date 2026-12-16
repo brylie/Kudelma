@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{modal, sketch, solids};
+use crate::{modal, sketch, skins, solids};
 use serde::Serialize;
 
 /// How a control's value moves along its slider.
@@ -222,12 +222,12 @@ pub fn catalogue() -> &'static [Entry] {
         solids::SINGING_BOWL_ENTRY,
         solids::KALIMBA_ENTRY,
         solids::CELESTA_ENTRY,
-        sketch::skins::TIMPANI_ENTRY,
-        sketch::skins::TOM_ENTRY,
-        sketch::skins::BASS_DRUM_ENTRY,
-        sketch::skins::SNARE_DRUM_ENTRY,
-        sketch::skins::FRAME_DRUM_ENTRY,
-        sketch::skins::HAND_DRUM_ENTRY,
+        skins::TIMPANI_ENTRY,
+        skins::TOM_ENTRY,
+        skins::BASS_DRUM_ENTRY,
+        skins::SNARE_DRUM_ENTRY,
+        skins::FRAME_DRUM_ENTRY,
+        skins::HAND_DRUM_ENTRY,
         sketch::shaken::MARACAS_ENTRY,
         sketch::shaken::SHAKER_ENTRY,
         sketch::shaken::TAMBOURINE_ENTRY,

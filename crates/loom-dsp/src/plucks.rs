@@ -25,6 +25,7 @@
 
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Ring, heard};
+use crate::share::{per_sample, through};
 use crate::string::{FEWEST, Loop, Make, Wire};
 use core::f32::consts::{PI, TAU};
 use std::sync::OnceLock;
@@ -125,15 +126,6 @@ impl Instrument {
 /// The nearest a pluck comes to the bridge, as a share of the string.
 const NEAREST: f32 = 0.03;
 
-/// The way through three points as `at` goes from 0 to 1, the second at half.
-fn through([from, half, to]: [f32; 3], at: f32) -> f32 {
-    if at < 0.5 {
-        from + (half - from) * 2.0 * at
-    } else {
-        half + (to - half) * (2.0 * at - 1.0)
-    }
-}
-
 /// How the string is played.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Technique {
@@ -192,12 +184,6 @@ impl Settings {
 
 /// The share of the body it is usually played with.
 const USUAL_BODY: f32 = 0.75;
-
-/// The share of the way to its target a one-pole filter moves in each sample, for
-/// a time constant of `seconds`.
-fn per_sample(seconds: f32, rate: f32) -> f32 {
-    1.0 - (-1.0 / (seconds * rate)).exp()
-}
 
 /// Takes a constant offset out of a signal.
 #[derive(Debug, Clone, Copy, PartialEq)]

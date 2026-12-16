@@ -17,6 +17,7 @@ pub mod plucks;
 pub mod report;
 pub mod scene;
 pub mod sketch;
+pub mod skins;
 pub mod solids;
 pub mod sound;
 
