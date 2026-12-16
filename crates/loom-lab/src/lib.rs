@@ -16,6 +16,7 @@ pub mod player;
 pub mod plucks;
 pub mod report;
 pub mod scene;
+pub mod shaken;
 pub mod sketch;
 pub mod skins;
 pub mod solids;

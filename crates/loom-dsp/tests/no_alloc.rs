@@ -845,3 +845,25 @@ fn drums_never_allocate() {
         skin.reset(3);
     });
 }
+
+/// Each shaken and scraped instrument, by its gate and by a moving hand, the
+/// change from one to the next, and a reset.
+#[test]
+fn shaken_instruments_never_allocate() {
+    use loom_dsp::shaken::{Instrument, Play, Settings, Shaken};
+    let mut shaken = Shaken::new(RATE, 1);
+    assert_no_alloc(|| {
+        for instrument in Instrument::ALL {
+            for i in 0..FRAMES {
+                let play = Play {
+                    hand: (i as f32 * 0.01).sin(),
+                    gate: i % 300 < 200,
+                    strike: (i % 300 == 0).then_some(1.0),
+                };
+                let _ = shaken.tick(&Settings::usual(instrument), play);
+            }
+        }
+        shaken.reseed(2);
+        shaken.reset(3);
+    });
+}

@@ -19,7 +19,7 @@
 
 use crate::modal::beam;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use crate::share::through;
+use crate::share::{Parting, through};
 
 /// Which solid rings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -468,10 +468,6 @@ const HAND: f32 = 0.18;
 /// Samples between two looks at what has changed.
 const LOOK: u32 = 32;
 
-/// How long what rang takes to fall by 1/e when a new note takes its place, in
-/// seconds. Our own number: long enough that the change is no click.
-const PARTING: f32 = 0.001;
-
 /// One struck or plucked solid.
 ///
 /// ```
@@ -499,10 +495,8 @@ pub struct Solid {
     /// The gain of the first mode with the tube open. The tubes make only this
     /// mode louder, so only it follows the resonator.
     first: f32,
-    /// The last sample, and what is left of a note that another one cut off.
-    last: f32,
-    parting: f32,
-    parts: f32,
+    /// What is left of a note that another one cut off.
+    parting: Parting,
     wait: u32,
 }
 
@@ -522,9 +516,7 @@ impl Solid {
             held: 1.0,
             let_go: 1.0,
             first: 0.0,
-            last: 0.0,
-            parting: 0.0,
-            parts: (-1.0 / (PARTING * rate)).exp(),
+            parting: Parting::new(rate),
             wait: 0,
         };
         solid.become_one(Instrument::Marimba);
@@ -714,13 +706,7 @@ impl Solid {
         } else {
             self.ring.tick_first::<FEW>(push, keep * free)
         };
-        self.last = rings + self.parting;
-        self.parting = if self.parting.abs() < 1e-9 {
-            0.0
-        } else {
-            self.parting * self.parts
-        };
-        self.last
+        self.parting.tick(rings)
     }
 
     /// Takes the instrument and the note of a strike. A solid keeps both until
@@ -731,7 +717,7 @@ impl Solid {
         if !other && self.hz == settings.hz {
             return;
         }
-        self.parting = self.last;
+        self.parting.cut();
         self.hz = settings.hz;
         if other {
             self.become_one(settings.instrument);

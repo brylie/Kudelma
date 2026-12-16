@@ -44,6 +44,7 @@ pub mod resample;
 pub mod reverb;
 pub mod ring;
 pub mod sample_read;
+pub mod shaken;
 pub mod shaper;
 mod share;
 pub mod skins;

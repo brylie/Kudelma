@@ -15,7 +15,6 @@ pub mod fiddles;
 pub mod flute;
 pub mod reed;
 pub mod section;
-pub mod shaken;
 mod wood;
 
 use crate::instrument::Play;

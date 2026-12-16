@@ -24,3 +24,20 @@ fn the_way_goes_through_its_points() {
     let steps: Vec<f32> = (0..=20).map(|n| through(points, n as f32 / 20.0)).collect();
     assert!(steps.windows(2).all(|pair| pair[1] > pair[0]));
 }
+
+/// A sound that is cut off goes on from its last sample and fades, even when the
+/// next is cut off too, and nothing is left of it in the end.
+#[test]
+fn a_cut_sound_fades_from_where_it_was() {
+    let mut parting = Parting::new(48_000.0);
+    assert_eq!(parting.tick(0.5), 0.5);
+    parting.cut();
+    let first = parting.tick(0.0);
+    assert_eq!(first, 0.5);
+    let second = parting.tick(0.0);
+    assert!(second < first && second > 0.95 * first);
+    parting.cut();
+    assert_eq!(parting.tick(0.0), second, "a second cut adds nothing");
+    let end = (0..2000).map(|_| parting.tick(0.0)).last();
+    assert_eq!(end, Some(0.0));
+}

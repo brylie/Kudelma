@@ -6,7 +6,7 @@
 use crate::{
     additive, blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter,
     loudness, modal, noise, oscillator, phase, pitch_shift, plucks, random, resample, reverb, ring, sample_read,
-    shaper, skins, slew, solids, string, sweep, systems, voice, wavetable,
+    shaken, shaper, skins, slew, solids, string, sweep, systems, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -63,6 +63,7 @@ const _: () = {
     is_send::<string::Wire>();
     is_send::<ring::Mallet>();
     is_send::<ring::Ring<8>>();
+    is_send::<shaken::Shaken>();
     is_send::<skins::Skin>();
     is_send::<solids::Solid>();
     is_send::<additive::Bank>();
@@ -106,6 +107,8 @@ const _: () = {
     is_copy::<modal::Bank>();
     is_copy::<plucks::Settings>();
     is_copy::<string::Loop>();
+    is_copy::<shaken::Settings>();
+    is_copy::<shaken::Shaken>();
     is_copy::<skins::Settings>();
     is_copy::<skins::Skin>();
     is_copy::<solids::Settings>();

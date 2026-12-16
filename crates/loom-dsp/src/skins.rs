@@ -17,7 +17,7 @@
 use crate::modal::bessel;
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use crate::share::{at_rate, per_sample, through};
+use crate::share::{Parting, at_rate, per_sample, through};
 use core::f32::consts::PI;
 
 /// Which skin is struck.
@@ -485,10 +485,6 @@ struct Heard {
 /// How much of its height the swing keeps from one look to the next, at 48 kHz.
 const SWING_KEEPS: f32 = 0.97;
 
-/// How long what rang takes to fall by 1/e when another drum takes its place, in
-/// seconds. Our own number: long enough that the change is no click.
-const PARTING: f32 = 0.001;
-
 /// One drum.
 ///
 /// ```
@@ -523,11 +519,8 @@ pub struct Skin {
     held: f32,
     wait: u32,
     rattle: Rattle,
-    /// What the skin gave last, and what is left of another drum that a stroke
-    /// cut off.
-    last: f32,
-    parting: f32,
-    parts: f32,
+    /// What is left of another drum that a stroke cut off.
+    parting: Parting,
     /// The highest sample since the last look, and how far it swings.
     highest: f32,
     swing: f32,
@@ -557,9 +550,7 @@ impl Skin {
             held: 1.0,
             wait: 0,
             rattle: Rattle::new(rate, seed),
-            last: 0.0,
-            parting: 0.0,
-            parts: (-1.0 / (PARTING * rate)).exp(),
+            parting: Parting::new(rate),
             highest: 0.0,
             swing: 0.0,
             swing_keeps: SWING_KEEPS.powf(48_000.0 / rate),
@@ -757,7 +748,7 @@ impl Skin {
         } = *settings;
         if let Some(velocity) = strike {
             if self.instrument != settings.instrument {
-                self.parting += self.last;
+                self.parting.cut();
                 self.become_one(settings.instrument);
             }
             // The note is laid out first, as the strength of the blow asks
@@ -779,13 +770,7 @@ impl Skin {
         if let Some(wires) = &self.instrument.kind().wires {
             skin += self.rattle.tick(skin, wires, [settings.snares, settings.tension, damp]);
         }
-        self.last = skin + self.parting;
-        self.parting = if self.parting.abs() < 1e-9 {
-            0.0
-        } else {
-            self.parting * self.parts
-        };
-        self.last
+        self.parting.tick(skin)
     }
 }
 
