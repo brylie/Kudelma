@@ -20,17 +20,23 @@
 // - Bass: Voice Merge picks the chord's lowest note, an octave down. A
 //   Counter flips a Memory every 8 bars, and a Slew fades the bass in and
 //   out over 8 seconds.
-// The drone, bottom row: the scale's root two octaves down, from the start.
+// The drone, bottom row: a low line of its own, one step a bar. It holds D for
+// 5 bars, A for 3, G for 3, and A for 2, and glides from one to the next. The
+// chords above do not follow it, so the same chord sounds different over each
+// note. D, G, and A are never a semitone from the root of any chord in the
+// lane, so the drone does not rub against the bass. The line is 13 bars long, a prime number, so it meets the 4 and 8 bar
+// sections in a new place each time, and only lines up again after 104 bars.
 // One reverb holds everything.
 //
 // Try: change a Seed on Random or Chance for a different piece; change the
 // chords in the lane; add a fifth voice, maybe noise through a filter; set
-// the Counter longer so the sections last longer.
+// the Counter longer so the sections last longer; write another drone line in
+// row 2 of the sequencer, or give it 11 or 17 steps.
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Drifting Bed",
-        description: "A slowly drifting generative bed: one chord lane feeds pad, arpeggio, and bass over a drone.",
+        description: "A slowly drifting generative bed: one chord lane feeds pad, arpeggio, and bass over a moving drone.",
         authors: ["LoomDSP contributors"],
         tags: ["generative", "ambient", "chords"],
         license: "CC0-1.0",
@@ -83,11 +89,17 @@ Patch(
         PatchModule(id: 29, kind: "loom.level.slew@1", params: {"rise": 8.0, "fall": 8.0}, position: Some((705.0, 1395.0))),
         PatchModule(id: 31, kind: "loom.logic.memory@1", params: {"mode": 1.0}, position: Some((495.0, 1395.0))),
         PatchModule(id: 32, kind: "loom.clock.counter@1", label: Some("Bass sections"), params: {"steps": 8.0}, position: Some((270.0, 1395.0))),
-        // Drone: the scale root, two octaves down
-        PatchModule(id: 33, kind: "loom.pitch.math@1", params: {"octave": -2.0}, position: Some((270.0, 1665.0))),
-        PatchModule(id: 34, kind: "loom.osc.saw@1", label: Some("Drone"), position: Some((585.0, 1665.0))),
-        PatchModule(id: 35, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.1}, position: Some((795.0, 1665.0))),
-        PatchModule(id: 36, kind: "loom.level.amplifier@1", params: {"gain": 0.2}, position: Some((1005.0, 1665.0))),
+        // Drone: 13 bars of low notes from the scale
+        PatchModule(id: 39, kind: "loom.seq.lanes@1", label: Some("Drone line"), params: {"division": 1.0, "steps1": 13.0, "steps2": 13.0, "steps3": 13.0, "steps4": 13.0}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: []),
+                Steps(on: [0, 5, 8, 11], values: [0.0, 0.0, 0.0, 0.0, 0.0, 0.291667, 0.291667, 0.291667, 0.208333, 0.208333, 0.208333, 0.291667, 0.291667]),
+            ]),
+        }, position: Some((270.0, 1665.0))),
+        PatchModule(id: 40, kind: "loom.level.slew@1", label: Some("Drone glide"), params: {"rise": 10.0, "fall": 10.0}, position: Some((1065.0, 1665.0))),
+        PatchModule(id: 34, kind: "loom.osc.saw@1", label: Some("Drone"), params: {"octave": -2.0}, position: Some((1275.0, 1665.0))),
+        PatchModule(id: 35, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.1}, position: Some((1485.0, 1665.0))),
+        PatchModule(id: 36, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((1695.0, 1665.0))),
         // Mix and space
         PatchModule(id: 30, kind: "loom.mix.stereo@1", params: {"pan1": -0.2, "pan2": 0.35, "pan3": 0.0, "pan4": 0.0, "level1": 0.6, "level2": 0.6, "level3": 0.6, "level4": 0.6}, position: Some((2295.0, 570.0))),
         PatchModule(id: 37, kind: "loom.fx.reverb@2", label: Some("One reverb"), params: {"decay": 14.0, "size": 0.9, "mix": 0.45}, position: Some((2520.0, 570.0))),
@@ -136,8 +148,8 @@ Patch(
         PatchCable(from: (29, "out"), to: (28, "level")),
         PatchCable(from: (28, "out"), to: (30, "in3")),
         // Drone
-        PatchCable(from: (2, "root"), to: (33, "pitch")),
-        PatchCable(from: (33, "pitch"), to: (34, "pitch")),
+        PatchCable(from: (39, "value2"), to: (40, "in")),
+        PatchCable(from: (40, "out"), to: (34, "pitch")),
         PatchCable(from: (34, "out"), to: (35, "in")),
         PatchCable(from: (35, "low_pass"), to: (36, "in")),
         PatchCable(from: (36, "out"), to: (30, "in4")),

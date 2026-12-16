@@ -13,6 +13,27 @@ export type Live = { node: AudioWorkletNode; level: GainNode; states: State[] };
 /** How loud a patch plays: a little under full level. */
 export const LEVEL = 0.7;
 
+/**
+ * How much sound the browser is asked to keep ready, in seconds. A phone's
+ * processor has short stalls, and each one longer than this is a click. The
+ * browser's own "playback" setting was only 23 ms in Chromium, and this gives
+ * 186 ms. The price is that a slider is heard that much later.
+ */
+const BUFFER = 0.2;
+
+/** An audio output for a patch. Make it inside a click, or some browsers keep it silent. */
+export const output = () => new AudioContext({ latencyHint: BUFFER });
+
+/**
+ * Fades `level` out so the stop does not click, then calls `after`. It waits
+ * until the buffered sound has been heard, or the fade itself would be cut.
+ */
+export function fadeOut(context: AudioContext, level: GainNode, after: () => void) {
+  level.gain.setTargetAtTime(0, context.currentTime, 0.02);
+  const buffered = Math.max(context.baseLatency ?? 0, context.outputLatency ?? 0);
+  setTimeout(after, 150 + buffered * 1000);
+}
+
 const base = import.meta.env.BASE_URL;
 
 async function bytes(url: string, signal: AbortSignal) {

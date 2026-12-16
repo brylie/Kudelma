@@ -28,17 +28,11 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
     writeln!(out, r#"<desc id="description">{}</desc>"#, escape(description))?;
     let surfaces = &style.surfaces;
     let map = &style.canvas.map;
-    let edge = map.border;
+    // No edge and no round corners: where the picture is shown decides those.
     writeln!(
         out,
-        r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}" fill="{}" stroke="{}" stroke-width="{edge:.1}"/>"#,
-        edge / 2.0,
-        edge / 2.0,
-        width - edge,
-        height - edge,
-        map.radius,
+        r#"<rect id="background" width="{width:.1}" height="{height:.1}" fill="{}"/>"#,
         hex(surfaces.canvas),
-        hex(surfaces.tile_edge),
     )?;
     writeln!(out, r#"<g id="lines" fill="none">"#)?;
     for line in &drawing.lines {

@@ -47,6 +47,18 @@ fn the_file_draws_tiles_over_dashed_lines() {
     assert!(file[line..].contains("stroke-dasharray=\"4.0\""), "{file}");
 }
 
+/// The background reaches every edge and has no frame, so a page can show the
+/// picture in a box of the same colour with no line round it.
+#[test]
+fn the_background_fills_the_picture_without_a_frame() {
+    let drawing = drawing("Note");
+    let file = svg(&drawing, &DARK, "", "");
+    let (width, height) = (drawing.size.width, drawing.size.height);
+    let canvas = hex(DARK.surfaces.canvas);
+    let background = format!(r#"<rect id="background" width="{width:.1}" height="{height:.1}" fill="{canvas}"/>"#);
+    assert!(file.contains(&background), "{file}");
+}
+
 /// An empty slot is a dashed outline.
 #[test]
 fn an_empty_slot_is_an_outline() {

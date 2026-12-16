@@ -210,7 +210,8 @@ Every size and colour here is a style token, in a group of its own, `picture`. T
 - **Lines** run from the middle of the source's right edge to the middle of the target's left edge, so the direction shows. There is one line per pair of modules, coloured by signal type and thicker for stereo.
 - **Modulation** is a dashed line from source to target, and modulation that is off is a dotted line, as on the [map](canvas-accessibility.md#8-the-map). *Why:* without it, a module that only modulates looks connected to nothing.
 - **No line runs behind a square, or behind the part of a name that is above its square.** In a square's own column, a line clears both by at least `picture.clear`. The ends of a name reach out over the gaps, and a line may pass behind them there. Names have an edge in the background colour, so they still read. *Why:* a line that goes in at one side of a square and comes out at the other looks connected to it.
-- **The background** is the canvas's own dark colour with a thin border, on a light page too. *Why:* the signal colours are chosen for a dark canvas, and several are hard to see on white.
+- **The background** is the canvas's own dark colour, on a light page too. It reaches every edge, with no border and no round corners. *Why:* the signal colours are chosen for a dark canvas, and several are hard to see on white. With no border, a page can show the picture in a larger box of the same colour and no line shows where the picture ends.
+- **On the site,** the picture is in the middle of its box. In the list, the box fills the top of the card from edge to edge, and the whole picture is scaled to fit in it. The Play buttons are at the foot of the cards, so those in one row line up.
 
 #### Layout
 

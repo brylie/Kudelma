@@ -19,7 +19,7 @@ const { stem, name } = Astro.props;
 </div>
 
 <script>
-  import { open } from "../lib/live";
+  import { fadeOut, open, output } from "../lib/live";
 
   for (const live of document.querySelectorAll<HTMLElement>(".live")) {
     const button = live.querySelector("button")!;
@@ -37,17 +37,15 @@ const { stem, name } = Astro.props;
       if (on) return;
       problem.textContent = "";
       const attempt = new AbortController();
-      // Made inside the click, or some browsers keep it silent.
-      const audio = new AudioContext({ latencyHint: "playback" });
+      const audio = output();
       let level: GainNode | null = null;
       end = () => {
         end = null;
         attempt.abort();
         live.classList.remove("playing");
         label.textContent = "Play";
-        // A short fade, so the stop does not click.
-        level?.gain.setTargetAtTime(0, audio.currentTime, 0.02);
-        setTimeout(() => void audio.close(), level ? 150 : 0);
+        if (level) fadeOut(audio, level, () => void audio.close());
+        else void audio.close();
       };
       const fail = (reason: string) => {
         // The sound was stopped, or another took over: no fault.

@@ -31,7 +31,7 @@ const { stem, name, controls } = Astro.props;
 </div>
 
 <script>
-  import { LEVEL, open, type State } from "../lib/live";
+  import { fadeOut, LEVEL, open, output, type State } from "../lib/live";
 
   for (const player of document.querySelectorAll<HTMLElement>(".player")) {
     const button = player.querySelector("button")!;
@@ -126,9 +126,7 @@ const { stem, name, controls } = Astro.props;
       if (!playing) return;
       set(false);
       status.textContent = "Stopped. Start goes on from the same place.";
-      // A short fade, so the stop does not click.
-      level!.gain.setTargetAtTime(0, audio!.currentTime, 0.02);
-      setTimeout(() => !playing && void audio?.suspend(), 150);
+      fadeOut(audio!, level!, () => !playing && void audio?.suspend());
     };
 
     button.addEventListener("click", async () => {
@@ -139,7 +137,7 @@ const { stem, name, controls } = Astro.props;
       const attempt = new AbortController();
       try {
         // Made and started inside the click, or some browsers keep it silent.
-        audio ??= new AudioContext({ latencyHint: "playback" });
+        audio ??= output();
         void audio.resume();
         if (!node) {
           button.textContent = "Loading";

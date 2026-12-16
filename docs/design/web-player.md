@@ -46,6 +46,8 @@ The page hands the worklet the bytes of the engine, the patch, and the names of 
 
 Opening the patch takes longer than one block, so it happens before the first sound. Turning a slider may allocate on the audio thread. *Why this is allowed:* the two halves share one thread here, and the work is small. It does not break hard rule 1, which is about `Engine::process` and `Module::process`.
 
+**The browser is asked to keep 0.2 seconds of sound ready.** *Why:* a phone's processor has short stalls, and a stall longer than the buffer is heard as a click. The browser's own setting for playback was 23 ms in Chromium, and this gives 186 ms. These patches play themselves, so the only price is that a slider is heard that much later. Stop waits for the buffered sound before it closes the output, so the fade is heard to its end. A browser may give less than it is asked for, and no buffer helps a phone that is too slow for the patch.
+
 ## Out of scope
 
 - The canvas, or any editing of the patch's structure ([#911](https://github.com/brylie/LoomDSP/issues/911)).
