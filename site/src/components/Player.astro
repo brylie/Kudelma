@@ -8,13 +8,10 @@ interface Props {
   controls: { name: string; module: number; param: string }[];
 }
 const { stem, name, controls } = Astro.props;
-const base = import.meta.env.BASE_URL;
 ---
 <div
   class="player"
-  data-engine={`${base}player/loom_web.wasm`}
-  data-worklet={`${base}player/worklet.js`}
-  data-patch={`${base}library/patches/${stem}.ron`}
+  data-stem={stem}
   data-controls={JSON.stringify(controls)}
   role="group"
   aria-label={`${name}, live`}>
@@ -34,7 +31,7 @@ const base = import.meta.env.BASE_URL;
 </div>
 
 <script>
-  type State = { index: number; position: number; value: Uint8Array };
+  import { LEVEL, open, type State } from "../lib/live";
 
   for (const player of document.querySelectorAll<HTMLElement>(".player")) {
     const button = player.querySelector("button")!;
@@ -100,53 +97,23 @@ const base = import.meta.env.BASE_URL;
       status.textContent = "The live version did not work in this browser. You can still hear the patch with the button at the top of the page.";
     };
 
-    const bytes = async (url: string, signal: AbortSignal) => {
-      const reply = await fetch(url, { signal });
-      if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
-      return new Uint8Array(await reply.arrayBuffer());
-    };
-
     /** Loads everything and resolves when the patch is ready to sound. An
-        aborted load throws, or never resolves, and changes nothing here. */
+        aborted load throws and changes nothing here. */
     const load = async (context: AudioContext, signal: AbortSignal) => {
-      const { engine, worklet, patch, controls } = player.dataset;
-      const [code, text] = await Promise.all([
-        bytes(engine!, signal),
-        bytes(patch!, signal),
-        context.audioWorklet.addModule(worklet!),
-      ]);
-      signal.throwIfAborted();
-      const encoder = new TextEncoder();
-      const wanted = (JSON.parse(controls!) as { module: number; param: string }[]).map(({ module, param }) => ({
-        module,
-        param: encoder.encode(param),
-      }));
-      const made = new AudioWorkletNode(context, "loom-patch", {
-        numberOfInputs: 0,
-        outputChannelCount: [2],
-        processorOptions: { engine: code, patch: text, controls: wanted },
-      });
-      node = made;
-      level = new GainNode(context, { gain: 0.7 });
+      const { stem, controls } = player.dataset;
+      const live = await open(
+        context,
+        stem!,
+        JSON.parse(controls!),
+        signal,
+        (state) => show(state, false),
+        (reason) => playing && fail(reason),
+      );
+      ({ node, level } = live);
       scope = new AnalyserNode(context, { fftSize: 2048 });
-      made.connect(level).connect(scope).connect(context.destination);
-      made.onprocessorerror = () => fail("the audio thread stopped");
-      await new Promise<void>((resolve, reject) => {
-        signal.addEventListener("abort", () => reject(signal.reason));
-        made.port.onmessage = ({ data }) => {
-          if (data.ready) {
-            data.ready.forEach((state: State) => show(state, true));
-            for (const slider of sliders) slider.disabled = false;
-            resolve();
-          }
-          if (data.turned) show(data.turned, false);
-          if (data.refused) reject(new Error(new TextDecoder().decode(data.refused)));
-          if (data.failed) {
-            reject(new Error(data.failed));
-            if (playing) fail(data.failed);
-          }
-        };
-      });
+      level.connect(scope).connect(context.destination);
+      live.states.forEach((state) => show(state, true));
+      for (const slider of sliders) slider.disabled = false;
     };
 
     const stop = () => {
@@ -181,7 +148,7 @@ const base = import.meta.env.BASE_URL;
           await load(audio, attempt.signal);
           loading = null;
         }
-        level!.gain.setTargetAtTime(0.7, audio.currentTime, 0.02);
+        level!.gain.setTargetAtTime(LEVEL, audio.currentTime, 0.02);
         set(true);
         status.textContent = "Playing. Turn the sliders.";
         draw();

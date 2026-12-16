@@ -20,6 +20,7 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["drums", "rhythm"],
         license: "CC0-1.0",
+        self_playing: true,
     ),
     subpatches: {
         "euclidean rings": SubPatch(

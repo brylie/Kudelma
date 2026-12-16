@@ -9,6 +9,7 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["routing", "matrix", "filter"],
         license: "CC0-1.0",
+        self_playing: true,
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.saw@1", position: Some((0.0, 0.0))),

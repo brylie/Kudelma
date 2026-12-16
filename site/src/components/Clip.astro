@@ -13,7 +13,7 @@ interface Props {
 const { stem, name, label, big = false } = Astro.props;
 const src = `${import.meta.env.BASE_URL}clips/${stem}.flac`;
 ---
-<div class="clip" data-label={label}>
+<div class="sound clip" data-label={label}>
   <audio controls preload="none" src={src} aria-label={name}></audio>
   <button type="button" hidden class:list={["button", { quiet: !big }]}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4.5 2.5v11l9-5.5z" /><path class="stop" d="M3.5 3.5h9v9h-9z" /></svg>

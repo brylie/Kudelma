@@ -4,15 +4,18 @@
 // filters of the app's library browser (patch-metadata.md, Patch browser
 // filters). Without JavaScript the list shows every patch and the controls
 // stay hidden.
+import Play from "../../components/Play.astro";
 import Base from "../../layouts/Base.astro";
 import { detail, index } from "../../lib/library.js";
 
 const base = import.meta.env.BASE_URL;
 const library = index();
 const rows = library.patches.map((row) => {
-  const terms = detail(row.stem).license_terms;
-  return { ...row, change: terms.lets_me_change, commercial: terms.allows_commercial_use };
+  const { license_terms: terms, featured, self_playing } = detail(row.stem);
+  return { ...row, change: terms.lets_me_change, commercial: terms.allows_commercial_use, plays: featured && self_playing };
 });
+// The patches that play here come first; each group keeps the index's order.
+rows.sort((a, b) => Number(b.plays) - Number(a.plays));
 const authors = [...new Set(rows.flatMap((row) => row.authors))].sort((a, b) => a.localeCompare(b));
 const tags = [...new Set(rows.flatMap((row) => row.tags))].sort();
 const built = library.built.slice(0, 10);
@@ -23,6 +26,7 @@ const built = library.built.slice(0, 10);
   <section>
     <h1>Patch library</h1>
     <p class="lead">Patches to open, play, and take apart. Download one and open it in LoomDSP, or save it as your own.</p>
+    <p class="hint">The first patches play here, live, in the real engine. The first Play loads it (about 1.3 MB).</p>
 
     <form class="filters" id="filters" hidden role="search" aria-label="Search the patch library">
       <p class="field">
@@ -71,6 +75,7 @@ const built = library.built.slice(0, 10);
             By {row.authors.join(", ")}. {row.license}.
             {row.credit_to.length > 0 && <span> Credit to {row.credit_to.join(", ")}.</span>}
           </p>
+          {row.plays && <Play stem={row.stem} name={row.name} />}
         </li>
       ))}
     </ul>
@@ -109,6 +114,8 @@ const built = library.built.slice(0, 10);
         (!commercial.checked || data.commercial === "true") &&
         picked.every((tag) => tags.includes(tag ?? ""));
       item.hidden = !match;
+      // A patch that leaves the list takes its Stop button with it.
+      if (!match && item.querySelector(".playing")) document.dispatchEvent(new CustomEvent("loom:sound"));
       if (match) shown += 1;
     }
     // The filters may be folded away: their summary says how many are on.

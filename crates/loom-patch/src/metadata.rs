@@ -44,6 +44,14 @@ pub struct Metadata {
         deserialize_with = "deserialize_licence"
     )]
     pub license: Option<String>,
+    /// The patch makes sound with nobody playing it. Its author says so;
+    /// nothing checks it (patch-library.md, The play flags).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_playing: bool,
+    /// A library patch chosen by hand to play on the website
+    /// (patch-library.md, The play flags). Nothing else reads it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub featured: bool,
 }
 
 /// One credit for where a patch's idea came from: a real person or group,

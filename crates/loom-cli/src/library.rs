@@ -227,6 +227,8 @@ pub fn detail_json(entry: &Entry) -> Value {
         "tags": meta.tags,
         "license": meta.license,
         "license_terms": license_terms(meta.license.as_deref()),
+        "self_playing": meta.self_playing,
+        "featured": meta.featured,
         "modules": module_kinds(&entry.patch),
         "file": format!("../patches/{}.ron", entry.stem),
         "bytes": entry.bytes.len(),

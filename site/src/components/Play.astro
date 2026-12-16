@@ -1,0 +1,74 @@
+---
+// A button that plays a library patch with the real engine, live, and stops
+// it (docs/design/web-player.md, In the library). Nothing is downloaded until
+// it is pressed. Without JavaScript there is no button.
+interface Props {
+  stem: string;
+  /** The patch's name, so each button says which patch it plays. */
+  name: string;
+}
+const { stem, name } = Astro.props;
+---
+<div class="sound live" data-stem={stem}>
+  <button type="button" class="button quiet" hidden>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4.5 2.5v11l9-5.5z" /><path class="stop" d="M3.5 3.5h9v9h-9z" /></svg>
+    <span class="label">Play</span><span class="unseen">: {name}</span>
+  </button>
+  <!-- Always in the page, as in Clip.astro. -->
+  <p class="problem hint" role="status"></p>
+</div>
+
+<script>
+  import { open } from "../lib/live";
+
+  for (const live of document.querySelectorAll<HTMLElement>(".live")) {
+    const button = live.querySelector("button")!;
+    const label = button.querySelector(".label")!;
+    const problem = live.querySelector(".problem")!;
+    /** Ends the sound that plays or loads now, if any. */
+    let end: (() => void) | null = null;
+
+    const stop = () => end?.();
+
+    button.addEventListener("click", async () => {
+      const on = end !== null;
+      // One sound at a time: whatever plays in the page stops on this event.
+      document.dispatchEvent(new CustomEvent("loom:sound"));
+      if (on) return;
+      problem.textContent = "";
+      const attempt = new AbortController();
+      // Made inside the click, or some browsers keep it silent.
+      const audio = new AudioContext({ latencyHint: "playback" });
+      let level: GainNode | null = null;
+      end = () => {
+        end = null;
+        attempt.abort();
+        live.classList.remove("playing");
+        label.textContent = "Play";
+        // A short fade, so the stop does not click.
+        level?.gain.setTargetAtTime(0, audio.currentTime, 0.02);
+        setTimeout(() => void audio.close(), level ? 150 : 0);
+      };
+      const fail = (reason: string) => {
+        // The sound was stopped, or another took over: no fault.
+        if (attempt.signal.aborted) return;
+        console.error(`LoomDSP: ${reason}`);
+        stop();
+        problem.textContent = "This patch did not play in this browser. You can download it and open it in LoomDSP.";
+      };
+      live.classList.add("playing");
+      label.textContent = "Loading";
+      try {
+        void audio.resume();
+        const made = await open(audio, live.dataset.stem!, [], attempt.signal, () => {}, fail);
+        level = made.level;
+        level.connect(audio.destination);
+        label.textContent = "Stop";
+      } catch (error) {
+        fail(String(error));
+      }
+    });
+    document.addEventListener("loom:sound", stop);
+    button.hidden = false;
+  }
+</script>

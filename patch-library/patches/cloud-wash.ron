@@ -19,6 +19,7 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["reverb", "cloud", "ambient", "generative"],
         license: "CC0-1.0",
+        self_playing: true,
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 40.0}, position: Some((-600.0, 300.0))),

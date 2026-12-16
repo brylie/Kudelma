@@ -86,6 +86,19 @@ Wherever a credit is shown, it reads the same way:
 
 With no `work`, the first sentence reads "Idea from Ada Example." and the second stays. With a `url`, the work's title (or the name, when there is no title) is the link. The app shows the link's address as text until it can open `http` and `https` pages. Patch info shows the credits under the authors, under the heading **Credit to**, one card per credit, and edits them there ([patch metadata](patch-metadata.md#credit-to)).
 
+### The play flags
+
+Two fields of `Metadata` say whether the site plays a patch. Both are yes or no, and left out of the file when no:
+
+| Field | Meaning |
+|---|---|
+| `self_playing` | The patch makes sound with nobody playing it. |
+| `featured` | The site plays this patch in the page. Only a self-playing patch is featured. |
+
+Both are set by hand. Nothing in CI listens to a patch. *Why:* the library's patches are made and reviewed by people who hear them, and rendering each one would slow every build. Whoever features a patch listens to it on the site first, for glitches and for how hard the browser works. The maintainer approves it by merging the pull request.
+
+Only the site reads `featured`, and only from the library's own files, so a player's copy that still carries it does nothing.
+
 ### Two levels: the index and the detail files
 
 The library is read in two steps, so a search never downloads the whole library:
@@ -129,6 +142,8 @@ The patch file and the picture are separate files, fetched only when needed.
   "tags": ["drone", "generative"],
   "license": "CC0-1.0",
   "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
+  "self_playing": true,
+  "featured": true,
   "modules": ["loom.io.audio-out@1", "loom.osc.sine@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
@@ -162,8 +177,8 @@ The same folder always gives the same files: patches are sorted by file name, JS
 | `/library/details/<stem>.json` | Each patch's detail file. | `loom` |
 | `/library/patches/<stem>.ron` | Each patch file, unchanged. | `loom` |
 | `/library/pictures/<stem>.svg` | Each patch's picture. | `loom` |
-| `/library/<stem>/` | A page for each patch: its name, picture, description, tags, licence, the modules it uses, its credits, and a download link. | Astro |
-| `/library/` | A page listing every patch, with its picture, name, tags, and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. | Astro |
+| `/library/<stem>/` | A page for each patch: its name, picture, description, tags, licence, the modules it uses, its credits, and a download link. A featured patch has a [Play button](web-player.md#in-the-library). | Astro |
+| `/library/` | A page listing every patch, with its picture, name, tags, and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. Featured patches come first, each with its Play button. | Astro |
 
 The rest of the site is in the same Astro project, so the site has one build. The front page shows and plays a few patches of the library: their names and descriptions come from the detail files, and the workflow renders their sound clips into `/clips/<stem>.flac` ([site/README.md](../../site/README.md#sound-clips)). The site's pages show credits with the sentence above.
 
@@ -257,6 +272,7 @@ File > Browse patch library opens the library browser. It looks and works like [
 ## Acceptance criteria
 
 - [x] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field (`credits_survive_load_and_save_exactly`, `a_patch_without_metadata_writes_no_new_fields`).
+- [x] The play flags survive load and save, and a patch without them saves neither (`the_play_flags_survive_load_and_save`, `a_patch_without_metadata_writes_no_new_fields`). Every featured library patch is self-playing (`library_patches_carry_the_library_metadata`).
 - [x] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per card (`crates/loom-app/src/patch_info/credits/tests.rs`).
 - [x] A sub-patch keeps its credits through insert, load, and save, and patch info shows them in full (`inserting_a_file_as_a_copy_makes_a_tile_with_its_ports`, `the_credits_of_parts_are_shown_and_kept`).
 - [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).

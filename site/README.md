@@ -34,6 +34,8 @@ cargo build --profile web --target wasm32-unknown-unknown -p loom-web
 cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/   # git ignores it
 ```
 
+A library patch with `self_playing` and `featured` in its metadata gets a Play button in the library ([the play flags](../docs/design/patch-library.md#the-play-flags)). Listen to it there, on a phone too, before you feature it.
+
 ## Sound clips
 
 `scripts/clips.mjs` renders a clip of each patch in `featured.json` with `loom render`, brings the clips to one loudness, fades the end out, and packs them as FLAC ([ADR-0026](../docs/adr/0026-browser-demo-feasibility.md)). Every build renders them again, so a clip is never older than its patch. A patch that needs a player makes no sound here, and the script stops and says so.

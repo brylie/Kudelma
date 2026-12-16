@@ -19,7 +19,7 @@ const WITH_METADATA: &str = r#"Patch(
 #[test]
 fn a_patch_without_metadata_writes_no_new_fields() {
     let text = Patch::new("Plain").to_ron().unwrap();
-    for field in ["authors", "credit_to", "tags", "license"] {
+    for field in ["authors", "credit_to", "tags", "license", "self_playing", "featured"] {
         assert!(!text.contains(field), "{field} in {text}");
     }
     assert_eq!(Patch::from_ron(&text).unwrap(), Patch::new("Plain"));
@@ -36,6 +36,18 @@ fn metadata_survives_load_and_save_exactly() {
     let text = patch.to_ron().unwrap();
     assert!(text.contains(r#"license: "CC-BY-SA-4.0""#), "{text}");
     assert_eq!(Patch::from_ron(&text).unwrap(), patch);
+}
+
+/// Acceptance: the two play flags are off when a file leaves them out, and
+/// survive load and save (patch-library.md, The play flags).
+#[test]
+fn the_play_flags_survive_load_and_save() {
+    let text = r"Patch(version: 1, metadata: Metadata(self_playing: true, featured: true))";
+    let patch = Patch::from_ron(text).unwrap();
+    assert!(patch.metadata.self_playing && patch.metadata.featured);
+    assert_eq!(Patch::from_ron(&patch.to_ron().unwrap()).unwrap(), patch);
+    let plain = Patch::from_ron("Patch(version: 1)").unwrap().metadata;
+    assert!(!plain.self_playing && !plain.featured);
 }
 
 /// Acceptance: a licence that is not SPDX loads, reads as unrecognised,
@@ -200,9 +212,9 @@ fn browser_filters_combine() {
         name: "Low Drone".into(),
         description: "Slow filter".into(),
         authors: vec!["Ada Lovelace".into()],
-        credit_to: Vec::new(),
         tags: vec!["Drone".into(), "fm".into()],
         license: Some("CC-BY-4.0".into()),
+        ..Metadata::default()
     };
     let bass = Metadata {
         name: "Bass".into(),
@@ -247,9 +259,9 @@ fn prepared_matching_agrees_with_the_filter() {
             name: "Low Drone".into(),
             description: "Slow FILTER".into(),
             authors: vec!["Ada Lovelace".into()],
-            credit_to: Vec::new(),
             tags: vec!["Drone".into(), " FM ".into()],
             license: Some("CC-BY-NC-4.0".into()),
+            ..Metadata::default()
         },
         Metadata {
             name: "Bass".into(),

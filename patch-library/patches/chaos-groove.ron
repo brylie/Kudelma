@@ -18,6 +18,7 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["generative", "bass", "chaos", "showcase"],
         license: "CC0-1.0",
+        self_playing: true,
     ),
     subpatches: {
         "fm operator": SubPatch(

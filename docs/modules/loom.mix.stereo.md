@@ -96,6 +96,7 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["drums", "stereo", "mixing"],
         license: "CC0-1.0",
+        self_playing: true,
     ),
     modules: [
         // The patch transport: 120 BPM, 4/4, running.

@@ -16,6 +16,8 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["drums", "rhythm", "fractal", "showcase"],
         license: "CC0-1.0",
+        self_playing: true,
+        featured: true,
     ),
     subpatches: {
         "drum voice": SubPatch(

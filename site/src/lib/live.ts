@@ -1,0 +1,70 @@
+// Opens a patch in the real engine (docs/design/web-player.md). The front
+// page's player and the library's Play buttons share it.
+
+/** What a slider shows: its place, and its value in the app's words. */
+export type State = { index: number; position: number; value: Uint8Array };
+
+/** A parameter of a module at the patch's top level, by the file's IDs. */
+export type Control = { module: number; param: string };
+
+/** A patch that is ready to sound. */
+export type Live = { node: AudioWorkletNode; level: GainNode; states: State[] };
+
+/** How loud a patch plays: a little under full level. */
+export const LEVEL = 0.7;
+
+const base = import.meta.env.BASE_URL;
+
+async function bytes(url: string, signal: AbortSignal) {
+  const reply = await fetch(url, { signal });
+  if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+  return new Uint8Array(await reply.arrayBuffer());
+}
+
+/**
+ * Loads the engine and a library patch into `context`, and resolves when the
+ * patch is ready. The caller connects `level`. An aborted load throws.
+ * `failed` is called when the patch stops working after that.
+ */
+export async function open(
+  context: AudioContext,
+  stem: string,
+  controls: Control[],
+  signal: AbortSignal,
+  turned: (state: State) => void,
+  failed: (reason: string) => void,
+): Promise<Live> {
+  const [engine, patch] = await Promise.all([
+    bytes(`${base}player/loom_web.wasm`, signal),
+    bytes(`${base}library/patches/${stem}.ron`, signal),
+    context.audioWorklet.addModule(`${base}player/worklet.js`),
+  ]);
+  signal.throwIfAborted();
+  const encoder = new TextEncoder();
+  const node = new AudioWorkletNode(context, "loom-patch", {
+    numberOfInputs: 0,
+    outputChannelCount: [2],
+    processorOptions: {
+      engine,
+      patch,
+      controls: controls.map(({ module, param }) => ({ module, param: encoder.encode(param) })),
+    },
+  });
+  const level = new GainNode(context, { gain: LEVEL });
+  node.connect(level);
+  const states = await new Promise<State[]>((resolve, reject) => {
+    const fail = (reason: string) => {
+      reject(new Error(reason));
+      failed(reason);
+    };
+    signal.addEventListener("abort", () => reject(signal.reason));
+    node.onprocessorerror = () => fail("the audio thread stopped");
+    node.port.onmessage = ({ data }) => {
+      if (data.ready) resolve(data.ready);
+      if (data.turned) turned(data.turned);
+      if (data.refused) reject(new Error(new TextDecoder().decode(data.refused)));
+      if (data.failed) fail(data.failed);
+    };
+  });
+  return { node, level, states };
+}

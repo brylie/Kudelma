@@ -17,6 +17,8 @@ Patch(
         authors: ["LoomDSP contributors"],
         tags: ["pad", "chaos", "modulation", "showcase"],
         license: "CC0-1.0",
+        self_playing: true,
+        featured: true,
     ),
     subpatches: {
         "harmonic tremolo": SubPatch(

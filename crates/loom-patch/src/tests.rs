@@ -279,6 +279,10 @@ fn library_patches_carry_the_library_metadata() {
         }
         assert_eq!(meta.license.as_deref(), Some("CC0-1.0"), "{file}: the library licence");
         assert_eq!(meta.authors, ["LoomDSP contributors"], "{file}: the library's authors");
+        assert!(
+            meta.self_playing || !meta.featured,
+            "{file}: a featured patch plays itself"
+        );
     }
 }
 

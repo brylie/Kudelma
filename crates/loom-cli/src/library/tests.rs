@@ -176,6 +176,8 @@ fn a_detail_file_opens_its_patch_alone() {
     assert_eq!(detail["bytes"], patch.len());
     assert_eq!(detail["sha256"], sha256_hex(&patch));
     assert_eq!(detail["description"], "A held sine.");
+    assert_eq!(detail["self_playing"], false);
+    assert_eq!(detail["featured"], false);
     assert_eq!(
         detail["credit_to"],
         json!([{
