@@ -63,6 +63,10 @@ struct Knobs<const N: usize> {
     /// Which parameters they are.
     indices: [usize; N],
     knobs: [MappedKnob; N],
+    /// Their values in the last sample, and whether any was still on its way. Knobs
+    /// rest most of the time, and then nothing is worked out.
+    held: [f32; N],
+    moves: bool,
 }
 
 impl<const N: usize> Knobs<N> {
@@ -71,6 +75,8 @@ impl<const N: usize> Knobs<N> {
         Self {
             indices,
             knobs: indices.map(|index| MappedKnob::new(&params[index], sample_rate)),
+            held: indices.map(|index| params[index].default),
+            moves: true,
         }
     }
 
@@ -78,7 +84,11 @@ impl<const N: usize> Knobs<N> {
     /// indices.
     #[inline]
     fn tick(&mut self) -> [f32; N] {
-        self.knobs.each_mut().map(MappedKnob::tick)
+        if self.moves {
+            self.held = self.knobs.each_mut().map(MappedKnob::tick);
+            self.moves = self.knobs.iter().any(MappedKnob::moves);
+        }
+        self.held
     }
 
     /// The knob of parameter `index`, if it glides.
@@ -92,6 +102,7 @@ impl<const N: usize> Knobs<N> {
             return false;
         };
         self.knobs[k].set_target(value);
+        self.moves = true;
         true
     }
 
@@ -103,6 +114,7 @@ impl<const N: usize> Knobs<N> {
     /// Jumps to where every knob is.
     fn settle(&mut self) {
         self.knobs.iter_mut().for_each(MappedKnob::settle);
+        self.moves = true;
     }
 }
 
@@ -134,3 +146,6 @@ fn note(value: f32, last: f32) -> f32 {
 fn strength(value: f32) -> f32 {
     if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
 }
+
+#[cfg(test)]
+mod tests;

@@ -296,6 +296,12 @@ impl MappedKnob {
         self.value = value;
     }
 
+    /// Whether it is still on its way.
+    #[inline]
+    pub(crate) fn moves(&self) -> bool {
+        self.position.gliding().is_some()
+    }
+
     /// The value it is gliding through, or `None` at rest.
     pub(crate) fn gliding(&self) -> Option<f32> {
         self.position
