@@ -3,7 +3,7 @@
 A string that is plucked, with the body it is tied to, calculated as it is played: guitars, harp, lute, koto, and kora.
 
 - **Kind:** living specification.
-- **Status:** Agreed by Brylie, 2026-12-16.
+- **Status:** Implemented. Agreed by Brylie, 2026-12-16.
 - **Catalogue entry:** MT-ACOUS-02. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Plucked strings](../research/2026-12-15-plucked-strings.md).
 - **Advice taken:** the module designer's, 2026-12-15.

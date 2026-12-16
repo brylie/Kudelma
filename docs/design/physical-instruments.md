@@ -3,7 +3,7 @@
 Acoustic instruments that LoomDSP calculates as they are played: strings, reeds, pipes, bars, bells, drums, and more. No recordings.
 
 - **Kind:** living specification.
-- **Status:** Outcome, limits, and way of working Agreed by Brylie, 2026-12-15. The recipe of each instrument and the final architecture are open on purpose ([Who decides what](#who-decides-what)). No instrument module is built yet.
+- **Status:** Outcome, limits, and way of working Agreed by Brylie, 2026-12-15. The recipe of each instrument and the final architecture are open on purpose ([Who decides what](#who-decides-what)). The struck, plucked, shaken, and bowed families have modules. The blown ones do not yet.
 - **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Decisions behind it:** [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) (published methods), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms apart from modules).
 - **What to build, and in which order:** the [instrument catalogue](../product/instrument-catalogue.md).

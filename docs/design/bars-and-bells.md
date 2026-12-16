@@ -3,7 +3,7 @@
 Struck bars, bells, bowls, and tines that are calculated as they are played: marimba, vibraphone, tubular bells, kalimba, and more.
 
 - **Kind:** living specification.
-- **Status:** Agreed by Brylie, 2026-12-16. The module is built.
+- **Status:** Implemented. Agreed by Brylie, 2026-12-16.
 - **Catalogue entry:** MT-ACOUS-01. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Struck bars and bells](../research/2026-12-15-struck-bars-and-bells.md).
 - **Advice taken:** the module designer's, 2026-12-15. The face and the icon are drawn on the design board, under "Acoustic instruments, stage A".

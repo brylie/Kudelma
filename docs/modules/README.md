@@ -10,6 +10,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Additive](loom.osc.additive.md) | `loom.osc.additive` | A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift. |
 | [Bars and Bells](loom.acoustic.bars-and-bells.md) | `loom.acoustic.bars-and-bells` | Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphone, tubular bells, kalimba, and more. |
+| [Bowed String](loom.acoustic.bowed-string.md) | `loom.acoustic.bowed-string` | A bowed string and the body it is tied to, calculated as you play: violin, viola, cello, double bass, viola da gamba, and erhu. A moving arm plays it. |
 | [Chaotic Source](loom.osc.chaotic.md) | `loom.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
 | [Drum](loom.acoustic.drum.md) | `loom.acoustic.drum` | A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, and hand drum. |
 | [Modal Resonator](loom.osc.modal.md) | `loom.osc.modal` | A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
@@ -19,6 +20,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 | [Shaker and Scraper](loom.acoustic.shaker-and-scraper.md) | `loom.acoustic.shaker-and-scraper` | Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bells, and güiro. A moving hand plays them. |
 | [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
+| [String Section](loom.acoustic.string-section.md) | `loom.acoustic.string-section` | Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. It costs as much as that many Bowed Strings. |
 | [Swept Sine](loom.osc.sweep.md) | `loom.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
 | [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 | [Wavetable](loom.osc.wavetable.md) | `loom.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it. |

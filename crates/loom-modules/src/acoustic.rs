@@ -3,13 +3,19 @@
 //! these modules add ports, parameters, smoothing, and guards.
 
 mod bars;
+mod bowed;
+mod bowing;
 mod drum;
 #[cfg(test)]
 mod playing;
 mod plucked;
+mod section;
 mod shaker;
 
 pub use bars::BARS_AND_BELLS;
+#[cfg(test)]
+pub(crate) use bowed::BOWED_STREAMS;
+pub use bowed::BOWED_STRING;
 pub use drum::DRUM;
 #[cfg(test)]
 pub(crate) use drum::DRUM_STREAMS;
@@ -17,11 +23,21 @@ use loom_core::signal::pitch;
 use loom_core::{ModuleDescriptor, ParamSpec};
 pub use plucked::PLUCKED_STRING;
 #[cfg(test)]
+pub(crate) use section::SECTION_STREAMS;
+pub use section::STRING_SECTION;
+#[cfg(test)]
 pub(crate) use shaker::SHAKEN_STREAMS;
 pub use shaker::SHAKER_AND_SCRAPER;
 
 /// Every module of this set.
-pub(crate) const MODULES: &[&ModuleDescriptor] = &[&BARS_AND_BELLS, &DRUM, &PLUCKED_STRING, &SHAKER_AND_SCRAPER];
+pub(crate) const MODULES: &[&ModuleDescriptor] = &[
+    &BARS_AND_BELLS,
+    &BOWED_STRING,
+    &DRUM,
+    &PLUCKED_STRING,
+    &SHAKER_AND_SCRAPER,
+    &STRING_SECTION,
+];
 
 /// The lowest and highest note, in hertz: a pitch beyond them plays at them.
 const LOWEST_HZ: f32 = 8.0;

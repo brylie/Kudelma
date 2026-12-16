@@ -544,10 +544,22 @@ pub enum FaceDraw {
         /// The display value of where the hand or the stick is, from 0 at the
         /// left to 1 at the right, on a module that a hand moves.
         moves: Option<&'static str>,
-        /// What the value of `rings` is, for the words: "Rings", by the module's
-        /// parameters.
-        rings_word: fn(&[f32]) -> &'static str,
+        /// The words at its corner, by the module's parameters.
+        words: fn(&[f32]) -> BodyWords,
     },
+}
+
+/// The words at the corner of a body face: the one thing a player most needs to
+/// know now (module-faces.md, The body form).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyWords {
+    /// A word for the value of `rings`, and that time: "Rings 720 ms". Nothing
+    /// before the module has run.
+    Time(&'static str),
+    /// One word alone: "Growls".
+    Says(&'static str),
+    /// A number of something: "8 players".
+    Counts(u8, &'static str),
 }
 
 /// What rings on a body face: its outline, and how it swings.
@@ -578,6 +590,15 @@ pub enum BodyShape {
     Notches {
         /// How many notches are drawn. They stand for more.
         count: u8,
+    },
+    /// The part of a string beside its bridge, with the bows that cross it.
+    Bowed {
+        /// How many bows cross it. None is a string that the hand plucks.
+        bows: u8,
+        /// How hard a bow presses, in percent of what the string bears.
+        weight: u8,
+        /// Whether a bow has ends, and turns there.
+        turns: bool,
     },
 }
 

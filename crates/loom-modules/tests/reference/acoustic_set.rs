@@ -109,3 +109,52 @@ fn shaker_and_scraper_guiro() {
         .param(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 4.0)
         .check(reference!("shaker_and_scraper_guiro"));
 }
+
+/// Reference render for `loom.acoustic.bowed-string`: a viola bowed by a gate while
+/// its note slides, and then drawn by the arm alone.
+#[test]
+fn bowed_string() {
+    Harness::new(&acoustic::BOWED_STRING)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::BOWED_STRING, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 12_000))),
+        )
+        .input(
+            input!(acoustic::BOWED_STRING, "pitch"),
+            Signal::from_fn(|frame| ((frame as f32 - 6000.0) / 3000.0).clamp(0.0, 1.0) / 60.0),
+        )
+        .input(
+            input!(acoustic::BOWED_STRING, "arm"),
+            Signal::from_fn(|frame| ((frame as f32 - 14_000.0) / 48_000.0).max(0.0)),
+        )
+        .check(reference!("bowed_string"));
+}
+
+/// The string that a hand plucks, on a cello, with no bow.
+#[test]
+fn bowed_string_plucked() {
+    Harness::new(&acoustic::BOWED_STRING)
+        .seconds(0.25)
+        .input(
+            input!(acoustic::BOWED_STRING, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 6000))),
+        )
+        .param(param!(acoustic::BOWED_STRING, "instrument"), 2.0)
+        .param(param!(acoustic::BOWED_STRING, "technique"), 6.0)
+        .check(reference!("bowed_string_plucked"));
+}
+
+/// Reference render for `loom.acoustic.string-section`: four violas that differ,
+/// and stop.
+#[test]
+fn string_section() {
+    Harness::new(&acoustic::STRING_SECTION)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::STRING_SECTION, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 18_000))),
+        )
+        .param(param!(acoustic::STRING_SECTION, "players"), 2.0)
+        .check(reference!("string_section"));
+}

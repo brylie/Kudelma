@@ -62,6 +62,7 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
         loom_core::BodyShape::Skin { wires } => loom_canvas::BodyShape::Skin { wires },
         loom_core::BodyShape::Shell { beads } => loom_canvas::BodyShape::Shell { beads },
         loom_core::BodyShape::Notches { count } => loom_canvas::BodyShape::Notches { count },
+        loom_core::BodyShape::Bowed { bows, weight, turns } => loom_canvas::BodyShape::Bowed { bows, weight, turns },
     }
 }
 
@@ -75,7 +76,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         shape: of,
         place,
         glow,
-        rings_word,
+        words,
         ..
     } = face.draws
     else {
@@ -99,11 +100,14 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         }
         readouts.push((spec.label.to_string(), words));
     }
-    let corner = if now.rings > 0.0 {
-        let time = loom_core::seconds_text(f64::from(now.rings), None);
-        format!("{} {time}", rings_word(params))
-    } else {
-        String::new()
+    let corner = match words(params) {
+        loom_core::BodyWords::Time(word) if now.rings > 0.0 => {
+            let time = loom_core::seconds_text(f64::from(now.rings), None);
+            format!("{word} {time}")
+        }
+        loom_core::BodyWords::Time(_) => String::new(),
+        loom_core::BodyWords::Says(word) => word.to_string(),
+        loom_core::BodyWords::Counts(count, what) => format!("{count} {what}"),
     };
     if !corner.is_empty() {
         parts.push(format!("{corner}."));
@@ -113,6 +117,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
     }
     let picture = BodyPicture {
         shape,
+        place: place(params),
         glow: glow
             .and_then(|name| d.param_index(name))
             .map_or(0.0, |index| d.params[index].normalize(params[index])),

@@ -1,0 +1,162 @@
+//! String Section against its specification.
+
+use super::*;
+use crate::acoustic::bowing::{BOW_LENGTH, INSTRUMENT, TECHNIQUE, WEIGHT};
+use crate::acoustic::playing::{self, bend, play, size};
+use loom_core::BodyShape;
+use loom_dsp::bowed::Instrument;
+use loom_dsp::bowed::section::{MOST, Settings as Usual};
+
+/// The module with these parameters set.
+fn make(params: &[(usize, f32)]) -> Box<dyn Module> {
+    playing::make(&STRING_SECTION, params)
+}
+
+/// A held note at middle C, for `frames` samples.
+fn bowed(module: &mut dyn Module, frames: usize) -> Vec<f32> {
+    let (low, up) = (vec![0.0; frames], vec![1.0; frames]);
+    play(module, 512, &[&low, &up, &up, &low], 1)
+}
+
+/// The defaults are the algorithm's usual section, and the list has no more players
+/// than it can hold.
+#[test]
+fn the_defaults_are_the_usual_section() {
+    let default = |i: usize| STRING_SECTION.params[i].default;
+    let usual = Usual::usual(Instrument::Viola);
+    assert_eq!(usize::from(count_of(default(StringSection::PLAYERS))), usual.players);
+    assert_eq!(default(StringSection::DIFFERENCE), usual.difference);
+    assert_eq!(default(StringSection::VIBRATO), usual.vibrato);
+    let spec = &STRING_SECTION.params[StringSection::PLAYERS];
+    for (index, count) in (0u32..).zip(COUNTS) {
+        assert_eq!(spec.choice_name(index as f32), Some(count.to_string().as_str()));
+        assert!(usize::from(count) <= MOST);
+    }
+}
+
+/// The player's controls are the ones of Bowed String, at the same places.
+#[test]
+fn each_player_has_the_controls_of_one() {
+    let one = &super::super::BOWED_STRING;
+    for (ours, its) in STRING_SECTION.params.iter().zip(one.params).take(CONTROLS) {
+        assert_eq!((ours.name, ours.default), (its.name, its.default));
+    }
+    let names = |d: &ModuleDescriptor| d.inputs.iter().map(|port| port.name).collect::<Vec<_>>();
+    assert_eq!(names(&STRING_SECTION), names(one));
+}
+
+/// Every instrument and every number of players sounds, and stays in range.
+#[test]
+fn every_section_plays() {
+    for instrument in 0..Instrument::ALL.len() {
+        for players in 0..COUNTS.len() {
+            let sound = bowed(
+                &mut *make(&[
+                    (INSTRUMENT, instrument as f32),
+                    (StringSection::PLAYERS, players as f32),
+                ]),
+                9600,
+            );
+            assert!(size(&sound) > 0.003, "{instrument} {players}: {}", size(&sound));
+            assert!(sound.iter().all(|x| x.abs() < 1.0), "{instrument} {players}");
+        }
+    }
+}
+
+/// An arm that swings plays with no gate.
+#[test]
+fn an_arm_alone_plays() {
+    let frames = 48_000;
+    let (low, up) = (vec![0.0; frames], vec![1.0; frames]);
+    let swung: Vec<f32> = (0..frames)
+        .map(|i| 0.8 * (std::f32::consts::TAU * 0.5 * i as f32 / playing::RATE).sin())
+        .collect();
+    let moving = play(&mut *make(&[]), 512, &[&low, &low, &up, &swung], 1);
+    assert!(size(&moving) > 0.01, "{}", size(&moving));
+}
+
+/// Players who join or leave, or differ more, make no click.
+#[test]
+fn a_moved_control_makes_no_click() {
+    let usual = bend(&bowed(&mut *make(&[]), 24_000));
+    for index in [
+        StringSection::PLAYERS,
+        StringSection::DIFFERENCE,
+        StringSection::VIBRATO,
+    ] {
+        let spec = &STRING_SECTION.params[index];
+        for to in [spec.min, spec.max] {
+            let mut module = make(&[]);
+            bowed(&mut *module, 24_000);
+            module.set_param(index, to);
+            let moved = bowed(&mut *module, 4800);
+            assert!(
+                bend(&moved) < 3.0 * usual,
+                "{} to {to}: {} {usual}",
+                spec.name,
+                bend(&moved)
+            );
+        }
+    }
+}
+
+/// The same sound for any block size, from a reset, and from a copy.
+#[test]
+fn any_block_size_a_reset_and_a_copy_sound_the_same() {
+    let frames = 6000;
+    let (low, up) = (vec![0.0; frames], vec![0.9; frames]);
+    let inputs: [&[f32]; 4] = [&low, &up, &up, &low];
+    let mut module = make(&[]);
+    let whole = play(&mut *module, 512, &inputs, 1);
+    let mut copy = make(&[]);
+    assert!(copy.copy_state_from(&*module));
+    assert_eq!(play(&mut *module, 512, &inputs, 1), play(&mut *copy, 512, &inputs, 1));
+    module.reset();
+    assert_eq!(whole, play(&mut *module, 512, &inputs, 1));
+    for block in [1, 37] {
+        assert_eq!(whole, play(&mut *make(&[]), block, &inputs, 1), "{block}");
+    }
+}
+
+/// The seed picks the players.
+#[test]
+fn the_seed_picks_the_players() {
+    let with = |seed: f32| bowed(&mut *make(&[(StringSection::SEED, seed)]), 4800);
+    assert_ne!(with(1.0), with(2.0));
+    assert_eq!(with(2.0), with(2.0));
+}
+
+/// An input that is no number leaves a finite sound.
+#[test]
+fn a_bad_input_stays_finite() {
+    let frames = 2400;
+    for bad in [f32::NAN, f32::INFINITY, 1e30] {
+        let (wrong, up) = (vec![bad; frames], vec![1.0; frames]);
+        let sound = play(&mut *make(&[]), 512, &[&wrong, &up, &wrong, &wrong], 1);
+        assert!(sound.iter().all(|x| x.is_finite()), "{bad}");
+    }
+}
+
+/// The face has a bow for each player, says how many there are, and reads the first
+/// player's.
+#[test]
+fn the_face_has_a_bow_for_each_player() {
+    let mut params = PARAMS.map(|spec| spec.default);
+    let FaceDraw::Body { shape, .. } = FACE.draws else {
+        panic!("not a body");
+    };
+    assert!(matches!(shape(&params), BodyShape::Bowed { bows: 8, .. }));
+    assert_eq!(words(&params), BodyWords::Counts(8, "players"));
+    params[BOW_LENGTH] = 0.0;
+    assert_eq!(words(&params), BodyWords::Says("Endless"));
+    params[WEIGHT] = 1.5;
+    assert_eq!(words(&params), BodyWords::Says("Growls"));
+    params[TECHNIQUE] = 6.0;
+    assert_eq!(words(&params), BodyWords::Time("Rings"));
+    assert!(matches!(shape(&params), BodyShape::Bowed { bows: 0, .. }));
+    let mut module = make(&[]);
+    bowed(&mut *module, 24_000);
+    let mut values = [0.0; 3];
+    module.displays(&mut values);
+    assert!(values[0] > 0.1 && values[2] > 0.05, "{values:?}");
+}

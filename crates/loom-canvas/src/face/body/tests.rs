@@ -24,6 +24,7 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
     let value = FaceValue {
         picture: FacePicture::Body(BodyPicture {
             shape,
+            place: 0.1,
             glow: 0.5,
             corner: String::new(),
         }),
@@ -81,7 +82,7 @@ fn a_swing_stays_in_the_well() {
     let layout = layout();
     let (well, plot) = (layout.area, layout.plot);
     for shape in SHAPES {
-        for station in stations(plot, shape) {
+        for station in stations(plot, shape, 0.1) {
             for side in [-1.0, 1.0] {
                 let at = moved(&station, side * widest(plot, shape) * station.share);
                 assert!(at.x >= well.x && at.x <= well.x + well.width, "{shape:?}: {at:?}");
@@ -112,7 +113,7 @@ fn a_handle_stands_at_its_share_of_the_body() {
 fn rings_spread_from_the_place_a_skin_is_struck() {
     let layout = layout();
     let shape = BodyShape::Skin { wires: false };
-    let rim = stations(layout.plot, shape);
+    let rim = stations(layout.plot, shape, 0.1);
     let at = |share| layout.handle_centre(handle_place(shape, share, true));
     let near = |a: Point, b: Point| (a.x - b.x).hypot(a.y - b.y) < 0.01;
     assert!(near(at(0.0), rim[0].at));
@@ -172,6 +173,7 @@ fn wires_show_their_rattle() {
     let rest = |wires| {
         let mut shapes = Vec::new();
         let picture = BodyPicture {
+            place: 0.1,
             shape: BodyShape::Skin { wires },
             ..BodyPicture::default()
         };
@@ -188,6 +190,7 @@ fn a_body_glows_behind_a_string() {
     let built = |shape, glow| {
         let mut shapes = Vec::new();
         let picture = BodyPicture {
+            place: 0.1,
             shape,
             glow,
             corner: String::new(),
@@ -279,4 +282,105 @@ fn the_stick_touches_the_notches() {
     assert_eq!(at.len(), 12);
     assert!((at[0] - touched(plot, 0.0).x).abs() < 1e-3);
     assert!((at[11] - touched(plot, 1.0).x).abs() < 1e-3);
+}
+
+/// Where a shape is.
+fn area(shape: &Shape) -> Rect {
+    let [x, y, width, height] = shape.rect();
+    Rect::new(Point::new(x, y), Size::new(width, height))
+}
+
+/// The overlay's shapes of a string with `bows` bows that press at `weight`, with
+/// `used` of them used.
+fn bowed(bows: u8, weight: u8, turns: bool, (place, used, swing): (f32, f32, f32)) -> Vec<Shape> {
+    let value = FaceValue {
+        picture: FacePicture::Body(BodyPicture {
+            shape: BodyShape::Bowed { bows, weight, turns },
+            place,
+            ..BodyPicture::default()
+        }),
+        ..FaceValue::default()
+    };
+    let live = BodyLive {
+        swing,
+        moves: Some(used),
+        ..BodyLive::default()
+    };
+    marks(&layout(), &value, live, true, &loom_style::DARK)
+}
+
+/// The bow shows at rest too. It touches the string with one end when none of it is
+/// used and with the other when all is, and stays in the well with its string.
+#[test]
+fn a_bow_slides_over_its_string() {
+    let plot = layout().plot;
+    let y = plot.y + plot.height * 0.5;
+    let bar = |used: f32| area(&bowed(1, 40, true, (0.1, used, 0.0)).remove(0));
+    assert!((bar(0.0).y - y).abs() < 1e-3);
+    let end = bar(1.0);
+    assert!((end.y + end.height - y).abs() < 1e-3 && end.y > plot.y);
+    let x = handle_place(
+        BodyShape::Bowed {
+            bows: 1,
+            weight: 40,
+            turns: true,
+        },
+        0.1,
+        true,
+    )
+    .x;
+    assert!((end.x + end.width * 0.5 - plot.x - x * plot.width).abs() < 1e-3);
+    let endless = area(&bowed(1, 40, false, (0.1, 0.3, 0.0)).remove(0));
+    assert!((endless.height - plot.height).abs() < 1e-3);
+}
+
+/// A bow that presses harder is wider, and grows teeth past what the string bears.
+#[test]
+fn a_heavy_bow_grows_teeth() {
+    let at = |weight: u8| bowed(1, weight, true, (0.1, 0.5, 0.0));
+    let (light, usual, growls) = (at(8), at(100), at(101));
+    assert!(area(&light[0]).width < area(&usual[0]).width);
+    assert_eq!(usual.len(), 1);
+    assert_eq!(growls.len(), 1 + 2 * TEETH.len());
+}
+
+/// A section has a bow for each player, side by side, in the well at both ends of
+/// where the place goes, and a plucked string has none.
+#[test]
+fn a_section_has_a_bow_for_each_player() {
+    let plot = layout().plot;
+    for bows in [2, 3, 4, 6, 8, 12] {
+        for place in [0.04, 0.25] {
+            let shapes = bowed(bows, 40, true, (place, 0.5, 0.0));
+            assert_eq!(shapes.len(), usize::from(bows));
+            for shape in &shapes {
+                assert!(area(shape).x > plot.x && area(shape).x + area(shape).width < plot.x + plot.width);
+            }
+            assert!(
+                shapes
+                    .windows(2)
+                    .all(|x| area(&x[0]).x + area(&x[0]).width < area(&x[1]).x)
+            );
+        }
+    }
+    assert!(bowed(0, 40, true, (0.1, 0.5, 0.0)).is_empty());
+}
+
+/// A bowed string's band opens from its bridge, and a plucked one's has its corner
+/// where the string is plucked.
+#[test]
+fn a_string_opens_from_its_bridge() {
+    assert_eq!(drawn_string(0.0, 0.1, true), 0.0);
+    assert!((drawn_string(0.5, 0.1, true) - 1.0).abs() < 1e-6);
+    assert!((drawn_string(0.1, 0.1, false) - 1.0).abs() < 1e-6);
+    assert!(drawn_string(0.05, 0.1, false) < 0.6 && drawn_string(0.3, 0.1, false) < 1.0);
+    let top = widest(
+        layout().plot,
+        BodyShape::Bowed {
+            bows: 1,
+            weight: 40,
+            turns: true,
+        },
+    );
+    assert!(top < layout().plot.height * 0.4);
 }

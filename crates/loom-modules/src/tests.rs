@@ -192,7 +192,12 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 
 /// Factors whose convention is read in percent past 100, such as a stereo
 /// width shown 0 to 200% (ADR-0076, rule 1).
-const PERCENT_PAST_ONE: &[ParamKey] = &[param!(mix::WIDTH, "width")];
+const PERCENT_PAST_ONE: &[ParamKey] = &[
+    param!(mix::WIDTH, "width"),
+    // A bow may press harder than the string bears, and then growls (bowed-string.md, Controls).
+    param!(crate::acoustic::BOWED_STRING, "weight"),
+    param!(crate::acoustic::STRING_SECTION, "weight"),
+];
 
 /// A key of the kinds the key-word allowlist names: outputs, parameters,
 /// and displays.
@@ -233,6 +238,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "a",
     "add",
     "any",
+    "arm",
     "as",
     "auto",
     "b",
@@ -246,6 +252,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "bit",
     "bits",
     "body",
+    "bow",
     "c",
     "cell",
     "cut",
@@ -265,6 +272,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "g",
     "gain",
     "gate",
+    "hair",
     "hand",
     "held",
     "high",
@@ -329,9 +337,11 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "tone",
     "top",
     "tune",
+    "turn",
     "type",
     "unit",
     "up",
+    "used",
     "view",
     "walk",
     "wrap",

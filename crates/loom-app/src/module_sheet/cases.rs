@@ -343,9 +343,11 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 16] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 18] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
+    (&acoustic::BOWED_STRING, BOWED_STRING),
+    (&acoustic::STRING_SECTION, STRING_SECTION),
     (&acoustic::DRUM, DRUM),
     (&acoustic::SHAKER_AND_SCRAPER, SHAKER_AND_SCRAPER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
@@ -368,6 +370,38 @@ const BARS_AND_BELLS: &[Case] = &[
     Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
     Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
     Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+];
+
+/// The bow at both ends of its place and its weight, one without end, and the string
+/// that a hand plucks.
+const BOWED_STRING: &[Case] = &[
+    Case::of(
+        "Bowed: light, at the bridge",
+        &[("weight", Number(0.08)), ("position", Number(0.04))],
+    )
+    .driven(),
+    Case::of(
+        "Bowed: too hard, far from the bridge",
+        &[("weight", Number(1.5)), ("position", Number(0.25))],
+    )
+    .driven(),
+    Case::of("Bowed: an endless bow", &[("bow_length", Choice("Endless"))]).driven(),
+    Case::of("Plucked", &[("technique", Choice("Plucked"))]).driven(),
+];
+
+/// The fewest players, and the most at both ends of the bow's place.
+const STRING_SECTION: &[Case] = &[
+    Case::of("Two players", &[("players", Choice("2"))]).driven(),
+    Case::of(
+        "Twelve players, at the bridge",
+        &[("players", Choice("12")), ("position", Number(0.04))],
+    )
+    .driven(),
+    Case::of(
+        "Twelve players, far from the bridge",
+        &[("players", Choice("12")), ("position", Number(0.25))],
+    )
+    .driven(),
 ];
 
 /// The skin struck at its rim and in its middle, and the one with wires.

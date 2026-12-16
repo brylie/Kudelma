@@ -1,0 +1,45 @@
+// A slow LFO is the arm that draws the bow of a cello, over a section of violas.
+//
+// Nothing is recorded: Bowed String and String Section (MT-ACOUS-03) calculate every
+// string as it is bowed. The LFO goes to the cello's Arm, so the bow follows it there
+// and back. It is loud in the middle of each stroke, where the arm is fastest, and
+// silent for a moment where it turns. No gate is used for it.
+//
+// Four violas hold a fifth above, with gates from a slower LFO. Their bows turn by
+// themselves. A third LFO moves the cello's Position, so its tone goes from dark to
+// bright. Try Technique on the section: Trembling, Bounced, and Plucked are heard
+// from the next note.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Arm on an LFO",
+        description: "A slow LFO draws the bow of a cello, with no gate, while four violas play above it.",
+        authors: ["LoomDSP contributors"],
+        tags: ["acoustic", "strings", "modulation", "lfo"],
+        license: "CC0-1.0",
+        self_playing: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", label: Some("Arm"), params: {"rate": 0.25}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Section gate"), params: {"rate": 0.125, "shape": 4.0}, position: Some((0.0, 960.0))),
+        PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Where on the string"), params: {"rate": 0.07}, position: Some((0.0, 480.0))),
+        PatchModule(id: 4, kind: "loom.pitch.constant@1", label: Some("Low C"), params: {"semitones": -24.0}, position: Some((420.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.pitch.constant@1", label: Some("G above"), params: {"semitones": -5.0}, position: Some((420.0, 480.0))),
+        PatchModule(id: 6, kind: "loom.acoustic.bowed-string@1", label: Some("Cello"), params: {"instrument": 2.0}, position: Some((840.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.acoustic.string-section@1", label: Some("Four violas"), params: {"players": 2.0}, position: Some((840.0, 600.0))),
+        PatchModule(id: 8, kind: "loom.mix.mixer@1", position: Some((1320.0, 240.0))),
+        PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1800.0, 240.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (6, "arm")),
+        PatchCable(from: (4, "out"), to: (6, "pitch")),
+        PatchCable(from: (2, "out"), to: (7, "gate")),
+        PatchCable(from: (5, "out"), to: (7, "pitch")),
+        PatchCable(from: (6, "out"), to: (8, "in1")),
+        PatchCable(from: (7, "out"), to: (8, "in2")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (3, "out"), target: (6, "position"), depth: 0.25),
+    ],
+)

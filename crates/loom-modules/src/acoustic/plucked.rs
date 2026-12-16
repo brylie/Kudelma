@@ -4,9 +4,9 @@
 
 use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
-    BodyShape, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle,
-    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget, param_index,
+    BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
+    FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
+    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::plucks::{Instrument, Plucked, Settings, Technique};
 use loom_rt::Smoothed;
@@ -46,7 +46,7 @@ static FACE: FaceSpec = FaceSpec {
         rings: "rings",
         rattle: None,
         moves: None,
-        rings_word: |_| "Rings",
+        words: |_| BodyWords::Time("Rings"),
     },
 };
 

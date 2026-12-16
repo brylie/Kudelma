@@ -403,7 +403,9 @@ fn rough_hair_is_heard() {
         );
         let smooth = between(hz, RATE, 0.0);
         assert!(usual > smooth + 15.0, "{hz} Hz: {smooth} to {usual} dB");
-        let cents = off(&played(hz, RATE, &[("hair", 100.0)]), hz);
+        // The lab's controls are in percent.
+        let all = 100.0;
+        let cents = off(&played(hz, RATE, &[("hair", all)]), hz);
         assert!(cents.abs() < 5.0, "{hz} Hz: {cents} cents");
     }
 }

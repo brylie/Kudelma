@@ -33,16 +33,33 @@ const HITS_MOVE_ON: &str = "A huge gate is a real rising edge and a huge velocit
 const BEADS_SETTLE: &str = "A huge gate and a huge motion really throw the beads, which take up to half a second to \
                             settle, and bells ring on after that.";
 
+/// Why a huge input leaves a bowed string in another part of its swing.
+const BOW_MOVES_ON: &str = "A huge gate or arm really draws the bow, a huge velocity draws it at full speed, and a huge \
+                            pitch bends the note to its highest. So the bow stands elsewhere after it, and the string \
+                            is in another part of its swing, which a bow keeps going for as long as it is drawn.";
+
+/// Why a huge gate leaves a bowed string sounding after it.
+const BOWED_RINGS: &str = "A huge gate is a real rising edge, so it really starts a note. A short stroke is played to \
+                           its end, a plucked string rings on, and the bow stays where it was drawn to.";
+
 /// The acoustic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::BARS_AND_BELLS, "gate"), STRIKE_RINGS),
     (input!(acoustic::BARS_AND_BELLS, "pitch"), STRIKE_KEEPS),
     (input!(acoustic::BARS_AND_BELLS, "velocity"), STRIKE_KEEPS),
+    (input!(acoustic::BOWED_STRING, "pitch"), BOW_MOVES_ON),
+    (input!(acoustic::BOWED_STRING, "gate"), BOW_MOVES_ON),
+    (input!(acoustic::BOWED_STRING, "velocity"), BOW_MOVES_ON),
+    (input!(acoustic::BOWED_STRING, "arm"), BOW_MOVES_ON),
     (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
     (input!(acoustic::SHAKER_AND_SCRAPER, "gate"), HITS_MOVE_ON),
     (input!(acoustic::SHAKER_AND_SCRAPER, "velocity"), HITS_MOVE_ON),
+    (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
+    (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
+    (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
+    (input!(acoustic::STRING_SECTION, "arm"), BOW_MOVES_ON),
 ];
 
 /// The acoustic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
@@ -157,5 +174,53 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 3.0)],
         reason: BEADS_SETTLE,
+    },
+    AllInputException {
+        module: acoustic::BOWED_STRING.id,
+        inputs: Inputs::Busy,
+        settings: &[],
+        reason: BOW_MOVES_ON,
+    },
+    AllInputException {
+        module: acoustic::BOWED_STRING.id,
+        inputs: Inputs::Default,
+        settings: &[],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Busy,
+        settings: &[],
+        reason: BOW_MOVES_ON,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 1.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 2.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 3.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 4.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 6.0)],
+        reason: BOWED_RINGS,
     },
 ];

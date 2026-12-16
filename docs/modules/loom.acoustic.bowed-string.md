@@ -1,0 +1,132 @@
+# Bowed String
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+A bowed string and the body it is tied to, calculated as you play: violin, viola, cello, double bass, viola da gamba, and erhu. A moving arm plays it.
+
+| | |
+|---|---|
+| ID | `loom.acoustic.bowed-string` |
+| Version | 1 |
+| Family | Sources |
+| Category | Acoustic |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **Pitch** (`pitch`) | pitch | 0 | The note, followed at once, for slides and vibrato. 0 is middle C, and +0.1 is one octave up. |
+| **Gate** (`gate`) | gate | 0 | The bow is on the string and moves while the gate is high. A rising edge starts a note. |
+| **Velocity** (`velocity`) | modulation | 1 | How fast the bow moves beside Speed, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
+| **Arm** (`arm`) | modulation | 0 | Where the arm is, from -1 to 1, which is the length of the bow. Moving it draws the bow, with no gate needed. An LFO here plays. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Out** (`out`) | audio | bipolar | The sound, one channel for each voice. |
+| **Bow** (`bow`) | modulation | unipolar | Where on the bow the string is, from 0 at its start to 1 at its end. It goes up with one stroke and down with the next. An Endless bow starts again at 0. |
+| **Turn** (`turn`) | gate | unipolar | A trigger each time the bow begins to go the other way. |
+
+## Parameters
+
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Instrument** (`instrument`) | Violin, Viola, Cello, Double bass, Viola da gamba, or Erhu | Viola | Which one plays: its body, the length of its bow, and how long its string rings. A new one plays at once, and moves no other control. |
+| **Technique** (`technique`) | Long, Joined, Hammered, Bounced, Trembling, Harmonic, or Plucked | Long | What the bow or the hand does with the next note. Joined carries on with the same bow. Hammered and Bounced are short strokes. Harmonic touches the string, and sounds an octave up. |
+| **Speed** (`speed`) | -0.6 to 0.6 m/s | 0.2 m/s | How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. |
+| **Weight** (`weight`) | 0.08 to 1.5 (shown as 8% to 150%) | 40% | How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, and past 100% it growls. |
+| **Position** (`position`) | 0.04 to 0.25 (shown as 4% to 25%) | 10% | Where the bow is, as a share of the string from the bridge. Nearer the bridge is brighter. |
+| **Bow length** (`bow_length`) | Endless or Turns | Turns | Turns: the bow goes the other way when it reaches its end. Endless: it has no end. |
+| **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 80% | From the string alone to the body alone. |
+| **Mute** (`mute`) | 0 to 1 (shown as 0% to 100%) | 0% | A weight on the bridge, which makes the sound darker and softer. |
+| **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair. The same seed gives the same noise. |
+
+## Panel
+
+19 by 16 grid units.
+
+- Body face, with handles on **Position** (`position`)
+- Select: **Instrument** (`instrument`)
+- Select: **Technique** (`technique`)
+- Select: **Bow length** (`bow_length`)
+- Knob: **Speed** (`speed`)
+- Knob: **Weight** (`weight`)
+- Knob: **Position** (`position`)
+- Knob: **Hair** (`hair`)
+- Knob: **Body** (`body`)
+- Knob: **Mute** (`mute`)
+- Number: **Seed** (`seed`)
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## How it plays
+
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. While a key is down, the bow is on the string and moves. **Velocity** and **Speed** together say how fast.
+
+A real bow has an end, and so has this one. At the usual speed a viola's bow lasts about three seconds, and then it turns and goes the other way. You hear the turn as a short dip. Set **Bow length** to Endless for a bow that never turns.
+
+Or play it with no gate at all. Cable a slow [LFO](loom.mod.lfo.md) into **Arm**. It is the arm that draws the bow, there and back. The note is loudest where the arm is fastest, and silent for a moment where it turns.
+
+Nothing is recorded. The hair of the bow sticks to the string, pulls it aside, and lets it slip, once in every swing. The module calculates the waves that this sends along the string, and then the body that they shake.
+
+The face shows the string beside its bridge, with the bow across it. The bow slides as it is drawn, so you see the turn coming. The band is how far the string swings. The dot is **Position**, and it drags.
+
+## Weight, speed, and place
+
+A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so the middle of its range always holds the note. Above 60% the note goes a little flat. Past 100% the string growls, and the face says so.
+
+Near the bridge the sound is bright, and far from it soft and dark.
+
+## Techniques
+
+A note takes its **Technique** when it starts, and keeps it.
+
+- **Long:** each note has a new stroke, the other way from the last.
+- **Joined:** the bow goes on as it was, so the notes run into each other.
+- **Hammered:** a hard start and a short stroke.
+- **Bounced:** the bow drops on the string and leaves it again.
+- **Trembling:** very fast strokes, there and back.
+- **Harmonic:** a finger touches the middle of the string, and it sounds an octave up.
+- **Plucked:** the hand plucks, with no bow. **Speed**, **Weight**, **Hair**, and **Bow length** do nothing.
+
+Hammered and Bounced strokes are played to their end, however short the key is down.
+
+## Playing ideas
+
+- **Breathing with the bow:** the **Bow** output tells where on the bow the string is. Assign it to a filter, and the filter follows each stroke.
+- **Something new at each turn:** **Turn** is a trigger. Send it to a sequencer that steps the harmony.
+- **A swell:** assign an envelope to **Speed**, and a little of it to **Weight**.
+- **Vibrato:** add a small LFO of about 5 Hz to the pitch.
+- **Several players:** play it with a polyphonic keyboard, as each voice has its own noise, or use [String Section](loom.acoustic.string-section.md).
+
+## Where the numbers come from
+
+The method is from published work on how a bow drives a string. For the violin, viola, cello, and double bass, published measurements say where the body's main tones are. How strong and how wide those tones are, the lengths of the bows, and how long the strings ring are our own numbers. For the **Erhu** and the **Viola da gamba**, the whole body is our own numbers, so they are not a true copy of either instrument. The erhu's own strokes and finger slides are not here.
+
+## Example patch
+
+One slow LFO is the arm that draws the bow of a viola.
+
+```ron example
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Slow Arm"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 0.25}),
+        PatchModule(id: 2, kind: "loom.acoustic.bowed-string@1"),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "arm")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+    ],
+)
+```
+
+## See also
+
+- [String Section](loom.acoustic.string-section.md)
+- [Plucked String](loom.acoustic.plucked-string.md)
+- [LFO](loom.mod.lfo.md)

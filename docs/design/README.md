@@ -78,7 +78,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Automation lanes](automation-lanes.md) | [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-08; not built (M3.5) |
 | [Autosave and crash recovery](autosave.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md) and [files](files.md)) | Implemented, M1 |
 | [Bars and Bells](bars-and-bells.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
-| [Bowed String and String Section](bowed-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
+| [Bowed String and String Section](bowed-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Buffer Reader](buffer-reader.md) | [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M3 |
 | [Buffer Repeat](buffer-repeat.md) | None (builds on [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)) | Implemented, M3 |
 | [Canvas accessibility](canvas-accessibility.md) | None (builds on [ADR-0041](../adr/0041-own-ui-layer.md) and [ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md)) | Implemented, M2 ([#849](https://github.com/brylie/LoomDSP/pull/849)); native screen-reader playtests pending |

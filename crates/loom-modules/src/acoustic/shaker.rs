@@ -5,9 +5,9 @@
 
 use loom_core::signal::EdgeDetector;
 use loom_core::{
-    BodyShape, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget, param_index,
+    BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
+    FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::shaken::{Instrument, Play, Settings, Shaken, stroke_for};
 use loom_rt::Smoothed;
@@ -63,11 +63,11 @@ static FACE: FaceSpec = FaceSpec {
         rings: "lasts",
         rattle: None,
         moves: Some("hand"),
-        rings_word: |params| {
+        words: |params| {
             if instrument_of(params[ShakerAndScraper::INSTRUMENT]).is_scraped() {
-                "Stroke"
+                BodyWords::Time("Stroke")
             } else {
-                "Settles"
+                BodyWords::Time("Settles")
             }
         },
     },

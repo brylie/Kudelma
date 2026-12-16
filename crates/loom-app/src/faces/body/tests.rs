@@ -3,7 +3,7 @@
 use super::*;
 use crate::faces::tests::one;
 use loom_core::{ModuleDescriptor, ParamKey, param};
-use loom_modules::acoustic::{BARS_AND_BELLS, SHAKER_AND_SCRAPER};
+use loom_modules::acoustic::{BARS_AND_BELLS, BOWED_STRING, SHAKER_AND_SCRAPER, STRING_SECTION};
 
 /// What the face says and draws for instrument `index`.
 fn shown(index: f32, now: BodyNow, voices: u32) -> FaceValue {
@@ -100,4 +100,23 @@ fn the_word_before_the_time_suits_the_instrument() {
     let (shaken, scraped) = (line(0.0, 0.14), line(4.0, 0.417));
     assert!(shaken.contains("Settles 140 ms."), "{shaken}");
     assert!(scraped.contains("Stroke 417 ms."), "{scraped}");
+}
+
+/// A bowed string tells how long its bow lasts, and one word when that matters
+/// more; a section tells how many play.
+#[test]
+fn a_bowed_string_says_what_matters() {
+    let now = BodyNow {
+        rings: 3.2,
+        ..BodyNow::default()
+    };
+    let one = shown_on(&BOWED_STRING, param!(BOWED_STRING, "instrument"), 1.0, now, 1);
+    assert_eq!(
+        one.line,
+        "Bowed String body, Viola instrument. Position 10%. Bow 3.2 s."
+    );
+    let hard = shown_on(&BOWED_STRING, param!(BOWED_STRING, "weight"), 1.2, now, 1);
+    assert!(hard.line.ends_with("Growls."), "{}", hard.line);
+    let many = shown_on(&STRING_SECTION, param!(STRING_SECTION, "players"), 5.0, now, 1);
+    assert!(many.line.ends_with("12 players."), "{}", many.line);
 }

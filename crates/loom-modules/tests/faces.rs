@@ -219,6 +219,8 @@ fn the_built_faces_match_their_archetype() {
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
         (acoustic::SHAKER_AND_SCRAPER.id, Body),
+        (acoustic::BOWED_STRING.id, Body),
+        (acoustic::STRING_SECTION.id, Body),
         (acoustic::PLUCKED_STRING.id, Body),
         (filter::SVF.id, ResponseCurve),
         (filter::ONEPOLE.id, ResponseCurve),
