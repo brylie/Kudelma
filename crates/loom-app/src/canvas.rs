@@ -767,7 +767,7 @@ impl CustomGpu<App> for CanvasElement {
 /// a script) take too, so they land where the canvas draws. While there is
 /// one theme it is the compiled dark one, the canvas model's default.
 pub(crate) fn canvas_style() -> &'static loom_style::Style {
-    &loom_style::DARK
+    loom_style::dark()
 }
 
 /// The cable an output drag shows across the window: from its port to the

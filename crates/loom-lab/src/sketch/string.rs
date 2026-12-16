@@ -176,11 +176,11 @@ pub(super) fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
 
 impl Make {
     /// The number of the high partial of the fit: a whole number, where every
-    /// rate can hold it.
+    /// rate can hold it. The highest notes have fewer than `FEWEST`.
     fn high_number(&self) -> f32 {
-        (self.high_hz / self.hz)
-            .round()
-            .clamp(FEWEST, (16_000.0 / self.hz).max(2.0))
+        let most = (16_000.0 / self.hz).max(2.0);
+        let fewest = FEWEST.min(most.floor());
+        (self.high_hz / self.hz).round().min(most).max(fewest)
     }
 
     /// The loss filter and its gain at `rate`. `read` says what reading the

@@ -6932,3 +6932,29 @@ fn a_press_in_learn_mode_arms_no_app_list() {
         "an app list arms nothing"
     );
 }
+
+/// A model keeps the dark style's fingerprint when it is given that style
+/// again, and takes the fingerprint of any other style it is given, also
+/// back to the dark one. So a cached build is redrawn when the style really
+/// changes, and no model reads every token for nothing.
+#[test]
+fn a_model_takes_the_fingerprint_of_the_style_it_is_given() {
+    let scene = Scene::new(Vec::new(), Vec::new());
+    let selection = BTreeSet::new();
+    let dark = loom_style::dark();
+    let mut other = loom_style::DARK;
+    other.canvas.grid_dot_spacing += 1.0;
+    let key = |model: &CanvasModel<'_>| model.styled().key();
+    let model = CanvasModel::new(&scene, &selection);
+    assert!(
+        std::ptr::eq(model.drawn_style(), dark),
+        "the default is the shared dark style"
+    );
+    assert_eq!(key(&model), dark.fingerprint());
+    let model = model.style(dark);
+    assert_eq!(key(&model), dark.fingerprint());
+    let model = model.style(&other);
+    assert_eq!(key(&model), other.fingerprint());
+    assert_ne!(key(&model), dark.fingerprint());
+    assert_eq!(key(&model.style(dark)), dark.fingerprint());
+}

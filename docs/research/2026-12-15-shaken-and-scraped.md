@@ -1,7 +1,7 @@
 # Shaken and Scraped Instruments: What Was Built and Measured
 
 - **Kind:** Research snapshot. Non-normative.
-- **Date:** 2026-12-15.
+- **Date:** 2026-12-15. The güiro's recipe and its patent, 2026-12-16.
 - **Question:** do maracas, a shaker, a tambourine, sleigh bells, and a güiro made of many small hits meet the limits of the [physical instruments specification](../design/physical-instruments.md#limits)?
 - **Follows:** [Drums](2026-12-15-drums.md).
 - **Covers:** step A5 of the [instrument catalogue](../product/instrument-catalogue.md#stage-a-things-that-ring-by-themselves).
@@ -18,7 +18,7 @@ The instruments are sketches in `crates/loom-lab/src/sketch/shaken.rs`, on the m
 
 1. **Shaken.** The beads share one energy, which dies away. Hits come at random moments, each as strong as the energy left. Each wakes a few short modes: all of them for a shell of seeds or shot, or one of many for jingles and bells. P. R. Cook described this in 1997.
 2. **Scraped.** Each notch knocks the stick once. So the ticks follow the speed of the stick.
-3. **The hand.** One control is where the hand is. For a shaken instrument, a sharp turn throws the beads. For the güiro, the way the hand goes is the way the stick goes. A key does it too: down is one stroke, and up is the lighter one back.
+3. **The hand.** One control is where the hand is. For a shaken instrument, a sharp turn throws the beads. For the güiro, the way the hand goes is the way the stick goes. A key does it too. Down is one stroke. Up is the lighter one back on a shaken instrument, and it ends the stroke on the güiro.
 
 ## Results
 

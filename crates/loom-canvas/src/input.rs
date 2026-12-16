@@ -582,7 +582,7 @@ impl<'a> CanvasModel<'a> {
             current: None,
             newest: None,
             activity: Vec::new(),
-            style: &loom_style::DARK,
+            style: loom_style::dark(),
             style_key: dark_key(),
             frame_key: 0,
             browser_key: 0,
@@ -1010,10 +1010,16 @@ impl<'a> CanvasModel<'a> {
     }
 
     /// Sets the style definition the canvas reads its colours from. The
-    /// default is [`loom_style::DARK`].
+    /// default is [`loom_style::dark`].
+    ///
+    /// The style the model already has keeps its fingerprint. *Why:* the app
+    /// sets the style on every model it builds, several in each turn, and the
+    /// fingerprint reads every token.
     pub fn style(mut self, style: &'a Style) -> Self {
-        self.style = style;
-        self.style_key = style.fingerprint();
+        if !std::ptr::eq(self.style, style) {
+            self.style = style;
+            self.style_key = style.fingerprint();
+        }
         self
     }
 

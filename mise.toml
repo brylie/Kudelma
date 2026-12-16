@@ -53,6 +53,10 @@ python = "3.13.11"
 # coverage" rule of the main branch ruleset on GitHub, so the local check
 # fails exactly when the pull request would be blocked.
 LOOM_COVERAGE_MIN = "80"
+# The module sweeps: the tests that run every module through bad, huge, reset,
+# and copied input. One list, so CI's Module sweeps job runs exactly the tests
+# its Coverage tests shards leave out, and no test falls between them.
+LOOM_SWEEPS = "binary_id(loom-modules::integration) & test(/^(copy_state|extreme|non_finite|reset)::/)"
 # Local development telemetry (docs/dev/devtel.md). The tools it runs with
 # `mise exec`. DuckDB comes from GitHub releases, because the aqua registry
 # entry in older mise versions does not match DuckDB 2's file names.
@@ -108,14 +112,23 @@ description = "Run every test with line coverage, and write no report (coverage-
 # LOOM_COVERAGE_PARTITION runs one part of the tests, as nextest's
 # `--partition` takes it (`slice:2/4` is the second of four parts). CI sets it
 # for each coverage shard. Unset, every test runs.
+# LOOM_COVERAGE_SKIP_SWEEPS=1 leaves out the module sweeps (LOOM_SWEEPS). CI
+# sets it, and runs them without coverage in a job of their own.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
   # including cmd on Windows.
   '''cargo llvm-cov clean{% if get_env(name="LOOM_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
   # The test run waits in the machine-wide test queue (docs/dev/test-runs.md),
   # build included, since llvm-cov builds and runs in one command. Off in CI.
-  """python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}""",
+  """python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}{% if get_env(name="LOOM_COVERAGE_SKIP_SWEEPS", default="") == "1" %} -E "not ({{ env.LOOM_SWEEPS }})"{% endif %}""",
 ]
+
+[tasks.sweeps]
+description = "Run the module sweeps alone, with no coverage (CI's Module sweeps job)"
+# The sweeps render audio one frame at a time. Counting every line makes that
+# several times slower, and the other tests already reach nearly the same
+# lines. Debug assertions stay on, as in every test build.
+run = """python scripts/test_run.py queue -- cargo nextest run -p loom-modules --test integration --profile ci -E "{{ env.LOOM_SWEEPS }}\""""
 
 [tasks.coverage-report]
 description = "Report the line coverage of the last coverage-tests run, and fail under LOOM_COVERAGE_MIN"

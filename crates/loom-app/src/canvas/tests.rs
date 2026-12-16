@@ -696,3 +696,13 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
         "the cut one"
     );
 }
+
+/// The app's canvas style is the very one a new canvas model starts with, so
+/// setting it costs no fingerprint (`CanvasModel::style`).
+#[test]
+fn the_canvas_style_is_the_models_default() {
+    let scene = loom_canvas::Scene::new(Vec::new(), Vec::new());
+    let selection = std::collections::BTreeSet::new();
+    let model = loom_canvas::CanvasModel::new(&scene, &selection);
+    assert!(std::ptr::eq(model.drawn_style(), super::canvas_style()));
+}

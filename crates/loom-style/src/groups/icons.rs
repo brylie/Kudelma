@@ -23,6 +23,8 @@ crate::group! {
         interface: Icon,
         /// A sub-patch: a box inside a box.
         sub_patch: Icon,
+        /// A module this build does not have: a question mark.
+        unknown: Icon,
         /// A warning: an outline triangle and its mark.
         warning: Icon,
         /// An error: the same triangle filled, its mark cut out.
@@ -48,7 +50,8 @@ impl Icons {
     pub const GRID: f32 = 16.0;
 
     /// The icon named `name`, as a family names its icon
-    /// (`loom_core::Family::icon`), or `sub_patch`, `warning`, `error`.
+    /// (`loom_core::Family::icon`), or `sub_patch`, `unknown`,
+    /// `warning`, `error`.
     pub fn named(&self, name: &str) -> Option<crate::Icon> {
         Some(match name {
             "sources" => self.sources,
@@ -60,6 +63,7 @@ impl Icons {
             "level_and_routing" => self.level_and_routing,
             "interface" => self.interface,
             "sub_patch" => self.sub_patch,
+            "unknown" => self.unknown,
             "warning" => self.warning,
             "error" => self.error,
             _ => return None,

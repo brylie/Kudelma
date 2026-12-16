@@ -14,7 +14,7 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, patch_path, render};
+use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, in_part, in_parts, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine, param_index};
 use loom_modules::{display, level};
 use loom_test::check_channels;
@@ -228,14 +228,25 @@ fn reference_path(patch: &Path) -> PathBuf {
         .join(format!("{stem}.wav"))
 }
 
-/// Every example patch sounds as its reference does, and the same at every
-/// host buffer size. A patch without a reference fails, with how to make
-/// one.
+in_parts!(
+    /// Every example patch sounds as its reference does, and the same at
+    /// every host buffer size. A patch without a reference fails, with how
+    /// to make one.
+    every_example_patch_matches_its_reference,
+    check_references
+);
+
+/// The parts of the reference check together hold every example patch, each
+/// once.
 #[test]
-fn every_example_patch_matches_its_reference() {
-    let patches = example_patches();
-    assert!(!patches.is_empty(), "patch-library/patches holds patches");
-    for patch in &patches {
+fn the_reference_parts_hold_every_example_patch() {
+    assert_parts_hold_each_case_once(|| example_patches().into_iter().map(|patch| patch.display().to_string()));
+}
+
+/// Compares the patches of part `part` ([`in_part`]) with their references,
+/// and their renders at each of [`BUFFER_SIZES`] with each other.
+fn check_references(part: usize) {
+    for patch in &in_part(example_patches().into_iter(), part).collect::<Vec<_>>() {
         let name = patch.file_name().expect("a file name").to_string_lossy();
         let first = play(patch, BUFFER_SIZES[0]);
         for &buffer in &BUFFER_SIZES[1..] {

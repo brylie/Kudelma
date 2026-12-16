@@ -107,6 +107,41 @@ fn changes_are_named() {
     assert_eq!(now.changes(&before).len(), 1);
 }
 
+/// Soft notes and other sample rates are compared too, and a report from before
+/// they were measured has nothing to compare.
+#[test]
+fn soft_notes_and_rates_are_compared() {
+    let mut before = sample();
+    before.rates = vec![AtRate {
+        rate: 96_000.0,
+        cents: Some(1.0),
+        band: 1.0,
+        band_hz: 4000.0,
+        note: 220.0,
+    }];
+    assert!(before.changes(&before).is_empty());
+    let mut now = before.clone();
+    now.tuning[0].soft_loudness = Some(-20.0);
+    now.tuning[0].soft_cents = Some(3.0);
+    now.rates[0].cents = Some(2.0);
+    now.rates[0].band = 8.0;
+    now.rates[0].band_hz = 8000.0;
+    assert_eq!(
+        now.changes(&before),
+        [
+            "test: loudness of a soft note at 220 Hz was -24.0, is -20.0",
+            "test: cents off of a soft note at 220 Hz was 0.0, is 3.0",
+            "test: most cents off at a rate of 96000 was 1.0, is 2.0",
+            "test: most dB an octave differs at a rate of 96000 was 1.0, is 8.0",
+            "test: Hz of that octave at a rate of 96000 was 4000, is 8000",
+        ]
+    );
+    before.tuning[0].soft_loudness = None;
+    before.tuning[0].soft_cents = None;
+    before.rates.clear();
+    assert!(now.changes(&before).is_empty());
+}
+
 /// The text gives each measurement, with a dash for one that is missing.
 #[test]
 fn the_text_gives_the_numbers() {

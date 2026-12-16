@@ -1,10 +1,11 @@
 use crate::drawing::wrap;
 use crate::*;
 use loom_core::EngineConfig;
+use loom_modules::osc;
 use loom_patch::{Patch, PreparedPatch};
 use loom_style::DARK;
 use loom_style::text::text_width;
-use loom_ui_core::{Point, Rect, Size};
+use loom_ui_core::{Point, Rect};
 
 /// A patch text, ready to draw.
 fn prepared(text: &str) -> PreparedPatch {
@@ -20,20 +21,33 @@ fn library(stem: &str) -> PreparedPatch {
     prepared(&std::fs::read_to_string(format!("{folder}/{stem}.ron")).unwrap())
 }
 
+/// Every library patch, by name.
+fn every_library_patch() -> Vec<(String, PreparedPatch)> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let paths = std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+    let stems = paths.filter(|path| path.extension().is_some_and(|e| e == "ron"));
+    let mut stems: Vec<String> = stems
+        .map(|p| p.file_stem().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    stems.sort();
+    assert!(!stems.is_empty());
+    stems.into_iter().map(|stem| (stem.clone(), library(&stem))).collect()
+}
+
 /// The picture at the site's size, and its words.
 fn picture(patch: &PreparedPatch) -> (Drawing, String) {
     let level = Level::new(patch);
-    (Drawing::new(&level, &DARK, Fit::SITE), describe(&level))
+    (Drawing::new(&level, &DARK, SITE_WIDTH), describe(&level))
 }
 
-/// A level of tiles named `names` in a row, joined by `cables`.
+/// A level of tiles named `names`, joined by `cables`.
 fn row(names: &[&str], cables: &[(u32, u32)]) -> Level {
     let tiles = names.iter().enumerate().map(|(at, name)| LevelTile {
         id: at as u32,
         name: (*name).to_string(),
         number: None,
-        icon: Some("sources"),
-        bounds: Rect::new(Point::new(at as f32 * 300.0, 0.0), Size::new(240.0, 160.0)),
+        icon: TileIcon::Module(osc::SAW.id),
+        sink: false,
         sub_patch: false,
     });
     let links = cables.iter().map(|&(from, to)| Link {
@@ -100,18 +114,9 @@ fn a_loop_is_said_from_where_it_starts() {
 /// the one it goes back to.
 #[test]
 fn no_loop_goes_through_its_own_ends() {
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let mut loops = 0;
-    for entry in std::fs::read_dir(folder).unwrap() {
-        let path = entry.unwrap().path();
-        let Some(stem) = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .filter(|_| path.extension().is_some_and(|e| e == "ron"))
-        else {
-            continue;
-        };
-        let words = picture(&library(stem)).1;
+    for (stem, patch) in every_library_patch() {
+        let words = picture(&patch).1;
         for sentence in words.split(". ").filter(|s| s.contains(" feeds back to ")) {
             loops += 1;
             let (start, rest) = sentence.split_once(" feeds back to ").unwrap();
@@ -153,29 +158,7 @@ fn the_words_say_modulation_and_sub_patches() {
     );
 }
 
-/// The picture fits the width it is given until its least scale, where it
-/// gets wider instead, and a small patch is not made larger.
-#[test]
-fn the_scale_stays_between_its_limits() {
-    let width = |tiles: usize| {
-        let level = row(&vec!["Saw"; tiles], &[]);
-        Drawing::new(&level, &DARK, Fit::SITE).size.width
-    };
-    assert_eq!(width(2), 540.0 + 32.0);
-    assert!((width(6) - 928.0).abs() < 0.01, "{}", width(6));
-    assert!(width(40) > 928.0);
-}
-
-/// Names are never under 11 px, at any scale, and larger where the picture
-/// is.
-#[test]
-fn names_stay_readable() {
-    let size = |tiles: usize| Drawing::new(&row(&vec!["Saw"; tiles], &[]), &DARK, Fit::SITE).text_size;
-    assert_eq!(size(1), 13.0);
-    assert_eq!(size(40), 11.0);
-}
-
-/// A name wraps at its spaces, is cut where it does not fit, and always
+/// A name wraps at its spaces and hyphens, is cut where it does not fit, and always
 /// keeps its whole number.
 #[test]
 fn a_cut_name_keeps_its_number() {
@@ -189,6 +172,14 @@ fn a_cut_name_keeps_its_number() {
         assert!(lines[0].starts_with('A') && lines[0].ends_with("… 28"), "{lines:?}");
         assert!(text_width(&lines[0], size) <= width, "{lines:?}");
     }
+    let lines = wrap("Start and Reset Hub", Some(28), 60.0, size, 2);
+    assert_eq!(lines[0], "Start and");
+    assert!(lines[1].starts_with("Reset") && lines[1].ends_with("… 28"), "{lines:?}");
+    assert_eq!(
+        wrap("Cross-modulated pair", None, 80.0, size, 2),
+        ["Cross-", "modulated pair"]
+    );
+    assert_eq!(wrap("All-Pass", None, 80.0, size, 2), ["All-Pass"]);
     assert_eq!(wrap("", Some(28), 5.0, size, 1), ["28"]);
     assert!(wrap("", None, 50.0, size, 3).is_empty());
 }
@@ -199,12 +190,16 @@ fn a_cut_name_keeps_its_number() {
 #[test]
 fn lines_show_direction_and_kind() {
     let mut level = row(&["Saw", "Delay"], &[(0, 1)]);
-    let line = |level: &Level| Drawing::new(level, &DARK, Fit::SITE).lines.remove(0);
+    let line = |level: &Level| {
+        let mut drawing = Drawing::new(level, &DARK, SITE_WIDTH);
+        let (from, to) = (drawing.tiles[0].square, drawing.tiles[1].square);
+        let line = drawing.lines.remove(0);
+        let middle = from.y + from.height / 2.0;
+        assert_eq!(line.start, Point::new(from.x + from.width, middle));
+        assert_eq!(line.steps, [Step::Line(Point::new(to.x, middle))]);
+        line
+    };
     let mono = line(&level);
-    assert_eq!(
-        (mono.points[0], mono.points[3]),
-        (Point::new(256.0, 96.0), Point::new(316.0, 96.0))
-    );
     assert_eq!(mono.dash, None);
     level.links[0].kind = LinkKind::Cable { stereo: true };
     assert!(line(&level).width > mono.width);
@@ -216,53 +211,220 @@ fn lines_show_direction_and_kind() {
     assert_eq!(on.colour, DARK.roles.assignment);
 }
 
-/// A short tile still shows a name on two lines, with its number whole, when
-/// the second one's letters stay inside it, and one line when they do not.
-#[test]
-fn a_short_tile_has_a_second_line() {
-    let lines = |height: f32| {
-        // At the least scale, where names are 11 px.
-        let mut level = row(&["Voice Spread"; 40], &[]);
-        level.tiles[0].number = Some(18);
-        level.tiles[0].bounds = Rect::new(Point::ORIGIN, Size::new(180.0, height));
-        let tile = Drawing::new(&level, &DARK, Fit::SITE).tiles.remove(0);
-        tile.lines.into_iter().map(|(_, text)| text).collect::<Vec<_>>()
-    };
-    let two = lines(120.0);
-    assert_eq!(two.len(), 2, "{two:?}");
-    assert!(two[0] == "Voice" && two[1].ends_with("18"), "{two:?}");
-    assert_eq!(lines(75.0).len(), 1);
+/// Points along a line, close together, its first and last left out.
+fn along(line: &DrawnLine) -> Vec<Point> {
+    let mut points = Vec::new();
+    let mut now = line.start;
+    for step in &line.steps {
+        let (a, b, end) = match *step {
+            Step::Line(to) => (now, to, to),
+            Step::Curve([a, b, to]) => (a, b, to),
+        };
+        for at in 1..=64 {
+            let t = at as f32 / 64.0;
+            let u = 1.0 - t;
+            let mix = |p: f32, a: f32, b: f32, q: f32| {
+                u * u * u * p + 3.0 * u * u * t * a + 3.0 * u * t * t * b + t * t * t * q
+            };
+            points.push(Point::new(mix(now.x, a.x, b.x, end.x), mix(now.y, a.y, b.y, end.y)));
+        }
+        now = end;
+    }
+    points.pop();
+    points
 }
 
-/// A name over a line behind its tile keeps the contrast text needs
-/// (WCAG 1.4.3), for every line colour.
-#[test]
-fn a_line_behind_a_name_leaves_it_readable() {
-    use loom_style::SignalRole;
-    let (tile, text) = (DARK.surfaces.tile, DARK.surfaces.text);
-    let mix = |a: f32, b: f32| a * (1.0 - BEHIND) + b * BEHIND;
-    let lines = SignalRole::ALL.map(|role| DARK.signal(role));
-    for line in lines.into_iter().chain([DARK.roles.assignment]) {
-        let under = loom_ui_core::Color::rgb(mix(tile.r, line.r), mix(tile.g, line.g), mix(tile.b, line.b));
-        let contrast = loom_style::measure::contrast_ratio(text, under);
-        assert!(contrast >= 4.5, "{line:?}: {contrast}");
+/// The box around a tile's name, as wide as its lines are estimated.
+fn name_box(tile: &DrawnTile, text_size: f32) -> Option<Rect> {
+    let width = tile
+        .lines
+        .iter()
+        .map(|(_, text)| text_width(text, text_size))
+        .fold(0.0, f32::max);
+    let (first, last) = (tile.lines.first()?.0, tile.lines.last()?.0);
+    Some(Rect::new(
+        Point::new(first.x - width / 2.0, first.y - text_size),
+        loom_ui_core::Size::new(width, last.y - first.y + text_size),
+    ))
+}
+
+/// True when two boxes share any area.
+fn meet(a: Rect, b: Rect) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+/// Checks what every picture keeps: whole pixels, no square or name over
+/// another, everything inside the picture, and, in a tile's own column, no
+/// line behind its square or its name (patch-library.md, The picture).
+fn check(what: &str, drawing: &Drawing) {
+    let names: Vec<Option<Rect>> = drawing.tiles.iter().map(|t| name_box(t, drawing.text_size)).collect();
+    let lines: Vec<Vec<Point>> = drawing.lines.iter().map(along).collect();
+    let inside = |x: f32, y: f32| x >= 0.0 && y >= 0.0 && x <= drawing.size.width && y <= drawing.size.height;
+    for (at, tile) in drawing.tiles.iter().enumerate() {
+        let square = tile.square;
+        assert_eq!(
+            (square.x.fract(), square.y.fract()),
+            (0.0, 0.0),
+            "{what}: {}",
+            tile.title
+        );
+        let whole = names[at].unwrap_or(square);
+        assert!(inside(whole.x.min(square.x), whole.y), "{what}: {}", tile.title);
+        assert!(inside(square.x + square.width, square.y + square.height), "{what}");
+        for (other, name) in drawing.tiles.iter().zip(&names).skip(at + 1) {
+            let boxes = [Some(square), names[at]];
+            for (a, b) in boxes.iter().flat_map(|a| [(a, Some(other.square)), (a, *name)]) {
+                if let (Some(a), Some(b)) = (a, b) {
+                    assert!(!meet(*a, b), "{what}: {} and {}", tile.title, other.title);
+                }
+            }
+        }
+        for point in lines.iter().flatten() {
+            let in_column = point.x > square.x + 0.01 && point.x < square.x + square.width - 0.01;
+            let covered = point.y > whole.y && point.y < square.y + square.height;
+            assert!(!(in_column && covered), "{what}: a line behind {}", tile.title);
+            assert!(inside(point.x, point.y), "{what}: a line leaves the picture");
+        }
     }
 }
 
-/// The icon is left out of a tile with room for its name only.
+/// Every library patch's picture keeps the rules above, is no wider than
+/// the site's column unless it is at the least gap, has Audio Out at the
+/// right, and cuts no name.
 #[test]
-fn the_icon_gives_way_to_the_name() {
-    let mut level = row(&["Saw"], &[]);
-    let tile = |level: &Level| Drawing::new(level, &DARK, Fit::SITE).tiles.remove(0);
-    assert!(tile(&level).icon.is_some());
-    level.tiles[0].bounds.height = 30.0;
-    let small = tile(&level);
-    assert!(small.icon.is_none());
-    assert_eq!(small.lines.len(), 1);
+fn every_library_picture_is_clear() {
+    for (stem, patch) in every_library_patch() {
+        let level = Level::new(&patch);
+        let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+        check(&stem, &drawing);
+        let mut lefts: Vec<f32> = drawing.tiles.iter().map(|tile| tile.square.x).collect();
+        lefts.sort_by(f32::total_cmp);
+        lefts.dedup();
+        let pitch = lefts
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .fold(f32::INFINITY, f32::min);
+        let least = DARK.picture.square + DARK.picture.least_column_gap;
+        assert!(drawing.size.width <= SITE_WIDTH || pitch == least, "{stem}: {pitch}");
+        // A line that does not run to the right closes a loop.
+        let at = |id: u32| level.tiles.iter().position(|tile| tile.id == id).unwrap();
+        for link in &level.links {
+            if drawing.tiles[at(link.from)].square.x < drawing.tiles[at(link.to)].square.x {
+                continue;
+            }
+            let mut reached = std::collections::BTreeSet::from([link.to]);
+            let mut before = 0;
+            while before < reached.len() {
+                before = reached.len();
+                let next = level.links.iter().filter(|other| reached.contains(&other.from));
+                let next: Vec<u32> = next.map(|other| other.to).collect();
+                reached.extend(next);
+            }
+            assert!(
+                reached.contains(&link.from),
+                "{stem}: {} to {} closes no loop",
+                link.from,
+                link.to
+            );
+        }
+        for (tile, drawn) in level.tiles.iter().zip(&drawing.tiles) {
+            let joined = level.links.iter().any(|link| link.to == tile.id);
+            assert!(
+                !(tile.sink && joined) || Some(&drawn.square.x) == lefts.last(),
+                "{stem}: {} is last",
+                drawn.title
+            );
+            assert!(
+                drawn.lines.iter().all(|(_, text)| !text.contains('…')),
+                "{stem}: {}",
+                drawn.title
+            );
+            let icon = drawn.icon.map(|(_, icon)| icon);
+            assert!(
+                icon.is_some_and(|icon| icon != DARK.icons.unknown),
+                "{stem}: {}",
+                drawn.title
+            );
+        }
+    }
 }
 
-/// A patch has the same words with saved positions and without, gives the
-/// same picture each time, and is placed with no tile over another.
+/// Levels with cables and modulation at random, loops and lines of a module
+/// to itself among them, keep the same rules.
+#[test]
+fn a_tangled_level_is_clear() {
+    let mut state = 1_u32;
+    let mut below = |limit: u32| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 16) % limit
+    };
+    for round in 0..60 {
+        let count = 2 + below(24);
+        let names = [
+            "Saw",
+            "Pitch Quantiser",
+            "Escape-Time Fractal",
+            "A very long name of mine",
+        ];
+        let names: Vec<&str> = (0..count).map(|_| names[below(4) as usize]).collect();
+        let mut pairs = std::collections::BTreeSet::new();
+        for _ in 0..below(2 * count) {
+            pairs.insert((below(count), below(count)));
+        }
+        let pairs: Vec<(u32, u32)> = pairs.into_iter().collect();
+        let mut level = row(&names, &pairs);
+        for link in &mut level.links {
+            if below(3) == 0 {
+                link.kind = LinkKind::Modulation { enabled: true };
+            }
+        }
+        let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+        check(&format!("round {round}"), &drawing);
+        assert_eq!(drawing.lines.len(), pairs.len());
+    }
+}
+
+/// The gap between columns shrinks only when the picture would be too wide,
+/// and no further than its least.
+#[test]
+fn the_gap_shrinks_to_fit() {
+    let picture = |tiles: u32| {
+        let chain: Vec<(u32, u32)> = (1..tiles).map(|at| (at - 1, at)).collect();
+        Drawing::new(&row(&vec!["Saw"; tiles as usize], &chain), &DARK, SITE_WIDTH)
+    };
+    let gap = |drawing: &Drawing| drawing.tiles[1].square.x - drawing.tiles[0].square.x - DARK.picture.square;
+    assert_eq!(gap(&picture(5)), DARK.picture.column_gap);
+    let (fitted, wide) = (picture(11), picture(40));
+    assert!(gap(&fitted) < DARK.picture.column_gap && gap(&fitted) > DARK.picture.least_column_gap);
+    assert!(fitted.size.width <= SITE_WIDTH && fitted.size.width > SITE_WIDTH - 12.0);
+    assert_eq!(gap(&wide), DARK.picture.least_column_gap);
+    assert!(wide.size.width > SITE_WIDTH);
+}
+
+/// Modules with no lines are in rows under the rest, by ID, and wrap at the
+/// site's width.
+#[test]
+fn loose_modules_go_in_rows_at_the_bottom() {
+    let level = row(&["Saw"; 24], &[(20, 21)]);
+    let squares: Vec<Rect> = Drawing::new(&level, &DARK, SITE_WIDTH)
+        .tiles
+        .iter()
+        .map(|t| t.square)
+        .collect();
+    assert!(squares[0].y > squares[20].y + squares[20].height);
+    assert_eq!(squares[1].y, squares[0].y);
+    assert!(squares[1].x > squares[0].x);
+    // Nine fit the width.
+    assert!(
+        squares[9].y > squares[8].y && squares[9].x == squares[0].x,
+        "{squares:?}"
+    );
+    let none = Drawing::new(&Level::default(), &DARK, SITE_WIDTH);
+    assert!(none.tiles.is_empty() && none.size.width > 0.0);
+}
+
+/// A patch has the same picture wherever its modules are on the canvas, and
+/// each time.
 #[test]
 fn a_picture_needs_no_positions_and_is_stable() {
     let patch = library("fm-feedback");
@@ -270,26 +432,16 @@ fn a_picture_needs_no_positions_and_is_stable() {
     for module in &mut bare.patch.modules {
         module.position = None;
     }
-    for patch in [&patch, &bare] {
-        let (_, words) = picture(patch);
-        assert!(words.contains("Sine feeds back to Add through Scale."), "{words}");
-        assert_eq!(picture(patch), picture(patch));
-    }
-    assert_eq!(picture(&patch), picture(&library("fm-feedback")));
-    let level = Level::new(&bare);
-    for (at, tile) in level.tiles.iter().enumerate() {
-        for other in &level.tiles[at + 1..] {
-            let (a, b) = (tile.bounds, other.bounds);
-            let apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-            assert!(apart, "{} covers {}", tile.name, other.name);
-        }
-    }
+    let (_, words) = picture(&patch);
+    assert!(words.contains("Sine feeds back to Add through Scale."), "{words}");
+    assert_eq!(picture(&patch), picture(&patch));
+    assert_eq!(picture(&patch), picture(&bare));
 }
 
-/// A module this build does not have still has a tile, with its label and no
-/// family's icon.
+/// A module this build does not have still has a square, with its label and
+/// a question mark.
 #[test]
-fn an_unknown_module_has_a_tile() {
+fn an_unknown_module_has_a_square() {
     let patch = prepared(
         r#"Patch(version: 1, modules: [
             (id: 1, kind: "other.thing@1", label: Some("Mine")),
@@ -298,8 +450,29 @@ fn an_unknown_module_has_a_tile() {
     );
     let level = Level::new(&patch);
     assert_eq!(level.tiles[0].title(), "Mine");
-    assert_eq!(level.tiles[0].icon, None);
+    assert_eq!(level.tiles[0].icon, TileIcon::Unknown);
     assert_eq!(level.links.len(), 1);
+    let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+    assert_eq!(drawing.tiles[0].icon.map(|(_, icon)| icon), Some(DARK.icons.unknown));
+}
+
+/// A module has its own drawing, a sub-patch the one of all sub-patches,
+/// and an empty slot none.
+#[test]
+fn a_square_shows_its_modules_icon() {
+    let mut level = row(&["Saw", "Voice", "Filter"], &[]);
+    level.tiles[1].icon = TileIcon::SubPatch;
+    level.tiles[2].icon = TileIcon::Empty;
+    let icons: Vec<_> = Drawing::new(&level, &DARK, SITE_WIDTH)
+        .tiles
+        .iter()
+        .map(|tile| tile.icon.map(|(_, icon)| icon))
+        .collect();
+    assert_eq!(
+        icons,
+        [loom_style::module_icon(osc::SAW.id), Some(DARK.icons.sub_patch), None]
+    );
+    assert!(icons[0].is_some());
 }
 
 /// The crate depends on the patch, the style, and plain types, and on

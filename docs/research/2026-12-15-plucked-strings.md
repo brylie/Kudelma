@@ -1,7 +1,7 @@
 # Plucked Strings: What Was Built and Measured
 
 - **Kind:** Research snapshot. Non-normative.
-- **Date:** 2026-12-15.
+- **Date:** 2026-12-15. The order of body and string, and the patents, 2026-12-16.
 - **Question:** do six calculated plucked strings meet the limits of the [physical instruments specification](../design/physical-instruments.md#limits), and how do they compare with published measurements?
 - **Follows:** [Struck bars and bells](2026-12-15-struck-bars-and-bells.md).
 - **Covers:** step A3 of the [instrument catalogue](../product/instrument-catalogue.md#stage-a-things-that-ring-by-themselves).
@@ -21,7 +21,7 @@ The instruments are sketches in `crates/loom-lab/src/sketch/plucks.rs`, on the s
 3. **Two directions.** Each note is two strings, 0.08% apart in pitch. The second is quieter and rings 1.6 times as long. So a note beats slowly, and its end lasts.
 4. **The pluck** is a rectangle. It is as wide as the pluck is far from the bridge, and a soft finger rounds its edges.
 5. **The finger** first lands and stops the string, for 2 ms. Then it lets go.
-6. **The body comes before the string.** The pluck goes through the body's answer, what comes out plucks the string, and the string's own wave is the sound. This is commuted synthesis (J. O. Smith, 1993). The answer is 24 ringing sines. The low ones are measured, where a measurement was found. The rest are a drawn lot up to 6000 Hz, or 9000 Hz on the steel-string guitar, as Woodhouse found that only their statistics matter above about 1400 Hz.
+6. **The body comes before the string.** The pluck goes through the body's answer, what comes out plucks the string, and the string's own wave is the sound. This is commuted synthesis (J. O. Smith, 1993). The answer is 24 ringing sines. The low ones are measured, where a measurement was found. The rest are a drawn lot, up to 5000 Hz on the kora, 6000 Hz on the nylon-string guitar and the harp, 7000 Hz on the lute, 8000 Hz on the koto, and 9000 Hz on the steel-string guitar, as Woodhouse found that only their statistics matter above about 1400 Hz.
 7. **Techniques.** A harmonic is two plucks half a period apart, which leave no odd partials. A snap is the fastest release. A hand on the strings is more loss.
 
 ## Results

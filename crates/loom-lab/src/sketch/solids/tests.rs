@@ -29,6 +29,21 @@ fn partial(sound: &[f32], hz: f32) -> f64 {
     tone::harmonics(sound, f64::from(RATE), f64::from(hz), 1)[0]
 }
 
+/// How high one frequency stands in a whole sound, in decibels, with a Hann
+/// window.
+fn single(sound: &[f32], hz: f32) -> f64 {
+    let turn = std::f64::consts::TAU * f64::from(hz) / f64::from(RATE);
+    let count = sound.len() as f64;
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, x) in sound.iter().enumerate() {
+        let window = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / count).cos();
+        let (sin, cos) = (turn * i as f64).sin_cos();
+        re += window * f64::from(*x) * cos;
+        im += window * f64::from(*x) * sin;
+    }
+    20.0 * (4.0 * re.hypot(im) / count).max(1e-12).log10()
+}
+
 /// The mean frequency of the first fifth of a second.
 fn bright(sound: &[f32]) -> f64 {
     let mut reader = tone::Spectrum::new(8192);
@@ -43,7 +58,7 @@ fn size(sound: &[f32], from: f32, to: f32) -> f32 {
     (part.iter().map(|x| x * x).sum::<f32>() / part.len() as f32).sqrt()
 }
 
-/// Every partial of every kind rings where its table says, a pair on both.
+/// Every partial of the six kinds with no pairs rings where its table says.
 #[test]
 fn partials_ring_where_the_tables_say() {
     for (id, kind, hz) in [
@@ -61,6 +76,29 @@ fn partials_ring_where_the_tables_say() {
             let found = tone::partial_near(&sound[..9600], f64::from(RATE), f64::from(at), 60.0).unwrap();
             let off = tone::cents(found, f64::from(at));
             assert!(off.abs() < 8.0, "{id}: {at} Hz is {off} cents off");
+        }
+    }
+}
+
+/// Each partial of a bell or a bowl rings as a pair: one mode where its table
+/// says, and one just above, where the beats put it. Both are set from the pitch
+/// the note is tuned to, as the strongest partial carries it.
+#[test]
+fn pairs_ring_on_both_modes() {
+    for (id, kind, hz) in [
+        ("tubular-bells", &TUBULAR_BELLS, 523.25),
+        ("singing-bowl", &SINGING_BOWL, 220.0),
+    ] {
+        // Two beats a second need a long look to come apart.
+        let sound = played(id, hz, 1.0, [8.0, 8.0], &[("hardness", 100.0), ("beats", 4.0)]);
+        for p in kind.partials.iter().filter(|p| p.pair).take(3) {
+            let at = hz * p.ratio_at(hz);
+            let apart = 4.0 * (p.ratio / kind.partials[0].ratio.max(1.0)).sqrt();
+            let height = |hz: f32| single(&sound[..4 * 48_000], hz);
+            let between = height(at + 0.5 * apart);
+            for mode in [at, at + apart] {
+                assert!(height(mode) > between + 6.0, "{id}: nothing rings at {mode} Hz");
+            }
         }
     }
 }
