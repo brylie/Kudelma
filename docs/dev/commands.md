@@ -44,6 +44,8 @@ What the tools measured: [development telemetry](devtel.md), and the test suite'
 
 ```sh
 mise run devtel-report                 # development telemetry: where agent and check time goes, re-runs, loops (docs/dev/devtel.md)
+mise run devtel-ci-import              # read new CI runs from GitHub into it (needs gh)
+mise run devtel-ci-report              # how long CI takes: runs, jobs, steps, weekly trend, slowest tests (--days, --branch)
 mise run test-health -- --probe        # test suite health: CI per-test times, coverage from CI, cost per test process, load; the review-tests skill reads it
 ```
 

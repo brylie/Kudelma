@@ -13,7 +13,10 @@ Writers (fast, append only, never fail the caller):
 
 Readers (run on demand):
   import     copies Claude Code transcripts and the spool into the archive
+  ci-import  reads GitHub Actions runs through `gh` into the spool (ci.py),
+             then imports; the only command that uses the network
   report     prints the efficiency report
+  ci-report  prints only its CI part, for every branch or one
   traces     opens otel-desktop-viewer with every span loaded (mise run devtel)
   export     writes the archive as OTLP JSON lines
   reuse-clear  deletes the pass records of this clone
@@ -36,6 +39,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reuse  # noqa: E402 - the module next to this one
+# ci.py is imported by ci_import only, so a fault in it cannot reach a hook.
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SQL_DIR = os.path.join(HERE, "sql")
@@ -813,18 +817,54 @@ def import_locked(quiet):
 # ---------------------------------------------------------------------------
 
 
-def report(days):
-    """Print the efficiency report for the last given days."""
+def ci_import(days):
+    """Read the finished CI runs of the last given days that the archive does not have.
+
+    Asks GitHub through `gh`, so it runs only when someone runs it, and it
+    sends nothing but those requests.
+    """
+    import ci
+
+    found = subprocess.run(
+        ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], capture_output=True, text=True
+    )
+    repo = found.stdout.strip()
+    if found.returncode != 0 or not repo:
+        raise RuntimeError("gh cannot name this repository: %s" % found.stderr.strip())
     import_all(quiet=True)
-    sql = read_sql("report.sql").replace("$DAYS", str(int(days)))
-    sys.stdout.write(run_duckdb(".mode box\n" + sql, readonly=True, wait=30))
+    rows = run_duckdb("select run_id, attempt from devtel_ci_runs;", json_output=True, readonly=True, wait=30)
+    known = {(row["run_id"], row["attempt"]) for row in json.loads(rows or "[]")}
+
+    def write(spans_list):
+        """One spool line per attempt of a run."""
+        write_spool("ci", traces_line("ci", {"vcs.repository.name": repo.split("/")[-1]}, spans_list))
+
+    written, failed, limited = ci.import_runs(span, repo, days, known, write)
+    print("devtel: read %d new CI runs of the last %d days; %d could not be read" % (written, days, failed))
+    if limited:
+        print("devtel: stopped, to leave some of GitHub's hourly request limit for others. Run this again later to read the rest.", file=sys.stderr)
+    code = import_all()
+    return 1 if failed or limited else code
+
+
+def ci_report_sql(days, branch=None):
+    """The SQL of the report's CI part."""
+    sql = read_sql("report_ci.sql").replace("$DAYS", str(int(days)))
+    return sql.replace("$BRANCH", sql_literal(branch) if branch else "null::varchar")
+
+
+def report(days, ci_only=False, branch=None):
+    """Print the efficiency report for the last given days, or only its CI part."""
+    import_all(quiet=True)
+    sql = "" if ci_only else read_sql("report.sql").replace("$DAYS", str(int(days)))
+    sys.stdout.write(run_duckdb(".mode box\n" + sql + ci_report_sql(days, branch), readonly=True, wait=30))
     return 0
 
 
-def export_otlp(path, days):
+def export_otlp(path, days, with_ci=True):
     """Write the archive's spans as OTLP JSON lines, one trace per line."""
     import_all(quiet=True)
-    sql = read_sql("export.sql").replace("$DAYS", str(int(days)))
+    sql = read_sql("export.sql").replace("$DAYS", str(int(days))).replace("$CI", "true" if with_ci else "false")
     rows = json.loads(run_duckdb(sql, json_output=True, readonly=True, wait=30) or "[]")
     by_trace = {}
     for row in rows:
@@ -864,15 +904,17 @@ def wait_for_port(port, seconds):
             time.sleep(0.25)
 
 
-def open_traces(days, port, open_browser=True):
+def open_traces(days, port, open_browser=True, with_ci=False):
     """Open otel-desktop-viewer with the archive's spans loaded.
 
     The viewer keeps data in memory and is filled again on every start,
-    so it never holds a second copy that could drift from the archive.
+    so it never holds a second copy that could drift from the archive. CI
+    runs are left out unless asked for: there are far more of them than
+    sessions.
     """
     export = os.path.join(store_dir(), "export", "traces.jsonl")
     os.makedirs(os.path.dirname(export), exist_ok=True)
-    count = export_otlp(export, days)
+    count = export_otlp(export, days, with_ci)
     print("devtel: %d spans from the last %d days" % (count, days), flush=True)
     # Its OTLP receivers get ports next to the page, so they do not clash
     # with a collector already on the standard ports 4317 and 4318.
@@ -928,10 +970,16 @@ def main(argv):
     importer.add_argument("--quiet", action="store_true")
     report_parser = commands.add_parser("report", help="print the efficiency report")
     report_parser.add_argument("--days", type=int, default=14)
+    ci_importer = commands.add_parser("ci-import", help="read GitHub Actions runs through gh into the archive")
+    ci_importer.add_argument("--days", type=int, default=14)
+    ci_reporter = commands.add_parser("ci-report", help="print the CI part of the report")
+    ci_reporter.add_argument("--days", type=int, default=14)
+    ci_reporter.add_argument("--branch", default="", help="only the runs of this branch")
     traces = commands.add_parser("traces", help="open otel-desktop-viewer with the spans loaded")
     traces.add_argument("--days", type=int, default=14)
     traces.add_argument("--port", type=int, default=8000)
     traces.add_argument("--no-open", action="store_true", help="do not open a browser")
+    traces.add_argument("--ci", action="store_true", help="show the CI runs too")
     export = commands.add_parser("export", help="write the spans as OTLP JSON lines")
     export.add_argument("path")
     export.add_argument("--days", type=int, default=3650)
@@ -969,8 +1017,12 @@ def readers(args):
         return import_all(args.quiet)
     if args.command == "report":
         return report(args.days)
+    if args.command == "ci-import":
+        return ci_import(args.days)
+    if args.command == "ci-report":
+        return report(args.days, ci_only=True, branch=args.branch)
     if args.command == "traces":
-        return open_traces(args.days, args.port, not args.no_open)
+        return open_traces(args.days, args.port, not args.no_open, args.ci)
     if args.command == "export":
         print("devtel: wrote %d spans to %s" % (export_otlp(args.path, args.days), args.path))
         return 0

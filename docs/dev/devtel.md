@@ -2,9 +2,9 @@
 
 **Status: Agreed.** Decision: [ADR-0048](../adr/0048-local-development-telemetry-in-files.md). Code: [`scripts/devtel`](../../scripts/devtel).
 
-Devtel records what happens while people and agents work on LoomDSP: Claude Code sessions and their tool calls, the checks that git hooks run, and git events. It stores them as OpenTelemetry spans in local files, with no service running, and lets you query them. The goal is to see where development time goes, find waste such as re-running a check on unchanged code, and set targets that later changes can be measured against.
+Devtel records what happens while people and agents work on LoomDSP: Claude Code sessions and their tool calls, the checks that git hooks run, git events, and how long CI takes. It stores them as OpenTelemetry spans in local files, with no service running, and lets you query them. The goal is to see where development time goes, find waste such as re-running a check on unchanged code, and set targets that later changes can be measured against.
 
-Everything stays on your machine. Nothing is sent anywhere.
+Everything stays on your machine. Nothing is sent anywhere. One command, `mise run devtel-ci-import`, asks GitHub for the times of CI runs, and only when you run it.
 
 ## Quick start
 
@@ -13,6 +13,8 @@ mise install                 # Python for the scripts (DuckDB, the storage, and 
 prek install                 # once more after pulling this change: it adds the post-commit and other git hooks
 mise run devtel-report       # the efficiency report for the last 14 days (--days N to change)
 mise run devtel              # every session as a trace waterfall in otel-desktop-viewer (--days N, default 14)
+mise run devtel-ci-import    # read new CI runs from GitHub (--days N, default 14); needs gh, signed in
+mise run devtel-ci-report    # how long CI takes (--days N, --branch NAME)
 ```
 
 The report also reads Claude Code's own transcripts, so it shows months of history before any hook has run.
@@ -32,6 +34,8 @@ Claude Code session ──── SessionStart hook ── exports TRACEPARENT, L
                                                                           ▼
               ~/.local/share/loomdsp/devtel/spool/<day>/<source>.jsonl  (OTLP JSON lines)
                                                                           │
+ GitHub Actions ── gh ── mise run devtel-ci-import ── spool/<day>/ci.jsonl ┤
+                                                                          │
  ~/.claude/projects/<repo>*/…/*.jsonl  (Claude Code transcripts) ─────────┤  mise run devtel-import
                                                                           ▼  (also at each session start)
                            ~/.local/share/loomdsp/devtel/devtel.duckdb  (archive and views)
@@ -50,7 +54,7 @@ Writers append spans to the spool. They print nothing and never change the exit 
 | Claude Code hook (`hook.sh`) | `SessionStart` in `.claude/settings.json` | The session's start, model, and source. Sets the trace context for the session and starts an import in the background | About 0.35 s, once per session |
 | Test runner (`scripts/test_run.py`) | The test runs of `mise run check`, `test`, and `coverage` ([test runs](test-runs.md)) | Service `tests`: the wait for the machine-wide test queue, and the run with its selection, crates, and exit code | Nothing measurable: two spans per test run |
 
-The Claude Code transcripts are the fourth source. They hold every tool call with its timing, the model, effort, and tokens of each response, the subagents, the pull requests a session opened, and Claude Code's own totals for cost and lines changed. The import reads them, so no hook per tool call is needed.
+The Claude Code transcripts are the fourth source. They hold every tool call with its timing, the model, effort, and tokens of each response, the subagents, the pull requests a session opened, and Claude Code's own totals for cost and lines changed. The import reads them, so no hook per tool call is needed. GitHub Actions is the fifth ([CI runs](#ci-runs)).
 
 Checks are wrapped in `prek.toml` and not through mise, for two reasons. mise 2026 ignores a project's `unix_default_inline_shell_args` for security reasons. A `shell` on each task would also run a `sh` script as the shell on Windows, where CI runs `mise run test`. A `mise run` started outside a git hook and outside an agent session is therefore not recorded. mise's own OpenTelemetry export, available from mise 2026.9.13, is the likely route to cover it, but it needs a receiver to be running.
 
@@ -88,12 +92,26 @@ The views are created again on every import, so improving a view changes how all
 
 Claude Code writes one transcript record per content block of a response, and each one repeats the response's token usage. Count tokens per message (`devtel_turns`), never per record, or they come out about twice too high.
 
+### CI runs
+
+`mise run devtel-ci-import` reads the runs of `ci.yml` through `gh` ([`ci.py`](../../scripts/devtel/ci.py)) and writes them to the spool as spans of service `ci`. No hook and no reader does this, so devtel uses the network only when a person or an agent runs this command. It sends nothing but the requests for the runs.
+
+- **One trace per attempt.** The run is the root span, from its creation to the end of its last job. Under it are its jobs, and under each job its steps. Steps of 0 seconds and jobs that never ran are left out.
+- **Test times come from the job logs.** The jobs that run the tests also get a `test build` span and a `test run` span, with the number of tests, from nextest's lines, and the runner's processor, which the job prints. Each test of 10 seconds or more gets a span too. Shorter tests do not: a run has more than ten thousand tests, and the short ones do not decide its time. No other part of a log is kept.
+- **It fills in the past.** `--days 90` goes back as far as GitHub keeps logs. One run needs about six requests, and GitHub allows 5000 an hour. Every agent on the account shares that limit, so the import stops when 1500 are left, keeps what it read, and says so. Run it again later, and it reads the rest.
+- **A second import adds nothing.** It skips the attempts the archive has, and every span ID comes from GitHub's own IDs. An attempt that is still running, or that could not be read in full, is not stored, so the next import reads it.
+
+The report's CI part shows the median and the 90th percentile of the whole run, of each job, and of the main steps, the trend by week, the slowest job of each run, the test times by processor, and the slowest tests. The slowest tests are those of the last 30 runs that passed, so a test that is gone or fixed leaves the list. The times count only whole runs that passed. A failed or cancelled run stops early, and "Re-run failed jobs" runs only a part.
+
+A change to the jobs changes what a median means, so choose `--days` to start after it. The time a job waits for a free runner is shown on its own (`wait_s`, and `longest_wait_min` for a run). It is not part of a job's time, but it is part of the whole run's. It depends on how many other runs there are. Compare medians of several runs, and look at the processor: GitHub gives each job one of several, and the same tests take up to twice as long on the slowest. To measure a change to CI, push it to a branch, run it several times, import, and compare `mise run devtel-ci-report -- --branch NAME` with the report without a branch. The first run after a change to a manifest or the lockfile builds every dependency again, so leave it out.
+
 ### Readers
 
 | Command | What it shows |
 |---|---|
-| `mise run devtel-report` | Time by kind of work, re-runs, reused passes and the time they saved, possible loops, models and tokens, tokens and model by subagent type (a model change shows as a new row with its own dates), commits, and the largest sessions |
-| `mise run devtel` | otel-desktop-viewer, with each session as a waterfall. It runs only while open, holds the spans in memory, and stops when you stop the task. Pick a wide time range: the page starts on the last hour. No Intel Mac build. |
+| `mise run devtel-report` | Time by kind of work, re-runs, reused passes and the time they saved, possible loops, models and tokens, tokens and model by subagent type (a model change shows as a new row with its own dates), commits, the largest sessions, and how long CI takes |
+| `mise run devtel-ci-report` | Only the CI part of the report, for every branch or one (`--branch`) |
+| `mise run devtel` | otel-desktop-viewer, with each session as a waterfall. It runs only while open, holds the spans in memory, and stops when you stop the task. Pick a wide time range: the page starts on the last hour. CI runs are left out, since there are far more of them than sessions; `python3 scripts/devtel/devtel.py traces --ci` adds them. No Intel Mac build. |
 | `python3 scripts/devtel/devtel.py export FILE` | Every span as OTLP JSON lines, for any other OpenTelemetry tool |
 
 DuckDB is only the storage. To query the archive with SQL yourself, open it read-only, for example `mise exec $LOOM_DEVTEL_DUCKDB -- duckdb -readonly ~/.local/share/loomdsp/devtel/devtel.duckdb`.
@@ -108,6 +126,10 @@ DuckDB is only the storage. To query the archive with SQL yourself, open it read
 | `devtel_spans` | Span, from every source | Traces: sessions, subagents, tool calls, checks, and git events, in one OpenTelemetry shape |
 | `devtel_sessions` | Claude Code session | Size and cost: time, tool calls, subagents, tokens, cost, lines changed, pull requests, waiting, checking, and commits |
 | `devtel_reruns` | Check run again with nothing changed | Waste (see below) |
+| `devtel_ci_runs` | Attempt of a CI run | Event, branch, commit, result, and minutes |
+| `devtel_ci_jobs` | Job of a CI run | Time, queue time, and processor. `job` leaves out the shard number |
+| `devtel_ci_steps` | Step of a CI job, test build, or test run | Where a job's time goes, and the number of tests |
+| `devtel_ci_tests` | Test of 10 seconds or more in a CI run | The slowest tests |
 | `devtel_loops` | Command run 3 or more times within 10 calls of one agent | Agents stuck in a loop |
 
 ### Kinds of work
@@ -150,11 +172,11 @@ The first targets will come from the first weeks of data. They are not set yet.
 
 ## Out of scope for now
 
-- GitHub: reviews and CI runs. Trace context could reach CI through a pull request label or a commit trailer later.
+- GitHub reviews, and a link from a session to the CI runs it caused. Trace context could reach CI through a pull request label or a commit trailer later.
 - A collector service or a hosted backend.
 - Commands typed in your own terminal outside git hooks, and `mise run` outside a git hook or an agent session (see [Writers](#writers)).
 - A hook per Claude Code tool call. The transcripts already hold the timing. A `PostToolUse` hook would add `duration_ms` without permission waits, and the working tree's hash for checks an agent runs by hand, which would make "by hand, then in the hook" exact. It waits until the SessionStart hook has run in real sessions for a while.
 
 ## Testing
 
-`mise run devtel-test` runs the unit tests (encoding, trace context, the writers, `run.sh`) and, when mise is available, an import into a temporary store from a made-up transcript. The import tests check that importing is idempotent, that deleted transcripts keep their rows, that no prompt or output text is stored, that a check under a Bash call nests under it, and that a check on the same tree is a re-run.
+`mise run devtel-test` runs the unit tests (encoding, trace context, the writers, `run.sh`) and, when mise is available, an import into a temporary store from a made-up transcript. The import tests check that importing is idempotent, that deleted transcripts keep their rows, that no prompt or output text is stored, that a check under a Bash call nests under it, and that a check on the same tree is a re-run. The CI tests read made-up GitHub answers and a made-up log, and never use the network.
