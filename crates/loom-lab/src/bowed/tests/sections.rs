@@ -1,6 +1,6 @@
 //! What a section of players does that one player does not.
 
-use super::*;
+use super::super::*;
 use crate::instrument::find;
 use crate::player;
 use loom_analysis::tone;
@@ -10,7 +10,7 @@ const RATE: f32 = 48_000.0;
 
 /// The number of control `id`.
 fn number(id: &str) -> usize {
-    CONTROLS.iter().position(|control| control.id == id).unwrap()
+    SECTION_CONTROLS.iter().position(|control| control.id == id).unwrap()
 }
 
 /// `seconds` of a section's note at `hz`, with the controls in `set`.
@@ -35,23 +35,6 @@ fn moves(sound: &[f32]) -> f32 {
     let mean = sizes.iter().sum::<f32>() / sizes.len() as f32;
     let apart = sizes.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / sizes.len() as f32;
     apart.sqrt() / mean
-}
-
-/// Any number of players is in tune in the mean, and no two are the same.
-#[test]
-fn players_differ_around_the_middle() {
-    let section = Section::new(&fiddles::VIOLIN, RATE);
-    for count in &PLAYERS[2..] {
-        let sum: f32 = section.players[..*count].iter().map(|player| player.tuning).sum();
-        let cents = TUNED * sum / *count as f32;
-        assert!(cents.abs() < 3.0, "{count} players: {cents} cents");
-    }
-    for (i, one) in section.players.iter().enumerate() {
-        for other in &section.players[i + 1..] {
-            assert!((one.tuning - other.tuning).abs() > 0.01);
-            assert!((one.late - other.late).abs() > 0.01);
-        }
-    }
 }
 
 /// A section is in tune as a whole, whatever its number of players.
@@ -106,27 +89,26 @@ fn a_short_note_reaches_everyone() {
     assert!(size(&sound[72_000..]) < 0.001);
 }
 
-/// The sound of player `number` alone, at a rate, with the section's usual settings
-/// but no vibrato.
-fn one_player(kind: &Kind, number: usize, hz: f32, rate: f32) -> (Vec<f32>, f32) {
-    let mut section = Section::new(kind, rate);
-    let player = section.players.swap_remove(number);
-    let tuning = player.tuning;
-    section.players = vec![player];
-    let mut controls = CONTROLS.map(|control| control.default);
-    controls[self::number("vibrato")] = 0.0;
-    let sound = (0..(1.5 * rate) as usize)
-        .map(|at| {
-            section.tick(&Play {
-                hz,
-                gate: true,
-                strike: at == 0,
-                velocity: 1.0,
-                controls: &controls,
-            })
-        })
-        .collect();
-    (sound, 0.5 * TUNED * tuning)
+/// The sound of each player alone, at a rate, with the section's usual settings but
+/// no vibrato.
+fn each_player(which: Which, hz: f32, rate: f32) -> Vec<Vec<f32>> {
+    let mut section = Section::new(rate, SEED);
+    let settings = section::Settings {
+        players: MOST,
+        vibrato: 0.0,
+        ..section::Settings::usual(which)
+    };
+    let mut sounds = vec![Vec::new(); MOST];
+    for at in 0..(1.5 * rate) as usize {
+        let play = bowed::Play {
+            hz,
+            gate: true,
+            strike: (at == 0).then_some(1.0),
+            arm: 0.0,
+        };
+        section.tick_each(&settings, play, |number, sound| sounds[number].push(sound));
+    }
+    sounds
 }
 
 /// Each player of every section speaks within 100 ms from middle C up, however
@@ -135,19 +117,19 @@ fn one_player(kind: &Kind, number: usize, hz: f32, rate: f32) -> (Vec<f32>, f32)
 #[test]
 fn each_player_is_in_time_and_in_tune() {
     let sections = [
-        (&fiddles::VIOLIN, 2093.0),
-        (&fiddles::VIOLA, 659.26),
-        (&fiddles::CELLO, 440.0),
-        (&fiddles::BASS, 261.63),
+        (Which::Violin, 2093.0),
+        (Which::Viola, 659.26),
+        (Which::Cello, 440.0),
+        (Which::DoubleBass, 261.63),
     ];
     let (mut latest, mut worst) = (0.0f64, 0.0f64);
-    for (kind, highest) in sections {
+    for (which, highest) in sections {
         for hz in [261.63, highest] {
             for rate in [44_100.0, RATE, 96_000.0] {
-                for number in 0..MOST {
-                    let (sound, tuning) = one_player(kind, number, hz, rate);
+                for (number, sound) in each_player(which, hz, rate).iter().enumerate() {
+                    let tuning = section::tuned(number, 0.5);
                     let wide = f64::from(rate);
-                    latest = latest.max(tone::onset_seconds(&sound, wide).unwrap());
+                    latest = latest.max(tone::onset_seconds(sound, wide).unwrap());
                     let held = &sound[(0.5 * rate) as usize..];
                     let (low, high) = (f64::from(hz) * 0.8, f64::from(hz) * 1.25);
                     let found = tone::pitch(held, wide, low, high).unwrap();

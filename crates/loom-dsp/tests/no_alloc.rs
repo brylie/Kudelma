@@ -867,3 +867,48 @@ fn shaken_instruments_never_allocate() {
         shaken.reset(3);
     });
 }
+
+/// Each bowed string with each technique, by its gate and by a moving arm, the
+/// change from one to the next, a copy, and a reset. Then a section whose players
+/// come and go.
+#[test]
+fn bowed_strings_never_allocate() {
+    use loom_dsp::bowed::section::{self, Section};
+    use loom_dsp::bowed::{Bowed, Instrument, Play, Settings, Technique};
+    let play = |i: usize| Play {
+        hz: 220.0 + i as f32 * 0.1,
+        gate: i % 300 < 200,
+        strike: i.is_multiple_of(300).then_some(1.0),
+        arm: (i as f32 * 0.001).sin(),
+    };
+    let (mut bowed, other) = (Bowed::new(RATE, 1), Bowed::new(RATE, 2));
+    let (mut players, others) = (Section::new(RATE, 1), Section::new(RATE, 2));
+    assert_no_alloc(|| {
+        for instrument in Instrument::ALL {
+            for technique in Technique::ALL {
+                let settings = Settings {
+                    technique,
+                    ..Settings::usual(instrument)
+                };
+                for i in 0..FRAMES {
+                    let _ = bowed.tick(&settings, play(i));
+                }
+            }
+            for count in [2, 12] {
+                let settings = section::Settings {
+                    players: count,
+                    ..section::Settings::usual(instrument)
+                };
+                for i in 0..FRAMES {
+                    let _ = players.tick(&settings, play(i));
+                }
+            }
+        }
+        bowed.reseed(2);
+        let _ = bowed.copy_from(&other);
+        bowed.reset(3);
+        players.reseed(2);
+        let _ = players.copy_from(&others);
+        players.reset(3);
+    });
+}

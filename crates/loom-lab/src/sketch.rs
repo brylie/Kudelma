@@ -11,11 +11,8 @@
 //! `at_rate` turns them into the same filter at another rate.
 
 pub mod brass;
-pub mod fiddles;
 pub mod flute;
 pub mod reed;
-pub mod section;
-mod wood;
 
 use crate::instrument::Play;
 use loom_dsp::delay::DelayLine;

@@ -59,12 +59,16 @@ impl Parting {
     /// `sound`, with what is left of the one before it.
     #[inline]
     pub(crate) fn tick(&mut self, sound: f32) -> f32 {
-        self.last = sound + self.left;
-        self.left = if self.left.abs() < 1e-9 {
-            0.0
-        } else {
-            self.left * self.keeps
-        };
+        self.last = sound;
+        // Mostly there is nothing left.
+        if self.left != 0.0 {
+            self.last += self.left;
+            self.left = if self.left.abs() < 1e-9 {
+                0.0
+            } else {
+                self.left * self.keeps
+            };
+        }
         self.last
     }
 }

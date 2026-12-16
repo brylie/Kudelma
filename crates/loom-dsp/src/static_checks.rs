@@ -4,7 +4,7 @@
 //! the build here.
 
 use crate::{
-    additive, blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter,
+    additive, blend, bowed, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter,
     loudness, modal, noise, oscillator, phase, pitch_shift, plucks, random, resample, reverb, ring, sample_read,
     shaken, shaper, skins, slew, solids, string, sweep, systems, voice, wavetable,
 };
@@ -14,6 +14,8 @@ const fn is_copy<T: Copy>() {}
 
 const _: () = {
     is_send::<blend::MemberFade>();
+    is_send::<bowed::Bowed>();
+    is_send::<bowed::section::Section>();
     is_send::<delay::Allpass>();
     is_send::<delay::DelayLine>();
     is_send::<dynamics::Dynamics>();
@@ -107,6 +109,8 @@ const _: () = {
     is_copy::<modal::Bank>();
     is_copy::<plucks::Settings>();
     is_copy::<string::Loop>();
+    is_copy::<bowed::Settings>();
+    is_copy::<bowed::section::Settings>();
     is_copy::<shaken::Settings>();
     is_copy::<shaken::Shaken>();
     is_copy::<skins::Settings>();

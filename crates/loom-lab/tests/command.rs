@@ -28,7 +28,7 @@ fn complaint(words: &[&str]) -> String {
 #[test]
 fn the_list_names_the_instruments() {
     let list = printed(&["list"]);
-    assert!(list.contains("viola (sketch)"));
+    assert!(list.contains("flute (sketch)"));
     assert!(list.contains("\nmodal-resonator\n"));
     assert!(list.contains("speed"));
 }

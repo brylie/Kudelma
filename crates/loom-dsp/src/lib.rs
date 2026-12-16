@@ -17,6 +17,7 @@
 pub mod additive;
 pub mod automaton;
 pub mod blend;
+pub mod bowed;
 pub mod decibels;
 pub mod delay;
 pub mod dynamics;

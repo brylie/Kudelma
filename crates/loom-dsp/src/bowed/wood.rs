@@ -3,16 +3,18 @@
 //! The wave on the string is taken from its loop and goes through one filter
 //! after another: peaks, a dip, and a cut at each end. The sections are the
 //! peaking and cut filters of R. Bristow-Johnson's "Audio EQ Cookbook", from
-//! the bilinear transform of second-order analogue filters.
+//! the bilinear transform of second-order analogue filters. [`crate::filter::eq`]
+//! has the same shapes one at a time. Here all eight work at once, which is what a
+//! section of players can afford.
 
-use loom_dsp::filter::flushed;
+use crate::filter::flushed;
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 /// How many sections the body has.
 const PARTS: usize = 8;
 
 /// One section.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Part {
     /// A peak, or a dip if its level is below 0: hertz, decibels, and Q.
     Peak(f32, f32, f32),
@@ -85,6 +87,34 @@ pub(super) const BASS: Body = [
     Part::HighCut(2500.0),
 ];
 
+/// A bass viola da gamba's body. No source was read that gives the modes of one,
+/// so every number is ours: those of the cello, moved up a little.
+pub(super) const GAMBA: Body = [
+    Part::LowCut(65.0),
+    Part::Peak(123.0, 8.0, 4.0),
+    Part::Peak(143.0, 5.0, 6.0),
+    Part::Peak(296.0, 7.0, 6.0),
+    Part::Peak(220.0, -6.0, 4.0),
+    Part::Peak(450.0, 4.0, 5.0),
+    Part::Peak(1400.0, 5.0, 1.0),
+    Part::HighCut(3800.0),
+];
+
+/// An erhu's sound box: a skin on a short tube. C. Waltham, "A simple model of the
+/// Erhu soundbox", *POMA* 35, 2018, says that pairs of skin and air
+/// resonances stand out, as the formants of a voice do. So there are such pairs
+/// here. No source was read that gives their pitches, so every number is ours.
+pub(super) const ERHU: Body = [
+    Part::LowCut(260.0),
+    Part::Peak(500.0, 9.0, 4.0),
+    Part::Peak(600.0, 5.0, 5.0),
+    Part::Peak(1300.0, 9.0, 4.0),
+    Part::Peak(900.0, -8.0, 3.0),
+    Part::Peak(1550.0, 5.0, 5.0),
+    Part::Peak(2700.0, 8.0, 2.5),
+    Part::HighCut(6500.0),
+];
+
 impl Part {
     /// The section's filter at `rate`: three numbers for what comes in, and two
     /// for what went out.
@@ -119,34 +149,6 @@ impl Part {
     }
 }
 
-/// A bass viola da gamba's body. No source was read that gives the modes of one,
-/// so every number is ours: those of the cello, moved up a little.
-pub(super) const GAMBA: Body = [
-    Part::LowCut(65.0),
-    Part::Peak(123.0, 8.0, 4.0),
-    Part::Peak(143.0, 5.0, 6.0),
-    Part::Peak(296.0, 7.0, 6.0),
-    Part::Peak(220.0, -6.0, 4.0),
-    Part::Peak(450.0, 4.0, 5.0),
-    Part::Peak(1400.0, 5.0, 1.0),
-    Part::HighCut(3800.0),
-];
-
-/// An erhu's sound box: a skin on a short tube. C. Waltham, "A simple model of the
-/// Erhu soundbox", *POMA* 35, 2018, says that pairs of skin and air
-/// resonances stand out, as the formants of a voice do. So there are such pairs
-/// here. No source was read that gives their pitches, so every number is ours.
-pub(super) const ERHU: Body = [
-    Part::LowCut(260.0),
-    Part::Peak(500.0, 9.0, 4.0),
-    Part::Peak(600.0, 5.0, 5.0),
-    Part::Peak(1300.0, 9.0, 4.0),
-    Part::Peak(900.0, -8.0, 3.0),
-    Part::Peak(1550.0, 5.0, 5.0),
-    Part::Peak(2700.0, 8.0, 2.5),
-    Part::HighCut(6500.0),
-];
-
 /// `body`, `size` times as large: what it does happens that much lower.
 pub(super) fn sized(body: &Body, size: f32) -> Body {
     body.map(|part| match part {
@@ -179,6 +181,12 @@ pub(super) fn answer(body: &Body, hz: f32, share: f32) -> f32 {
 /// waits for another and the processor works them all out at once. The wave
 /// comes out seven samples late for it, and the wave without the body is kept
 /// as long, so that the two can be mixed.
+///
+/// What a section gives is read again one place further on. That is slow when the
+/// numbers lie across the blocks of 16 bytes that a processor reads and writes, so
+/// they start on one. It takes a tenth off the cost of a string.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[repr(align(16))]
 pub(super) struct Wood {
     /// The five numbers of every section, by number.
     set: [[f32; PARTS]; 5],

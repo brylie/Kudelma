@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{modal, shaken, sketch, skins, solids};
+use crate::{bowed, modal, shaken, sketch, skins, solids};
 use serde::Serialize;
 
 /// How a control's value moves along its slider.
@@ -195,16 +195,16 @@ pub struct Entry {
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
     const ALL: [Entry; 39] = [
-        sketch::fiddles::VIOLIN_ENTRY,
-        sketch::fiddles::VIOLA_ENTRY,
-        sketch::fiddles::CELLO_ENTRY,
-        sketch::fiddles::BASS_ENTRY,
-        sketch::fiddles::GAMBA_ENTRY,
-        sketch::fiddles::ERHU_ENTRY,
-        sketch::section::VIOLINS_ENTRY,
-        sketch::section::VIOLAS_ENTRY,
-        sketch::section::CELLOS_ENTRY,
-        sketch::section::BASSES_ENTRY,
+        bowed::VIOLIN_ENTRY,
+        bowed::VIOLA_ENTRY,
+        bowed::CELLO_ENTRY,
+        bowed::BASS_ENTRY,
+        bowed::GAMBA_ENTRY,
+        bowed::ERHU_ENTRY,
+        bowed::VIOLINS_ENTRY,
+        bowed::VIOLAS_ENTRY,
+        bowed::CELLOS_ENTRY,
+        bowed::BASSES_ENTRY,
         crate::plucks::GUITAR_ENTRY,
         crate::plucks::HARP_ENTRY,
         crate::plucks::STEEL_ENTRY,

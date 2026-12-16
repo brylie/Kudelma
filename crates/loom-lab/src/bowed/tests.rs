@@ -5,6 +5,9 @@ use crate::instrument::{catalogue, find};
 use crate::player::Player;
 use crate::scene::Scene;
 use loom_analysis::tone;
+use std::f32::consts::TAU;
+
+mod sections;
 
 const RATE: f32 = 48_000.0;
 
@@ -37,16 +40,6 @@ fn off(sound: &[f32], hz: f32) -> f64 {
     let hz = f64::from(hz);
     let found = tone::pitch(&sound[57_600..67_200], f64::from(RATE), hz / 5.0, hz * 5.0).unwrap();
     tone::cents(found.hz, hz)
-}
-
-/// What each of `samples` samples does to an arm that draws at 0.5 m/s.
-fn drawn(arm: &mut Arm, samples: usize, turns: bool) -> Vec<(f32, f32)> {
-    (0..samples)
-        .map(|_| {
-            let (speed, _) = arm.tick(0.5, 0.0, true, turns, 5.0, true);
-            (speed, arm.used)
-        })
-        .collect()
 }
 
 /// A still bow is silent, and one drawn either way plays the same.
@@ -115,49 +108,6 @@ fn every_semitone_is_in_tune() {
     }
 }
 
-/// A bow that turns uses its whole length, and comes back, over and over. At
-/// 0.5 m/s the 0.65 m take 1.3 s.
-#[test]
-fn the_bow_turns_at_its_end() {
-    let mut arm = Arm::new(VIOLA.bow, RATE);
-    let all = drawn(&mut arm, 480_000, true);
-    assert!(all.iter().all(|(_, used)| (0.0..=1.0).contains(used)));
-    let turns = all.windows(2).filter(|x| x[0].0.signum() != x[1].0.signum()).count();
-    assert!((6..=8).contains(&turns), "{turns} turns in 10 s");
-    let most = all.iter().map(|x| x.1).fold(0.0, f32::max);
-    let least = all[96_000..].iter().map(|x| x.1).fold(1.0, f32::min);
-    assert!(most > 0.97 && least < 0.03, "{least} to {most}");
-}
-
-/// An endless bow never turns, and its phase starts again at each length.
-#[test]
-fn an_endless_bow_never_turns() {
-    let mut arm = Arm::new(VIOLA.bow, RATE);
-    let all = drawn(&mut arm, 480_000, false);
-    assert!(
-        all.iter()
-            .all(|(speed, used)| *speed > 0.0 && (0.0..1.0).contains(used))
-    );
-    let lengths = all.windows(2).filter(|x| x[1].1 < x[0].1).count();
-    assert_eq!(lengths, 7);
-}
-
-/// A faster bow is used up sooner.
-#[test]
-fn a_fast_bow_ends_sooner() {
-    let first_turn = |speed: f32| {
-        let mut arm = Arm::new(VIOLA.bow, RATE);
-        (0..960_000)
-            .position(|_| {
-                arm.tick(speed, 0.0, true, true, 5.0, true);
-                arm.way < 0.0
-            })
-            .unwrap()
-    };
-    let ratio = first_turn(0.1) as f32 / first_turn(0.4) as f32;
-    assert!((3.5..4.5).contains(&ratio), "{ratio}");
-}
-
 /// Moving the arm bows the string with no note held, and a still arm does not.
 #[test]
 fn the_arm_bows() {
@@ -211,10 +161,7 @@ fn it_never_gets_stuck() {
 
 /// The number of a technique in the control's list.
 fn technique(way: Technique) -> f32 {
-    (0..7)
-        .map(|number| number as f32)
-        .find(|&number| Technique::of(number) == way)
-        .unwrap()
+    Technique::ALL.iter().position(|&one| one == way).unwrap() as f32
 }
 
 /// The viola's notes at `hz`, each with its start and its length, in one `way`.
@@ -511,89 +458,6 @@ fn the_family_has_its_techniques() {
     }
 }
 
-/// A bow too slow to gather speed for the stroke it is asked for still draws a
-/// stroke: it turns at its ends, and not on the way.
-#[test]
-fn a_heavy_stroke_fits_the_bow() {
-    let mut arm = Arm::new(0.55, RATE);
-    let mut turns = 0;
-    let mut top = 0.0f32;
-    let mut way = arm.way;
-    for _ in 0..10 * RATE as usize {
-        let (speed, _) = arm.tick(0.96, 0.0, true, true, 0.5, true);
-        top = top.max(speed.abs());
-        turns += usize::from(arm.way != way);
-        way = arm.way;
-    }
-    assert!((1..10).contains(&turns), "{turns} turns in 10 seconds");
-    assert!(top > 0.4, "{top} m/s");
-}
-
-/// A bowed note that starts while a finger is still on the string takes the
-/// finger away.
-#[test]
-fn a_bowed_note_lifts_the_finger() {
-    let fiddle = |taken: Technique| {
-        let mut fiddle = Fiddle::new(&VIOLA, RATE);
-        let mut controls: Vec<f32> = VIOLA_ENTRY.controls.iter().map(|control| control.default).collect();
-        for (way, samples) in [(Technique::Plucked, 96), (taken, 1)] {
-            controls[number("technique")] = technique(way);
-            for i in 0..samples {
-                fiddle.tick(&Play {
-                    strike: i == 0,
-                    gate: true,
-                    hz: 220.0,
-                    velocity: 1.0,
-                    controls: &controls,
-                });
-            }
-        }
-        (fiddle.touching, fiddle.slipping)
-    };
-    assert_eq!(fiddle(Technique::Long), (0.0, 0.0));
-    let (touching, slipping) = fiddle(Technique::Plucked);
-    assert!(touching > 0.9 * TOUCHES && slipping == 1.0);
-}
-
-/// A strike while the string moves to a new length does not stop it on the
-/// way.
-#[test]
-fn a_strike_lets_the_string_arrive() {
-    let mut fiddle = Fiddle::new(&VIOLA, RATE);
-    let mut look = |place: f32, samples: u32| {
-        fiddle.look(220.0, 0.2, 0.5, place, [true, true]);
-        for _ in 0..samples {
-            fiddle.nut.read();
-            fiddle.bridge.read();
-        }
-        [&fiddle.nut, &fiddle.bridge].map(|half| half.delay)
-    };
-    // While the bow moves, the loss is made anew at every fourth look. If the
-    // bow stops at that look, nothing is left to do but to arrive.
-    let last = 0.2;
-    let mut settled = [0.0; 2];
-    for _ in 0..12 {
-        settled = look(last, LOOK);
-    }
-    for moves in 0..4 {
-        for _ in 0..12 {
-            look(0.1, LOOK);
-        }
-        for step in 0..moves {
-            look(0.11 + 0.01 * step as f32, LOOK);
-        }
-        // The strike comes 5 samples after the bow's last move.
-        look(last, 5);
-        let mut struck = [0.0; 2];
-        for _ in 0..12 {
-            struck = look(last, LOOK);
-        }
-        for (a, b) in struck.iter().zip(settled) {
-            assert!((a - b).abs() < 0.01, "after {moves} moves: {struck:?}, not {settled:?}");
-        }
-    }
-}
-
 /// A harmonic that sounds the violin's top note is in tune at the lowest rate the
 /// lab takes. Higher harmonics sound above its range, and are flat by up to 20
 /// cents at every rate.
@@ -606,4 +470,35 @@ fn a_harmonic_is_in_tune_up_to_the_top_note() {
     let found = tone::pitch(&sound[44_100..54_000], f64::from(rate), 1500.0, 2600.0).unwrap();
     let off = tone::cents(found.hz, 2093.0);
     assert!(off.abs() < 5.0, "{off} cents");
+}
+
+/// A bow that turns at its end plays on: the dip is short, and the note is in
+/// tune again after each turn, on every instrument and at three sample rates.
+#[test]
+fn a_note_goes_on_after_the_turn() {
+    for (index, lowest, _) in family() {
+        for rate in [44_100.0, RATE, 96_000.0] {
+            let hz = 2.0 * lowest;
+            let mut player = Player::new(index, rate);
+            player.set(number("bow"), 1.0);
+            player.set(number("speed"), 0.4);
+            player.note(0, hz);
+            let sound = player.play(6.0);
+            // At 0.4 m/s every bow turns within 2 s, and again and again.
+            let tenth = (0.1 * rate) as usize;
+            let sizes: Vec<f32> = sound.chunks(tenth).skip(5).map(size).collect();
+            let usual = sizes.iter().sum::<f32>() / sizes.len() as f32;
+            assert!(sizes.iter().all(|&x| x > 0.2 * usual), "{index} at {rate}: {sizes:?}");
+            let h = f64::from(hz);
+            let off: Vec<f64> = sound
+                .chunks(tenth)
+                .skip(5)
+                .map(|part| {
+                    tone::pitch(part, f64::from(rate), h / 1.7, h * 1.7).map_or(1200.0, |x| tone::cents(x.hz, h))
+                })
+                .collect();
+            let true_ones = off.iter().filter(|cents| cents.abs() < 5.0).count();
+            assert!(true_ones * 10 > off.len() * 8, "{index} at {rate}: {off:?}");
+        }
+    }
 }
