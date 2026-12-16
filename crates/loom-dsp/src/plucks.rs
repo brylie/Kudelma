@@ -23,6 +23,7 @@
 //!   then many that lie as a drawn lot, as a body's higher ones do (Woodhouse,
 //!   2004).
 
+use crate::filter::flushed;
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Ring, heard};
 use crate::share::{per_sample, through};
@@ -119,7 +120,7 @@ impl Instrument {
     #[inline]
     #[must_use]
     pub fn rings_for(self, hz: f32) -> f32 {
-        self.kind().string(hz.max(LOWEST)).ring(1.0)
+        self.kind().string(hz.clamp(LOWEST, HIGHEST)).ring(1.0)
     }
 }
 
@@ -156,7 +157,7 @@ pub struct Settings {
     /// Where the next pluck is, as a share of the string from the bridge, above
     /// 0 and up to 0.5.
     pub place: f32,
-    /// How long it rings beside the real one, above 0.
+    /// How long it rings, as a multiple of the real one's time, above 0.
     pub ring: f32,
     /// How firmly a hand lies on the string, from 0 to 1.
     pub damp: f32,
@@ -179,6 +180,14 @@ impl Settings {
             damp: 0.0,
             body: USUAL_BODY,
         }
+    }
+
+    /// How long the note takes to fall by 60 dB with all of this, in seconds.
+    #[inline]
+    #[must_use]
+    pub fn rings(&self) -> f32 {
+        let string = self.instrument.kind().string(self.hz.clamp(LOWEST, HIGHEST));
+        string.make(self.ring, self.damp).ring
     }
 }
 
@@ -205,7 +214,7 @@ impl Steady {
     #[inline]
     fn tick(&mut self, x: f32) -> f32 {
         let y = x - self.mean;
-        self.mean += self.share * y;
+        self.mean = flushed(self.mean + self.share * y);
         y
     }
 }
@@ -237,7 +246,7 @@ const fn o(hz: f32, length: f32, tension: f32, stiff: f32, loses: [f32; 3]) -> O
 }
 
 /// A mode of a body: its pitch in hertz, how sharply it rings (Q), and its
-/// level beside the higher ones.
+/// level compared with the higher ones.
 type BodyMode = (f32, f32, f32);
 
 /// How many modes a body has.
@@ -640,13 +649,17 @@ const NOTES: usize = 88;
 /// the notes of a keyboard.
 const LOWEST: f32 = 30.868;
 
+/// The highest pitch, in hertz, which a higher note plays at: D8, the last note of
+/// the table of loudness.
+const HIGHEST: f32 = 4_698.6;
+
 /// The loudness every note is brought to at full strength, as an amplitude.
 const LOUD: f32 = 0.125;
 
 /// How long the ear adds up a short sound, in seconds.
 const LOUDNESS_SECONDS: f32 = 0.2;
 
-/// How much the second direction of the string is heard beside the first, how
+/// How much the second direction of the string is heard compared with the first, how
 /// much higher it is, and how much longer it rings. The difference in pitch is
 /// about what Woodhouse found, as if one direction were a string's width
 /// longer.
@@ -927,11 +940,14 @@ impl Plucked {
     #[inline]
     pub fn tick(&mut self, settings: &Settings, pluck: Option<f32>, free: bool) -> f32 {
         debug_assert!(settings.hz > 0.0 && settings.ring > 0.0 && settings.place > 0.0);
-        let hz = settings.hz.max(LOWEST * 1.1);
+        let hz = settings.hz.clamp(LOWEST, HIGHEST);
         if let Some(velocity) = pluck {
             self.velocity = velocity;
-            self.landing = (LANDS * self.rate) as u32;
-            self.touched = 1.0;
+            // A finger that is still landing goes on, and pulls this far.
+            if self.landing == 0 {
+                self.landing = (LANDS * self.rate) as u32;
+                self.touched = 1.0 - self.let_go.now;
+            }
         }
         let keep;
         if self.landing > 0 {
@@ -957,14 +973,14 @@ impl Plucked {
                 }
                 self.body.ring.rest();
                 // A hard pluck's first wave is a few times its loudness.
-                self.swing = (self.highest / (4.0 * LOUD)).max(self.swing * self.swing_keeps);
+                self.swing = flushed((self.highest / (4.0 * LOUD)).max(self.swing * self.swing_keeps));
                 self.highest = 0.0;
             }
             self.wait -= 1;
             // A finger that stays on the string takes more from each turn of
             // the wave. It lands softly.
             let on = if free { 0.0 } else { self.let_go.taken };
-            self.let_go.now += self.let_go.share * (on - self.let_go.now);
+            self.let_go.now = flushed(self.let_go.now + self.let_go.share * (on - self.let_go.now));
             keep = 1.0 - self.let_go.now;
         }
         // A finger that lands stops what the last pluck still sends, too.

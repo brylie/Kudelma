@@ -7,7 +7,9 @@
 //! has the same shapes one at a time. Here all eight work at once, which is what a
 //! section of players can afford.
 
+use crate::exact::exp2_wide;
 use crate::filter::flushed;
+use crate::share::{far, sin_cos};
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 /// How many sections the body has.
@@ -124,11 +126,11 @@ impl Part {
             Self::LowCut(hz) | Self::HighCut(hz) => (hz, FRAC_1_SQRT_2),
         };
         // Above half the rate there is no filter, so a section stops short of it.
-        let (sin, cos) = (TAU * (hz / rate).min(HIGHEST)).sin_cos();
+        let (sin, cos) = sin_cos(TAU * (hz / rate).min(HIGHEST));
         let alpha = sin / (2.0 * q);
         let (forward, a0, a2) = match self {
             Self::Peak(_, db, _) => {
-                let a = 10.0f32.powf(db / 40.0);
+                let a = exp2_wide(f64::from(db) / 40.0 * core::f64::consts::LOG2_10);
                 (
                     [1.0 + alpha * a, -2.0 * cos, 1.0 - alpha * a],
                     1.0 + alpha / a,
@@ -164,15 +166,15 @@ pub(super) fn answer(body: &Body, hz: f32, share: f32) -> f32 {
     let (mut re, mut im) = (1.0f32, 0.0f32);
     for part in body {
         let [b0, b1, b2, a1, a2] = part.at(96_000.0);
-        let (sin, cos) = (TAU * hz / 96_000.0).sin_cos();
-        let (sin2, cos2) = (2.0 * TAU * hz / 96_000.0).sin_cos();
+        let (sin, cos) = sin_cos(TAU * hz / 96_000.0);
+        let (sin2, cos2) = (2.0 * sin * cos, 1.0 - 2.0 * sin * sin);
         let (nr, ni) = (b0 + b1 * cos + b2 * cos2, -b1 * sin - b2 * sin2);
         let (dr, di) = (1.0 + a1 * cos + a2 * cos2, -a1 * sin - a2 * sin2);
         let d = dr * dr + di * di;
         let (hr, hi) = ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d);
         (re, im) = (re * hr - im * hi, re * hi + im * hr);
     }
-    (1.0 - share + share * re).hypot(share * im)
+    far(1.0 - share + share * re, share * im)
 }
 
 /// A wooden body.

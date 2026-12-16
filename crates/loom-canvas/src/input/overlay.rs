@@ -126,7 +126,7 @@ impl CanvasModel<'_> {
                         {
                             overlay
                                 .shapes
-                                .extend(crate::face::body::marks(&layout, value, *live, full, self.style));
+                                .extend(crate::face::body::marks(&layout, value, live, full, self.style));
                         }
                     }
                     (

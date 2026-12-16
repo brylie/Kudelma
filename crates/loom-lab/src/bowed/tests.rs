@@ -504,3 +504,19 @@ fn a_note_goes_on_after_the_turn() {
         }
     }
 }
+
+/// C1 is in tune on the double bass, though it is below its range, and so is the
+/// lowest note a string is made for. A lower one plays at it.
+#[test]
+fn the_lowest_notes_are_in_tune() {
+    for rate in [44_100.0, 96_000.0] {
+        for (asked, wanted) in [(32.703f32, 32.703f64), (30.0, 30.0), (25.0, 30.0)] {
+            let index = find("double-bass").unwrap();
+            let sound = Player::of_scene(Scene::of_one_note(index, asked, 2.5, 2.5), rate).play(2.5);
+            let part = &sound[rate as usize..2 * rate as usize];
+            let found = tone::pitch(part, f64::from(rate), wanted / 1.7, wanted * 1.7).unwrap();
+            let cents = tone::cents(found.hz, wanted);
+            assert!(cents.abs() < 5.0, "{asked} Hz at {rate}: {cents} cents");
+        }
+    }
+}

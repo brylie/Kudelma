@@ -10,6 +10,7 @@
 
 mod common;
 
+mod acoustic_knobs;
 mod arpeggiator;
 mod audio_input;
 mod buffer_reader;

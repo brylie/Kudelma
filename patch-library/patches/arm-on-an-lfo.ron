@@ -5,7 +5,7 @@
 // and back. It is loud in the middle of each stroke, where the arm is fastest, and
 // silent for a moment where it turns. No gate is used for it.
 //
-// Four violas hold a fifth above, with gates from a slower LFO. Their bows turn by
+// Four violas hold a note an octave and a fifth above, with gates from a slower LFO. Their bows turn by
 // themselves. A third LFO moves the cello's Position, so its tone goes from dark to
 // bright. Try Technique on the section: Trembling, Bounced, and Plucked are heard
 // from the next note.

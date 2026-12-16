@@ -468,7 +468,8 @@ impl Held {
     }
 }
 
-/// Brightness as drawn: 256 levels.
+/// Brightness as drawn: 256 levels. A value at level 0 is dark: the last one sent as a
+/// light goes out is anywhere under half a level, and not always 0.
 pub fn level(value: f32) -> u8 {
     (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }

@@ -166,3 +166,25 @@ fn the_body_is_in_the_pluck() {
         assert!(moved < 1e-5, "{id}: {moved}");
     }
 }
+
+/// The lowest and the highest note are in tune, and one beyond them plays at
+/// them: B0 and D8, on every instrument.
+#[test]
+fn the_ends_of_the_range_are_in_tune() {
+    for (id, _) in ALL {
+        for (asked, wanted) in [
+            (25.0f32, 30.868f32),
+            (30.868, 30.868),
+            (32.703, 32.703),
+            (4_698.6, 4_698.6),
+            (4_900.0, 4_698.6),
+        ] {
+            let seconds = if asked < 100.0 { 1.0 } else { 0.4 };
+            let sound = played(id, asked, [seconds, seconds], &[]);
+            let wide = f64::from(wanted);
+            let found = tone::partial_near(&sound[960..], f64::from(RATE), wide, 0.1 * wide).unwrap();
+            let cents = tone::cents(found, wide);
+            assert!(cents.abs() < 5.0, "{id}, {asked} Hz: {cents} cents");
+        }
+    }
+}

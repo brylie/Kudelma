@@ -61,3 +61,43 @@ fn a_reset_string_is_new_and_a_copy_goes_on() {
     assert!(!longer.copy_from(&wire));
     assert_eq!(longer, Wire::new(5.0, rate));
 }
+
+/// A wave in a string that changes all the time never outgrows the push that made it.
+/// The pitch, the losses, and the stiffness jump to new places at random, so it goes
+/// through every glide in between.
+#[test]
+fn a_changing_string_stays_bounded() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        let mut highest = 0.0f32;
+        for seed in 1..=100u32 {
+            let mut word = seed.wrapping_mul(0x9E37_79B9);
+            let mut random = || {
+                word ^= word << 13;
+                word ^= word >> 17;
+                word ^= word << 5;
+                (word >> 8) as f32 / 16_777_216.0
+            };
+            let mut wire = Wire::new(30.0, rate);
+            wire.set(Loop::new(nylon(200.0, 1e-4), rate), true);
+            let (mut wait, mut push) = (0, 1.0);
+            for _ in 0..24_000 {
+                if wait == 0 {
+                    wait = 16 + (random() * 600.0) as u32;
+                    let hz = 31.0 * 150f32.powf(random());
+                    let ring = 0.02 * 3000f32.powf(random());
+                    let make = Make {
+                        ring,
+                        middle_ring: ring * random().max(0.05),
+                        high_ring: ring * random().max(0.01),
+                        ..nylon(hz, 1e-4 * random())
+                    };
+                    wire.set(Loop::new(make, rate), false);
+                }
+                wait -= 1;
+                highest = highest.max(wire.tick(push, 1.0).abs());
+                push = 0.0;
+            }
+        }
+        assert!(highest < 1.01, "{highest} at {rate} from a push of 1");
+    }
+}

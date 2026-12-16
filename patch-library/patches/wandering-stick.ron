@@ -1,5 +1,5 @@
-// Three drums whose strokes are never twice the same. It plays on its own; if
-// the transport is stopped, turn on Run.
+// Three drums, and a stick that never lands twice in the same place on the tom.
+// It plays on its own; if the transport is stopped, turn on Run.
 //
 // Nothing is recorded: Drum (MT-ACOUS-07) calculates each skin. Three Euclidean
 // Rhythms strike a bass drum, a snare drum, and a tom. The tom's trigger also
@@ -13,7 +13,7 @@ Patch(
     version: 1,
     metadata: Metadata(
         name: "Wandering stick",
-        description: "Three calculated drums play interlocking rhythms, and a random value moves the stick over the tom, so no two strokes are alike.",
+        description: "Three calculated drums play interlocking rhythms, and a random value moves the stick over the tom, so no two of its strokes are alike.",
         authors: ["LoomDSP contributors"],
         tags: ["acoustic", "drums", "rhythm", "modulation", "generative"],
         license: "CC0-1.0",

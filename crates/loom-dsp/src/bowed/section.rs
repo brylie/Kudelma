@@ -5,18 +5,26 @@
 //! - **They differ** as people do: how big the instrument is, how it is tuned,
 //!   how soon the player is at the note, how hard and how fast the bow goes, and
 //!   how the hand rocks for vibrato. The differences are numbers of our own.
-//!   One control makes all of them smaller or larger.
-//! - **They differ around the middle,** spread evenly but not in mirrored pairs,
-//!   so the section stays in tune. Two players who are as far above the pitch as
-//!   below it would beat in step with every other such pair, and the whole
-//!   section would swell and sink.
+//!   One control makes all of them smaller or larger. The seed draws them, so
+//!   another seed is another dozen people.
+//! - **They differ around the middle,** spread evenly but not in mirrored pairs.
+//!   Those who play are in tune in the mean, whoever they are. Two players who are
+//!   as far above the pitch as below it would beat in step with every other such
+//!   pair, and the whole section would swell and sink.
 //! - **A player who joins or leaves** fades in or out, so the change is no click.
 
 use super::{Bowed, Play};
+use crate::exact::exp2;
+use crate::random::Rng;
+use crate::share::{power, sin_cos};
 use std::f32::consts::TAU;
 
 /// The most that can play.
 pub const MOST: usize = 12;
+
+/// How many seeds a section takes: the first picks the people, and then there is
+/// one for the noise of each one's hair.
+pub const SEEDS: usize = MOST + 1;
 
 /// The most that players differ, each way: in tuning (cents), in the size of the
 /// instrument, in the bow's speed and weight, and in vibrato's width, as shares.
@@ -38,11 +46,28 @@ const ALIKE: f32 = 0.1;
 
 /// The vibrato, in cents, that sets players as far apart as all of the other
 /// differences do.
-const ROCKED_APART: f32 = 25.0;
+const ROCKED_APART: f32 = 60.0;
 
-/// The level of the section beside one player's, so that a dozen players at one
-/// time do not go past full scale.
-const LEVEL: f32 = 0.4;
+/// The level of the section compared with one player's, so that a section at its usual
+/// settings is about as loud as one player. A dozen players who move as one, at full
+/// speed, still stay below full scale.
+const LEVEL: f32 = 0.85;
+
+/// Where a peak starts to bend, and what it never reaches. Our own numbers. Only an arm
+/// that is thrown about brings all the players there together.
+const BENDS: [f32; 2] = [0.8, 0.99];
+
+/// `x` as it is up to the first of [`BENDS`], and from there ever nearer to the second.
+/// The slope is 1 where it starts, so there is no corner.
+#[inline]
+fn bent(x: f32) -> f32 {
+    let [from, most] = BENDS;
+    let over = (x.abs() - from) / (most - from);
+    if over <= 0.0 {
+        return x;
+    }
+    (from + (most - from) * over / (1.0 + over)).copysign(x)
+}
 
 /// How long a player takes to join or to leave, in seconds.
 const JOINS: f32 = 0.02;
@@ -88,15 +113,17 @@ struct Told {
     pull: f32,
 }
 
-/// How one player differs, each from -1 to 1, and what moves for them.
+/// How one player differs, each about from -1 to 1, and what moves for them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Own {
+    /// How large their instrument is, as a multiple of the usual one.
+    size: f32,
     tuning: f32,
     speed: f32,
     weight: f32,
     /// How late, from 0 to 1.
     late: f32,
-    /// Where the hand is in its rocking, from 0 to 1, how far it rocks beside
+    /// Where the hand is in its rocking, from 0 to 1, how far it rocks compared with
     /// the others, and how much of a turn it makes between two looks.
     turn: f32,
     wide: f32,
@@ -136,24 +163,51 @@ struct State {
     new: bool,
 }
 
-/// A number from -1 to 1 for player `number` and trait `what`, spread evenly over
-/// the players: the fractional parts of multiples of irrational numbers.
-fn apart(number: usize, what: usize) -> f32 {
-    let root = [0.618_034, 0.414_214, 0.732_051, 0.236_068, 0.645_751, 0.316_625][what];
-    2.0 * ((number + 1) as f32 * root).fract() - 1.0
+/// What the players differ in.
+const TRAITS: usize = 8;
+
+/// How far a lot moves a player from their even place among the others, each way,
+/// so that no two pairs lie the same way about the middle.
+const MOVED: f32 = 0.04;
+
+/// The dozen people that `seed` draws, by what they differ in, each from -1 to 1.
+/// Each trait is spread evenly over the players: the fractional parts of multiples
+/// of an irrational number, from a start that the seed draws. Then a lot moves
+/// each a little.
+fn people(seed: u32) -> [[f32; TRAITS]; MOST] {
+    const ROOTS: [f32; TRAITS] = [
+        0.618_034,
+        0.414_214,
+        0.732_051,
+        0.236_068,
+        0.645_751,
+        0.316_625,
+        0.605_551,
+        0.618_034,
+    ];
+    let mut lots = Rng::new(seed);
+    let starts: [f32; TRAITS] = std::array::from_fn(|_| lots.draw());
+    std::array::from_fn(|number| {
+        std::array::from_fn(|what| {
+            let even = 2.0 * (starts[what] + (number + 1) as f32 * ROOTS[what]).fract() - 1.0;
+            (even + MOVED * (2.0 * lots.draw() - 1.0)).clamp(-1.0, 1.0)
+        })
+    })
 }
 
 impl Own {
-    /// How player `number` differs.
-    fn new(number: usize, rate: f32) -> Self {
+    /// How `person` plays, before their first note.
+    fn new(person: [f32; TRAITS], rate: f32) -> Self {
+        let [sized, tuning, speed, weight, late, wide, rocks, turn] = person;
         Self {
-            tuning: apart(number, 1),
-            speed: apart(number, 2),
-            weight: apart(number, 3),
-            late: 0.5 + 0.5 * apart(number, 4),
-            turn: (number as f32 * 0.618_034).fract(),
-            wide: apart(number, 5),
-            rocks: (ROCKS + ROCKS_APART * apart(number, 3)) * LOOK as f32 / rate,
+            size: 1.0 + SIZED * sized,
+            tuning,
+            speed,
+            weight,
+            late: 0.5 + 0.5 * late,
+            turn: 0.5 + 0.5 * turn,
+            wide,
+            rocks: (ROCKS + ROCKS_APART * rocks) * LOOK as f32 / rate,
             bend: 1.0,
             step: 0.0,
             here: 0.0,
@@ -161,13 +215,27 @@ impl Own {
         }
     }
 
-    /// Rocks the hand on, and tunes towards where it is by the next look.
+    /// Plays from now on as `other` does, who comes to the same seat in the middle
+    /// of a note. The hand goes on from where it is.
+    fn become_like(&mut self, other: Self) {
+        *self = Self {
+            turn: self.turn,
+            bend: self.bend,
+            step: self.step,
+            here: self.here,
+            notes: self.notes,
+            ..other
+        };
+    }
+
+    /// Rocks the hand on, and tunes towards where it is by the next look. `mean` is
+    /// the tuning of all who play.
     #[inline]
-    fn look(&mut self, difference: f32, vibrato: f32) {
+    fn look(&mut self, difference: f32, vibrato: f32, mean: f32) {
         self.turn = (self.turn + self.rocks).fract();
-        let rocks = vibrato * (1.0 + ROCKED * difference * self.wide) * (TAU * self.turn).sin();
-        let cents = TUNED * difference * self.tuning + rocks;
-        self.step = ((cents / 1200.0).exp2() - self.bend) / LOOK as f32;
+        let rocks = vibrato * (1.0 + ROCKED * difference * self.wide) * sin_cos(TAU * self.turn).0;
+        let cents = TUNED * difference * (self.tuning - mean) + rocks;
+        self.step = (exp2(cents / 1200.0) - self.bend) / LOOK as f32;
     }
 }
 
@@ -190,10 +258,10 @@ impl State {
 /// A section of up to [`MOST`] players.
 ///
 /// ```
-/// use loom_dsp::bowed::section::{Section, Settings};
+/// use loom_dsp::bowed::section::{SEEDS, Section, Settings};
 /// use loom_dsp::bowed::{Instrument, Play};
 ///
-/// let mut cellos = Section::new(48_000.0, 1);
+/// let mut cellos = Section::new(48_000.0, &[1; SEEDS]);
 /// let settings = Settings::usual(Instrument::Cello);
 /// let start = Play { hz: 110.0, gate: true, strike: Some(1.0), arm: 0.0 };
 /// let _ = cellos.tick(&settings, start);
@@ -210,17 +278,20 @@ pub struct Section {
 }
 
 impl Section {
-    /// A silent section of violas, at a sample rate above 0. `seed` picks the
-    /// noise of each player's hair. Allocates, as [`Bowed::new`] does for every
-    /// player.
+    /// A silent section of violas, at a sample rate above 0. `seeds` pick
+    /// the players, as [`SEEDS`] says. Allocates, as
+    /// [`Bowed::new`] does for every player.
     #[inline]
     #[must_use]
-    pub fn new(rate: f32, seed: u32) -> Self {
+    pub fn new(rate: f32, seeds: &[u32; SEEDS]) -> Self {
         Self {
-            players: (0..MOST)
-                .map(|number| Player {
-                    string: Bowed::sized(rate, seeded(seed, number), 1.0 + SIZED * apart(number, 0)),
-                    own: Own::new(number, rate),
+            players: people(seeds[0])
+                .iter()
+                .enumerate()
+                .map(|(number, &person)| {
+                    let own = Own::new(person, rate);
+                    let string = Bowed::sized(rate, seeds[1 + number], own.size);
+                    Player { string, own }
                 })
                 .collect(),
             told: vec![Told::default(); ((LATEST * rate) as usize + 2).next_power_of_two()].into(),
@@ -229,22 +300,30 @@ impl Section {
         }
     }
 
-    /// Back to the state of [`new`](Self::new) with `seed`, with no allocation.
+    /// Back to the state of [`new`](Self::new) with `seeds`, with no allocation.
     #[inline]
-    pub fn reset(&mut self, seed: u32) {
-        for (number, player) in self.players.iter_mut().enumerate() {
-            player.string.reset(seeded(seed, number));
-            player.own = Own::new(number, self.rate);
+    pub fn reset(&mut self, seeds: &[u32; SEEDS]) {
+        for ((player, person), &hair) in self.players.iter_mut().zip(people(seeds[0])).zip(&seeds[1..]) {
+            player.own = Own::new(person, self.rate);
+            player.string.renew(hair, player.own.size);
         }
         self.told.fill(Told::default());
         self.state = State::new(self.rate);
     }
 
-    /// Draws the noise of the hair from `seed` on. What sounds goes on.
+    /// Other people take the seats, the ones `seeds` pick, each with their own noise
+    /// of the hair. What sounds goes on without a click. Before the first note it is
+    /// as a [`new`](Self::new) section with `seeds`.
     #[inline]
-    pub fn reseed(&mut self, seed: u32) {
-        for (number, player) in self.players.iter_mut().enumerate() {
-            player.string.reseed(seeded(seed, number));
+    pub fn reseed(&mut self, seeds: &[u32; SEEDS]) {
+        if self.state.new {
+            self.reset(seeds);
+            return;
+        }
+        for ((player, person), &hair) in self.players.iter_mut().zip(people(seeds[0])).zip(&seeds[1..]) {
+            player.own.become_like(Own::new(person, self.rate));
+            player.string.size(player.own.size);
+            player.string.reseed(hair);
         }
     }
 
@@ -310,8 +389,11 @@ impl Section {
         let new = state.new;
         state.new = false;
         let look = state.wait == 0;
+        let mut mean = 0.0;
         if look {
             state.wait = LOOK;
+            // Whoever plays, they are in tune together.
+            mean = mean_tuning(&self.players[..count]);
             // Players who differ add up as noises do, and players who hardly do
             // add up as one louder player. Hands that rock apart make them differ
             // too.
@@ -323,7 +405,7 @@ impl Section {
             } else {
                 self.players.iter().map(|player| player.own.here).sum()
             };
-            let part = LEVEL * heard.max(1.0).powf(-alike);
+            let part = LEVEL * power(heard.max(1.0), -alike);
             if new {
                 state.part = part;
             }
@@ -332,7 +414,7 @@ impl Section {
         state.wait -= 1;
         state.part += state.part_step;
         let mask = self.told.len() - 1;
-        let technique = self.players[0].string.state.technique;
+        let first = self.players[0].string.bowing();
         let mut sum = 0.0;
         for (number, player) in self.players.iter_mut().enumerate() {
             let Player { string, own } = player;
@@ -346,7 +428,7 @@ impl Section {
                 // Whoever joins takes their seat with a still string, and hears
                 // what is told from now on. Until a new note they play as
                 // the first player does.
-                string.sit(technique);
+                string.sit(first);
                 own.notes = told.notes;
                 own.step = 0.0;
             }
@@ -358,7 +440,7 @@ impl Section {
                 (own.here - state.joins).max(0.0)
             };
             if look {
-                own.look(difference, vibrato);
+                own.look(difference, vibrato, mean);
             }
             own.bend += own.step;
             let mut each = each;
@@ -379,20 +461,22 @@ impl Section {
             sum += sound;
         }
         state.write = (state.write + 1) & mask;
-        state.part * sum
+        bent(state.part * sum)
+    }
+
+    /// How far player `number`, from 0, is tuned from the note when `players` play
+    /// and differ by `difference`, in cents.
+    #[inline]
+    #[must_use]
+    pub fn tuned(&self, number: usize, players: usize, difference: f32) -> f32 {
+        let mean = mean_tuning(&self.players[..players]);
+        TUNED * difference * (self.players[number].own.tuning - mean)
     }
 }
 
-/// How far player `number`, from 0, is tuned from the note, in cents.
-#[inline]
-#[must_use]
-pub fn tuned(number: usize, difference: f32) -> f32 {
-    TUNED * difference * apart(number, 1)
-}
-
-/// The seed of player `number`.
-fn seeded(seed: u32, number: usize) -> u32 {
-    seed.wrapping_add(number as u32)
+/// The mean tuning of `players`, who are one or more.
+fn mean_tuning(players: &[Player]) -> f32 {
+    players.iter().map(|player| player.own.tuning).sum::<f32>() / players.len() as f32
 }
 
 #[cfg(test)]

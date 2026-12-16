@@ -9,9 +9,8 @@ use loom_core::{
     PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::plucks::{Instrument, Plucked, Settings, Technique};
-use loom_rt::Smoothed;
 
-use super::{GLIDE, STILL, bounded, note, strength};
+use super::{GLIDE, Knobs, LONGEST, STILL, bounded, note, strength};
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -153,13 +152,14 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "ring",
             label: "Ring",
-            description: "How long it rings beside the real instrument: 1 is the real one, and 2 twice as long.",
+            description: "How long it rings: 1 is as the real instrument does, and 2 is twice as long.",
             min: 0.1,
             max: 3.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic(),
         ParamSpec {
             name: "damp",
@@ -171,6 +171,7 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .percent(),
         ParamSpec {
             name: "body",
@@ -224,11 +225,11 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "rings",
             label: "Rings",
-            description: "How long this note takes to fall 60 dB.",
+            description: "How long this note takes to fall 60 dB, with Ring and Damp counted in.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
-                max: 60.0,
+                max: LONGEST,
                 unit: "s",
                 format: DisplayFormat::Number { decimals: 1 },
             },
@@ -251,8 +252,7 @@ struct Strings {
     body: f32,
     let_ring: f32,
     /// The controls that act at once.
-    ring: Smoothed,
-    damp: Smoothed,
+    knobs: Knobs<2>,
     /// The last pitch read, and its note in hertz.
     pitch: f32,
     hz: f32,
@@ -274,7 +274,6 @@ impl Strings {
     /// A string at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
         let default = |i: usize| PLUCKED_STRING.params[i].default;
-        let smoothed = |i: usize| Smoothed::new(default(i), config.sample_rate, GLIDE);
         Self {
             string: Plucked::new(config.sample_rate),
             gate: EdgeDetector::new(),
@@ -284,8 +283,7 @@ impl Strings {
             position: default(Self::POSITION),
             body: default(Self::BODY),
             let_ring: default(Self::LET_RING),
-            ring: smoothed(Self::RING),
-            damp: smoothed(Self::DAMP),
+            knobs: Knobs::new(PLUCKED_STRING.params, [Self::RING, Self::DAMP], config.sample_rate),
             pitch: 0.0,
             hz: pitch::to_hz(0.0),
             rings: 0.0,
@@ -311,8 +309,7 @@ impl Module for Strings {
         self.position = other.position;
         self.body = other.body;
         self.let_ring = other.let_ring;
-        self.ring = other.ring;
-        self.damp = other.damp;
+        self.knobs = other.knobs;
         self.pitch = other.pitch;
         self.hz = other.hz;
         self.rings = other.rings;
@@ -332,15 +329,16 @@ impl Module for Strings {
         ];
         let params = INDICES.map(|index| io.param(index));
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
-        let mut rings = 1.0;
+        let mut last = None;
         for i in 0..out.len() {
+            let [own_ring, own_damp] = self.knobs.tick();
             let own = [
                 self.instrument,
                 self.technique,
                 self.hardness,
                 self.position,
-                self.ring.tick(),
-                self.damp.tick(),
+                own_ring,
+                own_damp,
                 self.body,
                 self.let_ring,
             ];
@@ -365,7 +363,7 @@ impl Module for Strings {
             };
             let free = let_ring >= 0.5 || self.gate.is_high();
             out[i] = self.string.tick(&settings, pluck, free);
-            rings = ring;
+            last = Some(settings);
         }
         // At rest the face tells of the instrument that the next pluck plays.
         let instrument = if self.string.swing() < STILL {
@@ -373,7 +371,9 @@ impl Module for Strings {
         } else {
             self.string.instrument()
         };
-        self.rings = instrument.rings_for(self.hz) * rings;
+        if let Some(settings) = last {
+            self.rings = Settings { instrument, ..settings }.rings().min(LONGEST);
+        }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -385,19 +385,15 @@ impl Module for Strings {
             Self::POSITION => self.position = value,
             Self::BODY => self.body = value,
             Self::LET_RING => self.let_ring = value,
-            Self::RING => self.ring.set_target(value),
-            Self::DAMP => self.damp.set_target(value),
-            _ => {}
+            _ => {
+                self.knobs.set(index, value);
+            }
         }
     }
 
     /// Ring and Damp report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        match index {
-            Self::RING => self.ring.gliding(),
-            Self::DAMP => self.damp.gliding(),
-            _ => None,
-        }
+        self.knobs.gliding(index)
     }
 
     /// How wide it swings, and how long it rings.
@@ -412,10 +408,10 @@ impl Module for Strings {
     fn reset(&mut self) {
         self.string.reset();
         self.gate.reset();
-        for smoothed in [&mut self.ring, &mut self.damp] {
-            let target = smoothed.target();
-            smoothed.reset(target);
-        }
+        self.pitch = 0.0;
+        self.hz = pitch::to_hz(0.0);
+        self.rings = 0.0;
+        self.knobs.settle();
     }
 }
 

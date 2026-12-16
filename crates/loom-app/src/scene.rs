@@ -1131,8 +1131,8 @@ fn fill_chain(
     }
 }
 
-/// A body face's picture and words from its module's display values
-/// (module-faces.md, The body form).
+/// A body face's picture, and from its module's display values its words and its
+/// swing, which are live (module-faces.md, The body form).
 fn fill_body(
     values: &mut PanelValues,
     controller: &Controller,
@@ -1141,8 +1141,13 @@ fn fill_body(
     readings: &crate::faces::FaceReadings,
 ) {
     let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
-    let face_value = crate::faces::body::value(node.descriptor, face, node, now, crate::faces::voices(controller, id));
+    let face_value = crate::faces::body::value(node.descriptor, face, node);
+    let corner = crate::faces::body::corner(face, node, now);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.extend(crate::faces::body::live_words(
+        &corner,
+        crate::faces::voices(controller, id),
+    ));
     description.push(crate::faces::PRESS_S.to_string());
     let text = description.join(" ");
     let value = WidgetValue {
@@ -1153,12 +1158,13 @@ fn fill_body(
         swing: now.swing,
         rattle: now.rattle,
         moves: now.moves,
+        corner,
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
         values.set_face_text(tile, index, text.clone());
         values.set(tile, index, value.clone());
-        values.set_body_live(tile, index, live);
+        values.set_body_live(tile, index, live.clone());
     }
 }
 

@@ -21,7 +21,7 @@ const fn controls(which: Which) -> [Control; 6] {
         Control::new("settling", "Settling", "x", [0.3, 4.0], 1.0).ratio(),
         Control::new("size", "Size", "x", [0.6, 1.6], 1.0).ratio(),
         Control::new("ring", "Ring", "x", [0.3, 3.0], 1.0).ratio(),
-        Control::new("softness", "Softness", "%", [0.0, 100.0], 0.0),
+        Control::new("hardness", "Hardness", "%", [0.0, 100.0], 50.0),
     ]
 }
 
@@ -35,7 +35,7 @@ const GUIRO_CONTROLS: [Control; 6] = [
     Control::new("stroke", "Speed of a stroke", "m/s", [0.1, 2.0], 0.6).ratio(),
     Control::new("size", "Size", "x", [0.6, 1.6], 1.0).ratio(),
     Control::new("ring", "Ring", "x", [0.3, 3.0], 1.0).ratio(),
-    Control::new("softness", "Softness", "%", [0.0, 100.0], 0.0),
+    Control::new("hardness", "Hardness", "%", [0.0, 100.0], 50.0),
 ];
 
 /// One line of the catalogue.
@@ -106,11 +106,11 @@ impl Played {
 impl Instrument for Played {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [hand, first, second, size, ring, softness] = play.settings();
+        let [hand, first, second, size, ring, hardness] = play.settings();
         let usual = Settings {
             size,
             ring,
-            softness: softness / 100.0,
+            hardness: hardness / 100.0,
             ..Settings::usual(self.which)
         };
         let settings = if self.which.is_scraped() {

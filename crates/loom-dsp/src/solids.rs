@@ -19,7 +19,7 @@
 
 use crate::modal::beam;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use crate::share::{Parting, through};
+use crate::share::{Parting, both, through};
 
 /// Which solid rings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,6 +114,19 @@ impl Instrument {
         let [outside, inside] = self.kind().loss;
         LN_1000 / (outside + inside * hz * hz)
     }
+
+    /// How far its tube is open when the player asks for `resonator`. One that has no
+    /// tube is as if it were always open.
+    fn tube_at(self, resonator: f32) -> f32 {
+        if self.has_resonator() { resonator } else { 1.0 }
+    }
+
+    /// How long its first mode rings with the tube open by `tube`, compared with the open
+    /// one: a closed tube takes less from the bar.
+    fn longer_at(self, tube: f32) -> f32 {
+        let longer = self.kind().tube[0];
+        longer + (1.0 - longer) * tube
+    }
 }
 
 /// What a solid is told.
@@ -129,7 +142,7 @@ pub struct Settings {
     /// Where the next strike lands on a bar, from 0 at its end to 1 in its
     /// middle. The others are struck where they always are.
     pub place: f32,
-    /// How long it rings beside the real one, above 0.
+    /// How long it rings, as a multiple of the real one's time, above 0.
     pub ring: f32,
     /// How firmly a mallet or a hand stays on it, from 0 to 1.
     pub damp: f32,
@@ -153,6 +166,19 @@ impl Settings {
             damp: 0.0,
             resonator: 1.0,
             beats: 1.0,
+        }
+    }
+
+    /// How long the note takes to fall by 60 dB with all of this, in seconds.
+    #[inline]
+    #[must_use]
+    pub fn rings(&self) -> f32 {
+        let tube = self.instrument.tube_at(self.resonator);
+        let rings = self.instrument.rings_for(self.hz) * self.ring * self.instrument.longer_at(tube);
+        if self.damp > 0.0 {
+            both(rings, pressed_for(self.damp))
+        } else {
+            rings
         }
     }
 }
@@ -457,13 +483,19 @@ const MODES: usize = 17;
 /// The modes of a solid with no pairs, which costs half as much.
 const FEW: usize = 8;
 
-/// How loud the second mode of a pair is beside the first. Two alike would
+/// How loud the second mode of a pair is compared with the first. Two alike would
 /// cancel to silence at each beat, which no real bowl does.
 const SECOND: f32 = 0.6;
 
 /// How fast a hand stops a solid that has no damper, in seconds: the
 /// vibraphone's time. Our own choice.
 const HAND: f32 = 0.18;
+
+/// How long a mallet pressed on a solid by `damp`, from 0 to 1, takes to stop it, in
+/// seconds for 60 dB.
+fn pressed_for(damp: f32) -> f32 {
+    3.0 * (0.04f32 / 3.0).powf(damp)
+}
 
 /// Samples between two looks at what has changed.
 const LOOK: u32 = 32;
@@ -626,8 +658,7 @@ impl Solid {
             let hz = self.hz * partial.ratio_at(self.hz);
             let (mut seconds, mut gain) = (decay * ring * partial.ring, partial.level * even);
             if k == 0 {
-                let longer = kind.tube[0];
-                seconds *= longer + (1.0 - longer) * tube;
+                seconds *= self.instrument.longer_at(tube);
             }
             if !self.plays(hz) {
                 gain = 0.0;
@@ -672,19 +703,13 @@ impl Solid {
         if strike.is_some() {
             self.turn_to(settings);
         }
-        let tube = if self.instrument.has_resonator() {
-            settings.resonator
-        } else {
-            1.0
-        };
+        let tube = self.instrument.tube_at(settings.resonator);
         if self.wait == 0 {
             self.wait = LOOK;
             self.tune(settings.ring, tube, settings.beats);
             self.ring.rest();
-            // A mallet pressed on it stops it within this time.
-            let pressed = 3.0 * (0.04f32 / 3.0).powf(settings.damp);
             self.held = if settings.damp > 0.0 {
-                (-LN_1000 / (pressed * self.rate)).exp()
+                (-LN_1000 / (pressed_for(settings.damp) * self.rate)).exp()
             } else {
                 1.0
             };

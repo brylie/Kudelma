@@ -7,6 +7,7 @@ A string that is plucked, with the body it is tied to, calculated as it is playe
 - **Catalogue entry:** MT-ACOUS-02. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Plucked strings](../research/2026-12-15-plucked-strings.md).
 - **Advice taken:** the module designer's, 2026-12-15.
+- **Background:** [Plucked strings](../learn/plucked-strings.md).
 - **Related:** [physical instruments](physical-instruments.md), [module faces](module-faces.md), [modulation](modulation.md).
 
 ## Goal
@@ -26,7 +27,7 @@ Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
 | Pitch | Input | The note. It is followed while the string rings, so a bend or a pressed koto string works. | Middle C |
 | Gate | Input | A rising edge plucks. With Let ring off, its end stops the string. | Silent |
 | Velocity | Input | How far the string is pulled | 1 |
-| Audio | Output | The sound, one channel for each voice | |
+| Out | Output | The sound, one channel for each voice | |
 
 ### Controls
 
@@ -36,7 +37,7 @@ Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
 | Technique | Normal, Harmonic, Snap | Normal | Harmonic sounds an octave up. Snap lets the string go at its fastest. |
 | Hardness | 0 to 100% | 50% | From the flesh of a finger to a hard pick. 50% is the instrument's usual one. |
 | Position | 0 to 100% | 50% | Where it is plucked: 0% at the bridge, 100% in the middle. 50% is the instrument's usual place. |
-| Ring | 0.1 to 3 | 1 | How long it rings, beside the real one |
+| Ring | 0.1 to 3 | 1 | How long it rings, as a multiple of the real one's time |
 | Damp | 0 to 100% | 0% | The hand on the strings |
 | Body | 0 to 100% | 75% | From the string alone to the body alone |
 | Let ring | Off, On | On | Off: the string stops when the gate ends |
@@ -44,19 +45,21 @@ Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
 ### Rules
 
 1. **Controls are relative to the instrument,** so a new Instrument moves no knob. The middle of Hardness and of Position is what is usual for each.
-2. **Hardness, Position, Technique, and Body act at the next pluck.** The others act at once, with no click.
+2. **Instrument, Hardness, Position, Technique, and Body act at the next pluck.** The others act at once, with no click.
 3. **A finger lands on the string before it plucks,** for 2 ms, and stops what rang. A string that is stopped takes the body's sound with it.
 4. **One voice is one string.** Two notes on one voice cut each other off. Strings that ring together need more voices.
-5. **Every note is equally loud at the defaults** over the instrument's range.
+5. **Every note is equally loud at the defaults** over the instrument's range. Notes outside it play too, from B0 (31 Hz) to D8 (4,699 Hz), where the pitch stops.
 6. **Names and tunings of the koto and the kora come from their own traditions.** The kora's body and strings are our own numbers, and its help page says so plainly.
 
 ### Face
 
-The string from bridge to nut, with a dot where it is plucked, which is Position. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it. The drawing is the [body form](module-faces.md#the-body-form).
+The string from bridge to nut, with a dot where it is plucked, which is Position. The words at the top right are how long it rings, with Ring and Damp counted in. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it. The drawing is the [body form](module-faces.md#the-body-form).
 
 ## Recipe
 
-A digital waveguide string (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, 1983), losses fitted to J. Woodhouse's equation (2004), and the body's answer in the pluck, before the string (commuted synthesis, J. O. Smith, 1993).
+A digital waveguide string, losses fitted to J. Woodhouse's equation, and the body's answer in the pluck, before the string, which is commuted synthesis. These were read: J. Woodhouse, "On the synthesis of guitar plucks" and "Plucked guitar transients: Comparison of measurements and synthesis", *Acta Acustica* 90, 2004, pages 928 and 945, for the losses; and D. Chadefaux and others, "Experimentally based description of harp plucking", *JASA* 131(1), 2012, for how a finger lets go.
+
+The first texts on the string (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, 1983) and on commuted synthesis (J. O. Smith, 1993) were not opened. Smith's online book describes both, and our tests check the string's pitch, stretch, and decay against the theory.
 
 ## Acceptance criteria
 

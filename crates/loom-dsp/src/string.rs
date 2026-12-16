@@ -16,8 +16,11 @@
 //! The line is shortened by what the filters delay at the string's pitch, so
 //! it plays in tune.
 
+use crate::exact::{exp, exp_m1, ln};
+use crate::filter::flushed;
 use crate::interpolate::lagrange6;
 use crate::ring::LN_1000;
+use crate::share::{angle, far, sin_cos};
 use core::f32::consts::{PI, TAU};
 
 /// The fit of the losses reaches at least this partial, so that a high note is
@@ -64,10 +67,10 @@ pub struct Loop {
 /// How far a first-order all-pass filter delays a sine that turns `turn`
 /// radians in each sample, in samples.
 fn all_pass_delay(bend: f32, turn: f32) -> f32 {
-    let (sin, cos) = turn.sin_cos();
+    let (sin, cos) = sin_cos(turn);
     // The phase of (c + z⁻¹) / (1 + c z⁻¹).
-    let above = (-sin).atan2(bend + cos);
-    let below = (-bend * sin).atan2(1.0 + bend * cos);
+    let above = angle(-sin, bend + cos);
+    let below = angle(-bend * sin, 1.0 + bend * cos);
     (below - above) / turn
 }
 
@@ -76,11 +79,19 @@ fn all_pass_delay(bend: f32, turn: f32) -> f32 {
 ///
 /// Its size is `|H|² = 1 / (1 + a x + b x²)`, where `x` is `4 sin²(w / 2)`. With
 /// `a` and `b` of 0 or more it only ever falls, so a loop through a filter that
-/// stands still never grows. While it glides from one setting to another, that is
-/// not proved, only tried: the lab moves the controls at random.
+/// stands still never grows. A filter half of the way between two such ones can make a
+/// wave larger, if the way is through `p`, `q`, and `r`. So a glide goes through
+/// `top` and `second` instead: every filter on that way has an `a` and a `b` of 0 or
+/// more too, because `top` is at least the root of `1 + 16 second²` at both ends, which
+/// is a convex curve.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Loss {
-    p: f32,
+    /// One over its size at half the sample rate, the root of `1 + 4 a + 16 b`.
+    top: f32,
+    /// The root of `b`.
+    second: f32,
+    /// One over `p`, as a product is cheaper than a division at every sample.
+    share: f32,
     q: f32,
     r: f32,
 }
@@ -88,13 +99,13 @@ pub struct Loss {
 impl Default for Loss {
     #[inline]
     fn default() -> Self {
-        Self { p: 1.0, q: 0.0, r: 0.0 }
+        Self::of(1.0, 0.0)
     }
 }
 
 /// `x` of a sine that turns `turn` radians in each sample.
 fn bend_of(turn: f32) -> f32 {
-    4.0 * (0.5 * turn).sin().powi(2)
+    4.0 * sin_cos(0.5 * turn).0.powi(2)
 }
 
 impl Loss {
@@ -106,7 +117,7 @@ impl Loss {
         let near = bend_of(first);
         // a (x - k near) + b (x² - k near²) = k - 1, with k = exp(2 drop).
         let line = |(turn, drop): (f32, f32)| {
-            let (x, over) = (bend_of(turn), (2.0 * drop).exp_m1());
+            let (x, over) = (bend_of(turn), exp_m1(2.0 * drop));
             let k = 1.0 + over;
             [x - k * near, x * x - k * near * near, over]
         };
@@ -126,22 +137,39 @@ impl Loss {
                 (a, b)
             }
         };
+        Self::of((1.0 + 4.0 * a + 16.0 * b).sqrt(), b.sqrt())
+    }
+
+    /// The filter of this `top` and `second`.
+    #[inline]
+    fn of(top: f32, second: f32) -> Self {
         // From the size at half the rate, p + r and q, and from b, p r.
-        let top = (1.0 + 4.0 * a + 16.0 * b).sqrt();
+        let b = second * second;
         let sum = 0.5 * (1.0 + top);
-        let p = 0.5 * (sum + (sum * sum - 4.0 * b).max(0.0).sqrt());
+        let share = 2.0 / (sum + (sum * sum - 4.0 * b).max(0.0).sqrt());
         Self {
-            p,
+            top,
+            second,
+            share,
             q: 0.5 * (1.0 - top),
-            r: b / p,
+            r: b * share,
         }
+    }
+
+    /// The filter a `share` of the way from this one to `to`.
+    #[inline]
+    fn toward(&self, to: &Self, share: f32) -> Self {
+        Self::of(
+            self.top + share * (to.top - self.top),
+            self.second + share * (to.second - self.second),
+        )
     }
 
     /// The next sample of `wave`. `last` is what the filter gave last, and before
     /// that.
     #[inline]
     pub fn tick(&self, wave: f32, last: &mut [f32; 2]) -> f32 {
-        let wave = (wave - self.q * last[0] - self.r * last[1]) / self.p;
+        let wave = flushed((wave - self.q * last[0] - self.r * last[1]) * self.share);
         *last = [wave, last[0]];
         wave
     }
@@ -150,11 +178,11 @@ impl Loss {
     /// it is delayed, in samples.
     #[inline]
     pub fn does(&self, turn: f32) -> (f32, f32) {
-        let (sin, cos) = turn.sin_cos();
-        let (sin2, cos2) = (2.0 * turn).sin_cos();
-        let across = self.p + self.q * cos + self.r * cos2;
+        let (sin, cos) = sin_cos(turn);
+        let (sin2, cos2) = (2.0 * sin * cos, 1.0 - 2.0 * sin * sin);
+        let across = self.share.recip() + self.q * cos + self.r * cos2;
         let up = -(self.q * sin + self.r * sin2);
-        (1.0 / across.hypot(up), up.atan2(across) / turn)
+        (1.0 / far(across, up), angle(up, across) / turn)
     }
 }
 
@@ -175,11 +203,12 @@ pub fn weights(part: f32) -> [f32; 6] {
 /// top, so without this a high note was duller at a low sample rate.
 #[inline]
 pub fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
-    let (across, up) = weights.iter().zip(0u8..).fold((0.0, 0.0), |(across, up), (weight, i)| {
-        let (sin, cos) = (turn * f32::from(i)).sin_cos();
-        (across + weight * cos, up + weight * sin)
+    let (sin, cos) = sin_cos(turn);
+    // Horner's rule: from the last weight to the first, with one turn at each step.
+    let (across, up) = weights.iter().rev().fold((0.0, 0.0), |(across, up), weight| {
+        (across * cos - up * sin + weight, across * sin + up * cos)
     });
-    -f32::hypot(across, up).max(1e-3).ln()
+    -ln(f64::from(far(across, up).max(1e-3))) as f32
 }
 
 impl Make {
@@ -220,7 +249,7 @@ impl Make {
             left(turn * between, drop(self.middle_ring)),
             left(high, drop(self.high_ring)),
         );
-        let keep = ((first - lost(self.ring)).exp() / loss.does(turn).0).min(0.999_99);
+        let keep = (exp(first - lost(self.ring)) / loss.does(turn).0).min(0.999_99);
         (loss, keep)
     }
 }
@@ -342,7 +371,7 @@ impl Wire {
             weights: [0.0; 6],
             now: Loop::default(),
             to: Loop::default(),
-            glide: 1.0 - (-1.0 / (GLIDE * rate)).exp(),
+            glide: 1.0 - exp(-1.0 / (GLIDE * rate)),
             left: 0,
             lost: [0.0; 2],
             last: [0.0; STAGES],
@@ -421,9 +450,7 @@ impl Wire {
             let to = &self.to;
             now.delay += self.glide * (to.delay - now.delay);
             now.keep += self.glide * (to.keep - now.keep);
-            now.loss.p += self.glide * (to.loss.p - now.loss.p);
-            now.loss.q += self.glide * (to.loss.q - now.loss.q);
-            now.loss.r += self.glide * (to.loss.r - now.loss.r);
+            now.loss = now.loss.toward(&to.loss, self.glide);
             self.aim();
         }
         let now = &self.now;
@@ -439,7 +466,10 @@ impl Wire {
             *last = wave - now.bend * y;
             wave = y;
         }
-        let wave = crate::filter::flushed(wave * keep + push);
+        if self.write & 31 == 0 {
+            self.last = self.last.map(flushed);
+        }
+        let wave = flushed(wave * keep + push);
         self.line[self.write] = wave;
         self.write = (self.write + 1) & mask;
         wave

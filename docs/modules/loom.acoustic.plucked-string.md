@@ -33,7 +33,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 | **Technique** (`technique`) | Normal, Harmonic, or Snap | Normal | How the next pluck plays. Harmonic touches the middle of the string, and sounds an octave up. Snap lets go at the string's fastest. |
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What plucks next, from the flesh of a finger to a hard pick. 50% is the instrument's usual one. |
 | **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next pluck is: 0% at the bridge, and 100% in the middle of the string. 50% is the instrument's usual place. |
-| **Ring** (`ring`) | 0.1 to 3, logarithmic | 1 | How long it rings beside the real instrument: 1 is the real one, and 2 twice as long. |
+| **Ring** (`ring`) | 0.1 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | The hand on the strings. More of it takes the high partials first. |
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 75% | From the string alone to the body alone, for the next pluck. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: the string stops when the gate ends. |
@@ -56,7 +56,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 
 ## How it plays
 
-Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks the strings and the body. **Hardness** and **Position** are beside what is usual for that instrument: 50% is its usual pluck in its usual place, so a new Instrument moves no knob.
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks the strings and the body. **Hardness** and **Position** start from what is usual for that instrument: 50% is its usual pluck in its usual place, so a new Instrument moves no knob.
 
 Nothing is recorded. Two waves run along the string, from the bridge to the nut and back, and lose a little at each turn. The high partials lose the most, so a note starts bright and grows round. A real body answers the string. Here its answer goes into the pluck, before the string, which gives the same sound for much less work.
 
@@ -73,6 +73,10 @@ The face shows the string from the bridge, on the left, to the nut. The dot is t
 - **Chords:** one voice is one string, so a new note on the same voice stops the last one. Strings that ring together need more voices.
 
 **Instrument**, **Technique**, **Hardness**, **Position**, and **Body** act at the next pluck. **Pitch**, **Ring**, **Damp**, and **Let ring** act on a note that already rings.
+
+The lowest note is the B of a guitar with seven strings, 31 Hz, and the highest is 4,699 Hz, a little above the top of a piano. A pitch outside them plays the nearest of the two.
+
+"Rings", on the face, is the time of the note with **Ring** and **Damp** counted in. Every control shows for every instrument.
 
 ## Where the numbers come from
 
@@ -106,6 +110,7 @@ Patch(
 
 ## See also
 
+- [Plucked strings](../learn/plucked-strings.md): how a loop becomes a string, and why its body can come first.
 - [Bars and Bells](loom.acoustic.bars-and-bells.md)
 - [Modal Resonator](loom.osc.modal.md)
 - [LFO](loom.mod.lfo.md)

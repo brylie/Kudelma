@@ -1518,3 +1518,56 @@ fn the_registry_refuses_a_keys_widget_that_does_not_fit() {
     };
     refused(keys_module(&SMOOTH, "key1", "octave"), "a smooth octave");
 }
+
+/// A body face glows with a parameter that its module has, and two faces that glow
+/// with different ones are not the same.
+#[test]
+fn a_body_glows_with_a_parameter_it_has() {
+    const fn display(name: &'static str) -> DisplaySpec {
+        DisplaySpec {
+            name,
+            label: "Swing",
+            description: "How it moves.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        }
+    }
+    static READS: [DisplaySpec; 2] = [display("swing"), display("rings")];
+    const fn body(glow: &'static str) -> FaceSpec {
+        FaceSpec {
+            kind: FaceKind::Body,
+            handles: &[],
+            reads: &["swing", "rings"],
+            draws: FaceDraw::Body {
+                shape: |_| crate::BodyShape::String,
+                place: |_| 0.5,
+                glow: Some(glow),
+                swing: "swing",
+                rings: "rings",
+                rattle: None,
+                moves: None,
+                words: |_| crate::BodyWords::Time("Rings"),
+            },
+            ..FACE
+        }
+    }
+    static HAS: FaceSpec = body("gain");
+    static LACKS: FaceSpec = body("nothing");
+    static HAS_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &HAS), Widget::knob(0, 4, "gain")];
+    static LACKS_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &LACKS), Widget::knob(0, 4, "gain")];
+    static GAINS: [ParamSpec; 1] = [GAIN];
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &GAINS,
+            panel: Panel::new(15, 7, widgets),
+            displays: &READS,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&HAS_PANEL), Ok(()));
+    let error = check(&LACKS_PANEL).unwrap_err();
+    assert!(error.contains("glows with `nothing`: no such parameter"), "{error}");
+    assert!(HAS.draws == HAS.draws && HAS.draws != LACKS.draws);
+}

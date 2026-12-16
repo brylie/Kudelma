@@ -1,7 +1,7 @@
 //! Shaker and Scraper against its specification.
 
 use super::*;
-use crate::acoustic::playing::{self, RATE, held, play, size};
+use crate::acoustic::playing::{self, RATE, brightness, held, play, play_as, size};
 
 /// The module with these parameters set.
 fn make(params: &[(usize, f32)]) -> Box<dyn Module> {
@@ -47,7 +47,7 @@ fn the_defaults_are_the_usual_playing() {
         assert_eq!(default(ShakerAndScraper::STROKE), usual.stroke);
         assert_eq!(default(ShakerAndScraper::SIZE), usual.size);
         assert_eq!(default(ShakerAndScraper::RING), usual.ring);
-        assert_eq!(default(ShakerAndScraper::SOFTNESS), usual.softness);
+        assert_eq!(default(ShakerAndScraper::HARDNESS), usual.hardness);
     }
 }
 
@@ -108,7 +108,7 @@ fn motion_and_gate_add_up() {
     assert!(both > 1.1 * with(&hand, &still) && both > 1.1 * with(&still, &gate));
 }
 
-/// Each voice and each side has hits of its own, and the same ones on each run.
+/// Each seed and each side has hits of its own, and the same ones on each run.
 #[test]
 fn each_seed_has_its_own_hits() {
     let with = |seed| make(&[(ShakerAndScraper::SEED, seed)]);
@@ -223,5 +223,41 @@ fn the_face_draws_the_controls() {
             (ShakerAndScraper::NOTCHES, apart),
         ];
         assert_eq!(at(&set), BodyShape::Notches { count: drawn });
+    }
+}
+
+/// A second voice has hits of its own, from the same Seed.
+#[test]
+fn each_voice_has_its_own_hits() {
+    let frames = 4800;
+    let (still, up) = (vec![0.0; frames], vec![1.0; frames]);
+    let inputs: [&[f32]; 3] = [&still, &up, &up];
+    let voice = |voice| play_as(voice, &mut *make(&[]), &inputs, 1);
+    assert_eq!(voice(1), voice(1));
+    assert_ne!(voice(1), voice(2));
+}
+
+/// Hardness goes from dull to bright on every instrument, with the usual one in the
+/// middle, and changes how loud it is by little.
+#[test]
+fn hardness_is_brightness() {
+    for instrument in 0..Instrument::ALL.len() {
+        let with = |hardness| {
+            let mut module = make(&[
+                (ShakerAndScraper::INSTRUMENT, instrument as f32),
+                (ShakerAndScraper::HARDNESS, hardness),
+            ]);
+            stroke(&mut *module, 1.0, 24_000)
+        };
+        let [soft, usual, hard] = [0.0, 0.5, 1.0].map(with);
+        let bright = [&soft, &usual, &hard].map(|sound| brightness(sound));
+        assert!(
+            1.02 * bright[0] < bright[1] && 1.02 * bright[1] < bright[2],
+            "{instrument}: {bright:?}"
+        );
+        for sound in [&soft, &hard] {
+            let louder = size(sound) / size(&usual);
+            assert!((0.7..1.42).contains(&louder), "{instrument}: {louder}");
+        }
     }
 }

@@ -1,6 +1,7 @@
 //! The arm that draws the bow: how fast the bow moves, how it is weighted, and
 //! how much of it is used.
 
+use crate::filter::flushed;
 use crate::share::per_sample;
 
 /// The fastest the arm can draw the bow, in m/s.
@@ -63,6 +64,14 @@ impl Arm {
             landing: per_sample(WEIGHT_ON, rate),
             lifting: per_sample(WEIGHT_OFF, rate),
         }
+    }
+
+    /// Takes what has faded far enough to 0. Asked now and then, as the arm is slow.
+    #[inline]
+    pub(super) fn rest(&mut self) {
+        self.moved = flushed(self.moved);
+        self.speed = flushed(self.speed);
+        self.on = flushed(self.on);
     }
 
     /// The bow's speed in the next sample. `drawn`

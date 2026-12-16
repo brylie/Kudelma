@@ -20,6 +20,10 @@ const PLUCK_RINGS: &str = "A huge gate is a real rising edge, so it really pluck
 const BEND_KEEPS: &str = "The string follows its pitch, so a huge one really bends it to its highest note, where the \
                           waves on it die away much sooner.";
 
+/// Why a huge velocity changes a plucked string after it is gone.
+const PLUCK_KEEPS: &str = "A pluck reads the velocity. A huge one is held to a full pull, and the string that was \
+                           pulled that far rings on.";
+
 /// Why a huge gate leaves a drum ringing.
 const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really strikes, and the skin rings on for a \
                             second or more, as a real one does.";
@@ -54,6 +58,7 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
+    (input!(acoustic::PLUCKED_STRING, "velocity"), PLUCK_KEEPS),
     (input!(acoustic::SHAKER_AND_SCRAPER, "gate"), HITS_MOVE_ON),
     (input!(acoustic::SHAKER_AND_SCRAPER, "velocity"), HITS_MOVE_ON),
     (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
@@ -121,34 +126,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: acoustic::PLUCKED_STRING.id,
         inputs: Inputs::Busy,
-        settings: &[
-            (param!(acoustic::PLUCKED_STRING, "let_ring"), 1.0),
-            (param!(acoustic::PLUCKED_STRING, "instrument"), 0.0),
-        ],
-        reason: PLUCK_RINGS,
-    },
-    AllInputException {
-        module: acoustic::PLUCKED_STRING.id,
-        inputs: Inputs::Busy,
-        settings: &[(param!(acoustic::PLUCKED_STRING, "instrument"), 1.0)],
-        reason: PLUCK_RINGS,
-    },
-    AllInputException {
-        module: acoustic::PLUCKED_STRING.id,
-        inputs: Inputs::Busy,
-        settings: &[(param!(acoustic::PLUCKED_STRING, "instrument"), 2.0)],
-        reason: PLUCK_RINGS,
-    },
-    AllInputException {
-        module: acoustic::PLUCKED_STRING.id,
-        inputs: Inputs::Busy,
-        settings: &[(param!(acoustic::PLUCKED_STRING, "instrument"), 3.0)],
-        reason: PLUCK_RINGS,
-    },
-    AllInputException {
-        module: acoustic::PLUCKED_STRING.id,
-        inputs: Inputs::Busy,
-        settings: &[(param!(acoustic::PLUCKED_STRING, "instrument"), 5.0)],
+        settings: &[],
         reason: PLUCK_RINGS,
     },
     AllInputException {
@@ -221,6 +199,24 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: acoustic::STRING_SECTION.id,
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::STRING_SECTION, "technique"), 6.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "instrument"), 2.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "instrument"), 4.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "instrument"), 5.0)],
         reason: BOWED_RINGS,
     },
 ];

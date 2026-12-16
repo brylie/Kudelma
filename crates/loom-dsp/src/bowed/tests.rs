@@ -2,6 +2,7 @@
 //! its sound.
 
 use super::*;
+use crate::testing::subnormals;
 
 const RATE: f32 = 48_000.0;
 
@@ -122,6 +123,162 @@ fn the_bow_tells_its_turns() {
     assert_eq!(swung, 8, "twice in each of four swings");
 }
 
+/// Every new note turns the bow, after a rest of any length too. The first one
+/// does not, nor does a joined one or a pluck.
+#[test]
+fn a_new_note_turns_the_bow_after_a_rest() {
+    let second = RATE as usize;
+    let ways = |technique: Technique, rest: usize| {
+        let settings = Settings {
+            technique,
+            ..VIOLA_PLAYED
+        };
+        let mut bowed = Bowed::new(RATE, 1);
+        [0; 4].map(|_| {
+            let _ = played(&mut bowed, &settings, 220.0, second / 2);
+            let way = bowed.state.arm.way;
+            let _ = more(&mut bowed, &settings, Play::default(), rest);
+            way
+        })
+    };
+    for rest in [0, 480, 2 * second] {
+        assert_eq!(ways(Technique::Long, rest), [1.0, -1.0, 1.0, -1.0], "{rest}");
+        assert_eq!(ways(Technique::Joined, rest), [1.0; 4], "{rest}");
+        assert_eq!(ways(Technique::Plucked, rest), [1.0; 4], "{rest}");
+    }
+}
+
+/// A trembling bow is as fast after two minutes as at the start.
+#[test]
+fn a_trembling_bow_keeps_its_time() {
+    let settings = Settings {
+        technique: Technique::Trembling,
+        ..VIOLA_PLAYED
+    };
+    let second = RATE as usize;
+    let mut bowed = Bowed::new(RATE, 1);
+    let _ = played(&mut bowed, &settings, 220.0, 1);
+    let mut turns = |after: usize| {
+        let _ = more(&mut bowed, &settings, held(220.0), after * second);
+        (0..4 * second)
+            .filter(|_| {
+                let _ = bowed.tick(&settings, held(220.0));
+                bowed.turned()
+            })
+            .count()
+    };
+    // Two turns at 6.5 times in a second, for four seconds.
+    for after in [0, 64, 60] {
+        let found = turns(after);
+        assert!((51..=53).contains(&found), "{after} s later: {found}");
+    }
+}
+
+/// An arm that moves with no note held is as loud after a short stroke as after
+/// a long one.
+#[test]
+fn an_arm_bows_with_its_whole_weight_after_any_stroke() {
+    let after = |technique: Technique| {
+        let settings = Settings {
+            technique,
+            ..VIOLA_PLAYED
+        };
+        let mut bowed = Bowed::new(RATE, 1);
+        let _ = played(&mut bowed, &settings, 220.0, 24_000);
+        let _ = more(
+            &mut bowed,
+            &settings,
+            Play {
+                hz: 220.0,
+                ..Play::default()
+            },
+            48_000,
+        );
+        let sound: Vec<f32> = (0..96_000)
+            .map(|i| {
+                let arm = 0.5 * (TAU * i as f32 / RATE).sin();
+                let play = Play {
+                    hz: 220.0,
+                    arm,
+                    ..Play::default()
+                };
+                bowed.tick(&settings, play)
+            })
+            .collect();
+        size(&sound[48_000..])
+    };
+    let long = after(Technique::Long);
+    assert!(long > 0.02, "{long}");
+    for short in [Technique::Hammered, Technique::Bounced] {
+        let ratio = after(short) / long;
+        assert!((0.9..1.1).contains(&ratio), "{short:?}: {ratio}");
+    }
+}
+
+/// A short stroke that ends while the arm moves hands the string to it with no
+/// step larger than the sound's own.
+#[test]
+fn a_stroke_hands_over_to_the_arm() {
+    for technique in [Technique::Hammered, Technique::Bounced] {
+        let settings = Settings {
+            technique,
+            ..VIOLA_PLAYED
+        };
+        let mut bowed = Bowed::new(RATE, 1);
+        let sound: Vec<f32> = (0..96_000)
+            .map(|i| {
+                let arm = 0.5 * (TAU * i as f32 / RATE).sin();
+                let strike = (i == 12_000).then_some(1.0);
+                let play = Play {
+                    hz: 220.0,
+                    gate: i == 12_000,
+                    strike,
+                    arm,
+                };
+                bowed.tick(&settings, play)
+            })
+            .collect();
+        let own = step(&sound[48_000..]);
+        let found = step(&sound[12_000..24_000]);
+        assert!(found < 2.0 * own, "{technique:?}: {found} against {own}");
+    }
+}
+
+/// When a note has died away, nothing is left that a processor is slow with.
+#[test]
+fn silence_is_exact() {
+    for technique in Technique::ALL {
+        let settings = Settings {
+            technique,
+            mute: 0.5,
+            ..VIOLA_PLAYED
+        };
+        let mut bowed = Bowed::new(RATE, 1);
+        let _ = played(&mut bowed, &settings, 880.0, 4_800);
+        // The arm moves, and then rests.
+        let _ = more(
+            &mut bowed,
+            &settings,
+            Play {
+                hz: 880.0,
+                arm: 0.1,
+                ..Play::default()
+            },
+            4_800,
+        );
+        for second in 0..30 {
+            let rest = Play {
+                hz: 880.0,
+                arm: 0.1,
+                ..Play::default()
+            };
+            let _ = more(&mut bowed, &settings, rest, 48_000);
+            let slow = subnormals(&bowed);
+            assert!(slow.is_empty(), "{technique:?} after {second} s: {slow:?}");
+        }
+    }
+}
+
 /// A pluck is as loud as it is pulled.
 #[test]
 fn a_pluck_is_as_loud_as_its_pull() {
@@ -155,7 +312,7 @@ fn a_new_instrument_makes_no_click() {
         let after = more(&mut bowed, &to, held(220.0), 48_000);
         let own = step(&before[24_000..]).max(step(&after[24_000..]));
         let at = [&before[47_999..], &after[..2_400]].concat();
-        assert!(step(&at) < 1.5 * own, "{} beside {own}", step(&at));
+        assert!(step(&at) < 1.5 * own, "{} against {own}", step(&at));
         assert!(size(&after[24_000..]) > 0.02);
     }
 }
@@ -264,7 +421,7 @@ fn a_strike_lets_the_string_arrive() {
         }
         [state.nut.delay, state.bridge.delay]
     };
-    // While the bow moves, the loss is made anew at every fourth look. If the
+    // While the bow moves, the loss is made anew at every eighth look. If the
     // bow stops at that look, nothing is left to do but to arrive.
     let last = 0.2;
     let mut settled = [0.0; 2];

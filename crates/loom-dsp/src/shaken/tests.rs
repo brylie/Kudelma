@@ -2,6 +2,7 @@
 //! The lab measures their sound.
 
 use super::*;
+use crate::testing::subnormals;
 
 const RATE: f32 = 48_000.0;
 
@@ -237,5 +238,54 @@ fn everything_comes_to_rest() {
         assert_eq!([shaken.beads.thrown, shaken.beads.energy], [0.0; 2], "{instrument:?}");
         assert_eq!([shaken.stick.speed, shaken.swing()], [0.0; 2], "{instrument:?}");
         assert!((0..MODES).all(|k| shaken.ring.height(k) == 0.0), "{instrument:?}");
+    }
+}
+
+/// When an instrument has come to rest, nothing is left that a processor is slow
+/// with.
+#[test]
+fn silence_is_exact() {
+    for instrument in Instrument::ALL {
+        let settings = Settings::usual(instrument);
+        let mut shaken = Shaken::new(RATE, 1);
+        let _ = struck(&mut shaken, &settings, 4_800);
+        for second in 0..40 {
+            for _ in 0..48_000 {
+                let _ = shaken.tick(&settings, Play::default());
+            }
+            let slow = subnormals(&shaken);
+            assert!(slow.is_empty(), "{instrument:?} after {second} s: {slow:?}");
+        }
+    }
+}
+
+/// No setting brings a sound to the limit, with as many beads as there are, in a hand
+/// that shakes as hard as it can, and with strokes of the gate.
+#[test]
+fn extremes_stay_in_range() {
+    for (instrument, seed) in Instrument::ALL
+        .into_iter()
+        .flat_map(|one| [(one, 1), (one, 7), (one, 99)])
+    {
+        for hardness in [0.0, 0.5, 1.0] {
+            for size in [0.6, 1.0, 1.6] {
+                for ring in [0.3, 1.0, 3.0] {
+                    let settings = Settings {
+                        size,
+                        ring,
+                        hardness,
+                        beads: 1.0,
+                        settling: 4.0,
+                        stroke: 2.0,
+                        ..Settings::usual(instrument)
+                    };
+                    let mut shaken = Shaken::new(RATE, seed);
+                    let mut sound = swung(&mut shaken, &settings, 10.0, 1.0, 0.6);
+                    sound.extend(struck(&mut shaken, &settings, 9600));
+                    let peak = sound.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
+                    assert!(peak < 1.0, "{instrument:?} {seed} {hardness} {size} {ring}: {peak}");
+                }
+            }
+        }
     }
 }

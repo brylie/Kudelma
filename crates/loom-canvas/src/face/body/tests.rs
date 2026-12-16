@@ -26,14 +26,13 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
             shape,
             place: 0.1,
             glow: 0.5,
-            corner: String::new(),
         }),
         ..FaceValue::default()
     };
     marks(
         &layout(),
         &value,
-        BodyLive {
+        &BodyLive {
             swing,
             ..BodyLive::default()
         },
@@ -158,10 +157,10 @@ fn wires_show_their_rattle() {
         marks(
             &layout,
             &value,
-            BodyLive {
+            &BodyLive {
                 swing: 0.5,
                 rattle,
-                moves: None,
+                ..BodyLive::default()
             },
             true,
             &loom_style::DARK,
@@ -193,7 +192,6 @@ fn a_body_glows_behind_a_string() {
             place: 0.1,
             shape,
             glow,
-            corner: String::new(),
         };
         build(&layout(), &picture, true, &loom_style::DARK, &mut shapes);
         shapes
@@ -226,7 +224,7 @@ fn played(shape: BodyShape, place: f32, swing: f32) -> Vec<Shape> {
         moves: Some(place),
         ..BodyLive::default()
     };
-    moved_marks(layout().plot, shape, live, &loom_style::DARK)
+    moved_marks(layout().plot, shape, &live, &loom_style::DARK)
 }
 
 /// A shell and a stick show at rest too, go from side to side with the hand, and
@@ -306,7 +304,7 @@ fn bowed(bows: u8, weight: u8, turns: bool, (place, used, swing): (f32, f32, f32
         moves: Some(used),
         ..BodyLive::default()
     };
-    marks(&layout(), &value, live, true, &loom_style::DARK)
+    marks(&layout(), &value, &live, true, &loom_style::DARK)
 }
 
 /// The bow shows at rest too. It touches the string with one end when none of it is

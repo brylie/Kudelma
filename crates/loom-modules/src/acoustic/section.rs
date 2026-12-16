@@ -6,11 +6,10 @@ use loom_core::{
     BodyWords, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
 };
-use loom_dsp::bowed::section::{Section, Settings};
-use loom_rt::Smoothed;
+use loom_dsp::bowed::section::{SEEDS, Section, Settings};
 
 use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, share};
-use super::{GLIDE, bounded};
+use super::{GLIDE, Knobs, bounded};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -79,7 +78,8 @@ const PARAMS: [ParamSpec; CONTROLS + 4] = {
         default: 12.0,
         unit: "cents",
         options: ParamOptions::DEFAULT,
-    };
+    }
+    .smooth(GLIDE);
     let seed = seed_param("Picks the hands and the hair of the players. The same seed gives the same players.");
     [a, b, c, d, e, f, g, h, i, players, difference, vibrato, seed]
 };
@@ -124,13 +124,16 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// String Section's streams: one lane, the hands and the hair of its players.
-pub(crate) const SECTION_STREAMS: Streams = Streams::of(&STRING_SECTION, 1);
+/// The player's controls come first, so their indexes are right here too.
+const _: () = assert!(StringSection::PLAYERS == CONTROLS, "the player's controls come first");
 
-/// The players' seed word for `seed` on the copy at `channel`. The algorithm takes no
-/// 0.
-fn word(seed: u32, channel: usize) -> u32 {
-    SECTION_STREAMS.word(seed, channel, 0).max(1)
+/// String Section's streams: a lane that picks the people, and one for the noise of
+/// each one's hair.
+pub(crate) const SECTION_STREAMS: Streams = Streams::of(&STRING_SECTION, SEEDS as u32);
+
+/// The players' seed words for `seed` on the copy at `channel`.
+fn words_for(seed: u32, channel: usize) -> [u32; SEEDS] {
+    core::array::from_fn(|lane| SECTION_STREAMS.word(seed, channel, lane as u32))
 }
 
 /// State for `loom.acoustic.string-section`.
@@ -138,8 +141,8 @@ struct StringSection {
     section: Section,
     player: Player,
     players: f32,
-    difference: Smoothed,
-    vibrato: Smoothed,
+    /// Difference and Vibrato.
+    knobs: Knobs<2>,
     /// The knob's seed, the seed in use, and the copy it was taken for.
     seed: u32,
     active: u32,
@@ -155,14 +158,16 @@ impl StringSection {
     /// A section at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
         let default = |i: usize| STRING_SECTION.params[i].default;
-        let smoothed = |i: usize| Smoothed::new(default(i), config.sample_rate, GLIDE);
         let seed = default(Self::SEED) as u32;
         Self {
-            section: Section::new(config.sample_rate, word(seed, 0)),
+            section: Section::new(config.sample_rate, &words_for(seed, 0)),
             player: Player::new(config.sample_rate),
             players: default(Self::PLAYERS),
-            difference: smoothed(Self::DIFFERENCE),
-            vibrato: smoothed(Self::VIBRATO),
+            knobs: Knobs::new(
+                STRING_SECTION.params,
+                [Self::DIFFERENCE, Self::VIBRATO],
+                config.sample_rate,
+            ),
             seed,
             active: seed,
             channel: 0,
@@ -172,7 +177,7 @@ impl StringSection {
     /// Draws the players again from `seed`. What rings goes on.
     fn reseed(&mut self, seed: u32) {
         self.active = seed;
-        self.section.reseed(word(seed, self.channel));
+        self.section.reseed(&words_for(seed, self.channel));
     }
 }
 
@@ -188,8 +193,7 @@ impl Module for StringSection {
         }
         self.player = other.player;
         self.players = other.players;
-        self.difference = other.difference;
-        self.vibrato = other.vibrato;
+        self.knobs = other.knobs;
         self.seed = other.seed;
         self.active = other.active;
         self.channel = other.channel;
@@ -213,11 +217,12 @@ impl Module for StringSection {
                 self.reseed(next);
             }
             let (each, play) = self.player.tick(i, &params, &inputs);
+            let [own_difference, own_vibrato] = self.knobs.tick();
             let settings = Settings {
                 each,
                 players: usize::from(count_of(read(Self::PLAYERS, players.at_or(i, self.players)))),
-                difference: read(Self::DIFFERENCE, difference.at_or(i, self.difference.tick())),
-                vibrato: read(Self::VIBRATO, vibrato.at_or(i, self.vibrato.tick())),
+                difference: read(Self::DIFFERENCE, difference.at_or(i, own_difference)),
+                vibrato: read(Self::VIBRATO, vibrato.at_or(i, own_vibrato)),
             };
             *out = self.section.tick(&settings, play);
         }
@@ -227,23 +232,21 @@ impl Module for StringSection {
         let value = bounded(&STRING_SECTION.params[index], value);
         match index {
             Self::PLAYERS => self.players = value,
-            Self::DIFFERENCE => self.difference.set_target(value),
-            Self::VIBRATO => self.vibrato.set_target(value),
             Self::SEED => {
                 self.seed = seed_from(value);
                 self.reseed(self.seed);
             }
-            _ => self.player.set(index, value),
+            _ => {
+                if !self.knobs.set(index, value) {
+                    self.player.set(index, value);
+                }
+            }
         }
     }
 
     /// The knobs report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        match index {
-            Self::DIFFERENCE => self.difference.gliding(),
-            Self::VIBRATO => self.vibrato.gliding(),
-            _ => self.player.glide(index),
-        }
+        self.knobs.gliding(index).or_else(|| self.player.glide(index))
     }
 
     /// The first player stands for all: how wide the string swings, how long a bow
@@ -256,12 +259,9 @@ impl Module for StringSection {
     /// At rest, with every control at its target, and the players from their start
     /// (live patching spec, rule 7).
     fn reset(&mut self) {
-        self.section.reset(word(self.active, self.channel));
+        self.section.reset(&words_for(self.active, self.channel));
         self.player.reset();
-        for smoothed in [&mut self.difference, &mut self.vibrato] {
-            let target = smoothed.target();
-            smoothed.reset(target);
-        }
+        self.knobs.settle();
     }
 }
 

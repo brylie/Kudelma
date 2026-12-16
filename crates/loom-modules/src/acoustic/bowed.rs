@@ -56,7 +56,8 @@ pub static BOWED_STRING: ModuleDescriptor = ModuleDescriptor {
             label: "Bow",
             signal: SignalType::Modulation,
             description: "Where on the bow the string is, from 0 at its start to 1 at its end. It goes up with one \
-                          stroke and down with the next. An Endless bow starts again at 0.",
+                          stroke and down with the next. An Endless bow goes up, or down when Speed is below 0 or the arm \
+                          moves back, and goes on from the other end.",
             default: PortDefault::Value(0.0),
             range: PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,

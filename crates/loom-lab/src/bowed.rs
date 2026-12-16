@@ -2,7 +2,7 @@
 //! viola da gamba, and erhu, and sections of the first four.
 
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use loom_dsp::bowed::section::{self, MOST, Section};
+use loom_dsp::bowed::section::{self, MOST, SEEDS, Section};
 use loom_dsp::bowed::{self, Bowed, Instrument as Which, Settings, Technique};
 
 /// Where the methods come from.
@@ -162,6 +162,17 @@ pub const BASSES_ENTRY: Entry = section!("double-basses", "Double bass section",
 /// The seed of the hair's noise in the lab.
 const SEED: u32 = 0x7669_6f6c;
 
+/// The seeds of a section in the lab.
+const SECTION_SEEDS: [u32; SEEDS] = {
+    let mut seeds = [SEED; SEEDS];
+    let mut lane = 0;
+    while lane < SEEDS {
+        seeds[lane] += lane as u32;
+        lane += 1;
+    }
+    seeds
+};
+
 /// A percentage as a share of 1.
 fn share(percent: f32) -> f32 {
     percent / 100.0
@@ -233,7 +244,7 @@ impl Many {
     /// A silent section.
     fn new(which: Which, rate: f32) -> Self {
         Self {
-            section: Section::new(rate, SEED),
+            section: Section::new(rate, &SECTION_SEEDS),
             which,
         }
     }

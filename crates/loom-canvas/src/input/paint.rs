@@ -427,7 +427,17 @@ impl CanvasModel<'_> {
                     .line_live(module.id, widget)
                     .map(|live| &live.words)
                     .or_else(|| values.ring_live(module.id, widget).map(|live| &live.words));
-                let parts: Vec<String> = value.parts.iter().chain(live.into_iter().flatten()).cloned().collect();
+                let corner = values
+                    .body_live(module.id, widget)
+                    .filter(|live| !live.corner.is_empty())
+                    .map(|live| format!("{}.", live.corner));
+                let parts: Vec<String> = value
+                    .parts
+                    .iter()
+                    .chain(live.into_iter().flatten())
+                    .cloned()
+                    .chain(corner)
+                    .collect();
                 let lines = crate::face::fit_line(&parts, inner.width, inner.height, LABEL_SIZE);
                 for (row, line) in lines.iter().enumerate() {
                     let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
@@ -475,11 +485,12 @@ impl CanvasModel<'_> {
                         ));
                     }
                 }
-                // A body face's ring time, then its readout, as a response
-                // curve's (module-faces.md, The body form).
-                crate::face::FacePicture::Body(picture) => {
+                // A body face's ring time, a live value, then its readout, as a
+                // response curve's (module-faces.md, The body form).
+                crate::face::FacePicture::Body(_) => {
+                    let corner = values.body_live(module.id, widget).map_or("", |live| &live.corner);
                     painter.text(&tabular(one_line(
-                        &picture.corner,
+                        corner,
                         label_px,
                         inner.width * zoom,
                         Align::Right,

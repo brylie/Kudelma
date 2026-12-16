@@ -31,8 +31,8 @@ Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphon
 |---|---|---|---|
 | **Instrument** (`instrument`) | Marimba, Xylophone, Vibraphone, Glockenspiel, Tubular bells, Singing bowl, Kalimba, or Celesta | Marimba | What rings. A new one plays from the next strike, and moves no other control. |
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | The mallet of the next strike, from soft yarn to hard plastic, or from the flesh of the thumb to the nail. 50% is the instrument's usual one. |
-| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 84% | Where the next strike lands on a bar: 0% is its end, and 100% its middle. |
-| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings beside the real instrument: 1 is the real one, and 2 twice as long. |
+| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 84% | Where the next strike lands on a bar: 0% is its end, and 100% its middle. Only instruments with bars have it. |
+| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | **Resonator** (`resonator`) | 0 to 1 (shown as 0% to 100%) | 100% | How far the tube under the bar is open. An LFO here is a vibraphone's motor. |
 | **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
@@ -56,7 +56,7 @@ Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphon
 
 ## How it plays
 
-Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks what rings. Every other control says how it is played, beside the way that instrument usually is, so a new Instrument moves no knob.
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks what rings. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Position** is the true place on the bar, from its end to its middle, as every bar has the same two.
 
 Nothing is recorded. A struck bar rings at a few frequencies at once, its modes, and the module calculates each of them as it dies away. **Hardness** decides how many of them wake: a soft mallet stays on the bar longer, and wakes only the low ones. A faster strike, by **Velocity**, is louder and brighter for the same reason.
 
@@ -70,7 +70,17 @@ The face shows what rings. The band around it is how far it swings, and it shrin
 - **A roll:** repeated gates. Each strike takes half of what still rings, as a mallet landing on a moving bar does, so a roll grows a little and then holds.
 - **A softer or harder player:** a slow random source on **Hardness** or **Position** makes no two strikes alike.
 
-**Pitch**, **Hardness**, **Position**, and **Instrument** are read at the strike. The other controls act on a note that is already ringing.
+**Pitch**, **Velocity**, **Hardness**, **Position**, and **Instrument** are read at the strike. The other controls act on a note that is already ringing.
+
+## Which controls show
+
+- **Position:** the marimba, the xylophone, the vibraphone, and the glockenspiel, which have bars.
+- **Resonator:** the marimba, the xylophone, and the vibraphone, which have a tube under each bar.
+- **Beats:** the tubular bells and the singing bowl, whose modes come in pairs.
+
+The other controls show for every instrument.
+
+"Rings", on the face, is the time of the note with **Ring**, **Damp**, and the tube counted in.
 
 ## Example patch
 
@@ -100,5 +110,6 @@ Patch(
 
 ## See also
 
+- [How struck things ring](../learn/how-struck-things-ring.md): why a bar, a bell, and a skin sound as they do.
 - [Modal Resonator](loom.osc.modal.md)
 - [LFO](loom.mod.lfo.md)

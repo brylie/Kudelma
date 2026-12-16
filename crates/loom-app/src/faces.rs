@@ -82,8 +82,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Taps { signed, .. } => (loom_canvas::Archetype::Taps(signed), readout_rows(d, face, width)),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (loom_canvas::Archetype::Chain, 1),
-        // One row: where it is struck (module-faces.md, The body form).
-        FaceDraw::Body { .. } => (loom_canvas::Archetype::Body, 1),
+        // One row: where it is struck, on a body that shows a handle for it now
+        // (module-faces.md, The body form).
+        FaceDraw::Body { .. } => {
+            let shows = |param| d.param_index(param).is_some_and(|index| d.is_shown(index, values));
+            let struck = face.handles.iter().flat_map(|handle| handle.params()).any(shows);
+            (loom_canvas::Archetype::Body, u8::from(struck))
+        }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
@@ -366,8 +371,7 @@ pub(crate) fn value(
                 chain::words(&loom_core::ChainState::default(), 1),
             );
         }
-        // At rest: with no controller here it has no display values.
-        FaceDraw::Body { .. } => return body::value(d, face, node, body::BodyNow::default(), 1),
+        FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -1348,7 +1352,8 @@ impl crate::App {
             }
             FaceDraw::Body { .. } => {
                 let now = body::now(id, widget, d, face, &self.face_readings());
-                return Some(body::value(d, face, node, now, voices(controller, id)).line);
+                line.extend(body::live_words(&body::corner(face, node, now), voices(controller, id)));
+                return Some(line.join(" "));
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }

@@ -4,12 +4,11 @@
 use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
     BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Param, ParamOptions,
-    ParamSpec, PortDefault, PortRange, PortSpec, SignalType,
+    ParamSpec, PortDefault, PortRange, PortSpec, SignalType, param_index,
 };
 use loom_dsp::bowed::{Instrument, Play, Settings, Technique};
-use loom_rt::Smoothed;
 
-use super::{GLIDE, bounded, note, strength};
+use super::{BOWED_STRING, GLIDE, Knobs, LONGEST, bounded, note, strength};
 
 /// The player's inputs, in this order on both modules.
 pub(super) const INPUTS: [PortSpec; 4] = [
@@ -35,7 +34,7 @@ pub(super) const INPUTS: [PortSpec; 4] = [
         name: "velocity",
         label: "Velocity",
         signal: SignalType::Modulation,
-        description: "How fast the bow moves beside Speed, from 0 to 1, followed while the note is held. For Plucked, \
+        description: "How much of Speed the bow has, from 0 to 1, followed while the note is held. For Plucked, \
                       how far the string is pulled, read when the note starts.",
         default: PortDefault::Value(1.0),
         range: PortRange::Span(0.0, 1.0),
@@ -67,18 +66,19 @@ pub(super) const OUT: PortSpec = PortSpec {
 /// How many controls the player has: the first ones of both modules.
 pub(super) const CONTROLS: usize = 9;
 
-/// Where each control is in [`PLAYER`], and so in the parameters of both modules.
-pub(super) const INSTRUMENT: usize = 0;
-pub(super) const TECHNIQUE: usize = 1;
-pub(super) const SPEED: usize = 2;
-pub(super) const WEIGHT: usize = 3;
-pub(super) const POSITION: usize = 4;
-pub(super) const BOW_LENGTH: usize = 5;
-pub(super) const BODY: usize = 6;
-pub(super) const MUTE: usize = 7;
-pub(super) const HAIR: usize = 8;
+/// Where each control is in [`PLAYER`], and so in the parameters of both modules,
+/// which start with the player's.
+pub(super) const INSTRUMENT: usize = param_index!(BOWED_STRING, "instrument");
+pub(super) const TECHNIQUE: usize = param_index!(BOWED_STRING, "technique");
+pub(super) const SPEED: usize = param_index!(BOWED_STRING, "speed");
+pub(super) const WEIGHT: usize = param_index!(BOWED_STRING, "weight");
+pub(super) const POSITION: usize = param_index!(BOWED_STRING, "position");
+pub(super) const BOW_LENGTH: usize = param_index!(BOWED_STRING, "bow_length");
+pub(super) const BODY: usize = param_index!(BOWED_STRING, "body");
+pub(super) const MUTE: usize = param_index!(BOWED_STRING, "mute");
+pub(super) const HAIR: usize = param_index!(BOWED_STRING, "hair");
 
-/// A share of a whole, from 0 to 1, shown in percent.
+/// A share of a whole, from 0 to 1, shown in percent, which glides.
 pub(super) const fn share(
     name: &'static str,
     label: &'static str,
@@ -96,6 +96,7 @@ pub(super) const fn share(
         options: ParamOptions::DEFAULT,
     }
     .percent()
+    .smooth(GLIDE)
 }
 
 /// The player's controls, in this order at the start of both modules.
@@ -144,7 +145,8 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
         default: 0.2,
         unit: "m/s",
         options: ParamOptions::DEFAULT,
-    },
+    }
+    .smooth(GLIDE),
     ParamSpec {
         name: "weight",
         label: "Weight",
@@ -156,6 +158,7 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .smooth(GLIDE)
     .percent(),
     ParamSpec {
         name: "position",
@@ -167,6 +170,7 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .smooth(GLIDE)
     .percent(),
     ParamSpec {
         name: "bow_length",
@@ -229,10 +233,6 @@ pub(super) const DISPLAYS: [DisplaySpec; 3] = [
     },
 ];
 
-/// The longest time that the face tells, in seconds: a bow that hardly moves lasts
-/// longer.
-const LONGEST: f32 = 60.0;
-
 /// The weight past which the string growls.
 const GROWLS: f32 = 1.0;
 
@@ -288,14 +288,14 @@ const KNOBS: usize = 6;
 const GLIDING: [usize; KNOBS] = [SPEED, WEIGHT, POSITION, BODY, MUTE, HAIR];
 
 /// The player: the controls, and what was last read of the inputs.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub(super) struct Player {
     gate: EdgeDetector,
     instrument: f32,
     technique: f32,
     bow_length: f32,
     /// One for each of [`GLIDING`].
-    knobs: [Smoothed; KNOBS],
+    knobs: Knobs<KNOBS>,
     /// The last pitch read, and its note in hertz.
     pitch: f32,
     hz: f32,
@@ -314,7 +314,7 @@ impl Player {
             instrument: default(INSTRUMENT),
             technique: default(TECHNIQUE),
             bow_length: default(BOW_LENGTH),
-            knobs: GLIDING.map(|index| Smoothed::new(default(index), sample_rate, GLIDE)),
+            knobs: Knobs::new(&SPECS, GLIDING, sample_rate),
             pitch: 0.0,
             hz: pitch::to_hz(0.0),
             arm: 0.0,
@@ -332,7 +332,7 @@ impl Player {
         inputs: &[&[f32]; INPUTS.len()],
     ) -> (Settings, Play) {
         let read = |index: usize, own: f32| bounded(&SPECS[index], params[index].at_or(i, own));
-        let own = self.knobs.each_mut().map(Smoothed::tick);
+        let own = self.knobs.tick();
         let [speed, weight, place, body, mute, hair] = core::array::from_fn(|k| read(GLIDING[k], own[k]));
         let [pitch_in, gate, velocity, arm] = inputs;
         // A pitch that holds still is worked out once.
@@ -372,8 +372,7 @@ impl Player {
 
     /// Takes `value` for control `index`.
     pub(super) fn set(&mut self, index: usize, value: f32) {
-        if let Some(k) = GLIDING.iter().position(|&gliding| gliding == index) {
-            self.knobs[k].set_target(value);
+        if self.knobs.set(index, value) {
             return;
         }
         match index {
@@ -386,8 +385,7 @@ impl Player {
 
     /// Where control `index` is on its way, if it glides.
     pub(super) fn glide(&self, index: usize) -> Option<f32> {
-        let k = GLIDING.iter().position(|&gliding| gliding == index)?;
-        self.knobs[k].gliding()
+        self.knobs.gliding(index)
     }
 
     /// Gives the values of [`DISPLAYS`], for a string that swings `swing` with `used`
@@ -404,9 +402,9 @@ impl Player {
     pub(super) fn reset(&mut self) {
         self.gate.reset();
         self.arm = 0.0;
-        for knob in &mut self.knobs {
-            let target = knob.target();
-            knob.reset(target);
-        }
+        self.pitch = 0.0;
+        self.hz = pitch::to_hz(0.0);
+        self.lasts = 0.0;
+        self.knobs.settle();
     }
 }

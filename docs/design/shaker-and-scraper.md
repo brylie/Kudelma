@@ -8,6 +8,7 @@ Instruments made of many small hits: maracas, shaker, tambourine, sleigh bells, 
 - **Catalogue entry:** MT-ACOUS-08. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Shaken and scraped instruments](../research/2026-12-15-shaken-and-scraped.md).
 - **Advice taken:** the module designer's, 2026-12-15.
+- **Background:** [How struck things ring](../learn/how-struck-things-ring.md).
 - **Related:** [physical instruments](physical-instruments.md), [module faces](module-faces.md), [modulation](modulation.md).
 
 ## Goal
@@ -27,7 +28,7 @@ Shaker and Scraper, `loom.acoustic.shaker-and-scraper`, in the category Acoustic
 | Motion | Input | Where the hand is, from -1 to 1. Turning it sharply throws the beads. On the güiro, its way is the stick's way. | Still |
 | Gate | Input | A rising edge is one stroke, and its end is the lighter one back. On the güiro, the stick moves while the gate is on. | Silent |
 | Velocity | Input | How hard the stroke of the gate is. On the güiro, it also presses the stick harder. | 1 |
-| Audio | Output | The sound, one channel for each voice | |
+| Out | Output | The sound, one channel for each voice | |
 
 There is no Pitch, as none of these plays a note.
 
@@ -42,7 +43,7 @@ There is no Pitch, as none of these plays a note.
 | Stroke | 0.1 to 2 m/s | 0.6 m/s | How fast the gate moves the stick. Shown for the güiro. |
 | Size | 0.6 to 1.6 | 1 | A bigger one is lower |
 | Ring | 0.3 to 3 | 1 | How long each hit rings |
-| Softness | 0 to 100% | 0% | Duller hits |
+| Hardness | 0 to 100% | 50% | Soft beads or a soft stick give dull hits, and hard ones bright hits. 50% is the instrument's usual one. |
 | Seed | 1 to 65535 | 1 | Picks the hits. Each voice draws its own from it. |
 
 ### Rules
@@ -61,11 +62,11 @@ The words at the top right are how long the beads take to settle, "Settles 140 m
 
 ## Recipe
 
-Random hits that share one energy (P. R. Cook, 1997), and a stick that each notch knocks once (K. van den Doel and others, 2001).
+Random hits that share one energy, and a stick that each notch knocks once. These were read: P. R. Cook and S. Lakatos, "Using DSP-based parametric physical synthesis models to study human sound perception", *Proc. WASPAA*, 2003, for the hits; and K. van den Doel, P. G. Kry, and D. K. Pai, "FoleyAutomatic: physically-based sound effects for interactive simulation and animation", *Proc. SIGGRAPH*, 2001, for the notches. The paper that first gave the hits, P. R. Cook, *Computer Music Journal* 21(3), 1997, was not opened.
 
 ## Acceptance criteria
 
-- [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside.
+- [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside. No setting brings it to the limit of a sample (`extremes_stay_in_range`).
 - [x] An LFO on Motion plays it with no gate, and a still one is silent.
 - [x] A keyboard alone plays it.
 - [x] Output is the same for every block size and every run.

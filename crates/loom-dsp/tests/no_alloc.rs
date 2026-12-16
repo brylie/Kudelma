@@ -885,7 +885,10 @@ fn bowed_strings_never_allocate() {
         arm: (i as f32 * 0.001).sin(),
     };
     let (mut bowed, other) = (Bowed::new(RATE, 1), Bowed::new(RATE, 2));
-    let (mut players, others) = (Section::new(RATE, 1), Section::new(RATE, 2));
+    let (mut players, others) = (
+        Section::new(RATE, &[1; section::SEEDS]),
+        Section::new(RATE, &[2; section::SEEDS]),
+    );
     assert_no_alloc(|| {
         for instrument in Instrument::ALL {
             for technique in Technique::ALL {
@@ -910,8 +913,8 @@ fn bowed_strings_never_allocate() {
         bowed.reseed(2);
         let _ = bowed.copy_from(&other);
         bowed.reset(3);
-        players.reseed(2);
+        players.reseed(&[2; section::SEEDS]);
         let _ = players.copy_from(&others);
-        players.reset(3);
+        players.reset(&[3; section::SEEDS]);
     });
 }

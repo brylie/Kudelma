@@ -9,15 +9,16 @@
 //! - **Above the measured modes** a skin has hundreds, too close to tell apart.
 //!   A few, drawn unevenly, stand for them.
 //! - **A hard stroke stretches the skin,** so it starts sharp and falls. Every
-//!   mode moves by the same share (N. H. Fletcher and H. Bassett, *JASA* 64,
+//!   mode moves by the same share (H. Fletcher and I. G. Bassett, *JASA* 64,
 //!   1978), so one number bends them all.
 //! - **Snares** are wires that lie on the lower skin. They rattle only when the
 //!   skin moves far enough to throw them off, and they land a little late.
 
+use crate::filter::flushed;
 use crate::modal::bessel;
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use crate::share::{Parting, at_rate, per_sample, through};
+use crate::share::{Parting, at_rate, both, per_sample, through};
 use core::f32::consts::PI;
 
 /// Which skin is struck.
@@ -128,9 +129,9 @@ pub struct Settings {
     pub hardness: f32,
     /// Where the next stroke lands, from 0 at the rim to 1 in the middle.
     pub place: f32,
-    /// How far a hard stroke falls in pitch, beside the real drum.
+    /// How far a hard stroke falls in pitch, as a multiple of the real drum's fall.
     pub drop: f32,
-    /// How long it rings beside the real one, above 0.
+    /// How long it rings, as a multiple of the real one's time, above 0.
     pub ring: f32,
     /// How firmly a hand lies on the skin, from 0 to 1.
     pub damp: f32,
@@ -155,6 +156,18 @@ impl Settings {
             damp: 0.0,
             snares: 0.6,
             tension: 0.4,
+        }
+    }
+
+    /// How long the note takes to fall by 60 dB with all of this, in seconds.
+    #[inline]
+    #[must_use]
+    pub fn rings(&self) -> f32 {
+        let rings = self.instrument.rings_for(self.hz) * self.ring;
+        if self.damp > 0.0 {
+            both(rings, pressed_for(self.damp))
+        } else {
+            rings
         }
     }
 }
@@ -197,7 +210,7 @@ const fn m(across: usize, circle: usize, ratio: f32, ring: f32) -> Mode {
 /// The wires under a snare drum.
 #[derive(Debug)]
 struct Wires {
-    /// How loud they are beside the skin.
+    /// How loud they are compared with the skin.
     level: f32,
     /// How far the skin must move to throw them, as a share of a full blow.
     from: f32,
@@ -226,7 +239,7 @@ struct Kind {
     wires: Option<Wires>,
 }
 
-// Where a number below has no source beside it, it is our own round number, set
+// Where a number below names no source, it is our own round number, set
 // by measuring in the lab.
 //
 // **The time of a push.** A drumstick stays on a skin for 5.5 to 8 ms (S. Dahl,
@@ -410,6 +423,12 @@ fn from_middle(place: f32) -> f32 {
 /// How many modes a drum has, the drawn ones included.
 const MODES: usize = 32;
 
+/// How long a hand that lies on the skin by `damp`, from 0 to 1, takes to stop it, in
+/// seconds for 60 dB.
+fn pressed_for(damp: f32) -> f32 {
+    3.0 * (0.03f32 / 3.0).powf(damp)
+}
+
 /// Samples between two looks at what has changed.
 const LOOK: u32 = 32;
 
@@ -463,11 +482,11 @@ fn moves(mode: &Mode, r: f32) -> f32 {
     bessel(mode.across, f64::from(mode.rim * r)) as f32
 }
 
-/// The loudness of the drawn modes together beside the rest, for a blow that
+/// The loudness of the drawn modes together compared with the rest, for a blow that
 /// wakes every mode alike.
 const HIGH_LEVEL: f32 = 0.9;
 
-/// How high a mode at `hz` goes while a push of `seconds` is on it, beside a
+/// How high a mode at `hz` goes while a push of `seconds` is on it, compared with a
 /// push in no time at all. Under a long push the skin follows the stick, and
 /// that is higher than what rings on after it.
 fn pushed(hz: f32, seconds: f32) -> f32 {
@@ -707,7 +726,7 @@ impl Skin {
             self.hz = hz;
             self.lay_out();
         }
-        self.pull *= self.eases;
+        self.pull = flushed(self.pull * self.eases);
         // The pitch goes with the root of the tension, and the stretch with the
         // square of how far the skin moves (Fletcher and Bassett, 1978, eq. 7).
         let full = (1.0 + self.instrument.kind().falls[0]).powi(2) - 1.0;
@@ -726,8 +745,7 @@ impl Skin {
         }
         self.ring.rest();
         self.held = if damp > 0.0 {
-            let seconds = 3.0 * (0.03f32 / 3.0).powf(damp);
-            (-LN_1000 / (seconds * self.rate)).exp()
+            (-LN_1000 / (pressed_for(damp) * self.rate)).exp()
         } else {
             1.0
         };
@@ -760,7 +778,7 @@ impl Skin {
         if self.wait == 0 {
             self.wait = LOOK;
             self.look(hz, drop, ring, damp);
-            self.swing = (self.highest / MOST).max(self.swing * self.swing_keeps);
+            self.swing = flushed((self.highest / MOST).max(self.swing * self.swing_keeps));
             self.highest = 0.0;
         }
         self.wait -= 1;
@@ -831,8 +849,8 @@ impl Rattle {
         } else {
             self.sinks * (0.5 + 1.2 * tension) * (1.0 + 4.0 * damp)
         };
-        self.thrown += share * (over - self.thrown);
-        self.landing += self.rises * (self.thrown - self.landing);
+        self.thrown = flushed(self.thrown + share * (over - self.thrown));
+        self.landing = flushed(self.landing + self.rises * (self.thrown - self.landing));
         if self.landing < 1e-6 {
             // Too little to hear, and never so small that it slows the processor.
             return 0.0;

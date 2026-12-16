@@ -5,6 +5,11 @@ use super::*;
 
 const RATE: f32 = 48_000.0;
 
+/// The seeds of a section that `seed` stands for.
+fn seeds(seed: u32) -> [u32; SEEDS] {
+    std::array::from_fn(|lane| 100 * seed + lane as u32)
+}
+
 /// Eight violins.
 const VIOLINS: Settings = Settings::usual(Instrument::Violin);
 
@@ -36,18 +41,76 @@ fn step(sound: &[f32]) -> f32 {
 /// Any number of players is in tune in the mean, and no two are the same.
 #[test]
 fn players_differ_around_the_middle() {
-    let section = Section::new(RATE, 1);
-    for count in [4, 6, 8, 12] {
-        let sum: f32 = section.players[..count].iter().map(|player| player.own.tuning).sum();
-        let cents = TUNED * sum / count as f32;
-        assert!(cents.abs() < 3.0, "{count} players: {cents} cents");
-    }
-    for (i, one) in section.players.iter().enumerate() {
-        for other in &section.players[i + 1..] {
-            assert!((one.own.tuning - other.own.tuning).abs() > 0.01);
-            assert!((one.own.late - other.own.late).abs() > 0.01);
+    for seed in 0..200 {
+        let section = Section::new(RATE, &seeds(seed));
+        for count in 1..=MOST {
+            let cents: f32 = (0..count).map(|number| section.tuned(number, count, 1.0)).sum();
+            assert!(
+                cents.abs() < 0.001 * count as f32,
+                "{seed}, {count} players: {cents} cents"
+            );
+        }
+        for (i, one) in section.players.iter().enumerate() {
+            let furthest = section.tuned(i, MOST, 1.0);
+            assert!(furthest.abs() < 1.5 * TUNED, "{seed}: {furthest} cents");
+            for other in &section.players[i + 1..] {
+                assert!((one.own.tuning - other.own.tuning).abs() > 0.01, "{seed}");
+                assert!((one.own.late - other.own.late).abs() > 0.001, "{seed}");
+            }
         }
     }
+}
+
+/// With no noise of the hair at all, another seed is still another section, as
+/// the people are others. The same seed is the same one.
+#[test]
+fn the_seed_picks_the_people() {
+    let mut quiet = VIOLINS;
+    quiet.each.hair = 0.0;
+    let sound = |seed: u32| played(&mut Section::new(RATE, &seeds(seed)), &quiet, true, 24_000);
+    assert_eq!(sound(1), sound(1));
+    let [one, other] = [sound(1), sound(2)];
+    let apart: Vec<f32> = one.iter().zip(&other).map(|(a, b)| a - b).collect();
+    assert!(size(&apart) > 0.5 * size(&one), "{} of {}", size(&apart), size(&one));
+}
+
+/// Other people who take the seats during a note make no step larger than the
+/// sound's own. Before a note they are there at once.
+#[test]
+fn other_people_take_their_seats_without_a_click() {
+    let mut section = Section::new(RATE, &seeds(1));
+    section.reseed(&seeds(2));
+    assert_eq!(section, Section::new(RATE, &seeds(2)));
+    let before = played(&mut section, &VIOLINS, true, 48_000);
+    section.reseed(&seeds(3));
+    let after = played(&mut section, &VIOLINS, false, 48_000);
+    let own = step(&before[4_800..]).max(step(&after[24_000..]));
+    let at = [&before[47_999..], &after[..4_800]].concat();
+    assert!(step(&at) < 1.5 * own, "{} against {own}", step(&at));
+    let sizes = |section: &Section| section.players.iter().map(|player| player.own.size).collect::<Vec<_>>();
+    assert_eq!(sizes(&section), sizes(&Section::new(RATE, &seeds(3))));
+}
+
+/// A player who joins a trembling section trembles with it.
+#[test]
+fn who_joins_trembles_too() {
+    let mut settings = VIOLINS;
+    settings.each.technique = Technique::Trembling;
+    settings.players = 2;
+    let mut section = Section::new(RATE, &seeds(1));
+    let _ = played(&mut section, &settings, true, 100_000);
+    settings.players = 12;
+    let _ = played(&mut section, &settings, false, 4_800);
+    let turns = (0..96_000)
+        .filter(|_| {
+            let _ = played(&mut section, &settings, false, 1);
+            section.players[11].string.turned()
+        })
+        .count();
+    // Two turns at 6.5 times in a second, for two seconds.
+    assert!((25..=27).contains(&turns), "{turns}");
+    let clocks = [0, 11].map(|number| section.players[number].string.state.tremble);
+    assert!((clocks[0] - clocks[1]).abs() < 1e-3, "{clocks:?}");
 }
 
 /// Players who join or leave during a note make no step larger than the sound's
@@ -55,7 +118,7 @@ fn players_differ_around_the_middle() {
 #[test]
 fn players_come_and_go_without_a_click() {
     let of = |players: usize| Settings { players, ..VIOLINS };
-    let mut section = Section::new(RATE, 1);
+    let mut section = Section::new(RATE, &seeds(1));
     let few = played(&mut section, &of(2), true, 48_000);
     let joining = played(&mut section, &of(12), false, 48_000);
     let leaving = played(&mut section, &of(2), false, 48_000);
@@ -63,7 +126,7 @@ fn players_come_and_go_without_a_click() {
     let own = step(&few[4_800..]);
     for (what, sound) in [("joining", &joining), ("leaving", &leaving)] {
         let found = step(&sound[..4_800]);
-        assert!(found < 1.5 * own, "{what}: {found} beside {own}");
+        assert!(found < 1.5 * own, "{what}: {found} against {own}");
     }
     let ratio = size(&joining[24_000..]) / size(&few[24_000..]);
     assert!((0.5..2.0).contains(&ratio), "{ratio}");
@@ -73,7 +136,7 @@ fn players_come_and_go_without_a_click() {
 /// Nobody misses a note while their lateness moves.
 #[test]
 fn a_moving_lateness_loses_no_note() {
-    let mut section = Section::new(RATE, 1);
+    let mut section = Section::new(RATE, &seeds(1));
     let mut settings = VIOLINS;
     settings.each.technique = Technique::Bounced;
     for i in 0..96_000 {
@@ -94,31 +157,47 @@ fn a_moving_lateness_loses_no_note() {
 /// Reset is the same as new, with the seed it is given.
 #[test]
 fn reset_is_new() {
-    let mut section = Section::new(RATE, 1);
+    let mut section = Section::new(RATE, &seeds(1));
     let _ = played(&mut section, &VIOLINS, true, 4_800);
-    section.reset(7);
-    assert_eq!(section, Section::new(RATE, 7));
+    section.reset(&seeds(7));
+    assert_eq!(section, Section::new(RATE, &seeds(7)));
 }
 
 /// A copy goes on as the first one does, and one for another rate is refused.
 #[test]
 fn a_copy_goes_on() {
-    let mut first = Section::new(RATE, 1);
+    let mut first = Section::new(RATE, &seeds(1));
     let _ = played(&mut first, &VIOLINS, true, 9_600);
-    let mut second = Section::new(RATE, 5);
+    let mut second = Section::new(RATE, &seeds(5));
     assert!(second.copy_from(&first));
     let same = |section: &mut Section| played(section, &VIOLINS, false, 9_600);
     assert_eq!(same(&mut first), same(&mut second));
-    assert!(!Section::new(44_100.0, 1).copy_from(&first));
+    assert!(!Section::new(44_100.0, &seeds(1)).copy_from(&first));
 }
 
 /// Each player has their own noise.
 #[test]
 fn no_two_players_share_their_noise() {
-    let section = Section::new(RATE, 1);
+    let section = Section::new(RATE, &seeds(1));
     for (i, one) in section.players.iter().enumerate() {
         for other in &section.players[i + 1..] {
             assert_ne!(one.string.state.hair, other.string.state.hair);
         }
     }
+}
+
+/// A peak passes untouched up to where the bend starts, always rises, and never comes to
+/// full scale.
+#[test]
+fn a_peak_bends_and_never_arrives() {
+    for x in [0.0, 0.5, -0.79, 0.8] {
+        assert_eq!(bent(x), x);
+    }
+    let mut last = 0.0;
+    for step in 0..5_000 {
+        let now = bent(step as f32 * 1e-3);
+        assert!(now >= last && now < 1.0, "{step}: {now}");
+        last = now;
+    }
+    assert_eq!(bent(-2.0), -bent(2.0));
 }

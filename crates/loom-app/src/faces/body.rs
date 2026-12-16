@@ -37,6 +37,8 @@ pub(crate) fn now(
     else {
         return BodyNow::default();
     };
+    // What falls to rest is last sent somewhere under half a step, so that is rest.
+    let moving = |value: f32| if crate::lights::level(value) == 0 { 0.0 } else { value };
     let read = |name: &str| {
         let index = face.reads.iter().position(|read| *read == name)?;
         d.display_index(name)?;
@@ -44,9 +46,9 @@ pub(crate) fn now(
         value.is_finite().then_some(value)
     };
     BodyNow {
-        swing: read(swing).unwrap_or(0.0),
+        swing: read(swing).map_or(0.0, moving),
         rings: read(rings).unwrap_or(0.0),
-        rattle: rattle.and_then(read).unwrap_or(0.0),
+        rattle: rattle.and_then(read).map_or(0.0, moving),
         moves: moves.and_then(read),
     }
 }
@@ -66,18 +68,44 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
     }
 }
 
-/// The face's value: its picture, its handle, its readout, and its spoken
-/// line in sentences, for a module running `voices` voices. The swing, the rattle,
-/// and the hand are neither spoken nor in the picture: they never hold still, so
-/// the overlay draws them.
-pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: BodyNow, voices: u32) -> FaceValue {
+/// The words at the face's corner for what it reads `now`, or none before the module
+/// has run. They follow a note's pitch, so they are a live value and not in the
+/// picture.
+pub(crate) fn corner(face: &FaceSpec, node: &Node, now: BodyNow) -> String {
+    let FaceDraw::Body { words, .. } = face.draws else {
+        return String::new();
+    };
+    match words(&node.params) {
+        loom_core::BodyWords::Time(word) if now.rings > 0.0 => {
+            let time = loom_core::seconds_text(f64::from(now.rings), None);
+            format!("{word} {time}")
+        }
+        loom_core::BodyWords::Time(_) => String::new(),
+        loom_core::BodyWords::Says(word) => word.to_string(),
+        loom_core::BodyWords::Counts(count, what) => format!("{count} {what}"),
+    }
+}
+
+/// What the spoken line adds to the face's value: its `corner` words, and which voice
+/// it is when the module runs `voices` voices.
+pub(crate) fn live_words(corner: &str, voices: u32) -> Vec<String> {
+    let mut words = Vec::new();
+    if !corner.is_empty() {
+        words.push(format!("{corner}."));
+    }
+    if voices > 1 {
+        words.push(super::VOICE_ONE.to_string());
+    }
+    words
+}
+
+/// The face's value: its picture, its handle, its readout, and the still part of its
+/// spoken line in sentences. The swing, the rattle, and the hand are neither spoken
+/// nor in the picture: they never hold still, so the overlay draws them.
+pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Body {
-        shape: of,
-        place,
-        glow,
-        words,
-        ..
+        shape: of, place, glow, ..
     } = face.draws
     else {
         return FaceValue::default();
@@ -100,28 +128,12 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         }
         readouts.push((spec.label.to_string(), words));
     }
-    let corner = match words(params) {
-        loom_core::BodyWords::Time(word) if now.rings > 0.0 => {
-            let time = loom_core::seconds_text(f64::from(now.rings), None);
-            format!("{word} {time}")
-        }
-        loom_core::BodyWords::Time(_) => String::new(),
-        loom_core::BodyWords::Says(word) => word.to_string(),
-        loom_core::BodyWords::Counts(count, what) => format!("{count} {what}"),
-    };
-    if !corner.is_empty() {
-        parts.push(format!("{corner}."));
-    }
-    if voices > 1 {
-        parts.push(super::VOICE_ONE.to_string());
-    }
     let picture = BodyPicture {
         shape,
         place: place(params),
         glow: glow
             .and_then(|name| d.param_index(name))
             .map_or(0.0, |index| d.params[index].normalize(params[index])),
-        corner,
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);

@@ -10,9 +10,8 @@ use loom_core::{
     PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::shaken::{Instrument, Play, Settings, Shaken, stroke_for};
-use loom_rt::Smoothed;
 
-use super::{GLIDE, bounded, strength};
+use super::{GLIDE, Knobs, bounded, strength};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -147,18 +146,20 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .percent()
         .shown_when("instrument", SHAKEN),
         ParamSpec {
             name: "settling",
             label: "Settling",
-            description: "How long they go on after a stroke, beside the real one: 1 is the real one.",
+            description: "How long they go on after a stroke: 1 is as long as the real one, and 2 is twice as long.",
             min: 0.3,
             max: 4.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic()
         .shown_when("instrument", SHAKEN),
         ParamSpec {
@@ -171,6 +172,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "mm",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic()
         .shown_when("instrument", &[GUIRO]),
         ParamSpec {
@@ -183,40 +185,44 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "m/s",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic()
         .shown_when("instrument", &[GUIRO]),
         ParamSpec {
             name: "size",
             label: "Size",
-            description: "How big it is beside the real one: 1 is the real one. A bigger one is lower.",
+            description: "How big it is: 1 is the size of the real one. A bigger one is lower.",
             min: 0.6,
             max: 1.6,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic(),
         ParamSpec {
             name: "ring",
             label: "Ring",
-            description: "How long each hit rings beside the real one: 1 is the real one, and 2 twice as long.",
+            description: "How long each hit rings: 1 is as long as on the real one, and 2 is twice as long.",
             min: 0.3,
             max: 3.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic(),
         ParamSpec {
-            name: "softness",
-            label: "Softness",
-            description: "Duller hits, as of softer beads or a softer stick.",
+            name: "hardness",
+            label: "Hardness",
+            description: "How hard the beads or the stick are: more is brighter. 50% is the instrument's usual one.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            default: 0.5,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .percent(),
         seed_param("Picks the hits. The same seed gives the same hits."),
     ],
@@ -236,7 +242,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(4, 10, "notches"),
             Widget::knob(8, 10, "stroke"),
             Widget::knob(12, 10, "ring"),
-            Widget::knob(16, 10, "softness"),
+            Widget::knob(16, 10, "hardness"),
         ],
     ),
     displays: &[
@@ -295,7 +301,7 @@ const GLIDING: [usize; KNOBS] = [
     ShakerAndScraper::STROKE,
     ShakerAndScraper::SIZE,
     ShakerAndScraper::RING,
-    ShakerAndScraper::SOFTNESS,
+    ShakerAndScraper::HARDNESS,
 ];
 
 /// State for `loom.acoustic.shaker-and-scraper`.
@@ -305,7 +311,7 @@ struct ShakerAndScraper {
     gate: EdgeDetector,
     instrument: f32,
     /// One for each of [`GLIDING`].
-    knobs: [Smoothed; KNOBS],
+    knobs: Knobs<KNOBS>,
     /// The knob's seed, the seed in use, and the copy it was taken for.
     seed: u32,
     active: u32,
@@ -325,7 +331,7 @@ impl ShakerAndScraper {
     const STROKE: usize = param_index!(SHAKER_AND_SCRAPER, "stroke");
     const SIZE: usize = param_index!(SHAKER_AND_SCRAPER, "size");
     const RING: usize = param_index!(SHAKER_AND_SCRAPER, "ring");
-    const SOFTNESS: usize = param_index!(SHAKER_AND_SCRAPER, "softness");
+    const HARDNESS: usize = param_index!(SHAKER_AND_SCRAPER, "hardness");
     const SEED: usize = param_index!(SHAKER_AND_SCRAPER, "seed");
 
     /// An instrument at rest, with every parameter at its default.
@@ -336,7 +342,7 @@ impl ShakerAndScraper {
             shaken: Shaken::new(config.sample_rate, word(seed, 0)),
             gate: EdgeDetector::new(),
             instrument: default(Self::INSTRUMENT),
-            knobs: GLIDING.map(|index| Smoothed::new(default(index), config.sample_rate, GLIDE)),
+            knobs: Knobs::new(SHAKER_AND_SCRAPER.params, GLIDING, config.sample_rate),
             seed,
             active: seed,
             channel: 0,
@@ -373,12 +379,12 @@ impl Module for ShakerAndScraper {
         let seed = io.param(Self::SEED);
         let ([motion, gate, velocity], [out]) = io.split::<3, 1>();
         for i in 0..out.len() {
-            let own = self.knobs.each_mut().map(Smoothed::tick);
+            let own = self.knobs.tick();
             let knobs: [f32; KNOBS] = core::array::from_fn(|k| {
                 let spec = &SHAKER_AND_SCRAPER.params[GLIDING[k]];
                 bounded(spec, params[k].at_or(i, own[k]))
             });
-            let [beads, settling, notches, stroke, size, ring, softness] = knobs;
+            let [beads, settling, notches, stroke, size, ring, hardness] = knobs;
             let next = seed.map_or(i, self.seed, seed_from);
             if next != self.active {
                 self.reseed(next);
@@ -396,7 +402,7 @@ impl Module for ShakerAndScraper {
                 stroke,
                 size,
                 ring,
-                softness,
+                hardness,
             };
             let strike = self.gate.rising(gate[i]).then(|| strength(velocity[i]));
             let play = Play {
@@ -415,9 +421,10 @@ impl Module for ShakerAndScraper {
 
     fn set_param(&mut self, index: usize, value: f32) {
         let value = bounded(&SHAKER_AND_SCRAPER.params[index], value);
-        if let Some(k) = GLIDING.iter().position(|&gliding| gliding == index) {
-            self.knobs[k].set_target(value);
-        } else if index == Self::SEED {
+        if self.knobs.set(index, value) {
+            return;
+        }
+        if index == Self::SEED {
             self.seed = seed_from(value);
             self.reseed(self.seed);
         } else if index == Self::INSTRUMENT {
@@ -427,8 +434,7 @@ impl Module for ShakerAndScraper {
 
     /// The knobs report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        let k = GLIDING.iter().position(|&gliding| gliding == index)?;
-        self.knobs[k].gliding()
+        self.knobs.gliding(index)
     }
 
     /// How hard it plays, how long that lasts, and where the hand is.
@@ -446,10 +452,7 @@ impl Module for ShakerAndScraper {
         self.shaken.reset(word(self.active, self.channel));
         self.gate.reset();
         self.hand = 0.0;
-        for knob in &mut self.knobs {
-            let target = knob.target();
-            knob.reset(target);
-        }
+        self.knobs.settle();
     }
 }
 

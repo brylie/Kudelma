@@ -9,11 +9,14 @@ use loom_core::{
     PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use loom_dsp::skins::{Instrument, Settings, Skin};
-use loom_rt::Smoothed;
 
-use super::{GLIDE, STILL, bounded, note, strength};
+use super::{GLIDE, Knobs, STILL, bounded, note, strength};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
+
+/// The longest ring that the face tells, in seconds: the lowest timpani's can be
+/// longer.
+const LONGEST: f32 = 120.0;
 
 /// The snare drum's place in the list, whose wires have controls.
 const SNARE: u32 = 3;
@@ -138,23 +141,23 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "pitch_drop",
             label: "Pitch drop",
-            description: "How far a hard stroke falls to its note, beside the real drum: 0 is not at all, and 1 is the real one.",
+            description: "How far a hard stroke falls to its note: 0 is not at all, 1 is as far as the real drum, and 2 is twice as far.",
             min: 0.0,
             max: 3.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }.smooth(GLIDE),
         ParamSpec {
             name: "ring",
             label: "Ring",
-            description: "How long it rings beside the real drum: 1 is the real one, and 2 twice as long.",
+            description: "How long it rings: 1 is as the real drum does, and 2 is twice as long.",
             min: 0.2,
             max: 3.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        }
+        }.smooth(GLIDE)
         .logarithmic(),
         ParamSpec {
             name: "damp",
@@ -165,7 +168,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        }
+        }.smooth(GLIDE)
         .percent(),
         ParamSpec {
             name: "snares",
@@ -176,7 +179,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
             default: 0.6,
             unit: "",
             options: ParamOptions::DEFAULT,
-        }
+        }.smooth(GLIDE)
         .percent()
         .shown_when("instrument", &[SNARE]),
         ParamSpec {
@@ -188,7 +191,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
             default: 0.4,
             unit: "",
             options: ParamOptions::DEFAULT,
-        }
+        }.smooth(GLIDE)
         .percent()
         .shown_when("instrument", &[SNARE]),
         seed_param("Picks the noise of the wires. The same seed gives the same noise.")
@@ -223,11 +226,11 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "rings",
             label: "Rings",
-            description: "How long this note takes to fall 60 dB.",
+            description: "How long this note takes to fall 60 dB, with Ring and Damp counted in.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
-                max: 120.0,
+                max: LONGEST,
                 unit: "s",
                 format: DisplayFormat::Number { decimals: 1 },
             },
@@ -264,11 +267,7 @@ struct Drum {
     hardness: f32,
     position: f32,
     /// The controls that act at once.
-    pitch_drop: Smoothed,
-    ring: Smoothed,
-    damp: Smoothed,
-    snares: Smoothed,
-    snare_tension: Smoothed,
+    knobs: Knobs<5>,
     /// The knob's seed, the seed in use, and the copy it was taken for.
     seed: u32,
     active: u32,
@@ -294,10 +293,18 @@ impl Drum {
     const SNARE_TENSION: usize = param_index!(DRUM, "snare_tension");
     const SEED: usize = param_index!(DRUM, "seed");
 
+    /// The controls that act at once.
+    const GLIDING: [usize; 5] = [
+        Self::PITCH_DROP,
+        Self::RING,
+        Self::DAMP,
+        Self::SNARES,
+        Self::SNARE_TENSION,
+    ];
+
     /// A drum at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
         let default = |i: usize| DRUM.params[i].default;
-        let smoothed = |i: usize| Smoothed::new(default(i), config.sample_rate, GLIDE);
         let seed = default(Self::SEED) as u32;
         Self {
             skin: Skin::new(config.sample_rate, word(seed, 0)),
@@ -305,11 +312,7 @@ impl Drum {
             instrument: default(Self::INSTRUMENT),
             hardness: default(Self::HARDNESS),
             position: default(Self::POSITION),
-            pitch_drop: smoothed(Self::PITCH_DROP),
-            ring: smoothed(Self::RING),
-            damp: smoothed(Self::DAMP),
-            snares: smoothed(Self::SNARES),
-            snare_tension: smoothed(Self::SNARE_TENSION),
+            knobs: Knobs::new(DRUM.params, Self::GLIDING, config.sample_rate),
             seed,
             active: seed,
             channel: 0,
@@ -323,18 +326,6 @@ impl Drum {
     fn reseed(&mut self, seed: u32) {
         self.active = seed;
         self.skin.reseed(word(seed, self.channel));
-    }
-
-    /// The parameter at `index` that glides, if it is one.
-    fn gliding(&mut self, index: usize) -> Option<&mut Smoothed> {
-        match index {
-            Self::PITCH_DROP => Some(&mut self.pitch_drop),
-            Self::RING => Some(&mut self.ring),
-            Self::DAMP => Some(&mut self.damp),
-            Self::SNARES => Some(&mut self.snares),
-            Self::SNARE_TENSION => Some(&mut self.snare_tension),
-            _ => None,
-        }
     }
 }
 
@@ -350,11 +341,7 @@ impl Module for Drum {
         self.instrument = other.instrument;
         self.hardness = other.hardness;
         self.position = other.position;
-        self.pitch_drop = other.pitch_drop;
-        self.ring = other.ring;
-        self.damp = other.damp;
-        self.snares = other.snares;
-        self.snare_tension = other.snare_tension;
+        self.knobs = other.knobs;
         self.seed = other.seed;
         self.active = other.active;
         self.channel = other.channel;
@@ -384,17 +371,18 @@ impl Module for Drum {
         // With nothing in Pitch, each drum plays its own note (drum.md, Ports).
         let own_note = io.uses_default(Self::PITCH);
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
-        let mut rings = 1.0;
+        let mut last = None;
         for i in 0..out.len() {
+            let [own_drop, own_ring, own_damp, own_snares, own_tension] = self.knobs.tick();
             let own = [
                 self.instrument,
                 self.hardness,
                 self.position,
-                self.pitch_drop.tick(),
-                self.ring.tick(),
-                self.damp.tick(),
-                self.snares.tick(),
-                self.snare_tension.tick(),
+                own_drop,
+                own_ring,
+                own_damp,
+                own_snares,
+                own_tension,
             ];
             let [instrument, hardness, position, drop, ring, damp, snares, tension] =
                 core::array::from_fn(|k| bounded(&DRUM.params[INDICES[k]], params[k].at_or(i, own[k])));
@@ -432,7 +420,7 @@ impl Module for Drum {
                 tension,
             };
             out[i] = self.skin.tick(&settings, stroke);
-            rings = ring;
+            last = Some(settings);
         }
         // At rest the face tells of the drum that the next stroke plays.
         let instrument = if self.skin.swing() < STILL {
@@ -441,7 +429,15 @@ impl Module for Drum {
             self.skin.instrument()
         };
         let hz = if own_note { instrument.usual_hz() } else { self.hz };
-        self.rings = instrument.rings_for(hz) * rings;
+        if let Some(settings) = last {
+            self.rings = Settings {
+                instrument,
+                hz,
+                ..settings
+            }
+            .rings()
+            .min(LONGEST);
+        }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -455,23 +451,14 @@ impl Module for Drum {
                 self.reseed(self.seed);
             }
             _ => {
-                if let Some(smoothed) = self.gliding(index) {
-                    smoothed.set_target(value);
-                }
+                self.knobs.set(index, value);
             }
         }
     }
 
     /// The controls that act at once report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        match index {
-            Self::PITCH_DROP => self.pitch_drop.gliding(),
-            Self::RING => self.ring.gliding(),
-            Self::DAMP => self.damp.gliding(),
-            Self::SNARES => self.snares.gliding(),
-            Self::SNARE_TENSION => self.snare_tension.gliding(),
-            _ => None,
-        }
+        self.knobs.gliding(index)
     }
 
     /// How far it swings, how long it rings, and how far its wires are thrown.
@@ -488,12 +475,10 @@ impl Module for Drum {
     fn reset(&mut self) {
         self.skin.reset(word(self.active, self.channel));
         self.gate.reset();
-        for index in 0..DRUM.params.len() {
-            if let Some(smoothed) = self.gliding(index) {
-                let target = smoothed.target();
-                smoothed.reset(target);
-            }
-        }
+        self.pitch = 0.0;
+        self.hz = note(0.0, 0.0);
+        self.rings = 0.0;
+        self.knobs.settle();
     }
 }
 

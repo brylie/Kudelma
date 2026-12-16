@@ -3,7 +3,7 @@
 use super::*;
 use crate::faces::tests::one;
 use loom_core::{ModuleDescriptor, ParamKey, param};
-use loom_modules::acoustic::{BARS_AND_BELLS, BOWED_STRING, SHAKER_AND_SCRAPER, STRING_SECTION};
+use loom_modules::acoustic::{BARS_AND_BELLS, BOWED_STRING, PLUCKED_STRING, SHAKER_AND_SCRAPER, STRING_SECTION};
 
 /// What the face says and draws for instrument `index`.
 fn shown(index: f32, now: BodyNow, voices: u32) -> FaceValue {
@@ -16,12 +16,16 @@ fn shown(index: f32, now: BodyNow, voices: u32) -> FaceValue {
     )
 }
 
-/// The same on the face of `module`, whose instruments are `list`.
+/// The same on the face of `module`, whose instruments are `list`, with its live words.
 fn shown_on(module: &'static ModuleDescriptor, list: ParamKey, index: f32, now: BodyNow, voices: u32) -> FaceValue {
     let (mut controller, id) = one(module);
     controller.set(id, list, index).unwrap();
     let face = module.face().expect("a face").1;
-    value(module, face, controller.graph().node(id).unwrap(), now, voices)
+    let node = controller.graph().node(id).unwrap();
+    let mut value = value(module, face, node);
+    let words = live_words(&corner(face, node, now), voices);
+    value.line = value.parts.iter().cloned().chain(words).collect::<Vec<_>>().join(" ");
+    value
 }
 
 /// The spoken line: its stable name first, then the place, the ring time,
@@ -66,23 +70,96 @@ fn each_instrument_has_its_shape() {
     }
 }
 
-/// A note struck in the app reaches the face: the body swings, and the ring
-/// time is told. A moving swing does not build the tile's picture again.
+/// The tile the tests show, and its face's widget.
+const SHOWN: (u32, usize) = (crate::module_view::MODULE, 0);
+
+/// `patch` in the app, with motion, and only the module's tile on screen.
+fn opened(patch: loom_patch::Patch) -> crate::App {
+    let mut app = crate::module_sheet::open(patch, crate::preferences::ReducedMotion::Off).unwrap();
+    app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
+    let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+        SHOWN.0,
+    ])));
+    app
+}
+
+/// One frame of 33 ms: the engine plays, the light thread's `tracker` reads the face's
+/// values as it does, and what changed reaches the app. Gives how the body moves.
+fn frame(app: &mut crate::App, tracker: &mut crate::lights::Tracker) -> loom_canvas::BodyLive {
+    app.process(1584);
+    let watch = app.watched_lights().expect("the face's reads");
+    let readings: Vec<f32> = watch.read().iter().map(|&(_, reading)| reading).collect();
+    if let Some(change) = tracker.read(&watch.lights, &readings, app.clock.now()) {
+        tracker.sent(&change);
+        let _ = app.send(crate::Message::Lights(change.snapshot));
+    }
+    app.clock.advance(std::time::Duration::from_millis(33));
+    app.session
+        .values
+        .body_live(SHOWN.0, SHOWN.1)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// A note struck in the app reaches the face: the body swings, and the ring time is
+/// told. Neither builds the canvas's controls again, also while each note has another
+/// pitch, and so another ring time.
 #[test]
 fn a_note_moves_the_body() {
-    let mut app = crate::module_sheet::open(
-        crate::module_view::driven(&BARS_AND_BELLS),
-        crate::preferences::ReducedMotion::Off,
-    )
-    .unwrap();
-    app.run_engine(24_000);
-    let widget = 0;
-    let module = crate::module_view::MODULE;
-    let values = &app.session.values;
-    let swing = values.body_live(module, widget).expect("a swing").swing;
-    assert!(swing > 0.0 && swing <= 1.0, "{swing}");
-    let text = values.face_text(module, widget).expect("a description");
-    assert!(text.contains("Rings "), "{text}");
+    let (module, widget) = SHOWN;
+    for descriptor in [&BARS_AND_BELLS, &PLUCKED_STRING] {
+        let mut app = opened(crate::module_view::driven(descriptor));
+        let mut tracker = crate::lights::Tracker::default();
+        for _ in 0..4 {
+            frame(&mut app, &mut tracker);
+        }
+        let before = app.session.values.generation();
+        let mut told = std::collections::BTreeSet::new();
+        let mut highest = 0.0f32;
+        for _ in 0..60 {
+            let live = frame(&mut app, &mut tracker);
+            assert!((0.0..=1.0).contains(&live.swing), "{}", live.swing);
+            highest = highest.max(live.swing);
+            let text = app.session.values.face_text(module, widget).expect("a description");
+            assert!(text.contains(&format!("{}.", live.corner)), "{text}");
+            assert!(app.face_line(module, widget).unwrap().contains(&live.corner));
+            told.insert(live.corner);
+        }
+        assert!(highest > 0.1, "{}: {highest}", descriptor.id);
+        assert!(told.len() > 1, "{}: one ring time, {told:?}", descriptor.id);
+        assert!(told.iter().all(|words| words.starts_with("Rings ")), "{told:?}");
+        assert_eq!(app.session.values.generation(), before, "{}", descriptor.id);
+    }
+}
+
+/// Beads that have settled are at rest on the face, though the last swing that the
+/// light thread sends is a little above 0.
+#[test]
+fn settled_beads_are_at_rest() {
+    let mut patch = crate::module_view::hollow(&SHAKER_AND_SCRAPER);
+    crate::module_view::sources::hold(&mut patch, "gate", 1.0);
+    let mut app = opened(patch);
+    let mut tracker = crate::lights::Tracker::default();
+    let swings: Vec<f32> = (0..90).map(|_| frame(&mut app, &mut tracker).swing).collect();
+    assert!(swings.iter().any(|&swing| swing > 0.1), "the beads never flew");
+    let sent = app.session.lights[&(SHOWN.0, SHOWN.1, 0)];
+    assert!(sent > 0.0, "the last swing sent is 0, so this tests nothing");
+    assert_eq!(swings.last(), Some(&0.0));
+}
+
+/// A body has a row for its readout only while it shows a handle: a shaker has none, and
+/// neither have the bells, which do not use Position.
+#[test]
+fn only_a_handle_has_a_readout_row() {
+    let rows = |module: &'static ModuleDescriptor, instrument: f32| {
+        let (_, face) = module.face().expect("a face");
+        let mut values: Vec<f32> = module.params.iter().map(|spec| spec.default).collect();
+        values[module.param_index("instrument").expect("a list")] = instrument;
+        crate::faces::view(module, face, 12, 6, &values).readout_rows
+    };
+    assert_eq!(rows(&SHAKER_AND_SCRAPER, 0.0), 0);
+    assert_eq!(rows(&BARS_AND_BELLS, 0.0), 1, "a marimba");
+    assert_eq!(rows(&BARS_AND_BELLS, 4.0), 0, "tubular bells");
 }
 
 /// A shaker tells how long its beads take to settle, and a scraper how long its

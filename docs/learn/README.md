@@ -16,7 +16,9 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Hot patching](hot-patching.md) | Why a new cable into a running patch can click, what state must carry over, and why a crossfade does not hide a cold start. |
 | [Endless pitch](endless-pitch.md) | Why a tone made of octaves under a fixed window seems to rise forever, and why the window must be fixed. |
 | [Stutter and tape stop](stutter-and-tape-stop.md) | How a stutter loops what just happened, why its seams need a splice that sums to 1, and how a tape stop is a read whose speed falls. |
-| [Plucked strings](plucked-strings.md) | How a loop one period long turns a burst of noise into a string, why higher notes die sooner, and how the pick point and a harder pluck change the tone. |
+| [Plucked strings](plucked-strings.md) | How a loop one period long turns a burst of noise into a string, why higher notes die sooner, how the pick point and a harder pluck change the tone, and why a guitar's body can come before its string. |
+| [How struck things ring](how-struck-things-ring.md) | What a mode is, why the ratios of a few sines tell a bar from a bell from a skin, how the place and the mallet choose among them, and how many small hits make a maraca. |
+| [How a bow sticks and slips](how-a-bow-sticks-and-slips.md) | Why a steady bow makes a string swing, why the string and not the bow keeps time, what too much weight does, and why a bow's end shapes music. |
 | [Feedback loops and the unit delay](feedback-loops.md) | Why a loop needs a one-sample delay, why loops run one sample at a time, and where the compiler puts the delay. |
 | [Reading a patch by ear](reading-a-patch-by-ear.md) | Why a screen reader needs an overview before details, why the outline lists modules in signal-flow order, and why it handles its own keys. |
 | [Phase modulation and FM](phase-modulation.md) | Why phase modulation keeps the pitch and exponential FM detunes, what the index means in cycles and radians, where the sidebands go, and where the sound starts to alias. |

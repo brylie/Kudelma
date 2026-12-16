@@ -1,7 +1,7 @@
 //! Drum against its specification.
 
 use super::*;
-use crate::acoustic::playing::{self, bend, held, play, size};
+use crate::acoustic::playing::{self, bend, brightness, held, play, play_as, size};
 use loom_core::signal::pitch;
 use loom_core::testing::run;
 
@@ -25,12 +25,6 @@ fn hit(drum: &mut dyn Module, hz: f32, velocity: f32, frames: usize) -> Vec<f32>
 fn rest(drum: &mut dyn Module, hz: f32, frames: usize) -> Vec<f32> {
     let still = vec![0.0; frames];
     play(drum, 512, &[&vec![signal(hz); frames], &still, &still], 1)
-}
-
-/// How bright a sound is: its steps beside its size.
-fn brightness(sound: &[f32]) -> f32 {
-    let steps: Vec<f32> = sound.windows(2).map(|x| x[1] - x[0]).collect();
-    size(&steps) / size(sound)
 }
 
 /// What the face reads: the swing, the ring time, and the rattle.
@@ -202,6 +196,26 @@ fn a_jump_makes_no_click() {
     }
 }
 
+/// The wires make no click either. They are noise, so a jump is compared with the
+/// noise before it and the noise it settles on.
+#[test]
+fn a_jump_of_the_wires_makes_no_click() {
+    for index in [Drum::SNARES, Drum::SNARE_TENSION] {
+        let spec = &DRUM.params[index];
+        for (from, to) in [(spec.min, spec.max), (spec.max, spec.min)] {
+            let jumps = |from: f32, to: f32| {
+                let mut drum = make(&[(Drum::INSTRUMENT, SNARE as f32), (index, from)]);
+                let _ = hit(&mut *drum, 185.0, 1.0, 1200);
+                drum.set_param(index, to);
+                bend(&rest(&mut *drum, 185.0, 4800))
+            };
+            let still = jumps(from, from).max(jumps(to, to));
+            let moved = jumps(from, to);
+            assert!(moved < 1.5 * still + 1e-3, "{} {from}: {moved}, not {still}", spec.name);
+        }
+    }
+}
+
 /// The same strokes give the same samples in any block size and on any run.
 #[test]
 fn any_block_size_plays_the_same() {
@@ -271,4 +285,37 @@ fn the_displays_tell_the_stroke() {
     let _ = rest(&mut *drum, 185.0, 48_000);
     let later = read(&*drum);
     assert!(later[0] < 0.2 * swing && later[2] < 0.2 * rattle, "{later:?}");
+}
+
+/// A second voice has noise in the wires of its own, from the same Seed.
+#[test]
+fn each_voice_has_its_own_noise() {
+    let frames = 4800;
+    let (low, up) = (vec![0.0; frames], vec![1.0; frames]);
+    let inputs: [&[f32]; 3] = [&low, &up, &up];
+    let voice = |voice| play_as(voice, &mut *make(&[(Drum::INSTRUMENT, SNARE as f32)]), &inputs, 1);
+    assert_eq!(voice(1), voice(1));
+    assert_ne!(voice(1), voice(2));
+}
+
+/// The ring time that the face tells counts the hand on the skin.
+#[test]
+fn the_ring_time_counts_damp() {
+    let told = |damp| {
+        let mut drum = make(&[(Drum::DAMP, damp)]);
+        let _ = rest(&mut *drum, 110.0, 4800);
+        read(&*drum)[1]
+    };
+    assert!(told(1.0) < 0.05 && told(0.0) > 0.2, "{} {}", told(1.0), told(0.0));
+}
+
+/// After a reset the module plays as a new one does, on the note it starts with.
+#[test]
+fn a_reset_forgets_the_note() {
+    let mut drum = make(&[]);
+    let _ = hit(&mut *drum, 300.0, 1.0, 4800);
+    drum.reset();
+    let mut new = make(&[]);
+    assert_eq!(read(&*drum), read(&*new));
+    assert_eq!(hit(&mut *drum, 90.0, 1.0, 4800), hit(&mut *new, 90.0, 1.0, 4800));
 }

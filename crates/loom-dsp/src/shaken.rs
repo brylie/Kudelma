@@ -102,19 +102,20 @@ pub struct Settings {
     pub instrument: Instrument,
     /// How many beads, from 0 to 1. Not on the güiro.
     pub beads: f32,
-    /// How long they go on beside the usual time, above 0. Not on the güiro.
+    /// How long they go on, as a multiple of the usual time, above 0. Not on the güiro.
     pub settling: f32,
     /// How far apart the notches are, in metres, above 0. On the güiro alone.
     pub notches: f32,
     /// How fast a gate moves the stick, in metres a second, above 0. On the güiro
     /// alone.
     pub stroke: f32,
-    /// How large it is beside the usual one, above 0. A bigger one is lower.
+    /// How large it is, as a multiple of the usual one, above 0. A bigger one is lower.
     pub size: f32,
-    /// How long each hit rings beside the usual time, above 0.
+    /// How long each hit rings, as a multiple of the usual time, above 0.
     pub ring: f32,
-    /// How dull each hit is, from 0 to 1.
-    pub softness: f32,
+    /// How hard the beads or the stick are, from 0, the dullest, to 1, the brightest.
+    /// 0.5 is the instrument's usual one.
+    pub hardness: f32,
 }
 
 impl Settings {
@@ -130,7 +131,7 @@ impl Settings {
             stroke: 0.6,
             size: 1.0,
             ring: 1.0,
-            softness: 0.0,
+            hardness: 0.5,
         }
     }
 }
@@ -196,7 +197,7 @@ const MARACAS: Kind = Kind {
     throw: 0.006,
     thump: 0.0,
     back: 0.45,
-    level: 0.24,
+    level: 0.2,
 };
 
 /// A metal tube with steel shot. Most of its sound is above 6 kHz.
@@ -214,7 +215,7 @@ const SHAKER: Kind = Kind {
     throw: 0.02,
     thump: 0.0,
     back: 0.6,
-    level: 0.19,
+    level: 0.13,
 };
 
 /// Pairs of small plates in a frame with a skin.
@@ -241,7 +242,7 @@ const TAMBOURINE: Kind = Kind {
     throw: 0.004,
     thump: 0.5,
     back: 0.4,
-    level: 0.3,
+    level: 0.22,
 };
 
 /// Two dozen small round bells with a ball in each, no two alike.
@@ -319,9 +320,9 @@ const MOST_HITS: usize = 8;
 /// How long a hand or a stick touches the skin of the tambourine, in seconds.
 const TOUCH: f32 = 0.002;
 
-/// How much of the difference in loudness is taken away when there are more hits
-/// or longer modes, as a power of either. Random hits add up as the root of how
-/// many ring at once, so 0.5 would take away all of it.
+/// How much of the difference in loudness is taken away when there are more hits,
+/// as a power of how many. Random hits add up as the root of how many ring at once, so
+/// 0.5 would take away all of it.
 const EVENED: f32 = 0.25;
 
 /// How long the notched part is, in metres: the way from one end of the hand's
@@ -338,7 +339,7 @@ const STARTS: f32 = 0.012;
 /// middle notches.
 const KNOCKS: f32 = 120.0;
 
-/// How hard the hand alone presses the stick, beside a full stroke.
+/// How hard the hand alone presses the stick, compared with a full stroke.
 const HAND_PRESSES: f32 = 0.5;
 
 /// The speed of the stick that the face shows as a full one, in metres a second.
@@ -351,10 +352,28 @@ fn settled(value: f32) -> f32 {
     if value.abs() < 1e-12 { 0.0 } else { value }
 }
 
+/// Where soft beads begin to lose the high modes, and hard ones the low modes, in
+/// hertz. Our own numbers.
+const SOFT_HZ: f32 = 3000.0;
+const HARD_HZ: f32 = 6000.0;
+
+/// How loud a mode at `hz` is for beads of `hardness`, compared with the usual ones. Soft
+/// beads touch for longer, and wake less of what is high. The numbers of a kind are
+/// for its usual beads, so harder ones take away what is low instead.
+fn colours(hardness: f32, hz: f32) -> f32 {
+    if hardness <= 0.5 {
+        1.0 / (1.0 + (1.0 - 2.0 * hardness) * (hz / SOFT_HZ).powi(2))
+    } else {
+        let high = (hz / HARD_HZ).powi(2);
+        1.0 - (2.0 * hardness - 1.0) / (1.0 + high)
+    }
+}
+
 /// How loud each hit is when `often` come in a second, where `usual` is the
-/// usual number, and the modes ring `ring` times as long.
+/// usual number, and the modes ring `ring` times as long. Longer ones add up, and all of
+/// that is taken away. Shorter ones are not made louder, as each is as high as it was.
 fn evens(usual: f32, often: f32, ring: f32) -> f32 {
-    (usual / (often.max(1.0) * ring)).powf(EVENED)
+    (usual / often.max(1.0)).powf(EVENED) / ring.max(1.0).sqrt()
 }
 
 /// One shaken or scraped instrument and the hand that plays it.
@@ -377,7 +396,7 @@ pub struct Shaken {
     rate: f32,
     seed: u32,
     ring: Ring<MODES>,
-    /// The size, ring, and softness the modes are tuned to.
+    /// The size, ring, and hardness the modes are tuned to.
     tuned: Option<[f32; 3]>,
     wait: u32,
     hand: Hand,
@@ -558,7 +577,7 @@ impl Shaken {
     }
 
     /// Tunes the modes now and then, when a setting is new. A bigger one is
-    /// lower, and a soft one is duller.
+    /// lower, and a hard one is brighter.
     #[inline]
     fn look(&mut self, wanted: [f32; 3]) {
         if self.wait > 0 {
@@ -571,18 +590,27 @@ impl Shaken {
             return;
         }
         self.tuned = Some(wanted);
-        let [size, ring, softness] = wanted;
+        let [size, ring, hardness] = wanted;
         let kind = self.instrument.kind();
+        // What strikes the skin of a tambourine is the hand, and not the jingles.
+        let skin = if kind.thump > 0.0 { SKIN } else { 0 };
+        let (mut before, mut after) = (0.0, 0.0);
+        for &(hz, _, level) in &kind.modes[skin..] {
+            before += level * level;
+            after += (level * colours(hardness, hz / size)).powi(2);
+        }
+        // As loud as the usual ones, so that Hardness changes the colour alone.
+        let even = (before / after).sqrt();
         for (k, &(hz, seconds, level)) in kind.modes.iter().enumerate() {
             let hz = hz / size;
-            let dull = 1.0 / (1.0 + softness * (hz / 3000.0).powi(2));
-            self.ring.set(k, hz, seconds * ring, level * dull * kind.level);
+            let coloured = if k < skin { 1.0 } else { even * colours(hardness, hz) };
+            self.ring.set(k, hz, seconds * ring, level * coloured * kind.level);
         }
     }
 
     /// The next sample.
     ///
-    /// The size, the ring, and the softness are read every 32 samples. Every
+    /// The size, the ring, and the hardness are read every 32 samples. Every
     /// other setting acts at once.
     #[inline]
     pub fn tick(&mut self, settings: &Settings, play: Play) -> f32 {
@@ -590,7 +618,7 @@ impl Shaken {
         if self.instrument != settings.instrument {
             self.become_one(settings.instrument);
         }
-        self.look([settings.size, settings.ring, settings.softness]);
+        self.look([settings.size, settings.ring, settings.hardness]);
         if self.instrument.is_scraped() {
             self.scrape(settings, play);
         } else {

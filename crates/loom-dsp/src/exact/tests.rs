@@ -144,3 +144,89 @@ fn edges() {
     assert_eq!(exp2(200.0), f32::INFINITY);
     assert_eq!(exp2(-200.0), 0.0);
 }
+
+/// `e^x` is within an ulp of the platform's.
+#[test]
+fn exp_is_close_to_the_platform() {
+    for i in -20_000..=20_000 {
+        let x = i as f32 * 1e-3;
+        let ulps = (exp(x).to_bits() as i64 - x.exp().to_bits() as i64).abs();
+        assert!(ulps <= 1, "{x}: {} against {}", exp(x), x.exp());
+    }
+}
+
+/// `e^x - 1` is close to the platform's, next to 0 too.
+#[test]
+fn exp_m1_is_close_to_the_platform() {
+    for x in [
+        0.0f32,
+        1e-30,
+        1e-7,
+        -1e-7,
+        3e-3,
+        0.2,
+        -0.3,
+        0.349,
+        0.351,
+        -0.36,
+        2.0,
+        -9.0,
+        20.0,
+    ] {
+        let (ours, theirs) = (exp_m1(x), x.exp_m1());
+        assert!((ours - theirs).abs() <= 3e-7 * theirs.abs(), "{x}: {ours} {theirs}");
+    }
+}
+
+/// The logarithm is close to the platform's from tiny to huge, near 1 too, and the
+/// edges give what it gives.
+#[test]
+fn ln_is_close_to_the_platform() {
+    for i in -60_000..=60_000 {
+        let x = (f64::from(i) * 0.011).exp();
+        let (ours, theirs) = (ln(x), x.ln());
+        assert!(
+            (ours - theirs).abs() <= 1e-15 * theirs.abs().max(1.0),
+            "{x}: {ours} {theirs}"
+        );
+    }
+    for x in [5e-324, 1e-310, f64::MIN_POSITIVE, f64::MAX] {
+        assert!((ln(x) - x.ln()).abs() < 1e-12, "{x}");
+    }
+    assert_eq!(ln(1.0), 0.0);
+    assert_eq!(ln(0.0), f64::NEG_INFINITY);
+    assert_eq!(ln(f64::INFINITY), f64::INFINITY);
+    assert!(ln(-1.0).is_nan() && ln(f64::NAN).is_nan());
+}
+
+/// The angle is close to the platform's all round the circle, at any distance.
+#[test]
+fn atan2_is_close_to_the_platform() {
+    for i in -31_415..=31_415 {
+        for far in [1e-9, 1.0, 1e9] {
+            let (up, along) = (f64::from(i) * 1e-4).sin_cos();
+            let (ours, theirs) = (atan2(far * up, far * along), (far * up).atan2(far * along));
+            assert!((ours - theirs).abs() < 1.5e-15, "{i}: {ours} {theirs}");
+        }
+    }
+    assert_eq!(atan2(0.0, 0.0), 0.0);
+    assert_eq!(atan2(0.0, -1.0), core::f64::consts::PI);
+    assert_eq!(atan2(-2.0, 0.0), -core::f64::consts::FRAC_PI_2);
+    assert!(atan2(f64::NAN, 1.0).is_nan() && atan2(1.0, f64::INFINITY).is_nan());
+}
+
+/// The same bits on every machine: taken from this code's own output, and CI checks
+/// them on another platform.
+#[test]
+fn ln_and_atan2_golden_bits() {
+    let cases: [(f64, f64, u64, u64); 4] = [
+        (0.3, 0.7, 0xbff3_4378_fcbd_a720, 0x3fd9_e9bf_3d20_dc73),
+        (2.5, -1.1, 0x3fed_5240_f0e0_e077, 0x3fff_c3cd_4a29_1e0f),
+        (1234.5, 6.0, 0x401c_7943_6f81_8745, 0x3ff9_0e13_0277_5fd7),
+        (1e-5, 1.0, 0xc027_069e_2aa2_aa5b, 0x3ee4_f8b5_88e0_6854),
+    ];
+    for (x, along, log, angle) in cases {
+        let got = (ln(x).to_bits(), atan2(x, along).to_bits());
+        assert_eq!(got, (log, angle), "{x} {along}: {:#x} {:#x}", got.0, got.1);
+    }
+}

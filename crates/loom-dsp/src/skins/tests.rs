@@ -2,6 +2,7 @@
 //! sound: tuning, rings, snares, and rolls.
 
 use super::*;
+use crate::testing::{level_at, subnormals};
 
 const RATE: f32 = 48_000.0;
 
@@ -201,4 +202,42 @@ fn reset_is_new() {
     let _ = play(&mut skin, &snare, Some(1.0), 1000);
     skin.reset(5);
     assert_eq!(skin, Skin::new(RATE, 5));
+}
+
+/// When a drum has died away, nothing is left that a processor is slow with.
+#[test]
+fn silence_is_exact() {
+    for drum in Instrument::ALL {
+        let settings = Settings::usual(drum, 110.0);
+        let mut skin = Skin::new(RATE, 1);
+        let _ = play(&mut skin, &settings, Some(1.0), 4_800);
+        for second in 0..60 {
+            let _ = play(&mut skin, &settings, None, 48_000);
+            let slow = subnormals(&skin);
+            assert!(slow.is_empty(), "{drum:?} after {second} s: {slow:?}");
+        }
+    }
+}
+
+/// The ring time that [`Settings::rings`] tells is the one that is heard, with a hand
+/// on it and without.
+#[test]
+fn the_ring_time_is_the_one_heard() {
+    for (ring, damp) in [(1.0, 0.0), (2.0, 0.0), (1.0, 0.5), (1.0, 1.0)] {
+        let settings = Settings {
+            ring,
+            damp,
+            drop: 0.0,
+            ..Settings::usual(Instrument::Timpani, 100.0)
+        };
+        let told = settings.rings();
+        let quarter = (0.25 * told * RATE) as usize;
+        let sound = play(&mut Skin::new(RATE, 1), &settings, Some(1.0), 4 * quarter);
+        let fall = level_at(RATE, &sound[quarter..2 * quarter], 100.0)
+            - level_at(RATE, &sound[2 * quarter..3 * quarter], 100.0);
+        assert!(
+            (fall - 15.0).abs() < 1.5,
+            "{ring} {damp}: {fall} dB in a quarter of {told} s"
+        );
+    }
 }

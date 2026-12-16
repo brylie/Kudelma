@@ -1,7 +1,7 @@
 //! Plucked String against its specification.
 
 use super::*;
-use crate::acoustic::playing::{self, bend, held, play, size};
+use crate::acoustic::playing::{self, bend, brightness, held, play, size};
 
 /// The module with these parameters set.
 fn make(params: &[(usize, f32)]) -> Box<dyn Module> {
@@ -18,12 +18,6 @@ fn pluck(string: &mut dyn Module, velocity: f32, key: usize, frames: usize) -> V
 fn rest(string: &mut dyn Module, frames: usize) -> Vec<f32> {
     let still = vec![0.0; frames];
     play(string, 512, &[&still, &still, &still], 1)
-}
-
-/// How bright a sound is: its steps beside its size.
-fn brightness(sound: &[f32]) -> f32 {
-    let steps: Vec<f32> = sound.windows(2).map(|x| x[1] - x[0]).collect();
-    size(&steps) / size(sound)
 }
 
 /// The defaults are the algorithm's usual playing, on every instrument.
@@ -230,4 +224,31 @@ fn the_displays_tell_the_note() {
     assert!((0.05..=1.0).contains(&early), "{early}");
     let _ = rest(&mut *string, 48_000);
     assert!(read(&*string)[0] < early);
+}
+
+/// The ring time that the face tells counts the hand on the string.
+#[test]
+fn the_ring_time_counts_damp() {
+    let told = |damp| {
+        let mut string = make(&[(Strings::DAMP, damp)]);
+        let _ = rest(&mut *string, 4800);
+        let mut values = [0.0; 2];
+        string.displays(&mut values);
+        values[1]
+    };
+    assert!(told(1.0) < 0.1 * told(0.0), "{} {}", told(1.0), told(0.0));
+}
+
+/// After a reset the module plays as a new one does.
+#[test]
+fn a_reset_forgets_the_note() {
+    let frames = 4800;
+    let (high, up) = (vec![0.2; frames], vec![1.0; frames]);
+    let mut string = make(&[]);
+    let _ = play(&mut *string, 512, &[&high, &up, &up], 1);
+    string.reset();
+    assert_eq!(
+        pluck(&mut *string, 1.0, 2400, frames),
+        pluck(&mut *make(&[]), 1.0, 2400, frames)
+    );
 }

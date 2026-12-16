@@ -4,7 +4,7 @@ use super::*;
 use crate::acoustic::bowing::{
     BOW_LENGTH, INSTRUMENT, POSITION, SPEED, TECHNIQUE, WEIGHT, instrument_of, shape, technique_of, words,
 };
-use crate::acoustic::playing::{self, RATE, bend, held, play, size};
+use crate::acoustic::playing::{self, RATE, bend, held, play, play_as, size};
 use loom_core::{BodyShape, BodyWords};
 use loom_dsp::bowed::{Instrument, Settings, Technique};
 
@@ -321,4 +321,15 @@ fn a_pluck_uses_what_its_controls_say() {
             }
         }
     }
+}
+
+/// A second voice has noise in the hair of its own, from the same Seed.
+#[test]
+fn each_voice_has_its_own_noise() {
+    let frames = 4800;
+    let (low, up) = (vec![0.0; frames], vec![1.0; frames]);
+    let inputs: [&[f32]; 4] = [&low, &up, &up, &low];
+    let voice = |voice| play_as(voice, &mut *make(&[]), &inputs, 3);
+    assert_eq!(voice(1), voice(1));
+    assert_ne!(voice(1), voice(2));
 }

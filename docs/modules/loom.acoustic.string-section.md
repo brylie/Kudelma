@@ -17,7 +17,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | The note, followed at once, for slides and vibrato. 0 is middle C, and +0.1 is one octave up. |
 | **Gate** (`gate`) | gate | 0 | The bow is on the string and moves while the gate is high. A rising edge starts a note. |
-| **Velocity** (`velocity`) | modulation | 1 | How fast the bow moves beside Speed, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
+| **Velocity** (`velocity`) | modulation | 1 | How much of Speed the bow has, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
 | **Arm** (`arm`) | modulation | 0 | Where the arm is, from -1 to 1, which is the length of the bow. Moving it draws the bow, with no gate needed. An LFO here plays. |
 
 ## Outputs
@@ -71,7 +71,9 @@ It plays as [Bowed String](loom.acoustic.bowed-string.md) does, with the same co
 
 Each player is a whole instrument, with a string, a bow, and a body. Nothing is copied or blurred. So eight players cost as much as eight Bowed Strings, and a chord of four notes with eight players is 32 instruments. If the engine is too busy, use fewer players.
 
-**Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0% they are alike, and the section sounds like one loud player. **Vibrato** is how far each hand rocks, each at a speed of its own.
+At the same settings a section is 2 to 4 dB softer than one Bowed String. That leaves room for twelve players who move as one.
+
+**Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, and with **Vibrato** at 0, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
 
 The face shows one bow for each player. They all move as the first player's does, though in the sound each has a bow of its own.
 
@@ -109,6 +111,7 @@ Patch(
 
 ## See also
 
+- [How a bow sticks and slips](../learn/how-a-bow-sticks-and-slips.md): what each player's bow does.
 - [Bowed String](loom.acoustic.bowed-string.md)
 - [Plucked String](loom.acoustic.plucked-string.md)
 - [LFO](loom.mod.lfo.md)

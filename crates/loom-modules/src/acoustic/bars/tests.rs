@@ -1,7 +1,7 @@
 //! Bars and Bells against its specification.
 
 use super::*;
-use crate::acoustic::playing::{RATE, bend, held as gate_for, size};
+use crate::acoustic::playing::{RATE, bend, brightness, held as gate_for, size};
 use loom_core::testing::run;
 
 /// The lists that hide a control name the instruments that lack it.
@@ -88,9 +88,11 @@ fn let_ring_decides_at_the_end_of_the_gate() {
     }
 }
 
-/// Velocity makes a note louder, and no velocity makes none.
+/// Velocity makes a note louder and brighter, and no velocity makes none.
 #[test]
-fn velocity_is_loudness() {
+fn velocity_is_loudness_and_brightness() {
+    let bright = |velocity| brightness(&note(&mut make(&[]), velocity, 2400, 9600));
+    assert!(bright(1.0) > 1.05 * bright(0.3), "{} {}", bright(1.0), bright(0.3));
     let level = |velocity| size(&note(&mut make(&[]), velocity, 2400, 9600));
     assert!(level(1.0) > 2.0 * level(0.3));
     assert!(level(0.3) > 0.0);
@@ -109,43 +111,52 @@ fn pitch_is_read_at_the_strike() {
     );
 }
 
-/// A new Instrument waits for the strike (rule 3).
+/// A new Instrument, Hardness, or Position waits for the strike (rule 3).
 #[test]
-fn an_instrument_waits_for_the_strike() {
-    let (mut same, mut other) = (make(&[]), make(&[]));
-    let _ = note(&mut same, 1.0, 2400, 4800);
-    let _ = note(&mut other, 1.0, 2400, 4800);
-    other.set_param(Bars::INSTRUMENT, 4.0);
-    let rest = [0.0; 4800];
-    assert_eq!(
-        play(&mut same, 512, &rest, &rest, &rest),
-        play(&mut other, 512, &rest, &rest, &rest)
-    );
-    assert_ne!(note(&mut same, 1.0, 2400, 4800), note(&mut other, 1.0, 2400, 4800));
+fn some_controls_wait_for_the_strike() {
+    for (index, value) in [(Bars::INSTRUMENT, 4.0), (Bars::HARDNESS, 1.0), (Bars::POSITION, 0.1)] {
+        let (mut same, mut other) = (make(&[]), make(&[]));
+        let _ = note(&mut same, 1.0, 2400, 4800);
+        let _ = note(&mut other, 1.0, 2400, 4800);
+        other.set_param(index, value);
+        let rest = [0.0; 4800];
+        assert_eq!(
+            play(&mut same, 512, &rest, &rest, &rest),
+            play(&mut other, 512, &rest, &rest, &rest),
+            "{index}"
+        );
+        assert_ne!(
+            note(&mut same, 1.0, 2400, 4800),
+            note(&mut other, 1.0, 2400, 4800),
+            "{index}"
+        );
+    }
 }
 
 /// A control that acts at once makes no click when it jumps while the note
 /// rings (rule 3).
 #[test]
 fn a_jump_makes_no_click() {
-    for instrument in [0.0, 2.0, 4.0, 5.0] {
-        for index in [Bars::RING, Bars::DAMP, Bars::RESONATOR, Bars::BEATS] {
+    for instrument in 0..8 {
+        for index in Bars::GLIDING {
             let spec = &BARS_AND_BELLS.params[index];
-            let jumps = |moves: bool| {
-                let mut bars = make(&[(Bars::INSTRUMENT, instrument), (index, spec.min)]);
-                let _ = note(&mut bars, 1.0, 2400, 4800);
-                if moves {
-                    bars.set_param(index, spec.max);
-                }
-                let rest = [0.0; 4800];
-                bend(&play(&mut bars, 512, &rest, &rest, &rest))
-            };
-            let (still, moved) = (jumps(false), jumps(true));
-            assert!(
-                moved < 2.5 * still + 2e-4,
-                "{instrument} {}: {moved}, not {still}",
-                spec.name
-            );
+            for (from, to) in [(spec.min, spec.max), (spec.max, spec.min)] {
+                let jumps = |moves: bool| {
+                    let mut bars = make(&[(Bars::INSTRUMENT, instrument as f32), (index, from)]);
+                    let _ = note(&mut bars, 1.0, 2400, 4800);
+                    if moves {
+                        bars.set_param(index, to);
+                    }
+                    let rest = [0.0; 4800];
+                    bend(&play(&mut bars, 512, &rest, &rest, &rest))
+                };
+                let (still, moved) = (jumps(false), jumps(true));
+                assert!(
+                    moved < 1.5 * still + 1e-3,
+                    "{instrument} {} {from}: {moved}, not {still}",
+                    spec.name
+                );
+            }
         }
     }
 }
@@ -198,6 +209,27 @@ fn the_displays_tell_the_note() {
     assert!((rings - 2.0 * real).abs() < 1e-3, "{rings}");
     let _ = play(&mut bars, 512, &[0.0; 4800], &[0.0; 4800], &[0.0; 4800]);
     assert!(read(&bars)[0] < early);
+}
+
+/// The ring time that the face tells is the one that is heard, with Damp and the tube
+/// counted in, and a ring too long for the display stays at its end.
+#[test]
+fn the_ring_time_counts_damp_and_the_tube() {
+    let told = |params: &[(usize, f32)]| {
+        let mut bars = make(params);
+        let _ = note(&mut bars, 1.0, 2400, 2400);
+        let mut values = [0.0; 2];
+        bars.displays(&mut values);
+        values[1]
+    };
+    let open = told(&[]);
+    assert!(told(&[(Bars::RESONATOR, 0.0)]) > 1.2 * open);
+    assert!(told(&[(Bars::DAMP, 1.0)]) < 0.05);
+    let bell = [
+        (Bars::INSTRUMENT, 5.0),
+        (Bars::RING, BARS_AND_BELLS.params[Bars::RING].max),
+    ];
+    assert!(told(&bell) <= LONGEST);
 }
 
 /// At rest the ring time is that of the instrument chosen, before it is struck.

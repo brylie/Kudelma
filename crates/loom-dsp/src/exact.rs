@@ -1,5 +1,5 @@
-//! Sine, cosine, and `2^x` from `+`, `-`, `*`, `/`, `floor`, and exponent
-//! bits only, so every machine gives the same bits.
+//! Sine, cosine, `2^x`, `e^x`, the logarithm, and the arctangent from `+`, `-`,
+//! `*`, `/`, `floor`, the square root, and exponent bits only, so every machine gives the same bits.
 //!
 //! # Sine and cosine
 //!
@@ -59,6 +59,26 @@
 //! assert_eq!(exp2(0.0), 1.0);
 //! assert_eq!(exp2(3.0), 8.0);
 //! assert_eq!(exp2(-1.0), 0.5);
+//! ```
+//!
+//! # The logarithm and the arctangent
+//!
+//! A string works its filters out from how much they take off a sine and how late
+//! they give it, which are a logarithm and an angle. The slip of a bow grows any
+//! difference in their last bits, as a chaotic system does.
+//!
+//! **Method** (first principles). `x = 2^e m` with `m` from `sqrt(1/2)` to
+//! `sqrt(2)`, and `ln m = 2 (s + s^3/3 + s^5/5 + ...)` with `s = (m - 1) / (m + 1)`,
+//! so `|s| <= 0.172`. The angle of a point is first turned into the arctangent of a
+//! `t` from 0 to 1, and that is halved by `t / (1 + sqrt(1 + t^2))` until `t` is
+//! at most 0.199, for `t - t^3/3 + t^5/5 - ...`. Both series leave out terms below
+//! 2^-55. IEEE 754 fixes the square root, so it is the same on every machine.
+//!
+//! ```
+//! use loom_dsp::exact::{atan2, ln};
+//!
+//! assert_eq!(ln(1.0), 0.0);
+//! assert!((atan2(1.0, 1.0) - 0.785_398_163_397_448_3).abs() < 1e-15);
 //! ```
 
 /// `2/π`, rounded to the nearest `f64`.
@@ -183,6 +203,96 @@ pub fn exp2_wide(x: f64) -> f32 {
     // exactly from its exponent bits.
     let whole = f64::from_bits(((n as i64 + 1023) as u64) << 52);
     (fraction * whole) as f32
+}
+
+/// `e^x`, the same bits on every machine ([`exp2_wide`]).
+#[inline]
+pub fn exp(x: f32) -> f32 {
+    exp2_wide(f64::from(x) * core::f64::consts::LOG2_E)
+}
+
+/// `e^x - 1`, the same bits on every machine, and as exact near 0 as far from it.
+#[inline]
+pub fn exp_m1(x: f32) -> f32 {
+    if x.abs() > 0.35 {
+        return exp(x) - 1.0;
+    }
+    let x = f64::from(x);
+    (x * TAYLOR[1..].iter().rev().fold(0.0, |sum, &c| sum * x + c)) as f32
+}
+
+/// `1 / (2 k + 1)` for `k` from 0 to 11, each rounded once.
+const ODD: [f64; 12] = [
+    1.0,
+    1.0 / 3.0,
+    1.0 / 5.0,
+    1.0 / 7.0,
+    1.0 / 9.0,
+    1.0 / 11.0,
+    1.0 / 13.0,
+    1.0 / 15.0,
+    1.0 / 17.0,
+    1.0 / 19.0,
+    1.0 / 21.0,
+    1.0 / 23.0,
+];
+
+/// The natural logarithm of `x`, the same bits on every machine. 0 gives minus
+/// infinity, and a negative number or NaN gives NaN.
+#[inline]
+pub fn ln(x: f64) -> f64 {
+    if x.is_nan() || x < 0.0 {
+        return f64::NAN;
+    }
+    if x == 0.0 {
+        return f64::NEG_INFINITY;
+    }
+    if x == f64::INFINITY {
+        return x;
+    }
+    // A subnormal number is made a normal one first, exactly.
+    let (x, small) = if x < f64::MIN_POSITIVE {
+        (x * (1u64 << 54) as f64, 54.0)
+    } else {
+        (x, 0.0)
+    };
+    let bits = x.to_bits();
+    let mut e = (bits >> 52) as f64 - 1023.0 - small;
+    let mut m = f64::from_bits(bits & ((1 << 52) - 1) | 1023 << 52);
+    if m > core::f64::consts::SQRT_2 {
+        m *= 0.5;
+        e += 1.0;
+    }
+    let s = (m - 1.0) / (m + 1.0);
+    let s2 = s * s;
+    let series = ODD.iter().rev().fold(0.0, |sum, &c| sum * s2 + c);
+    e * core::f64::consts::LN_2 + 2.0 * s * series
+}
+
+/// The angle of the point `(x, y)`, in radians from -π to π, the same bits on every
+/// machine. The point (0, 0) has the angle 0. A value that is not finite gives NaN.
+#[inline]
+pub fn atan2(y: f64, x: f64) -> f64 {
+    use core::f64::consts::{FRAC_PI_2, PI};
+    if !(x.is_finite() && y.is_finite()) {
+        return f64::NAN;
+    }
+    let (along, up) = (x.abs(), y.abs());
+    let most = along.max(up);
+    if most == 0.0 {
+        return 0.0;
+    }
+    let mut t = along.min(up) / most;
+    let mut times = 1.0;
+    while t > 0.199 {
+        t /= 1.0 + (1.0 + t * t).sqrt();
+        times *= 2.0;
+    }
+    let t2 = -t * t;
+    let angle = times * t * ODD.iter().rev().fold(0.0, |sum, &c| sum * t2 + c);
+    let angle = if up > along { FRAC_PI_2 - angle } else { angle };
+    let angle = if x < 0.0 { PI - angle } else { angle };
+    if y < 0.0 { -angle } else { angle }
 }
 
 #[cfg(test)]

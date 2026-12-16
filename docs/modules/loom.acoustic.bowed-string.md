@@ -17,7 +17,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | The note, followed at once, for slides and vibrato. 0 is middle C, and +0.1 is one octave up. |
 | **Gate** (`gate`) | gate | 0 | The bow is on the string and moves while the gate is high. A rising edge starts a note. |
-| **Velocity** (`velocity`) | modulation | 1 | How fast the bow moves beside Speed, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
+| **Velocity** (`velocity`) | modulation | 1 | How much of Speed the bow has, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
 | **Arm** (`arm`) | modulation | 0 | Where the arm is, from -1 to 1, which is the length of the bow. Moving it draws the bow, with no gate needed. An LFO here plays. |
 
 ## Outputs
@@ -25,7 +25,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | audio | bipolar | The sound, one channel for each voice. |
-| **Bow** (`bow`) | modulation | unipolar | Where on the bow the string is, from 0 at its start to 1 at its end. It goes up with one stroke and down with the next. An Endless bow starts again at 0. |
+| **Bow** (`bow`) | modulation | unipolar | Where on the bow the string is, from 0 at its start to 1 at its end. It goes up with one stroke and down with the next. An Endless bow goes up, or down when Speed is below 0 or the arm moves back, and goes on from the other end. |
 | **Turn** (`turn`) | gate | unipolar | A trigger each time the bow begins to go the other way. |
 
 ## Parameters
@@ -71,11 +71,11 @@ Or play it with no gate at all. Cable a slow [LFO](loom.mod.lfo.md) into **Arm**
 
 Nothing is recorded. The hair of the bow sticks to the string, pulls it aside, and lets it slip, once in every swing. The module calculates the waves that this sends along the string, and then the body that they shake.
 
-The face shows the string beside its bridge, with the bow across it. The bow slides as it is drawn, so you see the turn coming. The band is how far the string swings. The dot is **Position**, and it drags.
+The face shows the string next to its bridge, with the bow across it. The bow slides as it is drawn, so you see the turn coming. The band is how far the string swings. The dot is **Position**, and it drags.
 
 ## Weight, speed, and place
 
-A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so the middle of its range always holds the note. Above 60% the note goes a little flat. Past 100% the string growls, and the face says so.
+A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so one setting fits every string and stroke. From about 10% to 60% the note holds, and stays in tune. Above 60% it goes flat, and near 80% it is no longer steady. Past 100% the string growls, and the face says so.
 
 Near the bridge the sound is bright, and far from it soft and dark.
 
@@ -92,6 +92,10 @@ A note takes its **Technique** when it starts, and keeps it.
 - **Plucked:** the hand plucks, with no bow. **Speed**, **Weight**, **Hair**, and **Bow length** do nothing.
 
 Hammered and Bounced strokes are played to their end, however short the key is down.
+
+**Technique** waits for the next note. Every other control acts at once, **Instrument** too. Every control shows for every instrument.
+
+The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two.
 
 ## Playing ideas
 
@@ -127,6 +131,7 @@ Patch(
 
 ## See also
 
+- [How a bow sticks and slips](../learn/how-a-bow-sticks-and-slips.md): why a steady bow makes a note, and why too much weight makes a growl.
 - [String Section](loom.acoustic.string-section.md)
 - [Plucked String](loom.acoustic.plucked-string.md)
 - [LFO](loom.mod.lfo.md)

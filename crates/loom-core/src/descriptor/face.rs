@@ -591,7 +591,7 @@ pub enum BodyShape {
         /// How many notches are drawn. They stand for more.
         count: u8,
     },
-    /// The part of a string beside its bridge, with the bows that cross it.
+    /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
         /// How many bows cross it. None is a string that the hand plucks.
         bows: u8,
@@ -696,6 +696,7 @@ impl PartialEq for FaceDraw {
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
             (
                 Self::Body {
+                    glow: ag,
                     swing: a,
                     rings: ar,
                     rattle: at,
@@ -703,13 +704,14 @@ impl PartialEq for FaceDraw {
                     ..
                 },
                 Self::Body {
+                    glow: bg,
                     swing: b,
                     rings: br,
                     rattle: bt,
                     moves: bm,
                     ..
                 },
-            ) => a == b && ar == br && at == bt && am == bm,
+            ) => ag == bg && a == b && ar == br && at == bt && am == bm,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (

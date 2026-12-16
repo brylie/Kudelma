@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::acoustic::bowing::{BOW_LENGTH, INSTRUMENT, TECHNIQUE, WEIGHT};
-use crate::acoustic::playing::{self, bend, play, size};
+use crate::acoustic::playing::{self, bend, play, play_as, size};
 use loom_core::BodyShape;
 use loom_dsp::bowed::Instrument;
 use loom_dsp::bowed::section::{MOST, Settings as Usual};
@@ -159,4 +159,15 @@ fn the_face_has_a_bow_for_each_player() {
     let mut values = [0.0; 3];
     module.displays(&mut values);
     assert!(values[0] > 0.1 && values[2] > 0.05, "{values:?}");
+}
+
+/// A second voice has players of its own, from the same Seed.
+#[test]
+fn each_voice_has_its_own_players() {
+    let frames = 4800;
+    let (low, up) = (vec![0.0; frames], vec![1.0; frames]);
+    let inputs: [&[f32]; 4] = [&low, &up, &up, &low];
+    let voice = |voice| play_as(voice, &mut *make(&[]), &inputs, 1);
+    assert_eq!(voice(1), voice(1));
+    assert_ne!(voice(1), voice(2));
 }

@@ -31,12 +31,12 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bel
 |---|---|---|---|
 | **Instrument** (`instrument`) | Maracas, Shaker, Tambourine, Sleigh bells, or Güiro | Maracas | Which one plays. A new one plays at once. |
 | **Beads** (`beads`) | 0 to 1 (shown as 0% to 100%) | 50% | How many seeds, jingles, or bells. 50% is the instrument's usual number. |
-| **Settling** (`settling`) | 0.3 to 4, logarithmic | 1 | How long they go on after a stroke, beside the real one: 1 is the real one. |
+| **Settling** (`settling`) | 0.3 to 4, logarithmic | 1 | How long they go on after a stroke: 1 is as long as the real one, and 2 is twice as long. |
 | **Notches** (`notches`) | 2 to 12 mm, logarithmic | 5 mm | How far apart the notches are. |
 | **Stroke** (`stroke`) | 0.1 to 2 m/s, logarithmic | 0.6 m/s | How fast the gate moves the stick. |
-| **Size** (`size`) | 0.6 to 1.6, logarithmic | 1 | How big it is beside the real one: 1 is the real one. A bigger one is lower. |
-| **Ring** (`ring`) | 0.3 to 3, logarithmic | 1 | How long each hit rings beside the real one: 1 is the real one, and 2 twice as long. |
-| **Softness** (`softness`) | 0 to 1 (shown as 0% to 100%) | 0% | Duller hits, as of softer beads or a softer stick. |
+| **Size** (`size`) | 0.6 to 1.6, logarithmic | 1 | How big it is: 1 is the size of the real one. A bigger one is lower. |
+| **Ring** (`ring`) | 0.3 to 3, logarithmic | 1 | How long each hit rings: 1 is as long as on the real one, and 2 is twice as long. |
+| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | How hard the beads or the stick are: more is brighter. 50% is the instrument's usual one. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hits. The same seed gives the same hits. |
 
 ## Panel
@@ -52,7 +52,7 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bel
 - Knob: **Notches** (`notches`)
 - Knob: **Stroke** (`stroke`)
 - Knob: **Ring** (`ring`)
-- Knob: **Softness** (`softness`)
+- Knob: **Hardness** (`hardness`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -70,14 +70,21 @@ The face shows the shell where the hand is, with its beads. They fly as high as 
 
 ## Playing techniques
 
-- **A shaker that follows the beat:** set the LFO to a tempo-synced rate, two or four turns to a beat.
+- **A shaker that follows the beat:** set the LFO's **Sync** to Synced, and its **Cycles** to 8. In a 4/4 bar that is two waves to a beat, there and back each time. The Transport must run.
 - **A player who speeds up:** assign a slow LFO to the Rate of the one in Motion.
-- **Uneven hands:** offset the Shape of the LFO, so the hand turns more sharply on one side. Those hits are louder.
+- **Uneven hands:** set the LFO's **Shape** to Ramp up. The hand goes slowly one way and comes back at once, so there is one hard throw in each wave and not two.
 - **A long scrape and two short ones:** on the güiro, send gates of different lengths.
-- **A far section:** turn **Softness** up, and **Size** too.
+- **A duller, bigger one:** turn **Hardness** down, and **Size** up.
 - **Several players:** play it with a polyphonic keyboard, or use more than one with a different **Seed**. Each voice has its own hits.
 
-**Beads**, at 50%, is the usual number for that instrument. **Settling** is how long they go on after a stroke. **Notches** and **Stroke** are the güiro's, and take their place. A new **Instrument** plays at once.
+**Beads** and **Hardness** are the usual ones for that instrument at 50%. **Velocity** is read at the start of the gate. Everything else acts at once, a new **Instrument** too.
+
+## Which controls show
+
+- **Beads** and **Settling:** the maracas, the shaker, the tambourine, and the sleigh bells.
+- **Notches** and **Stroke:** the güiro, in their place.
+
+The other controls show for every instrument.
 
 ## Where the numbers come from
 
@@ -105,6 +112,7 @@ Patch(
 
 ## See also
 
+- [How struck things ring](../learn/how-struck-things-ring.md): what each small hit wakes.
 - [Drum](loom.acoustic.drum.md)
 - [Bars and Bells](loom.acoustic.bars-and-bells.md)
 - [LFO](loom.mod.lfo.md)

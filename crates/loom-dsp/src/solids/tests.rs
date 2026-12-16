@@ -2,6 +2,7 @@
 //! sound: tuning, loudness, beats, and brightness.
 
 use super::*;
+use crate::testing::{level_at, subnormals};
 
 const RATE: f32 = 48_000.0;
 
@@ -162,4 +163,42 @@ fn reset_is_new() {
     );
     solid.reset();
     assert_eq!(solid, Solid::new(RATE));
+}
+
+/// When a solid has died away, nothing is left that a processor is slow with.
+#[test]
+fn silence_is_exact() {
+    for instrument in Instrument::ALL {
+        let settings = Settings::usual(instrument, 440.0);
+        let mut solid = Solid::new(RATE);
+        let _ = play(&mut solid, &settings, Some(1.0), true, 4_800);
+        for second in 0..60 {
+            let _ = play(&mut solid, &settings, None, second < 20, 48_000);
+            let slow = subnormals(&solid);
+            assert!(slow.is_empty(), "{instrument:?} after {second} s: {slow:?}");
+        }
+    }
+}
+
+/// The ring time that [`Settings::rings`] tells is the one that is heard, with a hand
+/// on it, and with the tube open or shut.
+#[test]
+fn the_ring_time_is_the_one_heard() {
+    for (ring, damp, resonator) in [(1.0, 0.0, 1.0), (2.0, 0.0, 0.0), (1.0, 0.5, 1.0), (1.0, 1.0, 0.0)] {
+        let settings = Settings {
+            ring,
+            damp,
+            resonator,
+            ..Settings::usual(Instrument::Vibraphone, 220.0)
+        };
+        let told = settings.rings();
+        let quarter = (0.25 * told * RATE) as usize;
+        let sound = play(&mut Solid::new(RATE), &settings, Some(1.0), true, 4 * quarter);
+        let fall = level_at(RATE, &sound[quarter..2 * quarter], 220.0)
+            - level_at(RATE, &sound[2 * quarter..3 * quarter], 220.0);
+        assert!(
+            (fall - 15.0).abs() < 1.5,
+            "{ring} {damp}: {fall} dB in a quarter of {told} s"
+        );
+    }
 }

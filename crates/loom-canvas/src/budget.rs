@@ -291,7 +291,7 @@ impl Newest<'_> {
             Self::Trace(trace) => Picture::Trace(trace.clone()),
             Self::Line(line) => Picture::Line(line.clone()),
             Self::Ring(ring) => Picture::Ring(ring.clone()),
-            Self::Body(body) => Picture::Body(*body),
+            Self::Body(body) => Picture::Body(body.clone()),
         }
     }
 

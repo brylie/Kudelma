@@ -30,10 +30,11 @@
 //!   string. It is picked up at the next note.
 //! - **The body** is a tone filter after the string.
 
+use crate::exact::{exp, exp2, ln};
 use crate::filter::flushed;
 use crate::random::Rng;
 use crate::ring::heard;
-use crate::share::{Parting, per_sample};
+use crate::share::{Parting, per_sample, sin_cos};
 use crate::string::{Loss, Make, reading_loss, weights};
 use arm::Arm;
 use std::f32::consts::{PI, TAU};
@@ -248,7 +249,7 @@ const LATE: [f32; 2] = [5.1e-6, 1.4e-9];
 /// cent (root mean square).
 const LATER: [f32; 2] = [65.5e-6, 5.1e-3];
 
-/// How hard the string is to twist beside how hard it is to push aside. Between
+/// How hard the string is to twist compared with how hard it is to push aside. Between
 /// 2 and 4 on real strings.
 const TWIST: f32 = 3.0;
 
@@ -308,10 +309,10 @@ const BEARS_LESS: f32 = 2800.0;
 const LOOK: u32 = 32;
 
 /// The lowest pitch a string is made for, in hertz, which sets the length of its
-/// lines, and the highest, as a share of the sample rate. A note beyond them plays
-/// at them.
+/// lines, and the highest. A note beyond them plays at them. The highest is a tenth
+/// of 44.1 kHz at every sample rate, so a note is the same at each.
 const LOWEST_HZ: f32 = 30.0;
-const HIGHEST: f32 = 0.1;
+const HIGHEST_HZ: f32 = 4_410.0;
 
 /// How much of the sound is the body's when the notes are made equally loud.
 const USUAL_BODY: f32 = 0.8;
@@ -323,8 +324,9 @@ const FULL_SWING: f32 = 2.0;
 /// How long the face's swing takes to fall by 1/e, in seconds.
 const SWING_FALLS: f32 = 0.1;
 
-/// The age, in seconds, of a note that is over, or of one that never was.
-const LONG_AGO: f32 = 1e3;
+/// The age, in seconds, of a note that is over, or of one that never was. Every
+/// short stroke is over by then, so a note is never counted as older.
+const LONG_AGO: f32 = 1.0;
 
 /// The speed, in m/s, at which a bow has a direction.
 const GOES: f32 = 1e-3;
@@ -453,11 +455,20 @@ pub enum Technique {
 /// What a technique makes of a stroke at one moment.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Stroke {
-    /// The bow's speed and weight, beside the controls' values.
+    /// The bow's speed and weight, as shares of the controls' values.
     speed: f32,
     weight: f32,
     /// Whether the bow is on the string.
     down: bool,
+}
+
+impl Stroke {
+    /// No stroke: the plain weight, for an arm that moves by itself.
+    const NONE: Self = Self {
+        speed: 1.0,
+        weight: 1.0,
+        down: false,
+    };
 }
 
 impl Technique {
@@ -474,9 +485,11 @@ impl Technique {
 
     /// The stroke `age` seconds after the note began and `over` seconds after
     /// it was let go, which is 0 while it is held. A short stroke is played to
-    /// its end in any case.
+    /// its end in any case, and after it an arm that still moves has the plain
+    /// weight. `tremble` is where a trembling bow is in its way there and back, from
+    /// 0 to 1.
     #[inline]
-    fn stroke(self, age: f32, gate: bool, over: f32) -> Stroke {
+    fn stroke(self, age: f32, tremble: f32, gate: bool, over: f32) -> Stroke {
         let held = Stroke {
             speed: 1.0,
             weight: 1.0,
@@ -488,24 +501,22 @@ impl Technique {
                 down: gate || over < JOINED,
                 ..held
             },
-            Self::Hammered => {
-                let way = (age / HAMMERED).min(1.0);
+            Self::Hammered if age < HAMMERED => {
+                let way = age / HAMMERED;
                 Stroke {
                     speed: 1.6 * (1.0 - way * way),
                     weight: 1.6 - 1.1 * (3.0 * way).min(1.0),
-                    down: way < 1.0,
+                    down: true,
                 }
             }
-            Self::Bounced => {
-                let way = (age / BOUNCED).min(1.0);
-                Stroke {
-                    speed: 1.6,
-                    weight: 1.2 * (PI * way).sin(),
-                    down: way < 1.0,
-                }
-            }
+            Self::Bounced if age < BOUNCED => Stroke {
+                speed: 1.6,
+                weight: 1.2 * sin_cos(PI * age / BOUNCED).0,
+                down: true,
+            },
+            Self::Hammered | Self::Bounced => Stroke { down: false, ..held },
             Self::Trembling => Stroke {
-                speed: if (age * TREMBLES).fract() < 0.5 { 1.0 } else { -1.0 },
+                speed: if tremble < 0.5 { 1.0 } else { -1.0 },
                 ..held
             },
             Self::Harmonic => Stroke { weight: 0.7, ..held },
@@ -514,11 +525,21 @@ impl Technique {
     }
 }
 
+/// How a bow goes in the middle of a note: what someone who joins in has to know.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Bowing {
+    technique: Technique,
+    tremble: f32,
+    begun: bool,
+    used: f32,
+    way: f32,
+}
+
 /// Everything about one bowed string but the waves on it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct State {
     instrument: Instrument,
-    /// How large the body is beside the usual one.
+    /// How large the body is, as a multiple of the usual one.
     size: f32,
     seed: u32,
     rate: f32,
@@ -549,9 +570,15 @@ struct State {
     twist: f32,
     untwist: f32,
     technique: Technique,
-    /// Seconds since the note began, and since it was let go.
+    /// Seconds since the note began, and since it was let go, up to [`LONG_AGO`].
     age: f32,
     over: f32,
+    /// Where a trembling bow is in its way there and back, from 0 to 1.
+    tremble: f32,
+    /// Whether a note was bowed before, so that the next one turns the bow.
+    begun: bool,
+    /// The stroke in the last sample.
+    stroke: Stroke,
     /// The wave that a finger has let go, and the rest of its way to slip off.
     pulled: f32,
     /// How far it is pulled, from 0 to 1.
@@ -635,7 +662,7 @@ impl State {
             keep,
             lost: [0.0; 2],
             hz: 0.0,
-            glide: 1.0 - (-(LOOK as f32) / (0.005 * rate)).exp(),
+            glide: 1.0 - exp(-(LOOK as f32) / (0.005 * rate)),
             made: [0.0; 3],
             lossy: [f32::MIN_POSITIVE, 0.0, 0.0],
             looks: 0,
@@ -648,26 +675,29 @@ impl State {
             technique: Technique::Long,
             age: LONG_AGO,
             over: LONG_AGO,
+            tremble: 0.0,
+            begun: false,
+            stroke: Stroke::NONE,
             pulled: 0.0,
             pull: 1.0,
             slipping: 0.0,
             touching: 0.0,
-            home: (-4.0 / (TOUCHES * rate)).exp(),
-            back: (-1.0 / (COMES_BACK * rate)).exp(),
+            home: exp(-4.0 / (TOUCHES * rate)),
+            back: exp(-1.0 / (COMES_BACK * rate)),
             most: 1.0,
             force: 0.0,
             level: 0.0,
-            settle: 1.0 - (-(LOOK as f32) / (0.03 * rate)).exp(),
+            settle: 1.0 - exp(-(LOOK as f32) / (0.03 * rate)),
             wood: Wood::new(&wood::sized(&kind.body, size), rate),
             muted: 0.0,
-            heavier: 1.0 - (-TAU * MUTED / rate).exp(),
+            heavier: 1.0 - exp(-TAU * MUTED / rate),
             parting: Parting::new(rate),
             wait: 0,
             longest: length as f32 - 4.0,
             goes: 0.0,
             turned: false,
             swing: 0.0,
-            swing_keeps: (-(LOOK as f32) / (SWING_FALLS * rate)).exp(),
+            swing_keeps: exp(-(LOOK as f32) / (SWING_FALLS * rate)),
             highest: 0.0,
         }
     }
@@ -705,7 +735,6 @@ impl State {
         let asked = [hz, place, held];
         if self.made != asked || self.lossy != asked {
             self.made = asked;
-            self.untwist = per_sample(TWIST_PERIODS / hz, self.rate);
             let late = if bowed {
                 (LATE[0] - LATE[1] * hz + held * held * (LATER[0] + LATER[1] / hz)) * self.rate
             } else {
@@ -718,11 +747,12 @@ impl State {
                 (near, period - late - near)
             };
             // The loss costs the most to work out. While things move a little it
-            // gets a new one at every fourth look. The pitch is right at each.
+            // gets a new one at every eighth look. The pitch is right at each.
             self.looks += 1;
             let jumped = (hz / self.lossy[0] - 1.0).abs() > 0.01;
-            if self.looks >= 4 || jumped {
+            if self.looks >= 8 || jumped {
                 (self.looks, self.lossy) = (0, asked);
+                self.untwist = per_sample(TWIST_PERIODS / hz, self.rate);
                 // The loss depends on where the waves are read, and that on the
                 // loss. After a jump the last one says little, so it goes twice.
                 for _ in 0..if jumped { 2 } else { 1 } {
@@ -747,7 +777,8 @@ impl State {
             return;
         }
         // Half of the loudness that a faster or nearer bow gives is evened out.
-        let semitone = (12.0 * (hz / LOWEST_HZ).log2()).clamp(0.0, NOTES as f32 - 1.001);
+        let semitone =
+            (12.0 * core::f32::consts::LOG2_E * ln(f64::from(hz / LOWEST_HZ)) as f32).clamp(0.0, NOTES as f32 - 1.001);
         let below = semitone as usize;
         let way = semitone - below as f32;
         let evens = self.instrument.evens();
@@ -774,7 +805,7 @@ impl State {
         if self.slipping > 0.0 {
             let before = self.slipping;
             self.slipping = (self.slipping - self.beat / SLIPS_OFF).max(0.0);
-            let round = |x: f32| 0.5 - 0.5 * (PI * x).cos();
+            let round = |x: f32| 0.5 - 0.5 * sin_cos(PI * x).1;
             self.pulled += PLUCKED * self.pull * (round(before) - round(self.slipping));
         } else {
             self.pulled = flushed(self.pulled * self.back);
@@ -810,15 +841,19 @@ impl State {
         self.twist += self.untwist * (-UNTWISTS * away - self.twist);
         given
     }
+
     /// Starts a note, pulled by `pull` when it is plucked.
     #[inline]
     fn start(&mut self, settings: &Settings, pull: f32) {
-        let was_on = self.arm.on > 0.01;
         self.technique = settings.technique;
         self.age = 0.0;
-        if settings.turns && was_on && self.technique != Technique::Joined {
-            // A new note is a new stroke, the other way.
-            self.arm.way = -self.arm.way;
+        self.tremble = 0.0;
+        if self.technique != Technique::Plucked {
+            // A new note is a new stroke, the other way, after a rest too.
+            if settings.turns && self.begun && self.technique != Technique::Joined {
+                self.arm.way = -self.arm.way;
+            }
+            self.begun = true;
         }
         if self.technique == Technique::Plucked {
             self.slipping = 1.0;
@@ -843,11 +878,28 @@ impl State {
         if let Some(pull) = play.strike {
             self.start(settings, pull);
         }
-        self.over = if play.gate { 0.0 } else { self.over + self.beat };
-        let stroke = self.technique.stroke(self.age, play.gate, self.over);
-        self.age += self.beat;
+        self.over = if play.gate {
+            0.0
+        } else {
+            (self.over + self.beat).min(LONG_AGO)
+        };
+        let stroke = self.technique.stroke(self.age, self.tremble, play.gate, self.over);
+        self.age = (self.age + self.beat).min(LONG_AGO);
+        self.tremble += TREMBLES * self.beat;
+        if self.tremble >= 1.0 {
+            self.tremble -= 1.0;
+        }
+        if self.stroke.down && !stroke.down {
+            // The weight goes on from what the stroke left, and from there to the
+            // plain one if the arm moves.
+            self.arm.on *= (self.stroke.weight / stroke.weight).min(1.0);
+            self.wait = 0;
+        }
+        self.stroke = stroke;
         if self.wait == 0 {
             self.wait = LOOK;
+            self.arm.rest();
+            self.twist = flushed(self.twist);
             self.swing = flushed(self.highest.max(self.swing * self.swing_keeps));
             self.highest = 0.0;
             let moved = self.arm.moved.abs();
@@ -866,7 +918,7 @@ impl State {
             } else {
                 1.0
             };
-            let hz = (octave * play.hz.max(LOWEST_HZ * 1.1)).min(HIGHEST * self.rate);
+            let hz = (octave * play.hz.max(LOWEST_HZ)).min(HIGHEST_HZ.min(0.1 * self.rate));
             let bowed = stroke.down || moved > 1e-3;
             // A hand that plucks does not press, so nothing growls.
             let weight = if self.technique == Technique::Plucked {
@@ -923,7 +975,7 @@ fn loudness(body: &Body, hz: f32) -> f32 {
 /// What each note of `body` is multiplied with to be as loud as the others, from
 /// [`LOWEST_HZ`] up by semitones.
 fn evened(body: &Body) -> [f32; NOTES] {
-    let loud: [f32; NOTES] = std::array::from_fn(|k| loudness(body, LOWEST_HZ * (k as f32 / 12.0).exp2()));
+    let loud: [f32; NOTES] = std::array::from_fn(|k| loudness(body, LOWEST_HZ * exp2(k as f32 / 12.0)));
     std::array::from_fn(|k| {
         let (below, above) = (loud[k.saturating_sub(1)], loud[(k + 1).min(NOTES - 1)]);
         LOUD / (0.25 * below + 0.5 * loud[k] + 0.25 * above)
@@ -979,8 +1031,14 @@ impl Bowed {
     /// Back to the state of [`new`](Self::new) with `seed`, with no allocation.
     #[inline]
     pub fn reset(&mut self, seed: u32) {
+        let size = self.state.size;
+        self.renew(seed, size);
+    }
+
+    /// The same, on a body `size` times as large.
+    fn renew(&mut self, seed: u32, size: f32) {
         self.still();
-        self.state = State::new(self.state.rate, seed, self.state.size, self.lines[0].len());
+        self.state = State::new(self.state.rate, seed, size, self.lines[0].len());
     }
 
     /// Draws the noise of the hair from `seed` on. What sounds goes on.
@@ -1004,17 +1062,54 @@ impl Bowed {
         true
     }
 
-    /// Sits down in the middle of a note that others play by `technique`: a still
-    /// string, with the bow about to land.
-    fn sit(&mut self, technique: Technique) {
+    /// How the bow goes now, for someone who joins in.
+    #[inline]
+    fn bowing(&self) -> Bowing {
+        let State {
+            technique,
+            tremble,
+            begun,
+            arm: Arm { used, way, .. },
+            ..
+        } = self.state;
+        Bowing {
+            technique,
+            tremble,
+            begun,
+            used,
+            way,
+        }
+    }
+
+    /// Sits down in the middle of a note that others play as `first` does: a still
+    /// string, with the bow about to land where theirs is and go the same way.
+    fn sit(&mut self, first: Bowing) {
         self.still();
         let state = &mut self.state;
-        state.technique = technique;
+        state.technique = first.technique;
+        state.tremble = first.tremble;
+        state.begun = first.begun;
+        state.arm.used = first.used;
+        state.arm.way = first.way;
+        state.stroke = Stroke::NONE;
         (state.age, state.over) = (LONG_AGO, LONG_AGO);
         (state.slipping, state.touching, state.pulled) = (0.0, 0.0, 0.0);
         state.arm.on = 0.0;
         state.arm.speed = 0.0;
         state.wait = 0;
+    }
+
+    /// Makes the body `size` times as large as the usual one. What sounds goes on
+    /// without a click.
+    fn size(&mut self, size: f32) {
+        let state = &mut self.state;
+        if state.size == size {
+            return;
+        }
+        state.size = size;
+        state.parting.cut();
+        state.wood = Wood::new(&wood::sized(&state.instrument.kind().body, size), state.rate);
+        state.muted = 0.0;
     }
 
     /// Takes the waves off the string.

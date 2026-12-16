@@ -7,8 +7,9 @@
 // assigned to Hardness, so the mallet goes from soft to hard and back over a
 // few bars.
 //
-// Try Instrument: the same melody on a marimba, a kalimba, or a set of
-// tubular bells. Turn the motor's Rate down for a slow swell.
+// Try Instrument: a marimba and a xylophone have tubes too, so the motor still
+// works. A kalimba and tubular bells have none, so there only the mallet changes.
+// Turn the motor's Rate down for a slow swell.
 Patch(
     version: 1,
     metadata: Metadata(

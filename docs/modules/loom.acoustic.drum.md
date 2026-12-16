@@ -32,8 +32,8 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 | **Instrument** (`instrument`) | Timpani, Tom, Bass drum, Snare drum, Frame drum, or Hand drum | Tom | Which drum plays. A new one plays from the next stroke, and moves no other control. |
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, or from the palm to the fingers. 50% is the drum's usual one. |
 | **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. |
-| **Pitch drop** (`pitch_drop`) | 0 to 3 | 1 | How far a hard stroke falls to its note, beside the real drum: 0 is not at all, and 1 is the real one. |
-| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings beside the real drum: 1 is the real one, and 2 twice as long. |
+| **Pitch drop** (`pitch_drop`) | 0 to 3 | 1 | How far a hard stroke falls to its note: 0 is not at all, 1 is as far as the real drum, and 2 is twice as far. |
+| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real drum does, and 2 is twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A hand on the skin, which stops it sooner. |
 | **Snares** (`snares`) | 0 to 1 (shown as 0% to 100%) | 60% | How loud the wires under the skin are. |
 | **Snare tension** (`snare_tension`) | 0 to 1 (shown as 0% to 100%) | 40% | How tight the wires are. Tighter ones need a harder stroke, and stop sooner. |
@@ -58,7 +58,7 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 
 ## How it plays
 
-Cable a rhythm into **Gate**, and it plays. **Instrument** picks the drum. **Hardness** and **Position** are beside what is usual for that drum: 50% is its usual stick in its usual place, so a new Instrument moves no knob.
+Cable a rhythm into **Gate**, and it plays. **Instrument** picks the drum. **Hardness** and **Position** start from what is usual for that drum: 50% is its usual stick in its usual place, so a new Instrument moves no knob.
 
 With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it, so the timpani plays a melody.
 
@@ -77,6 +77,10 @@ The face shows the skin from above, at a slant. The dot is the place where it is
 - **A roll:** strokes that come fast build up a little and stay bounded.
 
 **Instrument**, **Hardness**, and **Position** act at the next stroke. The other controls, and **Pitch**, act on a skin that already rings. The end of the gate does nothing.
+
+**Snares**, **Snare tension**, and **Seed** show for the snare drum alone, as no other drum has wires.
+
+"Rings", on the face, is the time of the skin with **Ring** and **Damp** counted in.
 
 ## Where the numbers come from
 
@@ -110,6 +114,7 @@ Patch(
 
 ## See also
 
+- [How struck things ring](../learn/how-struck-things-ring.md): why a bar, a bell, and a skin sound as they do.
 - [Bars and Bells](loom.acoustic.bars-and-bells.md)
 - [Plucked String](loom.acoustic.plucked-string.md)
 - [Euclidean Rhythm](loom.gate.euclidean.md)

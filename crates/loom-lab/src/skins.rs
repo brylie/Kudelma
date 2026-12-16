@@ -90,7 +90,7 @@ pub const BASS_DRUM_ENTRY: Entry = entry!(
     BASS_DRUM_CONTROLS,
     Drum::BassDrum,
     2.5,
-    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes and fall of pitch: N. H. Fletcher and H. Bassett, JASA 64, 1978"
+    "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes and fall of pitch: H. Fletcher and I. G. Bassett, JASA 64, 1978"
 );
 /// The snare drum's.
 pub const SNARE_DRUM_ENTRY: Entry = entry!(

@@ -2,19 +2,9 @@
 //! their promises. The lab measures their sound.
 
 use super::*;
+use crate::testing::{level_at, subnormals};
 
 const RATE: f32 = 48_000.0;
-
-/// The level of `sound` near `hz`, in decibels, through a Hann window.
-fn level_at(sound: &[f32], hz: f32) -> f32 {
-    let turn = f64::from(TAU * hz / RATE);
-    let (re, im) = sound.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, x)| {
-        let window = 1.0 - (core::f64::consts::TAU * i as f64 / sound.len() as f64).cos();
-        let (sin, cos) = (turn * i as f64).sin_cos();
-        (re + f64::from(*x) * window * cos, im + f64::from(*x) * window * sin)
-    });
-    20.0 * re.hypot(im).log10() as f32
-}
 
 /// `string` for `count` samples after a pluck that may land on the first.
 fn play(string: &mut Plucked, settings: &Settings, pluck: Option<f32>, free: bool, count: usize) -> Vec<f32> {
@@ -101,7 +91,7 @@ fn partials_ring_as_the_losses_say() {
             let stretch = ((1.0 + make.stiffness * n * n) / (1.0 + make.stiffness)).sqrt();
             let level = |from: f32| {
                 let from = (from * RATE) as usize;
-                level_at(&sound[from..from + len], hz * n * stretch)
+                level_at(RATE, &sound[from..from + len], hz * n * stretch)
             };
             let wants = string.ring(n);
             let later = (wants * 0.2).clamp(0.1, 1.5);
@@ -175,6 +165,48 @@ fn a_reset_string_is_new_and_a_copy_goes_on() {
     assert_eq!(other, Plucked::new(2.0 * RATE));
 }
 
+/// A pluck that comes while the finger of the last one still lands makes no step
+/// larger than that landing does, and the string is let go once.
+#[test]
+fn a_pluck_while_the_finger_lands_does_not_click() {
+    let guitar = Settings::usual(Instrument::NylonGuitar, 110.0);
+    let step = |sound: &[f32]| sound.windows(2).map(|x| (x[1] - x[0]).abs()).fold(0.0f32, f32::max);
+    let landing = (LANDS * RATE) as usize;
+    for from in 0..20 {
+        let mut string = Plucked::new(RATE);
+        let mut before = play(&mut string, &guitar, Some(1.0), true, 4_800 + 37 * from);
+        let mut other = string.clone();
+        let last = before.split_off(before.len() - 1);
+        let once = [last.clone(), play(&mut other, &guitar, Some(1.0), true, landing - 1)].concat();
+        let mut twice = last;
+        twice.extend(play(&mut string, &guitar, Some(1.0), true, 60));
+        twice.extend(play(&mut string, &guitar, Some(1.0), true, landing - 61));
+        assert!(
+            step(&twice) <= step(&once) + 1e-6,
+            "{} beside {}",
+            step(&twice),
+            step(&once)
+        );
+        assert_eq!(twice, once);
+        assert_eq!(string.landing, 1);
+    }
+}
+
+/// When a note has died away, nothing is left that a processor is slow with.
+#[test]
+fn silence_is_exact() {
+    for free in [true, false] {
+        let lute = Settings::usual(Instrument::Lute, 440.0);
+        let mut string = Plucked::new(RATE);
+        let _ = play(&mut string, &lute, Some(1.0), true, 4_800);
+        for second in 0..60 {
+            let _ = play(&mut string, &lute, None, free, 48_000);
+            let slow = subnormals(&string);
+            assert!(slow.is_empty(), "{second} s: {slow:?}");
+        }
+    }
+}
+
 /// The swing rises with a pluck, more for a harder one, and falls as it rings
 /// out. A still string does not swing.
 #[test]
@@ -203,5 +235,77 @@ fn the_swing_follows_the_string() {
             "{instrument:?}: {}",
             string.swing()
         );
+    }
+}
+
+/// The string stays finite and in range at the ends of its notes and past them, with
+/// every ring and every hand, at each rate, while they jump.
+#[test]
+fn extremes_stay_in_range() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        for instrument in Instrument::ALL {
+            let mut string = Plucked::new(rate);
+            let mut highest = 0.0f32;
+            for (k, hz) in [1.0, LOWEST, 440.0, HIGHEST, 30_000.0, LOWEST, HIGHEST, 60.0]
+                .into_iter()
+                .enumerate()
+            {
+                for (ring, damp) in [(0.1, 0.0), (3.0, 0.0), (3.0, 1.0), (0.1, 1.0)] {
+                    let settings = Settings {
+                        ring,
+                        damp,
+                        ..Settings::usual(instrument, hz)
+                    };
+                    let sound = play(&mut string, &settings, (k % 3 != 2).then_some(1.0), true, 2400);
+                    assert!(sound.iter().all(|x| x.is_finite()), "{instrument:?} {hz} at {rate}");
+                    highest = highest.max(top(&sound));
+                }
+            }
+
+            // Far above its range a lute goes a little past 1.
+            assert!((0.05..1.2).contains(&highest), "{instrument:?} at {rate}: {highest}");
+        }
+    }
+}
+
+/// The ring time that [`Settings::rings`] tells is the one that is heard, with a hand
+/// on the string and without. The string also swings along the body, where it rings
+/// longer, so late in the note it falls up to a fifth slower.
+#[test]
+fn the_ring_time_is_the_one_heard() {
+    for (ring, damp) in [(1.0, 0.0), (0.3, 0.0), (1.0, 0.5), (1.0, 1.0)] {
+        let settings = Settings {
+            ring,
+            damp,
+            body: 0.0,
+            ..Settings::usual(Instrument::NylonGuitar, 220.0)
+        };
+        let told = settings.rings();
+        let mut string = Plucked::new(RATE);
+        let quarter = (0.25 * told * RATE) as usize;
+        // Long enough to tell the first partial from the second, and short enough that a
+        // cent off the note does not matter.
+        let long = quarter.min(9600);
+        let sound = play(&mut string, &settings, Some(1.0), true, 4 * quarter);
+        let fall =
+            level_at(RATE, &sound[quarter..][..long], 220.0) - level_at(RATE, &sound[2 * quarter..][..long], 220.0);
+        assert!(
+            (12.0..16.0).contains(&fall),
+            "{ring} {damp}: {fall} dB in a quarter of {told} s"
+        );
+    }
+}
+
+/// A new pluck forgets how hard the last one was.
+#[test]
+fn a_pluck_forgets_the_last() {
+    for instrument in Instrument::ALL {
+        let settings = Settings::usual(instrument, 220.0);
+        let after = |first: f32| {
+            let mut string = Plucked::new(RATE);
+            let _ = play(&mut string, &settings, Some(first), true, 4800);
+            play(&mut string, &settings, Some(0.5), true, 9600).split_off((LANDS * RATE) as usize)
+        };
+        assert_eq!(after(0.1), after(1.0), "{instrument:?}");
     }
 }

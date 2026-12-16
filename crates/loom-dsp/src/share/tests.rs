@@ -41,3 +41,10 @@ fn a_cut_sound_fades_from_where_it_was() {
     let end = (0..2000).map(|_| parting.tick(0.0)).last();
     assert_eq!(end, Some(0.0));
 }
+
+/// Two equal losses halve the time, and a slow one hardly matters beside a fast one.
+#[test]
+fn two_losses_are_faster_than_one() {
+    assert_eq!(both(2.0, 2.0), 1.0);
+    assert!((both(1.0, 1e6) - 1.0).abs() < 1e-5);
+}

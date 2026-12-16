@@ -52,7 +52,7 @@ pub enum BodyShape {
         /// How many notches are drawn.
         count: u8,
     },
-    /// The part of a string beside its bridge, with the bows that cross it.
+    /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
         /// How many bows cross it. None is a string that the hand plucks.
         bows: u8,
@@ -80,14 +80,12 @@ pub struct BodyPicture {
     pub place: f32,
     /// How much of the sound comes from the body behind a string, from 0 to 1.
     pub glow: f32,
-    /// The words at the top right: "Rings 0.7 s". Empty before the
-    /// module has run.
-    pub corner: String,
 }
 
-/// How a body moves now, which the overlay draws, so that a swing never builds
-/// the tile's picture again (module-faces.md, The body form, Drawing).
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+/// How a body moves now, and the words that move with it. The overlay draws the one
+/// and the paint list has the other, so that neither builds the tile's picture again
+/// (module-faces.md, The body form, Drawing).
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct BodyLive {
     /// How far it swings, from 0 at rest to 1 for the widest swing.
     pub swing: f32,
@@ -96,10 +94,12 @@ pub struct BodyLive {
     /// Where the hand or the stick is, from 0 at the left to 1 at the right, or how
     /// much of a bow is used. `None` is the middle.
     pub moves: Option<f32>,
+    /// The words at the top right: "Rings 0.7 s". Empty before the module has run.
+    pub corner: String,
 }
 
 /// The skin in its plot: its middle, and half its width and height, as shares of
-/// the plot's. It leaves room for the corner words beside it and the wires below.
+/// the plot's. It leaves room for the corner words next to it and the wires below.
 const SKIN: [f32; 4] = [0.5, 0.42, 0.3, 0.38];
 
 /// Where the two wires lie under a skin, as shares of the plot's height, and how
@@ -161,14 +161,14 @@ struct Station {
     share: f32,
 }
 
-/// How far a free bar's first mode moves at `x` from 0 to 1, beside its end.
+/// How far a free bar's first mode moves at `x` from 0 to 1, compared with its end.
 fn free_bar(x: f32) -> f32 {
     let [root, sigma] = FREE;
     let at = root * x;
     0.5 * (at.cosh() + at.cos() - sigma * (at.sinh() + at.sin()))
 }
 
-/// How far the first mode of a bar held at 0 moves at `x`, beside its free
+/// How far the first mode of a bar held at 0 moves at `x`, compared with its free
 /// end.
 fn held_bar(x: f32) -> f32 {
     let [root, sigma] = HELD;
@@ -455,7 +455,7 @@ fn beads(shell: Rect, count: u8, swing: f32, radius: f32) -> impl Iterator<Item 
 
 /// The overlay's shapes of what a hand moves: the shell with its beads, or the
 /// stick on its notches, with a dot where it knocks.
-fn moved_marks(plot: Rect, shape: BodyShape, live: BodyLive, style: &Style) -> Vec<Shape> {
+fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> Vec<Shape> {
     let body = &style.faces.body;
     let audio = style.signal(SignalRole::Audio);
     let place = live.moves.unwrap_or(0.5);
@@ -520,7 +520,7 @@ fn spread(rim: &[Station], struck: Point, by: f32) -> Vec<Point> {
 /// The overlay's shapes of a struck skin: an area round the place it is struck,
 /// with a ring at its edge and one halfway, which reach farther the more it
 /// swings, and its wires, thicker the more they are thrown.
-fn skin_marks(plot: Rect, rim: &[Station], struck: Point, live: BodyLive, full: bool, style: &Style) -> Vec<Shape> {
+fn skin_marks(plot: Rect, rim: &[Station], struck: Point, live: &BodyLive, full: bool, style: &Style) -> Vec<Shape> {
     let body = &style.faces.body;
     let audio = style.signal(SignalRole::Audio);
     let swing = live.swing.clamp(0.0, 1.0);
@@ -618,7 +618,7 @@ fn bow_marks(plot: Rect, picture: &BodyPicture, used: f32, sounds: bool, style: 
 /// edges, and then the body, its holds, and its handle again, so that the band
 /// lies behind them. Nothing at rest, but for what a hand moves. The edges are left out at the reduced
 /// zoom step.
-pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: BodyLive, full: bool, style: &Style) -> Vec<Shape> {
+pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, full: bool, style: &Style) -> Vec<Shape> {
     let FacePicture::Body(picture) = &value.picture else {
         return Vec::new();
     };

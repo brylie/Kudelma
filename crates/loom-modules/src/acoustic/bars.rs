@@ -9,9 +9,8 @@ use loom_core::{
     PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::solids::{Instrument, Settings, Solid};
-use loom_rt::Smoothed;
 
-use super::{GLIDE, STILL, bounded, note, strength};
+use super::{GLIDE, Knobs, LONGEST, STILL, bounded, note, strength};
 
 /// The choices of Instrument that are bars, free at both ends.
 const BARS: &[u32] = &[0, 1, 2, 3];
@@ -145,7 +144,7 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "position",
             label: "Position",
-            description: "Where the next strike lands on a bar: 0% is its end, and 100% its middle.",
+            description: "Where the next strike lands on a bar: 0% is its end, and 100% its middle. Only instruments with bars have it.",
             min: 0.0,
             max: 1.0,
             default: 0.84,
@@ -157,13 +156,14 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "ring",
             label: "Ring",
-            description: "How long it rings beside the real instrument: 1 is the real one, and 2 twice as long.",
+            description: "How long it rings: 1 is as the real instrument does, and 2 is twice as long.",
             min: 0.2,
             max: 3.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .logarithmic(),
         ParamSpec {
             name: "damp",
@@ -175,6 +175,7 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .percent(),
         ParamSpec {
             name: "resonator",
@@ -186,6 +187,7 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .percent()
         .shown_when("instrument", TUBES),
         ParamSpec {
@@ -198,6 +200,7 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
             unit: "Hz",
             options: ParamOptions::DEFAULT,
         }
+        .smooth(GLIDE)
         .shown_when("instrument", PAIRS),
         ParamSpec {
             name: "let_ring",
@@ -242,11 +245,11 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "rings",
             label: "Rings",
-            description: "How long the lowest mode of this note takes to fall 60 dB.",
+            description: "How long this note takes to fall 60 dB, with Ring, Damp, and the tube counted in.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
-                max: 60.0,
+                max: LONGEST,
                 unit: "s",
                 format: DisplayFormat::Number { decimals: 1 },
             },
@@ -268,10 +271,7 @@ struct Bars {
     position: f32,
     let_ring: f32,
     /// The controls that act at once.
-    ring: Smoothed,
-    damp: Smoothed,
-    resonator: Smoothed,
-    beats: Smoothed,
+    knobs: Knobs<4>,
     /// The note of the last strike, in hertz.
     hz: f32,
     /// How long that note rings, in seconds, for the face: worked out once a
@@ -289,10 +289,12 @@ impl Bars {
     const BEATS: usize = param_index!(BARS_AND_BELLS, "beats");
     const LET_RING: usize = param_index!(BARS_AND_BELLS, "let_ring");
 
+    /// The controls that act at once.
+    const GLIDING: [usize; 4] = [Self::RING, Self::DAMP, Self::RESONATOR, Self::BEATS];
+
     /// A solid at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
         let default = |i: usize| BARS_AND_BELLS.params[i].default;
-        let smoothed = |i: usize| Smoothed::new(default(i), config.sample_rate, GLIDE);
         Self {
             solid: Solid::new(config.sample_rate),
             gate: EdgeDetector::new(),
@@ -300,23 +302,9 @@ impl Bars {
             hardness: default(Self::HARDNESS),
             position: default(Self::POSITION),
             let_ring: default(Self::LET_RING),
-            ring: smoothed(Self::RING),
-            damp: smoothed(Self::DAMP),
-            resonator: smoothed(Self::RESONATOR),
-            beats: smoothed(Self::BEATS),
+            knobs: Knobs::new(BARS_AND_BELLS.params, Self::GLIDING, config.sample_rate),
             hz: pitch::to_hz(0.0),
             rings: 0.0,
-        }
-    }
-
-    /// The smoothed control at `index`, if it is one.
-    fn smoothed(&mut self, index: usize) -> Option<&mut Smoothed> {
-        match index {
-            Self::RING => Some(&mut self.ring),
-            Self::DAMP => Some(&mut self.damp),
-            Self::RESONATOR => Some(&mut self.resonator),
-            Self::BEATS => Some(&mut self.beats),
-            _ => None,
         }
     }
 }
@@ -340,16 +328,17 @@ impl Module for Bars {
         ];
         let params = INDICES.map(|index| io.param(index));
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
-        let mut rings = 1.0;
+        let mut last = None;
         for i in 0..out.len() {
+            let [own_ring, own_damp, own_resonator, own_beats] = self.knobs.tick();
             let own = [
                 self.instrument,
                 self.hardness,
                 self.position,
-                self.ring.tick(),
-                self.damp.tick(),
-                self.resonator.tick(),
-                self.beats.tick(),
+                own_ring,
+                own_damp,
+                own_resonator,
+                own_beats,
                 self.let_ring,
             ];
             let [instrument, hardness, place, ring, damp, resonator, beats, let_ring] =
@@ -370,7 +359,7 @@ impl Module for Bars {
             };
             let free = let_ring >= 0.5 || self.gate.is_high();
             out[i] = self.solid.tick(&settings, strike, free);
-            rings = ring;
+            last = Some(settings);
         }
         // At rest the face tells of the instrument that the next strike plays.
         let instrument = if self.solid.swing() < STILL {
@@ -378,7 +367,9 @@ impl Module for Bars {
         } else {
             self.solid.instrument()
         };
-        self.rings = instrument.rings_for(self.hz) * rings;
+        if let Some(settings) = last {
+            self.rings = Settings { instrument, ..settings }.rings().min(LONGEST);
+        }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -389,22 +380,14 @@ impl Module for Bars {
             Self::POSITION => self.position = value,
             Self::LET_RING => self.let_ring = value,
             _ => {
-                if let Some(smoothed) = self.smoothed(index) {
-                    smoothed.set_target(value);
-                }
+                self.knobs.set(index, value);
             }
         }
     }
 
     /// Ring, Damp, Resonator, and Beats report their glide.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        match index {
-            Self::RING => self.ring.gliding(),
-            Self::DAMP => self.damp.gliding(),
-            Self::RESONATOR => self.resonator.gliding(),
-            Self::BEATS => self.beats.gliding(),
-            _ => None,
-        }
+        self.knobs.gliding(index)
     }
 
     /// How far it swings, and how long it rings.
@@ -419,12 +402,9 @@ impl Module for Bars {
     fn reset(&mut self) {
         self.solid.reset();
         self.gate.reset();
-        for index in [Self::RING, Self::DAMP, Self::RESONATOR, Self::BEATS] {
-            if let Some(smoothed) = self.smoothed(index) {
-                let target = smoothed.target();
-                smoothed.reset(target);
-            }
-        }
+        self.hz = pitch::to_hz(0.0);
+        self.rings = 0.0;
+        self.knobs.settle();
     }
 }
 

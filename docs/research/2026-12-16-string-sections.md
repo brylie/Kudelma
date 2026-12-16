@@ -50,8 +50,8 @@ A section has a **vibrato** control, which one player does not. A patch can rock
 ## What was learned
 
 1. **Mirrored pairs are wrong.** The first section had pairs, one player as far above the pitch as the other was below. Each pair then beat in step with the rest, and one viola note was 8.3 dB softer than another. Spread evenly with no mirror, the same spread fell to 5.9 dB.
-2. **Alike players add up.** Players who differ add up as noises do, with the square root of their number. Players who are the same add up in full. The level follows how much they differ, and vibrato counts as a difference. A section at the usual settings is 4 to 7 dB softer than one player, which leaves room for twelve.
-3. **A rocking pitch costs more.** It made each player 50% dearer, as the string's filters were worked out anew 1,500 times a second. A small movement now gets a new loss filter at every fourth look, and new reading weights at every fourth sample.
+2. **Alike players add up.** Players who differ add up as noises do, with the square root of their number. Players who are the same add up in full. The level follows how much they differ, and vibrato counts as a difference. A section at the usual settings is 2 to 4 dB softer than one player, which leaves room for twelve.
+3. **A rocking pitch costs more.** It made each player 50% dearer, as the string's filters were worked out anew 1,500 times a second. A small movement now gets a new loss filter at every eighth look, and new reading weights at every fourth sample.
 4. **A heavy bow moves the pitch of the highest notes.** At the violin's C7, more weight takes up to 5 cents from the pitch. So players differ by 20% in weight, and not by the 30% of the first try.
 
 **Numbers of our own:** all the differences between the players.
