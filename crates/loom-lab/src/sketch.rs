@@ -17,6 +17,7 @@ pub mod flute;
 pub mod plucks;
 pub mod reed;
 mod ring;
+pub mod section;
 pub mod shaken;
 pub mod skins;
 pub mod solids;

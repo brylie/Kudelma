@@ -1,6 +1,6 @@
 //! The violin, the viola, the cello, and the double bass: one bowed string on
 //! its body, and the arm that draws the bow. They share the code and differ in
-//! numbers ([`Kind`]).
+//! numbers.
 //!
 //! - **The string.** Two travelling waves run between the bow and each end (M.
 //!   E. McIntyre, R. T. Schumacher, and J. Woodhouse, *JASA* 74(5), 1983; J. O.
@@ -40,10 +40,10 @@ use loom_dsp::random::Rng;
 use std::f32::consts::{PI, TAU};
 
 /// Where the methods come from.
-const SOURCE: &str = "Stick-slip friction between two travelling waves: M. E. McIntyre, R. T. Schumacher, and J. Woodhouse, JASA 74(5), 1983; friction and the start: K. Guettler, Acta Acustica 88, 2002; friction that lags: A. Ruina, J. Geophys. Res. 88, 1983; weight: J. C. Schelleng, JASA 53(1), 1973. The body is a tone filter after the string, as in US 5,157,218 (filed 1990, expired)";
+pub(super) const SOURCE: &str = "Stick-slip friction between two travelling waves: M. E. McIntyre, R. T. Schumacher, and J. Woodhouse, JASA 74(5), 1983; friction and the start: K. Guettler, Acta Acustica 88, 2002; friction that lags: A. Ruina, J. Geophys. Res. 88, 1983; weight: J. C. Schelleng, JASA 53(1), 1973. The body is a tone filter after the string, as in US 5,157,218 (filed 1990, expired)";
 
 /// The settings that every instrument here has.
-const CONTROLS: [Control; 9] = [
+pub(super) const CONTROLS: [Control; 9] = [
     Control::new("speed", "Bow speed (0 is still)", "m/s", [-0.6, 0.6], 0.2),
     Control::new(
         "weight",
@@ -75,7 +75,7 @@ const CONTROLS: [Control; 9] = [
 ];
 
 /// What sets one instrument of the family apart.
-struct Kind {
+pub(super) struct Kind {
     /// What its body does to the sound.
     body: Body,
     /// How long its bow is, in metres of hair that can be used.
@@ -135,28 +135,28 @@ pub const BASS_ENTRY: Entry = entry!(
 // numbers.
 
 /// The violin.
-const VIOLIN: Kind = Kind {
+pub(super) const VIOLIN: Kind = Kind {
     body: wood::VIOLIN,
     bow: 0.65,
     rings: [1.2, 0.5],
 };
 
 /// The viola.
-const VIOLA: Kind = Kind {
+pub(super) const VIOLA: Kind = Kind {
     body: wood::VIOLA,
     bow: 0.65,
     rings: [1.5, 0.5],
 };
 
 /// The cello.
-const CELLO: Kind = Kind {
+pub(super) const CELLO: Kind = Kind {
     body: wood::CELLO,
     bow: 0.6,
     rings: [2.5, 0.6],
 };
 
 /// The double bass.
-const BASS: Kind = Kind {
+pub(super) const BASS: Kind = Kind {
     body: wood::BASS,
     bow: 0.55,
     rings: [4.0, 0.7],
@@ -263,6 +263,10 @@ const LOUD: f32 = 0.125;
 /// over its place.
 const USUAL: f32 = 2.0;
 
+/// The fastest a delay may move, in samples at each sample, to have its weights
+/// worked out at every fourth sample only.
+const SLOW: f32 = 0.002;
+
 /// Half of a string: the wave that runs from the bow to one end and back.
 struct Half {
     line: Box<[f32]>,
@@ -314,7 +318,10 @@ impl Half {
     fn read(&mut self) -> f32 {
         if self.step != 0.0 {
             self.delay += self.step;
-            self.point();
+            // A slow movement needs new weights only now and then.
+            if self.step.abs() > SLOW || self.write & 3 == 0 {
+                self.point();
+            }
         }
         let mask = self.line.len() - 1;
         let from = self.write.wrapping_sub(self.whole).wrapping_add(2);
@@ -504,7 +511,7 @@ impl Technique {
 }
 
 /// One string with its bow.
-struct Fiddle {
+pub(super) struct Fiddle {
     rate: f32,
     /// How long a sample lasts, in seconds.
     beat: f32,
@@ -520,6 +527,9 @@ struct Fiddle {
     glide: f32,
     /// What the strings are made for: the pitch, the place, and the weight.
     made: [f32; 3],
+    /// The same for the loss filter, and how many looks ago it was made.
+    lossy: [f32; 3],
+    looks: u32,
     /// How much the friction varies, and its random numbers.
     rough: f32,
     roughest: f32,
@@ -583,6 +593,17 @@ fn least_start(hz: f32, force: f32, place: f32) -> f32 {
 }
 
 impl Fiddle {
+    /// A still instrument, the `number`th of its kind: the same but for its body,
+    /// which is `size` times as large, and the noise of its hair.
+    pub(super) fn one_of(kind: &Kind, rate: f32, number: u32, size: f32) -> Self {
+        let body = wood::sized(&kind.body, size);
+        Self {
+            wood: Wood::new(&body, rate),
+            hair: Rng::new(HAIR.wrapping_add(number)),
+            ..Self::new(kind, rate)
+        }
+    }
+
     /// A still instrument.
     fn new(kind: &Kind, rate: f32) -> Self {
         let (loss, keep) = make(220.0, kind.rings).losses(rate, &|_| 0.0);
@@ -608,6 +629,8 @@ impl Fiddle {
             hz: 0.0,
             glide: 1.0 - (-(LOOK as f32) / (0.005 * rate)).exp(),
             made: [0.0; 3],
+            lossy: [f32::MIN_POSITIVE, 0.0, 0.0],
+            looks: 0,
             rough: 0.0,
             roughest: ROUGHEST * (rate / 48_000.0).sqrt(),
             hair: Rng::new(HAIR),
@@ -650,8 +673,9 @@ impl Fiddle {
         let weight = weight / (1.0 + (hz / BEARS_LESS).powi(2));
         // A string that rings by itself is not late.
         let held = if bowed { weight.min(1.0) } else { -1.0 };
-        if self.made != [hz, place, held] {
-            self.made = [hz, place, held];
+        let asked = [hz, place, held];
+        if self.made != asked || self.lossy != asked {
+            self.made = asked;
             self.untwist = per_sample(TWIST_PERIODS / hz, self.rate);
             let late = if bowed {
                 (LATE[0] - LATE[1] * hz + held * held * (LATER[0] + LATER[1] / hz)) * self.rate
@@ -664,10 +688,16 @@ impl Fiddle {
                 let near = (period * place - late).max(3.0);
                 (near, period - late - near)
             };
-            let (near, far) = split(&self.loss);
-            let (near, far) = (weights(near.fract()), weights(far.fract()));
-            (self.loss, self.keep) =
-                make(hz, self.rings).losses(self.rate, &|turn| reading_loss(&near, turn) + reading_loss(&far, turn));
+            // The loss costs the most to work out. While things move a little it
+            // gets a new one at every fourth look. The pitch is right at each.
+            self.looks += 1;
+            if self.looks >= 4 || (hz / self.lossy[0] - 1.0).abs() > 0.01 {
+                (self.looks, self.lossy) = (0, asked);
+                let (near, far) = split(&self.loss);
+                let (near, far) = (weights(near.fract()), weights(far.fract()));
+                let read = |turn: f32| reading_loss(&near, turn) + reading_loss(&far, turn);
+                (self.loss, self.keep) = make(hz, self.rings).losses(self.rate, &read);
+            }
             let (near, far) = split(&self.loss);
             self.bridge.aim(near, new);
             self.nut.aim(far, new);

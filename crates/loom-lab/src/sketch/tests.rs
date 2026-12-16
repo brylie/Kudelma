@@ -68,11 +68,13 @@ fn no_breath_is_silence() {
     }
 }
 
-/// Every sketch counts its buffers in its size.
+/// Every sketch counts its buffers in its size, and each voice of it is under the
+/// limit of 64 KB. A section counts as the voices of its players.
 #[test]
 fn a_copy_knows_its_size() {
     for entry in catalogue() {
-        let bytes = (entry.make)(RATE).bytes();
+        let copy = (entry.make)(RATE);
+        let bytes = copy.bytes() / copy.voices();
         assert!((64..64 * 1024).contains(&bytes), "{}: {bytes}", entry.id);
     }
     assert!((find("bowed-string").map(|i| (catalogue()[i].make)(RATE).bytes())) > Some(16_000));

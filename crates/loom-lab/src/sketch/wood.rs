@@ -121,6 +121,15 @@ impl Part {
     }
 }
 
+/// `body`, `size` times as large: what it does happens that much lower.
+pub(super) fn sized(body: &Body, size: f32) -> Body {
+    body.map(|part| match part {
+        Part::Peak(hz, db, q) => Part::Peak(hz / size, db, q),
+        Part::LowCut(hz) => Part::LowCut(hz / size),
+        Part::HighCut(hz) => Part::HighCut(hz / size),
+    })
+}
+
 /// How much louder a wave at `hz` comes out of [`Wood::mixed`] with `body` at `share`, worked
 /// out well below half of any sample rate.
 pub(super) fn answer(body: &Body, hz: f32, share: f32) -> f32 {
