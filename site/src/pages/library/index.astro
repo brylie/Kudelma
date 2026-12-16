@@ -30,6 +30,8 @@ const built = library.built.slice(0, 10);
         <input id="search" type="search" autocomplete="off" aria-describedby="search-help">
         <span id="search-help" class="hint">Names, tags, and credited names.</span>
       </p>
+      <details>
+        <summary>Filter by tag, author, or licence<span id="on"></span></summary>
       <p class="field">
         <label for="author">Author</label>
         <select id="author">
@@ -48,6 +50,7 @@ const built = library.built.slice(0, 10);
           {tags.map((tag) => <button type="button" class="tag" aria-pressed="false" data-tag={tag}>{tag}</button>)}
         </p>
       </fieldset>
+      </details>
     </form>
 
     <p id="count" role="status">{rows.length} patches</p>
@@ -61,6 +64,7 @@ const built = library.built.slice(0, 10);
           data-authors={row.authors.join("\n").toLowerCase()}
           data-change={String(row.change)}
           data-commercial={String(row.commercial)}>
+          <img src={`${base}library/pictures/${row.stem}.svg`} loading="lazy" alt="">
           <h2><a href={`${base}library/${row.stem}/`}>{row.name}</a></h2>
           <p class="tags">{row.tags.map((tag) => <span class="chip">{tag}</span>)}</p>
           <p class="meta">
@@ -84,6 +88,7 @@ const built = library.built.slice(0, 10);
   const change = document.getElementById("change") as HTMLInputElement;
   const commercial = document.getElementById("commercial") as HTMLInputElement;
   const count = document.getElementById("count") as HTMLElement;
+  const summary = document.getElementById("on") as HTMLElement;
   const items = [...document.querySelectorAll<HTMLLIElement>("#patches > li")];
   const tagButtons = [...form.querySelectorAll<HTMLButtonElement>("button.tag")];
 
@@ -106,6 +111,9 @@ const built = library.built.slice(0, 10);
       item.hidden = !match;
       if (match) shown += 1;
     }
+    // The filters may be folded away: their summary says how many are on.
+    const on = picked.length + Number(author.value !== "") + Number(change.checked) + Number(commercial.checked);
+    summary.textContent = on > 0 ? ` (${on} on)` : "";
     count.textContent = shown === items.length ? `${items.length} patches` : `${shown} of ${items.length} patches`;
   }
 

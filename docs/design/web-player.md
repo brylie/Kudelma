@@ -1,0 +1,53 @@
+# Web Player Specification
+
+The website plays a patch with the real engine, so a visitor can try LoomDSP before installing it.
+
+- **Kind:** living specification.
+- **Status:** Implemented. Asked for by Brylie on 2026-12-16.
+- **Use case and requirements:** NFR-PORT-01, NFR-WEB-02, NFR-WEB-03, NFR-WEB-04. A first step towards FR-APP-02, which is the whole app in a browser.
+- **Decisions:** [ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md), [ADR-0003](../adr/0003-single-worklet-web-runtime.md).
+- **Code:** `crates/loom-web`, `site/src/components/Player.astro`, `site/public/player/worklet.js`.
+
+## Goal
+
+"I found this page. Let me hear what it does, and touch it, now."
+
+## Behaviour
+
+The front page has a panel with a Start button, a picture of the sound, and a few sliders. The patch and its sliders are listed in `site/src/lib/featured.json`.
+
+1. **Nothing loads until Start.** The page shows the size of the download beside the button. *Why:* a visitor on a phone pays for it.
+2. **The patch is the library's own file,** unchanged.
+3. **A slider turns one parameter of one module** at the patch's top level. It starts where the patch has it, moves with the parameter's own mapping, and shows the value in the app's words, rounded to three digits.
+4. **Stop keeps the place.** Start goes on from there.
+5. **One sound at a time.** The player and the sound clips stop each other. A clip that starts while the player still loads ends the load.
+6. **The output safety stage is on,** as in the desktop app, and the player is a little quieter than full level.
+7. **A failure is said in words** and points to the recorded clip. The rest of the page still works.
+8. **The page says it is not the editor:** making patches needs the desktop app.
+
+### Accessibility
+
+- The button and the sliders are the browser's own, so they have its keys: Enter and Space, and the arrow keys. Each slider has a visible name, and a screen reader hears its value with the unit ([WAI-ARIA, Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/), `aria-valuetext`).
+- What the player is doing is a status message.
+- The picture of the sound is hidden from screen readers, since it only repeats what is heard. With reduced motion it stays a flat line.
+
+## How it runs
+
+The page hands the worklet the bytes of the engine, the patch, and the names of the parameters. The worklet makes one WebAssembly instance and keeps both halves of the engine in it, so a control changes between two blocks and nothing is shared between threads. The page needs no cross-origin isolation, which GitHub Pages cannot give (NFR-WEB-02).
+
+Opening the patch takes longer than one block, so it happens before the first sound. Turning a slider may allocate on the audio thread. *Why this is allowed:* the two halves share one thread here, and the work is small. It does not break hard rule 1, which is about `Engine::process` and `Module::process`.
+
+## Out of scope
+
+- The canvas, or any editing of the patch's structure ([#911](https://github.com/brylie/LoomDSP/issues/911)).
+- MIDI, audio input, and patches with audio files.
+- Opening a patch from a link (FR-APP-05).
+
+## Acceptance criteria
+
+- [x] The website's patch makes sound in both channels with nobody playing (`the_websites_patch_plays_itself`).
+- [x] Every slider in `featured.json` names a parameter its patch has (`the_websites_sliders_are_in_its_patch`).
+- [x] A slider changes the sound and its value in words (`a_control_turns_while_the_patch_plays`).
+- [x] A patch that cannot be read gives its reason, and the page stays usable (`what_is_not_there_is_refused`, `nothing_open_is_silent_and_a_bad_patch_says_why`).
+- [x] In a Chromium browser: Start, the sliders, Stop, and a clip taking over all work, by keyboard too. Checked by hand.
+- [ ] The same in Firefox, in Safari, and on a phone, with no dropouts. To check by hand.

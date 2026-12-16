@@ -3,6 +3,8 @@
 The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://astro.build) (MIT). It has the front page and the [patch library](../docs/design/patch-library.md): a page listing every patch, and a page for each one.
 
 - `src/pages/index.astro` is the front page, and `public/style.css` is the style of every page. `src/layouts/Base.astro` holds the head, header, and footer.
+- `src/lib/featured.json` lists the patches the front page shows and plays. Their names and descriptions come from the library's data.
+- `src/components/Clip.astro` is the button that plays a sound clip.
 - `src/pages/library/` holds the library's list page and patch page. They read the files `loom library build` writes into `public/library/` (`src/lib/library.js`), and add no words about a patch of their own: a credit's sentence, the licence's summary, and the module names all come from the data or the help pages.
 - Screenshots live in `docs/images/`. The build copies them into `public/images/`, so the repository keeps one copy.
 - GitHub Pages serves the site under `/LoomDSP/`, so links go through `import.meta.env.BASE_URL` (`astro.config.mjs`).
@@ -14,13 +16,39 @@ You need Node.js 22.23.4 or newer. From the repository's root:
 
 ```sh
 cargo run --release -p loom-cli -- library build patch-library/patches -o site/public/library
-mkdir -p site/public/images && cp docs/images/*.png site/public/images/   # git ignores both folders
+mkdir -p site/public/images && cp docs/images/*.png site/public/images/   # git ignores these folders
+node site/scripts/clips.mjs target/release/loom   # needs the flac command; git ignores the clips
 cd site
 npm ci
 npm run dev
 ```
 
 Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `site/dist/`, and `npm run preview` serves that.
+
+## The live player
+
+`src/components/Player.astro` plays one patch with the real engine ([web player](../docs/design/web-player.md)). `featured.json` names the patch and the parameters its sliders turn. The worklet is `public/player/worklet.js`. Build the engine's file before a preview:
+
+```sh
+cargo build --profile web --target wasm32-unknown-unknown -p loom-web
+cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/   # git ignores it
+```
+
+## Sound clips
+
+`scripts/clips.mjs` renders a clip of each patch in `featured.json` with `loom render`, brings the clips to one loudness, fades the end out, and packs them as FLAC ([ADR-0026](../docs/adr/0026-browser-demo-feasibility.md)). Every build renders them again, so a clip is never older than its patch. A patch that needs a player makes no sound here, and the script stops and says so.
+
+With a worktree's own target folder, give the script the path of the `loom` command there.
+
+## Screenshots of patches
+
+Each patch in `featured.json` needs `docs/images/patch-<stem>.png`: real pixels of the app's canvas while the patch plays, with nothing redrawn. A build machine has no GPU, so these are made by hand, with the commands below and a crop. Make them again when the look of modules changes.
+
+```sh
+loom-app patch-library/patches/<stem>.ron --screenshot-window window.png --size 2000x1240 --scale 2 --frames 200000
+```
+
+The first patch, at the top of the page, is 2880 by 1300 pixels. The others are 1200 by 750.
 
 ## Deploy
 

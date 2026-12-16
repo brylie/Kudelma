@@ -87,3 +87,79 @@ legend { font-weight: 600; padding: 0 0.25rem; }
 .picture:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 summary { cursor: pointer; }
 .credits, .modules, .words { padding-left: 1.25rem; }
+
+/* The front page. Its sections reach from edge to edge, and .wrap holds
+   their text in the same column as the other pages. The top is dark in both
+   themes, as the app's canvas is. */
+.front main { max-width: none; padding: 0; }
+.front .top { max-width: none; padding-inline: max(1rem, calc(50% - 36rem)); background: #14151a; color: #ecece6; }
+.front .top a { color: #ecece6; }
+.front .top a:focus-visible { outline-color: #ff8a4c; }
+.wrap { max-width: 74rem; margin: 0 auto; padding-inline: 1rem; }
+section.wrap { padding-block: 3.5rem; }
+.hero {
+  --accent: #ff8a4c;
+  --accent-fg: #15151a;
+  --fg: #ecece6;
+  --muted: #b9bac4;
+  --line: #5b5e69;
+  --card: #1c1e23;
+  padding: 2.5rem 0 0;
+  background: #14151a;
+  color: var(--fg);
+  overflow: hidden;
+}
+.hero h1 { font-size: clamp(2.5rem, 7vw, 4.75rem); line-height: 1.04; letter-spacing: -0.025em; margin: 1rem 0; text-wrap: balance; }
+.hero .actions { align-items: flex-start; margin: 1.75rem 0 2.5rem; }
+/* The patch, as the app draws it. It fades into the page at its edges, and a
+   narrow screen shows its left part at a size that can be read. */
+.hero .canvas {
+  display: block;
+  width: max(100%, 64rem);
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 78%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 78%, transparent);
+}
+.gallery { list-style: none; padding: 0; margin: 2rem 0; display: grid; gap: 2.5rem 1.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.gallery li { display: flex; flex-direction: column; }
+.gallery img { display: block; width: 100%; border: 0; }
+.gallery h3 { margin: 0.9rem 0 0.25rem; font-size: 1.2rem; }
+.gallery h3 a { color: var(--fg); text-decoration: none; }
+.gallery h3 a:hover { text-decoration: underline; }
+.gallery p { margin: 0 0 0.9rem; color: var(--muted); }
+.gallery .clip { margin-top: auto; }
+
+/* A sound clip's button. While it plays, a bar along its foot fills up. */
+.clip button { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 0.6rem; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.clip button[hidden] { display: none; }
+.clip button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.clip button.quiet { padding: 0.4rem 1.1rem; border-color: var(--muted); background: transparent; color: var(--fg); }
+.clip button.quiet:hover { border-color: var(--fg); }
+.clip svg { width: 1em; height: 1em; fill: currentColor; }
+.clip .stop, .clip.playing .play { display: none; }
+.clip.playing .stop { display: inline; }
+.clip button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--done, 0%); background: currentColor; }
+.clip .problem { margin: 0.4rem 0 0; }
+.clip .problem:empty { margin: 0; }
+.hero .ghost { border-color: var(--line); color: var(--fg); border-radius: 999px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The library's list: each patch's picture, and the filters folded away. */
+.patches img { display: block; width: 100%; height: 11rem; object-fit: contain; margin-bottom: 0.75rem; background: #1c1e23; }
+.filters summary { font-weight: 600; width: fit-content; }
+.filters details[open] summary { margin-bottom: 0.75rem; }
+.filters fieldset { margin-top: 0.75rem; }
+
+/* The live player: dark in both themes, like a module. */
+.player { --accent: #ff8a4c; --accent-fg: #15151a; --muted: #b9bac4; --fg: #ecece6; margin-top: 1.5rem; padding: 1.25rem; border-radius: 0.75rem; background: #1c1e23; color: var(--fg); }
+.player canvas { display: block; width: 100%; height: 8rem; border-radius: 0.5rem; background: #14151a; }
+.player .panel { display: grid; gap: 1.25rem 1.75rem; align-items: center; margin: 1.25rem 0 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.player button { font: inherit; font-weight: 600; border-radius: 999px; cursor: pointer; justify-self: start; min-width: 8rem; }
+.player button:focus-visible, .player input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.slider { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0; }
+.slider label { font-weight: 600; }
+.slider output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.slider input { width: 100%; height: 1.75rem; margin: 0; accent-color: var(--accent); }
+.player .hint { margin: 0; }

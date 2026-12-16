@@ -4,13 +4,16 @@ name: Pages
 # (site/README.md). First `loom library build` checks the patch library and
 # writes its data (docs/design/patch-library.md, The published site); then
 # Astro writes the pages from it. The screenshots come from docs/images/ so
-# the repository keeps one copy of each.
+# the repository keeps one copy of each. The front page's sound clips are
+# rendered from the patches on every build (site/scripts/clips.mjs).
 #
 # The paths below include the code that words the data: `library.rs`, and
 # `metadata.rs` for the credit sentence and the licence terms.
 #
-# A picture also depends on each module's name, controls, and size, so a push
-# to main that changes loom-core, loom-modules, or loom-patch publishes too.
+# A picture also depends on each module's name, controls, and size, and the
+# sound clips and the web player on every crate that makes the sound. So a
+# push to main that changes one of those crates, or a dependency, publishes
+# too. A new crate under loom-web (`cargo tree -p loom-web`) belongs here.
 # The pull request paths leave those out, so most pull requests do not build
 # the site.
 #
@@ -32,9 +35,18 @@ on:
       - "crates/loom-cli/src/svg.rs"
       - "crates/loom-picture/src/**"
       - "crates/loom-style/src/**"
+      - "crates/loom-web/**"
       - "crates/loom-core/src/**"
       - "crates/loom-modules/src/**"
       - "crates/loom-patch/src/**"
+      - "crates/loom-dsp/src/**"
+      - "crates/loom-midi/src/**"
+      - "crates/loom-rt/src/**"
+      - "crates/loom-theory/src/**"
+      - "crates/loom-cli/src/render.rs"
+      - "crates/loom-analysis/src/write.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
@@ -45,6 +57,7 @@ on:
       - "crates/loom-cli/src/svg.rs"
       - "crates/loom-picture/src/**"
       - "crates/loom-style/src/**"
+      - "crates/loom-web/**"
       - "crates/loom-patch/src/metadata.rs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -79,8 +92,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.apt-archives
-          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
-      - run: sh scripts/ci-apt-install.sh libasound2-dev
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev-flac
+      # `flac` packs the front page's sound clips. It only runs here: nothing
+      # links it.
+      - run: sh scripts/ci-apt-install.sh libasound2-dev flac
       - uses: Swatinem/rust-cache@v2
       - name: Build the patch library's data
         # The commit's time, so the same commit always gives the same files.
@@ -96,6 +111,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: site/package-lock.json
+      - name: Render the sound clips
+        run: node site/scripts/clips.mjs target/release/loom
+      - name: Build the web player
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --profile web --target wasm32-unknown-unknown -p loom-web
+          cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
       - name: Build the pages
         working-directory: site
         run: |

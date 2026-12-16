@@ -1,0 +1,67 @@
+---
+// A sound clip of a patch, with one button that plays and stops it. Without
+// JavaScript the browser's own player shows instead. Nothing plays, and
+// nothing is downloaded, until it is asked for.
+interface Props {
+  stem: string;
+  /** The patch's name, so each button says which patch it plays. */
+  name: string;
+  label: string;
+  /** The page's main action. */
+  big?: boolean;
+}
+const { stem, name, label, big = false } = Astro.props;
+const src = `${import.meta.env.BASE_URL}clips/${stem}.flac`;
+---
+<div class="clip" data-label={label}>
+  <audio controls preload="none" src={src} aria-label={name}></audio>
+  <button type="button" hidden class:list={["button", { quiet: !big }]}>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4.5 2.5v11l9-5.5z" /><path class="stop" d="M3.5 3.5h9v9h-9z" /></svg>
+    <span class="label">{label}</span><span class="unseen">: {name}</span>
+  </button>
+  <!-- Always in the page: a screen reader misses a message in a region that
+       appears together with its text. -->
+  <p class="problem hint" role="status"></p>
+</div>
+
+<script>
+  for (const clip of document.querySelectorAll<HTMLElement>(".clip")) {
+    const audio = clip.querySelector("audio")!;
+    const button = clip.querySelector("button")!;
+    const label = button.querySelector(".label")!;
+    const problem = clip.querySelector(".problem")!;
+    const show = (playing: boolean) => {
+      clip.classList.toggle("playing", playing);
+      label.textContent = playing ? "Stop" : clip.dataset.label!;
+    };
+    const stop = () => {
+      audio.pause();
+      audio.currentTime = 0;
+      show(false);
+    };
+    audio.controls = false;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      const playing = clip.classList.contains("playing");
+      // One sound at a time: every clip, and the player, stops on this event.
+      document.dispatchEvent(new CustomEvent("loom:sound"));
+      if (playing) return;
+      problem.textContent = "";
+      show(true);
+      try {
+        await audio.play();
+      } catch (error) {
+        // Stopping before the sound has loaded also ends here, and is no fault.
+        if ((error as DOMException).name === "AbortError") return;
+        stop();
+        problem.textContent = "This clip did not play. Check your connection and try again.";
+      }
+    });
+    audio.addEventListener("ended", stop);
+    audio.addEventListener("timeupdate", () => {
+      const done = audio.duration > 0 ? audio.currentTime / audio.duration : 0;
+      button.style.setProperty("--done", `${done * 100}%`);
+    });
+    document.addEventListener("loom:sound", stop);
+  }
+</script>

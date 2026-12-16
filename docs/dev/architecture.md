@@ -25,10 +25,12 @@ flowchart BT
     cli[loom-cli<br/>the loom tool]
     app[loom-app<br/>desktop app]
     lab[loom-lab<br/>the instrument lab]
+    web[loom-web<br/>plays a patch in a web page]
 
     core --> rt & dsp & midi
     modules --> core & dsp
     patch --> core
+    web --> core & modules & patch
     test --> core & analysis
     analysis --> core & dsp
     host --> core & patch & analysis & codecs
@@ -62,12 +64,13 @@ flowchart BT
 | `loom-cli` | The `loom` command: list modules, check, render, play, stress-test, measure WAV files, draw a patch's picture, write the patch library's data, and act as a virtual MIDI controller for tests. `loom modules --markdown` writes the module help pages in `docs/modules/` ([help pages](../design/help-pages.md)). | |
 | `loom-app` | The desktop app: canvas, inspector, audio, MIDI. | Owns the application state. |
 | `loom-lab` | The [instrument lab](../design/instrument-lab.md): plays, shows, and measures a sound algorithm alone. Its library is one `Player` and the measurements, which the `loom-lab` command and the page both run, the page as WebAssembly (`page.rs` holds the calls). `serve.rs` serves the page to this computer only, and `rebuild.rs` builds it again when a source file changes. `sketch/` holds instruments that have no specification yet. | A developer tool that never ships. No crate depends on it. Its code need not be real-time safe. |
+| `loom-web` | Plays one patch in a web page ([web player](../design/web-player.md)). `Player` reads a patch's text, holds both halves of the engine, and turns controls; `page.rs` holds the calls the site's audio worklet makes. The Pages workflow builds it, with the `web` profile. | Portable. Depends on the engine, the modules, and the patch file alone. No crate depends on it. |
 
-`mise run wasm` also builds `loom-lab`'s library, for its page. Of the UI crates, `loom-style` and `loom-picture` build for WebAssembly (the `mise.toml` wasm build); `loom-ui`, `loom-canvas`, and `loom-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
+`mise run wasm` also builds `loom-lab`'s library, for its page, and `loom-web`, for the website. Of the UI crates, `loom-style` and `loom-picture` build for WebAssembly (the `mise.toml` wasm build); `loom-ui`, `loom-canvas`, and `loom-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
 
 ### Portable crates
 
-The portable crates are `loom-core`, `loom-dsp`, `loom-codecs`, `loom-modules`, `loom-patch`, `loom-picture`, `loom-rt`, and `loom-theory`. `mise run wasm` builds them for `wasm32-unknown-unknown`. That build cannot catch a file, process, thread, or clock call, because `std` builds those there as stubs that fail only when they run. So `mise run portable` (`scripts/check-portable.sh`) looks for them in these crates' `src`. It skips test files (`tests.rs`, `*_tests.rs`, and files under a `tests` folder), since test code never builds for wasm. The file I/O lives outside them: the desktop host reads patch files and audio files (`loom-host-desktop/src/patch_file.rs`, `audio_file.rs`) and writes the audio beside a patch (`audio_folder.rs`), and the app saves patches (`loom-app/src/patch_file.rs`).
+The portable crates are `loom-core`, `loom-dsp`, `loom-codecs`, `loom-modules`, `loom-patch`, `loom-picture`, `loom-rt`, `loom-theory`, and `loom-web`. `mise run wasm` builds them for `wasm32-unknown-unknown`. That build cannot catch a file, process, thread, or clock call, because `std` builds those there as stubs that fail only when they run. So `mise run portable` (`scripts/check-portable.sh`) looks for them in these crates' `src`. It skips test files (`tests.rs`, `*_tests.rs`, and files under a `tests` folder), since test code never builds for wasm. The file I/O lives outside them: the desktop host reads patch files and audio files (`loom-host-desktop/src/patch_file.rs`, `audio_file.rs`) and writes the audio beside a patch (`audio_folder.rs`), and the app saves patches (`loom-app/src/patch_file.rs`).
 
 ## Threads
 

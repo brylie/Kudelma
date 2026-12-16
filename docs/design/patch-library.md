@@ -163,9 +163,9 @@ The same folder always gives the same files: patches are sorted by file name, JS
 | `/library/patches/<stem>.ron` | Each patch file, unchanged. | `loom` |
 | `/library/pictures/<stem>.svg` | Each patch's picture. | `loom` |
 | `/library/<stem>/` | A page for each patch: its name, picture, description, tags, licence, the modules it uses, its credits, and a download link. | Astro |
-| `/library/` | A page listing every patch, with name, tags, and credits, and the same search and filters as the app's library browser. | Astro |
+| `/library/` | A page listing every patch, with its picture, name, tags, and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. | Astro |
 
-The rest of the site (today's front page) moves into the same Astro project, so the site has one build. The site's pages show credits with the sentence above.
+The rest of the site is in the same Astro project, so the site has one build. The front page shows and plays a few patches of the library: their names and descriptions come from the detail files, and the workflow renders their sound clips into `/clips/<stem>.flac` ([site/README.md](../../site/README.md#sound-clips)). The site's pages show credits with the sentence above.
 
 ### The picture
 

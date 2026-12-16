@@ -2318,6 +2318,15 @@ name = "loom-ui-core"
 version = "0.1.0"
 
 [[package]]
+name = "loom-web"
+version = "0.1.0"
+dependencies = [
+ "loom-core",
+ "loom-modules",
+ "loom-patch",
+]
+
+[[package]]
 name = "mach2"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
