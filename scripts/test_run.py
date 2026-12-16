@@ -54,11 +54,21 @@ RUN_ALL = (
     "examples/",
     "patch-library/",
     "docs/modules/",
+    # A loom-modules test plays one of the app's library patches.
+    "crates/loom-app/library/",
     # Tests read these: the token export's current-check and the new-module
     # checklist's (loom-style).
     "docs/design/style-tokens.json",
     # The table of what the FLAC reader refuses (loom-codecs).
     "docs/design/audio-codecs.md",
+    # The specification of the port categories (loom-core), the commands the
+    # app's recorded sessions are checked against (loom-app), and the guide the
+    # module checklist is compared with (loom-style).
+    "docs/design/port-and-parameter-text.md",
+    "docs/dev/commands.md",
+    "CONTRIBUTING.md",
+    # The patches the website plays, which a test checks.
+    "site/src/lib/featured.json",
     ".github/ISSUE_TEMPLATE/module.yml",
 )
 
@@ -78,6 +88,16 @@ RUN_NONE = (
     "codecov.yml",
     "skills-lock.json",
     ".gitignore",
+    "LICENSE",
+)
+
+# Files that no CI job but Lint and policy reads, so a pull request that
+# changes only these skips the jobs that build Rust. Narrower than RUN_NONE:
+# `scripts/` and `.github/` hold what those jobs run. RUN_ALL wins over it.
+DOCS_ONLY = (
+    "docs/",
+    "site/",
+    ".claude/",
     "LICENSE",
 )
 
@@ -114,6 +134,17 @@ def classify(path, members):
     if "/" not in path and path.endswith(".md"):
         return ("none", None)
     return ("all", None)
+
+
+def needs_rust_jobs(paths):
+    """Whether CI's Rust jobs must run for these changed paths (None: unknown)."""
+    if not paths:
+        return True
+    for path in paths:
+        docs = matches(path, DOCS_ONLY) or ("/" not in path and path.endswith(".md"))
+        if matches(path, RUN_ALL) or not docs:
+            return True
+    return False
 
 
 def reverse_closure(changed, depends_on):
@@ -631,7 +662,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the workspace tests (docs/dev/test-runs.md).")
     parser.add_argument("--all", action="store_true", help="run every test, with no selection")
     parser.add_argument("--explain", action="store_true", help="print what would run and why, and exit")
+    parser.add_argument(
+        "--ci-jobs", action="store_true", help="print rust=true or rust=false, whether CI's Rust jobs must run, and exit"
+    )
     args = parser.parse_args(argv)
+    if args.ci_jobs:
+        paths = changed_files(os.environ.get("LOOM_TEST_BASE", "origin/main"))
+        print("rust=%s" % ("true" if needs_rust_jobs(paths) else "false"))
+        return 0
     if args.explain:
         for line in selection_from_repository(os.environ.get("LOOM_TEST_BASE", "origin/main")).describe():
             print(line)

@@ -33,6 +33,35 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
+  # Whether the change can reach anything the Rust jobs build, test, or run.
+  # A pull request that changes only docs skips them; Lint and policy still
+  # checks it. `scripts/test_run.py` holds the list (docs/dev/test-runs.md):
+  # a docs file that a test reads runs every job, and so does any file the
+  # list does not know. Every other event runs everything, so each merge to
+  # main is tested in full.
+  changes:
+    name: What changed
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.reach.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The merge commit and its first parent, the base branch.
+          fetch-depth: 2
+      - id: reach
+        env:
+          EVENT: ${{ github.event_name }}
+          LOOM_TEST_BASE: HEAD^1
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            python3 scripts/test_run.py --ci-jobs | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "rust=true" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   # The checks that need no Rust build, in one job so they pay for the
   # checkout and mise once. Each step runs after a failed one too, so one
   # push shows every failure.
@@ -68,6 +97,10 @@ jobs:
       - name: Test placement
         if: ${{ !cancelled() }}
         run: mise run test-placement
+      # The list that decides which jobs a pull request skips.
+      - name: Test selection
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s scripts/tests -p test_test_run.py
       # Hard rule 6: the portable crates use no files, processes, threads,
       # or clocks.
       - name: Portable crates
@@ -113,6 +146,8 @@ jobs:
   # job with one cache. Each step runs after a failed one too.
   build:
     name: Build checks
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -166,6 +201,8 @@ jobs:
   # `mise run check` on a Mac, and the Windows-only paths not at all.
   coverage-shard:
     name: Coverage tests (${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
     timeout-minutes: 25
     runs-on: ubuntu-latest
     strategy:
@@ -256,6 +293,8 @@ jobs:
   # no system packages.
   sweeps:
     name: Module sweeps
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -289,8 +328,8 @@ jobs:
   # Docs: https://docs.github.com/en/code-security/how-tos/maintain-quality-code/set-up-code-coverage
   coverage:
     name: Coverage
-    needs: [coverage-shard, sweeps]
-    if: ${{ !cancelled() }}
+    needs: [changes, coverage-shard, sweeps]
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
@@ -425,6 +464,8 @@ jobs:
   # system shows a build break.
   doctest:
     name: Doc tests and benchmarks
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -453,6 +494,8 @@ jobs:
 
   loopback:
     name: Loopback capture (audio QA, device capture)
+    needs: changes
+    if: needs.changes.outputs.rust != 'false'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -564,14 +607,19 @@ jobs:
 
   # One check to mark as "required" in the main branch ruleset, instead of
   # listing every job. Fails if any job it needs (every job above except the
-  # informational metrics job) failed, was cancelled, or was skipped.
+  # informational metrics job) failed, was cancelled, or was skipped. The one
+  # exception: when the changes job passed and says that no Rust job is
+  # needed, the jobs that depend on it may be skipped.
   ci-success:
     name: CI success
     if: always()
-    needs: [lint, build, coverage-shard, sweeps, coverage, doctest, loopback]
+    needs: [changes, lint, build, coverage-shard, sweeps, coverage, doctest, loopback]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check all jobs passed
         run: |
-          echo '${{ toJSON(needs) }}' | jq -e 'all(.[]; .result == "success")'
+          echo '${{ toJSON(needs) }}' | jq -e '
+            (.changes.result == "success" and .changes.outputs.rust == "false") as $docs_only
+            | .lint.result == "success"
+            and all(.[]; .result == "success" or ($docs_only and .result == "skipped"))'

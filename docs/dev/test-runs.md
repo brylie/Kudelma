@@ -9,7 +9,7 @@ Two changes fix this, and each works without the other:
 1. **A queue.** At most one test run at a time on the machine, across every worktree. A run that has to wait says who holds the slot. The run that holds it uses every core.
 2. **Selection.** `mise run check` runs only the tests of crates that the change can reach. A change to docs runs no Rust tests at all.
 
-The queue applies to the test runs of `mise run check`, `mise run test`, and `mise run coverage` on a contributor's machine. Selection applies to `mise run check` only. CI runs every test, with no queue, as it does now.
+The queue applies to the test runs of `mise run check`, `mise run test`, and `mise run coverage` on a contributor's machine. Selection applies to `mise run check` only. CI has no queue, and runs every test or, for a pull request that changes only docs, none ([below](#docs-only-pull-requests-in-ci)).
 
 ## The test step
 
@@ -90,13 +90,19 @@ If the base branch is missing or has no merge base with `HEAD`, every test runs.
 
 Each changed file falls in one of three classes. The first rule that matches wins.
 
-1. **Everything.** Files that any crate's build or tests may read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `docs/modules/`, and single files that a test reads: `docs/design/style-tokens.json`, `docs/design/audio-codecs.md`, and `.github/ISSUE_TEMPLATE/module.yml`. These run every test.
+1. **Everything.** Files that any crate's build or tests may read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `docs/modules/`, `crates/loom-app/library/`, and single files that a test reads, such as `docs/design/style-tokens.json`, `docs/dev/commands.md`, and `CONTRIBUTING.md`. `RUN_ALL` in the script is the full list. These run every test.
 2. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
-3. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what class 1 names), `.claude/`, `fuzz/`, the Markdown files at the root, `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+3. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what class 1 names), `.claude/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
 
 Any other file runs everything. The list of files that select nothing is an allow list on purpose: a new kind of file outside `crates/` is tested in full until someone checks that no test reads it and adds it here.
 
-A test that reads another crate's files by path, not through a dependency, would be missed. Today none does: tests outside their own crate read only `examples/`, `docs/modules/`, and the single files above, which are in class 1. A new test that reads across crates must add the folder it reads to class 1.
+A test that reads another crate's files by path, not through a dependency, would be missed. So what such a test reads must be in class 1. A test of the script looks for paths in the crates' source that lead to `docs/`, `site/`, `scripts/`, `.github/`, or a Markdown file at the root, and fails when one is not in class 1. It cannot see a path that is built from parts.
+
+### Docs-only pull requests in CI
+
+CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, or `.claude/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 3, because `scripts/` and `.github/` hold what those jobs run.
+
+A push to `main`, the weekly run, and a run by hand always run every job. So the full test suite still runs on each docs change once it is merged.
 
 ### What the output says
 
@@ -126,7 +132,7 @@ When devtel is on ([devtel](devtel.md)), the script records two spans as childre
 
 - Queueing builds. Builds already share sccache and half the cores.
 - Selecting tests inside a crate (by module or by file). Crates are the unit cargo and nextest already know.
-- Selection in CI, or in `mise run test`, `coverage`, and `check-full`.
+- Selecting crates in CI, or in `mise run test`, `coverage`, and `check-full`. CI only decides between every Rust job and none.
 - Queueing the doc tests and the other tasks that build or run code (`docs`, `wasm`, `bench`).
 - Windows support for the queue.
 

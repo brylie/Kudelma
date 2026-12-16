@@ -240,6 +240,8 @@ Every pull request runs these checks. All must pass before merging: the main bra
 
 Checks that share their setup run as steps of one job, each step also after a failed one, so one push shows every failure. **Lint and policy** runs Format, Spelling, Sorted lists, Catalogue summary, ADR status, Test placement, Portable crates, Worktree target scripts, Licences, and Security advisories; it builds nothing. **Build checks** runs Clippy, Docs, WebAssembly, UI runtime without a toolkit, and MSRV, with one cache.
 
+A pull request that changes only docs skips every job that builds Rust, and CI success passes with Lint and policy alone ([how it decides](docs/dev/test-runs.md#docs-only-pull-requests-in-ci)). Every job runs after the merge, on `main`.
+
 CI tests on Linux only during the early alpha, to keep each run near 10 minutes. The macOS and Windows test jobs come back before the first release build. Until then, the macOS-only paths (Metal drawing, reduced motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by `mise run check` on a Mac, and the Windows-only paths not at all. The shards test the pull request's head commit, not the merge commit, and the ruleset does not require a branch to be up to date with `main`. So two pull requests that pass alone can break `main` together. Every push to `main` runs the full suite, so that shows there at once; if it happens, turn on "Require branches to be up to date before merging" in the ruleset. The weekly run also writes the code metrics report for the architecture review (`mise run metrics`).
 
 | Check | What it checks | Run it locally |

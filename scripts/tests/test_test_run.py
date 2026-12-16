@@ -9,6 +9,8 @@ import glob
 import io
 import json
 import os
+import pathlib
+import re
 import shutil
 import signal
 import subprocess
@@ -119,6 +121,37 @@ class ClassifyTests(unittest.TestCase):
         """The allow list is fail-safe: anything else is tested in full."""
         for path in ["new-folder/data.bin", "build.rs", "notes.txt"]:
             self.assertEqual(test_run.classify(path, MEMBERS), ("all", None), path)
+
+
+class DocsOnlyTests(unittest.TestCase):
+    """Which changes let CI skip the jobs that build Rust."""
+
+    def test_docs_skip_the_rust_jobs(self):
+        """Docs, skills, the site, and the Markdown files at the root build nothing."""
+        self.assertFalse(test_run.needs_rust_jobs(["docs/adr/0001-x.md", ".claude/skills/a/SKILL.md", "AGENTS.md"]))
+
+    def test_anything_else_runs_them(self):
+        """Code, what the jobs themselves run, docs a test reads, and an unknown change."""
+        for path in ("crates/loom-core/README.md", "scripts/coverage_merge.py", ".github/workflows/ci.yml",
+                     "mise.toml", "docs/modules/loom.fx.delay.md", "CONTRIBUTING.md", "new-folder/x"):
+            self.assertTrue(test_run.needs_rust_jobs(["docs/adr/0001-x.md", path]), path)
+        self.assertTrue(test_run.needs_rust_jobs(None))
+        self.assertTrue(test_run.needs_rust_jobs([]))
+
+    def test_every_file_a_test_reads_outside_the_crates_runs_everything(self):
+        """A path like "../../docs/x.md" in a crate names a file a build or test
+        reads, so a change to it must select every test."""
+        root = pathlib.Path(__file__).resolve().parents[2]
+        outside = re.compile(r'"/?(?:\.\./){2,}((?:docs|site|scripts|\.github|\.claude)/[^"]*|[^"/]+\.md)"')
+        found = set()
+        for source in (root / "crates").rglob("*.rs"):
+            found.update(outside.findall(source.read_text(encoding="utf-8")))
+        self.assertIn("CONTRIBUTING.md", found)
+        for path in sorted(found):
+            self.assertTrue(
+                test_run.matches(path, test_run.RUN_ALL) or test_run.matches(path + "/", test_run.RUN_ALL),
+                "a crate reads %s: add it to RUN_ALL in scripts/test_run.py" % path,
+            )
 
 
 class SelectTests(unittest.TestCase):
