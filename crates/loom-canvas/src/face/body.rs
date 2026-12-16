@@ -139,7 +139,7 @@ const BOW_WIDE: [f32; 2] = [0.013, 0.031];
 
 /// The bows of a section: how wide each is, how far apart they stand, and how near
 /// the bridge the first may come, as shares of the plot's width.
-const BOWS: [f32; 3] = [0.007, 0.0175, 0.025];
+const BOWS: [f32; 3] = [0.005, 0.01, 0.025];
 
 /// Where the teeth of a bow that presses too hard stand, as shares of its length.
 const TEETH: [f32; 5] = [0.1, 0.3, 0.5, 0.7, 0.9];

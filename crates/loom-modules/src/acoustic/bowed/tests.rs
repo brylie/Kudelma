@@ -306,3 +306,19 @@ fn the_corner_says_what_matters() {
     assert_eq!(words(&params), BodyWords::Time("Rings"));
     assert!(matches!(shape(&params, 1), BodyShape::Bowed { bows: 0, .. }));
 }
+
+/// What the descriptions say a pluck does not use changes nothing in its sound, and
+/// what they do not say does.
+#[test]
+fn a_pluck_uses_what_its_controls_say() {
+    let with = |index: usize, value: f32| bowed(&mut *make(&[(TECHNIQUE, 6.0), (index, value)]), 9600, 12_000);
+    let usual = with(TECHNIQUE, 6.0);
+    for (index, spec) in PLAYER.iter().enumerate().skip(SPEED) {
+        let unused = spec.description.contains("Not used when plucked.");
+        for value in [spec.min, spec.max] {
+            if value != spec.default {
+                assert_eq!(with(index, value) == usual, unused, "{} at {value}", spec.name);
+            }
+        }
+    }
+}

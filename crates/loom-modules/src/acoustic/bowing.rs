@@ -137,7 +137,8 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
     ParamSpec {
         name: "speed",
         label: "Speed",
-        description: "How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent.",
+        description: "How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. Not \
+                      used when plucked.",
         min: -0.6,
         max: 0.6,
         default: 0.2,
@@ -148,7 +149,7 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
         name: "weight",
         label: "Weight",
         description: "How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, \
-                      and past 100% it growls.",
+                      and past 100% it growls. Not used when plucked.",
         min: 0.08,
         max: 1.5,
         default: 0.4,
@@ -170,7 +171,8 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
     ParamSpec {
         name: "bow_length",
         label: "Bow length",
-        description: "Turns: the bow goes the other way when it reaches its end. Endless: it has no end.",
+        description: "Turns: the bow goes the other way when it reaches its end. Endless: it has no end. \
+                      Not used when plucked.",
         min: 0.0,
         max: 1.0,
         default: 1.0,
@@ -189,7 +191,7 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
     share(
         "hair",
         "Hair",
-        "How rough the hair of the bow is, which is its noise.",
+        "How rough the hair of the bow is, which is its noise. Not used when plucked.",
         0.4,
     ),
 ];

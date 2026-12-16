@@ -868,7 +868,13 @@ impl State {
             };
             let hz = (octave * play.hz.max(LOWEST_HZ * 1.1)).min(HIGHEST * self.rate);
             let bowed = stroke.down || moved > 1e-3;
-            self.look(hz, fastest, settings.weight * stroke.weight, place, [playing, bowed]);
+            // A hand that plucks does not press, so nothing growls.
+            let weight = if self.technique == Technique::Plucked {
+                settings.weight.min(1.0)
+            } else {
+                settings.weight * stroke.weight
+            };
+            self.look(hz, fastest, weight, place, [playing, bowed]);
         }
         self.wait -= 1;
         let most = match self.technique {

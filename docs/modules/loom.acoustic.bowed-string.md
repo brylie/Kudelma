@@ -34,13 +34,13 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 |---|---|---|---|
 | **Instrument** (`instrument`) | Violin, Viola, Cello, Double bass, Viola da gamba, or Erhu | Viola | Which one plays: its body, the length of its bow, and how long its string rings. A new one plays at once, and moves no other control. |
 | **Technique** (`technique`) | Long, Joined, Hammered, Bounced, Trembling, Harmonic, or Plucked | Long | What the bow or the hand does with the next note. Joined carries on with the same bow. Hammered and Bounced are short strokes. Harmonic touches the string, and sounds an octave up. |
-| **Speed** (`speed`) | -0.6 to 0.6 m/s | 0.2 m/s | How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. |
-| **Weight** (`weight`) | 0.08 to 1.5 (shown as 8% to 150%) | 40% | How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, and past 100% it growls. |
+| **Speed** (`speed`) | -0.6 to 0.6 m/s | 0.2 m/s | How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. Not used when plucked. |
+| **Weight** (`weight`) | 0.08 to 1.5 (shown as 8% to 150%) | 40% | How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, and past 100% it growls. Not used when plucked. |
 | **Position** (`position`) | 0.04 to 0.25 (shown as 4% to 25%) | 10% | Where the bow is, as a share of the string from the bridge. Nearer the bridge is brighter. |
-| **Bow length** (`bow_length`) | Endless or Turns | Turns | Turns: the bow goes the other way when it reaches its end. Endless: it has no end. |
+| **Bow length** (`bow_length`) | Endless or Turns | Turns | Turns: the bow goes the other way when it reaches its end. Endless: it has no end. Not used when plucked. |
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 80% | From the string alone to the body alone. |
 | **Mute** (`mute`) | 0 to 1 (shown as 0% to 100%) | 0% | A weight on the bridge, which makes the sound darker and softer. |
-| **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. |
+| **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. Not used when plucked. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair. The same seed gives the same noise. |
 
 ## Panel
