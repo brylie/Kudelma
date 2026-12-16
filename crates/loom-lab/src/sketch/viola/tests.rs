@@ -39,7 +39,7 @@ fn off(sound: &[f32], hz: f32) -> f64 {
 fn drawn(arm: &mut Arm, samples: usize, turns: bool) -> Vec<(f32, f32)> {
     (0..samples)
         .map(|_| {
-            let (speed, _) = arm.tick(0.5, 0.0, true, turns, 5.0);
+            let (speed, _) = arm.tick(0.5, 0.0, true, turns, 5.0, true);
             (speed, arm.used)
         })
         .collect()
@@ -75,12 +75,13 @@ fn the_weight_has_its_limit() {
 }
 
 /// The friction lags behind the sliding, so no slip falls on a whole sample. A
-/// high note then has little that is not its own: nothing within 35 dB below it.
+/// high note on smooth hair then has little that is not its own: nothing within
+/// 35 dB below it.
 #[test]
 fn high_notes_are_clean() {
     for k in 24..37 {
         let hz = 130.81 * (k as f32 / 12.0).exp2();
-        let sound = played(hz, RATE, &[]);
+        let sound = played(hz, RATE, &[("hair", 0.0)]);
         let mut spectrum = tone::Spectrum::new(16_384);
         let mut levels = vec![0.0; spectrum.bins()];
         spectrum.read(&sound[48_000..64_384], &mut levels);
@@ -144,7 +145,7 @@ fn a_fast_bow_ends_sooner() {
         let mut arm = Arm::new(RATE);
         (0..960_000)
             .position(|_| {
-                arm.tick(speed, 0.0, true, true, 5.0);
+                arm.tick(speed, 0.0, true, true, 5.0, true);
                 arm.way < 0.0
             })
             .unwrap()
@@ -193,9 +194,265 @@ fn it_never_gets_stuck() {
             player.set(k, control.at(end));
             let _ = player.play(1.0);
             player.set(k, control.default);
+            if control.id == "technique" {
+                // A technique is picked up at the next note.
+                player.note(0, 220.0);
+            }
             let sound = player.play(1.5);
             let cents = off(&sound, 220.0);
             assert!(cents.abs() < 10.0, "{} at {end}: {cents} cents", control.id);
         }
+    }
+}
+
+/// The number of a technique in the control's list.
+fn technique(way: Technique) -> f32 {
+    (0..7)
+        .map(|number| number as f32)
+        .find(|&number| Technique::of(number) == way)
+        .unwrap()
+}
+
+/// The viola's notes at `hz`, each with its start and its length, in one `way`.
+fn notes(way: Technique, rate: f32, notes: &[(f32, f64, f64)], seconds: f64) -> Vec<f32> {
+    let index = find("viola").unwrap();
+    let mut player = Player::new(index, rate);
+    player.set(number("technique"), technique(way));
+    (0..(seconds * f64::from(rate)) as u64)
+        .map(|frame| {
+            let is = |at: f64| (at * f64::from(rate)).round() as u64 == frame;
+            for &(hz, start, length) in notes {
+                if is(start + length) {
+                    player.release(0);
+                }
+                if is(start) {
+                    player.note(0, hz);
+                }
+            }
+            player.tick()
+        })
+        .collect()
+}
+
+/// The size of 10 ms of a sound from `at` seconds on.
+fn at(sound: &[f32], at: f64) -> f32 {
+    let from = (at * f64::from(RATE)) as usize;
+    size(&sound[from..from + 480])
+}
+
+/// Every technique that leaves the string a steady pitch is in tune at each
+/// rate. A harmonic sounds an octave up.
+#[test]
+fn techniques_are_in_tune() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        for hz in [130.81, 220.0, 440.0, 880.0] {
+            for (way, times) in [
+                (Technique::Long, 1.0),
+                (Technique::Joined, 1.0),
+                (Technique::Bounced, 1.0),
+                (Technique::Harmonic, 2.0),
+                (Technique::Plucked, 1.0),
+            ] {
+                let sound = notes(way, rate, &[(hz, 0.0, 1.0)], 0.5);
+                let wanted = f64::from(hz) * times;
+                let from = (0.15 * rate) as usize;
+                let found = tone::pitch(
+                    &sound[from..from + (0.2 * rate) as usize],
+                    f64::from(rate),
+                    wanted / 1.7,
+                    wanted * 1.7,
+                );
+                let cents = tone::cents(found.unwrap().hz, wanted);
+                assert!(cents.abs() < 5.0, "{way:?} {hz} Hz at {rate}: {cents} cents");
+            }
+        }
+    }
+}
+
+/// Hammered, bounced, and plucked notes end by themselves while the key is down,
+/// and a long note does not.
+#[test]
+fn short_notes_end() {
+    let left = |way| {
+        let sound = notes(way, RATE, &[(220.0, 0.0, 2.0)], 1.0);
+        at(&sound, 0.8) / at(&sound, 0.06)
+    };
+    for way in [Technique::Hammered, Technique::Bounced, Technique::Plucked] {
+        assert!(left(way) < 0.1, "{way:?}: {}", left(way));
+    }
+    assert!(left(Technique::Long) > 0.5);
+}
+
+/// A short stroke is played to its end, however short the key was down.
+#[test]
+fn a_short_key_gives_a_whole_stroke() {
+    for way in [Technique::Hammered, Technique::Bounced] {
+        let long = notes(way, RATE, &[(220.0, 0.0, 1.0)], 0.2);
+        let short = notes(way, RATE, &[(220.0, 0.0, 0.02)], 0.2);
+        assert!((at(&short, 0.07) / at(&long, 0.07) - 1.0).abs() < 0.05, "{way:?}");
+    }
+}
+
+/// A small gap between two joined notes is not heard, and between two long ones
+/// the sound falls.
+#[test]
+fn joined_notes_have_no_gap() {
+    let gap = |way| {
+        let sound = notes(way, RATE, &[(220.0, 0.0, 0.5), (247.0, 0.56, 0.5)], 1.0);
+        at(&sound, 0.55) / at(&sound, 0.4)
+    };
+    let (joined, long) = (gap(Technique::Joined), gap(Technique::Long));
+    assert!(joined > 0.7, "joined: {joined}");
+    assert!(long < 0.6 * joined, "long: {long}");
+}
+
+/// A trembling bow turns thirteen times a second, and the sound dips each time.
+#[test]
+fn a_trembling_bow_dips() {
+    let sound = notes(Technique::Trembling, RATE, &[(440.0, 0.0, 2.0)], 2.0);
+    let sizes: Vec<_> = (50..150).map(|k| at(&sound, f64::from(k) * 0.01)).collect();
+    let half = 0.7 * sizes.iter().copied().fold(0.0, f32::max);
+    let dips = sizes.windows(2).filter(|two| two[0] >= half && two[1] < half).count();
+    assert!((12..=14).contains(&dips), "{dips} dips");
+}
+
+/// A technique chosen during a note changes nothing until the next one.
+#[test]
+fn a_technique_waits_for_the_next_note() {
+    let run = |changes: bool| {
+        let mut player = Player::new(find("viola").unwrap(), RATE);
+        player.note(0, 220.0);
+        let mut sound = player.play(0.3);
+        if changes {
+            player.set(number("technique"), technique(Technique::Plucked));
+        }
+        sound.extend(player.play(0.3));
+        player.note(0, 220.0);
+        (sound, player.play(0.5))
+    };
+    let ((before, after), (same, plucked)) = (run(false), run(true));
+    assert_eq!(before, same);
+    assert!(at(&plucked, 0.45) < 0.2 * at(&after, 0.45));
+}
+
+/// A finger that rocks moves the pitch by as much as it is asked to.
+#[test]
+fn the_pitch_follows_vibrato() {
+    let mut player = Player::new(find("viola").unwrap(), RATE);
+    player.note(0, 440.0);
+    let sound: Vec<_> = (0..96_000)
+        .map(|frame| {
+            player.bend_all(0.3 * (TAU * 5.5 * frame as f32 / RATE).sin());
+            player.tick()
+        })
+        .collect();
+    let found: Vec<_> = (0..90)
+        .map(|k| {
+            let from = 48_000 + k * 480;
+            tone::cents(
+                tone::pitch(&sound[from..from + 960], 48_000.0, 300.0, 600.0)
+                    .unwrap()
+                    .hz,
+                440.0,
+            )
+        })
+        .collect();
+    let (low, high) = found.iter().fold((0.0f64, 0.0f64), |(l, h), &c| (l.min(c), h.max(c)));
+    assert!(
+        (-35.0..-22.0).contains(&low) && (22.0..35.0).contains(&high),
+        "{low} to {high}"
+    );
+}
+
+/// A mute takes the high partials away and leaves the pitch.
+#[test]
+fn a_mute_darkens() {
+    let (open, muted) = (played(220.0, RATE, &[]), played(220.0, RATE, &[("mute", 100.0)]));
+    let rough = |sound: &[f32]| {
+        let steps: Vec<_> = sound.windows(2).map(|two| two[1] - two[0]).collect();
+        size(&steps) / size(sound)
+    };
+    assert!(rough(&muted) < 0.7 * rough(&open), "{} {}", rough(&muted), rough(&open));
+    assert!(off(&muted, 220.0).abs() < 5.0);
+}
+
+/// Every technique stays finite and within the limit while all else moves.
+#[test]
+fn techniques_are_safe() {
+    let index = find("viola").unwrap();
+    for way in 0..7 {
+        let mut player = Player::new(index, RATE);
+        for step in 0..60u32 {
+            for (i, control) in ENTRY.controls.iter().enumerate() {
+                let x = (step * 7919 + i as u32 * 104_729).wrapping_mul(2_654_435_761) >> 16;
+                let x = x as f32 / 65_535.0;
+                player.set(i, control.min + x * (control.max - control.min));
+            }
+            player.set(number("technique"), way as f32);
+            player.note(0, 130.0 * (step % 25) as f32 / 8.0 + 131.0);
+            let _ = player.play(0.1);
+            if step % 3 == 0 {
+                player.release(0);
+            }
+            let _ = player.play(0.1);
+        }
+        let faults = player.faults();
+        assert_eq!((faults.limited, faults.not_finite), (0, 0), "technique {way}");
+    }
+}
+
+/// Fast plucks do not pile up: the finger stops the string first.
+#[test]
+fn plucks_do_not_pile_up() {
+    for hz in [131.0, 220.0, 440.0] {
+        let mut player = Player::new(find("viola").unwrap(), RATE);
+        player.set(number("technique"), technique(Technique::Plucked));
+        let peaks: Vec<_> = (0..12)
+            .map(|_| {
+                player.note(0, hz);
+                player.play(0.1).iter().fold(0.0f32, |most, x| most.max(x.abs()))
+            })
+            .collect();
+        let most = peaks.iter().copied().fold(0.0, f32::max);
+        assert!(most < 2.0 * peaks[0], "{hz} Hz: {peaks:?}");
+    }
+}
+
+/// How far the sound between the partials is below the partials, in decibels.
+fn between(hz: f32, rate: f32, hair: f32) -> f32 {
+    let sound = played(hz, rate, &[("hair", hair)]);
+    let mut spectrum = tone::Spectrum::new(32_768);
+    let mut levels = vec![0.0; spectrum.bins()];
+    let from = (0.5 * rate) as usize;
+    spectrum.read(&sound[from..from + 32_768], &mut levels);
+    let (mut on, mut off) = (0.0, 0.0);
+    for (k, level) in levels.iter().enumerate() {
+        let part = k as f32 * rate / 32_768.0 / hz;
+        let power = 10.0f32.powf(level / 10.0);
+        if !(0.5..20.0).contains(&part) {
+            continue;
+        }
+        if (part - part.round()).abs() < 0.1 {
+            on += power;
+        } else {
+            off += power;
+        }
+    }
+    10.0 * (off / on).log10()
+}
+
+/// Rough hair adds the same noise at every sample rate, and leaves the pitch.
+#[test]
+fn rough_hair_is_heard() {
+    for hz in [131.0, 440.0] {
+        let [low, usual, high] = [44_100.0, RATE, 96_000.0].map(|rate| between(hz, rate, 100.0));
+        assert!(
+            (low - usual).abs() < 2.0 && (high - usual).abs() < 2.0,
+            "{low} {usual} {high}"
+        );
+        let smooth = between(hz, RATE, 0.0);
+        assert!(usual > smooth + 15.0, "{hz} Hz: {smooth} to {usual} dB");
+        let cents = off(&played(hz, RATE, &[("hair", 100.0)]), hz);
+        assert!(cents.abs() < 5.0, "{hz} Hz: {cents} cents");
     }
 }

@@ -11,6 +11,9 @@
 //!   A. Ruina, 1983). So no slip is a sudden step. The string also twists under
 //!   the bow, which takes some of the push and calms the motion (L. Cremer,
 //!   *Physik der Geige*, 1981).
+//! - **The hair is rough**, so its friction varies at random while it slides. The
+//!   noise then comes in pulses, one for each slip (C. Chafe, "Pulsed noise in
+//!   self-sustained oscillations of musical instruments", *ICASSP*, 1990).
 //! - **The weight** of the bow is a share of the most the string can bear before
 //!   it scratches (J. C. Schelleng, *JASA* 53(1), 1973). That limit goes with
 //!   the bow's speed and its place, so the hand follows both by itself.
@@ -19,6 +22,9 @@
 //!   arm moves so.
 //! - **The bow has a length.** Drawing it uses it up, and at its end it turns.
 //!   How much is used is a phase, from 0 to 1.
+//! - **A technique** is a small curve of the bow's speed and weight (M.
+//!   Demoucron, *Proc. Second Vienna Talk*, 2010), or another way to start the
+//!   string. It is picked up at the next note.
 //! - **The body** is `wood`, a tone filter after the string.
 
 use super::ring::heard;
@@ -27,6 +33,7 @@ use super::wood::Wood;
 use super::{LOWEST_HZ, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::filter::flushed;
+use loom_dsp::random::Rng;
 use std::f32::consts::{PI, TAU};
 
 /// The instrument's line in the catalogue.
@@ -52,6 +59,21 @@ pub const ENTRY: Entry = Entry {
         Control::new("arm", "Place of the arm: moving it bows", "%", [-100.0, 100.0], 0.0),
         Control::choice("bow", "Bow", &["Endless", "Turns at its end"]),
         Control::new("body", "Body", "%", [0.0, 100.0], 80.0),
+        Control::choice(
+            "technique",
+            "Technique, from the next note",
+            &[
+                "Long",
+                "Joined",
+                "Hammered",
+                "Bounced",
+                "Trembling",
+                "Harmonic",
+                "Plucked",
+            ],
+        ),
+        Control::new("mute", "Mute on the bridge", "%", [0.0, 100.0], 0.0),
+        Control::new("hair", "Roughness of the hair", "%", [0.0, 100.0], 40.0),
     ],
     make: |rate| Box::new(Viola::new(rate)),
 };
@@ -101,6 +123,48 @@ const WEIGHT_OFF: f32 = 0.03;
 
 /// Where in the clean range the bow gathers speed: 1 is the least.
 const START: f32 = 1.3;
+
+/// How long a hammered and a bounced stroke last, in seconds. The numbers of the
+/// techniques are our own round ones.
+const HAMMERED: f32 = 0.16;
+const BOUNCED: f32 = 0.09;
+
+/// How long the bow goes on after a joined note, in seconds, so the next one
+/// can take it over.
+const JOINED: f32 = 0.08;
+
+/// How often a trembling bow goes there and back in a second.
+const TREMBLES: f32 = 6.5;
+
+/// The least a trembling bow changes its speed by, in m/s². A low string would
+/// like a gentler start than there is time for.
+const HURRIES: f32 = 30.0;
+
+/// How long a finger rests on the string before it plucks, in seconds. It takes
+/// half of each wave that passes, so plucks do not pile up.
+const TOUCHES: f32 = 0.006;
+
+/// How far a finger pulls the string, as the speed of the wave it lets go, in
+/// m/s, how long it takes to slip off, and how soon the string is back at its
+/// place, in seconds.
+const PLUCKED: f32 = 1.6;
+const SLIPS_OFF: f32 = 0.0008;
+const COMES_BACK: f32 = 0.3;
+
+/// Where a mute begins to take the sound away, in hertz. It is a weight on the
+/// bridge, and a weight moves less the faster it is pushed.
+const MUTED: f32 = 900.0;
+
+/// The nearest the bow comes to the bridge, in samples of the wave's way there
+/// and back.
+const NEAREST: f32 = 4.0;
+
+/// How much the friction varies with the roughest hair, as a share of itself, at
+/// 48 kHz. Noise spread over a wider band needs more to be as strong.
+const ROUGHEST: f32 = 0.25;
+
+/// Where the hair's random numbers start. Any number but 0 does.
+const HAIR: u32 = 0x7669_6f6c;
 
 /// Samples between two looks at what has changed.
 const LOOK: u32 = 32;
@@ -222,12 +286,14 @@ impl Arm {
 
     /// The bow's speed in the next sample, and the speed it is going to. `drawn`
     /// is the speed asked for while a note is held, `place` where the arm is,
-    /// from -1 to 1, and `most` how fast the speed may change, in m/s².
+    /// from -1 to 1, `most` how fast the speed may change, in m/s²,
+    /// and `bows` whether an arm that moves bows.
     #[inline]
-    fn tick(&mut self, drawn: f32, place: f32, gate: bool, turns: bool, most: f32) -> (f32, f32) {
+    fn tick(&mut self, drawn: f32, place: f32, gate: bool, turns: bool, most: f32, bows: bool) -> (f32, f32) {
         let moved = (place - self.last.unwrap_or(place)) * 0.5 * BOW * self.rate;
         self.last = Some(place);
-        self.moved += self.smooth * (moved.clamp(-FASTEST, FASTEST) - self.moved);
+        let moved = if bows { moved.clamp(-FASTEST, FASTEST) } else { 0.0 };
+        self.moved += self.smooth * (moved - self.moved);
         let mut drawn = if gate { drawn } else { 0.0 };
         if turns {
             drawn *= self.way;
@@ -259,6 +325,93 @@ impl Arm {
     }
 }
 
+/// A way to play a note.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Technique {
+    /// One stroke for as long as the note is held.
+    Long,
+    /// The bow goes on from note to note.
+    Joined,
+    /// A heavy start that lets go at once, and a stop.
+    Hammered,
+    /// The bow falls on the string and springs off, and the string rings.
+    Bounced,
+    /// Fast small strokes, there and back.
+    Trembling,
+    /// A finger touches the middle of the string, and it sounds an octave up.
+    Harmonic,
+    /// A finger in place of the bow.
+    Plucked,
+}
+
+/// What a technique makes of a stroke at one moment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Stroke {
+    /// The bow's speed and weight, beside the controls' values.
+    speed: f32,
+    weight: f32,
+    /// Whether the bow is on the string.
+    down: bool,
+}
+
+impl Technique {
+    /// The technique at place `number` of the control.
+    fn of(number: f32) -> Self {
+        [
+            Self::Long,
+            Self::Joined,
+            Self::Hammered,
+            Self::Bounced,
+            Self::Trembling,
+            Self::Harmonic,
+        ]
+        .get(number as usize)
+        .copied()
+        .unwrap_or(Self::Plucked)
+    }
+
+    /// The stroke `age` seconds after the note began and `over` seconds after
+    /// it was let go, which is 0 while it is held. A short stroke is played to
+    /// its end in any case.
+    #[inline]
+    fn stroke(self, age: f32, gate: bool, over: f32) -> Stroke {
+        let held = Stroke {
+            speed: 1.0,
+            weight: 1.0,
+            down: gate,
+        };
+        match self {
+            Self::Long => held,
+            Self::Joined => Stroke {
+                down: gate || over < JOINED,
+                ..held
+            },
+            Self::Hammered => {
+                let way = (age / HAMMERED).min(1.0);
+                Stroke {
+                    speed: 1.6 * (1.0 - way * way),
+                    weight: 1.6 - 1.1 * (3.0 * way).min(1.0),
+                    down: way < 1.0,
+                }
+            }
+            Self::Bounced => {
+                let way = (age / BOUNCED).min(1.0);
+                Stroke {
+                    speed: 1.6,
+                    weight: 1.2 * (PI * way).sin(),
+                    down: way < 1.0,
+                }
+            }
+            Self::Trembling => Stroke {
+                speed: if (age * TREMBLES).fract() < 0.5 { 1.0 } else { -1.0 },
+                ..held
+            },
+            Self::Harmonic => Stroke { weight: 0.7, ..held },
+            Self::Plucked => Stroke { down: false, ..held },
+        }
+    }
+}
+
 /// One string with its bow.
 struct Viola {
     rate: f32,
@@ -275,11 +428,26 @@ struct Viola {
     glide: f32,
     /// What the strings are made for: the pitch, the place, and the weight.
     made: [f32; 3],
+    /// How much the friction varies, and its random numbers.
+    rough: f32,
+    roughest: f32,
+    hair: Rng,
     /// The friction now, as a share of the bow's weight.
     grip: f32,
     /// The twist that comes back to the bow from each side, and how fast it follows.
     twist: f32,
     untwist: f32,
+    technique: Technique,
+    /// Seconds since the note began, and since it was let go.
+    age: f32,
+    over: f32,
+    /// The wave that a finger has let go, and the rest of its way to slip off.
+    pulled: f32,
+    slipping: f32,
+    /// Seconds the finger still rests on the string.
+    touching: f32,
+    home: f32,
+    back: f32,
     /// The most the speed may change now, in m/s².
     most: f32,
     /// The weight now, in newtons, and its smoothing.
@@ -289,6 +457,9 @@ struct Viola {
     /// How fast the level rises.
     settle: f32,
     wood: Wood,
+    /// The sound through a bridge with a mute on it.
+    muted: f32,
+    heavier: f32,
     wait: u32,
 }
 
@@ -343,21 +514,34 @@ impl Viola {
             hz: 0.0,
             glide: 1.0 - (-(LOOK as f32) / (0.005 * rate)).exp(),
             made: [0.0; 3],
+            rough: 0.0,
+            roughest: ROUGHEST * (rate / 48_000.0).sqrt(),
+            hair: Rng::new(HAIR),
             grip: STICKING,
             twist: 0.0,
             untwist: 0.0,
+            technique: Technique::Long,
+            age: 1e3,
+            over: 1e3,
+            pulled: 0.0,
+            slipping: 0.0,
+            touching: 0.0,
+            home: (-4.0 / (TOUCHES * rate)).exp(),
+            back: (-1.0 / (COMES_BACK * rate)).exp(),
             most: 1.0,
             force: 0.0,
             even: Box::new(even),
             level: 0.0,
             settle: 1.0 - (-(LOOK as f32) / (0.03 * rate)).exp(),
             wood,
+            muted: 0.0,
+            heavier: 1.0 - (-TAU * MUTED / rate).exp(),
             wait: 0,
         }
     }
 
     /// Follows the note, the place, and the weight, once in a while.
-    fn look(&mut self, hz: f32, speed: f32, weight: f32, place: f32, playing: bool) {
+    fn look(&mut self, hz: f32, speed: f32, weight: f32, place: f32, [playing, bowed]: [bool; 2]) {
         let new = self.hz == 0.0;
         self.hz = if new { hz } else { self.hz + self.glide * (hz - self.hz) };
         if (self.hz / hz - 1.0).abs() < 1e-5 {
@@ -366,11 +550,19 @@ impl Viola {
         let hz = self.hz;
         let string = STRINGS.iter().rev().find(|string| string.0 <= hz * 1.001);
         self.heavy = string.unwrap_or(&STRINGS[0]).1;
-        if self.made != [hz, place, weight] {
-            self.made = [hz, place, weight];
+        // The bow cannot come nearer than the few samples a wave is read from, so a
+        // very high note is bowed a little farther out, and weighted for it.
+        let place = place.max(NEAREST * hz / self.rate);
+        // A string that rings by itself is not late.
+        let held = if bowed { weight.min(1.0) } else { -1.0 };
+        if self.made != [hz, place, held] {
+            self.made = [hz, place, held];
             self.untwist = per_sample(TWIST_PERIODS / hz, self.rate);
-            let held = weight.min(1.0);
-            let late = LATE + held * held * (LATER[0] + LATER[1] * self.rate);
+            let late = if bowed {
+                LATE + held * held * (LATER[0] + LATER[1] * self.rate)
+            } else {
+                0.0
+            };
             let period = self.rate / hz - late;
             let split = |loss: &Loss| {
                 let late = loss.does(TAU * hz / self.rate).1;
@@ -407,6 +599,28 @@ impl Viola {
         self.level += share * (level - self.level);
     }
 
+    /// What a finger adds to the string, where the wave would be `free`. It rests
+    /// there, pulls, and lets go: a step, as a pulled string springs back, which
+    /// is round as the finger is.
+    #[inline]
+    fn finger(&mut self, free: f32) -> f32 {
+        if self.touching > 0.0 {
+            self.touching -= 1.0 / self.rate;
+            // The string comes back to the finger, from the last pluck's place.
+            self.pulled = flushed(self.pulled * self.home);
+            return self.pulled - 0.5 * free;
+        }
+        if self.slipping > 0.0 {
+            let before = self.slipping;
+            self.slipping = (self.slipping - 1.0 / (SLIPS_OFF * self.rate)).max(0.0);
+            let round = |x: f32| 0.5 - 0.5 * (PI * x).cos();
+            self.pulled += PLUCKED * (round(before) - round(self.slipping));
+        } else {
+            self.pulled = flushed(self.pulled * self.back);
+        }
+        self.pulled
+    }
+
     /// What a bow at speed `bow`, weighted with `force`, adds to the speed of the
     /// string, when the arriving waves alone would move it at `free`.
     #[inline]
@@ -418,7 +632,8 @@ impl Viola {
         let gap = (bow - skin).abs();
         // The friction holds up to its grip. Past that the hair slides.
         let push = 0.5 * force / both;
-        let given = gap.min(push * self.grip);
+        let rough = 1.0 + self.rough * (2.0 * self.hair.draw() - 1.0);
+        let given = gap.min(push * self.grip * rough.max(0.0));
         let slip = gap - given;
         let to = SLIDING + (STICKING - SLIDING) / (1.0 + slip / HALVED_AT);
         // The grip goes to what this speed leaves, as the hair slides or rests.
@@ -451,29 +666,68 @@ fn loudness(hz: f32) -> f32 {
 impl Instrument for Viola {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [speed, weight, place, arm, turns, body] = play.settings();
+        let [speed, weight, place, arm, turns, body, technique, mute, hair] = play.settings();
         let (place, turns) = (share(place), turns >= 0.5);
-        if play.strike && turns && self.arm.on > 0.01 {
-            // A new note is a new stroke, the other way.
-            self.arm.way = -self.arm.way;
+        self.rough = share(hair) * self.roughest;
+        if play.strike {
+            let was_on = self.arm.on > 0.01;
+            self.technique = Technique::of(technique);
+            self.age = 0.0;
+            if turns && was_on && self.technique != Technique::Joined {
+                // A new note is a new stroke, the other way.
+                self.arm.way = -self.arm.way;
+            }
+            if self.technique == Technique::Plucked {
+                self.slipping = 1.0;
+                self.touching = TOUCHES;
+            }
+            self.wait = 0;
         }
+        self.over = if play.gate { 0.0 } else { self.over + 1.0 / self.rate };
+        let stroke = self.technique.stroke(self.age, play.gate, self.over);
+        self.age += 1.0 / self.rate;
         if self.wait == 0 {
             self.wait = LOOK;
-            let playing = play.gate || self.arm.moved.abs() > 1e-3;
-            let fastest = if play.gate { speed.abs() } else { 0.0 }.max(self.arm.moved.abs());
-            let fastest = fastest.max(self.arm.speed.abs());
-            self.look(play.hz.max(LOWEST_HZ * 1.1), fastest, share(weight), place, playing);
+            let moved = self.arm.moved.abs();
+            let plucked = self.technique == Technique::Plucked && play.gate;
+            let playing = stroke.down || plucked || moved > 1e-3;
+            let fastest = if plucked {
+                USUAL * place
+            } else if stroke.down {
+                speed.abs()
+            } else {
+                0.0
+            };
+            let fastest = fastest.max(moved).max(self.arm.speed.abs());
+            let octave = if self.technique == Technique::Harmonic {
+                2.0
+            } else {
+                1.0
+            };
+            let hz = octave * play.hz.max(LOWEST_HZ * 1.1);
+            let bowed = stroke.down || moved > 1e-3;
+            self.look(hz, fastest, share(weight) * stroke.weight, place, [playing, bowed]);
         }
         self.wait -= 1;
-        let (bow, _) = self.arm.tick(speed, share(arm), play.gate, turns, self.most);
+        let most = match self.technique {
+            Technique::Trembling => self.most.max(HURRIES),
+            _ => self.most,
+        };
+        let bows = self.technique != Technique::Plucked;
+        let (bow, _) = self
+            .arm
+            .tick(speed * stroke.speed, share(arm), stroke.down, turns, most, bows);
         let from_nut = -self.nut.read();
         let at_bridge = self.bridge.read();
         let from_bridge = -self.loss.tick(at_bridge * self.keep, &mut self.lost);
         let free = from_nut + from_bridge;
-        let adds = self.under_bow(bow, self.force * self.arm.on, free);
+        let adds = self.under_bow(bow, self.force * self.arm.on, free) + self.finger(free);
         self.nut.write(from_bridge + adds);
         self.bridge.write(from_nut + adds);
-        self.wood.mixed(at_bridge * self.level, share(body))
+        let sound = self.wood.mixed(at_bridge * self.level, share(body));
+        // A heavy bridge passes less of what is fast.
+        self.muted = flushed(self.muted + self.heavier * (sound - self.muted));
+        sound + share(mute) * (self.muted - sound)
     }
 
     fn bytes(&self) -> usize {
