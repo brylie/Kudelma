@@ -49,3 +49,25 @@ fn plucked_string() {
         .param(param!(acoustic::PLUCKED_STRING, "let_ring"), 0.0)
         .check(reference!("plucked_string"));
 }
+
+/// Reference render for `loom.acoustic.drum`: a snare drum struck hard on its
+/// usual note, tuned up while it rings, and struck again softer.
+#[test]
+fn drum() {
+    Harness::new(&acoustic::DRUM)
+        .seconds(0.25)
+        .input(
+            input!(acoustic::DRUM, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 2400))),
+        )
+        .input(
+            input!(acoustic::DRUM, "pitch"),
+            Signal::from_fn(|frame| ((frame as f32 - 1500.0) / 1500.0).clamp(0.0, 1.0) / 60.0 - 0.05),
+        )
+        .input(
+            input!(acoustic::DRUM, "velocity"),
+            Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.5 }),
+        )
+        .param(param!(acoustic::DRUM, "instrument"), 3.0)
+        .check(reference!("drum"));
+}

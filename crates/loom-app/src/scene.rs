@@ -1149,7 +1149,10 @@ fn fill_body(
         face: Some(face_value),
         ..WidgetValue::default()
     };
-    let live = loom_canvas::BodyLive { swing: now.swing };
+    let live = loom_canvas::BodyLive {
+        swing: now.swing,
+        rattle: now.rattle,
+    };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
         values.set_face_text(tile, index, text.clone());

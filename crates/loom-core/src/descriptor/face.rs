@@ -538,6 +538,9 @@ pub enum FaceDraw {
         /// The display value of how long its note rings, in seconds; 0 before
         /// the module has run.
         rings: &'static str,
+        /// The display value of how far the wires under a skin are thrown,
+        /// from 0 at rest to 1, on a module that has them.
+        rattle: Option<&'static str>,
     },
 }
 
@@ -554,6 +557,12 @@ pub enum BodyShape {
     Tine,
     /// A string from its bridge, on the left, to its nut, over a body.
     String,
+    /// A drum's round skin, seen from above at a slant. Its left end is the
+    /// rim.
+    Skin {
+        /// Whether wires lie under it, as a snare drum's do.
+        wires: bool,
+    },
 }
 
 /// The most notes a chain face draws: as many as a Markov register holds.
@@ -650,12 +659,18 @@ impl PartialEq for FaceDraw {
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
             (
                 Self::Body {
-                    swing: a, rings: ar, ..
+                    swing: a,
+                    rings: ar,
+                    rattle: at,
+                    ..
                 },
                 Self::Body {
-                    swing: b, rings: br, ..
+                    swing: b,
+                    rings: br,
+                    rattle: bt,
+                    ..
                 },
-            ) => a == b && ar == br,
+            ) => a == b && ar == br && at == bt,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (

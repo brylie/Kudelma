@@ -11,6 +11,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Additive](loom.osc.additive.md) | `loom.osc.additive` | A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift. |
 | [Bars and Bells](loom.acoustic.bars-and-bells.md) | `loom.acoustic.bars-and-bells` | Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphone, tubular bells, kalimba, and more. |
 | [Chaotic Source](loom.osc.chaotic.md) | `loom.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
+| [Drum](loom.acoustic.drum.md) | `loom.acoustic.drum` | A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, and hand drum. |
 | [Modal Resonator](loom.osc.modal.md) | `loom.osc.modal` | A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Noise](loom.osc.noise.md) | `loom.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
 | [Plucked String](loom.acoustic.plucked-string.md) | `loom.acoustic.plucked-string` | A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora. |

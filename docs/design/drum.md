@@ -3,11 +3,12 @@
 A skin that is struck, calculated as it is played: timpani, tom, bass drum, snare drum, frame drum, and hand drum.
 
 - **Kind:** living specification.
-- **Status:** Agreed by Brylie, 2026-12-16. No module is built yet.
+- **Status:** Implemented. Agreed by Brylie, 2026-12-16.
 - **Catalogue entry:** MT-ACOUS-07. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Drums](../research/2026-12-15-drums.md).
 - **Advice taken:** the module designer's, 2026-12-15.
 - **Related:** [physical instruments](physical-instruments.md), [module faces](module-faces.md), [modulation](modulation.md).
+- **Code:** `crates/loom-modules/src/acoustic/drum.rs`; the algorithm in `crates/loom-dsp/src/skins.rs`.
 
 ## Goal
 
@@ -34,12 +35,13 @@ Drum, `loom.acoustic.drum`, in the category Acoustic.
 |---|---|---|---|
 | Instrument | Timpani, Tom, Bass drum, Snare drum, Frame drum, Hand drum | Tom | Which skin plays |
 | Hardness | 0 to 100% | 50% | From felt to wood, or from the palm to the fingers. 50% is the usual one. |
-| Position | 0 to 100% | The instrument's usual place | Where it is struck: 0% at the rim, 100% in the middle |
+| Position | 0 to 100% | 50% | Where it is struck: 0% at the rim, 100% in the middle. 50% is the instrument's usual place. |
 | Pitch drop | 0 to 3 | 1 | How far a hard stroke falls, beside the real drum |
 | Ring | 0.2 to 3 | 1 | How long it rings, beside the real one |
 | Damp | 0 to 100% | 0% | A hand on the skin |
 | Snares | 0 to 100% | 60% | How loud the wires are. Shown for the snare drum. |
 | Snare tension | 0 to 100% | 40% | Tighter wires need a harder stroke, and stop sooner. Shown for the snare drum. |
+| Seed | 1 to 65535 | 1 | Picks the noise of the wires, so each voice and each run can be told apart. Shown for the snare drum. |
 
 ### Rules
 
@@ -49,11 +51,12 @@ Drum, `loom.acoustic.drum`, in the category Acoustic.
 4. **A stroke takes half of what rings first,** so a roll builds up a little and stays bounded.
 5. **There is no list of techniques.** A slap is a hard hand near the rim, and a bass stroke is a soft one in the middle.
 6. **The gate's end does nothing.** Damp stops a drum.
-7. **The hand drum is a mix of two measured drums,** so it carries no tradition's name.
+7. **Pitch is a switched input.** With no cable, each drum plays its own usual note, and what rings keeps its note until the next stroke. *Why:* one number cannot be the usual note of a bass drum and of a hand drum, and a drum with no tuning cable has to sound like itself. A cable tunes it in the usual way, so a timpani plays a melody.
+8. **The hand drum is a mix of two measured drums,** so it carries no tradition's name.
 
 ### Face
 
-The skin from above. A dot is Position, and drags from the rim to the middle. Rings spread from it, and fade with the sound. On the snare drum, lines below show when the wires rattle.
+The skin from above, at a slant. A dot is Position, and drags from the rim to the middle. Rings spread from it as far as the skin swings, up to the rim, and shrink back as the sound dies. On the snare drum, two lines below are the wires, and they grow thick when they rattle ([the body form](module-faces.md#the-body-form)).
 
 ## Recipe
 
@@ -61,11 +64,11 @@ Modal synthesis of a round skin (P. M. Morse, 1948; J. M. Adrien, 1991) with mea
 
 ## Acceptance criteria
 
-- [ ] Each instrument meets the [limits](physical-instruments.md#limits), with the pitch read once it has settled.
-- [ ] A hard stroke falls in pitch, and a soft one hardly does.
-- [ ] A very soft stroke on the snare drum does not rattle the wires.
-- [ ] An LFO on any control that acts at once makes no click.
-- [ ] Output is the same for every block size and every run.
+- [x] Each instrument meets the [limits](physical-instruments.md#limits), with the pitch read once it has settled.
+- [x] A hard stroke falls in pitch, and a soft one hardly does.
+- [x] A very soft stroke on the snare drum does not rattle the wires.
+- [x] An LFO on any control that acts at once makes no click.
+- [x] Output is the same for every block size and every run.
 
 ## Out of scope
 

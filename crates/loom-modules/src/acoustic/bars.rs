@@ -54,6 +54,7 @@ static FACE: FaceSpec = FaceSpec {
         glow: None,
         swing: "swing",
         rings: "rings",
+        rattle: None,
     },
 };
 

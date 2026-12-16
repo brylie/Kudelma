@@ -22,6 +22,7 @@ fn the_line_reads_in_order() {
     let now = BodyNow {
         swing: 0.4,
         rings: 0.72,
+        ..BodyNow::default()
     };
     let rings = shown(0.0, now, 4);
     assert!(

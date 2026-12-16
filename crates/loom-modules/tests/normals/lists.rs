@@ -6,6 +6,7 @@
 use loom_core::InputKey;
 use loom_test::lists::{count, join};
 
+mod acoustic;
 mod clock;
 mod dynamics;
 mod fx;
@@ -29,6 +30,7 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &join::<_, { count(SWITCHED_PAR
 /// listed for the record and for `every_mode_source_input_is_switched`.
 const SWITCHED_PARTS: &[&[(InputKey, &str)]] = &[
     // keep-sorted start
+    acoustic::SWITCHED,
     clock::SWITCHED,
     dynamics::SWITCHED,
     fx::SWITCHED,

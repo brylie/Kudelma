@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::{
-    chaos, clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math, midi, mix,
-    note, osc, pattern, phase, phys, pitch, rand, route, seq, transport, ui, voice,
+    acoustic, chaos, clock, display, distort, dynamics, env, field, filter, fx, gate, io, level, lfo, logic, math,
+    midi, mix, note, osc, pattern, phase, phys, pitch, rand, route, seq, transport, ui, voice,
 };
 use loom_core::WidgetKind::{self, Fader, Number, Range, XyPad};
 use loom_core::{ModuleDescriptor, ParamKey, param};
@@ -87,6 +87,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(pitch::MATH, "ratio_bottom"),
             param!(note::VARIATION, "scale_steps"),
             param!(note::VARIATION, "seed"),
+            // The noise of a snare drum's wires (drum.md, Controls).
+            param!(acoustic::DRUM, "seed"),
             param!(note::STRUM, "voices"),
             param!(note::STRUM, "seed"),
             param!(note::HOLD, "voices"),

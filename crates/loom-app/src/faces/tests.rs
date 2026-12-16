@@ -550,7 +550,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
     assert_eq!(faces[4], 1, "Markov");
-    assert_eq!(faces[5], 2, "Bars and Bells and Plucked String");
+    assert_eq!(faces[5], 3, "Bars and Bells, Drum, and Plucked String");
     // The All-Pass is the one signed face: each half has half the plot, so
     // its face is a row taller and a stem at gain 0 shows under its handle.
     // Each panel has its Quality list under the face (delay.md, rule 11).

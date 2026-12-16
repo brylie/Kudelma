@@ -1,5 +1,5 @@
 //! A body face's picture and words, from its module's display values
-//! (module-faces.md, The body form). Bars and Bells draws it.
+//! (module-faces.md, The body form).
 
 use super::FaceReadings;
 use loom_canvas::{BodyPicture, FacePicture, FaceValue};
@@ -12,6 +12,8 @@ pub(crate) struct BodyNow {
     pub swing: f32,
     /// How long its note rings, in seconds; 0 before the module has run.
     pub rings: f32,
+    /// How far the wires under a skin are thrown, from 0 to 1.
+    pub rattle: f32,
 }
 
 /// What module `id`'s body face, its widget `widget`, reads now.
@@ -22,7 +24,10 @@ pub(crate) fn now(
     face: &FaceSpec,
     readings: &FaceReadings,
 ) -> BodyNow {
-    let FaceDraw::Body { swing, rings, .. } = face.draws else {
+    let FaceDraw::Body {
+        swing, rings, rattle, ..
+    } = face.draws
+    else {
         return BodyNow::default();
     };
     let read = |name: &str| {
@@ -34,6 +39,7 @@ pub(crate) fn now(
     BodyNow {
         swing: read(swing).unwrap_or(0.0),
         rings: read(rings).unwrap_or(0.0),
+        rattle: rattle.and_then(read).unwrap_or(0.0),
     }
 }
 
@@ -45,12 +51,14 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
         loom_core::BodyShape::Bowl => loom_canvas::BodyShape::Bowl,
         loom_core::BodyShape::Tine => loom_canvas::BodyShape::Tine,
         loom_core::BodyShape::String => loom_canvas::BodyShape::String,
+        loom_core::BodyShape::Skin { wires } => loom_canvas::BodyShape::Skin { wires },
     }
 }
 
 /// The face's value: its picture, its handle, its readout, and its spoken
-/// line in sentences, for a module running `voices` voices. The swing is neither
-/// spoken nor in the picture: it never holds still, so the overlay draws it.
+/// line in sentences, for a module running `voices` voices. The swing and the
+/// rattle are neither spoken nor in the picture: they never hold still, so the
+/// overlay draws them.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: BodyNow, voices: u32) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Body {
@@ -61,6 +69,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
     };
     let params = &node.params;
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
+    let shape = shape(of(params));
     let mut handles = Vec::new();
     let mut readouts = Vec::new();
     for handle in face.handles {
@@ -69,7 +78,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         };
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
-        handles.push(loom_canvas::body_handle_place(place(params), shown));
+        handles.push(loom_canvas::body_handle_place(shape, place(params), shown));
         let words = super::value_words(spec, params[index]);
         if shown {
             parts.push(format!("{} {words}.", spec.label));
@@ -88,7 +97,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         parts.push(super::VOICE_ONE.to_string());
     }
     let picture = BodyPicture {
-        shape: shape(of(params)),
+        shape,
         glow: glow
             .and_then(|name| d.param_index(name))
             .map_or(0.0, |index| d.params[index].normalize(params[index])),

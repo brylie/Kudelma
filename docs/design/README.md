@@ -92,7 +92,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Delay](delay-effect.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)) | Agreed, M3 |
 | [Designer brief](designer-brief.md) | None (links the tokens, decisions, and measuring rules a UI designer needs) | Agreed; the M2.5 token homes, floors, zoom, and motion lines Agreed at the M2.5 plan sign-off |
 | [Devices plugged in and out](device-changes.md) | None (builds on [preferences](preferences.md)) | Agreed, M1 |
-| [Drum](drum.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
+| [Drum](drum.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [DSP algorithms](dsp-algorithms.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented |
 | [Dynamics, EQ, and Crossover](dynamics-eq-crossover.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented, M2 |
 | [Effect built-ins](effect-built-ins.md) | None (builds on [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Envelope filter, Tremolo, Harmonic tremolo, and Auto-pan Implemented, M3 |

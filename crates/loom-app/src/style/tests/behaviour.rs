@@ -448,4 +448,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "CORD",
         "where a free bar's first mode stands still: physics",
     ),
+    behaviour(
+        "crates/loom-canvas/src/face/body.rs",
+        "WIRES_REACH",
+        "how far a drum's wires reach, as a share of the plot: the picture's own shape, not a size in px",
+    ),
 ];

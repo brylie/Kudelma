@@ -20,11 +20,16 @@ const PLUCK_RINGS: &str = "A huge gate is a real rising edge, so it really pluck
 const BEND_KEEPS: &str = "The string follows its pitch, so a huge one really bends it to its highest note, where the \
                           waves on it die away much sooner.";
 
+/// Why a huge gate leaves a drum ringing.
+const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really strikes, and the skin rings on for a \
+                            second or more, as a real one does.";
+
 /// The acoustic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::BARS_AND_BELLS, "gate"), STRIKE_RINGS),
     (input!(acoustic::BARS_AND_BELLS, "pitch"), STRIKE_KEEPS),
     (input!(acoustic::BARS_AND_BELLS, "velocity"), STRIKE_KEEPS),
+    (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
 ];
@@ -42,6 +47,42 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Busy,
         settings: &[(param!(acoustic::BARS_AND_BELLS, "let_ring"), 0.0)],
         reason: STRIKE_KEEPS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 0.0)],
+        reason: STROKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 1.0)],
+        reason: STROKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 2.0)],
+        reason: STROKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 4.0)],
+        reason: STROKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 5.0)],
+        reason: STROKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Busy,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 2.0)],
+        reason: STROKE_RINGS,
     },
     AllInputException {
         module: acoustic::PLUCKED_STRING.id,

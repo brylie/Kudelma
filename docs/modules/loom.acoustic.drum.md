@@ -1,0 +1,116 @@
+# Drum
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, and hand drum.
+
+| | |
+|---|---|
+| ID | `loom.acoustic.drum` |
+| Version | 1 |
+| Family | Sources |
+| Category | Acoustic |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **Pitch** (`pitch`) | pitch | 0 | The note the skin settles on, followed while it rings, as a pedal tunes a timpani. 0 is middle C, and +0.1 is one octave up. With no cable, the drum plays its own usual note. |
+| **Gate** (`gate`) | gate | 0 | A rising edge strikes. The end of the gate does nothing. |
+| **Velocity** (`velocity`) | modulation | 1 | How hard the stroke is, from 0 to 1, read when it lands. Harder is louder and brighter, and falls farther in pitch. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Out** (`out`) | audio | bipolar | The sound, one channel for each voice. |
+
+## Parameters
+
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Instrument** (`instrument`) | Timpani, Tom, Bass drum, Snare drum, Frame drum, or Hand drum | Tom | Which drum plays. A new one plays from the next stroke, and moves no other control. |
+| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, or from the palm to the fingers. 50% is the drum's usual one. |
+| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. |
+| **Pitch drop** (`pitch_drop`) | 0 to 3 | 1 | How far a hard stroke falls to its note, beside the real drum: 0 is not at all, and 1 is the real one. |
+| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings beside the real drum: 1 is the real one, and 2 twice as long. |
+| **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A hand on the skin, which stops it sooner. |
+| **Snares** (`snares`) | 0 to 1 (shown as 0% to 100%) | 60% | How loud the wires under the skin are. |
+| **Snare tension** (`snare_tension`) | 0 to 1 (shown as 0% to 100%) | 40% | How tight the wires are. Tighter ones need a harder stroke, and stop sooner. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the wires. The same seed gives the same noise. |
+
+## Panel
+
+18 by 13 grid units.
+
+- Body face, with handles on **Position** (`position`)
+- Select: **Instrument** (`instrument`)
+- Number: **Seed** (`seed`)
+- Knob: **Snares** (`snares`)
+- Knob: **Snare tension** (`snare_tension`)
+- Knob: **Hardness** (`hardness`)
+- Knob: **Position** (`position`)
+- Knob: **Pitch drop** (`pitch_drop`)
+- Knob: **Ring** (`ring`)
+- Knob: **Damp** (`damp`)
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## How it plays
+
+Cable a rhythm into **Gate**, and it plays. **Instrument** picks the drum. **Hardness** and **Position** are beside what is usual for that drum: 50% is its usual stick in its usual place, so a new Instrument moves no knob.
+
+With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it, so the timpani plays a melody.
+
+Nothing is recorded. A round skin swings in a few shapes at once, each with its own pitch, and the place that is struck chooses how much of each sounds. A hard stroke stretches the skin, so the note starts sharp and falls to its pitch.
+
+The face shows the skin from above, at a slant. The dot is the place where it is struck, and it drags from the rim to the middle. The rings round it reach as far as the skin swings. The two lines below a snare drum are its wires, which grow thick when they rattle.
+
+## Playing techniques
+
+- **A stick that wanders:** send the same trigger to **Gate** and to a [Random](loom.mod.random.md), and assign the Random to **Position**. No two strokes are alike.
+- **A falling tom:** turn **Pitch drop** up, and play hard. A soft stroke hardly falls.
+- **A pedal:** the skin follows **Pitch** while it rings, so a slow slew slides a timpani from one note to the next.
+- **A bass stroke and a slap:** on the hand drum, a low **Hardness** in the middle is the first, and a high one near the rim is the second.
+- **A muffled drum:** turn **Damp** up, or assign an envelope to it.
+- **Ghost notes:** a very soft stroke on the snare drum leaves the wires still. **Snare tension** sets how hard a stroke must be.
+- **A roll:** strokes that come fast build up a little and stay bounded.
+
+**Instrument**, **Hardness**, and **Position** act at the next stroke. The other controls, and **Pitch**, act on a skin that already rings. The end of the gate does nothing.
+
+## Where the numbers come from
+
+The modes of each drum are from published measurements of one real drum. How long each rings is measured for the timpani, the bass drum, and the snare drum, and for the tom in part. No measured ring was found for the frame drum and the hand drum, so those times are our own numbers. The hand drum joins a measured goblet drum's skin to the deep tone of another drum's shell, so it is named after neither.
+
+## Example patch
+
+A Euclidean rhythm strikes a tom, and a random value moves the stick over the skin.
+
+```ron example
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Wandering Stick"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "loom.gate.euclidean@1", params: {"hits": 7.0}),
+        PatchModule(id: 3, kind: "loom.mod.random@1", params: {"low": -1.0}),
+        PatchModule(id: 4, kind: "loom.acoustic.drum@1"),
+        PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "trigger")),
+        PatchCable(from: (2, "trigger"), to: (4, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (3, "out"), target: (4, "position"), depth: 0.5),
+    ],
+)
+```
+
+## See also
+
+- [Bars and Bells](loom.acoustic.bars-and-bells.md)
+- [Plucked String](loom.acoustic.plucked-string.md)
+- [Euclidean Rhythm](loom.gate.euclidean.md)
+- [Random](loom.mod.random.md)

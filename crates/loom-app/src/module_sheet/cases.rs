@@ -343,9 +343,10 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 14] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 15] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
+    (&acoustic::DRUM, DRUM),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
@@ -366,6 +367,17 @@ const BARS_AND_BELLS: &[Case] = &[
     Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
     Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
     Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+];
+
+/// The skin struck at its rim and in its middle, and the one with wires.
+const DRUM: &[Case] = &[
+    Case::of(
+        "Struck: snare drum, ringing long",
+        &[("instrument", Choice("Snare drum")), ("ring", Number(3.0))],
+    )
+    .driven(),
+    Case::of("Struck: at the rim", &[("position", Number(0.05))]).driven(),
+    Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
 ];
 
 /// The string plucked in three ways, and the body behind it at both ends of its

@@ -204,6 +204,7 @@ pub(super) const STREAMS: &[&crate::rand::Streams] = &join::<_, { count(STREAMS_
 /// The sets' parts of [`STREAMS`], one line each.
 const STREAMS_PARTS: &[&[&crate::rand::Streams]] = &[
     // keep-sorted start
+    acoustic::STREAMS,
     chaos::STREAMS,
     field::STREAMS,
     fx::STREAMS,

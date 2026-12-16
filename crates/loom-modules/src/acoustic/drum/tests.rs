@@ -1,0 +1,274 @@
+//! Drum against its specification.
+
+use super::*;
+use crate::acoustic::playing::{self, bend, held, play, size};
+use loom_core::signal::pitch;
+use loom_core::testing::run;
+
+/// The module with these parameters set.
+fn make(params: &[(usize, f32)]) -> Box<dyn Module> {
+    playing::make(&DRUM, params)
+}
+
+/// The pitch signal of a note in hertz.
+fn signal(hz: f32) -> f32 {
+    (hz / pitch::to_hz(0.0)).log2() / 10.0
+}
+
+/// One stroke on a drum tuned to `hz`, heard for `frames` samples.
+fn hit(drum: &mut dyn Module, hz: f32, velocity: f32, frames: usize) -> Vec<f32> {
+    let (pitch, velocity) = (vec![signal(hz); frames], vec![velocity; frames]);
+    play(drum, 512, &[&pitch, &held(frames / 2, frames), &velocity], 1)
+}
+
+/// `frames` samples with nothing played.
+fn rest(drum: &mut dyn Module, hz: f32, frames: usize) -> Vec<f32> {
+    let still = vec![0.0; frames];
+    play(drum, 512, &[&vec![signal(hz); frames], &still, &still], 1)
+}
+
+/// How bright a sound is: its steps beside its size.
+fn brightness(sound: &[f32]) -> f32 {
+    let steps: Vec<f32> = sound.windows(2).map(|x| x[1] - x[0]).collect();
+    size(&steps) / size(sound)
+}
+
+/// What the face reads: the swing, the ring time, and the rattle.
+fn read(drum: &dyn Module) -> [f32; 3] {
+    let mut values = [9.0; 3];
+    drum.displays(&mut values);
+    values
+}
+
+/// The defaults are the algorithm's usual playing, on every drum.
+#[test]
+fn the_defaults_are_the_usual_playing() {
+    let default = |i: usize| DRUM.params[i].default;
+    for drum in Instrument::ALL {
+        let usual = Settings::usual(drum, 100.0);
+        assert_eq!(drum.hardness_at(default(Drum::HARDNESS)), usual.hardness);
+        assert_eq!(drum.place_at(default(Drum::POSITION)), usual.place);
+        assert_eq!(default(Drum::PITCH_DROP), usual.drop);
+        assert_eq!(default(Drum::RING), usual.ring);
+        assert_eq!(default(Drum::DAMP), usual.damp);
+        assert_eq!(default(Drum::SNARES), usual.snares);
+        assert_eq!(default(Drum::SNARE_TENSION), usual.tension);
+    }
+}
+
+/// The list names every drum, in the algorithm's order, and the controls of the
+/// wires show for the drum that has them.
+#[test]
+fn the_list_names_every_drum() {
+    assert_eq!(DRUM.params[Drum::INSTRUMENT].max as usize + 1, Instrument::ALL.len());
+    assert_eq!(instrument_of(1.0), Instrument::Tom);
+    for (index, drum) in Instrument::ALL.into_iter().enumerate() {
+        assert_eq!(drum.has_snares(), index == SNARE as usize);
+    }
+}
+
+/// With no cable in Pitch, each drum plays its own usual note, and what rings
+/// keeps its note when the list moves on.
+#[test]
+fn an_unpatched_drum_plays_its_own_note() {
+    let frames = 4800;
+    let alone = |module: &mut dyn Module, gate: &[f32]| {
+        let mut out = vec![0.0; frames];
+        let (zero, one) = (vec![0.0; frames], vec![1.0; frames]);
+        run(
+            module,
+            playing::RATE,
+            &[&zero, gate, &one],
+            &[false, true, true],
+            &mut [&mut out],
+            &[],
+        );
+        out
+    };
+    let (gate, none) = (held(2400, frames), vec![0.0; frames]);
+    for (index, drum) in Instrument::ALL.into_iter().enumerate() {
+        let with = [(Drum::INSTRUMENT, index as f32)];
+        let mut own = make(&with);
+        let mut tuned = Skin::new(playing::RATE, word(1, 0));
+        let settings = Settings::usual(drum, drum.usual_hz());
+        let wanted: Vec<f32> = (0..frames)
+            .map(|i| tuned.tick(&settings, (i == 0).then_some(1.0)))
+            .collect();
+        let got = alone(&mut *own, &gate);
+        let off = got.iter().zip(&wanted).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(off < 1e-5, "{drum:?}: {off}");
+        own.set_param(Drum::INSTRUMENT, ((index + 1) % 6) as f32);
+        let rings = alone(&mut *own, &none);
+        let off = rings
+            .iter()
+            .zip((0..frames).map(|_| tuned.tick(&settings, None)))
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(off < 1e-5, "{drum:?} after the change: {off}");
+    }
+}
+
+/// Velocity makes a stroke louder and brighter, and no velocity makes none.
+#[test]
+fn velocity_is_loudness_and_brightness() {
+    let with = |velocity| hit(&mut *make(&[]), 110.0, velocity, 9600);
+    let (hard, soft) = (with(1.0), with(0.3));
+    assert!(size(&hard) > 2.0 * size(&soft) && size(&soft) > 0.0);
+    assert!(brightness(&hard) > 1.02 * brightness(&soft));
+    assert_eq!(size(&with(0.0)), 0.0);
+}
+
+/// A hard stroke starts above its note and settles on it, and Pitch drop at 0
+/// leaves that out.
+#[test]
+fn a_hard_stroke_falls_to_its_note() {
+    let early = |velocity, drop| {
+        let sound = hit(&mut *make(&[(Drum::PITCH_DROP, drop)]), 110.0, velocity, 48_000);
+        let near = |part: &[f32]| {
+            let found = loom_analysis::tone::partial_near(part, f64::from(playing::RATE), 110.0, 500.0).unwrap();
+            loom_analysis::tone::cents(found, 110.0)
+        };
+        [near(&sound[..4800]), near(&sound[24_000..])]
+    };
+    let [starts, settles] = early(1.0, 1.0);
+    assert!(starts > 60.0, "{starts}");
+    assert!(settles.abs() < 5.0, "{settles}");
+    assert!(early(0.2, 1.0)[0] < 0.25 * starts);
+    assert!(early(1.0, 0.0)[0].abs() < 5.0);
+}
+
+/// A very soft stroke leaves the wires still, and a hard one throws them.
+#[test]
+fn a_soft_stroke_does_not_rattle() {
+    let rattle = |velocity| {
+        let set = |snares| [(Drum::INSTRUMENT, SNARE as f32), (Drum::SNARES, snares)];
+        let mut with = make(&set(1.0));
+        let sound = hit(&mut *with, 185.0, velocity, 4800);
+        let without = hit(&mut *make(&set(0.0)), 185.0, velocity, 4800);
+        let wires: Vec<f32> = sound.iter().zip(without).map(|(a, b)| a - b).collect();
+        size(&wires)
+    };
+    assert!(rattle(0.03) < 1e-5, "{}", rattle(0.03));
+    assert!(rattle(1.0) > 0.01, "{}", rattle(1.0));
+}
+
+/// The controls that wait for a stroke change nothing on a skin that rings
+/// (drum.md, rule 2).
+#[test]
+fn some_controls_wait_for_the_stroke() {
+    for (index, value) in [(Drum::INSTRUMENT, 4.0), (Drum::HARDNESS, 1.0), (Drum::POSITION, 0.0)] {
+        let (mut same, mut other) = (make(&[]), make(&[]));
+        let _ = hit(&mut *same, 110.0, 1.0, 4800);
+        let _ = hit(&mut *other, 110.0, 1.0, 4800);
+        other.set_param(index, value);
+        assert_eq!(rest(&mut *same, 110.0, 4800), rest(&mut *other, 110.0, 4800), "{index}");
+        assert_ne!(
+            hit(&mut *same, 110.0, 1.0, 4800),
+            hit(&mut *other, 110.0, 1.0, 4800),
+            "{index}"
+        );
+    }
+}
+
+/// The controls that act at once make no click when they jump while the skin
+/// rings.
+#[test]
+fn a_jump_makes_no_click() {
+    for instrument in 0..6 {
+        for index in [Drum::PITCH_DROP, Drum::RING, Drum::DAMP] {
+            let spec = &DRUM.params[index];
+            for (from, to) in [(spec.min, spec.max), (spec.max, spec.min)] {
+                let jumps = |moves: bool| {
+                    // The wires are noise, and would hide a click.
+                    let mut drum = make(&[
+                        (Drum::INSTRUMENT, instrument as f32),
+                        (Drum::SNARES, 0.0),
+                        (index, from),
+                    ]);
+                    let _ = hit(&mut *drum, 110.0, 1.0, 4800);
+                    if moves {
+                        drum.set_param(index, to);
+                    }
+                    bend(&rest(&mut *drum, 110.0, 4800))
+                };
+                let (still, moved) = (jumps(false), jumps(true));
+                assert!(
+                    moved < 1.5 * still + 1e-3,
+                    "{instrument} {} {from}: {moved}, not {still}",
+                    spec.name
+                );
+            }
+        }
+    }
+}
+
+/// The same strokes give the same samples in any block size and on any run.
+#[test]
+fn any_block_size_plays_the_same() {
+    let frames = 9600;
+    let gate: Vec<f32> = (0..frames).map(|i| f32::from(u8::from(i % 1500 < 700))).collect();
+    let pitch: Vec<f32> = (0..frames).map(|i| (i / 400) as f32 * 0.01 - 0.1).collect();
+    let velocity = vec![0.8; frames];
+    for instrument in 0..6 {
+        let with = |block| {
+            let mut drum = make(&[(Drum::INSTRUMENT, instrument as f32)]);
+            play(&mut *drum, block, &[&pitch, &gate, &velocity], 1)
+        };
+        let whole = with(512);
+        assert_eq!(whole, with(1));
+        assert_eq!(whole, with(77));
+    }
+}
+
+/// Another copy that takes over the state goes on with the same samples, the
+/// wires' noise too.
+#[test]
+fn a_copy_goes_on_with_the_stroke() {
+    let mut first = make(&[(Drum::INSTRUMENT, SNARE as f32), (Drum::SEED, 9.0)]);
+    let _ = hit(&mut *first, 185.0, 1.0, 1200);
+    let mut second = make(&[]);
+    assert!(second.copy_state_from(&*first));
+    assert_eq!(rest(&mut *first, 185.0, 4800), rest(&mut *second, 185.0, 4800));
+}
+
+/// The seed picks the noise of the wires, and a reset plays it again.
+#[test]
+fn the_seed_picks_the_noise() {
+    let with = |seed| make(&[(Drum::INSTRUMENT, SNARE as f32), (Drum::SEED, seed)]);
+    let mut drum = with(1.0);
+    let first = hit(&mut *drum, 185.0, 1.0, 4800);
+    assert_ne!(first, hit(&mut *with(2.0), 185.0, 1.0, 4800));
+    drum.reset();
+    assert_eq!(first, hit(&mut *drum, 185.0, 1.0, 4800));
+}
+
+/// Inputs that are no numbers leave the sound finite, and the next good stroke
+/// plays.
+#[test]
+fn bad_inputs_do_not_stay() {
+    let mut drum = make(&[]);
+    let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::NAN];
+    let sound = play(&mut *drum, 4, &[&bad, &[0.0, 1.0, 0.0, 1.0], &bad], 1);
+    assert!(sound.iter().all(|x| x.is_finite()));
+    let _ = rest(&mut *drum, 110.0, 512);
+    let after = hit(&mut *drum, 110.0, 1.0, 4800);
+    assert!(after.iter().all(|x| x.is_finite()) && size(&after) > 1e-3);
+}
+
+/// The lights: at rest the chosen drum's ring time alone, then a swing and a
+/// rattle that fall.
+#[test]
+fn the_displays_tell_the_stroke() {
+    let mut drum = make(&[(Drum::RING, 2.0), (Drum::INSTRUMENT, SNARE as f32)]);
+    let _ = rest(&mut *drum, 185.0, 512);
+    let [swing, rings, rattle] = read(&*drum);
+    assert_eq!([swing, rattle], [0.0; 2]);
+    let real = Instrument::SnareDrum.rings_for(185.0);
+    assert!((rings - 2.0 * real).abs() < 1e-3, "{rings}");
+    let _ = hit(&mut *drum, 185.0, 1.0, 1200);
+    let [swing, _, rattle] = read(&*drum);
+    assert!((0.05..=1.0).contains(&swing) && (0.05..=1.0).contains(&rattle));
+    let _ = rest(&mut *drum, 185.0, 48_000);
+    let later = read(&*drum);
+    assert!(later[0] < 0.2 * swing && later[2] < 0.2 * rattle, "{later:?}");
+}
