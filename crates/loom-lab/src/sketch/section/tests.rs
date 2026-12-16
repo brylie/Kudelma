@@ -78,16 +78,16 @@ fn a_section_shimmers() {
 /// The number of players changes the level by less than 6 dB.
 #[test]
 fn sections_are_about_as_loud() {
-    for differ in [0.0, 50.0, 100.0] {
+    for (differ, vibrato) in [(0.0, 0.0), (0.0, 12.0), (50.0, 12.0), (100.0, 12.0), (50.0, 50.0)] {
         let sizes: Vec<_> = (0..PLAYERS.len())
             .map(|players| {
-                let set = [("players", players as f32), ("differ", differ)];
+                let set = [("players", players as f32), ("differ", differ), ("vibrato", vibrato)];
                 size(&played("violas", 220.0, 4.0, &set)[48_000..])
             })
             .collect();
         let most = sizes.iter().copied().fold(0.0, f32::max);
         let least = sizes.iter().copied().fold(1.0, f32::min);
-        assert!(most < 2.0 * least, "at {differ}%: {sizes:?}");
+        assert!(most < 2.0 * least, "at {differ}% and {vibrato} cents: {sizes:?}");
     }
 }
 
@@ -104,4 +104,58 @@ fn a_short_note_reaches_everyone() {
     sound.extend(player.play(2.0));
     assert!(size(&sound[..9_600]) > 0.01);
     assert!(size(&sound[72_000..]) < 0.001);
+}
+
+/// The sound of player `number` alone, at a rate, with the section's usual settings
+/// but no vibrato.
+fn one_player(kind: &Kind, number: usize, hz: f32, rate: f32) -> (Vec<f32>, f32) {
+    let mut section = Section::new(kind, rate);
+    let player = section.players.swap_remove(number);
+    let tuning = player.tuning;
+    section.players = vec![player];
+    let mut controls = CONTROLS.map(|control| control.default);
+    controls[self::number("vibrato")] = 0.0;
+    let sound = (0..(1.5 * rate) as usize)
+        .map(|at| {
+            section.tick(&Play {
+                hz,
+                gate: true,
+                strike: at == 0,
+                velocity: 1.0,
+                controls: &controls,
+            })
+        })
+        .collect();
+    (sound, 0.5 * TUNED * tuning)
+}
+
+/// Each player of every section speaks within 100 ms from middle C up, however
+/// late they are, and is within 5 cents of their own tuning at three rates. The
+/// sum of them cannot say so: it swells and beats, and that moves a reading.
+#[test]
+fn each_player_is_in_time_and_in_tune() {
+    let sections = [
+        (&fiddles::VIOLIN, 2093.0),
+        (&fiddles::VIOLA, 659.26),
+        (&fiddles::CELLO, 440.0),
+        (&fiddles::BASS, 261.63),
+    ];
+    let (mut latest, mut worst) = (0.0f64, 0.0f64);
+    for (kind, highest) in sections {
+        for hz in [261.63, highest] {
+            for rate in [44_100.0, RATE, 96_000.0] {
+                for number in 0..MOST {
+                    let (sound, tuning) = one_player(kind, number, hz, rate);
+                    let wide = f64::from(rate);
+                    latest = latest.max(tone::onset_seconds(&sound, wide).unwrap());
+                    let held = &sound[(0.5 * rate) as usize..];
+                    let (low, high) = (f64::from(hz) * 0.8, f64::from(hz) * 1.25);
+                    let found = tone::pitch(held, wide, low, high).unwrap();
+                    worst = worst.max((tone::cents(found.hz, f64::from(hz)) - f64::from(tuning)).abs());
+                }
+            }
+        }
+    }
+    assert!(latest < 0.1, "{latest} s");
+    assert!(worst < 5.0, "{worst} cents");
 }

@@ -53,7 +53,7 @@ const OWN: usize = fiddles::CONTROLS.len();
 /// instrument, in the bow's speed and weight, and in vibrato's width, as shares.
 const TUNED: f32 = 12.0;
 const SIZED: f32 = 0.05;
-const BOWED: f32 = 0.3;
+const BOWED: f32 = 0.2;
 const ROCKED: f32 = 0.4;
 
 /// The latest that a player is at a note, in seconds.
@@ -66,6 +66,10 @@ const ROCKS_APART: f32 = 0.7;
 /// How much players differ when they are halfway between one louder player and
 /// many.
 const ALIKE: f32 = 0.1;
+
+/// The vibrato, in cents, that sets players as far apart as all of the other
+/// differences do.
+const ROCKED_APART: f32 = 25.0;
 
 /// The level of the section beside one player's, so that a dozen players at one
 /// time stay under the lab's limit.
@@ -194,12 +198,14 @@ impl Instrument for Section {
             self.wait = LOOK;
             // Players who differ add up as noises do, and players who hardly do
             // add up as one louder player.
-            let alike = 1.0 - 0.5 * differ / (differ + ALIKE);
+            // Hands that rock apart make them differ too.
+            let apart = differ + vibrato / ROCKED_APART;
+            let alike = 1.0 - 0.5 * apart / (apart + ALIKE);
             self.part = LEVEL * (count as f32).powf(-alike);
         }
         self.wait -= 1;
         let mut sum = 0.0;
-        for player in &mut self.players[..count] {
+        for player in self.players.iter_mut().take(count) {
             if look {
                 player.turn = (player.turn + player.rocks).fract();
                 let rocks = vibrato * (1.0 + ROCKED * differ * player.wide) * (TAU * player.turn).sin();

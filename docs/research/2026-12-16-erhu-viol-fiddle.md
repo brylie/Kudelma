@@ -16,9 +16,9 @@ The code is in `crates/loom-lab/src/sketch/fiddles.rs`, with the bodies in `sket
 
 ## The erhu (二胡)
 
-- **Tuning:** the inner string (內弦) is D4 and the outer (外弦) is A4, a fifth apart.
-- **Strokes:** Chinese teaching pages name the long bow, separate bows (分弓), joined bows (连弓), the stopped bow (顿弓), which sounds for about half of its note, the thrown bow (抛弓), and the trembling bow (颤弓), beside harmonics (泛音) and plucks (拨弦). The seven techniques of the [viola](2026-12-16-viola-techniques.md) cover most of these in kind. Their numbers are the viola's, so they are not yet the erhu's own strokes.
-- **What is missing:** the many ways the left hand rolls and slides (揉弦, 滑音). With no fingerboard, the finger also presses the string deeper, which bends the pitch. The bow's hair lies between the two strings.
+- **Tuning:** the inner string (内弦) is D4 and the outer (外弦) is A4, a fifth apart.
+- **Strokes:** a Chinese primer names and explains the long bow (长弓), separate bows (分弓, one note to a bow), joined bows (连弓, two notes or more to a bow), and the fast bow (快弓). It names without more the stopped (顿弓), trembling (颤弓), thrown (抛弓), and jumping (跳弓) bows. The viola's [techniques](2026-12-16-viola-techniques.md) cover the first three and the trembling bow in kind. Their numbers are the viola's, so they are not yet the erhu's own strokes.
+- **What is missing:** the left hand's rolls (揉弦) and slides (滑音). With no fingerboard, the finger can press the string deeper, which bends the pitch. The bow's hair lies between the two strings.
 - **Is it sacred or restricted?** No source read says so. The skin of real ones is protected by rules on trade, which do not touch a calculated one.
 
 ## The viola da gamba
@@ -49,23 +49,22 @@ The erhu's highest note misses the lab's tolerance at other sample rates, as the
 
 **A new instrument is a table of numbers.** Nothing in the bow, the string, or the arm changed. What sets these two apart is their body, and for both bodies the sources are thin.
 
-**Numbers of our own:** for the erhu, all but three of the body's peaks. For the viol, all but three as well. The levels and widths of all peaks, the lengths of the bows, and how long the strings ring.
+**Numbers of our own:** both bodies, all of them. The lengths of the bows, and how long the strings ring. From the literature comes only the shape of the erhu's body: pairs of peaks that stand out as a voice's formants do.
 
 ## Not done
 
 - **An erhu player and a viol player should hear these** before a module carries the names.
-- The papers on both bodies were not read in full.
+- The papers on both bodies. One good measurement of each would replace our numbers.
 
 ## Sources
 
-**Named, and known from summaries only:**
+**Read by a research agent:**
 
-- C. Waltham, "A simple model of the Erhu soundbox", *Proceedings of Meetings on Acoustics* 35, 035002, 2018, for the erhu's three peaks.
-- V. Chatziioannou, "Reconstruction of an early viola da gamba informed by physical modeling", *JASA* 145(6), 2019, for three modes of a viol after Ganassi (1542). Its strings are tuned from 78 to 311 Hz. That is near a bass, but it is an early instrument and not a later bass viol.
+- C. Waltham, "A simple model of the Erhu soundbox", *Proceedings of Meetings on Acoustics* 35, 035002, 2018, the abstract only. It says that pairs of coupled resonances of skin and air stand out, like formants. It gives no pitches.
+- 《二胡基础教程》, a primer of the erhu on 云起书院 (yunqi.qq.com), chapter 7, for the tuning, the strokes, and the left hand. The page names no author.
+- The Sichuan Conservatory of Music's course 《中国二胡》 (higher.smartedu.cn), whose lecture titles name most of the same strokes, and harmonics (泛音) and plucks (拨弦).
+- The Viola da Gamba Society of America's page on sizes and tunings, and the English Wikipedia's article *Viol*, for the viol's tuning, its gut strings, its frets, and how its bow is held.
 
-**Read by a research agent or as search summaries:**
-
-- On the erhu: the Chinese Wikipedia's article 二胡, whose tuning and technique sections have no references, and Chinese teaching pages, among them 中音在线 (musiceol.com, 2010) and the national teaching platform (higher.smartedu.cn).
-- On the viol: the Viola da Gamba Society of America's page on sizes and tunings, and the English Wikipedia's article *Viol*.
+**Not used:** numbers for both bodies that came up in search summaries only. The papers behind them could not be read, and the sources did not agree.
 
 **Patents.** The method is the one of the viola. No new search was made.
