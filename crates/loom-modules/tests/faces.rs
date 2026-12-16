@@ -209,7 +209,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
 /// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
 /// Delay Line, the All-Pass, and the Delay (The taps face); and the body form
-/// on Bars and Bells, Drum, and Plucked String. Spectrum's face draws its
+/// on Bars and Bells, Drum, Plucked String, and Shaker and Scraper. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
@@ -218,6 +218,7 @@ fn the_built_faces_match_their_archetype() {
     let built = [
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
+        (acoustic::SHAKER_AND_SCRAPER.id, Body),
         (acoustic::PLUCKED_STRING.id, Body),
         (filter::SVF.id, ResponseCurve),
         (filter::ONEPOLE.id, ResponseCurve),

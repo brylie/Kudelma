@@ -1152,6 +1152,7 @@ fn fill_body(
     let live = loom_canvas::BodyLive {
         swing: now.swing,
         rattle: now.rattle,
+        moves: now.moves,
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {

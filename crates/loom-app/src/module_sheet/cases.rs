@@ -343,10 +343,11 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 15] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 16] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::DRUM, DRUM),
+    (&acoustic::SHAKER_AND_SCRAPER, SHAKER_AND_SCRAPER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
@@ -378,6 +379,18 @@ const DRUM: &[Case] = &[
     .driven(),
     Case::of("Struck: at the rim", &[("position", Number(0.05))]).driven(),
     Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
+];
+
+/// The fewest and the most beads, and the stick over close and wide notches.
+const SHAKER_AND_SCRAPER: &[Case] = &[
+    Case::of("Shaken: the fewest beads", &[("beads", Number(0.0))]).driven(),
+    Case::of("Shaken: the most beads", &[("beads", Number(1.0))]).driven(),
+    Case::of("Scraped", &[("instrument", Choice("Güiro"))]).driven(),
+    Case::of(
+        "Scraped: close notches",
+        &[("instrument", Choice("Güiro")), ("notches", Number(2.0))],
+    )
+    .driven(),
 ];
 
 /// The string plucked in three ways, and the body behind it at both ends of its

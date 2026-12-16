@@ -32,13 +32,16 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
     marks(
         &layout(),
         &value,
-        BodyLive { swing, rattle: 0.0 },
+        BodyLive {
+            swing,
+            ..BodyLive::default()
+        },
         full,
         &loom_style::DARK,
     )
 }
 
-/// Every body.
+/// Every body that swings. A hand moves the others.
 const SHAPES: [BodyShape; 7] = [
     BodyShape::Bar,
     BodyShape::Tube,
@@ -154,7 +157,11 @@ fn wires_show_their_rattle() {
         marks(
             &layout,
             &value,
-            BodyLive { swing: 0.5, rattle },
+            BodyLive {
+                swing: 0.5,
+                rattle,
+                moves: None,
+            },
             true,
             &loom_style::DARK,
         )
@@ -201,4 +208,75 @@ fn a_body_glows_behind_a_string() {
             .iter()
             .any(|shape| format!("{shape:?}") == back)
     );
+}
+
+/// The middle of a shape.
+fn centre(shape: &Shape) -> Point {
+    let [x, y, width, height] = shape.rect();
+    Point::new(x + width * 0.5, y + height * 0.5)
+}
+
+/// The overlay's shapes of `shape` with the hand at `place`.
+fn played(shape: BodyShape, place: f32, swing: f32) -> Vec<Shape> {
+    let live = BodyLive {
+        swing,
+        moves: Some(place),
+        ..BodyLive::default()
+    };
+    moved_marks(layout().plot, shape, live, &loom_style::DARK)
+}
+
+/// A shell and a stick show at rest too, go from side to side with the hand, and
+/// stay in the well.
+#[test]
+fn what_a_hand_moves_goes_with_it() {
+    let layout = layout();
+    let plot = layout.plot;
+    for shape in [BodyShape::Shell { beads: 40 }, BodyShape::Notches { count: 50 }] {
+        assert!(!drawn(shape, 0.0, true).is_empty(), "{shape:?} is gone at rest");
+        assert!(!drawn(shape, 0.0, false).is_empty(), "{shape:?} is gone when small");
+        let middle = |place: f32| centre(&played(shape, place, 0.0)[0]).x;
+        assert!(middle(0.0) < middle(0.5) && middle(0.5) < middle(1.0), "{shape:?}");
+        for place in [0.0, 0.5, 1.0, 7.0, -3.0] {
+            for swing in [0.0, 1.0, f32::NAN] {
+                for part in played(shape, place, swing) {
+                    let Point { x, y } = centre(&part);
+                    assert!((plot.x..=plot.x + plot.width).contains(&x), "{shape:?}: {x}");
+                    assert!((plot.y..=plot.y + plot.height).contains(&y), "{shape:?}: {y}");
+                }
+            }
+        }
+    }
+}
+
+/// The beads lie low at rest, fly higher the more energy they have, and never
+/// leave the shell.
+#[test]
+fn beads_fly_inside_the_shell() {
+    let rect = shell(layout().plot, 0.5);
+    let radius = loom_style::DARK.faces.body.line;
+    let mean = |swing| beads(rect, 40, swing, radius).map(|bead| bead.y).sum::<f32>() / 40.0;
+    assert!(mean(0.0) > rect.y + rect.height * 0.7);
+    assert!(mean(1.0) < mean(0.5) && mean(0.5) < mean(0.0));
+    let round = rect.height * 0.5;
+    for swing in [0.0, 0.5, 1.0] {
+        for bead in beads(rect, 40, swing, radius) {
+            let end = bead.x.clamp(rect.x + round, rect.x + rect.width - round);
+            let from = (bead.x - end).hypot(bead.y - rect.y - round);
+            assert!(from <= round - radius, "{bead:?} is {from} from the middle line");
+        }
+    }
+}
+
+/// The stick touches the first notch at the left of its way, and the last at the
+/// right.
+#[test]
+fn the_stick_touches_the_notches() {
+    let plot = layout().plot;
+    let at: Vec<f32> = notches(plot, 12, 1.0, Color::TRANSPARENT)
+        .map(|notch| centre(&notch).x)
+        .collect();
+    assert_eq!(at.len(), 12);
+    assert!((at[0] - touched(plot, 0.0).x).abs() < 1e-3);
+    assert!((at[11] - touched(plot, 1.0).x).abs() < 1e-3);
 }

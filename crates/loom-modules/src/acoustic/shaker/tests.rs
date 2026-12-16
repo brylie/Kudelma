@@ -1,0 +1,227 @@
+//! Shaker and Scraper against its specification.
+
+use super::*;
+use crate::acoustic::playing::{self, RATE, held, play, size};
+
+/// The module with these parameters set.
+fn make(params: &[(usize, f32)]) -> Box<dyn Module> {
+    playing::make(&SHAKER_AND_SCRAPER, params)
+}
+
+/// `frames` samples of one stroke by the gate, held for half of them, with the hand
+/// still.
+fn stroke(module: &mut dyn Module, velocity: f32, frames: usize) -> Vec<f32> {
+    let still = vec![0.0; frames];
+    play(
+        module,
+        512,
+        &[&still, &held(frames / 2, frames), &vec![velocity; frames]],
+        1,
+    )
+}
+
+/// `frames` samples of a hand that swings `hz` times a second, with no gate.
+fn swung(module: &mut dyn Module, hz: f32, frames: usize) -> Vec<f32> {
+    let hand: Vec<f32> = (0..frames)
+        .map(|i| 0.5 * (std::f32::consts::TAU * hz * i as f32 / RATE).sin())
+        .collect();
+    play(module, 512, &[&hand, &vec![0.0; frames], &vec![1.0; frames]], 1)
+}
+
+/// What the face reads: the energy, how long it lasts, and the hand.
+fn read(module: &dyn Module) -> [f32; 3] {
+    let mut values = [9.0; 3];
+    module.displays(&mut values);
+    values
+}
+
+/// The defaults are the algorithm's usual playing, on every instrument.
+#[test]
+fn the_defaults_are_the_usual_playing() {
+    let default = |i: usize| SHAKER_AND_SCRAPER.params[i].default;
+    for instrument in Instrument::ALL {
+        let usual = Settings::usual(instrument);
+        assert_eq!(instrument.beads_at(default(ShakerAndScraper::BEADS)), usual.beads);
+        assert_eq!(default(ShakerAndScraper::SETTLING), usual.settling);
+        assert!((default(ShakerAndScraper::NOTCHES) * 0.001 - usual.notches).abs() < 1e-9);
+        assert_eq!(default(ShakerAndScraper::STROKE), usual.stroke);
+        assert_eq!(default(ShakerAndScraper::SIZE), usual.size);
+        assert_eq!(default(ShakerAndScraper::RING), usual.ring);
+        assert_eq!(default(ShakerAndScraper::SOFTNESS), usual.softness);
+    }
+}
+
+/// The list has every instrument of the algorithm, in its order, and the controls
+/// of the stick show for the one that is scraped.
+#[test]
+fn the_list_names_every_instrument() {
+    let spec = &SHAKER_AND_SCRAPER.params[ShakerAndScraper::INSTRUMENT];
+    assert_eq!(spec.max as usize + 1, Instrument::ALL.len());
+    for (index, instrument) in (0u32..).zip(Instrument::ALL) {
+        assert_eq!(instrument_of(index as f32), instrument);
+        assert_eq!(instrument.is_scraped(), index == GUIRO);
+        assert_eq!(SHAKEN.contains(&index), index != GUIRO);
+    }
+}
+
+/// A swinging Motion plays every instrument with no gate, faster is louder, and a
+/// still hand is silent wherever it is.
+#[test]
+fn motion_alone_plays() {
+    for index in 0..5 {
+        let with = || make(&[(ShakerAndScraper::INSTRUMENT, index as f32)]);
+        let slow = size(&swung(&mut *with(), 1.5, 48_000));
+        let fast = size(&swung(&mut *with(), 5.0, 48_000));
+        assert!(fast > 1.5 * slow && fast > 0.01, "{index}: {slow}, then {fast}");
+        let (still, none) = (vec![0.7; 4800], vec![0.0; 4800]);
+        let silent = play(&mut *with(), 512, &[&still, &none, &none], 1);
+        assert!(silent.iter().all(|x| *x == 0.0), "{index}");
+    }
+}
+
+/// A gate alone plays every instrument, louder when it is harder, and no velocity
+/// is silent.
+#[test]
+fn a_gate_alone_plays() {
+    for index in 0..5 {
+        let with = |velocity| {
+            let mut module = make(&[(ShakerAndScraper::INSTRUMENT, index as f32)]);
+            size(&stroke(&mut *module, velocity, 9600))
+        };
+        assert!(with(1.0) > 1.5 * with(0.4) && with(0.4) > 0.0, "{index}");
+        assert_eq!(with(0.0), 0.0, "{index}");
+    }
+}
+
+/// Motion and Gate add up: together they are louder than either.
+#[test]
+fn motion_and_gate_add_up() {
+    let frames = 24_000;
+    let hand: Vec<f32> = (0..frames)
+        .map(|i| 0.1 * (std::f32::consts::TAU * 4.0 * i as f32 / RATE).sin())
+        .collect();
+    let still = vec![0.0; frames];
+    let gate: Vec<f32> = (0..frames).map(|i| f32::from(u8::from(i % 6000 < 3000))).collect();
+    let soft = vec![0.2; frames];
+    let with = |hand: &[f32], gate: &[f32]| size(&play(&mut *make(&[]), 512, &[hand, gate, &soft], 1));
+    let both = with(&hand, &gate);
+    assert!(both > 1.1 * with(&hand, &still) && both > 1.1 * with(&still, &gate));
+}
+
+/// Each voice and each side has hits of its own, and the same ones on each run.
+#[test]
+fn each_seed_has_its_own_hits() {
+    let with = |seed| make(&[(ShakerAndScraper::SEED, seed)]);
+    let mut first = with(1.0);
+    let sound = stroke(&mut *first, 1.0, 4800);
+    assert_ne!(sound, stroke(&mut *with(2.0), 1.0, 4800));
+    first.reset();
+    assert_eq!(sound, stroke(&mut *first, 1.0, 4800));
+    assert_ne!(word(1, 0), word(1, 1));
+}
+
+/// The same playing gives the same samples in any block size, with every control
+/// on its way.
+#[test]
+fn any_block_size_plays_the_same() {
+    let frames = 9600;
+    let hand: Vec<f32> = (0..frames).map(|i| (i as f32 * 0.002).sin()).collect();
+    let gate: Vec<f32> = (0..frames).map(|i| f32::from(u8::from(i % 1500 < 700))).collect();
+    let velocity = vec![0.8; frames];
+    for index in 0..5 {
+        let with = |block| {
+            let mut module = make(&[(ShakerAndScraper::INSTRUMENT, index as f32)]);
+            for gliding in GLIDING {
+                module.set_param(gliding, SHAKER_AND_SCRAPER.params[gliding].max);
+            }
+            play(&mut *module, block, &[&hand, &gate, &velocity], 1)
+        };
+        let whole = with(512);
+        assert_eq!(whole, with(1), "{index}");
+        assert_eq!(whole, with(77), "{index}");
+    }
+}
+
+/// Another copy that takes over the state goes on with the same samples.
+#[test]
+fn a_copy_goes_on_with_the_hits() {
+    for index in [2, GUIRO] {
+        let mut first = make(&[
+            (ShakerAndScraper::INSTRUMENT, index as f32),
+            (ShakerAndScraper::SEED, 9.0),
+        ]);
+        let _ = swung(&mut *first, 4.0, 5000);
+        let mut second = make(&[]);
+        assert!(second.copy_state_from(&*first));
+        assert_eq!(swung(&mut *first, 4.0, 4800), swung(&mut *second, 4.0, 4800));
+    }
+}
+
+/// Inputs that are no numbers leave the sound finite, the hand stays where it was,
+/// and the next good stroke plays.
+#[test]
+fn bad_inputs_do_not_stay() {
+    for index in 0..5 {
+        let mut module = make(&[(ShakerAndScraper::INSTRUMENT, index as f32)]);
+        let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::NAN];
+        let sound = play(&mut *module, 4, &[&bad, &[0.0, 1.0, 0.0, 1.0], &bad], 1);
+        assert!(sound.iter().all(|x| *x == 0.0), "{index}: {sound:?}");
+        let _ = swung(&mut *module, 0.0, 512);
+        let after = stroke(&mut *module, 1.0, 4800);
+        assert!(after.iter().all(|x| x.is_finite()) && size(&after) > 1e-3, "{index}");
+    }
+}
+
+/// The lights: the hand in the middle and no energy at rest, then energy that
+/// settles. The time follows the control that sets it.
+#[test]
+fn the_displays_tell_the_playing() {
+    let mut maracas = make(&[(ShakerAndScraper::SETTLING, 2.0)]);
+    let _ = swung(&mut *maracas, 0.0, 512);
+    let [swing, lasts, hand] = read(&*maracas);
+    assert_eq!([swing, hand], [0.0, 0.5]);
+    assert!((lasts - Instrument::Maracas.settles_for(2.0)).abs() < 1e-6);
+    let _ = play(
+        &mut *maracas,
+        512,
+        &[&vec![0.0; 1024], &held(1024, 1024), &vec![1.0; 1024]],
+        1,
+    );
+    assert!((0.2..=1.0).contains(&read(&*maracas)[0]), "{:?}", read(&*maracas));
+    let mut guiro = make(&[
+        (ShakerAndScraper::INSTRUMENT, GUIRO as f32),
+        (ShakerAndScraper::STROKE, 0.5),
+    ]);
+    let frames = 12_000;
+    let gate = vec![1.0; frames];
+    let _ = play(&mut *guiro, 512, &[&vec![0.0; frames], &gate, &gate], 1);
+    let [swing, lasts, hand] = read(&*guiro);
+    assert!(swing > 0.5 && (lasts - 0.5).abs() < 1e-6);
+    assert!((0.4..0.55).contains(&hand), "half of the stroke: {hand}");
+}
+
+/// The face draws more beads for more Beads, and more notches when they are
+/// closer.
+#[test]
+fn the_face_draws_the_controls() {
+    let at = |changes: &[(usize, f32)]| {
+        let mut params: Vec<f32> = SHAKER_AND_SCRAPER.params.iter().map(|p| p.default).collect();
+        for &(index, value) in changes {
+            params[index] = value;
+        }
+        shape(&params)
+    };
+    for (beads, drawn) in [(0.0, 8), (0.5, 24), (1.0, 40)] {
+        assert_eq!(
+            at(&[(ShakerAndScraper::BEADS, beads)]),
+            BodyShape::Shell { beads: drawn }
+        );
+    }
+    for (apart, drawn) in [(2.0, 50), (5.0, 20), (12.0, 8)] {
+        let set = [
+            (ShakerAndScraper::INSTRUMENT, GUIRO as f32),
+            (ShakerAndScraper::NOTCHES, apart),
+        ];
+        assert_eq!(at(&set), BodyShape::Notches { count: drawn });
+    }
+}

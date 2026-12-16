@@ -420,6 +420,7 @@ fn every_dsp_module_has_a_reference_test() {
         &acoustic::BARS_AND_BELLS,
         &acoustic::DRUM,
         &acoustic::PLUCKED_STRING,
+        &acoustic::SHAKER_AND_SCRAPER,
         &phase::PHASE,
         &phase::PHASE_TRIGGER,
         &osc::SINE,

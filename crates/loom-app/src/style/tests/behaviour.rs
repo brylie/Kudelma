@@ -453,4 +453,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "WIRES_REACH",
         "how far a drum's wires reach, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    behaviour(
+        "crates/loom-canvas/src/face/body.rs",
+        "WAY",
+        "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
+    ),
 ];

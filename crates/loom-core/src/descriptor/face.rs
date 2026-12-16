@@ -541,6 +541,12 @@ pub enum FaceDraw {
         /// The display value of how far the wires under a skin are thrown,
         /// from 0 at rest to 1, on a module that has them.
         rattle: Option<&'static str>,
+        /// The display value of where the hand or the stick is, from 0 at the
+        /// left to 1 at the right, on a module that a hand moves.
+        moves: Option<&'static str>,
+        /// What the value of `rings` is, for the words: "Rings", by the module's
+        /// parameters.
+        rings_word: fn(&[f32]) -> &'static str,
     },
 }
 
@@ -562,6 +568,16 @@ pub enum BodyShape {
     Skin {
         /// Whether wires lie under it, as a snare drum's do.
         wires: bool,
+    },
+    /// A closed shell that a hand shakes, with beads in it.
+    Shell {
+        /// How many beads are drawn. They stand for many more.
+        beads: u8,
+    },
+    /// A row of notches that a stick runs over.
+    Notches {
+        /// How many notches are drawn. They stand for more.
+        count: u8,
     },
 }
 
@@ -662,15 +678,17 @@ impl PartialEq for FaceDraw {
                     swing: a,
                     rings: ar,
                     rattle: at,
+                    moves: am,
                     ..
                 },
                 Self::Body {
                     swing: b,
                     rings: br,
                     rattle: bt,
+                    moves: bm,
                     ..
                 },
-            ) => a == b && ar == br && at == bt,
+            ) => a == b && ar == br && at == bt && am == bm,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (

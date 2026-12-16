@@ -14,6 +14,9 @@ pub(crate) struct BodyNow {
     pub rings: f32,
     /// How far the wires under a skin are thrown, from 0 to 1.
     pub rattle: f32,
+    /// Where the hand or the stick is, from 0 at the left to 1 at the right. `None`
+    /// before the module has run, and on one that no hand moves.
+    pub moves: Option<f32>,
 }
 
 /// What module `id`'s body face, its widget `widget`, reads now.
@@ -25,7 +28,11 @@ pub(crate) fn now(
     readings: &FaceReadings,
 ) -> BodyNow {
     let FaceDraw::Body {
-        swing, rings, rattle, ..
+        swing,
+        rings,
+        rattle,
+        moves,
+        ..
     } = face.draws
     else {
         return BodyNow::default();
@@ -40,6 +47,7 @@ pub(crate) fn now(
         swing: read(swing).unwrap_or(0.0),
         rings: read(rings).unwrap_or(0.0),
         rattle: rattle.and_then(read).unwrap_or(0.0),
+        moves: moves.and_then(read),
     }
 }
 
@@ -52,17 +60,23 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
         loom_core::BodyShape::Tine => loom_canvas::BodyShape::Tine,
         loom_core::BodyShape::String => loom_canvas::BodyShape::String,
         loom_core::BodyShape::Skin { wires } => loom_canvas::BodyShape::Skin { wires },
+        loom_core::BodyShape::Shell { beads } => loom_canvas::BodyShape::Shell { beads },
+        loom_core::BodyShape::Notches { count } => loom_canvas::BodyShape::Notches { count },
     }
 }
 
 /// The face's value: its picture, its handle, its readout, and its spoken
-/// line in sentences, for a module running `voices` voices. The swing and the
-/// rattle are neither spoken nor in the picture: they never hold still, so the
-/// overlay draws them.
+/// line in sentences, for a module running `voices` voices. The swing, the rattle,
+/// and the hand are neither spoken nor in the picture: they never hold still, so
+/// the overlay draws them.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: BodyNow, voices: u32) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Body {
-        shape: of, place, glow, ..
+        shape: of,
+        place,
+        glow,
+        rings_word,
+        ..
     } = face.draws
     else {
         return FaceValue::default();
@@ -86,7 +100,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         readouts.push((spec.label.to_string(), words));
     }
     let corner = if now.rings > 0.0 {
-        format!("Rings {}", loom_core::seconds_text(f64::from(now.rings), None))
+        let time = loom_core::seconds_text(f64::from(now.rings), None);
+        format!("{} {time}", rings_word(params))
     } else {
         String::new()
     };

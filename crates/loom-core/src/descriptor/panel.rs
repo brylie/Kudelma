@@ -2293,8 +2293,14 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
-            FaceDraw::Body { swing, rings, .. } => {
-                for name in [swing, rings] {
+            FaceDraw::Body {
+                swing,
+                rings,
+                rattle,
+                moves,
+                ..
+            } => {
+                for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
                     if !face.reads.contains(&name) {
                         return Err(format!("a body face draws `{name}`, so it must read it"));
                     }

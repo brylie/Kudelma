@@ -89,6 +89,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::VARIATION, "seed"),
             // The noise of a snare drum's wires (drum.md, Controls).
             param!(acoustic::DRUM, "seed"),
+            // The hits of the beads and the stick (shaker-and-scraper.md, Controls).
+            param!(acoustic::SHAKER_AND_SCRAPER, "seed"),
             param!(note::STRUM, "voices"),
             param!(note::STRUM, "seed"),
             param!(note::HOLD, "voices"),

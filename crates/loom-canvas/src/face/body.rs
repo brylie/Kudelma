@@ -42,6 +42,24 @@ pub enum BodyShape {
         /// Whether wires lie under it.
         wires: bool,
     },
+    /// A closed shell that a hand shakes, with beads in it.
+    Shell {
+        /// How many beads are drawn.
+        beads: u8,
+    },
+    /// A row of notches that a stick runs over.
+    Notches {
+        /// How many notches are drawn.
+        count: u8,
+    },
+}
+
+impl BodyShape {
+    /// Whether a hand moves it, so that the overlay draws what moves even at
+    /// rest.
+    const fn is_moved(self) -> bool {
+        matches!(self, Self::Shell { .. } | Self::Notches { .. })
+    }
 }
 
 /// What a body face draws.
@@ -64,6 +82,9 @@ pub struct BodyLive {
     pub swing: f32,
     /// How far the wires under a skin are thrown, from 0 at rest to 1.
     pub rattle: f32,
+    /// Where the hand or the stick is, from 0 at the left to 1 at the right. `None`
+    /// is the middle.
+    pub moves: Option<f32>,
 }
 
 /// The skin in its plot: its middle, and half its width and height, as shares of
@@ -74,6 +95,31 @@ const SKIN: [f32; 4] = [0.5, 0.42, 0.3, 0.38];
 /// far each reaches from the middle, as a share of its width.
 const WIRES: [f32; 2] = [0.89, 0.99];
 const WIRES_REACH: f32 = 0.16;
+
+/// A shaken shell: half its width and height, its middle's height, and how far the
+/// hand takes it to each side, as shares of the plot's. It stays below the corner
+/// words.
+const SHELL: [f32; 4] = [0.22, 0.34, 0.56, 0.22];
+
+/// Where the hand's way lies under a shell, as a share of the plot's height.
+const WAY: f32 = 0.98;
+
+/// How high the beads heap up at rest, and how high the highest flies, as shares of
+/// the shell's height.
+const HEAP: [f32; 2] = [0.16, 0.84];
+
+/// A notched gourd: its sides, top, and foot, and where its notches begin and end
+/// across and down, as shares of the plot's.
+const GOURD: [f32; 4] = [0.02, 0.98, 0.52, 0.96];
+const NOTCHED: [f32; 4] = [0.12, 0.88, 0.58, 0.78];
+
+/// How far a stick leans to the left from the notch it touches, and where it ends
+/// above, as shares of the plot's. It stays below the corner words.
+const STICK: [f32; 2] = [0.1, 0.2];
+
+/// Steps across and up that spread the beads without a pattern: the parts after the
+/// point of the golden ratio and of the root of 3.
+const SCATTER: [f32; 2] = [0.618_034, 0.732_050_8];
 
 /// One point along a body: where it rests, which way it swings, and its share
 /// of the swing.
@@ -143,9 +189,34 @@ fn stations(plot: Rect, shape: BodyShape) -> Vec<Station> {
                         share: 0.0,
                     }
                 }
+                // Neither swings, and each is one round box, drawn by itself.
+                BodyShape::Shell { .. } | BodyShape::Notches { .. } => Station {
+                    at: Point::new(plot.x + t * plot.width, plot.y + plot.height * 0.5),
+                    out: Vector::new(0.0, 0.0),
+                    share: 0.0,
+                },
             }
         })
         .collect()
+}
+
+/// The notched gourd.
+fn gourd(plot: Rect) -> Rect {
+    let [left, right, top, foot] = GOURD;
+    Rect::new(
+        Point::new(plot.x + left * plot.width, plot.y + top * plot.height),
+        Size::new((right - left) * plot.width, (foot - top) * plot.height),
+    )
+}
+
+/// The shell when the hand is at `place`, from 0 at the left to 1 at the right.
+fn shell(plot: Rect, place: f32) -> Rect {
+    let [across, down, y, way] = SHELL;
+    let x = 0.5 + way * (2.0 * place.clamp(0.0, 1.0) - 1.0);
+    Rect::new(
+        Point::new(plot.x + plot.width * (x - across), plot.y + plot.height * (y - down)),
+        Size::new(plot.width * 2.0 * across, plot.height * 2.0 * down),
+    )
 }
 
 /// `station`'s place when it swings out by `by` px.
@@ -161,6 +232,8 @@ fn widest(plot: Rect, shape: BodyShape) -> f32 {
         BodyShape::Bowl => plot.height * 0.3,
         // The ring reaches the rim, which the skin's own drawing scales.
         BodyShape::Skin { .. } => plot.height * SKIN[3],
+        // The beads' own drawing scales them, and a stick does not swing.
+        BodyShape::Shell { .. } | BodyShape::Notches { .. } => 0.0,
     }
 }
 
@@ -200,6 +273,35 @@ pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, styl
 fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let plot = layout.plot;
     let body = &style.faces.body;
+    let dim = style.surfaces.text_dim;
+    match picture.shape {
+        // The shell itself moves, so the overlay draws it. Here is its way.
+        BodyShape::Shell { .. } => {
+            let [across, .., way] = SHELL;
+            let end = way + across;
+            let at = |x: f32| Point::new(plot.x + plot.width * x, plot.y + plot.height * WAY);
+            if full {
+                shapes.push(super::chain::segment(at(0.5 - end), at(0.5 + end), body.edge, dim));
+            }
+            return;
+        }
+        BodyShape::Notches { count } => {
+            let rect = gourd(plot);
+            let clear = Color::TRANSPARENT;
+            shapes.push(Shape::new(
+                rect,
+                rect.height * 0.5,
+                clear,
+                style.surfaces.text,
+                body.line,
+            ));
+            if full {
+                shapes.extend(notches(plot, count, body.edge, dim));
+            }
+            return;
+        }
+        _ => {}
+    }
     for pair in stations(plot, picture.shape).windows(2) {
         shapes.push(super::chain::segment(
             pair[0].at,
@@ -250,7 +352,90 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
                 shapes.extend(wire_lines(plot, body.edge, style.surfaces.text_dim));
             }
         }
+        // Drawn above.
+        BodyShape::Shell { .. } | BodyShape::Notches { .. } => {}
     }
+}
+
+/// Where the stick touches when it is at `place`, from the first notch at 0 to the
+/// last at 1.
+fn touched(plot: Rect, place: f32) -> Point {
+    let [left, right, top, _] = NOTCHED;
+    let x = left + (right - left) * place.clamp(0.0, 1.0);
+    Point::new(plot.x + plot.width * x, plot.y + plot.height * top)
+}
+
+/// `count` notches along the gourd, `width` wide.
+fn notches(plot: Rect, count: u8, width: f32, color: Color) -> impl Iterator<Item = Shape> {
+    let [.., top, foot] = NOTCHED;
+    let last = f32::from(count.max(2) - 1);
+    (0..count).map(move |n| {
+        let from = touched(plot, f32::from(n) / last);
+        let to = Point::new(from.x, from.y + plot.height * (foot - top));
+        super::chain::segment(from, to, width, color)
+    })
+}
+
+/// The beads of a shell at `shell`: heaped on its floor at rest, and each as high as
+/// its own share of the swing when they fly.
+fn beads(shell: Rect, count: u8, swing: f32, radius: f32) -> impl Iterator<Item = Point> {
+    let inside = shell.height * 0.5 - radius * 2.0;
+    let half = shell.width * 0.5 - radius * 2.0;
+    let middle = Point::new(shell.x + shell.width * 0.5, shell.y + shell.height * 0.5);
+    (0..count).map(move |n| {
+        let [x, y] = SCATTER.map(|step| (f32::from(n + 1) * step).fract());
+        let [heap, flies] = HEAP;
+        let across = (2.0 * x - 1.0) * half;
+        // The floor and the roof bend up and down to meet at the round ends.
+        let past = (across.abs() - (half - inside).max(0.0)).max(0.0);
+        let room = (inside * inside - past * past).max(0.0).sqrt();
+        let height = y * (heap + flies * swing);
+        Point::new(middle.x + across, middle.y + room * (1.0 - 2.0 * height))
+    })
+}
+
+/// The overlay's shapes of what a hand moves: the shell with its beads, or the
+/// stick on its notches, with a dot where it knocks.
+fn moved_marks(plot: Rect, shape: BodyShape, live: BodyLive, style: &Style) -> Vec<Shape> {
+    let body = &style.faces.body;
+    let audio = style.signal(SignalRole::Audio);
+    let place = live.moves.unwrap_or(0.5);
+    let swing = if live.swing.is_finite() {
+        live.swing.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let mut shapes = Vec::new();
+    match shape {
+        BodyShape::Shell { beads: count } => {
+            let at = shell(plot, place);
+            shapes.push(Shape::new(
+                at,
+                at.height * 0.5,
+                style.surfaces.face_well,
+                style.surfaces.text,
+                body.line,
+            ));
+            // Still beads make no sound, so they are not in its colour.
+            let color = if swing > 0.0 { audio } else { style.surfaces.text_dim };
+            shapes.extend(
+                beads(at, count, swing, body.line)
+                    .map(|bead| super::chain::dot(bead, body.line, color, Color::TRANSPARENT, 0.0)),
+            );
+        }
+        BodyShape::Notches { .. } => {
+            let [leans, top] = STICK;
+            let tip = touched(plot, place);
+            let end = Point::new(tip.x - plot.width * leans, plot.y + plot.height * top);
+            shapes.push(super::chain::segment(end, tip, body.line, style.surfaces.text));
+            if swing > 0.0 {
+                let radius = body.line + body.hold * swing;
+                shapes.push(super::chain::dot(tip, radius, audio, Color::TRANSPARENT, 0.0));
+            }
+        }
+        _ => {}
+    }
+    shapes
 }
 
 /// The wires under a skin, `width` wide.
@@ -313,12 +498,15 @@ fn skin_marks(plot: Rect, rim: &[Station], struck: Point, live: BodyLive, full: 
 
 /// The overlay's shapes while the body swings, bottom to top: the band with its
 /// edges, and then the body, its holds, and its handle again, so that the band
-/// lies behind them. Nothing at rest. The edges are left out at the reduced
+/// lies behind them. Nothing at rest, but for what a hand moves. The edges are left out at the reduced
 /// zoom step.
 pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: BodyLive, full: bool, style: &Style) -> Vec<Shape> {
     let FacePicture::Body(picture) = &value.picture else {
         return Vec::new();
     };
+    if picture.shape.is_moved() {
+        return moved_marks(layout.plot, picture.shape, live, style);
+    }
     let reach = widest(layout.plot, picture.shape) * live.swing.clamp(0.0, 1.0);
     // A swing thinner than the body's line is hidden by it.
     if reach.is_nan() || reach < style.faces.body.line * 0.5 {
@@ -399,7 +587,13 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: BodyLive, full
 pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
     let share = share.clamp(0.0, 1.0);
     let (x, y) = match shape {
-        BodyShape::Bar | BodyShape::Tube | BodyShape::Bowl | BodyShape::Tine | BodyShape::String => (share, 0.5),
+        BodyShape::Bar
+        | BodyShape::Tube
+        | BodyShape::Bowl
+        | BodyShape::Tine
+        | BodyShape::String
+        | BodyShape::Shell { .. }
+        | BodyShape::Notches { .. } => (share, 0.5),
         BodyShape::Skin { .. } => {
             let [x, y, across, _] = SKIN;
             (x + across * (2.0 * share - 1.0), 1.0 - y)

@@ -24,6 +24,15 @@ const BEND_KEEPS: &str = "The string follows its pitch, so a huge one really ben
 const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really strikes, and the skin rings on for a \
                             second or more, as a real one does.";
 
+/// Why a huge gate or velocity leaves a shaken instrument playing other hits.
+const HITS_MOVE_ON: &str = "A huge gate is a real rising edge and a huge velocity a full stroke, so the beads or the \
+                            stick really hit. Each hit draws the next random numbers, so the hits after it are \
+                            others of the same kind.";
+
+/// Why a huge gate leaves beads settling.
+const BEADS_SETTLE: &str = "A huge gate and a huge motion really throw the beads, which take up to half a second to \
+                            settle, and bells ring on after that.";
+
 /// The acoustic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::BARS_AND_BELLS, "gate"), STRIKE_RINGS),
@@ -32,6 +41,8 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
+    (input!(acoustic::SHAKER_AND_SCRAPER, "gate"), HITS_MOVE_ON),
+    (input!(acoustic::SHAKER_AND_SCRAPER, "velocity"), HITS_MOVE_ON),
 ];
 
 /// The acoustic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
@@ -122,5 +133,29 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Busy,
         settings: &[(param!(acoustic::PLUCKED_STRING, "instrument"), 5.0)],
         reason: PLUCK_RINGS,
+    },
+    AllInputException {
+        module: acoustic::SHAKER_AND_SCRAPER.id,
+        inputs: Inputs::Busy,
+        settings: &[],
+        reason: HITS_MOVE_ON,
+    },
+    AllInputException {
+        module: acoustic::SHAKER_AND_SCRAPER.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 1.0)],
+        reason: BEADS_SETTLE,
+    },
+    AllInputException {
+        module: acoustic::SHAKER_AND_SCRAPER.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 2.0)],
+        reason: BEADS_SETTLE,
+    },
+    AllInputException {
+        module: acoustic::SHAKER_AND_SCRAPER.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 3.0)],
+        reason: BEADS_SETTLE,
     },
 ];

@@ -55,6 +55,8 @@ static FACE: FaceSpec = FaceSpec {
         swing: "swing",
         rings: "rings",
         rattle: None,
+        moves: None,
+        rings_word: |_| "Rings",
     },
 };
 

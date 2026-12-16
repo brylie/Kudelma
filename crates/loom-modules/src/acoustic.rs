@@ -7,6 +7,7 @@ mod drum;
 #[cfg(test)]
 mod playing;
 mod plucked;
+mod shaker;
 
 pub use bars::BARS_AND_BELLS;
 pub use drum::DRUM;
@@ -15,9 +16,12 @@ pub(crate) use drum::DRUM_STREAMS;
 use loom_core::signal::pitch;
 use loom_core::{ModuleDescriptor, ParamSpec};
 pub use plucked::PLUCKED_STRING;
+#[cfg(test)]
+pub(crate) use shaker::SHAKEN_STREAMS;
+pub use shaker::SHAKER_AND_SCRAPER;
 
 /// Every module of this set.
-pub(crate) const MODULES: &[&ModuleDescriptor] = &[&BARS_AND_BELLS, &DRUM, &PLUCKED_STRING];
+pub(crate) const MODULES: &[&ModuleDescriptor] = &[&BARS_AND_BELLS, &DRUM, &PLUCKED_STRING, &SHAKER_AND_SCRAPER];
 
 /// The lowest and highest note, in hertz: a pitch beyond them plays at them.
 const LOWEST_HZ: f32 = 8.0;

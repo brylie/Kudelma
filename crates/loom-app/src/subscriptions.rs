@@ -124,11 +124,13 @@ impl App {
                                 // A trigger, as Phase Trigger's lamp reads,
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
-                                // A body's swing moves all the time, so it is
-                                // read as a light's brightness is, by steps.
+                                // A body's swing, its wires, and the hand move
+                                // all the time, so they are read as a light's
+                                // brightness is, by steps.
                                 let swings = matches!(
                                     face.draws,
-                                    loom_core::FaceDraw::Body { swing, .. } if swing == *name
+                                    loom_core::FaceDraw::Body { swing, rattle, moves, .. }
+                                        if swing == *name || rattle == Some(*name) || moves == Some(*name)
                                 );
                                 let readout =
                                     (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);

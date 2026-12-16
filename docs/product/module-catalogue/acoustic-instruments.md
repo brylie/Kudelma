@@ -13,7 +13,7 @@ Instruments calculated as they are played, with no recordings. One type is one f
 | MT-ACOUS-05 | Flutes | A jet of air across an edge, driven by breath: flutes, whistles, pan pipes. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-06 | Brass | Lips on a tube, with breath, lip tension, and mutes: trumpets, horns, trombones, tubas. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-07 | Drums | A skin over air, struck by a hand, a stick, or a mallet, with a pitch that falls after a hard hit. | Seed | M4 | FR-LIB-32 | Built (`loom.acoustic.drum`, [Drum](../../design/drum.md)) |
-| MT-ACOUS-08 | Shaken and scraped | Many small hits that die away: shakers, rattles, scrapers. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-08 | Shaken and scraped | Many small hits that die away: shakers, rattles, scrapers. | Seed | M4 | FR-LIB-32 | Built (`loom.acoustic.shaker-and-scraper`, [Shaker and Scraper](../../design/shaker-and-scraper.md)) |
 | MT-ACOUS-09 | Struck strings | Strings struck by hammers, which ring together while a pedal is down: pianos, cimbaloms, dulcimers. | | M4 | FR-LIB-32 | Idea |
 | MT-ACOUS-10 | Free reeds and organ pipes | Reeds that set their own pitch, and pipes in ranks: accordions, harmonicas, organs. | Seed | M4 | FR-LIB-32 | Idea |
 | MT-ACOUS-11 | Buzzing and sympathetic strings | Strings that touch their bridge, or ring because others do: tanpura, sitar, hurdy-gurdy. | | M4 | FR-LIB-32 | Idea |

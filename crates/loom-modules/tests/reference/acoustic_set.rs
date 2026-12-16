@@ -71,3 +71,41 @@ fn drum() {
         .param(param!(acoustic::DRUM, "instrument"), 3.0)
         .check(reference!("drum"));
 }
+
+/// Reference render for `loom.acoustic.shaker-and-scraper`: maracas struck by a
+/// gate, whose end is the stroke back, and then shaken by a moving hand.
+#[test]
+fn shaker_and_scraper() {
+    Harness::new(&acoustic::SHAKER_AND_SCRAPER)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::SHAKER_AND_SCRAPER, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 4800))),
+        )
+        .input(
+            input!(acoustic::SHAKER_AND_SCRAPER, "motion"),
+            Signal::from_fn(|frame| {
+                let turn = (frame as f32 - 12_000.0).max(0.0) / 48_000.0 * 6.0;
+                (std::f32::consts::TAU * turn).sin()
+            }),
+        )
+        .check(reference!("shaker_and_scraper"));
+}
+
+/// A güiro scraped by a gate that ends before the notches do, and then by the hand
+/// alone.
+#[test]
+fn shaker_and_scraper_guiro() {
+    Harness::new(&acoustic::SHAKER_AND_SCRAPER)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::SHAKER_AND_SCRAPER, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 9600))),
+        )
+        .input(
+            input!(acoustic::SHAKER_AND_SCRAPER, "motion"),
+            Signal::from_fn(|frame| ((frame as f32 - 14_000.0) / 8000.0).clamp(0.0, 1.0)),
+        )
+        .param(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 4.0)
+        .check(reference!("shaker_and_scraper_guiro"));
+}

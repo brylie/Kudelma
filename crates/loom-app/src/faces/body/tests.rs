@@ -2,15 +2,26 @@
 
 use super::*;
 use crate::faces::tests::one;
-use loom_core::param;
-use loom_modules::acoustic::BARS_AND_BELLS;
+use loom_core::{ModuleDescriptor, ParamKey, param};
+use loom_modules::acoustic::{BARS_AND_BELLS, SHAKER_AND_SCRAPER};
 
 /// What the face says and draws for instrument `index`.
 fn shown(index: f32, now: BodyNow, voices: u32) -> FaceValue {
-    let (mut controller, id) = one(&BARS_AND_BELLS);
-    controller.set(id, param!(BARS_AND_BELLS, "instrument"), index).unwrap();
-    let face = BARS_AND_BELLS.face().expect("a face").1;
-    value(&BARS_AND_BELLS, face, controller.graph().node(id).unwrap(), now, voices)
+    shown_on(
+        &BARS_AND_BELLS,
+        param!(BARS_AND_BELLS, "instrument"),
+        index,
+        now,
+        voices,
+    )
+}
+
+/// The same on the face of `module`, whose instruments are `list`.
+fn shown_on(module: &'static ModuleDescriptor, list: ParamKey, index: f32, now: BodyNow, voices: u32) -> FaceValue {
+    let (mut controller, id) = one(module);
+    controller.set(id, list, index).unwrap();
+    let face = module.face().expect("a face").1;
+    value(module, face, controller.graph().node(id).unwrap(), now, voices)
 }
 
 /// The spoken line: its stable name first, then the place, the ring time,
@@ -72,4 +83,21 @@ fn a_note_moves_the_body() {
     assert!(swing > 0.0 && swing <= 1.0, "{swing}");
     let text = values.face_text(module, widget).expect("a description");
     assert!(text.contains("Rings "), "{text}");
+}
+
+/// A shaker tells how long its beads take to settle, and a scraper how long its
+/// stroke is.
+#[test]
+fn the_word_before_the_time_suits_the_instrument() {
+    let list = param!(SHAKER_AND_SCRAPER, "instrument");
+    let line = |index: f32, rings: f32| {
+        let now = BodyNow {
+            rings,
+            ..BodyNow::default()
+        };
+        shown_on(&SHAKER_AND_SCRAPER, list, index, now, 1).line
+    };
+    let (shaken, scraped) = (line(0.0, 0.14), line(4.0, 0.417));
+    assert!(shaken.contains("Settles 140 ms."), "{shaken}");
+    assert!(scraped.contains("Stroke 417 ms."), "{scraped}");
 }
