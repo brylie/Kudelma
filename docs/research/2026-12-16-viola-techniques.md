@@ -81,4 +81,8 @@ Hammered and bounced strokes are always played to their end, however short the k
 
 **Named but not opened:** C. Chafe, "Pulsed noise in self-sustained oscillations of musical instruments", *ICASSP*, 1990. That a weight on the bridge passes less of what is fast is textbook mechanics.
 
-**Patents.** The methods here are older than 20 years, or are curves and simple filters. No new search was made for this step.
+**Patents.** A short search, from summaries of the patents and not from their claims:
+
+- **Pulsed bow noise** is in US 5,157,216 (C. Chafe, issued in 1992), which is past its 20 years.
+- **Bow weight and speed shaped by a note's envelope** are in US 5,428,185 (issued in 1995), also past its 20 years.
+- **Strokes drawn as small curves** were published in 2010, so a later patent was looked for. None was found. The patent offices' own databases were not searched.
