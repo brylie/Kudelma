@@ -79,7 +79,8 @@ pub(crate) fn clears([p, a, b, q]: [Point; 4], tiles: &[Rect], ends: (usize, usi
 /// is how high the straight way between its ends is in each.
 ///
 /// The way that climbs and falls least is chosen, and of two such ways the
-/// one nearer to straight (Viterbi's method, 1967).
+/// one nearer to straight. Going column by column, only the best way so far
+/// to each place is kept, as no other way to it can end up better.
 pub(crate) fn channels(start: f32, end: f32, places: &[&[(f32, f32)]], heights: &[f32]) -> Vec<usize> {
     let apart = |a: (f32, f32), b: (f32, f32)| (a.0 - b.1).max(b.0 - a.1).max(0.0);
     let mut before = vec![((start, start), 0.0)];
@@ -121,8 +122,9 @@ pub(crate) fn channels(start: f32, end: f32, places: &[&[(f32, f32)]], heights: 
 ///
 /// First comes the taut line, a string pulled tight through the gates. It
 /// goes round each thing by as little as it can, with corners. The line is
-/// then the one near it that bends least, as a thin strip of wood between
-/// pegs (a spline in tension, Schweikert 1966).
+/// then the one near it that bends least, as a thin strip of wood held
+/// between pegs. It is found by moving one point at a time to where the line
+/// bends least there, many times over.
 pub(crate) fn eased(start: Point, end: Point, gates: &[Gate]) -> Vec<[Point; 3]> {
     let along = end.x - start.x;
     let count = ((along / STEP).round() as usize).max(4);
