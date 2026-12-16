@@ -147,6 +147,7 @@ class ImportTests(unittest.TestCase):
         github = FakeGitHub([a_run(1), a_run(2, status="in_progress"), a_run(3)])
         result, written = self.read(github, known=[("1", 1)])
         self.assertEqual((result, len(written)), ((1, 0, False), 1))
+        self.assertEqual(attributes_of(written[0][0])["cicd.pipeline.run.id"], "3")
         self.assertFalse([call for call in github.calls if "/runs/1/" in call or "/runs/2/" in call])
 
     def test_every_attempt_is_read(self):
@@ -172,6 +173,16 @@ class ImportTests(unittest.TestCase):
         """A half-read run is not written, so the next import reads it again."""
         self.assertEqual(self.read(FakeGitHub([a_run()], log=RuntimeError("HTTP 502"))), ((0, 1, False), []))
 
+    def test_a_failed_listing_is_counted(self):
+        """It ends the import without an exception, so what was read is kept."""
+        for error in (RuntimeError("HTTP 502"), ci.Gone("HTTP 404")):
+            def github(path, error=error):
+                if path == "rate_limit":
+                    return json.dumps({"resources": {"core": {"remaining": 5000}}})
+                raise error
+
+            self.assertEqual(self.read(github), ((0, 1, False), []))
+
     def test_the_rate_limit_stops_the_import(self):
         """It stops, says so, and writes no half-read run."""
         result, written = self.read(FakeGitHub([a_run()], log=ci.RateLimited("rate limit")))
@@ -195,9 +206,10 @@ class ArchiveTests(StoreTestCase):
         self.write()
 
     def write(self):
-        """Spool a passed run and a cancelled one."""
-        for run in (a_run(1), a_run(2, conclusion="cancelled")):
-            spans = ci.spans_of(devtel.span, "me/repo", run, JOBS, {11: LOG})
+        """Spool a passed run of 12 minutes, and a cancelled one of 50."""
+        longer = [JOBS[0], JOBS[1], job(13, "Coverage", 10, 50)]
+        for run, jobs in ((a_run(1), JOBS), (a_run(2, conclusion="cancelled"), longer)):
+            spans = ci.spans_of(devtel.span, "me/repo", run, jobs, {11: LOG})
             devtel.write_spool("ci", devtel.traces_line("ci", {}, spans))
 
     def query(self, sql):
@@ -224,6 +236,11 @@ class ArchiveTests(StoreTestCase):
         self.assertIn("slow::one", text)
         self.assertIn("Test CPU 9000", text)
         self.assertNotIn("Sessions and agents", text)
+        row = next(line for line in text.splitlines() if "pull_request" in line)
+        cells = [cell.strip() for cell in row.strip("│ ").split("│")]
+        # Event, passed, median, 90th percentile, runner minutes, longest
+        # wait, failed, cancelled.
+        self.assertEqual(cells[:4] + cells[6:], ["pull_request", "1", "12.0", "12.0", "0", "1"])
         with mock.patch("sys.stdout") as out:
             devtel.report(36500, ci_only=True, branch="it's another")
             text = "".join(call.args[0] for call in out.write.call_args_list)

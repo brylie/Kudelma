@@ -307,7 +307,12 @@ def import_runs(make_span, repo, days, known, write, api=gh_api):
             while True:
                 if requests_left(api) < RESERVE:
                     return written, failed, True
-                batch = list(itertools.islice(attempts, BATCH))
+                try:
+                    batch = list(itertools.islice(attempts, BATCH))
+                except (RuntimeError, Gone, ValueError, KeyError):
+                    # The list of runs could not be read. What is written
+                    # stays, and the next import lists the rest.
+                    return written, failed + 1, False
                 if not batch:
                     return written, failed, False
                 waiting = [pool.submit(read_attempt, make_span, repo, run, attempt, api) for run, attempt in batch]
