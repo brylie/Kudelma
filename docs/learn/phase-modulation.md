@@ -88,9 +88,9 @@ There is also a hard limit on the speed of the read position. A sine `phase_mod`
 
 These shapes have harmonics, and harmonic k of the carrier is phase-modulated k times as deeply: a shift of A cycles is k·A cycles of the k-th harmonic. So they alias at smaller depths than Sine.
 
-Their sharp edges are smoothed from the step between this sample's phase and the last one ([oscillators](../design/oscillators.md), rule 7). With `phase_mod`, that is the step of the phase after `phase_mod`, so an edge is smoothed at the speed the wave is really read, forward or backward. Where the read position turns back within one step of an edge, the step for that sample is wrong, and the correction can be off by up to 1 for one sample. The output stays within -1 to 1.
+Each keeps only the harmonics that fit at its speed, and takes that speed from the step between this sample's phase and the last one ([oscillators](../design/oscillators.md), rule 7). With `phase_mod`, that is the step of the phase after `phase_mod`, so the limit follows the speed the wave is really read at, forward or backward. A fast part of the sweep plays fewer harmonics, and a slow part more. Where the read position turns back within one sample, the step is too small for that sample, and a little more folds back.
 
-LoomDSP does not oversample the oscillators. A smaller depth or a lower modulator keeps the sidebands below half the sample rate.
+This limits the wave's own harmonics, not the sidebands that the modulation makes. The oscillators do not run faster than the sample rate to catch those. A smaller depth or a lower modulator keeps the sidebands below half the sample rate.
 
 ## Plugging a cable into `phase_mod`
 

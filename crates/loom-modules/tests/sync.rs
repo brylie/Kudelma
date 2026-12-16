@@ -6,15 +6,12 @@
 //! bit for bit, with no cable as with a cable that never wraps (rule 19,
 //! ADR-0043); restart once per master cycle; give the same output at every
 //! block size (rule 25); ignore `sync` while a phase cable is in (rule 20);
-//! sync to a falling master as to a rising one (rule 24); and keep under 6%
+//! sync to a falling master as to a rising one (rule 24); and keep under 1.5%
 //! of a naive synced wave's alias power (rule 21). The live checks patch and
 //! pull the cable in a running engine and measure the step it makes.
 //!
-//! Sources for the alias limit: V. Välimäki, J. Pekonen, and J. Nam,
-//! "Perceptually informed synthesis of bandlimited classical waveforms using
-//! integrated polynomial interpolation", J. Acoust. Soc. Am. 131(1), 2012,
-//! pages 974 to 986; E. Brandt, "Hard Sync Without Aliasing", ICMC 2001,
-//! pages 365 to 368.
+//! Source for the restart's place: E. Brandt, "Hard Sync Without Aliasing",
+//! ICMC 2001, pages 365 to 368.
 
 use loom_core::signal::pitch;
 use loom_core::{
@@ -75,13 +72,6 @@ impl Wave for PlayedWave {
         match self {
             Self::Basic(shape) => shape.value(t),
             Self::Additive(partials) => partials.value(t),
-        }
-    }
-
-    fn slope(&self, t: f64) -> f64 {
-        match self {
-            Self::Basic(shape) => shape.slope(t),
-            Self::Additive(partials) => partials.slope(t),
         }
     }
 }
@@ -284,12 +274,8 @@ fn naive(shape: &impl Wave, step: f64, frames: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Every module, synced, keeps under 6% of the alias power of the same wave
-/// synced with no band limit (rule 21): both sides of each edge are
-/// corrected through the module, not only in the algorithm. The Additive
-/// keeps under 12%: the correction covers a jump and a change of slope, and
-/// 16 partials up to the top of the band also bend sharply at a restart,
-/// which it does not reach (oscillators.md, acceptance criteria). Before the
+/// Every module, synced, keeps under 1.5% of the alias power of the same wave
+/// synced with no band limit (rule 21), and the Additive under 3%. Before the
 /// master's first wrap the module plays its free wave, which is not
 /// periodic with the master, so the measure starts 480 samples in, 11 whole
 /// master cycles, and runs one second.
@@ -304,7 +290,7 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
         let second = RATE as usize;
         let reference = naive(&shape.at(hz / RATE), hz / RATE, SKIP + second);
         let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
-        let most = if matches!(shape, Played::Additive) { 0.12 } else { 0.06 };
+        let most = if matches!(shape, Played::Additive) { 0.03 } else { 0.015 };
         assert!(
             left < most,
             "{}: {:.1}% of the naive alias power left",
@@ -314,9 +300,8 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
     }
 }
 
-/// With one partial, the Additive synced keeps under the basic shapes' 6%,
-/// as Sine does: its 12% bound comes from the bends of many partials, and
-/// this pins the sync path itself (navigator ruling, 2026-12-14).
+/// With one partial, the Additive synced is as clean as a Sine: this pins the
+/// sync path itself.
 #[test]
 fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
     const SKIP: usize = 480;
@@ -335,7 +320,7 @@ fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
     let second = RATE as usize;
     let reference = naive(bank.partials(), hz / RATE, SKIP + second);
     let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
-    assert!(left < 0.06, "{:.1}% of the naive alias power left", left * 100.0);
+    assert!(left < 0.015, "{:.1}% of the naive alias power left", left * 100.0);
 }
 
 /// An engine with output safety off, so the output is what the patch plays.
@@ -393,11 +378,10 @@ fn render_changing(
 }
 
 /// Patching `sync` mid-note makes no step larger than the synced wave's own
-/// restarts, and pulling it makes none larger than one more sample's
-/// worth of the free wave. A phase input switches on the swap frame, with no
-/// cable fade (live patching, rule 9), so the module's own switch is what is
-/// heard: it repeats one sample when the first wrap comes, and skips one
-/// when the cable goes. The same at every block size.
+/// restarts, and pulling it makes none larger than twice the free wave's. A
+/// phase input switches on the swap frame, with no cable fade (live patching,
+/// rule 9), so the module's own fade between the free and the synced wave is
+/// what is heard (oscillators.md, rule 21). The same at every block size.
 #[test]
 fn patching_and_pulling_sync_mid_note_does_not_click() {
     let (frames, at) = (9_600, 4_000);
@@ -436,4 +420,51 @@ fn patching_and_pulling_sync_mid_note_does_not_click() {
     let free = largest_step(&played[at + 100..]);
     let across = largest_step(&played[at - 2..at + 100]);
     assert!(across <= 2.0 * free, "pull: {across} against a free step of {free}");
+}
+
+/// Patching and pulling `sync` on a saw changes between the two waves with a
+/// short fade that does not depend on the block size, and the level never
+/// dips as it does: over any 38 ms the loudness stays within 1 dB of the
+/// quieter of the two waves.
+#[test]
+fn the_fade_in_and_out_of_sync_holds_the_level() {
+    let saw_and_master = |parts: &mut EngineParts| {
+        let c = &mut parts.controller;
+        let master = c.add_module(&phase::PHASE).unwrap();
+        let saw = c.add_module(&osc::SAW).unwrap();
+        c.set(saw, param!(osc::SAW, "tune"), 10.0).unwrap();
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(saw, output!(osc::SAW, "out"), audio, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        (master, saw)
+    };
+    let rms = |x: &[f32]| (x.iter().map(|&y| f64::from(y).powi(2)).sum::<f64>() / x.len() as f64).sqrt();
+    let mut pulls = Vec::new();
+    for block in [1, 77, 512] {
+        let mut parts = engine();
+        let (master, saw) = saw_and_master(&mut parts);
+        let sync = input!(osc::SAW, "sync");
+        let plug = render_changing(&mut parts, 9_600, 4_800, block, |parts| {
+            parts
+                .controller
+                .connect_ports(master, output!(phase::PHASE, "phase"), saw, sync)
+                .unwrap();
+        });
+        let cable = parts.controller.input(saw, sync).unwrap();
+        let pull = render_changing(&mut parts, 9_600, 4_800, block, |parts| {
+            parts.controller.disconnect(cable).unwrap();
+        });
+        for (name, wave) in [("plug", &plug), ("pull", &pull)] {
+            // 1,835 samples hold 10 cycles of middle C, and near 18 of the saw.
+            let long = 1_835;
+            let quieter = rms(&wave[2_000..2_000 + long]).min(rms(&wave[7_000..7_000 + long]));
+            for from in (4_000..6_000).step_by(50) {
+                let here = rms(&wave[from..from + long]);
+                assert!(here > quieter * 0.9, "{name} at {from}: {here} against {quieter}");
+            }
+        }
+        pulls.push((plug, pull));
+    }
+    assert!(pulls.windows(2).all(|w| w[0] == w[1]), "the same at every block size");
 }

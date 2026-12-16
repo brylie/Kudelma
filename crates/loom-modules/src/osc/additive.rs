@@ -173,7 +173,7 @@ impl Additive {
         Self {
             bank: Bank::new(f64::from(config.sample_rate), STREAMS.word(seed, 0, 0)),
             phase: PitchedPhase::new(config.sample_rate),
-            sync: HardSync::default(),
+            sync: HardSync::new(),
             cable: None,
             partials: default(Self::PARTIALS),
             slope: default(Self::SLOPE),
@@ -245,58 +245,39 @@ impl Module for Additive {
                 drift: f64::from(drift),
             }
         };
-        if phase_in.syncing() {
-            // The own phase's speed, from a copy, as `run` holds the phase.
-            let speed = self.phase.clone();
-            let bank = &mut self.bank;
-            let active = &mut self.active;
-            let (base, channel) = (self.seed, self.channel);
-            self.sync.run(
-                &phase_in,
-                &mut self.phase,
-                out,
-                |i| {
-                    let next = seed.map_or(i, base, |v| seed_from(v, base));
-                    if next != *active {
-                        *active = next;
-                        bank.restart(STREAMS.word(next, channel, 0));
-                    }
-                    bank.set(settings(i));
-                    bank.advance(phase_in.own_step(i, &speed));
-                    *bank.partials()
-                },
-                |wave: &Partials, p| wave.at(f64::from(p)) as f32,
-            );
-            self.cable = None;
-            return;
-        }
-        for (i, out) in out.iter_mut().enumerate() {
-            let next = seed.map_or(i, self.seed, |v| seed_from(v, self.seed));
-            if next != self.active {
-                self.active = next;
-                self.restart(next);
+        // The own phase's speed, from a copy, as `run` holds the phase.
+        let speed = self.phase.clone();
+        let (base, channel) = (self.seed, self.channel);
+        let (bank, active, cable) = (&mut self.bank, &mut self.active, &mut self.cable);
+        // The partials for frame `i`, moved on by one frame.
+        let partials = |i: usize| {
+            let next = seed.map_or(i, base, |v| seed_from(v, base));
+            if next != *active {
+                *active = next;
+                bank.restart(STREAMS.word(next, channel, 0));
             }
-            self.bank.set(settings(i));
+            bank.set(settings(i));
             // The partials move by the fundamental's own step, or by the
             // cable's. Phase mod moves the read only, as it moves a
             // harmonic, so a `sync` cable that never wraps plays the same
             // bits as none (oscillators.md, rule 19).
-            let step = match phase_in.cable_at(i) {
-                Some(now) => {
-                    let step = self.cable.map_or(0.0, |last| step_between(last, now));
-                    self.cable = Some(now);
-                    step
-                }
-                None => {
-                    self.cable = None;
-                    phase_in.own_step(i, &self.phase)
-                }
-            };
-            self.bank.advance(step);
-            let p = phase_in.at(i, &mut self.phase);
-            *out = self.bank.partials().at(f64::from(p)) as f32;
+            let now = phase_in.cable_at(i);
+            let last = core::mem::replace(cable, now);
+            bank.advance(match now {
+                Some(now) => last.map_or(0.0, |last| step_between(last, now)),
+                None => phase_in.own_step(i, &speed),
+            });
+            *bank.partials()
+        };
+        let plain = |wave: &Partials, p| wave.at(f64::from(p)) as f32;
+        if phase_in.syncing() || self.sync.fading() {
+            return self.sync.run(&phase_in, &mut self.phase, out, partials, plain);
         }
-        self.sync.rest(out);
+        let mut partials = partials;
+        for (i, out) in out.iter_mut().enumerate() {
+            *out = plain(&partials(i), phase_in.at(i, &mut self.phase));
+        }
+        self.sync.rest();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -325,7 +306,7 @@ impl Module for Additive {
     /// again (live patching spec, rule 7).
     fn reset(&mut self) {
         self.phase.reset();
-        self.sync = HardSync::default();
+        self.sync.reset();
         self.cable = None;
         self.restart(self.active);
     }

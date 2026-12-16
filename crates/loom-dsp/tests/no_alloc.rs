@@ -33,6 +33,7 @@ use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
 };
 use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
+use loom_dsp::saw_table::SawTable;
 use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
@@ -187,12 +188,13 @@ fn biquad_hilbert_and_subharmonic_never_allocate() {
 /// The oscillator shapes and the slow waves.
 #[test]
 fn shapes_never_allocate() {
+    let table = SawTable::new();
     let (mut saw, mut pulse, mut triangle) = (Saw::new(), Pulse::new(), Triangle::new());
     assert_no_alloc(|| {
         for i in 0..FRAMES {
             let phase = (i as f32 * 0.013).fract();
-            saw.tick(phase);
-            pulse.tick(phase, 0.3);
+            saw.tick(&table, phase);
+            pulse.tick(&table, phase, 0.3);
             triangle.tick(phase);
             for wave in [
                 SlowWave::Sine,
@@ -221,6 +223,7 @@ fn synced_shapes_never_allocate() {
             for shape in [Shape::Sine, Shape::Saw, Shape::Triangle, Shape::Pulse { width: 0.3 }] {
                 synced.tick(&shape, 0.021, edge);
             }
+            synced.resume(&Shape::Saw, 0.3, 0.021);
         }
         synced.reset();
     });

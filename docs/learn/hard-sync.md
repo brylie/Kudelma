@@ -1,11 +1,11 @@
 # Hard sync
 
-Why restarting one oscillator from another gives a bright, vocal sound with the other's pitch, why the restart must fall between samples, and why the jump needs a correction on both sides. For players who patch a sync cable and wonder what it does, and for module authors.
+Why restarting one oscillator from another gives a bright, vocal sound with the other's pitch, why the restart must fall between samples, and why a synced wave plays two samples late. For players who patch a sync cable and wonder what it does, and for module authors.
 
 - **Kind:** explainer.
 - **Used by:** [oscillators, hard sync](../design/oscillators.md#hard-sync), [DSP algorithms, hard sync](../design/dsp-algorithms.md#hard-sync).
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Distortion and aliasing](distortion-and-aliasing.md), [Phase modulation and FM](phase-modulation.md).
-- **Code:** `loom_dsp::hard_sync`.
+- **Code:** `loom_dsp::hard_sync`, `loom_dsp::decimate`.
 
 ## What it does
 
@@ -19,22 +19,33 @@ The master wraps between two samples, not on one. Its phase tells where: if it m
 
 Rounding the restart to the next whole sample would be simpler, but at 48 kHz one sample is 21 µs. A 1 kHz master has 48 samples a cycle, so a restart that lands up to a sample late makes each cycle a little longer or shorter than the last. That wobble is heard as roughness. This is why LoomDSP's `sync` input takes a phase, which carries the fraction, and not a trigger, which carries only the sample.
 
-## Why the jump aliases, and the correction
+## Why the jump aliases
 
 A restart is a jump: the wave goes from wherever it was to where it starts. A jump has harmonics all the way up, and those above half the sample rate fold back as tones that do not belong ([distortion and aliasing](distortion-and-aliasing.md)).
 
-The fix is the same one a saw uses at its own wrap. Replace the sudden jump with a smooth step a sample or two wide, by adding a small correction around it. The correction is a fixed curve, scaled by the size of the jump and placed at its fraction of a sample. A saw's own wrap is always a jump of 2, but a sync jump is whatever the wave was doing, so the size is worked out at each restart. A sine or a triangle cut part way up a slope also bends there, so a second, smoother correction rounds that corner.
+A saw that runs free can avoid them: its wave is known ahead of time, so it can be stored with only the harmonics that fit. A synced wave cannot. Its cut falls somewhere else as soon as either pitch moves, so there is nothing to store.
 
-## Why both sides
+## Make it faster, then filter
 
-The correction reaches into the sample before the jump and the sample after it. But the sample before has already been played by the time the master's wrap is seen. There are two ways round it:
+The answer is the one a digital camera or a recorder uses. Look at the wave far more often than needed, then take out what the slower rate cannot hold.
 
-- **Play one sample late.** Then both parts can be added. In LoomDSP's measurements this leaves about 4% of the aliasing of a plain restart, on every shape.
-- **Correct only the sample after.** No delay, but it leaves about 10% on a saw and about 40% on a sine or a triangle.
+1. **Make the plain wave many times per sample.** LoomDSP cuts each sample into 4 cells. Where the wave jumps, each cell is the mean of 16 points, so the jump keeps its place to 1/64 of a sample. Where the wave is smooth, one point per cell is enough.
+2. **Filter the whole of it.** A low-pass filter takes out what lies above the band, and one sample in four is kept.
 
-LoomDSP's oscillators play one sample late, from the master's first wrap until the sync cable is pulled. One sample is 21 µs, far too short to hear as a delay. It only matters when the slave must line up with another sound to the sample.
+Nothing in this looks at what the wave was doing. A jump, a corner, and a sine cut part way up its slope all take the same path.
+
+**The points matter.** With only 8 points a sample, each jump lands up to 1/8 of a sample from its place. That small wobble is a hiss of false tones, flat across the band. Each doubling of the points takes about 6 dB off it.
+
+## Why two samples late
+
+A filter that treats every frequency alike needs to see as far ahead as behind. It cannot see ahead, so it waits. The longer it waits, the sharper it cuts:
+
+- **One sample late:** more is lost at the top of the band, and more folds back.
+- **Two samples late:** LoomDSP's choice. The top of the band is 1 dB down at 12 kHz and 2.8 dB at 16 kHz.
+- **Three samples late:** a little brighter at the very top.
+
+Two samples are 42 µs at 48 kHz, far too short to hear as a delay. It matters when the synced wave is mixed with an unsynced copy of itself: the two are out of step, and they cancel most near 12 kHz. Sync both, or neither, to avoid it. The oscillators play on time again when the sync cable is pulled, after a fade of less than a millisecond.
 
 ## Further reading
 
-- E. Brandt, "Hard Sync Without Aliasing", ICMC 2001: band-limited steps mixed in at each sync.
-- V. Välimäki, J. Pekonen, and J. Nam, "Perceptually informed synthesis of bandlimited classical waveforms using integrated polynomial interpolation", *J. Acoust. Soc. Am.* 131(1), 2012: the polynomial corrections, scaled by each jump's height.
+- E. Brandt, "Hard Sync Without Aliasing", ICMC 2001: why the restart must fall between samples, and another way to keep it clean.

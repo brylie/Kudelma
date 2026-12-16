@@ -4,9 +4,9 @@
 //! the build here.
 
 use crate::{
-    additive, blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync, limiter,
-    loudness, modal, noise, oscillator, phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, sweep,
-    systems, voice, wavetable,
+    additive, blend, decimate, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync,
+    limiter, loudness, modal, noise, oscillator, phase, pitch_shift, random, resample, reverb, sample_read, saw_table,
+    shaper, slew, sweep, systems, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -22,6 +22,7 @@ const _: () = {
     is_send::<echo::Reverser>();
     is_send::<echo::Wobble>();
     is_send::<envelope::Envelope>();
+    is_send::<decimate::Decimator>();
     is_send::<euclid::Pattern>();
     is_send::<fft::Dft>();
     is_send::<fft::Fft>();
@@ -56,6 +57,7 @@ const _: () = {
     is_send::<reverb::PrimeTable>();
     is_send::<sample_read::SampleRead>();
     is_send::<shaper::Waveshaper>();
+    is_send::<saw_table::SawTable>();
     is_send::<slew::Slew>();
     is_send::<sweep::Sweep>();
     is_send::<modal::Bank>();

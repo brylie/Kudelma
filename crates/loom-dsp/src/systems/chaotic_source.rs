@@ -3,9 +3,10 @@
 //!
 //! - **Logistic** and **Hénon**: [`STEPS_PER_CYCLE`] steps of the map. A map
 //!   held in a cycle of 2 plays the phase's pitch; a cycle of 4 adds the
-//!   octave below. Each step is a jump, rounded by [`poly_blep`] on both
-//!   sides: the map's next value is worked out one step early, so the
-//!   rounding before a step needs no delay.
+//!   octave below. A held value is a staircase, so it is made
+//!   many times per sample, each step at its own place between the samples,
+//!   and filtered down ([`crate::decimate`]). The maps play
+//!   [`DELAY`] samples late for it.
 //! - **Lorenz**: [`LORENZ_ORBIT`] steps of [`LORENZ_STEP`], the mean time
 //!   between maxima of `z` at ρ = 28, measured over 20,806 orbits. Orbits
 //!   vary by about 13%, so the pitch is near the phase's, not on it. A
@@ -29,14 +30,16 @@
 //! assert!(out.is_finite() && y.is_finite());
 //! ```
 
+use crate::decimate::Decimator;
 use crate::filter::dc_blocker::DcBlocker;
-use crate::oscillator::poly_blep;
 use crate::systems::attractor::{LORENZ_START, LORENZ_STEP};
 use crate::systems::flow::Stepper;
 use crate::systems::henon::Henon;
 use crate::systems::logistic::Logistic;
 use crate::systems::lorenz::Lorenz;
 use crate::systems::stochastic::Stochastic;
+
+pub use crate::decimate::DELAY;
 
 /// How many steps a map takes in one cycle of the phase.
 pub const STEPS_PER_CYCLE: f64 = 2.0;
@@ -109,14 +112,6 @@ pub fn lorenz_rho(chaos: f64) -> f64 {
     25.0 + 3.0 * unit(chaos)
 }
 
-/// A map's last, present, and next values, each as `[out, y]` in its span.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Held {
-    previous: [f64; 2],
-    now: [f64; 2],
-    next: [f64; 2],
-}
-
 /// The state of a chaotic source. See the module notes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChaoticSource {
@@ -124,17 +119,20 @@ pub struct ChaoticSource {
     henon: Henon,
     lorenz: Stepper<3>,
     stochastic: Stochastic,
-    held: Held,
-    /// The system the held values came from.
+    /// A map's value now, as `[out, y]` in its span.
+    held: [f64; 2],
+    /// The system the held value came from.
     held_from: System,
     /// Which half of the cycle the phase was in, for the map steps.
     half: i32,
     /// The phase last read, for the stochastic wave's wraps.
     last_t: f64,
+    /// The filters down to the sample rate, for a map's two outputs.
+    filters: [Decimator; 2],
     blockers: [DcBlocker; 2],
-    /// The system's state made this frame, before rounding and the DC
-    /// blocker, for a scope of the state: a map's new value at its step, or
-    /// the flow's or the wave's value every frame.
+    /// The system's state made this frame, before the filters, for a scope
+    /// of the state: a map's new value at its step, or the flow's or the
+    /// wave's value every frame.
     point: Option<[f32; 2]>,
 }
 
@@ -148,14 +146,11 @@ impl ChaoticSource {
             henon: Henon::new(0.0, 0.0),
             lorenz: Stepper::new(LORENZ_START),
             stochastic: Stochastic::new(seed),
-            held: Held {
-                previous: [0.0; 2],
-                now: [0.0; 2],
-                next: [0.0; 2],
-            },
+            held: [0.0; 2],
             held_from: System::Logistic,
             half: 0,
             last_t: 0.0,
+            filters: [Decimator::new(); 2],
             blockers: [blocker; 2],
             point: None,
         };
@@ -170,42 +165,42 @@ impl ChaoticSource {
         self.stochastic = Stochastic::new(seed);
     }
 
-    /// Back to the start, with the DC blockers cleared.
+    /// Back to the start, with the filters cleared.
     #[inline]
     pub fn reset(&mut self) {
-        self.restart(System::Logistic, 0.0);
-        self.held.previous = self.held.now;
+        self.restart(System::Logistic);
+        for filter in &mut self.filters {
+            filter.reset();
+        }
         for blocker in &mut self.blockers {
             blocker.reset();
         }
     }
 
     /// Every system back to its start, with the phase at 0: what a sync
-    /// does, so the wave repeats. The step to the start is rounded after it
-    /// only, as it could not be foreseen.
+    /// does, so the wave repeats.
     #[inline]
-    pub fn restart(&mut self, system: System, chaos: f64) {
+    pub fn restart(&mut self, system: System) {
         self.logistic = Logistic::new(LOGISTIC_START);
         self.henon = Henon::new(0.0, 0.0);
         self.lorenz = Stepper::new(LORENZ_START);
         self.stochastic.reset();
-        // Only a map has held values; a flow or the wave primes the
+        // Only a map has a held value; a flow or the wave primes the
         // logistic map, which leaves it as it is.
         let map = if system == System::Henon {
             System::Henon
         } else {
             System::Logistic
         };
-        self.prime(map, chaos);
+        self.prime(map);
         self.held_from = system;
         self.half = 0;
         self.last_t = 0.0;
     }
 
-    /// Fills the held values from the map `system`'s present state, keeping the
-    /// present value as the last one so the change is rounded after it.
-    fn prime(&mut self, system: System, chaos: f64) {
-        let now = match system {
+    /// Takes the held value from the map `system`'s present state.
+    fn prime(&mut self, system: System) {
+        self.held = match system {
             System::Henon => {
                 let (x, y) = self.henon.value();
                 Self::henon_span(x, y)
@@ -215,9 +210,6 @@ impl ChaoticSource {
                 [2.0 * x - 1.0, 2.0 * x - 1.0]
             }
         };
-        self.held.previous = self.held.now;
-        self.held.now = now;
-        self.held.next = self.step_map(system, chaos);
         self.held_from = system;
     }
 
@@ -269,7 +261,7 @@ impl ChaoticSource {
                     self.stochastic.wrap(chaos);
                 }
                 self.held_from = system;
-                // The polygon itself, without its rounding.
+                // The polygon itself, its corners not rounded.
                 self.point = Some([self.stochastic.read(t, 0.0), self.stochastic.read_back(t, 0.0)].map(|v| v as f32));
                 [self.stochastic.read(t, dt), self.stochastic.read_back(t, dt)]
             }
@@ -286,44 +278,47 @@ impl ChaoticSource {
     /// map's new value at its step (`[x_n, x_{n-1}]` for Logistic, `[x, y]`
     /// for Hénon), or Lorenz's `[x, y]` or the stochastic wave against itself a
     /// quarter of a cycle back, every frame. Each is in the outputs' spans,
-    /// before the rounding and the DC blocker, so a scope of it draws the
+    /// before the filters, so a scope of it draws the
     /// system and not the shaping of its sound.
     #[inline]
     pub fn point(&self) -> Option<[f32; 2]> {
         self.point
     }
 
-    /// A map's frame: a step at each new half of the cycle, and each step
-    /// rounded on both sides.
+    /// A map's frame: a step at each new half of the cycle, put at its place
+    /// between the last frame and this one.
     fn map(&mut self, system: System, t: f64, dt: f64, chaos: f64) -> [f64; 2] {
         if system != self.held_from {
-            self.prime(system, chaos);
+            let from_map = matches!(self.held_from, System::Logistic | System::Henon);
+            self.prime(system);
+            if !from_map {
+                // What the filters hold is from the last time a map played.
+                for (filter, &held) in self.filters.iter_mut().zip(&self.held) {
+                    filter.prefill(|_| held);
+                }
+            }
         }
         let position = t * STEPS_PER_CYCLE;
         let half = position.floor() as i32;
-        if half != self.half {
-            self.half = half;
-            self.held.previous = self.held.now;
-            self.held.now = self.held.next;
-            self.held.next = self.step_map(system, chaos);
-            self.point = Some(self.held.now.map(|v| v as f32));
+        if half == self.half {
+            let held = self.held;
+            return core::array::from_fn(|i| f64::from(self.filters[i].fill_smooth(|_| held[i])));
         }
-        let mut value = self.held.now;
-        let (sub, step) = (position - position.floor(), dt * STEPS_PER_CYCLE);
-        if step > 0.0 && step < 0.5 {
-            let blep = f64::from(poly_blep(sub as f32, step as f32));
-            for i in 0..2 {
-                // A jump of `j` is rounded by `j / 2` times the BLEP, which
-                // rounds a jump of 2.
-                let jump = if sub < step {
-                    self.held.now[i] - self.held.previous[i]
-                } else {
-                    self.held.next[i] - self.held.now[i]
-                };
-                value[i] += jump / 2.0 * blep;
-            }
-        }
-        value
+        self.half = half;
+        let last = self.held;
+        self.held = self.step_map(system, chaos);
+        self.point = Some(self.held.map(|v| v as f32));
+        // How long ago the step was, as a share of a frame.
+        let step = dt * STEPS_PER_CYCLE;
+        let since = if step > 0.0 {
+            ((position - position.floor()) / step).min(1.0)
+        } else {
+            0.0
+        };
+        let held = self.held;
+        core::array::from_fn(|i| {
+            f64::from(self.filters[i].fill_fine(|before| if before <= since { held[i] } else { last[i] }))
+        })
     }
 }
 

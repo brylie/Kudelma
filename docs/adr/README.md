@@ -141,4 +141,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0087](0087-build-from-published-methods-free-of-known-patents.md) | Build from published methods that are free of known patents | Accepted |
 | [0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Each module has an icon, in a file of its own | Accepted |
 | [0089](0089-the-website-plays-a-patch-with-the-real-engine.md) | The website plays a patch with the real engine, before any web editor | Accepted |
+| [0090](0090-a-synced-wave-plays-two-samples-late.md) | A synced wave is made faster, filtered, and plays two samples late | Accepted |
 <!-- adr-index end -->

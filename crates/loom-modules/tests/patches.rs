@@ -215,6 +215,13 @@ fn play(patch: &Path, buffer: usize) -> Vec<Vec<f32>> {
     loaded
         .load_into(&mut parts.controller)
         .unwrap_or_else(|e| panic!("{} is valid: {e}", patch.display()));
+    // As every host does before any audio. Without it a wavetable is silent,
+    // unless another test of the process built its table (wavetables.md,
+    // rule 15).
+    parts
+        .controller
+        .build_levels_now()
+        .unwrap_or_else(|e| panic!("{}: its wavetables build: {e}", patch.display()));
     let (frames, notes) = performance(patch);
     let (left, right) = render(&mut parts, frames, buffer, notes);
     vec![left, right]

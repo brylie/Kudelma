@@ -199,16 +199,6 @@ impl Wave for Partials {
     fn value(&self, t: f64) -> f64 {
         self.at(t)
     }
-
-    #[inline]
-    fn slope(&self, t: f64) -> f64 {
-        let mut sum = 0.0;
-        for k in 0..self.live {
-            let n = (k + 1) as f64;
-            sum += self.gain[k] * TAU * n * sine(n * t + self.offset[k] + 0.25);
-        }
-        sum
-    }
 }
 
 /// The partials' state: their levels and ratios for the settings, their

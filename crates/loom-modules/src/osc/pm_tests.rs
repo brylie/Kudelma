@@ -76,11 +76,11 @@ fn raw_shape(descriptor: &ModuleDescriptor, phases: &[f32]) -> Vec<f32> {
         phases.iter().map(|&p| shape::sine(p)).collect()
     } else if is(&SAW) {
         let mut saw = shape::Saw::new();
-        phases.iter().map(|&p| saw.tick(p)).collect()
+        phases.iter().map(|&p| saw.tick(saw_table(), p)).collect()
     } else if is(&PULSE) {
         let mut pulse = shape::Pulse::new();
         pulse.reset(0.5);
-        phases.iter().map(|&p| pulse.tick(p, 0.5)).collect()
+        phases.iter().map(|&p| pulse.tick(saw_table(), p, 0.5)).collect()
     } else if is(&TRIANGLE) {
         let mut triangle = shape::Triangle::new();
         phases.iter().map(|&p| triangle.tick(p)).collect()

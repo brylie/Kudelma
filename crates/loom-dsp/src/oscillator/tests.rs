@@ -1,25 +1,32 @@
 use super::*;
 use crate::testing::alias_share;
+use std::f32::consts::TAU;
 
 /// A high note that aliases badly when it is naive.
 const NOTE: u32 = 3_517;
 
-/// The correction removes at least 90% of a saw's alias power.
+/// The phase one sample before phase 0 at [`NOTE`], so the first step is the
+/// note's.
+const BEFORE: f32 = 1.0 - NOTE as f32 / 48_000.0;
+
+/// The table leaves less than a millionth of a naive saw's alias power.
 #[test]
 fn saw_has_far_less_aliasing_than_a_naive_saw() {
     let naive = alias_share(NOTE, |t| 2.0 * t - 1.0);
-    let mut saw = Saw::new();
-    let corrected = alias_share(NOTE, |t| saw.tick(t));
-    assert!(corrected < naive * 0.1, "{corrected} against {naive}");
+    let (table, mut saw) = (SawTable::new(), Saw::new());
+    saw.tick(&table, BEFORE);
+    let corrected = alias_share(NOTE, |t| saw.tick(&table, t));
+    assert!(corrected < naive * 1e-6, "{corrected} against {naive}");
 }
 
-/// The correction removes at least 90% of a pulse's alias power.
+/// The table leaves less than a millionth of a naive pulse's alias power.
 #[test]
 fn pulse_has_far_less_aliasing_than_a_naive_pulse() {
     let naive = alias_share(NOTE, |t| if t < 0.5 { 1.0 } else { -1.0 });
-    let mut pulse = Pulse::new();
-    let corrected = alias_share(NOTE, |t| pulse.tick(t, 0.5));
-    assert!(corrected < naive * 0.1, "{corrected} against {naive}");
+    let (table, mut pulse) = (SawTable::new(), Pulse::new());
+    pulse.tick(&table, BEFORE, 0.5);
+    let corrected = alias_share(NOTE, |t| pulse.tick(&table, t, 0.5));
+    assert!(corrected < naive * 1e-6, "{corrected} against {naive}");
 }
 
 /// The correction removes at least 90% of a triangle's alias power.
@@ -31,51 +38,70 @@ fn triangle_has_far_less_aliasing_than_a_naive_triangle() {
     assert!(corrected < naive * 0.1, "{corrected} against {naive}");
 }
 
-/// The corrections only act near a jump.
+/// The ramp correction only acts near a corner.
 #[test]
 fn corrections_are_zero_away_from_the_edge() {
-    assert_eq!(poly_blep(0.5, 0.01), 0.0);
     assert_eq!(poly_blamp(0.5, 0.01), 0.0);
 }
 
-/// Under audio-rate changes of width, the two edge corrections overlap, and the
-/// shared step in `pulse` keeps them bounded. This looks before the final limit,
-/// which would otherwise hide any fault here.
+/// Audio-rate changes of width, at both ends of its range, keep the pulse
+/// bounded: the ripples of its two jumps add up to no more than 1.5.
 #[test]
-fn pulse_overlap_stays_bounded_with_moving_width() {
+fn a_pulse_stays_bounded_with_a_moving_width() {
+    let (table, mut pulse) = (SawTable::new(), Pulse::new());
     let mut most = 0.0f32;
-    let (mut previous, mut previous_fall) = (0.0, 0.0);
     for i in 0..48_000 {
-        let t = (i as f32 * 0.21).fract();
+        let t = (i as f32 * 0.021).fract();
         let width = 0.5 + 0.49 * (i as f32 * 0.37).sin();
-        let t_fall = wrap(t - width);
-        let dt = wrap(t - previous);
-        let dt_fall = wrap(t_fall - previous_fall);
-        (previous, previous_fall) = (t, t_fall);
-        let y = pulse_unclamped(t, width, dt.min(1.0 - dt), dt_fall.min(1.0 - dt_fall));
-        most = most.max(y.abs());
+        most = most.max(pulse.tick(&table, t, width).abs());
     }
-    assert!(most <= 1.0, "{most}");
+    assert!(most <= 1.5, "{most}");
 }
 
-/// The correction works the same on a falling phase: a saw read backward
-/// loses at least 90% of its alias power (#543).
+/// A width that moves at audio rate moves the pulse's mean with it and
+/// aliases far less than a naive pulse with the same width.
+#[test]
+fn a_moving_width_is_band_limited() {
+    let width = |t: f32| 0.5 + 0.3 * (TAU * t).sin();
+    let hz = 1_763;
+    let naive = alias_share(hz, |t| if t < width(t) { 1.0 } else { -1.0 });
+    let (table, mut pulse) = (SawTable::new(), Pulse::new());
+    let played = alias_share(hz, |t| pulse.tick(&table, t, width(t)));
+    assert!(played < naive * 0.03, "{played} against {naive}");
+}
+
+/// A phase that stops reads the plain waves at once, so a still or a stepped
+/// phase can use Saw and Pulse as shapes.
+#[test]
+fn a_still_phase_reads_the_plain_shape() {
+    let (table, mut saw, mut pulse) = (SawTable::new(), Saw::new(), Pulse::new());
+    for t in [0.0, 0.1, 0.499, 0.75, 0.999] {
+        saw.tick(&table, t);
+        pulse.tick(&table, t, 0.3);
+        assert_eq!(saw.tick(&table, t), 2.0 * t - 1.0);
+        assert_eq!(pulse.tick(&table, t, 0.3), if t < 0.3 { 1.0 } else { -1.0 });
+    }
+}
+
+/// The table works the same on a falling phase: a saw read backward aliases
+/// as little (#543).
 #[test]
 fn descending_saw_has_far_less_aliasing_than_a_naive_saw() {
     let backward = |t: f32| wrap(1.0 - t);
     let naive = alias_share(NOTE, |t| 2.0 * backward(t) - 1.0);
-    let mut saw = Saw::new();
-    let corrected = alias_share(NOTE, |t| saw.tick(backward(t)));
-    assert!(corrected < naive * 0.1, "{corrected} against {naive}");
+    let (table, mut saw) = (SawTable::new(), Saw::new());
+    saw.tick(&table, backward(BEFORE));
+    let corrected = alias_share(NOTE, |t| saw.tick(&table, backward(t)));
+    assert!(corrected < naive * 1e-6, "{corrected} against {naive}");
 }
 
 /// A descending phase reads the ramp backward. This looks only away from the
 /// edge.
 #[test]
 fn descending_phase_reads_the_ramp_backward() {
-    let mut saw = Saw::new();
-    saw.tick(0.5);
-    assert!((saw.tick(0.4) - -0.2).abs() < 1e-5);
+    let (table, mut saw) = (SawTable::new(), Saw::new());
+    saw.tick(&table, 0.5);
+    assert!((saw.tick(&table, 0.499) - -0.002).abs() < 2e-3);
 }
 
 /// Each struct gives what its function gives for the true step. The phases are
@@ -84,31 +110,37 @@ fn descending_phase_reads_the_ramp_backward() {
 fn structs_match_their_functions() {
     let step = 1.0 / 64.0;
     let width = 0.25;
+    let table = SawTable::new();
     let (mut saw_tick, mut pulse_tick, mut triangle_tick) = (Saw::new(), Pulse::new(), Triangle::new());
     pulse_tick.reset(width);
     for i in 0..256 {
         let t = (i % 64) as f32 * step;
-        let (s, p, tri) = (saw_tick.tick(t), pulse_tick.tick(t, width), triangle_tick.tick(t));
+        let (s, p, tri) = (
+            saw_tick.tick(&table, t),
+            pulse_tick.tick(&table, t, width),
+            triangle_tick.tick(t),
+        );
         // The first frame has no earlier phase to compare with.
         if i > 0 {
-            assert_eq!(s, saw(t, step), "saw frame {i}");
-            assert_eq!(p, pulse(t, width, step, step), "pulse frame {i}");
+            assert_eq!(s, table.saw(t, step), "saw frame {i}");
+            assert_eq!(p, table.pulse(t, width, step), "pulse frame {i}");
             assert_eq!(tri, triangle(t, step), "triangle frame {i}");
         }
     }
 }
 
-/// A jump in the phase, as from a reset or a hard sync. The struct reads the
-/// jump as one large step, so its correction has the wrong width. The function
-/// knows the true step and gets it right. This is why both layers exist.
+/// A jump in the phase, as from a reset. The struct reads the jump as one
+/// large step, so it plays that sample with too few harmonics. The table knows
+/// the true step and gets it right. This is why both layers exist.
 #[test]
 fn a_known_step_is_not_fooled_by_a_phase_jump() {
-    let (step, t) = (0.01, 0.005);
+    let (step, t) = (0.01, 0.07);
+    let table = SawTable::new();
     let mut inferred = Saw::new();
-    inferred.tick(0.3);
-    assert_ne!(inferred.tick(t), saw(t, step));
-    assert_eq!(saw(t, step), 2.0 * t - 1.0 - poly_blep(t, step));
-    assert_ne!(poly_blep(t, step), 0.0);
+    inferred.tick(&table, 0.6);
+    let ramp = 2.0 * t - 1.0;
+    assert!((inferred.tick(&table, t) - ramp).abs() > 0.05);
+    assert!((table.saw(t, step) - ramp).abs() < 0.03);
 }
 
 /// The sine crosses 0 going up at phase 0, peaks at a quarter, and wraps.
@@ -139,8 +171,8 @@ fn slow_waves_line_up() {
 /// `reset` returns each shape to phase 0, so the next sample is as new.
 #[test]
 fn reset_returns_to_the_start() {
-    let mut saw = Saw::new();
-    saw.tick(0.3);
+    let (table, mut saw) = (SawTable::new(), Saw::new());
+    saw.tick(&table, 0.3);
     saw.reset();
     assert_eq!(saw, Saw::new());
     let mut triangle = Triangle::new();
@@ -148,19 +180,18 @@ fn reset_returns_to_the_start() {
     triangle.reset();
     assert_eq!(triangle, Triangle::new());
     let mut pulse = Pulse::new();
-    pulse.tick(0.3, 0.5);
+    pulse.tick(&table, 0.3, 0.5);
     pulse.reset(0.5);
     assert_eq!(pulse, Pulse::new());
 }
 
-/// A phase running backward, with the size of its step, is band limited too. So
-/// a negative step from a `Phasor` needs only its absolute value.
+/// A phase running backward is band limited with the size of its step, so a
+/// negative step from a `Phasor` needs only its absolute value.
 #[test]
 fn a_backward_phase_is_band_limited_with_the_step_size() {
     let step = 0.01;
-    let t = 0.005;
-    assert_eq!(saw(t, step), 2.0 * t - 1.0 - poly_blep(t, step));
-    assert_eq!(saw(t, -step), 2.0 * t - 1.0);
+    let mut backward = Triangle::new();
+    backward.tick(0.26);
+    assert!((backward.tick(0.25) - triangle(0.25, step)).abs() < 1e-5);
     assert_ne!(triangle(0.25, step), triangle(0.25, -step));
-    assert_ne!(pulse(t, 0.5, step, step), pulse(t, 0.5, -step, -step));
 }

@@ -761,7 +761,7 @@ impl Module for ChaoticSource {
             self.sync_seen = syncing && phase_in.sync_at(i).is_finite();
             if wrapped {
                 self.phase.reset();
-                self.source.restart(which, chaos);
+                self.source.restart(which);
                 self.last = None;
             }
             let t = f64::from(phase_in.at(i, &mut self.phase));
