@@ -31,7 +31,7 @@ RESERVE = 1500
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
-SHARD = re.compile(r" \(\d+/\d+\)$")
+SHARD = re.compile(r" \((?:\w+ )?\d+/\d+\)$")
 # The jobs whose logs hold nextest's output. "Coverage" ran the tests itself
 # before they were split into shards; today it only merges reports.
 TEST_JOB = re.compile(r"^(Coverage tests|Module sweeps|Test \(|Test$|Tests)")

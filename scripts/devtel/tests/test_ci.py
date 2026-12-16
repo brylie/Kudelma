@@ -156,6 +156,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(result, (2, 0, False))
         self.assertEqual(len({spans[0]["traceId"] for spans in written}), 2)
 
+    def test_a_shard_of_any_group_counts_as_the_same_job(self):
+        """"Coverage tests (app 1/2)" and "Coverage tests (2/3)" are one job."""
+        for name in ("Coverage tests (app 1/2)", "Coverage tests (2/3)", "Coverage tests"):
+            self.assertEqual(ci.SHARD.sub("", name), "Coverage tests")
+        self.assertEqual(ci.SHARD.sub("", "Loopback capture (audio QA, device capture)"), "Loopback capture (audio QA, device capture)")
+
     def test_only_test_jobs_logs_are_read(self):
         """The job that merges the shards has no test times."""
         github = FakeGitHub([a_run()])
