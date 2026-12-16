@@ -287,8 +287,7 @@ fn alias_left_of<W: Wave + Copy>(wave: W, ratio: f64, offset: f64) -> f64 {
                 _ => wrap(own + step),
             };
             previous = Some(master);
-            let restart = edge.map(|late| Restart { late, at: offset });
-            slave.tick_at(&wave, own + offset, step, restart)
+            slave.tick_at(&wave, own + offset, step, edge)
         }
     };
     let naive = {
@@ -349,7 +348,7 @@ fn a_restart_beside_the_width_edge_stays_bounded() {
             synced.tick_at(&pulse, now, step, None);
             for i in 0..12 {
                 now = wrap(now + step);
-                let edge = (i == 5).then_some(Restart { late, at: 0.0 });
+                let edge = (i == 5).then_some(late);
                 if edge.is_some() {
                     now = wrap(f64::from(late) * step);
                 }
@@ -399,12 +398,9 @@ fn no_jump_is_missed_whatever_the_phase_does() {
             // Slow, audio rate, and deep modulation, each forward and back.
             let most = [0.002, 0.06, 1.0][i / 64 % 3];
             let mut step = most * (2.0 * random() - 1.0);
-            let restart = (random() < 0.1).then(|| Restart {
-                late: random() as f32,
-                at: random(),
-            });
+            let restart = (random() < 0.1).then(|| random() as f32);
             let now = match (restart, i % 16) {
-                (Some(Restart { late, at }), _) => at + step * f64::from(late),
+                (Some(late), _) => random() + step * f64::from(late),
                 // Ends on an edge exactly.
                 (None, 0) => {
                     step = -phase;
@@ -445,5 +441,29 @@ fn changing_the_number_of_points_adds_no_tone() {
             alias_left_of(Fine(Smooth), ratio, 0.0),
         );
         assert!(mixed < 1.1 * fine, "smooth at {ratio}: {mixed} against {fine}");
+    }
+}
+
+/// Each sample's piece of the wave runs from the last sample's phase to this
+/// one's, so a `step` that is off by less than half a turn changes no bit. It
+/// only counts the whole turns between them.
+#[test]
+fn the_pieces_join_whatever_the_step_says() {
+    for shape in SHAPES {
+        let (mut exact, mut off) = (Synced::new(), Synced::new());
+        let mut now = 0.0f64;
+        for i in 0..2_000 {
+            // A step that moves as a pitch under audio-rate modulation does.
+            let step = 0.2 + 0.15 * (f64::from(i) * 0.37).sin();
+            let said = if i == 0 {
+                step
+            } else {
+                step + 0.4 * (f64::from(i) * 1.3).sin()
+            };
+            now = wrap(now + step);
+            let a = exact.tick_at(&shape, now, step, None);
+            let b = off.tick_at(&shape, now, said, None);
+            assert_eq!(a.to_bits(), b.to_bits(), "{shape:?} at {i}");
+        }
     }
 }

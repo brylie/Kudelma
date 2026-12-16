@@ -25,7 +25,7 @@ A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Dr
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | The tone, from -1 to 1. |
+| **Out** (`out`) | audio | bipolar | The tone, from -1 to 1. Under hard sync it can pass 1 by about 0.05. |
 
 ## Parameters
 

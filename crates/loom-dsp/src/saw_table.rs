@@ -270,6 +270,7 @@ impl SawTable {
     #[inline]
     #[must_use]
     pub fn saw(&self, t: f32, step: f32) -> f32 {
+        debug_assert!((0.0..=1.0).contains(&t), "phase {t}");
         let pick = Pick::of(step);
         if pick.plain >= 1.0 {
             return plain_saw(t);
@@ -289,6 +290,7 @@ impl SawTable {
     #[must_use]
     pub fn pulse(&self, t: f32, width: f32, step: f32) -> f32 {
         debug_assert!(width > 0.0 && width < 1.0, "width {width}");
+        debug_assert!((0.0..=1.0).contains(&t), "phase {t}");
         let plain = if t < width { 1.0 } else { -1.0 };
         let pick = Pick::of(step);
         if pick.plain >= 1.0 {

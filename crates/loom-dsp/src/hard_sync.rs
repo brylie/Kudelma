@@ -127,16 +127,6 @@ pub fn edge_fraction(previous: f32, now: f32) -> f32 {
     (since / step).clamp(0.0, 1.0f32.next_down())
 }
 
-/// A restart on one sample of [`Synced::tick_at`].
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Restart {
-    /// How long before the sample the master wrapped, from [`edge_fraction`].
-    pub late: f32,
-    /// The phase the wave restarted at: 0 for a plain oscillator, or the
-    /// phase modulation at the edge for one that has some.
-    pub at: f64,
-}
-
 /// A wave read from a phase that restarts at a master's wrap, made
 /// faster than the sample rate and filtered down. It plays [`DELAY`] samples
 /// late.
@@ -193,33 +183,46 @@ impl Synced {
     pub fn tick<W: Wave>(&mut self, wave: &W, step: f64, edge: Option<f32>) -> f32 {
         let (now, edge) = match edge {
             _ if !self.started => (0.0, None),
-            Some(late) => (f64::from(late) * step, Some(Restart { late, at: 0.0 })),
+            Some(late) => (f64::from(late) * step, Some(late)),
             None => (self.phase + step, None),
         };
         self.tick_at(wave, now, step, edge)
     }
 
     /// The next sample of `wave`, read at `now`, a phase the caller keeps:
-    /// an oscillator's own phase with its phase modulation added, say.
-    /// `step` is how far that phase moved since the last sample, signed. On
-    /// a sample with a restart, `edge` says when it fell and where the phase
-    /// landed; the phase moved on from there by `late * step` to `now`. The
-    /// first sample after a reset reads `now` as if the phase had come to it
-    /// by `step`.
+    /// an oscillator's own phase with its phase modulation added, say. `step`
+    /// is how far that phase moved since the last sample, signed. On a sample
+    /// with a restart, `edge` says how long before it the restart fell, and
+    /// `step` is the speed on both sides of it: the phase left the last
+    /// sample at that speed, and came to `now` at it. The first sample after a
+    /// reset reads `now` as if the phase had come to it by `step`.
+    ///
+    /// The wave is drawn from the last sample's phase to `now` whatever
+    /// `step` says, so two samples always join. `step` only says how many
+    /// whole turns lie between them, so it need not be exact.
     #[inline]
-    pub fn tick_at<W: Wave>(&mut self, wave: &W, now: f64, step: f64, edge: Option<Restart>) -> f32 {
+    pub fn tick_at<W: Wave>(&mut self, wave: &W, now: f64, step: f64, edge: Option<f32>) -> f32 {
         let from = if self.started { self.phase } else { now - step };
         let edge = edge.filter(|_| self.started);
         self.phase = wrap(now);
         self.started = true;
-        let old = |before: f64| from + step * (1.0 - before);
-        match edge {
-            Some(Restart { late, at }) => self.filter.fill_fine(|before| {
-                let since = f64::from(late) - before;
-                wave.value(wrap(if since >= 0.0 { at + step * since } else { old(before) }))
-            }),
-            None if wave.jumps(from, from + step) => self.filter.fill_fine(|before| wave.value(wrap(old(before)))),
-            None => self.filter.fill_smooth(|before| wave.value(wrap(old(before)))),
+        if let Some(late) = edge {
+            let late = f64::from(late);
+            return self.filter.fill_fine(|before| {
+                wave.value(wrap(if before <= late {
+                    now - step * before
+                } else {
+                    from + step * (1.0 - before)
+                }))
+            });
+        }
+        let moved = now - from;
+        let moved = moved - (moved - step).round();
+        let at = |before: f64| wave.value(wrap(from + moved * (1.0 - before)));
+        if wave.jumps(from, from + moved) {
+            self.filter.fill_fine(at)
+        } else {
+            self.filter.fill_smooth(at)
         }
     }
 }

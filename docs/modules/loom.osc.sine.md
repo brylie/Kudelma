@@ -25,7 +25,7 @@ A sine wave at the pitch. A Phase module on the Phase input drives it with a cab
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | Sine wave from -1 to 1. |
+| **Out** (`out`) | audio | bipolar | Sine wave from -1 to 1. Under hard sync it can pass 1 by about 0.05. |
 
 ## Parameters
 

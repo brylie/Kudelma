@@ -27,7 +27,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "The tone, from -1 to 1.",
+        description: "The tone, from -1 to 1. Under hard sync it can pass 1 by about 0.05.",
         default: PortDefault::Value(0.0),
         range: PortRange::Signal,
         channels: Channels::PerChannel,

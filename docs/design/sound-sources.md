@@ -127,7 +127,7 @@ Rules:
 
 Rules:
 
-1. **The levels sum to 1.** Each level is divided by the sum of the levels of the set partials, so the tone stays within −1 to 1 at any setting. With Balance at 1 and one partial, nothing is left, and the tone is silent.
+1. **The levels sum to 1.** Each level is divided by the sum of the levels of the set partials, so the tone stays within −1 to 1 at any setting. Under hard sync the filter ripples beside a restart (oscillators.md, rule 21), and the tone can pass 1 there by about 0.05. With Balance at 1 and one partial, nothing is left, and the tone is silent.
 2. **Partials fade at the top of the band.** A partial at `f` plays at full level below 0.40 of the sample rate, at none from 0.45, and on a straight line between, from the fundamental's speed this frame. *Why:* a rising pitch never folds a partial back down as an alias, and none jumps in or out. 0.45 is the filters' own limit (filters.md, rule 2).
 3. **Harmonic and still, a phase cable reads it as a table.** With Stretch and Drift at 0 from the start (Drift is 0.2 by default, rule 6), every `δ_k` stays exactly 0, and the tone at a phase depends only on that phase and its speed. After Stretch or Drift has moved them, the offsets stop where they are when both return to 0, until a reset or a new seed puts them back. *Why:* like the other oscillators, a phase cable drives and shapes it (oscillators.md, rules 1 and 2).
 4. **The partials move by the fundamental's step,** the own phase's while it plays, and the cable's step to the shorter side while a cable does. `phase_mod` moves the read only, not `δ_k`, so a `sync` cable that never wraps plays the same bits as none (oscillators.md, rule 19), and running backward moves `δ_k` back. In the fade band the own phase's speed and a Phase module's cable can differ in their last bits, so there an own phase is not always the same, bit for bit, as a Phase module in front (a departure from oscillators.md, rule 1).
@@ -166,7 +166,7 @@ Additive oscillator:
 - [x] It renders the same at block sizes 1, 77, and 512, with Stretch and Drift moving, and matches its reference render (`additive`).
 - [x] The harmonic default is the saw's Fourier series cut at 16 and scaled by the sum of its levels, at every phase (`loom-dsp` `additive` tests).
 - [x] A stretched partial sounds at `k √(1 + B k²)` times the fundamental and not at the harmonic; odd only leaves no energy at the even harmonics (`additive` tests).
-- [x] The tone never passes 1 at any slope, balance, stretch, or drift; a partial is silent from 0.45 of the sample rate (`additive` tests).
+- [x] Not synced, the tone never passes 1 at any slope, balance, stretch, or drift, and synced it stays under 1.1 (`a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart`); a partial is silent from 0.45 of the sample rate (`additive` tests).
 - [x] Drift stays within 1%, moves slowly, out of step between partials, repeats for a seed, and stops when turned back to 0 (`additive` and `osc::additive` tests).
 - [x] The polynomial sine is within 10⁻⁷ of `sin` (`additive` tests).
 - [x] It runs its own phase, takes `phase_mod` at input 2, and passes the shared hard sync tests: a `sync` that never wraps changes no bit, and synced it keeps under 3% of a naive synced wave's alias power, and under 1.5% with one partial (`tests/own_phase.rs`, `tests/sync.rs`).

@@ -22,7 +22,7 @@ use loom_dsp::additive::{Bank, Partials, Settings};
 use loom_dsp::hard_sync::{Shape, Wave};
 use loom_modules::{io, osc, phase};
 use loom_test::{Harness, Signal};
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 
 /// The test rate.
 const RATE: f64 = 48_000.0;
@@ -233,15 +233,21 @@ fn a_falling_master_syncs_as_a_rising_one() {
 }
 
 /// The share of `wave`'s power that is not at a harmonic of [`MASTER`]: its
-/// alias power. One second, so every harmonic falls on a bin.
+/// alias power.
 fn alias_share(wave: &[f32]) -> f64 {
+    share_off(wave, MASTER)
+}
+
+/// The share of `wave`'s power that is not at a harmonic of `base`, a whole
+/// number of hertz. One second, so every harmonic falls on a bin.
+fn share_off(wave: &[f32], base: f64) -> f64 {
     let n = wave.len() as f64;
     let total: f64 = wave.iter().map(|&y| f64::from(y).powi(2)).sum::<f64>() / n;
     let mean = wave.iter().map(|&y| f64::from(y)).sum::<f64>() / n;
     let mut harmonics = mean * mean;
     let mut k = 1.0;
-    while k * MASTER < RATE / 2.0 {
-        let w = TAU * k * MASTER / RATE;
+    while k * base < RATE / 2.0 {
+        let w = TAU * k * base / RATE;
         let (mut a, mut b) = (0.0, 0.0);
         for (i, &y) in wave.iter().enumerate() {
             a += f64::from(y) * (w * i as f64).sin();
@@ -297,6 +303,171 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
             descriptor.id,
             left * 100.0
         );
+    }
+}
+
+/// The synced wave at a pitch that moves every sample, made at 32 points a
+/// sample and filtered down by a long windowed sinc, so nothing above half
+/// the rate folds. `steps[n]` is the phase step from sample `n` to the next.
+fn fine(shape: &impl Wave, steps: &[f64]) -> Vec<f32> {
+    const POINTS: usize = 32;
+    const HALF: usize = 32;
+    let (master, rate) = (MASTER as usize, RATE as usize);
+    let (mut own, mut wave) = (0.0f64, Vec::with_capacity(steps.len() * POINTS));
+    for (n, &step) in steps.iter().enumerate() {
+        // The master wraps this many samples after sample `n`, in whole
+        // numbers so a wrap right on a sample is not missed.
+        let at = (rate - master * n % rate) as f64 / master as f64;
+        for point in 0..POINTS {
+            let t = point as f64 / POINTS as f64;
+            let phase = if t < at { own + step * t } else { step * (t - at) };
+            wave.push(shape.value(phase.fract()));
+        }
+        own = if at <= 1.0 {
+            step * (1.0 - at)
+        } else {
+            (own + step).fract()
+        };
+    }
+    let span = (HALF * POINTS) as isize;
+    let taps: Vec<f64> = (-span..=span)
+        .map(|i| {
+            let x = i as f64 / POINTS as f64;
+            let sinc = if i == 0 { 1.0 } else { (PI * x).sin() / (PI * x) };
+            let window = (PI * x / (2.0 * HALF as f64)).cos().powi(2);
+            sinc * window / POINTS as f64
+        })
+        .collect();
+    (0..steps.len() as isize)
+        .map(|n| {
+            let middle = n * POINTS as isize;
+            let sum: f64 = (-span..=span)
+                .filter_map(|i| Some(taps[(i + span) as usize] * wave.get(usize::try_from(middle + i).ok()?)?))
+                .sum();
+            sum as f32
+        })
+        .collect()
+}
+
+/// With the pitch moving at audio rate under sync, each sample's piece of the
+/// wave starts where the last one ended, so the moving pitch adds no false
+/// tones of its own (rule 21). The master, the modulators, and the wave all
+/// repeat 110 times a second, so whatever is not at a multiple of 110 Hz is
+/// false. The pitch moves one octave each way. The limit is 5 dB over the same
+/// wave made at 32 times the rate, as a pitch that holds for a sample makes
+/// some such tones itself.
+#[test]
+fn a_moving_pitch_adds_no_false_tones_under_sync() {
+    const SKIP: usize = 4_800;
+    const BASE: f64 = 110.0;
+    let frames = SKIP + RATE as usize;
+    for modulator in [2_970.0, 6_050.0] {
+        let moving = move |n: usize| {
+            let wave = (TAU * modulator * n as f64 / RATE).sin() as f32;
+            pitch::from_hz((MASTER * RATIO) as f32) + pitch::PER_OCTAVE * wave
+        };
+        let steps: Vec<f64> = (0..frames + 64)
+            .map(|n| f64::from(pitch::to_hz(moving(n))) / RATE)
+            .collect();
+        for (descriptor, shape) in sync_modules() {
+            // The Additive's partials fade as its pitch moves, so no one
+            // wave is a reference for it.
+            if matches!(shape, Played::Additive) {
+                continue;
+            }
+            let synced = harness(descriptor, MASTER * RATIO, frames as f64 / RATE)
+                .input(key(descriptor, "pitch"), Signal::from_fn(moving))
+                .input(key(descriptor, "sync"), Signal::phase(MASTER));
+            let played = render(descriptor, &synced);
+            let reference = fine(&shape.at(steps[0]), &steps);
+            let over = share_off(&played[SKIP..], BASE) / share_off(&reference[SKIP..frames], BASE);
+            let over = 10.0 * over.log10();
+            assert!(
+                over < 5.0,
+                "{} at {modulator} Hz: {over:.1} dB over the reference",
+                descriptor.id
+            );
+        }
+    }
+}
+
+/// Synced, the Sine, the Triangle, and the Additive pass 1 only by the ripple
+/// that the filter leaves beside a restart (rule 21, and sound-sources.md,
+/// Additive, rule 1). The largest here is near 1.05.
+#[test]
+fn a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart() {
+    for (descriptor, shape) in sync_modules() {
+        // Saw and Pulse ripple beside their own jumps too (rule 7).
+        if matches!(shape, Played::Basic(Shape::Saw | Shape::Pulse { .. })) {
+            continue;
+        }
+        let settings: &[(f32, f32)] = if matches!(shape, Played::Additive) {
+            &[(1.0, 0.0), (2.0, 0.0), (16.0, -1.0), (16.0, 0.0), (64.0, 0.0)]
+        } else {
+            &[(0.0, 0.0)]
+        };
+        for &(partials, balance) in settings {
+            for ratio in [1.3, 1.5, 2.25, 2.5, 2.7, 3.75, 7.25, 11.25] {
+                for master in [55.0, 220.0, 1_100.0, 4_000.0] {
+                    let mut synced =
+                        harness(descriptor, master * ratio, 0.3).input(key(descriptor, "sync"), Signal::phase(master));
+                    if matches!(shape, Played::Additive) {
+                        synced = synced
+                            .param(param!(osc::ADDITIVE, "partials"), partials)
+                            .param(param!(osc::ADDITIVE, "balance"), balance);
+                    }
+                    let peak = render(descriptor, &synced).iter().fold(0.0f32, |m, y| m.max(y.abs()));
+                    assert!(
+                        peak < 1.1,
+                        "{} {partials} {balance}, {ratio} times {master} Hz: {peak}",
+                        descriptor.id
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The first wrap after the cable comes in restarts only the filtered wave.
+/// The usual wave plays on with no restart until it has faded out, so the
+/// output leaves it by no more than the fade lets in (rule 21).
+#[test]
+fn the_first_wrap_puts_no_unfiltered_jump_in_the_output() {
+    for (descriptor, _) in sync_modules() {
+        let free = render(descriptor, &harness(descriptor, 523.0, 0.02));
+        let synced = harness(descriptor, 523.0, 0.02).input(key(descriptor, "sync"), Signal::phase(220.0));
+        let played = render(descriptor, &synced);
+        let wrap = (RATE / 220.0).ceil() as usize;
+        assert_eq!(played[..=wrap], free[..=wrap], "{}", descriptor.id);
+        for n in 1..32 {
+            let left = (played[wrap + n] - free[wrap + n]).abs();
+            let most = 2.4 * n as f32 / 32.0;
+            assert!(left <= most, "{}: {left} at {n}, over {most}", descriptor.id);
+        }
+    }
+}
+
+/// A cable that comes back while the synced wave still fades out adds no
+/// step larger than the synced wave's own restarts.
+#[test]
+fn a_cable_back_within_the_fade_does_not_click() {
+    let (frames, at) = (9_600, 4_000);
+    for gap in [1, 7, 20, 31] {
+        let mut parts = engine();
+        let (master, sine) = sine_and_master(&mut parts);
+        let (from, to) = (output!(phase::PHASE, "phase"), input!(osc::SINE, "sync"));
+        parts.controller.connect_ports(master, from, sine, to).unwrap();
+        parts.controller.commit().unwrap();
+        let mut played = render_changing(&mut parts, at + gap, at, 1, |parts| {
+            let cable = parts.controller.input(sine, to).unwrap();
+            parts.controller.disconnect(cable).unwrap();
+        });
+        played.extend(render_changing(&mut parts, frames, 0, 1, |parts| {
+            parts.controller.connect_ports(master, from, sine, to).unwrap();
+        }));
+        let synced = largest_step(&played[at + 1_000..]);
+        let across = largest_step(&played[at - 2..at + 1_000]);
+        assert!(across <= synced * 1.05, "gap {gap}: {across} against {synced}");
     }
 }
 
