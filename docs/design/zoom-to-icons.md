@@ -76,9 +76,9 @@ These are the [outline's levels](canvas-accessibility.md#2-levels-of-detail), in
 4. **It is never saved.** It is worked out from the tiles' places, when one of them, or a cable, changes. *Why:* two sets of places would drift apart.
 5. **Sizes are the `picture` tokens** of the library picture: the square, the icon, the radius, the lines, and 11 px names. A column is `picture.square` plus `picture.column_gap`, and a row is `picture.row`. No name is left out at 100%. *Why:* a player who knows the pictures on the site can read this view at once.
 6. **One line for each pair of connected modules,** coloured by signal type and thicker for stereo. Modulation is dashed, and dotted when it is off.
-7. **Every line is one smooth arc** from the right edge of the source to the left edge of the target. It has no corners, and does not follow the rows and columns. The library picture draws its lines in the same way. *Why:* this view is for how the sound flows, and one curve is easy to follow with the eye (Brylie, 2026-12-16).
-8. **An arc bends clear of the icons it passes.** Of the arcs that cross the fewest other icons, the shortest is used, and one that stays off the names is preferred. In a very full patch an arc can still pass behind an icon or a name. *Why:* a line that goes behind an icon looks connected to it. An arc also shows a cable that skips over its neighbour, which a straight line hides.
-9. **Arcs count when a patch is fitted to the screen,** as one can rise above the top row.
+7. **Every line is a calm curve,** as a cable makes, from the right edge of the source to the left edge of the target. It leaves and arrives level, has no corners, and stays between the heights of its two ends when nothing is in the way. The library picture draws its lines in the same way. *Why:* this view is for how the sound flows, and a curve is easy to follow with the eye. One that swings out draws the eye to itself (Brylie, 2026-12-16).
+8. **A line goes closely round the icons it passes.** It goes through the nearest free places between the icons and their names, by the way that climbs and falls least, in one flowing curve. It leaves the heights between its ends by at most one row, unless a column is shut that far. A line that goes back runs close under the two icons it joins. *Why:* a line that goes behind an icon looks connected to it. A line that goes round also shows a cable that skips over its neighbour, which a straight line hides.
+9. **Lines count when a patch is fitted to the screen,** as one can pass above the top row or below the last.
 
 ### The change
 
@@ -114,7 +114,7 @@ The one that does not fit is the benchmark of 97 modules, at 1,564 by 864 px. It
 ## Acceptance criteria
 
 - [ ] For every library patch, the tightened layout keeps rule 1 for each pair of modules, and no two icons are in one place.
-- [ ] Every line is a single curve with no corner. In the library patches, no arc that crosses an icon is used where one of the arcs tried crosses none.
+- [ ] Every line leaves and arrives level and has no corner. In the library patches, none goes behind an icon or its name, and none goes more than one row outside the heights of its ends, unless a column is shut that far.
 - [ ] The same patch gives the same layout each time, and a change of view leaves the patch file and the undo history as they were.
 - [ ] Zooming out at 68.2% and in at 75% changes the view once each; moving between them changes nothing.
 - [ ] The anchor's centre moves by less than 1 px through the change, when the patch does not need to slide.
