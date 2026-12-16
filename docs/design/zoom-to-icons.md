@@ -70,8 +70,10 @@ These are the [outline's levels](canvas-accessibility.md#2-levels-of-detail), in
 
 ### The layout
 
+The method is the one of [Tidy layout](tidy-layout.md#one-method-for-both-views), with icons in place of tiles.
+
 1. **It is the player's layout, tightened.** A module whose left edge is left of another's is never right of it in icons view, and one whose top edge is above another's is never below it. They may come to share a column or a row. *Why:* the player placed the modules, and finds them by that place. The [library picture](patch-library.md#the-picture) sorts by signal flow instead, because its reader has never seen the canvas.
-2. **Columns first, then rows.** Modules are taken by their left edge. Each goes in the first column that keeps rule 1 and is at least one column right of every module already placed that shares some height with it on the canvas, or that has a cable or a modulation to or from it. Rows follow in the same way, by top edge, among modules in the same column. *Why:* modules that sit side by side stay side by side, and a cable is never hidden between two icons of one column.
+2. **Columns first, then rows.** Modules are taken by their left edge. Each goes in the first column that keeps rule 1 and is at least one column right of every module already placed that shares some height with it on the canvas, or that has a cable or a modulation to or from it. Rows follow in the same way, by top edge, among modules in the same column. Where two modules [stand apart](tidy-layout.md#words) on the canvas, a small gap stays between them: 40 px more between columns, or 44 px more between rows. *Why:* modules that sit side by side stay side by side, and a cable is never hidden between two icons of one column. The small gaps show which modules belong together and the order of the flow, and the player still knows where they are (Brylie, 2026-12-16).
 3. **Equal places go by module ID.** Two modules at the same place take two rows, the lower ID first. *Why:* the same patch always gives the same picture, and no icon covers another.
 4. **It is never saved.** It is worked out from the tiles' places, when one of them, or a cable, changes. *Why:* two sets of places would drift apart.
 5. **Sizes are the `picture` tokens** of the library picture: the square, the icon, the radius, the lines, and 11 px names. A column is `picture.square` plus `picture.column_gap`, and a row is `picture.row`. No name is left out at 100%. *Why:* a player who knows the pictures on the site can read this view at once.
@@ -102,18 +104,20 @@ These are the [outline's levels](canvas-accessibility.md#2-levels-of-detail), in
 
 ## What was measured
 
-The rules above, run on 28 library patches. The others have a sub-patch or no saved places, which the trial script did not read.
+The rules above, run on the top level of all 63 library patches, with the real tile sizes.
 
 | | Tiles at 68% | Icons at 100% |
 |---|---|---|
-| Patches that fit whole on a canvas of 1,280 by 720 px | 4 of 28 | 27 of 28 |
-| Drifting Bed, 37 modules | 2,015 by 1,564 px | 1,104 by 480 px |
+| Patches that fit whole on a canvas of 1,280 by 720 px | 31 of 63 | 62 of 63 |
+| Drifting Bed, 37 modules | 2,009 by 1,418 px | 1,144 by 524 px |
+| Listening Voices, 36 modules | 2,081 by 1,448 px | 1,184 by 716 px |
 
-The one that does not fit is the benchmark of 97 modules, at 1,564 by 864 px. It fits at 79%.
+The one that does not fit is the benchmark of 97 modules, at 1,564 by 864 px. It fits at 81%. No patch stops fitting because of the small gaps.
 
 ## Acceptance criteria
 
 - [ ] For every library patch, the tightened layout keeps rule 1 for each pair of modules, and no two icons are in one place.
+- [ ] Two modules that stand apart on the canvas have one small gap between them, and no gap is larger than that because of the player's space.
 - [ ] Every line leaves and arrives level, has no corner, and has at most one point between its ends. In the library patches, at most 10 of 100 lines go behind an icon.
 - [ ] The same patch gives the same layout each time, and a change of view leaves the patch file and the undo history as they were.
 - [ ] Zooming out at 68.2% and in at 75% changes the view once each; moving between them changes nothing.
@@ -134,6 +138,5 @@ The one that does not fit is the benchmark of 97 modules, at 1,564 by 864 px. It
 
 ## Open points
 
-1. **Gaps that mean something.** Tightening closes the space a player leaves between two parts of a patch. Leaning: keep half an empty row or column where the gap on the canvas is wider than a tile, and compare the two on real patches.
-2. **Comments and groups** need a form at this size. Leaning: a labelled field behind the icons of a group, decided with FR-CANVAS-07.
-3. **Very large patches.** At what size do names go? Leaning: at 11 px no more names are drawn, as in the library picture, and an icon's name shows on hover and focus.
+1. **Comments and groups** need a form at this size. Leaning: a labelled field behind the icons of a group, decided with FR-CANVAS-07.
+2. **Very large patches.** At what size do names go? Leaning: at 11 px no more names are drawn, as in the library picture, and an icon's name shows on hover and focus.
