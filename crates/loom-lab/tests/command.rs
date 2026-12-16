@@ -116,3 +116,15 @@ fn mistakes_are_explained() {
     assert!(complaint(&["render", &bad.display().to_string()]).contains("line 2"));
     assert!(complaint(&["report", "reed", "--against", &bad.display().to_string()]).contains("bad.scene"));
 }
+
+/// A rate too low for the highest notes is refused, and says what is taken.
+#[test]
+fn a_low_rate_is_refused() {
+    for words in [
+        ["render", "--rate", "8000"].as_slice(),
+        ["sweep", "violin", "weight", "--rate", "8000"].as_slice(),
+    ] {
+        let said = complaint(words);
+        assert!(said.contains("44100..=192000"), "{said}");
+    }
+}

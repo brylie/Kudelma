@@ -99,7 +99,7 @@ The report measures each instrument, and `measure` and `render` measure one soun
 | Partials | The strongest steady parts of the sound and their pitches. A bell's or a drum's do not line up as harmonics. |
 | Cost of 1, 4, 16, and 64 copies, and memory for each | An ensemble runs many at once. |
 
-It can save a report, compare a run with a saved one, and say what changed. `render` and `sweep` take a `--rate`.
+It can save a report, compare a run with a saved one, and say what changed. `render` and `sweep` take a `--rate` from 44,100 to 192,000. *Why not lower:* a period of the highest notes has too few samples to play them in tune.
 
 An instrument has as many controls as it needs, at least one, and is measured at notes over its own normal range. A bell or a drum repeats at no pitch, so its tuning is that of the one partial that carries its pitch. A drum struck hard starts sharp and comes down, so each drum says when its pitch has settled, and it is read there.
 

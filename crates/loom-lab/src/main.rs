@@ -48,8 +48,9 @@ enum Command {
         /// The folder for the files.
         #[arg(short, long, default_value = "target/lab")]
         out: PathBuf,
-        /// Samples a second.
-        #[arg(long, default_value_t = 48_000, value_parser = clap::value_parser!(u32).range(8_000..=192_000))]
+        /// Samples a second. At a lower rate the highest notes cannot be played in
+        /// tune.
+        #[arg(long, default_value_t = 48_000, value_parser = clap::value_parser!(u32).range(44_100..=192_000))]
         rate: u32,
         #[command(flatten)]
         part: Part,
@@ -66,8 +67,9 @@ enum Command {
         /// How many values.
         #[arg(long, default_value_t = 11, value_parser = clap::value_parser!(u16).range(2..=200))]
         steps: u16,
-        /// Samples a second.
-        #[arg(long, default_value_t = 48_000, value_parser = clap::value_parser!(u32).range(8_000..=192_000))]
+        /// Samples a second. At a lower rate the highest notes cannot be played in
+        /// tune.
+        #[arg(long, default_value_t = 48_000, value_parser = clap::value_parser!(u32).range(44_100..=192_000))]
         rate: u32,
     },
     /// Measure instruments: tuning, onset, level, random controls, and cost.

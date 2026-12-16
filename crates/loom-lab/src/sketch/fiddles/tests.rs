@@ -593,3 +593,17 @@ fn a_strike_lets_the_string_arrive() {
         }
     }
 }
+
+/// A harmonic that sounds the violin's top note is in tune at the lowest rate the
+/// lab takes. Higher harmonics sound above its range, and are flat by up to 20
+/// cents at every rate.
+#[test]
+fn a_harmonic_is_in_tune_up_to_the_top_note() {
+    let rate = 44_100.0;
+    let mut scene = Scene::of_one_note(find("violin").unwrap(), 1046.5, 1.5, 1.5);
+    scene.controls[number("technique")] = technique(Technique::Harmonic);
+    let sound = Player::of_scene(scene, rate).play(1.5);
+    let found = tone::pitch(&sound[44_100..54_000], f64::from(rate), 1500.0, 2600.0).unwrap();
+    let off = tone::cents(found.hz, 2093.0);
+    assert!(off.abs() < 5.0, "{off} cents");
+}

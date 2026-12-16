@@ -50,7 +50,7 @@ fn both_waves_come_out_together() {
     }
 }
 
-/// A body dies away at every sample rate the lab takes, even where its cut is
+/// A body dies away at every sample rate, also at low ones where its cut is
 /// above half of the rate.
 #[test]
 fn every_body_is_stable_at_every_rate() {
