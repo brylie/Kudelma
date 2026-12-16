@@ -7,7 +7,7 @@ Instruments calculated as they are played, with no recordings. One type is one f
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-ACOUS-01 | Struck bars and bells | Bars, bells, bowls, and tines struck with a mallet or plucked with a thumb. Builds on modal synthesis, as the Modal resonator (MT-SRC-06) does. | | M4 | FR-LIB-32 | Built (`loom.acoustic.bars-and-bells`, [Bars and Bells](../../design/bars-and-bells.md)) |
-| MT-ACOUS-02 | Plucked strings | A string plucked by a finger or a pick, with a body: guitars, harps, lutes, zithers. | | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-02 | Plucked strings | A string plucked by a finger or a pick, with a body: guitars, harps, lutes, zithers. | | M4 | FR-LIB-32 | Built (`loom.acoustic.plucked-string`, [Plucked String](../../design/plucked-string.md)) |
 | MT-ACOUS-03 | Bowed strings | A string driven by a bow whose speed, force, and place can each be moved: the violin family and its relatives. | | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-04 | Reeds | A reed on a tube or a cone, driven by breath: clarinets, saxophones, oboes, bassoons. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-05 | Flutes | A jet of air across an edge, driven by breath: flutes, whistles, pan pipes. | Seed | M4 | FR-LIB-32 | Planned |

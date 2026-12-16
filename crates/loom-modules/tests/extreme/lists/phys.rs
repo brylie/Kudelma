@@ -16,19 +16,19 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: phys::BROWNIAN.id,
         inputs: Inputs::Any,
-        setting: None,
+        settings: &[],
         reason: RESTARTS,
     },
     AllInputException {
         module: phys::BOUNCE.id,
         inputs: Inputs::Any,
-        setting: None,
+        settings: &[],
         reason: BOUNCE_DROPS,
     },
     AllInputException {
         module: phys::PENDULUM.id,
         inputs: Inputs::Any,
-        setting: None,
+        settings: &[],
         reason: PENDULUM_RELEASES,
     },
 ];

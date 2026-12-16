@@ -132,6 +132,12 @@ impl Style {
         with_alpha(self.chrome.raised, self.chrome.card_alpha)
     }
 
+    /// The fill of the body behind a string, which glows with its `share` of the
+    /// sound, from 0 to 1 (module-faces.md, The body form).
+    pub const fn body_glow(&self, share: f32) -> Color {
+        with_alpha(self.faces.body.glow, share.clamp(0.0, 1.0))
+    }
+
     /// The fill of a dragged control's ghost: the control's body at
     /// `canvas.panel_edit.ghost` (visual-system.md, Selection and focus).
     pub const fn ghost_fill(&self) -> Color {

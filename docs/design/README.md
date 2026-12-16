@@ -77,7 +77,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Automatic placement](auto-placement.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Implemented, M1 |
 | [Automation lanes](automation-lanes.md) | [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-08; not built (M3.5) |
 | [Autosave and crash recovery](autosave.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md) and [files](files.md)) | Implemented, M1 |
-| [Bars and Bells](bars-and-bells.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
+| [Bars and Bells](bars-and-bells.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Bowed String and String Section](bowed-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
 | [Buffer Reader](buffer-reader.md) | [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M3 |
 | [Buffer Repeat](buffer-repeat.md) | None (builds on [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)) | Implemented, M3 |
@@ -123,7 +123,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M4 |
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Physical instruments](physical-instruments.md) | [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) | Outcome, limits, and way of working Agreed, 2026-12-15; the recipes and the architecture are open on purpose; not built (M4, may start early) |
-| [Plucked String](plucked-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
+| [Plucked String](plucked-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Polyphony and voice allocation](polyphony.md) | [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), refining [ADR-0020](../adr/0020-inferred-channel-count.md); [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | Agreed, M2; the M3 sources are followed as checks only |
 | [Port and parameter text](port-and-parameter-text.md) | [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) | Implemented, M1 |
 | [Port ranges](port-ranges.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Tier 1 Agreed (M1), Tiers 2 and 3 Agreed (M3.5) |

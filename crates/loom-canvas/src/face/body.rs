@@ -35,6 +35,8 @@ pub enum BodyShape {
     Bowl,
     /// A tine held at one end.
     Tine,
+    /// A string from its bridge, on the left, to its nut, over a body.
+    String,
 }
 
 /// What a body face draws.
@@ -42,6 +44,8 @@ pub enum BodyShape {
 pub struct BodyPicture {
     /// What rings.
     pub shape: BodyShape,
+    /// How much of the sound comes from the body behind a string, from 0 to 1.
+    pub glow: f32,
     /// The words at the top right: "Rings 0.7 s". Empty before the
     /// module has run.
     pub corner: String,
@@ -84,13 +88,14 @@ fn stations(plot: Rect, shape: BodyShape) -> Vec<Station> {
         .map(|n| {
             let t = n as f32 / PIECES as f32;
             match shape {
-                BodyShape::Bar | BodyShape::Tube | BodyShape::Tine => Station {
+                BodyShape::Bar | BodyShape::Tube | BodyShape::Tine | BodyShape::String => Station {
                     at: Point::new(plot.x + t * plot.width, plot.y + plot.height * 0.5),
                     out: Vector::new(0.0, -1.0),
-                    share: if shape == BodyShape::Tine {
-                        held_bar(t).abs()
-                    } else {
-                        free_bar(t).abs()
+                    share: match shape {
+                        BodyShape::Tine => held_bar(t).abs(),
+                        // Still at both ends, and widest in the middle.
+                        BodyShape::String => (std::f32::consts::PI * t).sin().abs(),
+                        _ => free_bar(t).abs(),
                     },
                 },
                 // Half an ellipse, open at the top. Its rim swings the most,
@@ -123,15 +128,45 @@ fn moved(station: &Station, by: f32) -> Point {
 /// less for a bowl, whose sides swing towards each other.
 fn widest(plot: Rect, shape: BodyShape) -> f32 {
     match shape {
-        BodyShape::Bar | BodyShape::Tube | BodyShape::Tine => plot.height * 0.45,
+        BodyShape::Bar | BodyShape::Tube | BodyShape::Tine | BodyShape::String => plot.height * 0.45,
         BodyShape::Bowl => plot.height * 0.3,
     }
+}
+
+/// The body behind a string, in `plot`: round, from the bridge to a little past
+/// the middle of the string, as a guitar's is.
+fn sounding_body(plot: Rect) -> Rect {
+    Rect::new(
+        Point::new(plot.x, plot.y + plot.height * 0.1),
+        Size::new(plot.width * 0.55, plot.height * 0.8),
+    )
+}
+
+/// The body behind a string, which glows with its share of the sound.
+fn behind(plot: Rect, picture: &BodyPicture, style: &Style) -> Shape {
+    let rect = sounding_body(plot);
+    Shape::new(
+        rect,
+        rect.height * 0.5,
+        style.body_glow(picture.glow),
+        style.surfaces.text_dim,
+        style.faces.body.edge,
+    )
 }
 
 /// The shapes of a body at rest, and where it is held. `full` is false at the
 /// reduced zoom step, where the holds are left out (module-faces.md, The body
 /// form, Reduced zoom).
 pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
+    if picture.shape == BodyShape::String {
+        shapes.push(behind(layout.plot, picture, style));
+    }
+    rings(layout, picture, full, style, shapes);
+}
+
+/// What rings, and where it is held: the part that the overlay draws again over
+/// a swing.
+fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let plot = layout.plot;
     let body = &style.faces.body;
     for pair in stations(plot, picture.shape).windows(2) {
@@ -156,22 +191,27 @@ pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, styl
             body.edge,
         )
     };
-    match picture.shape {
-        // Over its two cords.
-        BodyShape::Bar => shapes.extend([CORD, 1.0 - CORD].map(|x| dot(at(x)))),
-        // Hung by a cord near its top.
-        BodyShape::Tube => shapes.push(dot(at(CORD * 0.5))),
-        // Held in its bridge at one end.
-        BodyShape::Tine => shapes.push(Shape::new(
+    let block = |x: f32| {
+        Shape::new(
             Rect::new(
-                Point::new(plot.x - body.hold, y - body.hold * 2.0),
+                Point::new(at(x).x - body.hold, y - body.hold * 2.0),
                 Size::new(body.hold * 2.0, body.hold * 4.0),
             ),
             body.edge,
             style.surfaces.text_dim,
             Color::TRANSPARENT,
             0.0,
-        )),
+        )
+    };
+    match picture.shape {
+        // Over its two cords.
+        BodyShape::Bar => shapes.extend([CORD, 1.0 - CORD].map(|x| dot(at(x)))),
+        // Hung by a cord near its top.
+        BodyShape::Tube => shapes.push(dot(at(CORD * 0.5))),
+        // Held in its bridge at one end.
+        BodyShape::Tine => shapes.push(block(0.0)),
+        // Tied to its bridge and its nut.
+        BodyShape::String => shapes.extend([0.0, 1.0].map(block)),
         // It stands on its foot.
         BodyShape::Bowl => {}
     }
@@ -235,18 +275,18 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: BodyLive, full
             }
         }
     }
-    build(layout, picture, full, style, &mut shapes);
+    rings(layout, picture, full, style, &mut shapes);
     if full {
         shapes.extend(super::handle_marks(layout, value, style));
     }
     shapes
 }
 
-/// Where `position` falls on a bar: from its left end at 0 to its middle at
+/// The handle at `share` of a body, from its left end at 0 to its right end at
 /// 1.
-pub fn handle_place(position: f32, shown: bool) -> HandlePlace {
+pub fn handle_place(share: f32, shown: bool) -> HandlePlace {
     HandlePlace {
-        x: 0.5 * position.clamp(0.0, 1.0),
+        x: share.clamp(0.0, 1.0),
         y: 0.5,
         shown,
     }

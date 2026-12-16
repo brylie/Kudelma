@@ -21,20 +21,20 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: dynamics::DYNAMICS.id,
         inputs: Inputs::Default,
-        setting: None,
+        settings: &[],
         reason: DYNAMICS_RELEASE,
     },
     // Expand, Gate, and Duck recover in time on busy inputs.
     AllInputException {
         module: dynamics::DYNAMICS.id,
         inputs: Inputs::Busy,
-        setting: Some((param!(dynamics::DYNAMICS, "mode"), 0.0)),
+        settings: &[(param!(dynamics::DYNAMICS, "mode"), 0.0)],
         reason: DYNAMICS_RELEASE,
     },
     AllInputException {
         module: dynamics::DYNAMICS.id,
         inputs: Inputs::Busy,
-        setting: Some((param!(dynamics::DYNAMICS, "mode"), 1.0)),
+        settings: &[(param!(dynamics::DYNAMICS, "mode"), 1.0)],
         reason: DYNAMICS_RELEASE,
     },
 ];

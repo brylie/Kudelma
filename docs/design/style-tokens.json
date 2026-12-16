@@ -6863,6 +6863,19 @@
           }
         }
       },
+      "glow": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2902, 0.2275, 0.1098], "alpha": 1.0000, "hex": "#4a3a1c" },
+        "$description": "The body behind a string, at its full share of the sound: decoration, as the Body knob carries the share.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 22.0, "vision": "protanopia" }
+          }
+        }
+      },
       "edge": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },

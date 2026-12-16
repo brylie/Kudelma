@@ -29,19 +29,19 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: osc::ADDITIVE.id,
         inputs: Inputs::Busy,
-        setting: None,
+        settings: &[],
         reason: ADDITIVE_DRIFTS,
     },
     AllInputException {
         module: osc::SWEEP.id,
         inputs: Inputs::Busy,
-        setting: None,
+        settings: &[],
         reason: SWEEP_MOVES,
     },
     AllInputException {
         module: osc::MODAL.id,
         inputs: Inputs::Default,
-        setting: None,
+        settings: &[],
         reason: MODAL_RINGS,
     },
 ];

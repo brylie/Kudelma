@@ -343,9 +343,10 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 13] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 14] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
+    (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -365,6 +366,14 @@ const BARS_AND_BELLS: &[Case] = &[
     Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
     Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
     Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+];
+
+/// The string plucked in three ways, and the body behind it at both ends of its
+/// share.
+const PLUCKED_STRING: &[Case] = &[
+    Case::of("Plucked: koto", &[("instrument", Choice("Koto"))]).driven(),
+    Case::of("Plucked: no body", &[("body", Number(0.0))]).driven(),
+    Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
 
 /// Markov as a player meets it: in a seven-note scale, not the module

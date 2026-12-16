@@ -44,6 +44,7 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
         loom_core::BodyShape::Tube => loom_canvas::BodyShape::Tube,
         loom_core::BodyShape::Bowl => loom_canvas::BodyShape::Bowl,
         loom_core::BodyShape::Tine => loom_canvas::BodyShape::Tine,
+        loom_core::BodyShape::String => loom_canvas::BodyShape::String,
     }
 }
 
@@ -52,7 +53,10 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
 /// spoken nor in the picture: it never holds still, so the overlay draws it.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: BodyNow, voices: u32) -> FaceValue {
     use std::hash::{Hash, Hasher};
-    let FaceDraw::Body { shape: of, .. } = face.draws else {
+    let FaceDraw::Body {
+        shape: of, place, glow, ..
+    } = face.draws
+    else {
         return FaceValue::default();
     };
     let params = &node.params;
@@ -65,7 +69,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
         };
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
-        handles.push(loom_canvas::body_handle_place(spec.normalize(params[index]), shown));
+        handles.push(loom_canvas::body_handle_place(place(params), shown));
         let words = super::value_words(spec, params[index]);
         if shown {
             parts.push(format!("{} {words}.", spec.label));
@@ -85,6 +89,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, now: Bod
     }
     let picture = BodyPicture {
         shape: shape(of(params)),
+        glow: glow
+            .and_then(|name| d.param_index(name))
+            .map_or(0.0, |index| d.params[index].normalize(params[index])),
         corner,
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();

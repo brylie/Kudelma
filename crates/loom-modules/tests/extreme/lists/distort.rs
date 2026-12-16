@@ -11,6 +11,6 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[(input!(distort:
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
     module: distort::drive::DRIVE.id,
     inputs: Inputs::Any,
-    setting: None,
+    settings: &[],
     reason: DRIVE_LOW_CUT,
 }];

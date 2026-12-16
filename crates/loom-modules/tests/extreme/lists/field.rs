@@ -11,6 +11,6 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[(input!(field::V
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
     module: field::VORONOI.id,
     inputs: Inputs::Busy,
-    setting: None,
+    settings: &[],
     reason: RESTARTS,
 }];

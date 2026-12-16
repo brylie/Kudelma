@@ -26,26 +26,26 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: rand::CHANCE.id,
         inputs: Inputs::Default,
-        setting: Some((param!(rand::CHANCE, "mode"), 1.0)),
+        settings: &[(param!(rand::CHANCE, "mode"), 1.0)],
         reason: "In Latch, a huge trigger is a real rising edge, so it makes a choice, and the lane holds that choice until its next edge.",
     },
     AllInputException {
         module: rand::RANDOM.id,
         inputs: Inputs::Default,
-        setting: None,
+        settings: &[],
         reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
     },
     // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
     AllInputException {
         module: rand::SAMPLE_HOLD.id,
         inputs: Inputs::Busy,
-        setting: Some((param!(rand::SAMPLE_HOLD, "mode"), 0.0)),
+        settings: &[(param!(rand::SAMPLE_HOLD, "mode"), 0.0)],
         reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
     },
     AllInputException {
         module: rand::FRACTAL_NOISE.id,
         inputs: Inputs::Any,
-        setting: None,
+        settings: &[],
         reason: RESTARTS,
     },
 ];

@@ -1,9 +1,8 @@
 //! Bars and Bells against its specification.
 
 use super::*;
+use crate::acoustic::playing::{RATE, bend, held as gate_for, size};
 use loom_core::testing::run;
-
-const RATE: f32 = 48_000.0;
 
 /// The lists that hide a control name the instruments that lack it.
 #[test]
@@ -61,21 +60,13 @@ fn play(bars: &mut Bars, block: usize, pitch: &[f32], gate: &[f32], velocity: &[
 
 /// One note at middle C, held for `held` of `frames` samples.
 fn note(bars: &mut Bars, velocity: f32, held: usize, frames: usize) -> Vec<f32> {
-    let gate: Vec<f32> = (0..frames).map(|i| if i < held { 1.0 } else { 0.0 }).collect();
-    play(bars, 512, &vec![0.0; frames], &gate, &vec![velocity; frames])
-}
-
-/// The size of a part of a sound.
-fn size(sound: &[f32]) -> f32 {
-    (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
-}
-
-/// The largest bend between three samples: a click is a sharp one.
-fn bend(sound: &[f32]) -> f32 {
-    sound
-        .windows(3)
-        .map(|x| (x[0] - 2.0 * x[1] + x[2]).abs())
-        .fold(0.0, f32::max)
+    play(
+        bars,
+        512,
+        &vec![0.0; frames],
+        &gate_for(held, frames),
+        &vec![velocity; frames],
+    )
 }
 
 /// A note rings out with Let ring on, and stops at the gate's end with it

@@ -16,7 +16,7 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
     module: chaos::CHAOTIC_SOURCE.id,
     inputs: Inputs::Busy,
-    setting: Some((param!(chaos::CHAOTIC_SOURCE, "system"), 2.0)),
+    settings: &[(param!(chaos::CHAOTIC_SOURCE, "system"), 2.0)],
     reason: CHAOS_RUNS_ON,
 }];
 

@@ -17,13 +17,13 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: pattern::ESCAPE_TIME.id,
         inputs: Inputs::Default,
-        setting: Some((param!(pattern::ESCAPE_TIME, "set"), 1.0)),
+        settings: &[(param!(pattern::ESCAPE_TIME, "set"), 1.0)],
         reason: ORBITS_START_EARLY,
     },
     AllInputException {
         module: pattern::ESCAPE_TIME.id,
         inputs: Inputs::Default,
-        setting: Some((param!(pattern::ESCAPE_TIME, "set"), 2.0)),
+        settings: &[(param!(pattern::ESCAPE_TIME, "set"), 2.0)],
         reason: ORBITS_START_EARLY,
     },
 ];

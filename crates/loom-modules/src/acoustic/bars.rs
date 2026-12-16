@@ -11,12 +11,7 @@ use loom_core::{
 use loom_dsp::solids::{Instrument, Settings, Solid};
 use loom_rt::Smoothed;
 
-/// The lowest and highest note, in hertz: a pitch beyond them plays at them.
-const LOWEST_HZ: f32 = 8.0;
-const HIGHEST_HZ: f32 = 20_000.0;
-
-/// How long a knob that acts at once takes to arrive, in seconds.
-const GLIDE: f32 = 0.02;
+use super::{GLIDE, STILL, bounded, note, strength};
 
 /// The choices of Instrument that are bars, free at both ends.
 const BARS: &[u32] = &[0, 1, 2, 3];
@@ -24,9 +19,6 @@ const BARS: &[u32] = &[0, 1, 2, 3];
 const TUBES: &[u32] = &[0, 1, 2];
 /// The choices of Instrument whose modes are pairs that beat.
 const PAIRS: &[u32] = &[4, 5];
-
-/// A swing this small is no longer seen.
-const STILL: f32 = 1e-3;
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -57,6 +49,9 @@ static FACE: FaceSpec = FaceSpec {
     mode: Some("instrument"),
     draws: FaceDraw::Body {
         shape: body,
+        // The two halves of a bar sound the same.
+        place: |params| 0.5 * params[Bars::POSITION],
+        glow: None,
         swing: "swing",
         rings: "rings",
     },
@@ -323,18 +318,6 @@ impl Bars {
     }
 }
 
-/// `value` held in parameter `index`'s range, or its default when it is not a
-/// finite number.
-#[inline]
-fn bounded(index: usize, value: f32) -> f32 {
-    let spec = &BARS_AND_BELLS.params[index];
-    if value.is_finite() {
-        value.clamp(spec.min, spec.max)
-    } else {
-        spec.default
-    }
-}
-
 impl Module for Bars {
     /// Takes the running state of another instance (ADR-0022).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -367,15 +350,10 @@ impl Module for Bars {
                 self.let_ring,
             ];
             let [instrument, hardness, place, ring, damp, resonator, beats, let_ring] =
-                core::array::from_fn(|k| bounded(INDICES[k], params[k].at_or(i, own[k])));
+                core::array::from_fn(|k| bounded(&BARS_AND_BELLS.params[INDICES[k]], params[k].at_or(i, own[k])));
             let strike = self.gate.rising(gate[i]).then(|| {
-                let hz = pitch::to_hz(pitch_in[i]);
-                // A pitch that is no number keeps the last note.
-                if hz.is_finite() {
-                    self.hz = hz.clamp(LOWEST_HZ, HIGHEST_HZ);
-                }
-                let speed = velocity[i];
-                if speed.is_finite() { speed.clamp(0.0, 1.0) } else { 0.0 }
+                self.hz = note(pitch_in[i], self.hz);
+                strength(velocity[i])
             });
             let settings = Settings {
                 instrument: instrument_of(instrument),
@@ -401,7 +379,7 @@ impl Module for Bars {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        let value = bounded(index, value);
+        let value = bounded(&BARS_AND_BELLS.params[index], value);
         match index {
             Self::INSTRUMENT => self.instrument = value,
             Self::HARDNESS => self.hardness = value,

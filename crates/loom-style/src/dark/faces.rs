@@ -102,6 +102,7 @@ pub(crate) const FACES: Faces = Faces {
     },
     body: FaceBody {
         band: hex(0x16404A),
+        glow: hex(0x4A3A1C),
         edge: 1.5,
         line: 3.0,
         hold: 3.0,

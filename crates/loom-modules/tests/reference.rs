@@ -418,6 +418,7 @@ fn every_dsp_module_has_a_reference_test() {
     // Add a test above when you add a module to `ALL`.
     let tested = [
         &acoustic::BARS_AND_BELLS,
+        &acoustic::PLUCKED_STRING,
         &phase::PHASE,
         &phase::PHASE_TRIGGER,
         &osc::SINE,

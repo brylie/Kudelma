@@ -177,9 +177,10 @@ struct AllInputException {
     module: &'static str,
     /// The inputs of the runs it excuses.
     inputs: Inputs,
-    /// The setting a run must have to be excused, as `(choice parameter, value)`.
-    /// A run that moves another parameter has the default. `None` is any setting.
-    setting: Option<(ParamKey, f32)>,
+    /// The settings a run must have to be excused, each a `(choice parameter,
+    /// value)`. A run moves one parameter, and the others have their defaults.
+    /// Empty is any setting.
+    settings: &'static [(ParamKey, f32)],
     /// Why the module rightly differs there.
     reason: &'static str,
 }
@@ -194,7 +195,7 @@ impl AllInputException {
                 Inputs::Busy => run.busy,
                 Inputs::DefaultPlaying => !run.busy && run.running,
             }
-            && self.setting.is_none_or(|(name, value)| run.value_of(name) == value)
+            && self.settings.iter().all(|(name, value)| run.value_of(*name) == *value)
     }
 }
 

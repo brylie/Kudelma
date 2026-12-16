@@ -24,6 +24,7 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
     let value = FaceValue {
         picture: FacePicture::Body(BodyPicture {
             shape,
+            glow: 0.5,
             corner: String::new(),
         }),
         ..FaceValue::default()
@@ -32,7 +33,13 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
 }
 
 /// Every body.
-const SHAPES: [BodyShape; 4] = [BodyShape::Bar, BodyShape::Tube, BodyShape::Bowl, BodyShape::Tine];
+const SHAPES: [BodyShape; 5] = [
+    BodyShape::Bar,
+    BodyShape::Tube,
+    BodyShape::Bowl,
+    BodyShape::Tine,
+    BodyShape::String,
+];
 
 /// A free bar stands still at its cords, and both modes are 1 at a free end.
 #[test]
@@ -78,11 +85,41 @@ fn a_swing_stays_in_the_well() {
     }
 }
 
-/// Position goes from the bar's end to its middle.
+/// A handle stands at its share of the body.
 #[test]
-fn position_is_a_place_on_half_the_bar() {
+fn a_handle_stands_at_its_share_of_the_body() {
     let layout = layout();
     let x = |position| layout.handle_centre(handle_place(position, true)).x;
     assert_eq!(x(0.0), layout.plot.x);
-    assert_eq!(x(1.0), layout.plot.x + layout.plot.width * 0.5);
+    assert_eq!(x(0.5), layout.plot.x + layout.plot.width * 0.5);
+    assert_eq!(x(2.0), layout.plot.x + layout.plot.width);
+}
+
+/// Only a string has a body behind it, which is fuller with a larger share, and
+/// which the overlay does not draw again.
+#[test]
+fn a_body_glows_behind_a_string() {
+    let built = |shape, glow| {
+        let mut shapes = Vec::new();
+        let picture = BodyPicture {
+            shape,
+            glow,
+            corner: String::new(),
+        };
+        build(&layout(), &picture, true, &loom_style::DARK, &mut shapes);
+        shapes
+    };
+    let fill = |glow| built(BodyShape::String, glow)[0].fill()[3];
+    assert_eq!(fill(0.0), 0.0);
+    assert!(fill(1.0) > fill(0.5) && fill(0.5) > 0.0);
+    assert_eq!(
+        format!("{:?}", built(BodyShape::Bar, 0.0)),
+        format!("{:?}", built(BodyShape::Bar, 1.0))
+    );
+    let back = format!("{:?}", built(BodyShape::String, 0.5)[0]);
+    assert!(
+        !drawn(BodyShape::String, 0.5, true)
+            .iter()
+            .any(|shape| format!("{shape:?}") == back)
+    );
 }

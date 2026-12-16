@@ -409,6 +409,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.ring.track", Use::Decoration, NONE),
     colour("faces.chain.web", Use::Decoration, NONE),
     colour("faces.body.band", Use::Decoration, NONE),
+    colour("faces.body.glow", Use::Decoration, NONE),
     colour(
         "icons.colour",
         Use::Mark,

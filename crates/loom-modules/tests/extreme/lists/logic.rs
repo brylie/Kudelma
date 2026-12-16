@@ -49,38 +49,38 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: logic::VALUE_STACK.id,
         inputs: Inputs::Default,
-        setting: None,
+        settings: &[],
         reason: "A huge push is a real rising edge, so the store keeps a value and is no longer empty, and the module's job is to keep it. Busy inputs recover only because the pop, the push, and the clear get the same wave.",
     },
     AllInputException {
         module: logic::MEMORY.id,
         inputs: Inputs::Default,
-        setting: Some((param!(logic::MEMORY, "mode"), 2.0)),
+        settings: &[(param!(logic::MEMORY, "mode"), 2.0)],
         reason: "In Data mode, a huge clock remembers a huge input, and the module's job is to keep it. Busy inputs recover only because A and the clock get the same wave.",
     },
     // Event 1 from State 1 to a state in use: 2 (the default), 3, or 4.
     AllInputException {
         module: logic::STATE_MACHINE.id,
         inputs: Inputs::Default,
-        setting: Some((param!(logic::STATE_MACHINE, "state1_event1"), 2.0)),
+        settings: &[(param!(logic::STATE_MACHINE, "state1_event1"), 2.0)],
         reason: STATE_MACHINE_MOVES,
     },
     AllInputException {
         module: logic::STATE_MACHINE.id,
         inputs: Inputs::Default,
-        setting: Some((param!(logic::STATE_MACHINE, "state1_event1"), 3.0)),
+        settings: &[(param!(logic::STATE_MACHINE, "state1_event1"), 3.0)],
         reason: STATE_MACHINE_MOVES,
     },
     AllInputException {
         module: logic::STATE_MACHINE.id,
         inputs: Inputs::Default,
-        setting: Some((param!(logic::STATE_MACHINE, "state1_event1"), 4.0)),
+        settings: &[(param!(logic::STATE_MACHINE, "state1_event1"), 4.0)],
         reason: STATE_MACHINE_MOVES,
     },
     AllInputException {
         module: logic::SHIFT_REGISTER.id,
         inputs: Inputs::Default,
-        setting: None,
+        settings: &[],
         reason: "A huge clock is a real rising edge, after the reset on its frame, so the stages really shift once and keep that step with no later clock. Busy inputs recover only because the clock and the reset get the same wave.",
     },
 ];

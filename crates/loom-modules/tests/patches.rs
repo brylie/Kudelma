@@ -185,6 +185,8 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("pendulum-bells") => (96_000, &[]),
         // 1 s holds the first notes and five turns of the motor.
         Some("vibraphone-motor") => (48_000, &[]),
+        // 1 s holds the first plucks.
+        Some("moving-hand") => (48_000, &[]),
         // 1 s holds two beats: four of Markov's eighth notes on the string.
         Some("markov-strings") => (48_000, &[]),
         // 2 s holds the first chord's 1.5 s swell. The slow moves of the

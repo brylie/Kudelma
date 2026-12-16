@@ -3,7 +3,7 @@
 A string that is plucked, with the body it is tied to, calculated as it is played: guitars, harp, lute, koto, and kora.
 
 - **Kind:** living specification.
-- **Status:** Agreed by Brylie, 2026-12-16. No module is built yet.
+- **Status:** Agreed by Brylie, 2026-12-16.
 - **Catalogue entry:** MT-ACOUS-02. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Plucked strings](../research/2026-12-15-plucked-strings.md).
 - **Advice taken:** the module designer's, 2026-12-15.
@@ -52,7 +52,7 @@ Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
 
 ### Face
 
-The string from bridge to nut, with a dot where it is plucked, which is Position. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it.
+The string from bridge to nut, with a dot where it is plucked, which is Position. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it. The drawing is the [body form](module-faces.md#the-body-form).
 
 ## Recipe
 
@@ -60,11 +60,11 @@ A digital waveguide string (K. Karplus and A. Strong, and D. A. Jaffe and J. O. 
 
 ## Acceptance criteria
 
-- [ ] Each instrument meets the [limits](physical-instruments.md#limits).
-- [ ] A keyboard alone plays it, and velocity changes loudness and brightness.
-- [ ] An LFO on any control that acts at once makes no click.
-- [ ] Harmonic sounds an octave above the note.
-- [ ] Output is the same for every block size and every run.
+- [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-plucked-strings.md).
+- [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).
+- [x] An LFO on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
+- [x] Harmonic sounds an octave above the note (`a_harmonic_sounds_an_octave_up`).
+- [x] Output is the same for every block size and every run (`any_block_size_plays_the_same`).
 
 ## Out of scope
 

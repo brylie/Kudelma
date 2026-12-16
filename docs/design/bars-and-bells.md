@@ -70,11 +70,11 @@ Modal synthesis (J. M. Adrien, 1991), a raised-cosine touch whose time follows H
 
 ## Acceptance criteria
 
-- [ ] Each instrument meets the [limits](physical-instruments.md#limits).
-- [ ] A keyboard alone plays it, and velocity changes loudness and brightness.
-- [ ] An LFO from 1 to 10 Hz on any control that acts at once makes no click.
-- [ ] A choice of Instrument moves no other control.
-- [ ] Output is the same for every block size and every run.
+- [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-struck-bars-and-bells.md).
+- [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness`).
+- [x] An LFO from 1 to 10 Hz on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
+- [x] A choice of Instrument moves no other control, and waits for the strike (`an_instrument_waits_for_the_strike`).
+- [x] Output is the same for every block size and every run (`any_block_size_plays_the_same`).
 
 ## Out of scope
 

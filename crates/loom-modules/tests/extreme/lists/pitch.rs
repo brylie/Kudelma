@@ -10,7 +10,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: pitch::QUANTISE.id,
         inputs: Inputs::Busy,
-        setting: Some((param!(pitch::QUANTISE, "mode"), 1.0)),
+        settings: &[(param!(pitch::QUANTISE, "mode"), 1.0)],
         reason: "In On trigger mode, a huge trigger captures the huge input as a note, and holds it until the next trigger (sample and hold).",
     },
 ];

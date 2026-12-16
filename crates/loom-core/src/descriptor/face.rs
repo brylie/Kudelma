@@ -523,10 +523,16 @@ pub enum FaceDraw {
     },
     /// What rings, the band it swings in, and where it is struck
     /// (module-faces.md, The body form). Its one handle, if it has one, is
-    /// that place, from the end at 0 to the middle at 1.
+    /// that place.
     Body {
         /// What rings, by the module's parameters.
         shape: fn(&[f32]) -> BodyShape,
+        /// Where its handle stands, by the module's parameters: a share of the
+        /// body from its left end, so half is its middle.
+        place: fn(&[f32]) -> f32,
+        /// The parameter that says how much of the sound comes from the body
+        /// behind a string, which glows with it.
+        glow: Option<&'static str>,
         /// The display value of its swing, from 0 at rest to 1.
         swing: &'static str,
         /// The display value of how long its note rings, in seconds; 0 before
@@ -546,6 +552,8 @@ pub enum BodyShape {
     Bowl,
     /// A tine held at one end.
     Tine,
+    /// A string from its bridge, on the left, to its nut, over a body.
+    String,
 }
 
 /// The most notes a chain face draws: as many as a Markov register holds.

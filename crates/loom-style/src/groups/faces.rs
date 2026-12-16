@@ -310,6 +310,9 @@ crate::group! {
     pub struct FaceBody {
         /// The band's fill: decoration, as its edges carry the swing.
         band: Colour,
+        /// The body behind a string, at its full share of the sound:
+        /// decoration, as the Body knob carries the share.
+        glow: Colour,
         /// The band's edges, and the edge of a hold.
         edge: Stroke,
         /// The body's line.
