@@ -230,6 +230,13 @@ opt-level = 3
 [profile.dev.package.loom-test]
 opt-level = 3
 
+[profile.dev.package.loom-analysis]
+opt-level = 3
+
+# The instrument lab's tests render and measure every instrument.
+[profile.dev.package.loom-lab]
+opt-level = 3
+
 [profile.dev.package.rtrb]
 opt-level = 3
 
