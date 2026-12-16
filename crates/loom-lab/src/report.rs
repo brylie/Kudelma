@@ -470,8 +470,8 @@ impl Report {
             );
             let what = format!("most dB an octave differs at a rate of {rate}");
             say(what, Some(was.band), Some(now.band), 0.5, 1);
-            // Which octave it is says little while the difference is small.
-            if (was.band - now.band).abs() > 0.5 {
+            // Which octave it is says little while both differences are small.
+            if was.band.abs().max(now.band.abs()) > 0.5 {
                 let what = format!("Hz of that octave at a rate of {rate}");
                 say(what, Some(was.band_hz), Some(now.band_hz), 0.5, 0);
             }

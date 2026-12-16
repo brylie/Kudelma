@@ -136,6 +136,16 @@ fn soft_notes_and_rates_are_compared() {
             "test: Hz of that octave at a rate of 96000 was 4000, is 8000",
         ]
     );
+    // The same difference in another octave is a change, unless it is small.
+    let mut moved = before.clone();
+    moved.rates[0].band_hz = 8000.0;
+    assert_eq!(
+        moved.changes(&before),
+        ["test: Hz of that octave at a rate of 96000 was 4000, is 8000"]
+    );
+    let mut small = before.clone();
+    (small.rates[0].band, moved.rates[0].band) = (0.1, -0.1);
+    assert!(moved.changes(&small).is_empty());
     before.tuning[0].soft_loudness = None;
     before.tuning[0].soft_cents = None;
     before.rates.clear();
