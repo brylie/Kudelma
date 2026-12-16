@@ -71,7 +71,7 @@ Plays, shows, and measures one sound algorithm without the app ([instrument lab]
 mise run lab                                                  # the live page at http://localhost:8799: play it with the mouse, the letter keys, or a MIDI keyboard
 cargo run --release -p loom-lab -- list                       # each instrument, its source, and its controls
 cargo run --release -p loom-lab -- render crates/loom-lab/scenes/*.scene -o /tmp/lab   # each scene as .wav, .png, .csv, and .json
-cargo run --release -p loom-lab -- measure /tmp/lab/quartet.wav --from 0 --to 0.5 --step 0.01 -o /tmp/attack   # a closer look at one part; also measures a recording
+cargo run --release -p loom-lab -- measure /tmp/lab/string-quartet.wav --from 0 --to 0.5 --step 0.01 -o /tmp/attack   # a closer look at one part; also measures a recording
 cargo run --release -p loom-lab -- render crates/loom-lab/scenes/string-quartet.scene -o /tmp/lab96 --rate 96000   # the same at another sample rate
 cargo run --release -p loom-lab -- sweep reed breath --hz 220 # pitch, level, brightness, and onset at each value of one control
 cargo run --release -p loom-lab -- report --save /tmp/before.json   # tuning, loudness, other sample rates, random controls, and cost of every instrument; after a change, --against /tmp/before.json says what changed

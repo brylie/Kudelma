@@ -102,3 +102,23 @@ fn a_new_string_is_still() {
     wire.set(first, true);
     assert!((0..4800).all(|_| wire.tick(0.0, 1.0).abs() < 1e-3));
 }
+
+/// On a string without stiffness the loss changes a little when the pitch does:
+/// nothing steps as a note slides.
+#[test]
+fn the_loss_follows_a_slide() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        // What the filter leaves of a wave at 6 kHz in one turn.
+        let left = |hz: f32| {
+            let (loss, keep) = nylon(hz, 0.0).losses(rate, &|_| 0.0);
+            keep * loss.does(TAU * 6000.0 / rate).0
+        };
+        let mut hz = 100.0;
+        while hz < 5000.0 {
+            let next = hz * 1.0005;
+            let change = (left(next) / left(hz)).ln().abs();
+            assert!(change < 0.002, "{hz} Hz at {rate}: {change}");
+            hz = next;
+        }
+    }
+}

@@ -479,7 +479,8 @@ fn family() -> [(usize, f32, i32); 6] {
 #[test]
 fn the_family_is_in_tune() {
     for (index, lowest, notes) in family() {
-        for k in (0..=notes).step_by(2) {
+        // Every other note, and the top one, which may be odd.
+        for k in (0..notes).step_by(2).chain([notes]) {
             let hz = lowest * (k as f32 / 12.0).exp2();
             for rate in [44_100.0, 48_000.0, 96_000.0] {
                 let sound = Player::of_scene(Scene::of_one_note(index, hz, 1.6, 1.6), rate).play(1.6);
@@ -506,6 +507,89 @@ fn the_family_has_its_techniques() {
             let peak = sound.iter().fold(0.0f32, |most, x| most.max(x.abs()));
             assert!((0.04..0.5).contains(&peak), "{index} {way:?}: {peak}");
             assert!(at(&sound, 2.9) < 0.05 * peak, "{index} {way:?} rings on");
+        }
+    }
+}
+
+/// A bow too slow to gather speed for the stroke it is asked for still draws a
+/// stroke: it turns at its ends, and not on the way.
+#[test]
+fn a_heavy_stroke_fits_the_bow() {
+    let mut arm = Arm::new(0.55, RATE);
+    let mut turns = 0;
+    let mut top = 0.0f32;
+    let mut way = arm.way;
+    for _ in 0..10 * RATE as usize {
+        let (speed, _) = arm.tick(0.96, 0.0, true, true, 0.5, true);
+        top = top.max(speed.abs());
+        turns += usize::from(arm.way != way);
+        way = arm.way;
+    }
+    assert!((1..10).contains(&turns), "{turns} turns in 10 seconds");
+    assert!(top > 0.4, "{top} m/s");
+}
+
+/// A bowed note that starts while a finger is still on the string takes the
+/// finger away.
+#[test]
+fn a_bowed_note_lifts_the_finger() {
+    let fiddle = |taken: Technique| {
+        let mut fiddle = Fiddle::new(&VIOLA, RATE);
+        let mut controls: Vec<f32> = VIOLA_ENTRY.controls.iter().map(|control| control.default).collect();
+        for (way, samples) in [(Technique::Plucked, 96), (taken, 1)] {
+            controls[number("technique")] = technique(way);
+            for i in 0..samples {
+                fiddle.tick(&Play {
+                    strike: i == 0,
+                    gate: true,
+                    hz: 220.0,
+                    velocity: 1.0,
+                    controls: &controls,
+                });
+            }
+        }
+        (fiddle.touching, fiddle.slipping)
+    };
+    assert_eq!(fiddle(Technique::Long), (0.0, 0.0));
+    let (touching, slipping) = fiddle(Technique::Plucked);
+    assert!(touching > 0.9 * TOUCHES && slipping == 1.0);
+}
+
+/// A strike while the string moves to a new length does not stop it on the
+/// way.
+#[test]
+fn a_strike_lets_the_string_arrive() {
+    let mut fiddle = Fiddle::new(&VIOLA, RATE);
+    let mut look = |place: f32, samples: u32| {
+        fiddle.look(220.0, 0.2, 0.5, place, [true, true]);
+        for _ in 0..samples {
+            fiddle.nut.read();
+            fiddle.bridge.read();
+        }
+        [&fiddle.nut, &fiddle.bridge].map(|half| half.delay)
+    };
+    // While the bow moves, the loss is made anew at every fourth look. If the
+    // bow stops at that look, nothing is left to do but to arrive.
+    let last = 0.2;
+    let mut settled = [0.0; 2];
+    for _ in 0..12 {
+        settled = look(last, LOOK);
+    }
+    for moves in 0..4 {
+        for _ in 0..12 {
+            look(0.1, LOOK);
+        }
+        for step in 0..moves {
+            look(0.11 + 0.01 * step as f32, LOOK);
+        }
+        // The strike comes 5 samples after the bow's last move.
+        look(last, 5);
+        let mut struck = [0.0; 2];
+        for _ in 0..12 {
+            struck = look(last, LOOK);
+        }
+        for (a, b) in struck.iter().zip(settled) {
+            assert!((a - b).abs() < 0.01, "after {moves} moves: {struck:?}, not {settled:?}");
         }
     }
 }

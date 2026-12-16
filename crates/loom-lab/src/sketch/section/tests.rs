@@ -159,3 +159,13 @@ fn each_player_is_in_time_and_in_tune() {
     assert!(latest < 0.1, "{latest} s");
     assert!(worst < 5.0, "{worst} cents");
 }
+
+/// However the controls move, a dozen players at one time stay under the lab's
+/// limit.
+#[test]
+fn a_section_stays_under_the_limit() {
+    for id in ["violins", "violas", "cellos", "double-basses"] {
+        let run = crate::report::random(find(id).unwrap(), crate::report::RANDOM_SECONDS);
+        assert_eq!(run.limited, 0, "{id}: peak {}", run.peak);
+    }
+}

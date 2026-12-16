@@ -22,6 +22,9 @@ pub(super) enum Part {
     HighCut(f32),
 }
 
+/// The highest a section's frequency goes, as a share of the sample rate.
+const HIGHEST: f32 = 0.45;
+
 /// What sets one body apart.
 pub(super) type Body = [Part; PARTS];
 
@@ -90,7 +93,8 @@ impl Part {
             Self::Peak(hz, _, q) => (hz, q),
             Self::LowCut(hz) | Self::HighCut(hz) => (hz, FRAC_1_SQRT_2),
         };
-        let (sin, cos) = (TAU * hz / rate).sin_cos();
+        // Above half the rate there is no filter, so a section stops short of it.
+        let (sin, cos) = (TAU * (hz / rate).min(HIGHEST)).sin_cos();
         let alpha = sin / (2.0 * q);
         let (forward, a0, a2) = match self {
             Self::Peak(_, db, _) => {

@@ -181,10 +181,14 @@ impl Make {
     /// The highest notes have fewer than `FEWEST`.
     fn high_number(&self) -> f32 {
         let most = (16_000.0 / self.hz).max(2.0);
-        let fewest = FEWEST.min(most.floor());
-        let wanted = self.high_hz / self.hz;
-        let wanted = if self.stiffness > 0.0 { wanted.round() } else { wanted };
-        wanted.min(most).max(fewest)
+        let wanted = self.whole(self.high_hz / self.hz);
+        let fewest = if self.stiffness > 0.0 { most.floor() } else { most };
+        wanted.min(most).max(FEWEST.min(fewest))
+    }
+
+    /// `number` as a partial of this string: a whole one on a stiff string.
+    fn whole(&self, number: f32) -> f32 {
+        if self.stiffness > 0.0 { number.round() } else { number }
     }
 
     /// The loss filter and its gain at `rate`. `read` says what reading the
@@ -193,7 +197,7 @@ impl Make {
         let turn = TAU * self.hz / rate;
         let number = self.high_number();
         let high = (turn * number).min(0.8 * PI);
-        let between = (self.middle_hz / self.hz).round().clamp(2.0, number);
+        let between = self.whole(self.middle_hz / self.hz).clamp(2.0, number);
         // How much less than the first a partial keeps in one turn round the
         // string, as a power of e.
         let lost = |seconds: f32| LN_1000 / (seconds.max(0.01) * self.hz);

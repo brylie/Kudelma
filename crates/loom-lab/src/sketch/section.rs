@@ -73,7 +73,7 @@ const ROCKED_APART: f32 = 25.0;
 
 /// The level of the section beside one player's, so that a dozen players at one
 /// time stay under the lab's limit.
-const LEVEL: f32 = 0.5;
+const LEVEL: f32 = 0.4;
 
 /// Samples between two looks at what moves slowly.
 const LOOK: u32 = 32;

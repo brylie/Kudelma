@@ -298,6 +298,10 @@ const USUAL: f32 = 2.0;
 /// worked out at every fourth sample only.
 const SLOW: f32 = 0.002;
 
+/// How near a delay must come to where it is going, in samples. The sum of many
+/// small steps is not exact.
+const THERE: f32 = 0.002;
+
 /// Half of a string: the wave that runs from the bow to one end and back.
 struct Half {
     line: Box<[f32]>,
@@ -305,6 +309,8 @@ struct Half {
     delay: f32,
     /// What the delay moves by in each sample until the next look.
     step: f32,
+    /// Where the delay is going.
+    to: f32,
     whole: usize,
     weights: [f32; 6],
 }
@@ -317,6 +323,7 @@ impl Half {
             write: 0,
             delay: 4.0,
             step: 0.0,
+            to: 4.0,
             whole: 4,
             weights: weights(0.0),
         }
@@ -325,6 +332,7 @@ impl Half {
     /// Moves to `delay` samples, over the next look or at once.
     fn aim(&mut self, delay: f32, now: bool) {
         let delay = delay.clamp(3.0, self.line.len() as f32 - 4.0);
+        self.to = delay;
         if now {
             self.delay = delay;
             self.step = 0.0;
@@ -334,6 +342,16 @@ impl Half {
             if self.step.abs() < 1e-7 {
                 self.step = 0.0;
             }
+        }
+    }
+
+    /// Stops where it was going, or goes on if a strike made this look early and
+    /// it is still on its way.
+    fn arrive(&mut self) {
+        if (self.to - self.delay).abs() < THERE {
+            self.step = 0.0;
+        } else {
+            self.aim(self.to, false);
         }
     }
 
@@ -368,6 +386,10 @@ impl Half {
         self.write = (self.write + 1) & (self.line.len() - 1);
     }
 }
+
+/// The most of its length a bow may need to slow down, so that it never has to
+/// turn both ways at once. A little less than half.
+const HALF_A_BOW: f32 = 0.49;
 
 /// The arm: how fast the bow moves, how it is weighted, and how much of it is
 /// used.
@@ -425,7 +447,10 @@ impl Arm {
         self.moved += self.smooth * (moved - self.moved);
         let mut drawn = if gate { drawn } else { 0.0 };
         if turns {
-            drawn *= self.way;
+            // A bow that gathers speed slowly draws no faster than lets it speed
+            // up in one half of its length and slow down in the other.
+            let fits = (2.0 * HALF_A_BOW * most * self.length).sqrt();
+            drawn = drawn.clamp(-fits, fits) * self.way;
             // The bow slows down in time to turn at its end.
             let needs = drawn * drawn / (2.0 * most) / self.length;
             if drawn > 0.0 && self.used + needs >= 1.0 || drawn < 0.0 && self.used - needs <= 0.0 {
@@ -722,18 +747,24 @@ impl Fiddle {
             // The loss costs the most to work out. While things move a little it
             // gets a new one at every fourth look. The pitch is right at each.
             self.looks += 1;
-            if self.looks >= 4 || (hz / self.lossy[0] - 1.0).abs() > 0.01 {
+            let jumped = (hz / self.lossy[0] - 1.0).abs() > 0.01;
+            if self.looks >= 4 || jumped {
                 (self.looks, self.lossy) = (0, asked);
-                let (near, far) = split(&self.loss);
-                let (near, far) = (weights(near.fract()), weights(far.fract()));
-                let read = |turn: f32| reading_loss(&near, turn) + reading_loss(&far, turn);
-                (self.loss, self.keep) = make(hz, self.rings).losses(self.rate, &read);
+                // The loss depends on where the waves are read, and that on the
+                // loss. After a jump the last one says little, so it goes twice.
+                for _ in 0..if jumped { 2 } else { 1 } {
+                    let (near, far) = split(&self.loss);
+                    let (near, far) = (weights(near.fract()), weights(far.fract()));
+                    let read = |turn: f32| reading_loss(&near, turn) + reading_loss(&far, turn);
+                    (self.loss, self.keep) = make(hz, self.rings).losses(self.rate, &read);
+                }
             }
             let (near, far) = split(&self.loss);
             self.bridge.aim(near, new);
             self.nut.aim(far, new);
         } else {
-            (self.bridge.step, self.nut.step) = (0.0, 0.0);
+            self.bridge.arrive();
+            self.nut.arrive();
         }
         let speed = speed.abs();
         self.force = weight * most_weight(speed, place);
@@ -840,6 +871,10 @@ impl Instrument for Fiddle {
             if self.technique == Technique::Plucked {
                 self.slipping = 1.0;
                 self.touching = TOUCHES;
+            } else {
+                // The bow takes the finger's place.
+                self.slipping = 0.0;
+                self.touching = 0.0;
             }
             self.wait = 0;
         }

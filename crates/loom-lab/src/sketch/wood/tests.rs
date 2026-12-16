@@ -49,3 +49,19 @@ fn both_waves_come_out_together() {
         assert_eq!(body != 0.0, i >= PARTS - 1, "{i}: {body}");
     }
 }
+
+/// A body dies away at every sample rate the lab takes, even where its cut is
+/// above half of the rate.
+#[test]
+fn every_body_is_stable_at_every_rate() {
+    for body in [VIOLIN, VIOLA, CELLO, BASS, GAMBA, ERHU] {
+        for rate in [8_000.0, 11_025.0, 12_000.0, 16_000.0, 48_000.0, 192_000.0] {
+            let mut wood = Wood::new(&sized(&body, 0.9), rate);
+            let sound: Vec<f32> = (0..rate as usize)
+                .map(|i| wood.tick(if i == 0 { 1.0 } else { 0.0 }).1)
+                .collect();
+            let end = &sound[sound.len() - 100..];
+            assert!(end.iter().all(|x| x.abs() < 1e-3), "{rate}: {}", end[0]);
+        }
+    }
+}

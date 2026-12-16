@@ -35,8 +35,8 @@ A section has a **vibrato** control, which one player does not. A patch can rock
 |---|---:|---:|---:|---:|---|
 | Pitch of the section, seven notes, at 44.1, 48, and 96 kHz | 2.7 cents | 1.0 | 2.2 | 1.6 | 5 cents |
 | Softest to loudest note | 5.2 dB | **6.1 dB** | 4.0 dB | 4.9 dB | 6 dB, as proposed |
-| 44.1 and 96 kHz, worst octave | **2.9 dB** | **2.0 dB** | 0.6 dB | 0.6 dB | 1.5 dB, as proposed |
-| Random controls, 20 s, peak | 0.98 | 0.96 | 0.96 | 0.99 | 1 |
+| 44.1 and 96 kHz, worst octave | **2.8 dB** | **2.0 dB** | 0.8 dB | 0.6 dB | 1.5 dB, as proposed |
+| Random controls, 20 s, peak | 0.77 | 0.82 | 0.84 | 0.80 | 1 |
 | One note with eight players | 1.97% | 1.97% | 1.91% | 1.97% | **0.3% for one voice** |
 | 64 notes with eight players | 131% | 130% | 131% | 130% | **16%** |
 | Memory of one copy, with room for twelve | 236 KB | 236 KB | 236 KB | 236 KB | **64 KB for one voice** |
@@ -45,7 +45,7 @@ A section has a **vibrato** control, which one player does not. A patch can rock
 
 **Each player alone** was measured too, all twelve of each section, at middle C and at a high note, at three sample rates. Each speaks within 65 ms, however late they come in, and is within 4.8 cents of their own tuning. A test holds this.
 
-**The report's onset does not fit a section.** It reads up to 260 ms, and 1,230 ms once. It is the time until the level is within 6 dB of its highest, and a section swells by chance long after everybody plays.
+**The report's onset does not fit a section.** It reads up to 260 ms. It is the time until the level is within 6 dB of its highest, and a section swells by chance long after everybody plays.
 
 ## What was learned
 
