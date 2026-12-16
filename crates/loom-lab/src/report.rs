@@ -449,6 +449,32 @@ impl Report {
             if was.loudness.is_some() {
                 say(format!("loudness at {hz} Hz"), was.loudness, now.loudness, 0.5, 1);
             }
+            if was.soft_loudness.is_some() {
+                let what = format!("loudness of a soft note at {hz} Hz");
+                say(what, was.soft_loudness, now.soft_loudness, 0.5, 1);
+                let what = format!("cents off of a soft note at {hz} Hz");
+                say(what, was.soft_cents, now.soft_cents, 0.5, 1);
+            }
+        }
+        for now in &self.rates {
+            let Some(was) = before.rates.iter().find(|was| was.rate == now.rate) else {
+                continue;
+            };
+            let rate = now.rate;
+            say(
+                format!("most cents off at a rate of {rate}"),
+                was.cents,
+                now.cents,
+                0.5,
+                1,
+            );
+            let what = format!("most dB an octave differs at a rate of {rate}");
+            say(what, Some(was.band), Some(now.band), 0.5, 1);
+            // Which octave it is says little while the difference is small.
+            if (was.band - now.band).abs() > 0.5 {
+                let what = format!("Hz of that octave at a rate of {rate}");
+                say(what, Some(was.band_hz), Some(now.band_hz), 0.5, 0);
+            }
         }
         let count = |x: u32| Some(f64::from(x));
         let (was, now) = (&before.random, &self.random);

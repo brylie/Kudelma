@@ -221,7 +221,7 @@ impl Scene {
         if scene.voices().iter().any(|&voice| voice >= MOST_VOICES) {
             return Err(SceneError {
                 line: 0,
-                problem: format!("more than {MOST_VOICES} notes sound at once"),
+                problem: format!("more than {MOST_VOICES} notes of one instrument sound at once"),
             });
         }
         Ok(scene)

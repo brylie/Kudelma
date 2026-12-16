@@ -68,7 +68,7 @@ fn notes_share_voices_when_they_can() {
     let crowd = "note = 0 1 100\n".repeat(MOST_VOICES + 1);
     assert_eq!(
         problem(&format!("instrument = reed\n{crowd}")),
-        "more than 16 notes sound at once"
+        "more than 16 notes of one instrument sound at once"
     );
 }
 
@@ -110,4 +110,13 @@ fn a_scene_holds_several_instruments() {
     assert!(problem(bad).starts_with("line 4: shaker has no \"breath\""));
     assert!(problem("instrument = reed\nlevel = 40").contains("-60 to 12 dB"));
     assert!(problem("instrument = reed\nnote = 0 1 220 2").contains("velocity from 0 to 1"));
+}
+
+/// Each part of a scene has voices of its own, so an ensemble can have more
+/// notes at once than one instrument.
+#[test]
+fn each_part_has_its_own_voices() {
+    let part = format!("instrument = reed\n{}", "note = 0 1 100\n".repeat(MOST_VOICES));
+    let scene = Scene::parse(&(part.clone() + &part)).unwrap();
+    assert_eq!(scene.notes.len() + scene.others[0].notes.len(), 2 * MOST_VOICES);
 }

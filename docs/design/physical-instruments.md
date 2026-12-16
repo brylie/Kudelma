@@ -146,20 +146,20 @@ The [catalogue](../product/instrument-catalogue.md#the-order) orders the work in
 3. its picture and numbers have been compared with published measurements, or with a recording whose terms allow it, and the differences are written down;
 4. it plays from a keyboard alone, and from an LFO and a random source, in scenes kept in the repository;
 5. the new foundation has tests of its own, and names its method, source, and year;
-6. every earlier instrument does as well as before: `loom-lab report --against` compares it with a report saved from `main` on the same machine;
+6. every earlier instrument does as well as before: `loom-lab report --against` compares it with a report saved from `main` on the same machine, or, for one that an earlier step of the same stage added, from the last commit of that step;
 7. its snapshot in `docs/research/` is written, and it is on the listening list.
 
 The relatives of the first instrument meet points 1 to 4 too.
 
 **The gate is a gate of the lab.** A step that passes it is finished, with no module yet, and the next step can start. Its commits hold the sketch or the algorithm, its tests and scenes, and its snapshot. A stage is one pull request with at least one commit for each step, and its description holds the draft of each family's specification that is not yet agreed.
 
-**The module follows.** When Brylie agrees to the specification of a family, building its modules, faces, help, and example patch goes before any new step, in the pull request of the stage that is open.
+**The module follows.** When Brylie agrees to the specification of a family, building its modules, faces, help, and example patch goes before any new step, in the pull request of the stage that is open. With no stage open, as after the last one, it gets a pull request of its own.
 
 ### Working without stopping
 
 A coding agent can work through the whole order alone, with [natural places to stop, review, and merge](../product/instrument-catalogue.md#the-order). These rules keep it going, and keep it honest:
 
-1. **One step at a time, in order,** each in one or more commits of its own. A stage is one pull request, opened when the whole stage is finished. Branch from `main`. A stage that needs an unmerged one branches from that stage's branch, and says so in its pull request. *Why:* the steps of a stage are judged together, and fewer, bigger reviews cost Brylie less time.
+1. **One step at a time, in order,** each in one or more commits of its own. A stage is one pull request, ready for review when the whole stage is finished. It may open as a draft before that, and it does so when the first specification is drafted, so the draft has a place. Branch from `main`. A stage that needs an unmerged one branches from that stage's branch, and says so in its pull request. *Why:* the steps of a stage are judged together, and fewer, bigger reviews cost Brylie less time.
 2. **Brylie's listening does not block the next step.** Each stage's pull request has a listening list: which scenes to play, how to play the instrument in the lab, what to listen for, and what the agent is unsure of. Never write that something sounds good. An agent cannot hear; write what was measured.
 3. **What Brylie hears comes first.** When Brylie says that an instrument needs work, that goes before any new step.
 4. **The agent works at most one stage ahead of Brylie's review.** After that it improves what exists instead of adding more. *Why:* a wrong foundation is cheap to change under one stage and costly under three.

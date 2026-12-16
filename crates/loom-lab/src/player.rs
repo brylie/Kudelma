@@ -14,7 +14,8 @@ pub const LOWEST: f32 = 30.0;
 /// celesta's top C, at 4186 Hz.
 pub const HIGHEST: f32 = 5000.0;
 
-/// The most notes a scene can hold at once.
+/// The most notes one instrument of a scene can hold at once. Each part of a
+/// scene has its own, so a whole ensemble can play.
 pub const MOST_VOICES: usize = 16;
 
 /// How many notes the page can hold at once.

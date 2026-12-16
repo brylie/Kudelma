@@ -16,8 +16,8 @@
 //!
 //! **The hand.** One control is where the hand is. Moving it shakes the
 //! instrument, by how sharply it turns, or scrapes it, by how far it goes. A
-//! note does the same by itself: the key down is one stroke, and the key up is
-//! the lighter one back.
+//! note does the same by itself. The key down is one stroke. The key up is the
+//! lighter one back on a shaken instrument, and ends the stroke on the güiro.
 
 use super::ring::{Mallet, Ring};
 use super::{per_sample, share};

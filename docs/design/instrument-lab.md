@@ -73,7 +73,7 @@ It also prints a summary of about ten lines, which is enough for most questions.
 
 `loom-lab` renders scenes, measures them and recordings, and serves the page.
 
-A **scene** is a small text file: one or more instruments, each with its settings, an LFO, a random source, and its notes. Notes that overlap play on separate voices. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
+A **scene** is a small text file: one or more instruments, each with its settings, an LFO, a random source, and its notes. Notes that overlap play on separate voices. Each instrument has up to 16. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
 
 ```text
 instrument = bowed-string

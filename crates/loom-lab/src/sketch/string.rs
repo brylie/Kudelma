@@ -184,8 +184,10 @@ impl Loop {
         let hz = make.hz;
         let turn = TAU * hz / rate;
         // The high partial is a whole number of times the first, and where
-        // every rate can hold it.
-        let number = (make.high_hz / hz).round().clamp(FEWEST, (16_000.0 / hz).max(2.0));
+        // every rate can hold it. The highest notes have fewer than `FEWEST`.
+        let most = (16_000.0 / hz).max(2.0);
+        let fewest = FEWEST.min(most.floor());
+        let number = (make.high_hz / hz).round().min(most).max(fewest);
         let high = (turn * number).min(0.8 * PI);
         let between = (make.middle_hz / hz).round().clamp(2.0, number);
         // How much less than the first a partial keeps in one turn round the
