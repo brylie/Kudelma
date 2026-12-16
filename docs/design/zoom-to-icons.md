@@ -21,7 +21,7 @@ Zoom out, and each module becomes its icon while the player's own layout closes 
 
 **Everyone works at the same levels of abstraction, by sight or by ear.** This is the main goal, and it decides between two designs when the rest is equal (Brylie, 2026-12-16).
 
-A canvas that only drops detail does not give this. Its tiles keep their full size, so they become large empty boxes, and most of the patch is still off screen.
+A canvas that only drops detail does not give this. Its tiles keep their full size, so they become large empty boxes, and half of the library patches still do not fit on the screen.
 
 ## Words
 
@@ -73,7 +73,7 @@ These are the [outline's levels](canvas-accessibility.md#2-levels-of-detail), in
 The method is the one of [Tidy layout](tidy-layout.md#one-method-for-both-views), with icons in place of tiles.
 
 1. **It is the player's layout, tightened.** A module whose left edge is left of another's is never right of it in icons view, and one whose top edge is above another's is never below it. They may come to share a column or a row. *Why:* the player placed the modules, and finds them by that place. The [library picture](patch-library.md#the-picture) sorts by signal flow instead, because its reader has never seen the canvas.
-2. **Columns first, then rows.** Modules are taken by their left edge. Each goes in the first column that keeps rule 1 and is at least one column right of every module already placed that shares some height with it on the canvas, or that has a cable or a modulation to or from it. Rows follow in the same way, by top edge, among modules in the same column. Where two modules [stand apart](tidy-layout.md#words) on the canvas, a small gap stays between them: 40 px more between columns, or 44 px more between rows. *Why:* modules that sit side by side stay side by side, and a cable is never hidden between two icons of one column. The small gaps show which modules belong together and the order of the flow, and the player still knows where they are (Brylie, 2026-12-16).
+2. **Columns first, then rows.** Modules are taken by their left edge. Each goes in the first column that keeps rule 1 and is at least one column right of every module already placed that shares some height with it on the canvas, or that has a cable or a modulation to or from it. Rows follow in the same way, by top edge, among modules in the same column. Where two modules [stand apart](tidy-layout.md#words) on the canvas, a small gap stays between them: 40 px more between columns, or 44 px more between rows. *Why:* modules that sit side by side stay side by side, and a cable is never hidden between two icons of one column. The small gaps show which modules belong together and the order of the flow, and the player still knows where they are (Brylie, 2026-12-16, through the navigator).
 3. **Equal places go by module ID.** Two modules at the same place take two rows, the lower ID first. *Why:* the same patch always gives the same picture, and no icon covers another.
 4. **It is never saved.** It is worked out from the tiles' places, when one of them, or a cable, changes. *Why:* two sets of places would drift apart.
 5. **Sizes are the `picture` tokens** of the library picture: the square, the icon, the radius, the lines, and 11 px names. A column is `picture.square` plus `picture.column_gap`, and a row is `picture.row`. No name is left out at 100%. *Why:* a player who knows the pictures on the site can read this view at once.

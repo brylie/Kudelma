@@ -15,7 +15,7 @@ One command takes the extra space out of a patch and keeps the order the player 
 
 ## Goal
 
-"On a lot of the included patches there is too much space between the modules, so it is hard to pan around in them. I want them closer together, and I still want to know where everything is." (from Brylie, 2026-12-16)
+Many patches have gaps that are too big, and that makes it hard to pan around in them. The player wants the modules closer together, and still wants to know where everything is (Brylie, 2026-12-16, through the navigator).
 
 ## Words
 
@@ -45,7 +45,7 @@ The command is in the [canvas context menu](panels.md#canvas-context-menu) of a 
 3. **Gaps are small, and the same everywhere:** 60 units between columns and 30 between rows, `tile::COLUMN_GAP` and `tile::ROW_GAP`. *Why:* [automatic placement](auto-placement.md) uses the same two, so a tidied patch and a new one look alike.
 4. **Modules that stand apart keep a gap twice as large.** *Why:* the space is how the player shows where one part ends and the next begins.
 5. **A gap never grows.** Where the player's own gap is smaller, it stays. *Why:* a command that takes out space must not make a patch larger.
-6. **Every place is on the grid,** and no two modules overlap that did not overlap before.
+6. **Every place is on the grid,** and no two modules overlap that did not overlap before. One exception: in a selection, a module whose edge is level with that of a module that does not move keeps that edge, on the grid or not (rules 1 and 12).
 7. **It repeats until nothing moves.** *Why:* closing one gap can make another one look like a gap between parts. Using the command a second time then changes nothing.
 
 ### The command
@@ -90,7 +90,8 @@ They are our own files, so they can be tidied first and on their own, before the
 | | Now | Tidied |
 |---|---|---|
 | Empty, the middle patch of 63 | 78% | 65% |
-| Patches that fit whole on a canvas of 1,280 by 720 px at 68% zoom | 31 of 63 | 40 of 63 |
+| Patches that fit whole on a canvas of 1,280 by 720 px at 82% zoom, where a patch opens | 8 of 63 | 25 of 63 |
+| The same, at 68% zoom | 31 of 63 | 40 of 63 |
 | Area of all levels together | 2.0 | 1 |
 
 No patch gets larger, and 4 do not change. The ones with the most to gain:
@@ -98,7 +99,7 @@ No patch gets larger, and 4 do not change. The ones with the most to gain:
 | Patch, or sub-patch | Empty now | Size now | Size tidied | Smaller by |
 |---|---|---|---|---|
 | The drum voice sub-patch, in Broken Beat, Drum Voice, and Mandelbrot Kit | 91% | 4,485 x 1,455 | 2,385 x 780 | 3.5 times |
-| Shepard Drift | 90% | 3,045 x 1,775 | 1,695 x 1,125 | 2.8 times |
+| Shepard Drift | 90% | 3,045 x 1,775 | 1,695 x 1,095 | 2.9 times |
 | Polymeter | 89% | 4,005 x 2,375 | 2,355 x 1,320 | 3.1 times |
 | Crushed Drums | 89% | 3,525 x 2,375 | 1,920 x 1,755 | 2.5 times |
 | Chaos Groove | 89% | 4,965 x 2,255 | 3,105 x 1,755 | 2.1 times |
@@ -118,7 +119,7 @@ In 17 patches, 169 modules are off the grid, because their files were written by
 
 ## Re-arranging by the flow
 
-A second command could forget the player's places and place every module by the signal, as [automatic placement](auto-placement.md) does. It is not worth having: on the 63 patches the result is larger than Tidy layout's in 41 and smaller in 5, it makes 5 patches larger than they are now, and the player has to learn their patch again.
+A second command could forget the player's places and place every module by the signal, as [automatic placement](auto-placement.md) does. It is not worth having: on the 63 patches the result is larger than Tidy layout's in 41 and smaller in 5, it makes 5 patches larger than they are now, and the player has to learn their patch again. It does not help the cables either: 18% of connected pairs pass behind a tile, against 19%. It does give a smaller result for Crushed Drums, Panned Drums, and Pendulum Bells, so those three can be placed by the flow when the included patches are tidied.
 
 ## Acceptance criteria
 
@@ -141,6 +142,6 @@ A second command could forget the player's places and place every module by the 
 
 ## Open points
 
-1. **The key.** Leaning: T, a single letter on the canvas, as A, F, O, and M are.
+1. **The key.** Leaning: T, a single letter on the canvas, as A, F, O, and M are. The app's code gives it no other use today.
 2. **The included patches first?** Leaning: yes, in a change of its own, with a look at each picture.
 3. **Room for many cables.** Leaning: keep 60 units, and try a wider gap beside a module that feeds four rows or more.
