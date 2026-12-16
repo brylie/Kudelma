@@ -6,8 +6,10 @@ interface Props {
   /** The title and description for link previews, when they differ. */
   shareTitle?: string;
   shareDescription?: string;
+  /** The front page: its sections reach from edge to edge. */
+  front?: boolean;
 }
-const { title, description, shareTitle = title, shareDescription = description } = Astro.props;
+const { title, description, shareTitle = title, shareDescription = description, front = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 ---
 <!doctype html>
@@ -22,13 +24,13 @@ const base = import.meta.env.BASE_URL;
   <meta property="og:type" content="website">
   <link rel="stylesheet" href={`${base}style.css`}>
 </head>
-<body>
+<body class:list={{ front }}>
   <header class="top">
     <a class="brand" href={base}>LoomDSP</a>
     <nav aria-label="Main">
-      <a href={`${base}#why`}>Why</a>
-      <a href={`${base}#download`}>Download</a>
+      <a href={`${base}#listen`}>Listen</a>
       <a href={`${base}library/`}>Patches</a>
+      <a href={`${base}#get`}>Get it</a>
       <a href={`${base}#learn`}>Learn</a>
       <a href="https://github.com/brylie/LoomDSP">GitHub</a>
     </nav>

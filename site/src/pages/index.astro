@@ -1,26 +1,50 @@
 ---
-// The front page. Its text is the plain-HTML page it was before the site
-// moved to Astro; only the links go through the base path.
+// The front page. The patches it plays are listed in lib/featured.json, and
+// every word about a patch comes from the library's own data (site/README.md).
 import Base from "../layouts/Base.astro";
+import Clip from "../components/Clip.astro";
+import { detail } from "../lib/library.js";
+import featured from "../lib/featured.json";
 const base = import.meta.env.BASE_URL;
+const hero = detail(featured.hero);
+const gallery = featured.gallery.map((stem) => ({ stem, ...detail(stem) }));
 ---
 <Base
+  front
   title="LoomDSP: a free modular synthesizer and sound lab"
-  description="LoomDSP is a free, open-source modular synthesizer and sound lab. Patch it, play it live with MIDI, and share it. Early alpha."
+  description="LoomDSP is a free, open-source modular synthesizer and sound lab. Build living patches, play them live with MIDI, and share them. Early alpha."
   shareTitle="LoomDSP"
-  shareDescription="Patch it, play it live, share it. A free, open-source modular synthesizer and sound lab.">
+  shareDescription="Build music that plays itself. A free, open-source modular synthesizer and sound lab.">
     <section class="hero">
-      <p class="badge">Early alpha</p>
-      <h1>Patch it. Play it live. Share it.</h1>
-      <p class="lead">LoomDSP is a free, open-source modular synthesizer and sound lab. Build instruments and effects by connecting small modules on a canvas. Hear every change as you make it. Then play the result with a MIDI keyboard.</p>
-      <p class="actions">
-        <a class="button" href="#download">Download</a>
-        <a class="button ghost" href="https://github.com/brylie/LoomDSP">View on GitHub</a>
-      </p>
-      <img class="shot" src={`${base}images/readme-subtractive.png`} width="2720" height="1320" alt="A subtractive synth patched in the LoomDSP desktop app: a MIDI note, an oscillator, a filter, two envelopes, and an amplifier, with the filter's controls in the inspector.">
+      <div class="wrap">
+        <p class="badge">Early alpha</p>
+        <h1>Build music that plays itself.</h1>
+        <p class="lead">LoomDSP is a free modular synthesizer for your computer. Connect small modules, hear every change as you make it, and play the result live.</p>
+        <div class="actions">
+          <Clip stem={featured.hero} name={hero.name} label="Hear this patch" big />
+          <a class="button ghost" href="#get">Get LoomDSP</a>
+        </div>
+      </div>
+      <img class="canvas" src={`${base}images/patch-${featured.hero}.png`} width="2880" height="1300" alt={`The patch ${hero.name} in LoomDSP. ${hero.description}`}>
     </section>
 
-    <section id="who">
+    <section id="listen" class="wrap">
+      <h2>Press play</h2>
+      <p class="lead">Nobody is playing these. Each patch makes its own music, and you can open it and change anything.</p>
+      <ul class="gallery">
+        {gallery.map((patch) => (
+          <li>
+            <img src={`${base}images/patch-${patch.stem}.png`} width="1200" height="750" loading="lazy" alt={`Part of the patch ${patch.name} in LoomDSP`}>
+            <h3><a href={`${base}library/${patch.stem}/`}>{patch.name}</a></h3>
+            <p>{patch.description}</p>
+            <Clip stem={patch.stem} name={patch.name} label="Listen" />
+          </li>
+        ))}
+      </ul>
+      <p><a href={`${base}library/`}>See every patch in the library</a></p>
+    </section>
+
+    <section id="who" class="wrap">
       <h2>Who it is for</h2>
       <ul class="cards">
         <li><h3>Live performers</h3><p>Play patches on stage with your MIDI controllers. Change them while they sound.</p></li>
@@ -30,7 +54,7 @@ const base = import.meta.env.BASE_URL;
       </ul>
     </section>
 
-    <section id="why">
+    <section id="why" class="wrap">
       <h2>What makes it different</h2>
       <ul class="points">
         <li><strong>Edit while it plays.</strong> Add, remove, and rewire modules during a performance with no dropouts.</li>
@@ -47,20 +71,17 @@ const base = import.meta.env.BASE_URL;
       </figure>
     </section>
 
-    <section id="download">
-      <h2>Download</h2>
-      <p>LoomDSP is in early alpha. It is not a finished instrument yet, and patches may stop loading between versions.</p>
-      <p class="actions">
-        <a class="button" href="https://github.com/brylie/LoomDSP/releases/latest">Get the latest release</a>
-      </p>
-      <p>Pick the file for your system on the release page. If there is no download for your system yet, build it from source:</p>
+    <section id="get" class="wrap">
+      <h2>Get LoomDSP</h2>
+      <p>LoomDSP is in early alpha, and there is no ready-made download yet. Today you build it from source, with three commands:</p>
 <pre><code>git clone https://github.com/brylie/LoomDSP
 cd LoomDSP
-cargo run --release -p loom-app -- patch-library/patches/subtractive.ron</code></pre>
+cargo run --release -p loom-app -- patch-library/patches/drifting-bed.ron</code></pre>
       <p>You need <a href="https://rustup.rs">Rust</a> 1.100 or newer. On Linux, also install the ALSA development package (<code>libasound2-dev</code> on Debian and Ubuntu). The first build takes a few minutes.</p>
+      <p>LoomDSP is not a finished instrument yet, and patches may stop loading between versions. To hear when there is a download, <a href="https://github.com/brylie/LoomDSP">watch the project on GitHub</a>.</p>
     </section>
 
-    <section id="learn">
+    <section id="learn" class="wrap">
       <h2>Learn and get involved</h2>
       <ul class="links">
         <li><a href="https://github.com/brylie/LoomDSP/blob/main/docs/guide/getting-started.md">Getting started</a>: run the app and patch your first sound</li>

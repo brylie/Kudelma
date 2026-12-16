@@ -42,5 +42,6 @@ __pycache__/
 /site/node_modules/
 /site/dist/
 /site/.astro/
+/site/public/clips/
 /site/public/images/
 /site/public/library/
