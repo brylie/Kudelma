@@ -1,31 +1,23 @@
-//! Hard sync: a shape whose own phase restarts each time another phase, the
-//! master, wraps, with the jump that makes band-limited.
+//! Hard sync: a wave whose own phase restarts each time another phase, the
+//! master, wraps, with little aliasing.
 //!
 //! A restart can fall anywhere inside a sample, and the wave jumps from
-//! wherever it was. So the correction needs two things a plain shape function
-//! does not have: where in the sample the edge fell, and how big the jump is.
-//! [`edge_fraction`] finds the first from the master's phase, and [`Synced`]
-//! works out the second from its own phase.
+//! wherever it was to wherever it starts. [`edge_fraction`] finds where in the
+//! sample the master wrapped. [`Synced`] then makes the plain wave, jumps and
+//! all, many times per sample, with the restart at its own place between the
+//! samples, and filters the whole of it down with a [`Decimator`].
 //!
-//! The corrections are the polynomial ones of [`crate::oscillator`]: a step
-//! correction (as [`crate::oscillator::poly_blep`]) scaled by the jump, and a
-//! ramp correction (as [`crate::oscillator::poly_blamp`]) scaled by the change
-//! of slope, for a sine or a triangle cut part way. Each covers the sample
-//! before the edge and the sample after it. The sample before has already
-//! been played when the edge is found, so [`Synced::tick`] returns its part
-//! apart, as [`Tick::before`]: a caller that delays its output by one sample
-//! adds it, and one that does not leaves it out and keeps the part after the
-//! edge only.
+//! Nothing in this depends on the wave. A jump, a corner, and a smooth wave
+//! cut part way all go the same way, so any [`Wave`] can be synced. It says its
+//! value at a phase, and whether it jumps between two phases.
 //!
-//! Sources: V. Välimäki, J. Pekonen, and J. Nam, "Perceptually informed
-//! synthesis of bandlimited classical waveforms using integrated polynomial
-//! interpolation", J. Acoust. Soc. Am. 131(1), 2012, pages 974 to 986 (each
-//! discontinuity corrected by its height, at its fraction of a sample); E.
-//! Brandt, "Hard Sync Without Aliasing", ICMC 2001, pages 365 to 368 (at a
-//! sync, a band-limited step in place of the plain jump, placed by the
-//! fraction past the last sample). The ramp correction and
-//! the bookkeeping of edges that the restart cuts off are from first
-//! principles. See `docs/learn/phase-and-cycles.md`.
+//! The filter makes the wave [`DELAY`] samples late. The aliasing that is left
+//! comes from harmonics too high even for the raised rate. The figures are in
+//! `docs/design/dsp-algorithms.md`.
+//!
+//! Background: oversampling is textbook practice. The restart's place in the
+//! sample: E. Brandt, "Hard Sync Without Aliasing", ICMC 2001, section 4.2. The
+//! rest is from first principles. See `docs/learn/hard-sync.md`.
 //!
 //! ```
 //! use loom_dsp::hard_sync::{Shape, Synced, edge_fraction};
@@ -39,42 +31,32 @@
 //!     let now = master.tick(master_step);
 //!     // A caller finds the wrap with loom-core's `WrapDetector`.
 //!     let edge = ((now - previous).abs() > 0.5).then(|| edge_fraction(previous, now));
-//!     let tick = slave.tick(&Shape::Saw, own_step, edge);
-//!     assert!(tick.value.abs() <= 2.0);
+//!     assert!(slave.tick(&Shape::Saw, own_step, edge).abs() <= 2.0);
 //!     previous = now;
 //! }
 //! ```
 
+use crate::additive::sine;
+use crate::decimate::Decimator;
 use crate::phase::shortest_step;
-use std::f64::consts::TAU;
+
+pub use crate::decimate::DELAY;
 
 /// A wave a [`Synced`] can play: any wave read from a phase. The four basic
-/// shapes are [`Shape`]; a wavetable or a phase-modulated sine is another.
-/// Each method is called per sample with no allocation, and [`Synced::tick`]
-/// is generic over the wave, so the calls are static.
+/// shapes are [`Shape`]; a sum of partials or a phase-modulated sine is
+/// another. It is called several times per sample with no allocation, and
+/// [`Synced::tick`] is generic over the wave, so the calls are static.
 pub trait Wave {
     /// The wave at `t`, from 0 up to but not including 1, with no band limit.
-    /// At a jump it is the value after it, read forward.
     fn value(&self, t: f64) -> f64;
 
-    /// The wave's slope at `t`, per cycle. A wave that cannot say gives 0,
-    /// and then a restart is corrected for its jump only.
-    fn slope(&self, t: f64) -> f64;
-
-    /// The wave's own jumps and corners, which a moving phase meets inside a
-    /// cycle. A wave with none, such as a sine or a smooth table, gives an
-    /// empty list: then only the restart is corrected.
+    /// Whether the wave has a jump of its own between the phases `from` and
+    /// `to`, less than a cycle apart and not wrapped. A `true` costs time and
+    /// changes nothing else, and a missed jump is made too coarsely. A corner
+    /// is not a jump.
     #[inline]
-    fn features(&self) -> Features {
-        Features::new()
-    }
-
-    /// Keeps a finished sample inside the wave's range. A pulse whose two
-    /// edges fall in one sample can sum past 1; most waves leave the sample
-    /// as it is.
-    #[inline]
-    fn limit(&self, y: f64) -> f64 {
-        y
+    fn jumps(&self, _from: f64, _to: f64) -> bool {
+        false
     }
 }
 
@@ -83,12 +65,12 @@ pub trait Wave {
 pub enum Shape {
     /// A sine, as [`crate::oscillator::sine`].
     Sine,
-    /// A rising saw, as [`crate::oscillator::saw`]: -1 at phase 0, near 1 at
+    /// A rising saw, as [`crate::saw_table::SawTable::saw`]: -1 at phase 0, near 1 at
     /// the end of the cycle.
     Saw,
     /// A triangle lined up with the sine, as [`crate::oscillator::triangle`].
     Triangle,
-    /// A pulse, as [`crate::oscillator::pulse`]: 1 up to `width`, then -1.
+    /// A pulse, as [`crate::saw_table::SawTable::pulse`]: 1 up to `width`, then -1.
     /// `width` must be above 0 and below 1.
     Pulse {
         /// Where the pulse falls, from 0 to 1.
@@ -96,69 +78,11 @@ pub enum Shape {
     },
 }
 
-/// A jump or a corner of a wave, as a phase moving forward meets it.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Feature {
-    /// Where in the cycle, from 0 up to but not including 1.
-    pub at: f64,
-    /// How far the wave jumps, read forward.
-    pub jump: f64,
-    /// How far the slope changes, per cycle, read forward.
-    pub bend: f64,
-}
-
-/// The jumps and corners of a wave: at most [`Features::MAX`], kept in place
-/// so a list costs no allocation.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Features {
-    list: [Feature; Features::MAX],
-    len: usize,
-}
-
-impl Features {
-    /// The most a wave can have.
-    pub const MAX: usize = 4;
-
-    /// An empty list.
-    #[inline]
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            list: [Feature {
-                at: 0.0,
-                jump: 0.0,
-                bend: 0.0,
-            }; Self::MAX],
-            len: 0,
-        }
-    }
-
-    /// The list with `feature` added. Past [`Features::MAX`] it is left out,
-    /// and a debug build stops.
-    #[inline]
-    #[must_use]
-    pub const fn with(mut self, feature: Feature) -> Self {
-        debug_assert!(self.len < Self::MAX, "too many features");
-        if self.len < Self::MAX {
-            self.list[self.len] = feature;
-            self.len += 1;
-        }
-        self
-    }
-
-    /// The features, in the order added.
-    #[inline]
-    #[must_use]
-    pub fn as_slice(&self) -> &[Feature] {
-        &self.list[..self.len]
-    }
-}
-
 impl Wave for Shape {
     #[inline]
     fn value(&self, t: f64) -> f64 {
         match *self {
-            Self::Sine => (TAU * t).sin(),
+            Self::Sine => sine(t),
             Self::Saw => 2.0 * t - 1.0,
             Self::Triangle => 4.0 * (wrap(t - 0.25) - 0.5).abs() - 1.0,
             Self::Pulse { width } => {
@@ -172,82 +96,16 @@ impl Wave for Shape {
     }
 
     #[inline]
-    fn slope(&self, t: f64) -> f64 {
+    fn jumps(&self, from: f64, to: f64) -> bool {
+        let wraps = from.floor() != to.floor();
         match *self {
-            Self::Sine => TAU * (TAU * t).cos(),
-            Self::Saw => 2.0,
-            Self::Triangle => {
-                if (0.25..0.75).contains(&t) {
-                    -4.0
-                } else {
-                    4.0
-                }
+            Self::Sine | Self::Triangle => false,
+            Self::Saw => wraps,
+            Self::Pulse { width } => {
+                let width = f64::from(width);
+                wraps || (from - width).floor() != (to - width).floor()
             }
-            Self::Pulse { .. } => 0.0,
         }
-    }
-
-    #[inline]
-    fn features(&self) -> Features {
-        let jump = |at, jump| Feature { at, jump, bend: 0.0 };
-        let bend = |at, bend| Feature { at, jump: 0.0, bend };
-        match *self {
-            Self::Sine => Features::new(),
-            Self::Saw => Features::new().with(jump(0.0, -2.0)),
-            Self::Triangle => Features::new().with(bend(0.25, -8.0)).with(bend(0.75, 8.0)),
-            Self::Pulse { width } => Features::new().with(jump(0.0, 2.0)).with(jump(f64::from(width), -2.0)),
-        }
-    }
-
-    #[inline]
-    fn limit(&self, y: f64) -> f64 {
-        match self {
-            // As `crate::oscillator::pulse` limits its sum.
-            Self::Pulse { .. } => y.clamp(-1.0, 1.0),
-            _ => y,
-        }
-    }
-}
-
-/// The correction for one edge, split between the sample before the edge and
-/// the sample after it.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Edge {
-    /// What to add to the sample before the edge.
-    pub before: f64,
-    /// What to add to the sample after the edge.
-    pub after: f64,
-}
-
-/// The correction for a jump of `jump` that fell `late` of a sample before
-/// the sample after it, `late` from 0 up to but not including 1. Added to the
-/// naive wave, it turns the jump into the two-sample polynomial step of
-/// [`crate::oscillator::poly_blep`]: at `late` 0 the edge is on a sample, and
-/// the sample before gets nothing.
-#[inline]
-#[must_use]
-pub fn step_edge(jump: f64, late: f64) -> Edge {
-    debug_assert!((0.0..1.0).contains(&late), "late {late}");
-    let early = 1.0 - late;
-    Edge {
-        before: 0.5 * jump * late * late,
-        after: -0.5 * jump * early * early,
-    }
-}
-
-/// The correction for a change of slope of `bend` per sample, at an edge that
-/// fell `late` of a sample before the sample after it. It is the integral of
-/// [`step_edge`], as [`crate::oscillator::poly_blamp`] is of
-/// [`crate::oscillator::poly_blep`], and it rounds the corner where a restart
-/// cuts a sine or a triangle part way up a slope.
-#[inline]
-#[must_use]
-pub fn ramp_edge(bend: f64, late: f64) -> Edge {
-    debug_assert!((0.0..1.0).contains(&late), "late {late}");
-    let early = 1.0 - late;
-    Edge {
-        before: bend * late * late * late / 6.0,
-        after: bend * early * early * early / 6.0,
     }
 }
 
@@ -269,31 +127,21 @@ pub fn edge_fraction(previous: f32, now: f32) -> f32 {
     (since / step).clamp(0.0, 1.0f32.next_down())
 }
 
-/// One sample of a [`Synced`] shape.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Tick {
-    /// The sample now, corrected for every edge up to now, and ready for the
-    /// edges the next sample brings if no restart comes.
-    pub value: f32,
-    /// What to add to the sample before this one, already played. It is not
-    /// 0 only on a sample with a restart: the part of the restart's
-    /// correction that falls before the edge, less the corrections that
-    /// sample made for jumps the restart cut off. A caller that plays its
-    /// output one sample late adds it; one that does not drops it.
-    pub before: f32,
-}
-
-/// A band-limited wave read from a phase that restarts at a master's wrap.
+/// A wave read from a phase that restarts at a master's wrap, made
+/// faster than the sample rate and filtered down. It plays [`DELAY`] samples
+/// late.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Synced {
     /// The phase of the last sample, from 0 up to but not including 1.
     phase: f64,
     /// Whether a sample has been made since the reset.
     started: bool,
+    /// The filter down to the sample rate.
+    filter: Decimator,
 }
 
 impl Synced {
-    /// A wave at phase 0.
+    /// A wave at phase 0, with silence before it.
     #[inline]
     #[must_use]
     pub fn new() -> Self {
@@ -303,14 +151,18 @@ impl Synced {
     /// Back to phase 0, as new.
     #[inline]
     pub fn reset(&mut self) {
-        *self = Self::default();
+        self.phase = 0.0;
+        self.started = false;
+        self.filter.reset();
     }
 
     /// Goes on from a sample some other code read at `phase`, as if this had
-    /// made it: a caller that switches to sync mid-note keeps its phase, and
-    /// the first restart is band-limited.
+    /// made `wave` up to it at `step` per sample: a caller that switches to
+    /// sync mid-note keeps its phase, and the filter starts full. A jump inside
+    /// those few samples is made with one point a cell, so fade in from here.
     #[inline]
-    pub fn resume(&mut self, phase: f64) {
+    pub fn resume<W: Wave>(&mut self, wave: &W, phase: f64, step: f64) {
+        self.filter.prefill(|before| wave.value(wrap(phase - before * step)));
         self.phase = wrap(phase);
         self.started = true;
     }
@@ -328,179 +180,58 @@ impl Synced {
     /// [`edge_fraction`]: the phase restarts at 0 at the edge and has moved
     /// `late * step` by now. The first sample after a reset is at phase 0.
     #[inline]
-    pub fn tick<W: Wave>(&mut self, wave: &W, step: f64, edge: Option<f32>) -> Tick {
+    pub fn tick<W: Wave>(&mut self, wave: &W, step: f64, edge: Option<f32>) -> f32 {
         let (now, edge) = match edge {
             _ if !self.started => (0.0, None),
-            Some(late) => (wrap(f64::from(late) * step), Some(Restart { late, at: 0.0 })),
-            None => (wrap(self.phase + step), None),
+            Some(late) => (f64::from(late) * step, Some(late)),
+            None => (self.phase + step, None),
         };
         self.tick_at(wave, now, step, edge)
     }
 
     /// The next sample of `wave`, read at `now`, a phase the caller keeps:
-    /// an oscillator's own phase with its phase modulation added, say.
-    /// `step` is how far that phase moved since the last sample, signed. On
-    /// a sample with a restart, `edge` says when it fell and where the phase
-    /// landed; the phase moved on from there by `late * step` to `now`. The
-    /// first sample after a reset reads `now` as if the phase had come to it
-    /// by `step`, as the shape functions of [`crate::oscillator`] read it.
+    /// an oscillator's own phase with its phase modulation added, say. `step`
+    /// is how far that phase moved since the last sample, signed. On a sample
+    /// with a restart, `edge` says how long before it the restart fell, and
+    /// `step` is the speed on both sides of it: the phase left the last
+    /// sample at that speed, and came to `now` at it. The first sample after a
+    /// reset reads `now` as if the phase had come to it by `step`.
+    ///
+    /// The wave is drawn from the last sample's phase to `now` whatever
+    /// `step` says, so two samples always join. `step` only says how many
+    /// whole turns lie between them, so it need not be exact.
     #[inline]
-    pub fn tick_at<W: Wave>(&mut self, wave: &W, now: f64, step: f64, edge: Option<Restart>) -> Tick {
-        debug_assert!(step.abs() < 0.5, "step {step}");
-        let features = wave.features();
-        let features = features.as_slice();
-        let now = wrap(now);
-        let (mut value, mut before) = (0.0, 0.0);
-        if !self.started {
-            crossings(features, wrap(now - step), step, |y, feature| {
-                value += correction(feature, step, 1.0 - y).after;
-            });
-        } else if let Some(Restart { late, at: restart }) = edge {
-            let late = f64::from(late);
-            let restart = wrap(restart);
-            debug_assert!((0.0..1.0).contains(&late), "late {late}");
-            let early = 1.0 - late;
-            // The old path, up to the edge: its jumps happened, and the
-            // last sample already made the part before each.
-            crossings(features, self.phase, step * early, |y, feature| {
-                value += correction(feature, step, 1.0 - y * early).after;
-            });
-            // The old path past the edge never happened, but the last sample
-            // made the part before each of its jumps: take them back.
-            let at_edge = wrap(self.phase + step * early);
-            crossings(features, at_edge, step * late, |y, feature| {
-                before -= correction(feature, step, late - y * late).before;
-            });
-            // The restart.
-            let jump = restart_value(wave, features, restart, step) - wave.value(at_edge);
-            let bend = (wave.slope(restart) - wave.slope(at_edge)) * step;
-            let (step_fix, ramp_fix) = (step_edge(jump, late), ramp_edge(bend, late));
-            before += step_fix.before + ramp_fix.before;
-            value += step_fix.after + ramp_fix.after;
-            // The new path, from the restart to now. The restart already took
-            // the wave past a jump that sits where it lands.
-            crossings(features, restart, step * late, |y, feature| {
-                if feature.at != restart {
-                    value += correction(feature, step, late * (1.0 - y)).after;
-                }
-            });
-        } else {
-            crossings(features, self.phase, step, |y, feature| {
-                value += correction(feature, step, 1.0 - y).after;
-            });
-        }
-        // The next sample's jumps, if no restart comes first.
-        crossings(features, now, step, |y, feature| {
-            value += correction(feature, step, 1.0 - y).before;
-        });
-        self.phase = now;
+    pub fn tick_at<W: Wave>(&mut self, wave: &W, now: f64, step: f64, edge: Option<f32>) -> f32 {
+        let from = if self.started { self.phase } else { now - step };
+        let edge = edge.filter(|_| self.started);
+        self.phase = wrap(now);
         self.started = true;
-        Tick {
-            value: (wave.value(now) + value) as f32,
-            before: before as f32,
+        if let Some(late) = edge {
+            let late = f64::from(late);
+            return self.filter.fill_fine(|before| {
+                wave.value(wrap(if before <= late {
+                    now - step * before
+                } else {
+                    from + step * (1.0 - before)
+                }))
+            });
+        }
+        let moved = now - from;
+        let moved = moved - (moved - step).round();
+        let at = |before: f64| wave.value(wrap(from + moved * (1.0 - before)));
+        if wave.jumps(from, from + moved) {
+            self.filter.fill_fine(at)
+        } else {
+            self.filter.fill_smooth(at)
         }
     }
-}
-
-/// A restart on one sample of [`Synced::tick_at`].
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Restart {
-    /// How long before the sample the master wrapped, from [`edge_fraction`].
-    pub late: f32,
-    /// The phase the wave restarted at: 0 for a plain oscillator, or the
-    /// phase modulation at the edge for one that has some.
-    pub at: f64,
-}
-
-/// Plays a [`Synced`] wave one sample late, so both sides of each edge are
-/// corrected: each sample is held for one sample and gets the part of the
-/// next sample's restart that falls before it ([`Tick::before`]).
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct OneLate {
-    held: f32,
-}
-
-impl OneLate {
-    /// Holding `held`, the sample to play next: the last sample a caller
-    /// played on another path, so the switch to this one does not jump.
-    #[inline]
-    #[must_use]
-    pub fn holding(held: f32) -> Self {
-        Self { held }
-    }
-
-    /// The sample to play now: the held one with `tick`'s part before the
-    /// edge added and kept in `wave`'s range. Holds `tick`'s own sample.
-    #[inline]
-    pub fn push<W: Wave>(&mut self, wave: &W, tick: Tick) -> f32 {
-        let out = wave.limit(f64::from(self.held) + f64::from(tick.before)) as f32;
-        self.held = tick.value;
-        out
-    }
-}
-
-/// The wave just after a restart at `at`, for a phase moving with `step`. A
-/// phase running backward leaves `at` towards the end of the cycle, so a jump
-/// that sits at `at` has not happened: it takes the value before the jump.
-fn restart_value<W: Wave>(wave: &W, features: &[Feature], at: f64, step: f64) -> f64 {
-    let value = wave.value(at);
-    if step >= 0.0 {
-        return value;
-    }
-    value
-        - features
-            .iter()
-            .filter(|feature| feature.at == at)
-            .map(|feature| feature.jump)
-            .sum::<f64>()
 }
 
 /// `x - floor(x)`, from 0 up to but not including 1, in `f64`.
+#[inline]
 fn wrap(x: f64) -> f64 {
     let wrapped = x - x.floor();
     if wrapped >= 1.0 { 0.0 } else { wrapped }
-}
-
-/// The step and ramp corrections for meeting `feature` with the phase moving
-/// `step` per sample, at an edge `late` before the sample after it. A phase
-/// running backward meets a jump the other way round; a change of slope per
-/// sample has the same sign either way.
-fn correction(feature: Feature, step: f64, late: f64) -> Edge {
-    let late = late.clamp(0.0, 1.0f64.next_down());
-    let jump = if step < 0.0 { -feature.jump } else { feature.jump };
-    let (a, b) = (step_edge(jump, late), ramp_edge(feature.bend * step.abs(), late));
-    Edge {
-        before: a.before + b.before,
-        after: a.after + b.after,
-    }
-}
-
-/// Calls `found` for each of `features` that a phase meets going from `from`
-/// by `delta` (signed, less than a cycle), with the share of `delta` gone
-/// when it meets it, from 0 to 1.
-///
-/// The wave at a jump takes the value after it, read forward, so a phase
-/// moving forward meets a jump when it reaches it, and one moving backward
-/// when it leaves it. A forward phase at `from` itself met that jump on the
-/// way there; a backward one meets it now, at share 0. This is how the
-/// shape functions of [`crate::oscillator`] read a phase that sits on a jump.
-fn crossings(features: &[Feature], from: f64, delta: f64, mut found: impl FnMut(f64, Feature)) {
-    if delta == 0.0 {
-        return;
-    }
-    let size = delta.abs();
-    for feature in features {
-        let (distance, met) = if delta > 0.0 {
-            let distance = wrap(feature.at - from);
-            (distance, distance > 0.0 && distance <= size)
-        } else {
-            let distance = wrap(from - feature.at);
-            (distance, distance < size)
-        };
-        if met {
-            found(distance / size, *feature);
-        }
-    }
 }
 
 #[cfg(test)]

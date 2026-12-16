@@ -88,9 +88,9 @@ There is also a hard limit on the speed of the read position. A sine `phase_mod`
 
 These shapes have harmonics, and harmonic k of the carrier is phase-modulated k times as deeply: a shift of A cycles is k·A cycles of the k-th harmonic. So they alias at smaller depths than Sine.
 
-Their sharp edges are smoothed from the step between this sample's phase and the last one ([oscillators](../design/oscillators.md), rule 7). With `phase_mod`, that is the step of the phase after `phase_mod`, so an edge is smoothed at the speed the wave is really read, forward or backward. Where the read position turns back within one step of an edge, the step for that sample is wrong, and the correction can be off by up to 1 for one sample. The output stays within -1 to 1.
+Saw and Pulse read a table that holds only the harmonics that fit at the wave's speed. At very low speeds they play the plain shape, jumps and all, where the little that folds back is quiet. Triangle has corners and no jumps, so it is the plain shape with each corner rounded a little, which lowers the harmonics that fold back but does not remove them all. Each of the three takes its speed from the step between this sample's phase and the last one ([oscillators](../design/oscillators.md), rule 7). With `phase_mod`, that is the step of the phase after `phase_mod`, so it is the speed the wave is really read at, forward or backward. A fast part of the sweep of a Saw or Pulse plays fewer harmonics, and a slow part more. Where the read position turns back within one sample, the step is too small for that sample, and a little more folds back.
 
-LoomDSP does not oversample the oscillators. A smaller depth or a lower modulator keeps the sidebands below half the sample rate.
+This limits the wave's own harmonics, not the sidebands that the modulation makes. The oscillators do not run faster than the sample rate to catch those. A smaller depth or a lower modulator keeps the sidebands below half the sample rate.
 
 ## Plugging a cable into `phase_mod`
 

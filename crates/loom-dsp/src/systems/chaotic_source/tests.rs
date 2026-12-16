@@ -53,27 +53,52 @@ fn the_default_plays_the_note() {
     );
 }
 
-/// Rounding each map step lowers the aliasing of a periodic map by at
-/// least 12 dB, at a low, a middle, and a high note.
+/// Filtering each map step lowers the aliasing of a periodic map by at
+/// least 15 dB, at a low, a middle, and a high note.
 #[test]
-fn rounding_the_steps_lowers_the_aliasing() {
+fn filtering_the_steps_lowers_the_aliasing() {
     for hz in [440u32, 1_760, 3_520] {
-        let share = |round: bool| {
-            let mut source = ChaoticSource::new(0, RATE);
-            let dt = f64::from(hz) / f64::from(RATE);
-            for i in 0..48_000 {
-                source.tick(System::Logistic, (f64::from(i) * dt).fract(), dt, 0.2);
-            }
-            alias_share(hz, |t| {
-                source.tick(System::Logistic, f64::from(t), if round { dt } else { 0.0 }, 0.2)[0]
-            })
-        };
-        let (plain, rounded) = (10.0 * share(false).log10(), 10.0 * share(true).log10());
-        assert!(
-            plain - rounded >= 12.0,
-            "{hz} Hz: plain {plain:.1} dB, rounded {rounded:.1} dB"
-        );
+        let dt = f64::from(hz) / f64::from(RATE);
+        let mut source = ChaoticSource::new(0, RATE);
+        for i in 0..48_000 {
+            source.tick(System::Logistic, (f64::from(i) * dt).fract(), dt, 0.2);
+        }
+        // The held state is the same staircase, with every step on a frame.
+        let mut twin = source;
+        let mut held = 0.0;
+        let plain = alias_share(hz, |t| {
+            twin.tick(System::Logistic, f64::from(t), dt, 0.2);
+            held = twin.point().map_or(held, |p| p[0]);
+            held
+        });
+        let filtered = alias_share(hz, |t| source.tick(System::Logistic, f64::from(t), dt, 0.2)[0]);
+        let gain = 10.0 * (plain / filtered).log10();
+        assert!(gain >= 15.0, "{hz} Hz: {gain:.1} dB less");
     }
+}
+
+/// A map plays [`DELAY`] samples late: its first step comes that much after
+/// the state's.
+#[test]
+fn a_map_is_late_by_the_filter() {
+    let mut source = ChaoticSource::new(0, RATE);
+    let dt = 100.0 / f64::from(RATE);
+    let frames: Vec<(bool, f32)> = (0..2_000)
+        .map(|i| {
+            let out = source.tick(System::Logistic, (f64::from(i) * dt).fract(), dt, 0.2)[0];
+            (source.point().is_some(), out)
+        })
+        .collect();
+    // The step at frame 1,200 falls on the frame itself.
+    let at = 1_200;
+    assert!(frames[at].0);
+    let largest = (at - 5..at + 8)
+        .max_by(|&a, &b| {
+            let step = |i: usize| (frames[i].1 - frames[i - 1].1).abs();
+            step(a).total_cmp(&step(b))
+        })
+        .unwrap();
+    assert!((at + DELAY..=at + DELAY + 1).contains(&largest), "{largest}");
 }
 
 /// [`LORENZ_ORBIT`] is the mean number of steps between maxima of `z` at
@@ -128,7 +153,7 @@ fn the_peak_is_pinned() {
             let mut t = 0.0f64;
             for frame in 0..96_000 {
                 if frame % 4_800 == 0 {
-                    source.restart(system, chaos);
+                    source.restart(system);
                     t = 0.0;
                 }
                 let [out, y] = source.tick(system, t, dt, chaos);
@@ -150,17 +175,17 @@ fn a_restart_repeats_the_wave() {
         let mut source = ChaoticSource::new(4, RATE);
         let dt = 200.0 / f64::from(RATE);
         let mut run = || {
-            source.restart(system, 0.9);
+            source.restart(system);
             (0..2_000)
                 .map(|i| source.tick(system, (f64::from(i) * dt).fract(), dt, 0.9))
                 .collect::<Vec<_>>()
         };
         let (a, b) = (run(), run());
         // The DC blocker carries on, so compare the change from frame to
-        // frame, which it hardly touches over 2,000 frames. The first frames
-        // round the step from what played before the restart, so they
+        // frame, which it hardly touches over 2,000 frames. The filter still
+        // holds what played before the restart in the first frames, so they
         // differ.
-        let step = |v: &[[f32; 2]]| v[4..].windows(2).map(|w| w[1][0] - w[0][0]).collect::<Vec<_>>();
+        let step = |v: &[[f32; 2]]| v[8..].windows(2).map(|w| w[1][0] - w[0][0]).collect::<Vec<_>>();
         let (da, db) = (step(&a), step(&b));
         assert!(da.iter().zip(&db).all(|(x, y)| (x - y).abs() < 1e-3), "{system:?}");
     }
@@ -189,10 +214,10 @@ fn points(system: System, hz: f64, chaos: f64, frames: usize) -> Vec<(usize, [f3
 }
 
 /// A map makes one point per step, two a cycle, and in its cycle of 2 the
-/// points are the map's two values exactly: the rounding and the DC blocker
+/// points are the map's two values exactly: the filters
 /// never reach them, so a scope of the state draws two dots.
 #[test]
-fn a_map_point_is_its_value_before_the_rounding() {
+fn a_map_point_is_its_value_before_the_filters() {
     let made = points(System::Logistic, 375.0, 0.2, 12_800);
     // Two steps a cycle over 100 cycles, less the first half, which starts
     // from the value the source was primed with.

@@ -1,7 +1,6 @@
 //! Tests for the partial bank, against the sum of sines it stands for.
 
 use super::*;
-use crate::hard_sync::Wave;
 
 const RATE: f64 = 48_000.0;
 
@@ -152,28 +151,6 @@ fn partials_near_the_top_fade_out() {
     assert_eq!(bank.partials().live(), 16);
     bank.advance(30_000.0 / RATE);
     assert_eq!(bank.partials().live(), 0, "above the band, nothing plays");
-}
-
-/// The wave's slope is its derivative.
-#[test]
-fn the_slope_is_the_derivative() {
-    let mut bank = Bank::new(RATE, 3);
-    bank.set(Settings {
-        stretch: 0.6,
-        drift: 1.0,
-        ..Settings::DEFAULT
-    });
-    render(&mut bank, 330.0, 500);
-    let wave = bank.partials();
-    let h = 1e-6;
-    for i in 1..50 {
-        let t = i as f64 / 50.0;
-        let numeric = (wave.value(t + h) - wave.value(t - h)) / (2.0 * h);
-        assert!(
-            (wave.slope(t) - numeric).abs() < 1e-4 * (1.0 + numeric.abs()),
-            "t = {t}"
-        );
-    }
 }
 
 /// Drift moves each partial by at most 1%, slowly, the same for the same

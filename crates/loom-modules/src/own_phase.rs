@@ -16,8 +16,8 @@ use loom_core::signal::{WrapDetector, pitch};
 use loom_core::{
     Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, SignalType, Widget,
 };
-use loom_dsp::hard_sync::{OneLate, Restart, Synced, Wave, edge_fraction};
-use loom_dsp::phase::{MAX_STEP, Phasor, wrap};
+use loom_dsp::hard_sync::{Synced, Wave, edge_fraction};
+use loom_dsp::phase::{Phasor, wrap};
 
 /// A phase moved along its cycle by a knob and an offset, all in cycles:
 /// `wrap(wrap(phase) + knob + wrap(offset))`, added left to right. A phase
@@ -103,7 +103,7 @@ pub(crate) const SYNC_PORT: PortSpec = PortSpec {
     name: "sync",
     label: "Sync",
     signal: SignalType::Phase,
-    description: "Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays one sample late. Ignored while Phase has a cable: put Phase Reset in that phase's path instead.",
+    description: "Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put Phase Reset in that phase's path instead.",
     default: PortDefault::Value(0.0),
     range: loom_core::PortRange::Signal,
     channels: Channels::Downmix,
@@ -138,6 +138,10 @@ pub(crate) struct PitchedPhase {
     tune: f32,
     /// The `octave` knob, a whole number.
     octave: f32,
+    /// How far the phase moved to get to where it is now. The step of a
+    /// frame moves the phase after it is read, so this is the step of the
+    /// frame before, which differs while the pitch moves.
+    moved: f64,
 }
 
 impl PitchedPhase {
@@ -148,6 +152,7 @@ impl PitchedPhase {
             sample_rate,
             tune: 0.0,
             octave: 0.0,
+            moved: 0.0,
         }
     }
 
@@ -157,6 +162,7 @@ impl PitchedPhase {
     #[inline]
     pub(crate) fn tick(&mut self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f32 {
         let step = self.step(i, pitch_in, tune, octave);
+        self.moved = step;
         self.phasor.tick(step)
     }
 
@@ -179,15 +185,16 @@ impl PitchedPhase {
     }
 
     /// The phase for this frame, then one step on by `step`. With `restart`,
-    /// the phase starts again at 0 that share of `step` ago, as hard sync
-    /// restarts it.
+    /// the phase starts again at 0 that share of a frame ago, as hard sync
+    /// restarts it, and comes here at the speed it already had.
     #[inline]
     fn next(&mut self, step: f64, restart: Option<f32>) -> f64 {
         if let Some(late) = restart {
-            self.phasor.set(f64::from(late) * step);
+            self.phasor.set(f64::from(late) * self.moved);
         }
         let phase = self.phasor.phase();
         self.phasor.advance(step);
+        self.moved = step;
         phase
     }
 
@@ -204,6 +211,7 @@ impl PitchedPhase {
     /// Sets the phase back to 0.
     pub(crate) fn reset(&mut self) {
         self.phasor.reset();
+        self.moved = 0.0;
     }
 }
 
@@ -410,18 +418,24 @@ pub(crate) fn split_outputs<'a, const N: usize>(
     )
 }
 
+/// How many frames the change to the synced wave takes, and the change back.
+/// It is short, two thirds of a millisecond at 48 kHz, as the two waves are
+/// [`DELAY`](loom_dsp::hard_sync::DELAY) samples apart and cancel at some high
+/// tones while both play.
+const FADE: u16 = 32;
+
 /// The state of hard sync for one voice of a module with an own phase
 /// (oscillators.md, [Hard sync](../../../docs/design/oscillators.md#hard-sync)).
 ///
 /// While `sync` has no cable, the module runs its usual code and calls
-/// [`HardSync::rest`], which only keeps the last sample, so the wave is the
-/// same, bit for bit, as with no `sync` at all (rule 19). While it has one,
-/// the module calls [`HardSync::run`]. That plays the usual wave until the
-/// master first wraps, so a cable that never wraps, such as one at 0, sounds
-/// as no cable does (ADR-0043). From the first wrap on, each wrap restarts
-/// the own phase, and the wave plays one sample late so both sides of each
-/// edge are band-limited (rule 21).
-#[derive(Clone, Default)]
+/// [`HardSync::rest`], so the wave is the same, bit for bit, as with no
+/// `sync` at all (rule 19). While it has one, or the synced wave still fades
+/// out after a pull ([`HardSync::fading`]), the module calls
+/// [`HardSync::run`]. That plays the usual wave until the master first wraps,
+/// so a cable that never wraps, such as one at 0, sounds as no cable does
+/// (ADR-0043). From the first wrap on, each wrap restarts the own phase, and
+/// the synced wave fades in over the usual one (rule 21).
+#[derive(Clone)]
 pub(crate) struct HardSync {
     /// Finds the master's wraps.
     master: WrapDetector,
@@ -432,37 +446,68 @@ pub(crate) struct HardSync {
     pm: f64,
     /// The phase the wave was read at last, in `f64`.
     read: f64,
-    /// The band-limited wave.
+    /// The synced wave.
     synced: Synced,
-    /// The one sample the wave plays late.
-    late: OneLate,
     /// True from the first wrap after `sync` was plugged in: the wave
-    /// restarts at each wrap and plays one sample late.
+    /// restarts at each wrap.
     engaged: bool,
-    /// The last sample played, by either path, so the switch to sync starts
-    /// from it.
-    last: f32,
+    /// While the synced wave fades in, the phase the usual wave reads, with
+    /// no restart in it, so only the filtered wave ever jumps at a wrap.
+    /// `None` once the synced wave plays alone, or while it fades out.
+    free: Option<f64>,
+    /// How much of the synced wave plays, from 0 to [`FADE`]. It moves one
+    /// step per frame, so the block size cannot change it.
+    fade: u16,
 }
 
 impl HardSync {
-    /// Keeps the last sample of a call with no `sync` cable, and stops
-    /// syncing.
-    #[inline]
-    pub(crate) fn rest(&mut self, out: &[f32]) {
-        if let Some(&last) = out.last() {
-            self.last = last;
+    /// No sync yet.
+    pub(crate) fn new() -> Self {
+        Self {
+            master: WrapDetector::default(),
+            previous: None,
+            pm: 0.0,
+            read: 0.0,
+            synced: Synced::new(),
+            engaged: false,
+            free: None,
+            fade: 0,
         }
+    }
+
+    /// Back to no sync, with no fade.
+    #[inline]
+    pub(crate) fn reset(&mut self) {
+        self.rest();
+        self.pm = 0.0;
+        self.read = 0.0;
+        self.synced.reset();
+        self.free = None;
+        self.fade = 0;
+    }
+
+    /// True while the synced wave still plays under the usual one, after the
+    /// cable was pulled.
+    #[inline]
+    pub(crate) fn fading(&self) -> bool {
+        self.fade > 0
+    }
+
+    /// Forgets the master, for a call with no `sync` cable.
+    #[inline]
+    pub(crate) fn rest(&mut self) {
         self.engaged = false;
         self.previous = None;
         self.master.reset();
     }
 
-    /// Fills `out` while `sync` has a cable. `wave(i)` is the wave for frame
-    /// `i`, called once per frame; `plain(wave, phase)` is the module's
-    /// usual band-limited sample at a read phase, which plays until the
-    /// first wrap and runs on after it, so a pulled cable goes back to it
-    /// without a jump. `phase_mod` moves the read as it does unsynced, and a
-    /// restart lands where it puts the read (rule 27).
+    /// Fills `out` while `sync` has a cable or the synced wave fades out. A
+    /// fade in that has begun ends before a fade out begins, as the own phase
+    /// and the free one differ by then.
+    /// `wave(i)` is the wave for frame `i`, called once per frame, in order;
+    /// `plain(wave, phase)` is the module's usual sample at a read phase.
+    /// `phase_mod` moves the read as it does unsynced, and a restart lands
+    /// where it puts the read (rule 27).
     #[inline]
     pub(crate) fn run<W: Wave>(
         &mut self,
@@ -472,44 +517,73 @@ impl HardSync {
         mut wave: impl FnMut(usize) -> W,
         mut plain: impl FnMut(&W, f32) -> f32,
     ) {
+        if !input.syncing {
+            self.rest();
+        }
         for (i, out) in out.iter_mut().enumerate() {
-            let step = own.step(i, input.pitch[i], input.tune, input.octave);
-            let edge = self.edge(input.sync[i]);
+            let wave = wave(i);
+            let edge = if input.syncing { self.edge(input.sync[i]) } else { None };
             let pm = Self::wrapped(input.pm[i]);
             // The shorter way round from the last `phase_mod` to this one.
             let moved = pm - self.pm;
             let moved = moved - moved.round();
             self.pm = pm;
-            let wave = wave(i);
-            if !self.engaged && edge.is_some() {
-                // The first wrap: the band-limited wave takes over from the
-                // last read, and plays the last sample again first.
-                self.engaged = true;
-                self.synced.resume(self.read);
-                self.late = OneLate::holding(self.last);
-            }
-            if !self.engaged {
+            // How far the read phase came since the last frame.
+            let read_step = own.moved + moved;
+            if !self.engaged && edge.is_none() && self.free.is_none() {
                 // As unsynced, bit for bit: the own phase moved by
                 // `phase_mod` as `PhaseIn::at` moves it.
                 let phase = input.at(i, own);
-                self.read = f64::from(phase);
+                let last = core::mem::replace(&mut self.read, f64::from(phase));
                 *out = plain(&wave, phase);
-                self.last = *out;
+                if self.fade > 0 {
+                    let step = if input.own {
+                        read_step
+                    } else {
+                        // A phase cable came in: its step, the shorter way
+                        // round.
+                        let step = self.read - last;
+                        step - step.round()
+                    };
+                    let synced = self.synced.tick_at(&wave, self.read, step, None);
+                    *out = self.mixed(*out, synced);
+                    self.fade -= 1;
+                }
                 continue;
             }
+            if edge.is_some() {
+                if self.fade == 0 && self.free.is_none() {
+                    // The first wrap. A synced wave that still fades goes on
+                    // as it is.
+                    self.synced.resume(&wave, self.read, read_step);
+                }
+                if self.fade < FADE && self.free.is_none() {
+                    self.free = Some(own.phasor.phase());
+                }
+                self.engaged = true;
+            }
+            let step = own.step(i, input.pitch[i], input.tune, input.octave);
             let phase = own.next(step, edge) + pm;
-            let read_step = (step + moved).clamp(-MAX_STEP, MAX_STEP);
-            let restart = edge.map(|late| Restart {
-                late,
-                at: pm - moved * f64::from(late),
-            });
-            let tick = self.synced.tick_at(&wave, phase, read_step, restart);
+            let synced = self.synced.tick_at(&wave, phase, read_step, edge);
             self.read = self.synced.phase();
-            // The usual shape keeps up, for a pull of the cable.
-            plain(&wave, self.read as f32);
-            *out = self.late.push(&wave, tick);
-            self.last = *out;
+            *out = synced;
+            if let Some(free) = self.free {
+                let read = free + pm;
+                *out = self.mixed(plain(&wave, wrap((read - read.floor()) as f32)), synced);
+                self.fade += 1;
+                self.free = (self.fade < FADE).then(|| {
+                    let next = free + step;
+                    next - next.floor()
+                });
+            }
         }
+    }
+
+    /// The usual wave and the synced one, mixed by the fade: the two are
+    /// nearly the same wave, so their shares add up to 1.
+    #[inline]
+    fn mixed(&self, plain: f32, synced: f32) -> f32 {
+        plain + f32::from(self.fade) / f32::from(FADE) * (synced - plain)
     }
 
     /// The share of a sample since the master wrapped, on a frame where it

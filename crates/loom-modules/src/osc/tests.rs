@@ -7,7 +7,7 @@ const MIDDLE_C: [f32; 4096] = [0.0; 4096];
 /// An unconnected `phase_mod` input, which reads 0, longer than any test's block.
 const NO_PM: [f32; 4096] = [0.0; 4096];
 
-/// Checks that the saw wave stays within `[-1, 1]` and rises across the cycle.
+/// Checks that the saw wave stays within its ripple of 1 and rises across the cycle.
 #[test]
 fn saw_is_bounded_and_rises() {
     let config = ModuleConfig {
@@ -33,11 +33,11 @@ fn saw_is_bounded_and_rises() {
         &mut [&mut out],
         &[],
     );
-    assert!(out.iter().all(|v| v.abs() <= 1.0 + 1e-6));
+    assert!(out.iter().all(|v| v.abs() <= 1.4));
     assert!(out[10] > out[5]);
 }
 
-/// Checks that pulse wave output stays within `[-1, 1]` and matches the expected duty cycle mean.
+/// Checks that pulse wave output stays within its ripple of 1 and matches the expected duty cycle mean.
 #[test]
 fn pulse_duty_cycle_and_bounds() {
     let config = ModuleConfig {
@@ -66,14 +66,14 @@ fn pulse_duty_cycle_and_bounds() {
             &mut [&mut out],
             &[],
         );
-        assert!(out.iter().all(|v| v.abs() <= 1.0 + 1e-6), "width {width}: {out:?}");
+        assert!(out.iter().all(|v| v.abs() <= 1.4), "width {width}: {out:?}");
         // Steady second cycle: average equals 2 * width - 1.
         let mean: f32 = out[100..].iter().sum::<f32>() / 100.0;
         assert!((mean - expected_mean).abs() < 0.02, "width {width}: mean {mean}");
     }
 }
 
-/// Checks that sweeping `width` across a stationary phase still smooths the transition with polyBLEP.
+/// Checks that sweeping `width` across a stationary phase is band-limited at the width's own speed.
 #[test]
 fn pulse_width_sweep_at_stationary_phase_is_smoothed() {
     let config = ModuleConfig {
@@ -103,16 +103,16 @@ fn pulse_width_sweep_at_stationary_phase_is_smoothed() {
             &mut [&mut out],
             &[],
         );
-        assert!(out.iter().all(|v| v.abs() <= 1.0 + 1e-6), "{start}->{end}: {out:?}");
+        assert!(out.iter().all(|v| v.abs() <= 1.4), "{start}->{end}: {out:?}");
         assert!(
             out.iter().any(|v| v.abs() < 0.99),
-            "expected polyBLEP-smoothed intermediate samples on {start}->{end} sweep, got {out:?}"
+            "expected intermediate samples on {start}->{end} sweep, got {out:?}"
         );
     }
 }
 
-/// Regression test: overlapping BLEP windows with unequal edge velocities under audio-rate
-/// width modulation must stay within `[-1, 1]`.
+/// Regression test: the pulse's two jumps moving at unequal speeds under audio-rate
+/// width modulation must stay bounded.
 #[test]
 fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
     // At 1 Hz, the 5 ms smoother reaches its target in a single sample while preserving
@@ -138,7 +138,7 @@ fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
         &mut [&mut out],
         &[],
     );
-    assert!(out[0].abs() <= 1.0 + 1e-6, "step 1: {}", out[0]);
+    assert!(out[0].abs() <= 1.4, "step 1: {}", out[0]);
 
     pulse.set_param(Pulse::WIDTH, 0.99);
     run(
@@ -149,7 +149,7 @@ fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
         &mut [&mut out],
         &[],
     );
-    assert!(out[0].abs() <= 1.0 + 1e-6, "step 2: {}", out[0]);
+    assert!(out[0].abs() <= 1.4, "step 2: {}", out[0]);
 }
 
 /// Checks that the triangle wave stays within `[-1, 1]` and matches sine phase alignment.
@@ -307,4 +307,37 @@ fn aliasing_at_high_note_is_suppressed() {
         desc_tri_sub_db < -65.0 && desc_tri_total_db < -40.0 && desc_tri_total_db < naive_tri_total_db - 10.0,
         "descending triangle aliasing: sub {desc_tri_sub_db:.1} dB, total {desc_tri_total_db:.1} dB"
     );
+}
+
+/// A Pulse into a gate, clock, or reset input gives one rising edge per cycle
+/// at every width and pitch: the ripple beside its jumps never crosses the
+/// gate's thresholds a second time.
+#[test]
+fn a_pulse_is_one_gate_edge_per_cycle() {
+    use loom_core::signal::EdgeDetector;
+    const FRAMES: usize = 48_000;
+    let table = saw_table();
+    for hz in [0.5f64, 3.0, 8.0, 20.0, 110.0, 440.0, 1_760.0, 3_520.0] {
+        for width in [0.01f32, 0.05, 0.1, 0.3, 0.5, 0.9, 0.95, 0.99] {
+            let cycles = hz * FRAMES as f64 / 48_000.0 * 4.0;
+            let step = hz / 48_000.0;
+            // A high or low part shorter than two samples holds no whole gate,
+            // with a band limit or with none.
+            if f64::from(width.min(1.0 - width)) < 2.0 * step {
+                continue;
+            }
+            let (mut osc, mut gate) = (oscillator::Pulse::new(), EdgeDetector::new());
+            let edges = (0..4 * FRAMES)
+                .filter(|&i| {
+                    // Starts low, so each cycle's rise is seen.
+                    let phase = (i as f64 * step + f64::from(width) + 0.5 * f64::from(1.0 - width)).fract();
+                    gate.rising(osc.tick(table, phase as f32, width))
+                })
+                .count();
+            assert!(
+                (edges as f64 - cycles).abs() <= 1.0,
+                "{hz} Hz at width {width}: {edges} edges in {cycles} cycles"
+            );
+        }
+    }
 }

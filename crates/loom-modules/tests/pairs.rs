@@ -292,10 +292,10 @@ fn the_chaotic_source_scope_reads_its_state() {
     assert!((100..=110).contains(&points.len()), "{}", points.len());
     // Two dots: the map still settles by about 1e-7 a step, far under a
     // pixel, so the points fall in two clusters.
-    let (a, b) = (points[20], points[21]);
+    let (a, b) = (points[30], points[31]);
     assert!((a[0] - b[0]).abs() > 0.5, "the two values of the cycle");
     let near = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).abs() < 1e-4 && (p[1] - q[1]).abs() < 1e-4;
-    assert!(points[20..].iter().all(|&p| near(p, a) || near(p, b)));
+    assert!(points[30..].iter().all(|&p| near(p, a) || near(p, b)));
     // The return map: each point's y is the other's x.
     assert!((a[1] - b[0]).abs() < 1e-4);
 }

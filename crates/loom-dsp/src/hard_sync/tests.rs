@@ -1,7 +1,7 @@
 use super::*;
-use crate::oscillator::{pulse, saw, sine, triangle};
 use crate::phase::Phasor;
-use crate::testing::alias_share;
+use crate::testing::{alias_share, harmonics};
+use std::f64::consts::TAU;
 
 /// The master's frequency in the alias tests: a whole number of hertz, so the
 /// synced wave repeats exactly once a second at the test's rate, and not a
@@ -15,31 +15,19 @@ const RATIO: f64 = 2.7;
 /// Every shape, the pulse at a width that is not a half.
 const SHAPES: [Shape; 4] = [Shape::Sine, Shape::Saw, Shape::Triangle, Shape::Pulse { width: 0.3 }];
 
-/// A band-limited shape function: the wave at a phase, for a step.
-type ShapeFn = fn(f32, f32) -> f32;
-
 /// The test rate, as in `crate::testing`.
 const RATE: f64 = 48_000.0;
 
-/// A slave synced to `MASTER`, as `alias_share` hears it: `delayed` plays
-/// each sample one late with the part before the edge added; otherwise only
-/// the part after the edge.
-fn synced(shape: Shape, delayed: bool) -> impl FnMut(f32) -> f32 {
+/// A slave synced to `MASTER`, as `alias_share` hears it.
+fn synced(shape: Shape) -> impl FnMut(f32) -> f32 {
     let step = f64::from(MASTER) * RATIO / RATE;
-    let (mut slave, mut previous, mut held) = (Synced::new(), None::<f32>, 0.0f32);
+    let (mut slave, mut previous) = (Synced::new(), None::<f32>);
     move |master| {
         let edge = previous
             .filter(|&p| (master - p).abs() > 0.5)
             .map(|p| edge_fraction(p, master));
         previous = Some(master);
-        let tick = slave.tick(&shape, step, edge);
-        if delayed {
-            let out = held + tick.before;
-            held = tick.value;
-            out
-        } else {
-            tick.value
-        }
+        slave.tick(&shape, step, edge)
     }
 }
 
@@ -61,60 +49,81 @@ fn naive(shape: Shape) -> impl FnMut(f32) -> f32 {
     }
 }
 
-/// The share of alias power left: corrected over naive.
-fn alias_left(shape: Shape, delayed: bool) -> f64 {
-    alias_share(MASTER, synced(shape, delayed)) / alias_share(MASTER, naive(shape))
+/// The share of alias power left: filtered over naive.
+fn alias_left(shape: Shape) -> f64 {
+    alias_share(MASTER, synced(shape)) / alias_share(MASTER, naive(shape))
 }
 
-/// Every synced shape keeps under 6% of a naive synced shape's alias power
-/// when both sides of each edge are corrected: the issue's "Done when" for
-/// #547. Measured on 2026-12-12: 3.6% for the saw, 3.9% for the sine, 4.1%
-/// for the triangle, and 4.6% for a pulse of width 0.3.
+/// Every synced shape keeps under 1.5% of a naive synced shape's alias power
+/// (#547).
 #[test]
 fn a_synced_shape_has_far_less_aliasing_than_a_naive_one() {
     for shape in SHAPES {
-        let left = alias_left(shape, true);
-        assert!(left < 0.06, "{shape:?} left {left}");
+        let left = alias_left(shape);
+        assert!(left < 0.015, "{shape:?} left {left}");
     }
 }
 
-/// Correcting only the side after each edge removes less. The saw and the
-/// pulse keep about 10%; the sine and the triangle, whose corner the ramp
-/// correction must also round, keep about 40%. Both sides are always better.
+/// A synced saw and a synced sine have the harmonics of the wave they cut:
+/// the Fourier series of one master cycle, to 0.1 dB up to 4 kHz and to 2.5 dB
+/// up to 14 kHz, where the filter's slope starts.
 #[test]
-fn the_side_after_the_edge_alone_removes_less() {
-    for shape in SHAPES {
-        let (two, one) = (alias_left(shape, true), alias_left(shape, false));
-        assert!(two < one, "{shape:?}: two-sided {two} against one-sided {one}");
-        assert!(one < 0.5, "{shape:?}: one-sided {one}");
+fn a_synced_wave_has_the_harmonics_of_its_cycle() {
+    for shape in [Shape::Saw, Shape::Sine] {
+        // 187.5 Hz: 256 samples a cycle, 32 cycles in 8,192 samples.
+        let (cycles, frames) = (32, 8_192);
+        let master = cycles as f64 / frames as f64;
+        let mut slave = Synced::new();
+        let played: Vec<f32> = (0..2 * frames)
+            .map(|i| {
+                let edge = (i > 0 && i % (frames / cycles) == 0).then_some(0.0);
+                slave.tick(&shape, master * RATIO, edge)
+            })
+            .collect();
+        let got = harmonics(&played[frames..]);
+        let level = |h: usize| {
+            let n = 1 << 14;
+            let (mut a, mut b) = (0.0, 0.0);
+            for i in 0..n {
+                let t = (i as f64 + 0.5) / f64::from(n);
+                let y = shape.value(wrap(t * RATIO));
+                a += y * (TAU * h as f64 * t).sin();
+                b += y * (TAU * h as f64 * t).cos();
+            }
+            a.hypot(b) / f64::from(n)
+        };
+        for h in 1..74 {
+            let want = level(h);
+            if want < 1e-3 {
+                continue;
+            }
+            let bin = got[h * cycles];
+            let off = 20.0 * (bin.re.hypot(bin.im) / want).log10();
+            let most = if h < 21 { 0.1 } else { 2.5 };
+            assert!(off.abs() < most, "{shape:?} harmonic {h}: {off} dB");
+        }
     }
-    assert!(alias_left(Shape::Saw, false) < 0.15);
 }
 
-/// With no restart, each shape is the band-limited function at the same
-/// phase and step.
+/// With no restart, a sine and the straight part of a saw come out as they
+/// are, [`DELAY`] samples late, forward and backward.
 #[test]
-fn with_no_edge_each_shape_is_its_function() {
-    let step = Phasor::step_for(3_517.0, RATE as f32);
-    let shapes: [(Shape, ShapeFn); 4] = [
-        (Shape::Sine, |t, _| sine(t)),
-        (Shape::Saw, saw),
-        (Shape::Triangle, triangle),
-        (Shape::Pulse { width: 0.3 }, |t, s| pulse(t, 0.3, s, s)),
-    ];
-    for (shape, function) in shapes {
-        for direction in [1.0, -1.0] {
-            let (mut phasor, mut synced) = (Phasor::new(), Synced::new());
-            for i in 0..2_000 {
-                let t = phasor.tick(step * direction);
-                let got = synced.tick(&shape, step * direction, None);
-                let want = function(t, step as f32);
-                assert!(
-                    (got.value - want).abs() < 1e-4,
-                    "{shape:?} {direction} at {i}: {} against {want}",
-                    got.value
-                );
-                assert_eq!(got.before, 0.0);
+fn with_no_edge_each_smooth_wave_is_itself_later() {
+    let step = 100.0 / RATE;
+    for direction in [1.0, -1.0] {
+        let (mut sine, mut saw) = (Synced::new(), Synced::new());
+        for i in 0..2_000 {
+            let (a, b) = (
+                sine.tick(&Shape::Sine, step * direction, None),
+                saw.tick(&Shape::Saw, step * direction, None),
+            );
+            let t = wrap((i as f64 - DELAY as f64) * step * direction);
+            if i < 10 {
+                continue;
+            }
+            assert!((f64::from(a) - Shape::Sine.value(t)).abs() < 1e-3, "sine at {i}");
+            if (0.01..0.99).contains(&t) {
+                assert!((f64::from(b) - Shape::Saw.value(t)).abs() < 1e-3, "saw at {i}");
             }
         }
     }
@@ -180,39 +189,13 @@ fn a_backward_slave_restarts_from_the_end() {
     let mut synced = Synced::new();
     synced.tick(&Shape::Saw, -0.01, None);
     synced.tick(&Shape::Saw, -0.01, None);
-    let tick = synced.tick(&Shape::Saw, -0.01, Some(0.5));
+    synced.tick(&Shape::Saw, -0.01, Some(0.5));
     assert!((synced.phase() - 0.995).abs() < 1e-12, "{}", synced.phase());
-    assert!(tick.value > 0.9, "{}", tick.value);
-}
-
-/// The step correction removes the jump: the two sides differ by it as the
-/// edge reaches the sample, and both parts vanish at the far ends.
-#[test]
-fn the_step_correction_cancels_the_jump() {
-    let jump = 1.5;
-    let at = step_edge(jump, 0.0);
-    // Just after the edge the naive wave has jumped by `jump`, and the
-    // correction takes `jump / 2` back off; the sample before carries none.
-    assert_eq!(at.before, 0.0);
-    assert!((at.after + 0.5 * jump).abs() < 1e-12);
-    // An edge a whole sample before: the after part has gone, the before part
-    // carries half the jump.
-    let late = step_edge(jump, 1.0f64.next_down());
-    assert!(late.after.abs() < 1e-12);
-    assert!((late.before - 0.5 * jump).abs() < 1e-9);
-}
-
-/// The ramp correction is the integral of the step correction: equal on the
-/// two sides at the edge, and zero a sample away.
-#[test]
-fn the_ramp_correction_is_continuous() {
-    let bend = 2.0;
-    let at = ramp_edge(bend, 0.0);
-    assert!((at.after - bend / 6.0).abs() < 1e-12);
-    assert_eq!(at.before, 0.0);
-    let late = ramp_edge(bend, 1.0f64.next_down());
-    assert!((late.before - bend / 6.0).abs() < 1e-9);
-    assert!(late.after.abs() < 1e-12);
+    for _ in 0..DELAY + 2 {
+        synced.tick(&Shape::Saw, -0.01, None);
+    }
+    let out = synced.tick(&Shape::Saw, -0.01, None);
+    assert!(out > 0.8, "{out}");
 }
 
 /// A master in step with the slave, both from 0, restarts the slave where it
@@ -229,14 +212,41 @@ fn a_master_in_step_changes_nothing() {
         let edge = ((now - previous).abs() > 0.5).then(|| edge_fraction(previous, now));
         previous = now;
         let (a, b) = (free.tick(&Shape::Saw, step, None), synced.tick(&Shape::Saw, step, edge));
-        assert!(
-            (a.value - b.value).abs() < 1e-3,
-            "at {i}: {} against {}",
-            a.value,
-            b.value
-        );
-        assert!(b.before.abs() < 1e-3, "at {i}: before {}", b.before);
+        // The two find the wrap by their own sums, so it may fall on the next
+        // point of the grid: 1/64 of the jump of 2.
+        assert!((a - b).abs() < 0.04, "at {i}: {a} against {b}");
     }
+}
+
+/// A caller that resumes from a phase gets the wave as if it had played all
+/// along.
+#[test]
+fn resuming_goes_on_as_if_it_had_played() {
+    let step = 0.013;
+    for shape in [Shape::Sine, Shape::Triangle] {
+        let mut always = Synced::new();
+        for _ in 0..100 {
+            always.tick(&shape, step, None);
+        }
+        let mut resumed = Synced::new();
+        resumed.resume(&shape, always.phase(), step);
+        for i in 0..20 {
+            let (a, b) = (always.tick(&shape, step, None), resumed.tick(&shape, step, None));
+            assert!((a - b).abs() < 1e-6, "{shape:?} at {i}: {a} against {b}");
+        }
+    }
+}
+
+/// [`Wave::jumps`] finds every jump of the saw and the pulse, in both
+/// directions, and none of the sine's or the triangle's.
+#[test]
+fn the_shapes_know_their_jumps() {
+    let pulse = Shape::Pulse { width: 0.3 };
+    assert!(Shape::Saw.jumps(0.98, 1.01) && Shape::Saw.jumps(0.01, -0.02));
+    assert!(!Shape::Saw.jumps(0.28, 0.31));
+    assert!(pulse.jumps(0.98, 1.01) && pulse.jumps(0.28, 0.31) && pulse.jumps(0.31, 0.28));
+    assert!(!pulse.jumps(0.31, 0.9) && !pulse.jumps(0.01, 0.29));
+    assert!(!Shape::Sine.jumps(0.9, 1.1) && !Shape::Triangle.jumps(0.9, 1.1));
 }
 
 /// A reset returns to the state of `new`.
@@ -258,18 +268,14 @@ impl Wave for Smooth {
     fn value(&self, t: f64) -> f64 {
         0.7 * (TAU * t).sin() + 0.3 * (3.0 * TAU * t).sin()
     }
-
-    fn slope(&self, t: f64) -> f64 {
-        0.7 * TAU * (TAU * t).cos() + 0.9 * TAU * (3.0 * TAU * t).cos()
-    }
 }
 
 /// The alias share left for any wave, slave at `ratio` times the master,
-/// read `offset` along its cycle: corrected and one sample late, over naive.
+/// read `offset` along its cycle: filtered over naive.
 fn alias_left_of<W: Wave + Copy>(wave: W, ratio: f64, offset: f64) -> f64 {
     let step = f64::from(MASTER) * ratio / RATE;
-    let corrected = {
-        let (mut slave, mut late, mut own) = (Synced::new(), OneLate::default(), 0.0f64);
+    let filtered = {
+        let (mut slave, mut own) = (Synced::new(), 0.0f64);
         let mut previous = None::<f32>;
         move |master: f32| {
             let edge = previous
@@ -281,8 +287,7 @@ fn alias_left_of<W: Wave + Copy>(wave: W, ratio: f64, offset: f64) -> f64 {
                 _ => wrap(own + step),
             };
             previous = Some(master);
-            let restart = edge.map(|late| Restart { late, at: offset });
-            late.push(&wave, slave.tick_at(&wave, own + offset, step, restart))
+            slave.tick_at(&wave, own + offset, step, edge)
         }
     };
     let naive = {
@@ -299,16 +304,15 @@ fn alias_left_of<W: Wave + Copy>(wave: W, ratio: f64, offset: f64) -> f64 {
             wave.value(wrap(own + offset)) as f32
         }
     };
-    alias_share(MASTER, corrected) / alias_share(MASTER, naive)
+    alias_share(MASTER, filtered) / alias_share(MASTER, naive)
 }
 
-/// A wave with no features of its own is corrected at the restart only, and
-/// that removes most of the aliasing: the path a wavetable takes
+/// Any wave can be synced from its value alone: the path a wavetable takes
 /// (oscillators.md, rule 26).
 #[test]
-fn a_wave_with_no_features_is_corrected_at_the_restart() {
+fn any_wave_is_cleaned_from_its_value_alone() {
     let left = alias_left_of(Smooth, RATIO, 0.0);
-    assert!(left < 0.06, "left {left}");
+    assert!(left < 0.04, "left {left}");
 }
 
 /// A wave read a fixed distance along its cycle, as phase modulation reads
@@ -318,59 +322,148 @@ fn a_wave_with_no_features_is_corrected_at_the_restart() {
 fn a_shifted_read_is_as_clean() {
     for shape in SHAPES {
         let left = alias_left_of(shape, RATIO, 0.37);
-        assert!(left < 0.06, "{shape:?} left {left}");
+        assert!(left < 0.04, "{shape:?} left {left}");
     }
 }
 
 /// A triangle cut at half its cycle is at 0 on its way down, and restarts at
-/// 0 on its way up: no jump, only a change of slope. So only the ramp
-/// correction works here, and it must remove most of the aliasing.
+/// 0 on its way up: no jump, only a change of slope. It is cleaned too.
 #[test]
-fn the_ramp_correction_cleans_a_corner_with_no_jump() {
+fn a_corner_with_no_jump_is_cleaned() {
     let left = alias_left_of(Shape::Triangle, 2.5, 0.0);
-    assert!(left < 0.1, "left {left}");
+    assert!(left < 0.08, "left {left}");
 }
 
-/// A restart in the same sample as a narrow pulse's falling edge: the two
-/// corrections add, and the sample played stays from -1 to 1.
+/// A restart in the same sample as a narrow pulse's falling edge stays
+/// bounded: the filter's ripple adds no more than a third.
 #[test]
-fn a_restart_beside_the_width_edge_stays_in_range() {
+fn a_restart_beside_the_width_edge_stays_bounded() {
     let pulse = Shape::Pulse { width: 0.02 };
     let step = 0.3;
-    let mut lowest = 0.0f32;
     for late in [0.05f32, 0.3, 0.5, 0.7, 0.95] {
         for start in 0..40 {
-            let (mut synced, mut held) = (Synced::new(), OneLate::default());
+            let mut synced = Synced::new();
             // Walk the phase so the width edge lands in the restart's sample.
             let mut now = f64::from(start) * 0.001;
             synced.tick_at(&pulse, now, step, None);
-            for i in 0..8 {
+            for i in 0..12 {
                 now = wrap(now + step);
-                let edge = (i == 5).then_some(Restart { late, at: 0.0 });
+                let edge = (i == 5).then_some(late);
                 if edge.is_some() {
                     now = wrap(f64::from(late) * step);
                 }
-                let out = held.push(&pulse, synced.tick_at(&pulse, now, step, edge));
-                assert!((-1.0..=1.0).contains(&out), "late {late} start {start}: {out}");
-                lowest = lowest.min(out);
+                let out = synced.tick_at(&pulse, now, step, edge);
+                assert!(out.abs() <= 1.34, "late {late} start {start}: {out}");
             }
         }
     }
-    assert!(lowest < -0.5, "the pulse never went low: {lowest}");
 }
 
-/// Playing one sample late starts from the sample held, so a caller that
-/// switches to it from another path repeats one sample and does not jump.
+/// A wave made from all the points in every sample, whether it jumps or not.
+#[derive(Clone, Copy)]
+struct Fine<W>(W);
+
+impl<W: Wave> Wave for Fine<W> {
+    fn value(&self, t: f64) -> f64 {
+        self.0.value(t)
+    }
+
+    fn jumps(&self, _: f64, _: f64) -> bool {
+        true
+    }
+}
+
+/// No jump is missed. Between its jumps a saw or a pulse is straight, so one
+/// point in a cell is the mean of sixteen, and all the points in every sample
+/// give the same wave. A missed jump would differ by up to the share of a
+/// cell. The phase is pushed forward and backward by up to a cycle a
+/// sample, lands on phase 0 and on the pulse's fall, and restarts anywhere in
+/// a sample, often in the same one as an edge.
 #[test]
-fn one_late_plays_what_it_holds_first() {
-    let mut late = OneLate::holding(0.25);
-    let out = late.push(
-        &Shape::Saw,
-        Tick {
-            value: -0.5,
-            before: 0.0,
-        },
-    );
-    assert_eq!(out, 0.25);
-    assert_eq!(late.push(&Shape::Saw, Tick::default()), -0.5);
+fn no_jump_is_missed_whatever_the_phase_does() {
+    let widths = [0.01f32, 0.013, 0.3, 0.5, 0.99];
+    let shapes = widths
+        .map(|width| Shape::Pulse { width })
+        .into_iter()
+        .chain([Shape::Saw]);
+    for shape in shapes {
+        let mut seed = 1u32;
+        let mut random = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            f64::from(seed >> 8) / f64::from(1u32 << 24)
+        };
+        let (mut mixed, mut fine) = (Synced::new(), Synced::new());
+        let (mut phase, mut jumps, mut both) = (0.0f64, 0, 0);
+        for i in 0..200_000 {
+            // Slow, audio rate, and deep modulation, each forward and back.
+            let most = [0.002, 0.06, 1.0][i / 64 % 3];
+            let mut step = most * (2.0 * random() - 1.0);
+            let restart = (random() < 0.1).then(|| random() as f32);
+            let now = match (restart, i % 16) {
+                (Some(late), _) => random() + step * f64::from(late),
+                // Ends on an edge exactly.
+                (None, 0) => {
+                    step = -phase;
+                    0.0
+                }
+                (None, 1) => {
+                    step = f64::from(widths[0]) - phase;
+                    f64::from(widths[0])
+                }
+                _ => phase + step,
+            };
+            let jumped = shape.jumps(phase, phase + step);
+            jumps += usize::from(jumped);
+            both += usize::from(jumped && restart.is_some());
+            phase = wrap(now);
+            let a = mixed.tick_at(&shape, now, step, restart);
+            let b = fine.tick_at(&Fine(shape), now, step, restart);
+            assert!((a - b).abs() < 2e-6, "{shape:?} at {i}: {a} against {b}");
+        }
+        assert!(jumps > 10_000 && both > 1_000, "{jumps} jumps, {both} with a restart");
+    }
+}
+
+/// Going between one point in a cell and sixteen makes no tone of its own. On
+/// a curved wave the two differ a little, and the change comes once each
+/// master cycle, so what it adds off the harmonics would show as more
+/// aliasing than with all the points everywhere.
+#[test]
+fn changing_the_number_of_points_adds_no_tone() {
+    let shapes = [Shape::Sine, Shape::Triangle];
+    for ratio in [1.3, RATIO, 7.7] {
+        for shape in shapes {
+            let (mixed, fine) = (alias_left_of(shape, ratio, 0.0), alias_left_of(Fine(shape), ratio, 0.0));
+            assert!(mixed < 1.1 * fine, "{shape:?} at {ratio}: {mixed} against {fine}");
+        }
+        let (mixed, fine) = (
+            alias_left_of(Smooth, ratio, 0.0),
+            alias_left_of(Fine(Smooth), ratio, 0.0),
+        );
+        assert!(mixed < 1.1 * fine, "smooth at {ratio}: {mixed} against {fine}");
+    }
+}
+
+/// Each sample's piece of the wave runs from the last sample's phase to this
+/// one's, so a `step` that is off by less than half a turn changes no bit. It
+/// only counts the whole turns between them.
+#[test]
+fn the_pieces_join_whatever_the_step_says() {
+    for shape in SHAPES {
+        let (mut exact, mut off) = (Synced::new(), Synced::new());
+        let mut now = 0.0f64;
+        for i in 0..2_000 {
+            // A step that moves as a pitch under audio-rate modulation does.
+            let step = 0.2 + 0.15 * (f64::from(i) * 0.37).sin();
+            let said = if i == 0 {
+                step
+            } else {
+                step + 0.4 * (f64::from(i) * 1.3).sin()
+            };
+            now = wrap(now + step);
+            let a = exact.tick_at(&shape, now, step, None);
+            let b = off.tick_at(&shape, now, said, None);
+            assert_eq!(a.to_bits(), b.to_bits(), "{shape:?} at {i}");
+        }
+    }
 }

@@ -2,8 +2,8 @@
 //! two, and a direct transform of the first bins of a frame of any length.
 //!
 //! Both work in `f64`, with a fixed order of operations and no dispatch on CPU
-//! features, so the same input gives the same bits on every run of one build on
-//! one target (ADR-0035). The wavetable levels are built with them
+//! features. The sines come from [`crate::exact`], so the same input gives the
+//! same bits on every machine. The wavetable levels are built with them
 //! (`docs/design/wavetables.md`, rule 9).
 //!
 //! Sign and scale: the forward transform is `X[k] = Σ x[n] e^(-2πikn/N)`, and the
@@ -26,6 +26,7 @@
 //! assert!(data.iter().all(|bin| (bin.re.hypot(bin.im) - 1.0).abs() < 1e-12));
 //! ```
 
+use crate::exact;
 use std::f64::consts::TAU;
 
 /// A complex number in `f64`.
@@ -68,7 +69,7 @@ impl Complex {
 fn twiddles(n: usize, count: usize) -> Box<[Complex]> {
     (0..count)
         .map(|k| {
-            let (sin, cos) = (-TAU * k as f64 / n as f64).sin_cos();
+            let (sin, cos) = exact::sin_cos(-TAU * k as f64 / n as f64);
             Complex::new(cos, sin)
         })
         .collect()
