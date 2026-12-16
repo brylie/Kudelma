@@ -123,6 +123,21 @@ class ClassifyTests(unittest.TestCase):
             self.assertEqual(test_run.classify(path, MEMBERS), ("all", None), path)
 
 
+# A string literal in a crate that names a file outside the crates: from the
+# crate's folder ("../../docs/x.md", "../../CONTRIBUTING.md") or from the root
+# of the repository ("docs/x.md"). A bare "README.md" is left out: it can be
+# in any folder.
+OUTSIDE = re.compile(
+    r'"(?:/?(?:\.\./){2,})?((?:docs|site|scripts|\.github|\.claude)/[^"\s]*)"'
+    r'|"/?(?:\.\./){2,}([^"/\s]+\.md)"'
+)
+
+
+def paths_outside_the_crates(source):
+    """The files and folders outside the crates that a Rust source names."""
+    return {folder or root_file for folder, root_file in OUTSIDE.findall(source)}
+
+
 class DocsOnlyTests(unittest.TestCase):
     """Which changes let CI skip the jobs that build Rust."""
 
@@ -138,14 +153,26 @@ class DocsOnlyTests(unittest.TestCase):
         self.assertTrue(test_run.needs_rust_jobs(None))
         self.assertTrue(test_run.needs_rust_jobs([]))
 
+    def test_the_paths_that_a_source_names(self):
+        """Paths from the crate and from the root are found; other text is not."""
+        for source, found in (
+            ('include_str!("../../../docs/a.md")', {"docs/a.md"}),
+            ('concat!(env!("CARGO_MANIFEST_DIR"), "/../../CONTRIBUTING.md")', {"CONTRIBUTING.md"}),
+            ('root.join("docs/modules").join(name)', {"docs/modules"}),
+            ('const PATH: &str = "docs/design/a.json";', {"docs/design/a.json"}),
+            ('root.join("README.md")', set()),
+            ('"see docs/a.md for more"', set()),
+            ('"../fixtures/a.md"', set()),
+        ):
+            self.assertEqual(paths_outside_the_crates(source), found, source)
+
     def test_every_file_a_test_reads_outside_the_crates_runs_everything(self):
-        """A path like "../../docs/x.md" in a crate names a file a build or test
-        reads, so a change to it must select every test."""
+        """A path to a docs file in a crate names what a build or test reads,
+        so a change to it must select every test."""
         root = pathlib.Path(__file__).resolve().parents[2]
-        outside = re.compile(r'"/?(?:\.\./){2,}((?:docs|site|scripts|\.github|\.claude)/[^"]*|[^"/]+\.md)"')
         found = set()
         for source in (root / "crates").rglob("*.rs"):
-            found.update(outside.findall(source.read_text(encoding="utf-8")))
+            found.update(paths_outside_the_crates(source.read_text(encoding="utf-8")))
         self.assertIn("CONTRIBUTING.md", found)
         for path in sorted(found):
             self.assertTrue(

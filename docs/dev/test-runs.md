@@ -96,7 +96,7 @@ Each changed file falls in one of three classes. The first rule that matches win
 
 Any other file runs everything. The list of files that select nothing is an allow list on purpose: a new kind of file outside `crates/` is tested in full until someone checks that no test reads it and adds it here.
 
-A test that reads another crate's files by path, not through a dependency, would be missed. So what such a test reads must be in class 1. A test of the script looks for paths in the crates' source that lead to `docs/`, `site/`, `scripts/`, `.github/`, or a Markdown file at the root, and fails when one is not in class 1. It cannot see a path that is built from parts.
+A test that reads another crate's files by path, not through a dependency, would be missed. So what such a test reads must be in class 1. A test of the script looks for paths in the crates' source that lead to `docs/`, `site/`, `scripts/`, `.github/`, or a Markdown file at the root, and fails when one is not in class 1. It cannot see a path that is built from parts, or a file at the root that is named without its path.
 
 ### Docs-only pull requests in CI
 
