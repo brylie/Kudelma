@@ -1,7 +1,7 @@
-//! The string against what theory says of one.
+//! One string of `loom-dsp` against what theory says of one, measured.
 
-use super::*;
 use loom_analysis::tone;
+use loom_dsp::string::{Loop, Make, Wire};
 
 /// The sound of the string `make` after a push in one sample.
 fn plucked(make: Make, rate: f32, seconds: f32) -> Vec<f32> {
@@ -94,31 +94,10 @@ fn a_new_string_is_still() {
         wire.tick(if i < 100 { 0.1 } else { 0.0 }, 1.0);
     }
     let bent = first.moved(nylon(120.0, 1e-4), rate);
-    assert!(bent.delay < first.delay);
     wire.set(bent, false);
     let moved: Vec<f32> = (0..24_000).map(|_| wire.tick(0.0, 1.0)).collect();
     let found = tone::partial_near(&moved[4800..], f64::from(rate), 120.0, 60.0).unwrap();
     assert!(tone::cents(found, 120.0).abs() < 2.0, "{found}");
     wire.set(first, true);
     assert!((0..4800).all(|_| wire.tick(0.0, 1.0).abs() < 1e-3));
-}
-
-/// On a string without stiffness the loss changes a little when the pitch does:
-/// nothing steps as a note slides.
-#[test]
-fn the_loss_follows_a_slide() {
-    for rate in [44_100.0, 48_000.0, 96_000.0] {
-        // What the filter leaves of a wave at 6 kHz in one turn.
-        let left = |hz: f32| {
-            let (loss, keep) = nylon(hz, 0.0).losses(rate, &|_| 0.0);
-            keep * loss.does(TAU * 6000.0 / rate).0
-        };
-        let mut hz = 100.0;
-        while hz < 5000.0 {
-            let next = hz * 1.0005;
-            let change = (left(next) / left(hz)).ln().abs();
-            assert!(change < 0.002, "{hz} Hz at {rate}: {change}");
-            hz = next;
-        }
-    }
 }

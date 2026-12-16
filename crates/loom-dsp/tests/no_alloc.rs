@@ -805,3 +805,25 @@ fn solids_never_allocate() {
         solid.reset();
     });
 }
+
+/// Each plucked string, and the change from one to the next at a pluck, a bend,
+/// a reset, and a copy.
+#[test]
+fn plucked_strings_never_allocate() {
+    use loom_dsp::plucks::{Instrument, Plucked, Settings, Technique};
+    let mut string = Plucked::new(RATE);
+    let mut other = Plucked::new(RATE);
+    assert_no_alloc(|| {
+        for instrument in Instrument::ALL {
+            for i in 0..FRAMES {
+                let settings = Settings {
+                    technique: Technique::ALL[i % 3],
+                    ..Settings::usual(instrument, 220.0 + i as f32)
+                };
+                let _ = string.tick(&settings, (i % 300 == 0).then_some(1.0), i % 2 == 0);
+            }
+        }
+        assert!(other.copy_from(&string));
+        string.reset();
+    });
+}

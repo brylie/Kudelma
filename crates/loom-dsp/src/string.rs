@@ -16,37 +16,42 @@
 //! The line is shortened by what the filters delay at the string's pitch, so
 //! it plays in tune.
 
-use loom_dsp::interpolate::lagrange6;
-use loom_dsp::ring::LN_1000;
-use std::f32::consts::{PI, TAU};
+use crate::interpolate::lagrange6;
+use crate::ring::LN_1000;
+use core::f32::consts::{PI, TAU};
 
 /// The fit of the losses reaches at least this partial, so that a high note is
 /// fitted where it is bright.
-pub(super) const FEWEST: f32 = 4.0;
+pub const FEWEST: f32 = 4.0;
+
+/// The time constant of the way to a new setting, in seconds.
+const GLIDE: f32 = 0.004;
 
 /// How many all-pass filters make the stiffness.
 const STAGES: usize = 4;
 
 /// What a string is like at one pitch.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Make {
+pub struct Make {
     /// The pitch of its first partial, in hertz.
     pub hz: f32,
     /// How long the first partial takes to fall by 60 dB, in seconds.
     pub ring: f32,
-    /// The same for a partial near `middle_hz` and one near `high_hz`.
+    /// The same for a partial near `middle_hz`.
     pub middle_ring: f32,
+    /// The same for a partial near `high_hz`.
     pub high_ring: f32,
     /// The pitches of those partials, in hertz.
     pub middle_hz: f32,
+    /// See `middle_hz`.
     pub high_hz: f32,
     /// How stiff it is: partial `n` is at `n hz sqrt((1 + B n²) / (1 + B))`.
     pub stiffness: f32,
 }
 
 /// The filters of one string.
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Loop {
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Loop {
     /// Samples the delay line holds.
     delay: f32,
     /// The loss filter's gain.
@@ -73,14 +78,15 @@ fn all_pass_delay(bend: f32, turn: f32) -> f32 {
 /// `a` and `b` of 0 or more it only ever falls, so a loop through a filter that
 /// stands still never grows. While it glides from one setting to another, that is
 /// not proved, only tried: the lab moves the controls at random.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Loss {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Loss {
     p: f32,
     q: f32,
     r: f32,
 }
 
 impl Default for Loss {
+    #[inline]
     fn default() -> Self {
         Self { p: 1.0, q: 0.0, r: 0.0 }
     }
@@ -134,7 +140,7 @@ impl Loss {
     /// The next sample of `wave`. `last` is what the filter gave last, and before
     /// that.
     #[inline]
-    pub(super) fn tick(&self, wave: f32, last: &mut [f32; 2]) -> f32 {
+    pub fn tick(&self, wave: f32, last: &mut [f32; 2]) -> f32 {
         let wave = (wave - self.q * last[0] - self.r * last[1]) / self.p;
         *last = [wave, last[0]];
         wave
@@ -142,7 +148,8 @@ impl Loss {
 
     /// The size of a sine that turns `turn` radians in each sample, and how far
     /// it is delayed, in samples.
-    pub(super) fn does(&self, turn: f32) -> (f32, f32) {
+    #[inline]
+    pub fn does(&self, turn: f32) -> (f32, f32) {
         let (sin, cos) = turn.sin_cos();
         let (sin2, cos2) = (2.0 * turn).sin_cos();
         let across = self.p + self.q * cos + self.r * cos2;
@@ -151,12 +158,12 @@ impl Loss {
     }
 }
 
-/// The polynomial through six samples (`loom_dsp::interpolate::lagrange6`), as
+/// The polynomial through six samples ([`lagrange6`]), as
 /// the weight of each, for a place `part` of the way from the third to the
 /// fourth.
 #[inline]
-pub(super) fn weights(part: f32) -> [f32; 6] {
-    std::array::from_fn(|i| {
+pub fn weights(part: f32) -> [f32; 6] {
+    core::array::from_fn(|i| {
         let mut one = [0.0; 6];
         one[i] = 1.0;
         lagrange6(&one, part)
@@ -166,7 +173,8 @@ pub(super) fn weights(part: f32) -> [f32; 6] {
 /// What reading between samples with `weights` takes off a sine that turns
 /// `turn` radians in each sample, as a power of e. It grows steeply near the
 /// top, so without this a high note was duller at a low sample rate.
-pub(super) fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
+#[inline]
+pub fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
     let (across, up) = weights.iter().zip(0u8..).fold((0.0, 0.0), |(across, up), (weight, i)| {
         let (sin, cos) = (turn * f32::from(i)).sin_cos();
         (across + weight * cos, up + weight * sin)
@@ -193,7 +201,8 @@ impl Make {
 
     /// The loss filter and its gain at `rate`. `read` says what reading the
     /// line already takes off a sine, as a power of e.
-    pub(super) fn losses(&self, rate: f32, read: &dyn Fn(f32) -> f32) -> (Loss, f32) {
+    #[inline]
+    pub fn losses(&self, rate: f32, read: &dyn Fn(f32) -> f32) -> (Loss, f32) {
         let turn = TAU * self.hz / rate;
         let number = self.high_number();
         let high = (turn * number).min(0.8 * PI);
@@ -218,14 +227,16 @@ impl Make {
 
 impl Loop {
     /// The filters for `make` at `rate`.
-    pub(super) fn new(make: Make, rate: f32) -> Self {
+    #[inline]
+    pub fn new(make: Make, rate: f32) -> Self {
         Self::bent(make, rate, None)
     }
 
     /// The same string as `make` says now, at another pitch or with another
     /// loss, for a note that rings. The stiffness stays, as working it out
     /// costs most.
-    pub(super) fn moved(&self, make: Make, rate: f32) -> Self {
+    #[inline]
+    pub fn moved(&self, make: Make, rate: f32) -> Self {
         Self::bent(make, rate, Some(self.bend))
     }
 
@@ -277,7 +288,29 @@ impl Loop {
 }
 
 /// One string.
-pub(super) struct Wire {
+///
+/// ```
+/// use loom_dsp::string::{Loop, Make, Wire};
+///
+/// let make = Make {
+///     hz: 220.0,
+///     ring: 4.0,
+///     middle_ring: 2.0,
+///     high_ring: 0.5,
+///     middle_hz: 900.0,
+///     high_hz: 2500.0,
+///     stiffness: 1.0e-4,
+/// };
+/// let mut wire = Wire::new(40.0, 48_000.0);
+/// wire.set(Loop::new(make, 48_000.0), true);
+/// let mut heard = wire.tick(1.0, 1.0);
+/// for _ in 0..480 {
+///     heard = heard.max(wire.tick(0.0, 1.0));
+/// }
+/// assert!(heard > 0.1);
+/// ```
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wire {
     /// The wave on the string, in a ring of a power of two of samples, so that
     /// going round costs one mask.
     line: Box<[f32]>,
@@ -300,7 +333,8 @@ pub(super) struct Wire {
 
 impl Wire {
     /// A still string that can play down to `lowest` hertz.
-    pub(super) fn new(lowest: f32, rate: f32) -> Self {
+    #[inline]
+    pub fn new(lowest: f32, rate: f32) -> Self {
         Self {
             line: vec![0.0; ((1.05 / lowest * rate) as usize + 8).next_power_of_two()].into(),
             write: 0,
@@ -308,16 +342,50 @@ impl Wire {
             weights: [0.0; 6],
             now: Loop::default(),
             to: Loop::default(),
-            glide: super::per_sample(0.004, rate),
+            glide: 1.0 - (-1.0 / (GLIDE * rate)).exp(),
             left: 0,
             lost: [0.0; 2],
             last: [0.0; STAGES],
         }
     }
 
+    /// Back to the state of [`new`](Self::new).
+    #[inline]
+    pub fn reset(&mut self) {
+        self.line.fill(0.0);
+        self.write = 0;
+        self.whole = 4;
+        self.weights = [0.0; 6];
+        self.now = Loop::default();
+        self.to = Loop::default();
+        self.left = 0;
+        self.lost = [0.0; 2];
+        self.last = [0.0; STAGES];
+    }
+
+    /// Takes over `other`'s state, with no allocation. False, with nothing
+    /// changed, when the two were made for other rates or lowest notes.
+    #[inline]
+    pub fn copy_from(&mut self, other: &Self) -> bool {
+        if self.line.len() != other.line.len() || self.glide != other.glide {
+            return false;
+        }
+        self.line.copy_from_slice(&other.line);
+        self.write = other.write;
+        self.whole = other.whole;
+        self.weights = other.weights;
+        self.now = other.now;
+        self.to = other.to;
+        self.left = other.left;
+        self.lost = other.lost;
+        self.last = other.last;
+        true
+    }
+
     /// Makes the string like `to`. A `new` one is like it at once and lies
     /// still. One that rings gets there in a few milliseconds.
-    pub(super) fn set(&mut self, to: Loop, new: bool) {
+    #[inline]
+    pub fn set(&mut self, to: Loop, new: bool) {
         self.to = to;
         if new {
             self.now = to;
@@ -333,7 +401,7 @@ impl Wire {
     }
 
     /// Points the reading at the delay: the polynomial through six samples
-    /// around it (`loom_dsp::interpolate::lagrange6`), as the weight of each.
+    /// around it ([`lagrange6`]), as the weight of each.
     #[inline]
     fn aim(&mut self) {
         let delay = self.now.delay.clamp(3.0, self.line.len() as f32 - 4.0);
@@ -346,7 +414,7 @@ impl Wire {
     /// `keep` of it: 1, or less while a finger touches it. `push` is what the
     /// pluck adds.
     #[inline]
-    pub(super) fn tick(&mut self, push: f32, keep: f32) -> f32 {
+    pub fn tick(&mut self, push: f32, keep: f32) -> f32 {
         let now = &mut self.now;
         if self.left > 0 {
             self.left -= 1;
@@ -371,14 +439,15 @@ impl Wire {
             *last = wave - now.bend * y;
             wave = y;
         }
-        let wave = loom_dsp::filter::flushed(wave * keep + push);
+        let wave = crate::filter::flushed(wave * keep + push);
         self.line[self.write] = wave;
         self.write = (self.write + 1) & mask;
         wave
     }
 
     /// The bytes of the wave.
-    pub(super) fn heap_bytes(&self) -> usize {
+    #[inline]
+    pub fn heap_bytes(&self) -> usize {
         size_of_val(&*self.line)
     }
 }

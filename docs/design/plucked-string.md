@@ -35,7 +35,7 @@ Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
 | Instrument | Nylon guitar, Steel guitar, Harp, Lute, Koto, Kora | Nylon guitar | Which strings and body play |
 | Technique | Normal, Harmonic, Snap | Normal | Harmonic sounds an octave up. Snap lets the string go at its fastest. |
 | Hardness | 0 to 100% | 50% | From the flesh of a finger to a hard pick. 50% is the instrument's usual one. |
-| Position | 0 to 100% | The instrument's usual place | Where it is plucked: 0% at the bridge, 100% in the middle |
+| Position | 0 to 100% | 50% | Where it is plucked: 0% at the bridge, 100% in the middle. 50% is the instrument's usual place. |
 | Ring | 0.1 to 3 | 1 | How long it rings, beside the real one |
 | Damp | 0 to 100% | 0% | The hand on the strings |
 | Body | 0 to 100% | 75% | From the string alone to the body alone |
@@ -43,7 +43,7 @@ Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
 
 ### Rules
 
-1. **Controls are relative to the instrument,** so a new Instrument moves no knob.
+1. **Controls are relative to the instrument,** so a new Instrument moves no knob. The middle of Hardness and of Position is what is usual for each.
 2. **Hardness, Position, Technique, and Body act at the next pluck.** The others act at once, with no click.
 3. **A finger lands on the string before it plucks,** for 2 ms, and stops what rang. A string that is stopped takes the body's sound with it.
 4. **One voice is one string.** Two notes on one voice cut each other off. Strings that ring together need more voices.

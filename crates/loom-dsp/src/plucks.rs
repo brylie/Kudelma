@@ -23,12 +23,206 @@
 //!   then many that lie as a drawn lot, as a body's higher ones do (Woodhouse,
 //!   2004).
 
-use super::string::{FEWEST, Loop, Make, Wire};
-use super::{Steady, per_sample, share};
-use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use loom_dsp::noise::next_white;
-use loom_dsp::ring::{LN_1000, Ring, heard};
-use std::f32::consts::{PI, TAU};
+use crate::noise::next_white;
+use crate::ring::{LN_1000, Ring, heard};
+use crate::string::{FEWEST, Loop, Make, Wire};
+use core::f32::consts::{PI, TAU};
+use std::sync::OnceLock;
+
+/// Which string and body play.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Instrument {
+    /// A classical guitar with nylon strings.
+    NylonGuitar,
+    /// A large guitar with steel strings.
+    SteelGuitar,
+    /// A concert harp, with a gut string for each note.
+    Harp,
+    /// A lute, with light gut strings on a thin round body.
+    Lute,
+    /// A koto, with one long string for each note over a movable bridge.
+    Koto,
+    /// A kora, with nylon strings over the skin of a calabash.
+    Kora,
+}
+
+impl Instrument {
+    /// Every instrument, in the order of a list.
+    pub const ALL: [Self; 6] = [
+        Self::NylonGuitar,
+        Self::SteelGuitar,
+        Self::Harp,
+        Self::Lute,
+        Self::Koto,
+        Self::Kora,
+    ];
+
+    /// The numbers of this instrument.
+    const fn kind(self) -> &'static Kind {
+        match self {
+            Self::NylonGuitar => &GUITAR,
+            Self::SteelGuitar => &STEEL,
+            Self::Harp => &HARP,
+            Self::Lute => &LUTE,
+            Self::Koto => &KOTO,
+            Self::Kora => &KORA,
+        }
+    }
+
+    /// What is worked out for it once, the first time one is made.
+    fn voiced(self) -> &'static Voiced {
+        static ALL: [OnceLock<Voiced>; 6] = [const { OnceLock::new() }; 6];
+        ALL[self as usize].get_or_init(|| Voiced::new(self.kind()))
+    }
+
+    /// The pluck it is usually played with, from 0, the flesh of a finger, to 1,
+    /// a hard pick.
+    #[inline]
+    #[must_use]
+    pub const fn usual_hardness(self) -> f32 {
+        self.kind().usual[0]
+    }
+
+    /// Where it is usually plucked, as a share of the string from the bridge.
+    #[inline]
+    #[must_use]
+    pub const fn usual_place(self) -> f32 {
+        self.kind().usual[1]
+    }
+
+    /// Whether a note rings on when its key is let go.
+    #[inline]
+    #[must_use]
+    pub const fn rings_on(self) -> bool {
+        self.kind().rings_on
+    }
+
+    /// How hard a pluck is for a knob from 0 to 1, where the middle is this
+    /// instrument's usual one.
+    #[inline]
+    #[must_use]
+    pub fn hardness_at(self, knob: f32) -> f32 {
+        through([0.0, self.usual_hardness(), 1.0], knob)
+    }
+
+    /// Where a pluck lands for a knob from 0, the bridge, to 1, the middle of
+    /// the string, where half is this instrument's usual place.
+    #[inline]
+    #[must_use]
+    pub fn place_at(self, knob: f32) -> f32 {
+        through([NEAREST, self.usual_place(), 0.5], knob)
+    }
+
+    /// How long the string of the note at `hz` takes to fall by 60 dB, in
+    /// seconds.
+    #[inline]
+    #[must_use]
+    pub fn rings_for(self, hz: f32) -> f32 {
+        self.kind().string(hz.max(LOWEST)).ring(1.0)
+    }
+}
+
+/// The nearest a pluck comes to the bridge, as a share of the string.
+const NEAREST: f32 = 0.03;
+
+/// The way through three points as `at` goes from 0 to 1, the second at half.
+fn through([from, half, to]: [f32; 3], at: f32) -> f32 {
+    if at < 0.5 {
+        from + (half - from) * 2.0 * at
+    } else {
+        half + (to - half) * (2.0 * at - 1.0)
+    }
+}
+
+/// How the string is played.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Technique {
+    /// Pulled aside and let go.
+    Normal,
+    /// Touched in its middle as it is plucked, so it sounds an octave up.
+    Harmonic,
+    /// Let go at its fastest.
+    Snap,
+}
+
+impl Technique {
+    /// Every technique, in the order of a list.
+    pub const ALL: [Self; 3] = [Self::Normal, Self::Harmonic, Self::Snap];
+}
+
+/// What a string is told.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Which string the next pluck plays.
+    pub instrument: Instrument,
+    /// The note, in hertz, above 0. The string follows it while it rings.
+    pub hz: f32,
+    /// How the next pluck plays it.
+    pub technique: Technique,
+    /// The next pluck, from 0, the flesh of a finger, to 1, a hard pick.
+    pub hardness: f32,
+    /// Where the next pluck is, as a share of the string from the bridge, above
+    /// 0 and up to 0.5.
+    pub place: f32,
+    /// How long it rings beside the real one, above 0.
+    pub ring: f32,
+    /// How firmly a hand lies on the string, from 0 to 1.
+    pub damp: f32,
+    /// From the string alone, 0, to the body alone, 1, for the next pluck.
+    pub body: f32,
+}
+
+impl Settings {
+    /// `instrument` as it is usually played, at `hz`.
+    #[inline]
+    #[must_use]
+    pub const fn usual(instrument: Instrument, hz: f32) -> Self {
+        Self {
+            instrument,
+            hz,
+            technique: Technique::Normal,
+            hardness: instrument.usual_hardness(),
+            place: instrument.usual_place(),
+            ring: 1.0,
+            damp: 0.0,
+            body: USUAL_BODY,
+        }
+    }
+}
+
+/// The share of the body it is usually played with.
+const USUAL_BODY: f32 = 0.75;
+
+/// The share of the way to its target a one-pole filter moves in each sample, for
+/// a time constant of `seconds`.
+fn per_sample(seconds: f32, rate: f32) -> f32 {
+    1.0 - (-1.0 / (seconds * rate)).exp()
+}
+
+/// Takes a constant offset out of a signal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Steady {
+    mean: f32,
+    share: f32,
+}
+
+impl Steady {
+    /// A filter that follows the mean over `seconds`.
+    fn new(seconds: f32, rate: f32) -> Self {
+        Self {
+            mean: 0.0,
+            share: per_sample(seconds, rate),
+        }
+    }
+
+    /// `x` without its slow mean.
+    #[inline]
+    fn tick(&mut self, x: f32) -> f32 {
+        let y = x - self.mean;
+        self.mean += self.share * y;
+        y
+    }
+}
 
 /// One open string.
 struct Open {
@@ -77,8 +271,8 @@ struct Kind {
     /// How fast the softest and the hardest pluck let go of a string at 330 Hz,
     /// as a time constant in seconds.
     lets_go: [f32; 2],
-    /// The pluck it is usually played with, from 0 to 100, and its usual place
-    /// as a percentage of the string's length from the bridge.
+    /// The pluck it is usually played with, from 0 to 1, and its usual place as a
+    /// share of the string from the bridge.
     usual: [f32; 2],
     /// Whether a note rings on when its key is let go.
     rings_on: bool,
@@ -110,7 +304,7 @@ const GUITAR: Kind = Kind {
     ],
     top: 6000.0,
     lets_go: [0.0003, 0.000015],
-    usual: [50.0, 18.0],
+    usual: [0.5, 0.18],
     rings_on: false,
 };
 
@@ -140,7 +334,7 @@ const HARP: Kind = Kind {
     ],
     top: 6000.0,
     lets_go: [0.0001, 0.00001],
-    usual: [45.0, 37.0],
+    usual: [0.45, 0.37],
     rings_on: true,
 };
 
@@ -171,7 +365,7 @@ const STEEL: Kind = Kind {
     ],
     top: 9000.0,
     lets_go: [0.00015, 0.00001],
-    usual: [60.0, 16.0],
+    usual: [0.6, 0.16],
     rings_on: false,
 };
 
@@ -196,7 +390,7 @@ const LUTE: Kind = Kind {
     ],
     top: 7000.0,
     lets_go: [0.00022, 0.000015],
-    usual: [45.0, 13.0],
+    usual: [0.45, 0.13],
     rings_on: false,
 };
 
@@ -219,7 +413,7 @@ const KOTO: Kind = Kind {
     ],
     top: 8000.0,
     lets_go: [0.0001, 0.00001],
-    usual: [60.0, 9.0],
+    usual: [0.6, 0.09],
     rings_on: true,
 };
 
@@ -243,111 +437,18 @@ const KORA: Kind = Kind {
     ],
     top: 5000.0,
     lets_go: [0.00022, 0.000012],
-    usual: [60.0, 25.0],
+    usual: [0.6, 0.25],
     rings_on: true,
 };
 
-/// The controls of every plucked string.
-const fn controls(kind: &Kind) -> [Control; 7] {
-    let [hardness, place] = kind.usual;
-    let mut rings = Control::choice("let-ring", "Let ring", &["Off", "On"]);
-    if kind.rings_on {
-        rings.default = 1.0;
-    }
-    [
-        Control::new(
-            "hardness",
-            "Pluck (0 % is flesh, 100 % is a pick)",
-            "%",
-            [0.0, 100.0],
-            hardness,
-        ),
-        Control::new("place", "Distance from the bridge", "%", [3.0, 50.0], place),
-        Control::new("ring", "Ring", "x", [0.1, 3.0], 1.0).ratio(),
-        Control::new("damp", "Hand on the strings", "%", [0.0, 100.0], 0.0),
-        Control::new("body", "Body", "%", [0.0, 100.0], 75.0),
-        Control::choice("technique", "Technique", &["Normal", "Harmonic", "Snap"]),
-        rings,
-    ]
-}
-
-const GUITAR_CONTROLS: [Control; 7] = controls(&GUITAR);
-const HARP_CONTROLS: [Control; 7] = controls(&HARP);
-const STEEL_CONTROLS: [Control; 7] = controls(&STEEL);
-const LUTE_CONTROLS: [Control; 7] = controls(&LUTE);
-const KOTO_CONTROLS: [Control; 7] = controls(&KOTO);
-const KORA_CONTROLS: [Control; 7] = controls(&KORA);
-
-/// The method behind every string.
-const SOURCE: &str = "Digital waveguide (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, Computer Music Journal 7(2), 1983) with the losses of J. Woodhouse, Acta Acustica 90, 2004, two directions after G. Weinreich, JASA 62(6), 1977, and the body's answer in the pluck (commuted synthesis, J. O. Smith, ICMC, 1993)";
-
-/// One line of the catalogue.
-macro_rules! entry {
-    ($id:literal, $name:literal, $pitches:expr, $controls:ident, $kind:ident) => {
-        Entry {
-            id: $id,
-            name: $name,
-            sketch: true,
-            source: SOURCE,
-            struck: true,
-            pitches: &$pitches,
-            tuned: Tuned::Partial(1.0),
-            controls: &$controls,
-            make: |rate| Box::new(Plucked::new(&$kind, rate)),
-        }
-    };
-}
-
-/// The nylon-string guitar's line in the catalogue: E2 to B5.
-pub const GUITAR_ENTRY: Entry = entry!(
-    "nylon-guitar",
-    "Nylon-string guitar",
-    [82.41, 110.0, 146.83, 220.0, 329.63, 493.88, 987.77],
-    GUITAR_CONTROLS,
-    GUITAR
-);
-/// The harp's: C2 to G7.
-pub const HARP_ENTRY: Entry = entry!(
-    "harp",
-    "Harp",
-    [65.41, 130.81, 261.63, 523.25, 1046.5, 2093.0, 3136.0],
-    HARP_CONTROLS,
-    HARP
-);
-/// The steel-string guitar's: E2 to B5.
-pub const STEEL_ENTRY: Entry = entry!(
-    "steel-guitar",
-    "Steel-string guitar",
-    [82.41, 110.0, 146.83, 220.0, 329.63, 493.88, 987.77],
-    STEEL_CONTROLS,
-    STEEL
-);
-/// The lute's: G2 to G5.
-pub const LUTE_ENTRY: Entry = entry!(
-    "lute",
-    "Lute",
-    [98.0, 146.83, 220.0, 392.0, 783.99],
-    LUTE_CONTROLS,
-    LUTE
-);
-/// The koto's: D3 to A5.
-pub const KOTO_ENTRY: Entry = entry!(
-    "koto",
-    "Koto",
-    [146.83, 196.0, 293.66, 440.0, 880.0],
-    KOTO_CONTROLS,
-    KOTO
-);
-/// The kora's: F2 to A5.
-pub const KORA_ENTRY: Entry = entry!(
-    "kora",
-    "Kora",
-    [87.31, 130.81, 174.61, 349.23, 587.33, 880.0],
-    KORA_CONTROLS,
-    KORA
-);
-
 impl Kind {
+    /// How fast the string at `hz` is let go of, as a time constant in seconds.
+    /// A light, short string slips off sooner.
+    fn slope(&self, hardness: f32, hz: f32) -> f32 {
+        let [soft, hard] = self.lets_go;
+        soft * (hard / soft).powf(hardness) * (hz / 330.0).powf(-0.5)
+    }
+
     /// The string that plays `hz`: a longer one stopped by a finger, or one
     /// between two of the table's.
     fn string(&self, hz: f32) -> Open {
@@ -368,7 +469,7 @@ impl Kind {
             length: mix(below.length, above.length),
             tension: mix(below.tension, above.tension),
             stiff: mix(below.stiff, above.stiff),
-            loses: std::array::from_fn(|i| mix(below.loses[i], above.loses[i])),
+            loses: core::array::from_fn(|i| mix(below.loses[i], above.loses[i])),
         }
     }
 }
@@ -418,17 +519,18 @@ impl Open {
 /// is heard a little.
 const DRY: f32 = 0.35;
 
-/// The answer of a body, which the pluck goes through on its way to the string.
-struct Body {
-    ring: Ring<BODY>,
-    /// Each mode, for working out its answer.
+/// What is worked out once for an instrument. It does not depend on the sample
+/// rate.
+struct Voiced {
+    /// Every mode of its body.
     modes: [BodyMode; BODY],
-    still: Steady,
+    /// What brings each note to [`LOUD`].
+    even: [f32; NOTES],
 }
 
-impl Body {
-    /// A silent body.
-    fn new(kind: &Kind, rate: f32) -> Self {
+impl Voiced {
+    /// Works it out for `kind`. It costs some milliseconds.
+    fn new(kind: &Kind) -> Self {
         let mut modes = [(0.0, 1.0, 0.0); BODY];
         modes[..kind.body.len()].copy_from_slice(kind.body);
         // The higher modes are a drawn lot, the same one every time.
@@ -442,20 +544,21 @@ impl Body {
             let side = if lot() > 0.0 { 1.0 } else { -1.0 };
             *mode = (hz, 25.0 + 10.0 * lot(), side * (1.0 + 0.4 * lot()));
         }
-        let mut ring = Ring::new(rate);
-        for (k, &(hz, q, level)) in modes.iter().enumerate() {
-            // A wave at the mode's pitch comes out at `level`.
-            let falls = PI * hz / q;
-            ring.set(k, hz, LN_1000 / falls, level * 2.0 * falls / rate);
-        }
-        Self {
-            ring,
+        let mut new = Self {
             modes,
-            still: Steady::new(0.008, rate),
+            even: [1.0; NOTES],
+        };
+        let loud: [f32; NOTES] = core::array::from_fn(|k| new.loud(kind, LOWEST * (k as f32 / 12.0).exp2()));
+        for (k, even) in new.even.iter_mut().enumerate() {
+            // The mean over some neighbours, so that a note on one of the
+            // body's modes still stands out a little, as on the real one.
+            let (below, above) = (loud[k.saturating_sub(1)], loud[(k + 1).min(NOTES - 1)]);
+            *even = LOUD / (0.25 * below + 0.5 * loud[k] + 0.25 * above);
         }
+        new
     }
 
-    /// How loud a wave of 1 at `hz` comes out, with the body at `share`.
+    /// How loud a wave of 1 at `hz` comes out of the body at `share`.
     fn answer(&self, hz: f32, share: f32) -> f32 {
         let (mut re, mut im) = (DRY + (1.0 - DRY) * (1.0 - share), 0.0);
         for &(at, q, level) in &self.modes {
@@ -467,6 +570,66 @@ impl Body {
             im -= size * y;
         }
         re.hypot(im)
+    }
+
+    /// How loud the note at `hz` is, as the ear adds it up over a fifth of a
+    /// second, plucked as usual.
+    fn loud(&self, kind: &Kind, hz: f32) -> f32 {
+        let string = kind.string(hz);
+        let [hardness, place] = kind.usual;
+        let make = string.make(1.0, 0.0);
+        let slope = kind.slope(hardness, hz);
+        let mut sum = 0.0;
+        for n in 1..=48 {
+            let n = n as f32;
+            let at = hz * n * ((1.0 + make.stiffness * n * n) / (1.0 + make.stiffness)).sqrt();
+            if at > 14_000.0 {
+                break;
+            }
+            let falls = 2.0 * LN_1000 / string.ring(n);
+            let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
+            let height = 2.0 / (n * PI) * (n * PI * place).sin() * rounds(at, slope);
+            sum += (height * self.answer(at, USUAL_BODY) * heard(at)).powi(2) * time;
+        }
+        sum.sqrt().max(1e-4)
+    }
+
+    /// What brings the note at `hz` to [`LOUD`].
+    fn evens(&self, hz: f32) -> f32 {
+        let semitone = 12.0 * (hz / LOWEST).log2();
+        let below = (semitone.max(0.0) as usize).min(NOTES - 2);
+        let way = (semitone - below as f32).clamp(0.0, 1.0);
+        self.even[below] + way * (self.even[below + 1] - self.even[below])
+    }
+}
+
+/// The answer of a body, which the pluck goes through on its way to the string.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Body {
+    ring: Ring<BODY>,
+    still: Steady,
+    rate: f32,
+}
+
+impl Body {
+    /// The silent body of `instrument`.
+    fn new(instrument: Instrument, rate: f32) -> Self {
+        let mut new = Self {
+            ring: Ring::new(rate),
+            still: Steady::new(0.008, rate),
+            rate,
+        };
+        new.turn_to(instrument);
+        new
+    }
+
+    /// Becomes the body of `instrument`.
+    fn turn_to(&mut self, instrument: Instrument) {
+        for (k, &(hz, q, level)) in instrument.voiced().modes.iter().enumerate() {
+            // A wave at the mode's pitch comes out at `level`.
+            let falls = PI * hz / q;
+            self.ring.set(k, hz, LN_1000 / falls, level * 2.0 * falls / self.rate);
+        }
     }
 
     /// Stills it for a new pluck.
@@ -514,6 +677,7 @@ const SHORTEST: f32 = 0.000_01;
 const STOPS: f32 = 0.12;
 
 /// The finger that comes back to a string when its key is let go.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct LetGo {
     /// What it takes from the wave each time it passes.
     taken: f32,
@@ -524,6 +688,7 @@ struct LetGo {
 }
 
 /// How a string that is let go of moves the bridge over time.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Pluck {
     /// Samples since the string was let go.
     age: f32,
@@ -566,15 +731,28 @@ impl Pluck {
 /// Samples between two looks at what has changed.
 const LOOK: u32 = 32;
 
+/// How much of its height the swing keeps from one look to the next, at 48 kHz.
+const SWING_KEEPS: f32 = 0.97;
+
 /// One plucked string on its body.
-struct Plucked {
-    kind: &'static Kind,
+///
+/// ```
+/// use loom_dsp::plucks::{Instrument, Plucked, Settings};
+///
+/// let mut string = Plucked::new(48_000.0);
+/// let harp = Settings::usual(Instrument::Harp, 261.63);
+/// assert_eq!(string.tick(&harp, Some(1.0), true), 0.0);
+/// assert!((0..480).any(|_| string.tick(&harp, None, true) != 0.0));
+/// ```
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plucked {
+    instrument: Instrument,
     rate: f32,
     wires: [Wire; 2],
     loops: [Loop; 2],
     body: Body,
-    /// What brings each note to [`LOUD`].
-    even: Box<[f32; NOTES]>,
+    /// How much of the body this pluck has.
+    share: f32,
     pluck: Pluck,
     /// Samples until the finger that landed lets go, or 0.
     landing: u32,
@@ -585,20 +763,31 @@ struct Plucked {
     velocity: f32,
     let_go: LetGo,
     wait: u32,
+    /// The highest sample since the last look, and how far it swings.
+    highest: f32,
+    swing: f32,
+    swing_keeps: f32,
 }
 
 impl Plucked {
-    /// A still string.
-    fn new(kind: &'static Kind, rate: f32) -> Self {
-        let body = Body::new(kind, rate);
+    /// A still string, at a sample rate above 0. Allocates. The first one of a
+    /// program also works out how loud each instrument is, which takes some
+    /// milliseconds.
+    #[inline]
+    #[must_use]
+    pub fn new(rate: f32) -> Self {
+        debug_assert!(rate > 0.0);
+        for instrument in Instrument::ALL {
+            instrument.voiced();
+        }
         let wire = || Wire::new(LOWEST, rate);
-        let mut new = Self {
-            kind,
+        Self {
+            instrument: Instrument::NylonGuitar,
             rate,
             wires: [wire(), wire()],
             loops: [Loop::default(); 2],
-            body,
-            even: Box::new([1.0; NOTES]),
+            body: Body::new(Instrument::NylonGuitar, rate),
+            share: USUAL_BODY,
             pluck: Pluck {
                 age: 1.0,
                 slope: 0.0,
@@ -616,44 +805,84 @@ impl Plucked {
                 share: per_sample(0.004, rate),
             },
             wait: 0,
+            highest: 0.0,
+            swing: 0.0,
+            swing_keeps: SWING_KEEPS.powf(48_000.0 / rate),
+        }
+    }
+
+    /// Back to the state of [`new`](Self::new), with no allocation.
+    #[inline]
+    pub fn reset(&mut self) {
+        self.wires.iter_mut().for_each(Wire::reset);
+        self.loops = [Loop::default(); 2];
+        self.instrument = Instrument::NylonGuitar;
+        self.body = Body::new(self.instrument, self.rate);
+        self.share = USUAL_BODY;
+        self.pluck = Pluck {
+            age: 1.0,
+            slope: 0.0,
+            wide: 0.0,
+            again: None,
+            height: 0.0,
         };
-        let loud: [f32; NOTES] = std::array::from_fn(|k| new.loud(LOWEST * (k as f32 / 12.0).exp2()));
-        for (k, even) in new.even.iter_mut().enumerate() {
-            // The mean over some neighbours, so that a note on one of the
-            // body's modes still stands out a little, as on the real one.
-            let (below, above) = (loud[k.saturating_sub(1)], loud[(k + 1).min(NOTES - 1)]);
-            *even = LOUD / (0.25 * below + 0.5 * loud[k] + 0.25 * above);
-        }
-        new
+        self.landing = 0;
+        self.touched = 1.0;
+        self.made = [0.0; 3];
+        self.velocity = 0.0;
+        self.let_go.taken = 0.0;
+        self.let_go.now = 0.0;
+        self.wait = 0;
+        self.highest = 0.0;
+        self.swing = 0.0;
     }
 
-    /// How loud the note at `hz` is, as the ear adds it up over a fifth of a
-    /// second, plucked as usual.
-    fn loud(&self, hz: f32) -> f32 {
-        let string = self.kind.string(hz);
-        let [hardness, place] = self.kind.usual;
-        let make = string.make(1.0, 0.0);
-        let slope = self.slope(hardness, hz);
-        let mut sum = 0.0;
-        for n in 1..=48 {
-            let n = n as f32;
-            let at = hz * n * ((1.0 + make.stiffness * n * n) / (1.0 + make.stiffness)).sqrt();
-            if at > 14_000.0 {
-                break;
-            }
-            let falls = 2.0 * LN_1000 / string.ring(n);
-            let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
-            let height = 2.0 / (n * PI) * (n * PI * share(place)).sin() * rounds(at, slope);
-            sum += (height * self.body.answer(at, 0.75) * heard(at)).powi(2) * time;
+    /// Takes over `other`'s state, with no allocation. False, with nothing
+    /// changed, when the two were made for other sample rates.
+    #[inline]
+    pub fn copy_from(&mut self, other: &Self) -> bool {
+        if self.rate != other.rate {
+            return false;
         }
-        sum.sqrt().max(1e-4)
+        // The strings fit, as they are made from the rate alone.
+        for (wire, from) in self.wires.iter_mut().zip(&other.wires) {
+            wire.copy_from(from);
+        }
+        self.instrument = other.instrument;
+        self.loops = other.loops;
+        self.body = other.body;
+        self.share = other.share;
+        self.pluck = other.pluck;
+        self.landing = other.landing;
+        self.touched = other.touched;
+        self.made = other.made;
+        self.velocity = other.velocity;
+        self.let_go = other.let_go;
+        self.wait = other.wait;
+        self.highest = other.highest;
+        self.swing = other.swing;
+        true
     }
 
-    /// How fast the string at `hz` is let go of, as a time constant in seconds.
-    /// A light, short string slips off sooner.
-    fn slope(&self, hardness: f32, hz: f32) -> f32 {
-        let [soft, hard] = self.kind.lets_go;
-        soft * (hard / soft).powf(share(hardness)) * (hz / 330.0).powf(-0.5)
+    /// How far it swings now, near 1 for a hard pluck.
+    #[inline]
+    #[must_use]
+    pub fn swing(&self) -> f32 {
+        self.swing
+    }
+
+    /// Which instrument it is since the last pluck.
+    #[inline]
+    #[must_use]
+    pub const fn instrument(&self) -> Instrument {
+        self.instrument
+    }
+
+    /// The bytes it holds on the heap.
+    #[inline]
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        self.wires.iter().map(Wire::heap_bytes).sum()
     }
 
     /// Makes both strings anew, or moves them while they ring.
@@ -663,10 +892,10 @@ impl Plucked {
         }
         self.made = [hz, ring, damp];
         self.let_go.taken = 1.0 - (-LN_1000 / (STOPS * hz)).exp();
-        let string = self.kind.string(hz);
+        let string = self.instrument.kind().string(hz);
         let [_, higher, longer] = ACROSS;
         for (k, (wire, was)) in self.wires.iter_mut().zip(&mut self.loops).enumerate() {
-            let mut make = string.make(ring, share(damp));
+            let mut make = string.make(ring, damp);
             if k == 1 {
                 make.hz *= higher;
                 make.ring *= longer;
@@ -681,43 +910,40 @@ impl Plucked {
     }
 
     /// Lets the string go.
-    fn release(&mut self, hz: f32, [hardness, place]: [f32; 2], technique: f32) {
+    fn release(&mut self, hz: f32, settings: &Settings) {
+        let kind = self.instrument.kind();
         let period = self.rate / hz;
-        let semitone = 12.0 * (hz / LOWEST).log2();
-        let below = (semitone.max(0.0) as usize).min(NOTES - 2);
-        let way = (semitone - below as f32).clamp(0.0, 1.0);
-        let even = self.even[below] + way * (self.even[below + 1] - self.even[below]);
-        let snap = technique == 2.0;
+        let even = self.instrument.voiced().evens(hz);
+        let snap = settings.technique == Technique::Snap;
         // A string pulled further leaves the finger faster.
         let faster = self.velocity.max(0.05).powf(-0.35);
-        let slope = self.slope(if snap { 100.0 } else { hardness }, hz) * faster;
+        let slope = kind.slope(if snap { 1.0 } else { settings.hardness }, hz) * faster;
         // A pull of one strength gives more of the low partials nearer the
         // middle. Half of that is evened out.
-        let strong = |place: f32| (PI * share(place)).sin();
-        let pull = (strong(self.kind.usual[1]) / strong(place)).sqrt().min(1.0);
+        let strong = |place: f32| (PI * place).sin();
+        let pull = (strong(kind.usual[1]) / strong(settings.place)).sqrt().min(1.0);
+        self.share = settings.body;
         self.pluck = Pluck {
             age: 0.5,
             slope: slope.max(SHORTEST) * self.rate,
-            wide: share(place) * period,
-            again: (technique == 1.0).then_some(0.5 * period),
+            wide: settings.place * period,
+            again: (settings.technique == Technique::Harmonic).then_some(0.5 * period),
             height: even * self.velocity * pull,
         };
     }
-}
 
-/// How much is left of a wave at `hz` when the edges of the rectangle are
-/// rounded by a time constant of `slope` seconds, twice over.
-fn rounds(hz: f32, slope: f32) -> f32 {
-    1.0 / (1.0 + (TAU * hz * slope).powi(2))
-}
-
-impl Instrument for Plucked {
+    /// The next sample. `pluck` is how far the string is pulled by a finger that
+    /// lands now, from 0 to 1. While `free` is false a finger stops the string.
+    ///
+    /// The instrument, the technique, the hardness, the place, and the body act
+    /// when the finger lets go, 2 ms after it lands. The other settings act at
+    /// once, with no click.
     #[inline]
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [hardness, place, ring, damp, body, technique, let_ring] = play.settings();
-        let hz = play.hz.max(LOWEST * 1.1);
-        if play.strike {
-            self.velocity = play.velocity;
+    pub fn tick(&mut self, settings: &Settings, pluck: Option<f32>, free: bool) -> f32 {
+        debug_assert!(settings.hz > 0.0 && settings.ring > 0.0 && settings.place > 0.0);
+        let hz = settings.hz.max(LOWEST * 1.1);
+        if let Some(velocity) = pluck {
+            self.velocity = velocity;
             self.landing = (LANDS * self.rate) as u32;
             self.touched = 1.0;
         }
@@ -728,8 +954,12 @@ impl Instrument for Plucked {
             self.touched = (self.touched - 1.0 / (LANDS * self.rate)).max(0.0);
             keep = self.touched;
             if self.landing == 0 {
-                self.tune(hz, ring, damp, true);
-                self.release(hz, [hardness, place], technique);
+                if self.instrument != settings.instrument {
+                    self.instrument = settings.instrument;
+                    self.body.turn_to(self.instrument);
+                }
+                self.tune(hz, settings.ring, settings.damp, true);
+                self.release(hz, settings);
                 self.body.stop();
                 self.let_go.now = 0.0;
             }
@@ -737,32 +967,35 @@ impl Instrument for Plucked {
             if self.wait == 0 {
                 self.wait = LOOK;
                 if self.made[0] > 0.0 {
-                    self.tune(hz, ring, damp, false);
+                    self.tune(hz, settings.ring, settings.damp, false);
                 }
                 self.body.ring.rest();
+                // A hard pluck's first wave is a few times its loudness.
+                self.swing = (self.highest / (4.0 * LOUD)).max(self.swing * self.swing_keeps);
+                self.highest = 0.0;
             }
             self.wait -= 1;
             // A finger that stays on the string takes more from each turn of
             // the wave. It lands softly.
-            let on = if play.gate || let_ring >= 0.5 {
-                0.0
-            } else {
-                self.let_go.taken
-            };
+            let on = if free { 0.0 } else { self.let_go.taken };
             self.let_go.now += self.let_go.share * (on - self.let_go.now);
             keep = 1.0 - self.let_go.now;
         }
         // A finger that lands stops what the last pluck still sends, too.
         let landed = if self.landing > 0 { keep } else { 1.0 };
-        let push = landed * self.body.tick(self.pluck.tick(), share(body));
+        let push = landed * self.body.tick(self.pluck.tick(), self.share);
         let [level, ..] = ACROSS;
         let [first, second] = &mut self.wires;
-        first.tick(push, keep) + level * second.tick(push, keep)
+        let sound = first.tick(push, keep) + level * second.tick(push, keep);
+        self.highest = self.highest.max(sound.abs());
+        sound
     }
+}
 
-    fn bytes(&self) -> usize {
-        size_of::<Self>() + size_of::<[f32; NOTES]>() + self.wires.iter().map(Wire::heap_bytes).sum::<usize>()
-    }
+/// How much is left of a wave at `hz` when the edges of the rectangle are
+/// rounded by a time constant of `slope` seconds, twice over.
+fn rounds(hz: f32, slope: f32) -> f32 {
+    1.0 / (1.0 + (TAU * hz * slope).powi(2))
 }
 
 #[cfg(test)]

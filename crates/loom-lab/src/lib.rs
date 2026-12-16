@@ -13,6 +13,7 @@ pub mod modal;
 pub mod page;
 pub mod picture;
 pub mod player;
+pub mod plucks;
 pub mod report;
 pub mod scene;
 pub mod sketch;
