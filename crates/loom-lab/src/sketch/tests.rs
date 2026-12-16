@@ -107,3 +107,21 @@ fn the_whole_range_can_be_played() {
         }
     }
 }
+
+/// The ear's curve is the K-weighting of ITU-R BS.1770 within 1 dB.
+#[test]
+fn the_ear_is_the_k_weighting() {
+    use loom_analysis::tone;
+    use loom_dsp::ring::heard;
+    let loud = |hz: f32| {
+        let turn = std::f32::consts::TAU * hz / RATE;
+        let sound: Vec<f32> = (0..48_000).map(|i| (turn * i as f32).sin()).collect();
+        tone::loudest(&sound, f64::from(RATE))
+    };
+    let middle = loud(500.0);
+    for hz in [60.0, 125.0, 250.0, 1000.0, 2000.0, 4000.0, 8000.0] {
+        let said = 20.0 * f64::from((heard(hz) / heard(500.0)).log10());
+        let real = loud(hz) - middle;
+        assert!((said - real).abs() < 1.0, "{hz} Hz: {said}, not {real}");
+    }
+}

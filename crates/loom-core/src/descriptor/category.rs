@@ -33,6 +33,11 @@ pub const CATEGORIES: &[Category] = &[
         family: Family::Sources,
     },
     Category {
+        name: "Acoustic",
+        slug: "acoustic",
+        family: Family::Sources,
+    },
+    Category {
         name: "Filter",
         slug: "filter",
         family: Family::FiltersAndEffects,

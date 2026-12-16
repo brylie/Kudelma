@@ -136,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{display, dynamics, eq, filter, fx, gate, lfo, route, seq, time};
+use loom_modules::{acoustic, display, dynamics, eq, filter, fx, gate, lfo, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -343,8 +343,9 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 12] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 13] = [
     (&dynamics::DYNAMICS, DYNAMICS),
+    (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -356,6 +357,14 @@ const OWN: [(&ModuleDescriptor, &[Case]); 12] = [
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+];
+
+/// The bodies that Bars and Bells rings with, each while it swings
+/// (module-faces.md, The body form).
+const BARS_AND_BELLS: &[Case] = &[
+    Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
+    Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
+    Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
 ];
 
 /// Markov as a player meets it: in a seven-note scale, not the module

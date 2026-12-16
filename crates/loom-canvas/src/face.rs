@@ -13,6 +13,7 @@
 //! handle and no target. Colours and line widths come from the borrowed
 //! style (visual-system.md, How the definition is built).
 
+pub mod body;
 pub mod chain;
 pub mod number_line;
 pub mod phase_ring;
@@ -72,6 +73,9 @@ pub enum Archetype {
     /// Learned notes on a line and the moves between them (module-faces.md,
     /// The chain form).
     Chain,
+    /// What rings, how far it swings, and where it is struck
+    /// (module-faces.md, The body form).
+    Body,
 }
 
 impl Archetype {
@@ -85,6 +89,7 @@ impl Archetype {
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
             Self::Taps(_) => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
+            Self::Body => DARK.faces.min.body,
         }
     }
 }
@@ -247,6 +252,8 @@ pub enum FacePicture {
     Taps(taps::EchoPicture),
     /// A chain face's notes, moves, and words.
     Chain(chain::ChainPicture),
+    /// What a body face rings with, and its swing now.
+    Body(body::BodyPicture),
 }
 
 /// One response curve.
@@ -376,9 +383,11 @@ impl FaceLayout {
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            Archetype::NumberLine | Archetype::PhaseRing(_) | Archetype::Taps(_) | Archetype::Chain => {
-                Self::new(rect, face)
-            }
+            Archetype::NumberLine
+            | Archetype::PhaseRing(_)
+            | Archetype::Taps(_)
+            | Archetype::Chain
+            | Archetype::Body => Self::new(rect, face),
         }
     }
 
@@ -453,7 +462,9 @@ impl FaceLayout {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps(_) => taps::handle_centre(self, place),
-            Archetype::ResponseCurve | Archetype::NumberLine | Archetype::Chain => self.at(place.x, place.y),
+            Archetype::ResponseCurve | Archetype::NumberLine | Archetype::Chain | Archetype::Body => {
+                self.at(place.x, place.y)
+            }
         }
     }
 
@@ -692,6 +703,13 @@ pub(crate) fn build(
             chain::build(layout, picture, full, style, shapes);
             return;
         }
+        FacePicture::Body(picture) => {
+            body::build(layout, picture, full, style, shapes);
+            if full {
+                over.extend(handle_marks(layout, value, style));
+            }
+            return;
+        }
         FacePicture::Taps(picture) => {
             taps::build(
                 layout,
@@ -845,7 +863,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         return Vec::new();
     };
     match &value.picture {
-        FacePicture::Response => vec![handle_disc(layout.handle_rect(*place), style)],
+        FacePicture::Response | FacePicture::Body(_) => vec![handle_disc(layout.handle_rect(*place), style)],
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) => Vec::new(),
     }

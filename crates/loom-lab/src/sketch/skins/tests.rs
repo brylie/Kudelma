@@ -17,6 +17,9 @@ const ALL: [(&str, &Kind); 6] = [
     ("hand-drum", &HAND_DRUM),
 ];
 
+/// A hard stick, in percent, as the lab counts it.
+const HARD: f32 = 80.0;
+
 /// One stroke on `id` at `hz`, heard for `seconds`. `set` names controls and
 /// their values.
 fn played(id: &str, hz: f32, velocity: f32, seconds: f64, set: &[(&str, f32)]) -> Vec<f32> {
@@ -58,7 +61,7 @@ fn the_rim_stands_still() {
 #[test]
 fn timpani_ring_as_measured() {
     // Played soft, so the pitch does not fall.
-    let sound = played("timpani", 172.0, 0.2, 1.5, &[("hardness", 80.0)]);
+    let sound = played("timpani", 172.0, 0.2, 1.5, &[("hardness", HARD)]);
     for (hz, seconds) in [(172.0, 0.8), (258.0, 1.7), (338.84, 2.7), (419.68, 1.7), (500.52, 2.6)] {
         let found = tone::partial_near(&sound[4800..24_000], f64::from(RATE), hz, 40.0).unwrap();
         assert!(tone::cents(found, hz).abs() < 3.0, "{hz} Hz is at {found}");

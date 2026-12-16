@@ -258,6 +258,8 @@ pub(crate) enum Newest<'a> {
     Line(&'a crate::number_line::LineLive),
     /// A phase ring's live phases, drawn in the overlay.
     Ring(&'a crate::phase_ring::RingLive),
+    /// How far a body swings, drawn in the overlay.
+    Body(&'a crate::BodyLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -270,11 +272,17 @@ pub(crate) enum Picture {
     Line(crate::number_line::LineLive),
     /// A phase ring's live phases.
     Ring(crate::phase_ring::RingLive),
+    /// How far a body swings.
+    Body(crate::BodyLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
 /// at most, the hands, the step, the lamp, and the handle.
 const RING_UNITS: u32 = 100;
+
+/// About how many shapes a swinging body builds: its band, the band's two
+/// edges, and the body again, of 48 pieces each, and its holds and handle.
+const BODY_UNITS: u32 = 220;
 
 impl Newest<'_> {
     /// This picture, owned, to keep as drawn.
@@ -283,6 +291,7 @@ impl Newest<'_> {
             Self::Trace(trace) => Picture::Trace(trace.clone()),
             Self::Line(line) => Picture::Line(line.clone()),
             Self::Ring(ring) => Picture::Ring(ring.clone()),
+            Self::Body(body) => Picture::Body(*body),
         }
     }
 
@@ -292,6 +301,7 @@ impl Newest<'_> {
             (Self::Trace(a), Picture::Trace(b)) => a == b,
             (Self::Line(a), Picture::Line(b)) => a == b,
             (Self::Ring(a), Picture::Ring(b)) => a == b,
+            (Self::Body(a), Picture::Body(b)) => a == b,
             _ => false,
         }
     }
@@ -303,6 +313,7 @@ impl Newest<'_> {
             Self::Trace(trace) => trace.units(),
             Self::Line(line) => u32::try_from(line.marks.len() * 3 + 1).unwrap_or(u32::MAX),
             Self::Ring(_) => RING_UNITS,
+            Self::Body(_) => BODY_UNITS,
         }
     }
 
@@ -372,6 +383,14 @@ impl MovingFaces {
     pub fn ring(&self, face: (u32, usize)) -> Option<&crate::phase_ring::RingLive> {
         match self.drawn.get(&face) {
             Some((Picture::Ring(ring), _)) => Some(ring),
+            _ => None,
+        }
+    }
+
+    /// The swing `face` draws, when the budget holds it.
+    pub fn body(&self, face: (u32, usize)) -> Option<&crate::BodyLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Body(body), _)) => Some(body),
             _ => None,
         }
     }

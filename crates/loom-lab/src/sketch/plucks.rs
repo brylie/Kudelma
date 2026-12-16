@@ -23,11 +23,11 @@
 //!   then many that lie as a drawn lot, as a body's higher ones do (Woodhouse,
 //!   2004).
 
-use super::ring::{LN_1000, Ring, heard};
 use super::string::{FEWEST, Loop, Make, Wire};
 use super::{Steady, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::noise::next_white;
+use loom_dsp::ring::{LN_1000, Ring, heard};
 use std::f32::consts::{PI, TAU};
 
 /// One open string.

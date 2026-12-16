@@ -36,6 +36,7 @@ use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
 use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
+use loom_dsp::solids::{Instrument, Settings as SolidSettings, Solid};
 use loom_dsp::subharmonic::Subharmonic;
 use loom_dsp::systems::bounce::Bounce;
 use loom_dsp::systems::brownian::{Brownian, Settings as BrownianSettings};
@@ -787,5 +788,20 @@ fn living_systems_never_allocate() {
         ball.reset();
         particle.restart(Rng::new(5));
         phases.set_phases([0.0; 4]);
+    });
+}
+
+/// Each struck solid, and the change from one to the next at a strike.
+#[test]
+fn solids_never_allocate() {
+    let mut solid = Solid::new(RATE);
+    assert_no_alloc(|| {
+        for instrument in Instrument::ALL {
+            for i in 0..FRAMES {
+                let settings = SolidSettings::usual(instrument, 220.0 + i as f32);
+                let _ = solid.tick(&settings, (i % 300 == 0).then_some(1.0), i % 2 == 0);
+            }
+        }
+        solid.reset();
     });
 }

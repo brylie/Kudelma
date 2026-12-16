@@ -17,6 +17,9 @@ const ALL: [(&str, &Kind); 6] = [
     ("kora", &KORA),
 ];
 
+/// A hard plectrum, in percent, as the lab counts it.
+const HARD: f32 = 90.0;
+
 /// `id` plays `hz` for `length` seconds, and is heard for `seconds`. `set`
 /// names controls and their values.
 fn played(id: &str, hz: f32, [length, seconds]: [f64; 2], set: &[(&str, f32)]) -> Vec<f32> {
@@ -70,7 +73,7 @@ fn every_note_has_a_string() {
 /// A string plucked at a fifth of its length has no fifth partial.
 #[test]
 fn the_place_leaves_partials_out() {
-    let set = [("place", 20.0), ("body", 0.0), ("hardness", 90.0)];
+    let set = [("place", 20.0), ("body", 0.0), ("hardness", HARD)];
     let sound = played("nylon-guitar", 110.0, [0.5, 0.5], &set);
     let levels = tone::harmonics(&sound, f64::from(RATE), 110.0, 6);
     assert!(

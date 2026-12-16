@@ -118,13 +118,29 @@ impl CanvasModel<'_> {
                             ));
                         }
                     }
+                    (crate::face::FacePicture::Body(_), Some(values)) => {
+                        if let Some(live) = state
+                            .faces
+                            .body((module.id, widget))
+                            .or_else(|| values.body_live(module.id, widget))
+                        {
+                            overlay
+                                .shapes
+                                .extend(crate::face::body::marks(&layout, value, *live, full, self.style));
+                        }
+                    }
                     (
                         crate::face::FacePicture::Response
                         | crate::face::FacePicture::Taps(_)
                         | crate::face::FacePicture::Chain(_),
                         _,
                     )
-                    | (crate::face::FacePicture::NumberLine(_) | crate::face::FacePicture::PhaseRing(_), None) => {}
+                    | (
+                        crate::face::FacePicture::NumberLine(_)
+                        | crate::face::FacePicture::PhaseRing(_)
+                        | crate::face::FacePicture::Body(_),
+                        None,
+                    ) => {}
                 }
                 if !full {
                     continue;

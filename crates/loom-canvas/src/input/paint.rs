@@ -475,6 +475,19 @@ impl CanvasModel<'_> {
                         ));
                     }
                 }
+                // A body face's ring time, then its readout, as a response
+                // curve's (module-faces.md, The body form).
+                crate::face::FacePicture::Body(picture) => {
+                    painter.text(&tabular(one_line(
+                        &picture.corner,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Right,
+                        to_screen(crate::face::body::corner(&layout)),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    )));
+                }
                 crate::face::FacePicture::PhaseRing(picture) => {
                     let live = state
                         .faces

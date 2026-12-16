@@ -1,0 +1,39 @@
+// A vibraphone with its motor on. It plays on its own; if the transport is
+// stopped, turn on Run. Add a Keyboard to play over it.
+//
+// Nothing is recorded: Bars and Bells (MT-ACOUS-01) calculates the bars as
+// they are struck. The motor of a real vibraphone opens and shuts the tubes
+// under the bars, so here an LFO is assigned to Resonator. A slower LFO is
+// assigned to Hardness, so the mallet goes from soft to hard and back over a
+// few bars.
+//
+// Try Instrument: the same melody on a marimba, a kalimba, or a set of
+// tubular bells. Turn the motor's Rate down for a slow swell.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Vibraphone motor",
+        description: "A calculated vibraphone plays a melody of its own, with an LFO as the motor that opens and shuts its tubes.",
+        authors: ["LoomDSP contributors"],
+        tags: ["acoustic", "vibraphone", "modulation", "generative"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96.0}, position: Some((0.0, 1100.0))),
+        PatchModule(id: 2, kind: "loom.seq.markov@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Motor"), params: {"rate": 5.0}, position: Some((480.0, 660.0))),
+        PatchModule(id: 4, kind: "loom.mod.lfo@1", label: Some("Mallet"), params: {"rate": 0.1}, position: Some((960.0, 660.0))),
+        // Instrument 2 is Vibraphone.
+        PatchModule(id: 5, kind: "loom.acoustic.bars-and-bells@1", params: {"instrument": 2.0, "resonator": 0.5}, position: Some((480.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((1080.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "pitch"), to: (5, "pitch")),
+        PatchCable(from: (2, "gate"), to: (5, "gate")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (3, "out"), target: (5, "resonator"), depth: 0.5),
+        PatchModulation(source: (4, "out"), target: (5, "hardness"), depth: 0.3),
+    ],
+)

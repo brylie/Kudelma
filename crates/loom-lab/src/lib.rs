@@ -16,6 +16,7 @@ pub mod player;
 pub mod report;
 pub mod scene;
 pub mod sketch;
+pub mod solids;
 pub mod sound;
 
 pub use instrument::{Control, Entry, Instrument, Play, catalogue, find};

@@ -1,7 +1,7 @@
 //! Checks over every built-in module's parameter ranges, mappings, and units.
 
 use super::*;
-use crate::{distort, env, filter, fx, io, level, mix, osc};
+use crate::{acoustic, distort, env, filter, fx, io, level, mix, osc};
 use loom_core::{param, param_index};
 
 /// Amplifier gain and Audio In gain are level trims, so a player reads
@@ -62,6 +62,13 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 descriptor,
                 param.name,
             ) {
+                assert_eq!(param.options.mapping, ParamMapping::Linear);
+                continue;
+            }
+            // Bars and Bells' beats reach 0, where a pair stands still, and
+            // are counted by the second like a tempo, not heard as a pitch
+            // (bars-and-bells.md, Controls).
+            if listed(&[param!(acoustic::BARS_AND_BELLS, "beats")], descriptor, param.name) {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }

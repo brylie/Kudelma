@@ -443,4 +443,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "TOLERANCE",
         "how far a drawn piece's middle may lie from the curve, a share of the unit square: the data's accuracy",
     ),
+    behaviour(
+        "crates/loom-canvas/src/face/body.rs",
+        "CORD",
+        "where a free bar's first mode stands still: physics",
+    ),
 ];

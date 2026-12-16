@@ -3,7 +3,7 @@
 Struck bars, bells, bowls, and tines that are calculated as they are played: marimba, vibraphone, tubular bells, kalimba, and more.
 
 - **Kind:** living specification.
-- **Status:** Agreed by Brylie, 2026-12-16. No module is built yet.
+- **Status:** Agreed by Brylie, 2026-12-16. The module is built.
 - **Catalogue entry:** MT-ACOUS-01. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Struck bars and bells](../research/2026-12-15-struck-bars-and-bells.md).
 - **Advice taken:** the module designer's, 2026-12-15. The face and the icon are drawn on the design board, under "Acoustic instruments, stage A".
@@ -62,7 +62,7 @@ Any output can be assigned to any control, so the controls have no inputs of the
 
 ### Face
 
-The body and the place it is hit. A line is the bar, the tube, the bowl, or the tine. A band around it shows how far it swings, and shrinks as the note dies. A dot is Position, and drags. The ring time is shown in seconds. With reduced motion the band steps four times a second. With many voices it shows the newest.
+The body and the place it is hit. A line is the bar, the tube, the bowl, or the tine. A band around it shows how far it swings, and shrinks as the note dies. A dot is Position, and drags. The ring time is shown in seconds. With reduced motion the band steps four times a second. With many voices it shows voice 1, as every face does ([one voice](module-faces.md#one-voice)). The drawing is the [body form](module-faces.md#the-body-form).
 
 ## Recipe
 

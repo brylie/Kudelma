@@ -393,7 +393,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::ResponseCurve { .. }
                     | loom_core::FaceDraw::Measured { .. }
                     | loom_core::FaceDraw::Taps { .. }
-                    | loom_core::FaceDraw::Chain { .. } => "",
+                    | loom_core::FaceDraw::Chain { .. }
+                    | loom_core::FaceDraw::Body { .. } => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
@@ -1106,12 +1107,6 @@ fn fill_face(
     set(values, id.0, index, value);
 }
 
-/// Sets one number line's picture, description, and live marks: its
-/// picture again only when its parameters or chosen ranges changed; each
-/// input it draws from the probe on the output its cable comes from, or
-/// its fixed normal with no cable (ADR-0043); its output from its own
-/// probe; Divide's counts since its reset (module-faces.md, Where a face's
-/// live values come from). The marks and the words are live values.
 /// A chain face's picture and words from its module's read-out
 /// (module-faces.md, The chain form).
 fn fill_chain(
@@ -1136,6 +1131,39 @@ fn fill_chain(
     }
 }
 
+/// A body face's picture and words from its module's display values
+/// (module-faces.md, The body form).
+fn fill_body(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
+    let face_value = crate::faces::body::value(node.descriptor, face, node, now, crate::faces::voices(controller, id));
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let live = loom_canvas::BodyLive { swing: now.swing };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_body_live(tile, index, live);
+    }
+}
+
+/// Sets one number line's picture, description, and live marks: its
+/// picture again only when its parameters or chosen ranges changed; each
+/// input it draws from the probe on the output its cable comes from, or
+/// its fixed normal with no cable (ADR-0043); its output from its own
+/// probe; Divide's counts since its reset (module-faces.md, Where a face's
+/// live values come from). The marks and the words are live values.
 fn fill_line(
     values: &mut PanelValues,
     controller: &Controller,
@@ -1281,7 +1309,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     loom_core::FaceDraw::ResponseCurve { .. }
                     | loom_core::FaceDraw::Measured { .. }
                     | loom_core::FaceDraw::Taps { .. }
-                    | loom_core::FaceDraw::Chain { .. },
+                    | loom_core::FaceDraw::Chain { .. }
+                    | loom_core::FaceDraw::Body { .. },
                 )
                 | None => {
                     continue;
@@ -1508,6 +1537,10 @@ pub fn update_panel_values_dragging(
                     }
                     loom_core::FaceDraw::Chain { .. } => {
                         fill_chain(values, controller, hierarchy, (id, node, index, face));
+                        continue;
+                    }
+                    loom_core::FaceDraw::Body { .. } => {
+                        fill_body(values, controller, hierarchy, (id, node, index, face), readings);
                         continue;
                     }
                     loom_core::FaceDraw::ResponseCurve { .. }

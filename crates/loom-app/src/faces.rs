@@ -12,6 +12,7 @@
 // edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
 #![allow(clippy::disallowed_methods)]
 
+pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
@@ -81,6 +82,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Taps { signed, .. } => (loom_canvas::Archetype::Taps(signed), readout_rows(d, face, width)),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (loom_canvas::Archetype::Chain, 1),
+        // One row: where it is struck (module-faces.md, The body form).
+        FaceDraw::Body { .. } => (loom_canvas::Archetype::Body, 1),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
@@ -363,6 +366,8 @@ pub(crate) fn value(
                 chain::words(&loom_core::ChainState::default(), 1),
             );
         }
+        // At rest: with no controller here it has no display values.
+        FaceDraw::Body { .. } => return body::value(d, face, node, body::BodyNow::default(), 1),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -707,8 +712,9 @@ pub(crate) fn band_terms(
         | FaceDraw::Measured { .. }
         | FaceDraw::NumberLine { .. }
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
-        // A chain face has no handle, so no band.
-        FaceDraw::Chain { .. } => None,
+        // A chain face has no handle, and a body's place is read at the
+        // strike, so neither has a band.
+        FaceDraw::Chain { .. } | FaceDraw::Body { .. } => None,
     }
 }
 
@@ -1017,7 +1023,7 @@ impl crate::App {
             .session
             .lights
             .iter()
-            .filter(|((id, widget, _), _)| self.is_ring_face(*id, *widget))
+            .filter(|((id, widget, _), _)| self.reads_displays(*id, *widget))
             .map(|(&light, &value)| (light, value))
             .collect();
         FaceReadings {
@@ -1100,15 +1106,16 @@ impl crate::App {
         })
     }
 
-    /// True for a phase ring face at `widget` of module `id`.
-    fn is_ring_face(&self, id: u32, widget: usize) -> bool {
+    /// True for a phase ring or a body at `widget` of module `id`: the faces
+    /// whose moving parts come from display values.
+    fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
             .graph()
             .node(ModuleId(id))
             .and_then(|node| node.descriptor.panel.widgets.get(widget))
             .and_then(|w| w.face_spec())
-            .is_some_and(|face| matches!(face.draws, FaceDraw::PhaseRing { .. }))
+            .is_some_and(|face| matches!(face.draws, FaceDraw::PhaseRing { .. } | FaceDraw::Body { .. }))
     }
 
     /// The Divide a face at `widget` of tile `module` shows the counts of:
@@ -1338,6 +1345,10 @@ impl crate::App {
                     chain::words(&state, voices(controller, id)),
                 );
                 return Some(value.line);
+            }
+            FaceDraw::Body { .. } => {
+                let now = body::now(id, widget, d, face, &self.face_readings());
+                return Some(body::value(d, face, node, now, voices(controller, id)).line);
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }

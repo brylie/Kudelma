@@ -6848,6 +6848,54 @@
         }
       }
     },
+    "body": {
+      "$description": "A body face's line, swing, and holds (module-faces.md, The body form).",
+      "band": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0863, 0.2510, 0.2902], "alpha": 1.0000, "hex": "#16404a" },
+        "$description": "The band's fill: decoration, as its edges carry the swing.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 26.5, "vision": "protanopia" }
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The band's edges, and the edge of a hold.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The body's line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "hold": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A cord's dot: its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -6993,6 +7041,29 @@
             "org.loomdsp": {
               "kind": "size",
               "floor": { "name": "face size", "at_least": 64 }
+            }
+          }
+        }
+      },
+      "body": {
+        "$description": "A body face with its row of readouts: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A body face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A body face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }

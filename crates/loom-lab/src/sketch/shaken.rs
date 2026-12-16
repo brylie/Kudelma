@@ -19,10 +19,10 @@
 //! note does the same by itself. The key down is one stroke. The key up is the
 //! lighter one back on a shaken instrument, and ends the stroke on the güiro.
 
-use super::ring::{Mallet, Ring};
 use super::{per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::noise::next_white;
+use loom_dsp::ring::{Mallet, Ring};
 
 /// One mode: its pitch in hertz, its time to fall 60 dB in seconds, and its
 /// level.

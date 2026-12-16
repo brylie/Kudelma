@@ -332,6 +332,8 @@ pub struct PanelValues {
     /// Each phase ring's live phases, step, and lamp, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
+    /// How far each body face's body swings, by tile and widget.
+    body_live: HashMap<(u32, usize), crate::BodyLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -387,6 +389,7 @@ impl PanelValues {
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
+            body_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
             marks: 0,
@@ -604,6 +607,22 @@ impl PanelValues {
             self.marks += 1;
         }
         changed
+    }
+
+    /// Sets how far a body face's body swings. Gives whether it changed. No
+    /// generation moves: the overlay draws the swing on every frame.
+    pub fn set_body_live(&mut self, module: u32, widget: usize, live: crate::BodyLive) -> bool {
+        if self.body_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.body_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// How far a body face's body swings, if it has read anything.
+    pub fn body_live(&self, module: u32, widget: usize) -> Option<&crate::BodyLive> {
+        self.body_live.get(&(module, widget))
     }
 
     /// What a phase ring shows live, if it has read anything.

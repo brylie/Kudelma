@@ -1,7 +1,6 @@
 # A vibraphone holds chords, then its motor runs.
-# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+# First from a keyboard alone, soft and loud. Then an LFO opens and shuts the tubes, as the motor does.
 instrument = vibraphone
-tremolo = 50
 seconds = 13.0
 note = 0.0 1.9 174.61 0.5
 note = 0.0 1.9 220.0 0.5
@@ -13,9 +12,8 @@ note = 3.0 1.9 440.0 0.9
 note = 3.5 1.9 523.25 1.0
 note = 4.0 1.9 698.46 0.3
 instrument = vibraphone
-tremolo = 50
-lfo = tremolo 0.2 0.5
-random = motor 1 0.2
+tube = 50
+lfo = tube 5 0.5
 note = 6.5 1.9 174.61 0.5
 note = 6.5 1.9 220.0 0.5
 note = 6.5 1.9 261.63 0.5

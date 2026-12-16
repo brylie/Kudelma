@@ -2293,6 +2293,16 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
+            FaceDraw::Body { swing, rings, .. } => {
+                for name in [swing, rings] {
+                    if !face.reads.contains(&name) {
+                        return Err(format!("a body face draws `{name}`, so it must read it"));
+                    }
+                }
+                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
+                    return Err("a body face has one handle at most, along the body".to_string());
+                }
+            }
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(

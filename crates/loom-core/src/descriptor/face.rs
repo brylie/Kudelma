@@ -26,6 +26,9 @@ pub enum FaceKind {
     /// line, moves as arcs, and the note now (module-faces.md, The chain
     /// form).
     Chain,
+    /// The State space archetype in its body form: what rings, how far it
+    /// swings, and where it is struck (module-faces.md, The body form).
+    Body,
 }
 
 impl FaceKind {
@@ -38,6 +41,7 @@ impl FaceKind {
             Self::PhaseRing => "phase ring",
             Self::Taps => "taps",
             Self::Chain => "chain",
+            Self::Body => "body",
         }
     }
 }
@@ -517,6 +521,31 @@ pub enum FaceDraw {
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
     },
+    /// What rings, the band it swings in, and where it is struck
+    /// (module-faces.md, The body form). Its one handle, if it has one, is
+    /// that place, from the end at 0 to the middle at 1.
+    Body {
+        /// What rings, by the module's parameters.
+        shape: fn(&[f32]) -> BodyShape,
+        /// The display value of its swing, from 0 at rest to 1.
+        swing: &'static str,
+        /// The display value of how long its note rings, in seconds; 0 before
+        /// the module has run.
+        rings: &'static str,
+    },
+}
+
+/// What rings on a body face: its outline, and how it swings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyShape {
+    /// A bar free at both ends, over two cords.
+    Bar,
+    /// A tube hung by its top.
+    Tube,
+    /// A bowl on its foot.
+    Bowl,
+    /// A tine held at one end.
+    Tine,
 }
 
 /// The most notes a chain face draws: as many as a Markov register holds.
@@ -611,6 +640,14 @@ impl PartialEq for FaceDraw {
                 },
             ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some(),
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
+            (
+                Self::Body {
+                    swing: a, rings: ar, ..
+                },
+                Self::Body {
+                    swing: b, rings: br, ..
+                },
+            ) => a == b && ar == br,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -619,7 +656,8 @@ impl PartialEq for FaceDraw {
                 | Self::NumberLine { .. }
                 | Self::PhaseRing { .. }
                 | Self::Taps { .. }
-                | Self::Chain { .. },
+                | Self::Chain { .. }
+                | Self::Body { .. },
                 _,
             ) => false,
         }
@@ -637,7 +675,8 @@ impl FaceSpec {
             | FaceDraw::NumberLine { .. }
             | FaceDraw::PhaseRing { .. }
             | FaceDraw::Taps { .. }
-            | FaceDraw::Chain { .. } => None,
+            | FaceDraw::Chain { .. }
+            | FaceDraw::Body { .. } => None,
         }
     }
 
@@ -650,7 +689,8 @@ impl FaceSpec {
             | FaceDraw::NumberLine { .. }
             | FaceDraw::PhaseRing { .. }
             | FaceDraw::Taps { .. }
-            | FaceDraw::Chain { .. } => &[],
+            | FaceDraw::Chain { .. }
+            | FaceDraw::Body { .. } => &[],
         }
     }
 

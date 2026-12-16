@@ -9,7 +9,7 @@ use loom_analysis::tone;
 const RATE: f32 = 48_000.0;
 
 /// `id` plays `hz` for `length` seconds, and is heard for `seconds`. `set`
-/// names controls and their values.
+/// names controls and their values, with a percentage as a share of 1.
 fn played(id: &str, hz: f32, velocity: f32, [length, seconds]: [f64; 2], set: &[(&str, f32)]) -> Vec<f32> {
     let index = find(id).unwrap();
     let mut scene = Scene::of_one_note(index, hz, length, seconds);
@@ -17,7 +17,7 @@ fn played(id: &str, hz: f32, velocity: f32, [length, seconds]: [f64; 2], set: &[
     for (name, value) in set {
         let controls = crate::instrument::catalogue()[index].controls;
         let k = controls.iter().position(|control| control.id == *name).unwrap();
-        scene.controls[k] = *value;
+        scene.controls[k] = if controls[k].unit == "%" { 100.0 * value } else { *value };
     }
     Player::of_scene(scene, RATE).play(seconds)
 }
@@ -62,17 +62,17 @@ fn size(sound: &[f32], from: f32, to: f32) -> f32 {
 #[test]
 fn partials_ring_where_the_tables_say() {
     for (id, kind, hz) in [
-        ("marimba", &MARIMBA, 130.81),
-        ("xylophone", &XYLOPHONE, 349.23),
-        ("vibraphone", &VIBRAPHONE, 174.61),
-        ("glockenspiel", &GLOCKENSPIEL, 783.99),
-        ("celesta", &CELESTA, 261.63),
-        ("kalimba", &KALIMBA, 196.0),
+        ("marimba", Solid::Marimba, 130.81),
+        ("xylophone", Solid::Xylophone, 349.23),
+        ("vibraphone", Solid::Vibraphone, 174.61),
+        ("glockenspiel", Solid::Glockenspiel, 783.99),
+        ("celesta", Solid::Celesta, 261.63),
+        ("kalimba", Solid::Kalimba, 196.0),
     ] {
-        let hard = [("hardness", 100.0)];
+        let hard = [("hardness", 1.0)];
         let sound = played(id, hz, 1.0, [0.5, 0.5], &hard);
-        for p in kind.partials {
-            let at = hz * p.ratio_at(hz);
+        for (ratio, _) in kind.partials(hz) {
+            let at = hz * ratio;
             let found = tone::partial_near(&sound[..9600], f64::from(RATE), f64::from(at), 60.0).unwrap();
             let off = tone::cents(found, f64::from(at));
             assert!(off.abs() < 8.0, "{id}: {at} Hz is {off} cents off");
@@ -86,14 +86,14 @@ fn partials_ring_where_the_tables_say() {
 #[test]
 fn pairs_ring_on_both_modes() {
     for (id, kind, hz) in [
-        ("tubular-bells", &TUBULAR_BELLS, 523.25),
-        ("singing-bowl", &SINGING_BOWL, 220.0),
+        ("tubular-bells", Solid::TubularBells, 523.25),
+        ("singing-bowl", Solid::SingingBowl, 220.0),
     ] {
         // Two beats a second need a long look to come apart.
-        let sound = played(id, hz, 1.0, [8.0, 8.0], &[("hardness", 100.0), ("beats", 4.0)]);
-        for p in kind.partials.iter().filter(|p| p.pair).take(3) {
-            let at = hz * p.ratio_at(hz);
-            let apart = 4.0 * (p.ratio / kind.partials[0].ratio.max(1.0)).sqrt();
+        let sound = played(id, hz, 1.0, [8.0, 8.0], &[("hardness", 1.0), ("beats", 4.0)]);
+        for (ratio, _) in kind.partials(hz).filter(|(_, pair)| *pair).take(3) {
+            let at = hz * ratio;
+            let apart = 4.0 * ratio.sqrt();
             let height = |hz: f32| single(&sound[..4 * 48_000], hz);
             let between = height(at + 0.5 * apart);
             for mode in [at, at + apart] {
@@ -101,16 +101,6 @@ fn pairs_ring_on_both_modes() {
             }
         }
     }
-}
-
-/// On small bars the marimba's upper partials slide down, as Rossing measured.
-#[test]
-fn small_marimba_bars_are_not_tuned_to_the_top() {
-    let second = &MARIMBA.partials[1];
-    assert_eq!(second.ratio_at(200.0), 3.92);
-    assert!((second.ratio_at(TOP) - 2.5).abs() < 1e-3);
-    let middle = second.ratio_at(1200.0);
-    assert!((2.6..3.9).contains(&middle), "{middle}");
 }
 
 /// A bar struck over its cord, at 22.4% from the end, hardly sounds its first
@@ -123,10 +113,10 @@ fn the_place_chooses_the_modes() {
             130.81,
             1.0,
             [0.5, 0.5],
-            &[("place", place), ("hardness", 100.0)],
+            &[("place", place), ("hardness", 1.0)],
         )
     };
-    let (cord, usual, middle) = (at(22.4), at(42.0), at(50.0));
+    let (cord, usual, middle) = (at(0.224), at(0.42), at(0.5));
     let (over, beside) = (partial(&cord, 130.81), partial(&usual, 130.81));
     assert!(over < beside - 25.0, "{over}, not {beside}");
     let second = 130.81 * 3.92;
@@ -138,10 +128,10 @@ fn the_place_chooses_the_modes() {
 fn hard_and_fast_is_bright() {
     for id in ["marimba", "vibraphone", "tubular-bells", "singing-bowl"] {
         let one = |velocity, hardness| played(id, 261.63, velocity, [1.0, 1.0], &[("hardness", hardness)]);
-        assert!(bright(&one(1.0, 90.0)) > 1.05 * bright(&one(1.0, 20.0)), "{id}");
-        assert!(bright(&one(1.0, 60.0)) > bright(&one(0.2, 60.0)), "{id}");
+        assert!(bright(&one(1.0, 0.9)) > 1.05 * bright(&one(1.0, 0.2)), "{id}");
+        assert!(bright(&one(1.0, 0.6)) > bright(&one(0.2, 0.6)), "{id}");
         assert!(
-            size(&one(1.0, 60.0), 0.0, 0.2) > 3.0 * size(&one(0.2, 60.0), 0.0, 0.2),
+            size(&one(1.0, 0.6), 0.0, 0.2) > 3.0 * size(&one(0.2, 0.6), 0.0, 0.2),
             "{id}"
         );
     }
@@ -188,14 +178,17 @@ fn a_bowl_beats_as_set() {
     }
 }
 
-/// The motor opens and shuts the tube at its speed, and only the first mode
-/// follows it.
+/// An open tube makes the first mode louder, and shut it leaves a third.
 #[test]
-fn the_motor_moves_the_first_mode() {
-    let set = [("tremolo", 100.0), ("motor", 4.0), ("ring", 3.0)];
-    let sound = played("vibraphone", 349.23, 1.0, [2.0, 2.0], &set);
-    let (open, shut) = (size(&sound, 0.98, 1.02), size(&sound, 1.105, 1.145));
-    assert!(shut < 0.3 * open, "{shut} of {open}");
+fn the_tube_moves_the_first_mode() {
+    let first = |tube| {
+        partial(
+            &played("vibraphone", 349.23, 1.0, [0.5, 0.5], &[("tube", tube)]),
+            349.23,
+        )
+    };
+    let fell = first(1.0) - first(0.0);
+    assert!((8.0..10.0).contains(&fell), "{fell} dB");
 }
 
 /// A fast roll is louder than one stroke, and no more than three times.

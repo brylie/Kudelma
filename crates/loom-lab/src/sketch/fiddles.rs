@@ -30,13 +30,13 @@
 //!   string. It is picked up at the next note.
 //! - **The body** is `wood`, a tone filter after the string.
 
-use super::ring::heard;
 use super::string::{Loss, Make, reading_loss, weights};
 use super::wood::{self, Body, Wood};
 use super::{LOWEST_HZ, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::filter::flushed;
 use loom_dsp::random::Rng;
+use loom_dsp::ring::heard;
 use std::f32::consts::{PI, TAU};
 
 /// Where the methods come from.

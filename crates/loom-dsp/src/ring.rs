@@ -5,24 +5,42 @@
 //! Adrien, "The missing link: modal synthesis", in *Representations of Musical
 //! Signals*, 1991; N. H. Fletcher and T. D. Rossing, *The Physics of Musical
 //! Instruments*, 2nd ed., 1998). Each mode here is a point that turns round a
-//! circle and shrinks: a complex one-pole filter. `loom_dsp::modal` uses the
-//! two-pole form, which is cheaper. This one keeps its level when the pitch
-//! moves while it rings, which a drum needs, and stays in tune in 32 bits at
-//! low notes and high sample rates.
+//! circle and shrinks: a complex one-pole filter.
+//!
+//! **Why it stands beside [`modal::Bank`](crate::modal::Bank).** The bank uses
+//! the two-pole form, which is cheaper for each mode, with ratios and decays
+//! worked out from a few settings. This one keeps its level when the pitch
+//! moves while it rings, which a drum needs, stays in tune in 32 bits at low
+//! notes and high sample rates, and takes each mode's pitch, decay, and level
+//! from a table.
 //!
 //! **Mallet.** A mallet pushes for a short time, shorter when it is hard and
 //! when it is fast. A long push wakes only the low modes.
+//!
+//! ```
+//! use loom_dsp::ring::{Mallet, Ring};
+//!
+//! let mut ring: Ring<2> = Ring::new(48_000.0);
+//! ring.set(0, 220.0, 1.0, 0.5);
+//! ring.set(1, 880.0, 0.3, 0.2);
+//! let mut mallet = Mallet::new();
+//! mallet.strike(0.001, 1.0, 48_000.0);
+//! let (push, keep) = mallet.tick();
+//! let sample = ring.tick(push, keep);
+//! assert!(sample.is_finite());
+//! ```
 
-use std::f32::consts::{PI, TAU};
+use core::f32::consts::{PI, TAU};
 
 /// `ln(1000)`: a mode that falls 60 dB in `T` seconds has the rate `LN_1000 / T`.
-pub(super) const LN_1000: f32 = 6.907_755_3;
+pub const LN_1000: f32 = 6.907_755_3;
 
 /// A mode at or above this share of the sample rate is silent.
 const HIGHEST_SHARE: f32 = 0.45;
 
 /// `N` decaying sines.
-pub(super) struct Ring<const N: usize> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ring<const N: usize> {
     re: [f32; N],
     im: [f32; N],
     /// The turn of one sample, shrunk by the mode's decay.
@@ -37,7 +55,9 @@ pub(super) struct Ring<const N: usize> {
 
 impl<const N: usize> Ring<N> {
     /// Silent modes.
-    pub(super) fn new(rate: f32) -> Self {
+    #[inline]
+    #[must_use]
+    pub fn new(rate: f32) -> Self {
         let zero = [0.0; N];
         Self {
             re: zero,
@@ -52,7 +72,8 @@ impl<const N: usize> Ring<N> {
 
     /// Tunes mode `k` to `hz`, falling by 60 dB in `decay` seconds, at `gain`:
     /// the height it rings at after a push that adds up to 1.
-    pub(super) fn set(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
+    #[inline]
+    pub fn set(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
         if hz >= HIGHEST_SHARE * self.rate {
             self.silence(k);
             return;
@@ -65,7 +86,8 @@ impl<const N: usize> Ring<N> {
     }
 
     /// Turns mode `k` off.
-    pub(super) fn silence(&mut self, k: usize) {
+    #[inline]
+    pub fn silence(&mut self, k: usize) {
         self.cos[k] = 0.0;
         self.sin[k] = 0.0;
         self.gain[k] = 0.0;
@@ -75,41 +97,48 @@ impl<const N: usize> Ring<N> {
 
     /// Lets mode `k` take `share` of every push from now on. What rings already
     /// goes on.
-    pub(super) fn take(&mut self, k: usize, share: f32) {
+    #[inline]
+    pub fn take(&mut self, k: usize, share: f32) {
         self.takes[k] = share;
     }
 
     /// The gain of mode `k`.
-    pub(super) fn gain(&self, k: usize) -> f32 {
+    #[inline]
+    #[must_use]
+    pub fn gain(&self, k: usize) -> f32 {
         self.gain[k]
     }
 
     /// How high mode `k` rings now.
-    pub(super) fn height(&self, k: usize) -> f32 {
+    #[inline]
+    #[must_use]
+    pub fn height(&self, k: usize) -> f32 {
         self.re[k].hypot(self.im[k]) * self.gain[k].abs()
     }
 
     /// Plays mode `k` at `gain` from now on.
     #[inline]
-    pub(super) fn louder(&mut self, k: usize, gain: f32) {
+    pub fn louder(&mut self, k: usize, gain: f32) {
         self.gain[k] = gain;
     }
 
     /// Stops every mode.
-    pub(super) fn stop(&mut self) {
+    #[inline]
+    pub fn stop(&mut self) {
         self.re = [0.0; N];
         self.im = [0.0; N];
     }
 
     /// Adds `push` to mode `k` alone, at once.
     #[inline]
-    pub(super) fn hit(&mut self, k: usize, push: f32) {
+    pub fn hit(&mut self, k: usize, push: f32) {
         self.re[k] += push;
     }
 
     /// Ends modes too weak to hear, so none runs on numbers too small for the
     /// processor to handle quickly.
-    pub(super) fn rest(&mut self) {
+    #[inline]
+    pub fn rest(&mut self) {
         for k in 0..N {
             if self.re[k].abs() + self.im[k].abs() < 1e-9 {
                 self.re[k] = 0.0;
@@ -121,9 +150,16 @@ impl<const N: usize> Ring<N> {
     /// The next sample. `push` drives every mode, and every mode keeps `keep`
     /// of its height: 1, or less while something touches the solid.
     #[inline]
-    pub(super) fn tick(&mut self, push: f32, keep: f32) -> f32 {
-        let mut out = [0.0; N];
-        for k in 0..N {
+    pub fn tick(&mut self, push: f32, keep: f32) -> f32 {
+        self.tick_first::<N>(push, keep)
+    }
+
+    /// The next sample of the first `M` modes alone, so a ring with room for
+    /// many costs no more than the modes it uses. The others stand still.
+    #[inline]
+    pub fn tick_first<const M: usize>(&mut self, push: f32, keep: f32) -> f32 {
+        let mut out = [0.0; M];
+        for k in 0..M.min(N) {
             let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
             let im = self.sin[k] * self.re[k] + self.cos[k] * self.im[k];
             self.re[k] = re * keep;
@@ -136,7 +172,9 @@ impl<const N: usize> Ring<N> {
 
 /// How much of a mode at `hz` a push of `seconds` wakes, from 0 to 1: the
 /// spectrum of the push of [`Mallet`].
-pub(super) fn wakes(hz: f32, seconds: f32) -> f32 {
+#[inline]
+#[must_use]
+pub fn wakes(hz: f32, seconds: f32) -> f32 {
     let turns = hz * seconds;
     if turns < 1e-3 {
         return 1.0;
@@ -150,7 +188,8 @@ pub(super) fn wakes(hz: f32, seconds: f32) -> f32 {
 
 /// One touch of a mallet, a finger, or a stick: a push that rises and falls as
 /// a raised cosine and adds up to the strength of the blow.
-pub(super) struct Mallet {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mallet {
     /// Samples since it touched.
     age: f32,
     /// Samples it touches for.
@@ -170,9 +209,18 @@ const SHORTEST: f32 = 0.0001;
 /// one stroke.
 const LEFT: f32 = 0.5;
 
+impl Default for Mallet {
+    #[inline]
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Mallet {
     /// A mallet in the air.
-    pub(super) fn new() -> Self {
+    #[inline]
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             age: 1.0,
             touch: 0.0,
@@ -182,7 +230,8 @@ impl Mallet {
     }
 
     /// Strikes for `seconds` with `strength`.
-    pub(super) fn strike(&mut self, seconds: f32, strength: f32, rate: f32) {
+    #[inline]
+    pub fn strike(&mut self, seconds: f32, strength: f32, rate: f32) {
         self.touch = seconds.max(SHORTEST) * rate;
         // Half a sample in, so the shape is the same at any rate.
         self.age = 0.5;
@@ -192,7 +241,7 @@ impl Mallet {
 
     /// The push and what the modes keep, in the next sample.
     #[inline]
-    pub(super) fn tick(&mut self) -> (f32, f32) {
+    pub fn tick(&mut self) -> (f32, f32) {
         if self.age >= self.touch {
             return (0.0, 1.0);
         }
@@ -204,7 +253,9 @@ impl Mallet {
 
 /// How much louder the ear hears a tone at `hz` than one at 500 Hz: the shape
 /// of the K-weighting of ITU-R BS.1770 as two first-order curves, within 1 dB.
-pub(super) fn heard(hz: f32) -> f32 {
+#[inline]
+#[must_use]
+pub fn heard(hz: f32) -> f32 {
     let low = hz / (hz * hz + 60.0 * 60.0).sqrt();
     let high = ((1.0 + (hz / 1050.0).powi(2)) / (1.0 + (hz / 1660.0).powi(2))).sqrt();
     low * high

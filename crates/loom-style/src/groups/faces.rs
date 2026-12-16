@@ -52,6 +52,9 @@ crate::group! {
         /// A chain face's notes, moves, and marks (module-faces.md, The
         /// chain form).
         chain: (FaceChain),
+        /// A body face's line, swing, and holds (module-faces.md, The body
+        /// form).
+        body: (FaceBody),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -301,6 +304,22 @@ crate::group! {
 }
 
 crate::group! {
+    /// A body face's parts (module-faces.md, The body form): what rings as a
+    /// line, and the band it swings in. The band's edges are the audio role,
+    /// and the body is `text`.
+    pub struct FaceBody {
+        /// The band's fill: decoration, as its edges carry the swing.
+        band: Colour,
+        /// The band's edges, and the edge of a hold.
+        edge: Stroke,
+        /// The body's line.
+        line: Stroke,
+        /// A cord's dot: its radius.
+        hold: Size,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -318,5 +337,7 @@ crate::group! {
         taps_readouts: [Size; 2],
         /// A chain face with its row of readouts: width and height.
         chain: [Size; 2],
+        /// A body face with its row of readouts: width and height.
+        body: [Size; 2],
     }
 }

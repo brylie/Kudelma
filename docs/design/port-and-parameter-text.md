@@ -124,6 +124,7 @@ The table, in family order. It matches `CATEGORIES`.
 |---|---|---|---|
 | Oscillator | `osc` | Sources | Makes a periodic wave or noise. |
 | Sample | `sample` | Sources | Records and plays audio. |
+| Acoustic | `acoustic` | Sources | An instrument that is calculated as it is played: struck, plucked, bowed, or shaken. |
 | Filter | `filter` | Filters and effects | Shapes the spectrum, from a low-pass to an EQ and an all-pass. |
 | Effect | `fx` | Filters and effects | A whole sound process with its own controls: echo, reverb, a compressor, chorus, pitch shift, or a delay or space building block such as a delay line. |
 | Distortion | `distort` | Filters and effects | Bends a signal through a curve, or lowers its resolution. |

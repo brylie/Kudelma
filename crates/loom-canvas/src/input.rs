@@ -797,6 +797,10 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.ring_live(module.id, widget))
                             .map(crate::budget::Newest::Ring),
+                        Some(crate::face::FacePicture::Body(_)) => self
+                            .values
+                            .and_then(|v| v.body_live(module.id, widget))
+                            .map(crate::budget::Newest::Body),
                         Some(
                             crate::face::FacePicture::Response
                             | crate::face::FacePicture::Taps(_)

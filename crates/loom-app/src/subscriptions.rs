@@ -112,7 +112,8 @@ impl App {
                             loom_core::FaceDraw::Measured { .. }
                             | loom_core::FaceDraw::NumberLine { .. }
                             | loom_core::FaceDraw::PhaseRing { .. }
-                            | loom_core::FaceDraw::Chain { .. } => false,
+                            | loom_core::FaceDraw::Chain { .. }
+                            | loom_core::FaceDraw::Body { .. } => false,
                         };
                         return face
                             .reads
@@ -123,7 +124,14 @@ impl App {
                                 // A trigger, as Phase Trigger's lamp reads,
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
-                                let readout = (spec.kind != loom_core::DisplayKind::Trigger).then_some(spec.range);
+                                // A body's swing moves all the time, so it is
+                                // read as a light's brightness is, by steps.
+                                let swings = matches!(
+                                    face.draws,
+                                    loom_core::FaceDraw::Body { swing, .. } if swing == *name
+                                );
+                                let readout =
+                                    (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
                                 Some(((id, index, read), (module, display), None, readout, band))
                             })
                             .collect::<Vec<_>>();

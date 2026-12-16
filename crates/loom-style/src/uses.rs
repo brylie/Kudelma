@@ -408,6 +408,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.line.axis", Use::Decoration, NONE),
     colour("faces.ring.track", Use::Decoration, NONE),
     colour("faces.chain.web", Use::Decoration, NONE),
+    colour("faces.body.band", Use::Decoration, NONE),
     colour(
         "icons.colour",
         Use::Mark,

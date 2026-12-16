@@ -14,11 +14,11 @@
 //! - **Snares** are wires that lie on the lower skin. They rattle only when the
 //!   skin moves far enough to throw them off, and they land a little late.
 
-use super::ring::{LN_1000, Mallet, Ring, heard, wakes};
 use super::{at_rate, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::modal::bessel;
 use loom_dsp::noise::next_white;
+use loom_dsp::ring::{LN_1000, Mallet, Ring, heard, wakes};
 use std::f32::consts::PI;
 
 /// One mode of a skin.

@@ -79,7 +79,7 @@ pub fn dot_centre(layout: &FaceLayout, style: &Style, index: usize, count: usize
 }
 
 /// A straight piece of an arc, `width` wide with round ends.
-fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+pub(super) fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
     let delta = to - from;
     let length = delta.x.hypot(delta.y) + width;
     let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
@@ -97,7 +97,7 @@ fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
 }
 
 /// A round dot of radius `radius` at `at`.
-fn dot(at: Point, radius: f32, fill: Color, edge: Color, edge_width: f32) -> Shape {
+pub(super) fn dot(at: Point, radius: f32, fill: Color, edge: Color, edge_width: f32) -> Shape {
     let side = radius * 2.0;
     Shape::new(
         Rect::new(Point::new(at.x - radius, at.y - radius), Size::new(side, side)),

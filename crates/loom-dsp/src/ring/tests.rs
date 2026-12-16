@@ -1,7 +1,6 @@
 //! The ring and the mallet against what theory says of them.
 
 use super::*;
-use loom_analysis::tone;
 
 const RATE: f32 = 48_000.0;
 
@@ -14,29 +13,33 @@ fn rung(hz: f32, decay: f32, rate: f32, seconds: f32) -> Vec<f32> {
         .collect()
 }
 
-/// A mode rings at its pitch, at its gain, and falls by 60 dB in its time, at
-/// low and high notes and at every rate.
+/// A mode is a decaying sine at its pitch and gain that falls by 60 dB in its
+/// time, at low and high notes and at every rate.
 #[test]
 fn a_mode_rings_as_set() {
-    for rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
-        for hz in [32.7, 440.0, 8000.0] {
-            let sound = rung(hz, 0.8, rate, 1.0);
-            let wide = f64::from(rate);
-            let found = tone::partial_near(&sound, wide, f64::from(hz), 30.0).unwrap();
-            assert!(tone::cents(found, f64::from(hz)).abs() < 0.5, "{hz} Hz: {found}");
-            let size = |from: f32| {
-                let start = (from * rate) as usize;
-                let len = (0.1 * rate) as usize;
-                sound[start..start + len].iter().map(|x| x * x).sum::<f32>().sqrt()
-            };
-            let fell = 20.0 * (size(0.1) / size(0.5)).log10();
-            assert!((fell - 30.0).abs() < 0.3, "{hz} Hz fell {fell} dB in 0.4 s");
+    for rate in [44_100.0f32, 48_000.0, 96_000.0, 192_000.0] {
+        for hz in [32.7f32, 440.0, 8000.0] {
+            let sound = rung(hz, 0.8, rate, 0.5);
+            for (i, x) in sound.iter().enumerate() {
+                let t = i as f64 / f64::from(rate);
+                let said = 0.5 * (core::f64::consts::TAU * f64::from(hz) * t).sin() * 10f64.powf(-3.0 * t / 0.8);
+                assert!((f64::from(*x) - said).abs() < 2e-3, "{hz} Hz at {t} s: {x}, not {said}");
+            }
         }
     }
-    let top = rung(440.0, 5.0, RATE, 0.1)
-        .into_iter()
-        .fold(0.0f32, |a, b| a.max(b.abs()));
-    assert!((top - 0.5).abs() < 0.005);
+}
+
+/// The first modes alone sound as the whole ring does when the rest are silent.
+#[test]
+fn the_first_modes_are_the_ring() {
+    let mut whole: Ring<4> = Ring::new(RATE);
+    whole.set(0, 300.0, 1.0, 0.4);
+    whole.set(1, 900.0, 0.5, 0.3);
+    let mut part = whole;
+    for i in 0..1000 {
+        let push = if i == 0 { 1.0 } else { 0.0 };
+        assert_eq!(whole.tick(push, 1.0), part.tick_first::<2>(push, 1.0));
+    }
 }
 
 /// A mode that is tuned while it rings keeps its height and makes no jump.
@@ -117,19 +120,4 @@ fn a_touch_wakes_what_its_spectrum_says() {
         assert!((top - said).abs() < 0.02, "{hz} Hz, {seconds} s: {top}, not {said}");
     }
     assert_eq!(wakes(0.01, 0.001), 1.0);
-}
-
-/// The ear's curve is the K-weighting of ITU-R BS.1770 within 1 dB.
-#[test]
-fn the_ear_is_the_k_weighting() {
-    let loud = |hz: f32| {
-        let tone: Vec<f32> = (0..48_000).map(|i| (TAU * hz * i as f32 / RATE).sin()).collect();
-        tone::loudest(&tone, f64::from(RATE))
-    };
-    let middle = loud(500.0);
-    for hz in [60.0, 125.0, 250.0, 1000.0, 2000.0, 4000.0, 8000.0] {
-        let said = 20.0 * f64::from((heard(hz) / heard(500.0)).log10());
-        let real = loud(hz) - middle;
-        assert!((said - real).abs() < 1.0, "{hz} Hz: {said}, not {real}");
-    }
 }

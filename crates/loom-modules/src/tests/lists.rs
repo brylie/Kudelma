@@ -7,6 +7,7 @@ use super::AnyKey;
 use loom_core::ParamKey;
 use loom_test::lists::{count, join};
 
+mod acoustic;
 mod chaos;
 mod clock;
 mod display;
@@ -72,6 +73,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &join::<_, { count(NON_KNOB_PARTS) }>(N
 /// The sets' parts of [`NON_KNOB`], one line each.
 const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    acoustic::NON_KNOB,
     chaos::NON_KNOB,
     clock::NON_KNOB,
     display::NON_KNOB,
@@ -138,6 +140,7 @@ pub(super) const MULTIPLES: &[ParamKey] = &join::<_, { count(MULTIPLES_PARTS) }>
 /// The sets' parts of [`MULTIPLES`], one line each.
 const MULTIPLES_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    acoustic::MULTIPLES,
     dynamics::MULTIPLES,
     env::MULTIPLES,
     eq::MULTIPLES,

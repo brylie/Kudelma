@@ -1,0 +1,165 @@
+//! The solids against their tables and their promises. The lab measures their
+//! sound: tuning, loudness, beats, and brightness.
+
+use super::*;
+
+const RATE: f32 = 48_000.0;
+
+/// `solid` for `count` samples after a strike that may land on the first.
+fn play(solid: &mut Solid, settings: &Settings, strike: Option<f32>, free: bool, count: usize) -> Vec<f32> {
+    (0..count)
+        .map(|i| solid.tick(settings, strike.filter(|_| i == 0), free))
+        .collect()
+}
+
+/// The highest sample of `sound`.
+fn top(sound: &[f32]) -> f32 {
+    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
+}
+
+/// On small bars the marimba's upper partials slide down, as Rossing measured.
+#[test]
+fn small_marimba_bars_are_not_tuned_to_the_top() {
+    let second = &MARIMBA.partials[1];
+    assert_eq!(second.ratio_at(200.0), 3.92);
+    assert!((second.ratio_at(TOP) - 2.5).abs() < 1e-3);
+    let middle = second.ratio_at(1200.0);
+    assert!((2.6..3.9).contains(&middle), "{middle}");
+}
+
+/// Every table fits the ring, and only those with pairs need the whole of it.
+#[test]
+fn every_table_fits() {
+    for instrument in Instrument::ALL {
+        let modes: usize = instrument.partials(440.0).map(|(_, pair)| 1 + usize::from(pair)).sum();
+        assert!(modes <= if instrument.beats() { MODES } else { FEW }, "{instrument:?}");
+        assert_eq!(instrument.beats(), instrument.partials(440.0).any(|(_, pair)| pair));
+    }
+}
+
+/// Half of the hardness is each instrument's usual mallet, and the ends are the
+/// softest and the hardest there is.
+#[test]
+fn half_hardness_is_the_usual_mallet() {
+    for instrument in Instrument::ALL {
+        let mut solid = Solid::new(RATE);
+        solid.become_one(instrument);
+        assert_eq!(solid.mallet_of(0.0), 0.0);
+        assert!((solid.mallet_of(0.5) - instrument.kind().hardness).abs() < 1e-6);
+        assert!((solid.mallet_of(1.0) - 1.0).abs() < 1e-6);
+    }
+}
+
+/// A note, an instrument, and a place wait for the next strike: until then what
+/// rings goes on as it was.
+#[test]
+fn a_change_waits_for_the_strike() {
+    let marimba = Settings::usual(Instrument::Marimba, 220.0);
+    let bowl = Settings {
+        place: 0.1,
+        hardness: 1.0,
+        ..Settings::usual(Instrument::SingingBowl, 330.0)
+    };
+    let (mut one, mut other) = (Solid::new(RATE), Solid::new(RATE));
+    let _ = play(&mut one, &marimba, Some(1.0), true, 1000);
+    let _ = play(&mut other, &marimba, Some(1.0), true, 1000);
+    assert_eq!(
+        play(&mut one, &marimba, None, true, 5000),
+        play(&mut other, &bowl, None, true, 5000)
+    );
+    let _ = play(&mut other, &bowl, Some(1.0), true, 1);
+    assert_eq!(other.instrument(), Instrument::SingingBowl);
+}
+
+/// After a change, an instrument sounds as it does on a new solid once the old
+/// note has given way, and the change is no step.
+#[test]
+fn a_changed_solid_is_a_new_one() {
+    let bells = Settings::usual(Instrument::TubularBells, 440.0);
+    let celesta = Settings::usual(Instrument::Celesta, 660.0);
+    let mut used = Solid::new(RATE);
+    let before = play(&mut used, &bells, Some(1.0), true, 9000);
+    let after = play(&mut used, &celesta, Some(1.0), true, 9000);
+    let new = play(&mut Solid::new(RATE), &celesta, Some(1.0), true, 9000);
+    for (a, b) in after[2000..].iter().zip(&new[2000..]) {
+        assert!((a - b).abs() < 1e-6);
+    }
+    let step = (after[0] - before[8999]).abs();
+    let usual = before.windows(2).map(|x| (x[1] - x[0]).abs()).fold(0.0f32, f32::max);
+    assert!(step <= usual, "{step}, not {usual}");
+}
+
+/// A damper stops any solid, and a mallet left on it leaves only a short sound.
+#[test]
+fn what_touches_it_stops_it() {
+    for instrument in Instrument::ALL {
+        let usual = Settings::usual(instrument, 440.0);
+        let second = RATE as usize;
+        let rings = top(&play(&mut Solid::new(RATE), &usual, Some(1.0), true, second)[second / 2..]);
+        let mut solid = Solid::new(RATE);
+        let _ = play(&mut solid, &usual, Some(1.0), true, 100);
+        let stopped = top(&play(&mut solid, &usual, None, false, second)[second / 2..]);
+        let damped = Settings { damp: 1.0, ..usual };
+        let dead = top(&play(&mut Solid::new(RATE), &damped, Some(1.0), true, second)[second / 10..]);
+        assert!(stopped < 0.03 * rings, "{instrument:?}: {stopped} of {rings}");
+        assert!(dead < 2e-3, "{instrument:?}: {dead}");
+    }
+}
+
+/// One full strike stays in range at any note, place, and mallet, and
+/// a note too high to play is silent.
+#[test]
+fn a_strike_stays_in_range() {
+    for instrument in Instrument::ALL {
+        for hz in [8.2, 65.0, 440.0, 1500.0, 4186.0, 8000.0, 12_544.0, 30_000.0] {
+            for (place, hardness) in [(0.0, 1.0), (0.5, 0.5), (1.0, 0.0)] {
+                let settings = Settings {
+                    place,
+                    hardness,
+                    ..Settings::usual(instrument, hz)
+                };
+                let sound = play(&mut Solid::new(RATE), &settings, Some(1.0), true, 4800);
+                let top = top(&sound);
+                assert!(top.is_finite() && top <= 0.9, "{instrument:?} at {hz} Hz: {top}");
+                // Only a partial below 0.45 of 44.1 kHz plays.
+                let plays = instrument.partials(hz).any(|(ratio, _)| hz * ratio < 0.45 * 44_100.0);
+                assert!(plays || top == 0.0, "{instrument:?} at {hz} Hz: {top}");
+            }
+        }
+        let usual = top(&play(
+            &mut Solid::new(RATE),
+            &Settings::usual(instrument, 440.0),
+            Some(1.0),
+            true,
+            4800,
+        ));
+        assert!((0.05..=0.5).contains(&usual), "{instrument:?}: {usual}");
+    }
+}
+
+/// The swing is what the face shows: none at rest, and falling after a strike.
+#[test]
+fn the_swing_falls() {
+    let settings = Settings::usual(Instrument::Vibraphone, 440.0);
+    let mut solid = Solid::new(RATE);
+    assert_eq!(solid.swing(), 0.0);
+    let _ = play(&mut solid, &settings, Some(1.0), true, 2000);
+    let early = solid.swing();
+    let _ = play(&mut solid, &settings, None, true, 48_000);
+    assert!(early > 0.05 && solid.swing() < early);
+}
+
+/// A reset solid is a new one.
+#[test]
+fn reset_is_new() {
+    let mut solid = Solid::new(RATE);
+    let _ = play(
+        &mut solid,
+        &Settings::usual(Instrument::SingingBowl, 200.0),
+        Some(1.0),
+        false,
+        500,
+    );
+    solid.reset();
+    assert_eq!(solid, Solid::new(RATE));
+}

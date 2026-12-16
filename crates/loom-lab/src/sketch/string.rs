@@ -16,8 +16,8 @@
 //! The line is shortened by what the filters delay at the string's pitch, so
 //! it plays in tune.
 
-use super::ring::LN_1000;
 use loom_dsp::interpolate::lagrange6;
+use loom_dsp::ring::LN_1000;
 use std::f32::consts::{PI, TAU};
 
 /// The fit of the losses reaches at least this partial, so that a high note is

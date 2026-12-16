@@ -9,21 +9,155 @@
 //!   and they beat.
 //! - Where the mallet lands sets how much each mode takes, by the shape the bar
 //!   bends in. The shapes are those of a bar of even thickness, as
-//!   `loom_dsp::modal` has them. An arched bar's differ a little.
+//!   [`crate::modal`] has them. An arched bar's differ a little.
 //! - A thumb bends a tine and lets go. High modes take less of that than of a
 //!   blow.
 //! - A tube under a bar, tuned to the first mode, makes that mode louder and
 //!   takes its energy sooner.
-//! - The vibraphone's motor opens and shuts the tubes, so the first mode comes
-//!   and goes.
+//! - A vibraphone's motor opens and shuts the tubes. Here that is a
+//!   [`resonator`](Settings::resonator) that moves.
 
-use super::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use super::share;
-use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use loom_dsp::modal::beam;
-use std::f32::consts::TAU;
+use crate::modal::beam;
+use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
+
+/// Which solid rings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Instrument {
+    /// Wooden bars cut to 1 : 4 : 10, over tubes.
+    Marimba,
+    /// Short, hard bars cut to 1 : 3, over tubes.
+    Xylophone,
+    /// Aluminium bars over tubes, with dampers.
+    Vibraphone,
+    /// Flat steel bars.
+    Glockenspiel,
+    /// Hung brass tubes, whose pitch is heard where no mode is.
+    TubularBells,
+    /// A metal bowl, whose modes are pairs that beat.
+    SingingBowl,
+    /// Steel tines plucked with a thumb.
+    Kalimba,
+    /// Steel plates over wooden boxes, struck with felt.
+    Celesta,
+}
+
+impl Instrument {
+    /// Every instrument, in the order of a list.
+    pub const ALL: [Self; 8] = [
+        Self::Marimba,
+        Self::Xylophone,
+        Self::Vibraphone,
+        Self::Glockenspiel,
+        Self::TubularBells,
+        Self::SingingBowl,
+        Self::Kalimba,
+        Self::Celesta,
+    ];
+
+    /// Its numbers.
+    const fn kind(self) -> &'static Kind {
+        match self {
+            Self::Marimba => &MARIMBA,
+            Self::Xylophone => &XYLOPHONE,
+            Self::Vibraphone => &VIBRAPHONE,
+            Self::Glockenspiel => &GLOCKENSPIEL,
+            Self::TubularBells => &TUBULAR_BELLS,
+            Self::SingingBowl => &SINGING_BOWL,
+            Self::Kalimba => &KALIMBA,
+            Self::Celesta => &CELESTA,
+        }
+    }
+
+    /// Whether it can be struck at a place of the player's choice: a bar that
+    /// is free at both ends.
+    #[inline]
+    #[must_use]
+    pub const fn has_place(self) -> bool {
+        matches!(self.kind().start, Start::Bar)
+    }
+
+    /// Whether a tube stands under its bars.
+    #[inline]
+    #[must_use]
+    pub const fn has_resonator(self) -> bool {
+        self.kind().tube[1] < 1.0
+    }
+
+    /// Whether its modes are pairs that beat.
+    #[inline]
+    #[must_use]
+    pub const fn beats(self) -> bool {
+        matches!(self, Self::TubularBells | Self::SingingBowl)
+    }
+
+    /// Whether the real one has dampers that stop a note when the key is let
+    /// go.
+    #[inline]
+    #[must_use]
+    pub const fn has_damper(self) -> bool {
+        self.kind().damper.is_some()
+    }
+
+    /// Its partials on the solid that plays `hz`: each one's pitch as a ratio
+    /// to the note, and whether it is a pair that beats.
+    #[inline]
+    pub fn partials(self, hz: f32) -> impl Iterator<Item = (f32, bool)> {
+        self.kind().partials.iter().map(move |p| (p.ratio_at(hz), p.pair))
+    }
+
+    /// How long its first mode takes to fall 60 dB at `hz`, in seconds, with
+    /// its tube open: the real one's, which [`Settings::ring`] multiplies.
+    #[inline]
+    #[must_use]
+    pub fn rings_for(self, hz: f32) -> f32 {
+        let [outside, inside] = self.kind().loss;
+        LN_1000 / (outside + inside * hz * hz)
+    }
+}
+
+/// What a solid is told.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Which solid the next strike plays.
+    pub instrument: Instrument,
+    /// The note the next strike plays, in hertz, above 0.
+    pub hz: f32,
+    /// The mallet of the next strike, from 0, the softest, to 1, the hardest.
+    /// 0.5 is the instrument's usual one.
+    pub hardness: f32,
+    /// Where the next strike lands on a bar, from 0 at its end to 1 in its
+    /// middle. The others are struck where they always are.
+    pub place: f32,
+    /// How long it rings beside the real one, above 0.
+    pub ring: f32,
+    /// How firmly a mallet or a hand stays on it, from 0 to 1.
+    pub damp: f32,
+    /// How far the tube under a bar is open, from 0 to 1.
+    pub resonator: f32,
+    /// How fast the lowest pair of modes beats, in hertz, from 0.
+    pub beats: f32,
+}
+
+impl Settings {
+    /// `instrument` as it is usually played, at `hz`.
+    #[inline]
+    #[must_use]
+    pub const fn usual(instrument: Instrument, hz: f32) -> Self {
+        Self {
+            instrument,
+            hz,
+            hardness: 0.5,
+            place: 2.0 * USUAL_PLACE,
+            ring: 1.0,
+            damp: 0.0,
+            resonator: 1.0,
+            beats: 1.0,
+        }
+    }
+}
 
 /// One partial of a bar.
+#[derive(Debug, PartialEq)]
 struct Partial {
     /// Its pitch as a ratio to the first.
     ratio: f32,
@@ -90,6 +224,7 @@ enum Start {
 }
 
 /// The numbers of one instrument.
+#[derive(Debug, PartialEq)]
 struct Kind {
     /// Its partials, the transverse modes of the bar first.
     partials: &'static [Partial],
@@ -109,7 +244,7 @@ struct Kind {
     /// How fast a damper stops the bar when the key is let go, in seconds, for
     /// an instrument that has one.
     damper: Option<f32>,
-    /// The mallet it is usually played with, from 0 to 100.
+    /// The mallet it is usually played with, from 0, the softest, to 1.
     hardness: f32,
 }
 
@@ -130,6 +265,11 @@ const LOUDNESS_SECONDS: f32 = 0.2;
 
 /// The most one note's first moments may reach.
 const MOST: f32 = 0.5;
+
+/// The most the same note may reach with the hardest mallet. It holds back only
+/// notes far above an instrument's range, which its usual mallet hardly wakes:
+/// made as loud as the others, they would be deafening with a hard one.
+const HARDEST_MOST: f32 = 0.9;
 
 /// The place along the bar that a note is played at unless it is moved, as a
 /// share of the length from one end.
@@ -158,7 +298,7 @@ const MARIMBA: Kind = Kind {
     touch: [0.003, 0.0003],
     tube: [2.0, 0.35],
     damper: None,
-    hardness: 50.0,
+    hardness: 0.5,
 };
 
 const XYLOPHONE: Kind = Kind {
@@ -175,7 +315,7 @@ const XYLOPHONE: Kind = Kind {
     touch: [0.0015, 0.0002],
     tube: [2.0, 0.4],
     damper: None,
-    hardness: 60.0,
+    hardness: 0.6,
 };
 
 const VIBRAPHONE: Kind = Kind {
@@ -193,7 +333,7 @@ const VIBRAPHONE: Kind = Kind {
     touch: [0.003, 0.0003],
     tube: [2.0, 0.35],
     damper: Some(0.18),
-    hardness: 45.0,
+    hardness: 0.45,
 };
 
 const GLOCKENSPIEL: Kind = Kind {
@@ -211,7 +351,7 @@ const GLOCKENSPIEL: Kind = Kind {
     touch: [0.0012, 0.00028],
     tube: [1.0, 1.0],
     damper: None,
-    hardness: 60.0,
+    hardness: 0.6,
 };
 
 /// The measured mean of 233 church tubes (W. A. Hibbert, "Tubular bells", 2022),
@@ -237,7 +377,7 @@ const TUBULAR_BELLS: Kind = Kind {
     touch: [0.0016, 0.0003],
     tube: [1.0, 1.0],
     damper: Some(0.35),
-    hardness: 50.0,
+    hardness: 0.5,
 };
 
 /// One measured bowl (A. Gołaś and R. Filipek, *Archives of Acoustics* 41(1),
@@ -255,7 +395,7 @@ const SINGING_BOWL: Kind = Kind {
     touch: [0.005, 0.0008],
     tube: [1.0, 1.0],
     damper: None,
-    hardness: 35.0,
+    hardness: 0.35,
 };
 
 /// The second partial is the mean of five tines (D. Chapman, *Canadian
@@ -269,7 +409,7 @@ const KALIMBA: Kind = Kind {
     touch: [0.003, 0.0003],
     tube: [1.0, 1.0],
     damper: None,
-    hardness: 50.0,
+    hardness: 0.5,
 };
 
 /// Steel plates like a glockenspiel's (C. Gough, "Musical Acoustics", *Springer
@@ -288,167 +428,8 @@ const CELESTA: Kind = Kind {
     touch: [0.003, 0.0004],
     tube: [1.0, 1.0],
     damper: Some(0.15),
-    hardness: 45.0,
+    hardness: 0.45,
 };
-
-/// The method behind every bar.
-const SOURCE: &str = "Modal synthesis (J. M. Adrien, 1991) of a tuned bar: modes and losses from T. D. Rossing, Acoust. Sci. & Tech. 22(3), 2001, and 25(6), 2004; contact from H. Hertz, 1882";
-
-/// The first three controls, which every solid has.
-const fn controls(hardness: f32) -> [Control; 3] {
-    [
-        Control::new("hardness", "Mallet hardness", "%", [0.0, 100.0], hardness),
-        Control::new("ring", "Ring", "x", [0.2, 3.0], 1.0).ratio(),
-        Control::new("mute", "Mallet left on it", "%", [0.0, 100.0], 0.0),
-    ]
-}
-
-/// Where a bar is struck.
-const PLACE: Control = Control::new("place", "Distance from the end", "%", [2.0, 50.0], 100.0 * USUAL_PLACE);
-/// How far the tube under a bar is open.
-const TUBE: Control = Control::new("tube", "Tube", "%", [0.0, 100.0], 100.0);
-
-/// A bar's controls: place and tube come after the first three.
-const fn bar(hardness: f32) -> [Control; 5] {
-    let [a, b, c] = controls(hardness);
-    [a, b, c, PLACE, TUBE]
-}
-
-/// A bell's or a bowl's: how fast its pairs beat comes after the first three.
-const fn bell(hardness: f32, beats: f32) -> [Control; 4] {
-    let [a, b, c] = controls(hardness);
-    [a, b, c, Control::new("beats", "Beats", "Hz", [0.0, 4.0], beats)]
-}
-
-const MARIMBA_CONTROLS: [Control; 5] = bar(MARIMBA.hardness);
-const XYLOPHONE_CONTROLS: [Control; 5] = bar(XYLOPHONE.hardness);
-const VIBRAPHONE_CONTROLS: [Control; 7] = {
-    let [a, b, c, d, e] = bar(VIBRAPHONE.hardness);
-    let speed = Control::new("motor", "Motor speed", "Hz", [0.5, 10.0], 5.0).ratio();
-    [
-        a,
-        b,
-        c,
-        d,
-        e,
-        speed,
-        Control::new("tremolo", "Tremolo", "%", [0.0, 100.0], 0.0),
-    ]
-};
-const GLOCKENSPIEL_CONTROLS: [Control; 4] = {
-    let [a, b, c] = controls(GLOCKENSPIEL.hardness);
-    [a, b, c, PLACE]
-};
-const TUBULAR_BELLS_CONTROLS: [Control; 4] = bell(TUBULAR_BELLS.hardness, 1.0);
-const SINGING_BOWL_CONTROLS: [Control; 4] = bell(SINGING_BOWL.hardness, 1.2);
-const KALIMBA_CONTROLS: [Control; 3] = {
-    let [a, b, c] = controls(KALIMBA.hardness);
-    let a = Control {
-        name: "Thumb (0 % is flesh, 100 % is nail)",
-        ..a
-    };
-    let c = Control {
-        name: "Thumb left on it",
-        ..c
-    };
-    [a, b, c]
-};
-const CELESTA_CONTROLS: [Control; 3] = controls(CELESTA.hardness);
-
-/// One line of the catalogue.
-macro_rules! entry {
-    ($id:literal, $name:literal, $pitches:expr, $controls:ident, $kind:ident) => {
-        entry!($id, $name, $pitches, $controls, $kind, 1.0, SOURCE)
-    };
-    ($id:literal, $name:literal, $pitches:expr, $controls:ident, $kind:ident, $tuned:expr, $source:expr) => {
-        Entry {
-            id: $id,
-            name: $name,
-            sketch: true,
-            source: $source,
-            struck: true,
-            pitches: &$pitches,
-            tuned: Tuned::Partial($tuned),
-            controls: &$controls,
-            make: |rate| make(&$kind, rate),
-        }
-    };
-}
-
-/// The marimba's line in the catalogue. Its notes go from C2 to C7.
-pub const MARIMBA_ENTRY: Entry = entry!(
-    "marimba",
-    "Marimba",
-    [65.41, 130.81, 261.63, 523.25, 1046.5, 2093.0],
-    MARIMBA_CONTROLS,
-    MARIMBA
-);
-/// The xylophone's: F4 to C8.
-pub const XYLOPHONE_ENTRY: Entry = entry!(
-    "xylophone",
-    "Xylophone",
-    [349.23, 698.46, 1396.9, 2793.8, 4186.0],
-    XYLOPHONE_CONTROLS,
-    XYLOPHONE
-);
-/// The vibraphone's: F3 to F6.
-pub const VIBRAPHONE_ENTRY: Entry = entry!(
-    "vibraphone",
-    "Vibraphone",
-    [174.61, 349.23, 698.46, 1396.9],
-    VIBRAPHONE_CONTROLS,
-    VIBRAPHONE
-);
-/// The glockenspiel's: G5 to C8.
-pub const GLOCKENSPIEL_ENTRY: Entry = entry!(
-    "glockenspiel",
-    "Glockenspiel",
-    [783.99, 1567.98, 3135.96, 4186.0],
-    GLOCKENSPIEL_CONTROLS,
-    GLOCKENSPIEL
-);
-
-/// The tubular bells': C4 to F5. The pitch that is heard is an octave below the
-/// fourth mode, and no mode is there.
-pub const TUBULAR_BELLS_ENTRY: Entry = entry!(
-    "tubular-bells",
-    "Tubular bells",
-    [261.63, 392.0, 523.25, 698.46],
-    TUBULAR_BELLS_CONTROLS,
-    TUBULAR_BELLS,
-    2.0,
-    "Modal synthesis (J. M. Adrien, 1991) with the mean partials of 233 measured tubes: W. A. Hibbert, Tubular bells, 2022"
-);
-/// The singing bowl's, over the sizes that were measured.
-pub const SINGING_BOWL_ENTRY: Entry = entry!(
-    "singing-bowl",
-    "Singing bowl",
-    [82.41, 130.81, 196.0, 293.66, 440.0],
-    SINGING_BOWL_CONTROLS,
-    SINGING_BOWL,
-    1.0,
-    "Modal synthesis (J. M. Adrien, 1991) with the partials of a measured bowl: A. Golas and R. Filipek, Archives of Acoustics 41(1), 2016; beating pairs: D. Terwagne and J. W. M. Bush, Nonlinearity 24, 2011"
-);
-/// The kalimba's: G3 to C6.
-pub const KALIMBA_ENTRY: Entry = entry!(
-    "kalimba",
-    "Kalimba",
-    [196.0, 392.0, 587.33, 1046.5],
-    KALIMBA_CONTROLS,
-    KALIMBA,
-    1.0,
-    "Modal synthesis (J. M. Adrien, 1991) with measured tines: D. Chapman, Canadian Acoustics 34(3), 2006"
-);
-/// The celesta's: C4 to C8.
-pub const CELESTA_ENTRY: Entry = entry!(
-    "celesta",
-    "Celesta",
-    [261.63, 523.25, 1046.5, 2093.0, 4186.0],
-    CELESTA_CONTROLS,
-    CELESTA,
-    1.0,
-    "Modal synthesis (J. M. Adrien, 1991) with the partials of a measured steel bar: C. Gough, Springer Handbook of Acoustics, 2007, ch. 15"
-);
 
 /// The free bar's roots for its first transverse modes (P. M. Morse,
 /// *Vibration and Sound*, 1948), as in `loom_dsp::modal`.
@@ -472,15 +453,40 @@ fn moves(k: usize, place: f32) -> f32 {
 /// The most modes a solid has: each partial may be two.
 const MODES: usize = 17;
 
+/// The modes of a solid with no pairs, which costs half as much.
+const FEW: usize = 8;
+
 /// How loud the second mode of a pair is beside the first. Two alike would
 /// cancel to silence at each beat, which no real bowl does.
 const SECOND: f32 = 0.6;
 
-/// One solid.
-struct Solid<const N: usize> {
-    kind: &'static Kind,
+/// How fast a hand stops a solid that has no damper, in seconds: the
+/// vibraphone's time. Our own choice.
+const HAND: f32 = 0.18;
+
+/// Samples between two looks at what has changed.
+const LOOK: u32 = 32;
+
+/// How long what rang takes to fall by 1/e when a new note takes its place, in
+/// seconds. Our own number: long enough that the change is no click.
+const PARTING: f32 = 0.001;
+
+/// One struck or plucked solid.
+///
+/// ```
+/// use loom_dsp::solids::{Instrument, Settings, Solid};
+///
+/// let mut solid = Solid::new(48_000.0);
+/// let marimba = Settings::usual(Instrument::Marimba, 261.63);
+/// let first = solid.tick(&marimba, Some(1.0), true);
+/// assert!(first.is_finite());
+/// assert!((0..480).any(|_| solid.tick(&marimba, None, true) != 0.0));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Solid {
+    instrument: Instrument,
     rate: f32,
-    ring: Ring<N>,
+    ring: Ring<MODES>,
     mallet: Mallet,
     hz: f32,
     /// The pitch, ring, tube, and beats the modes are tuned to.
@@ -489,68 +495,103 @@ struct Solid<const N: usize> {
     /// sample.
     held: f32,
     let_go: f32,
-    /// The motor's turn, from 0 to 1.
-    turn: f32,
     /// The gain of the first mode with the tube open. The tubes make only this
-    /// mode louder, so only it follows the motor.
+    /// mode louder, so only it follows the resonator.
     first: f32,
+    /// The last sample, and what is left of a note that another one cut off.
+    last: f32,
+    parting: f32,
+    parts: f32,
     wait: u32,
 }
 
-/// Samples between two looks at what has changed.
-const LOOK: u32 = 32;
-
-/// Makes one solid with as many modes as its partials need.
-fn make(kind: &'static Kind, rate: f32) -> Box<dyn Instrument> {
-    let modes = kind
-        .partials
-        .iter()
-        .map(|partial| 1 + usize::from(partial.pair))
-        .sum::<usize>();
-    if modes <= 8 {
-        Box::new(Solid::<8>::new(kind, rate))
-    } else {
-        Box::new(Solid::<MODES>::new(kind, rate))
-    }
-}
-
-impl<const N: usize> Solid<N> {
-    /// A solid at rest.
-    fn new(kind: &'static Kind, rate: f32) -> Self {
-        Self {
-            kind,
+impl Solid {
+    /// A solid at rest, at a sample rate above 0.
+    #[inline]
+    #[must_use]
+    pub fn new(rate: f32) -> Self {
+        debug_assert!(rate > 0.0);
+        let mut solid = Self {
+            instrument: Instrument::Marimba,
             rate,
             ring: Ring::new(rate),
             mallet: Mallet::new(),
             hz: 440.0,
             made: None,
             held: 1.0,
-            let_go: kind.damper.map_or(1.0, |seconds| (-LN_1000 / (seconds * rate)).exp()),
-            turn: 0.0,
+            let_go: 1.0,
             first: 0.0,
+            last: 0.0,
+            parting: 0.0,
+            parts: (-1.0 / (PARTING * rate)).exp(),
             wait: 0,
+        };
+        solid.become_one(Instrument::Marimba);
+        solid
+    }
+
+    /// Back to the state of [`new`](Self::new).
+    #[inline]
+    pub fn reset(&mut self) {
+        *self = Self::new(self.rate);
+    }
+
+    /// How far it swings now: the height of all its modes together, which is
+    /// near 0.5 at most for one full strike at the usual settings.
+    #[inline]
+    #[must_use]
+    pub fn swing(&self) -> f32 {
+        (0..MODES).map(|k| self.ring.height(k)).sum()
+    }
+
+    /// Which solid it is since the last strike.
+    #[inline]
+    #[must_use]
+    pub const fn instrument(&self) -> Instrument {
+        self.instrument
+    }
+
+    /// Turns into `instrument`, at rest.
+    fn become_one(&mut self, instrument: Instrument) {
+        self.instrument = instrument;
+        self.ring = Ring::new(self.rate);
+        self.made = None;
+        let seconds = instrument.kind().damper.unwrap_or(HAND);
+        self.let_go = (-LN_1000 / (seconds * self.rate)).exp();
+    }
+
+    /// How long a mallet of `hardness` from 0 to 1 touches the solid, in
+    /// seconds, for a full blow.
+    fn touch(&self, hardness: f32) -> f32 {
+        let [soft, hard] = self.instrument.kind().touch;
+        soft * (hard / soft).powf(hardness) * (self.hz / 440.0).powf(-TOUCH_FALLS)
+    }
+
+    /// The mallet that `relative` asks for, where 0.5 is the usual one.
+    fn mallet_of(&self, relative: f32) -> f32 {
+        let usual = self.instrument.kind().hardness;
+        if relative <= 0.5 {
+            usual * 2.0 * relative
+        } else {
+            usual + (1.0 - usual) * (2.0 * relative - 1.0)
         }
     }
 
-    /// How long a mallet touches the solid, in seconds, for a full blow.
-    fn touch(&self, hardness: f32) -> f32 {
-        let [soft, hard] = self.kind.touch;
-        soft * (hard / soft).powf(share(hardness)) * (self.hz / 440.0).powf(-TOUCH_FALLS)
-    }
-
-    /// How much of a push partial `k` takes at `place`.
+    /// How much of a push partial `k` takes at `place`, a share of the length
+    /// from one end.
     fn takes(&self, k: usize, place: f32) -> f32 {
-        match self.kind.start {
+        let kind = self.instrument.kind();
+        match kind.start {
             Start::Bar => moves(k, place),
             Start::Blow => 1.0,
             // A bent tine lets go of a place, not of a speed, so a mode takes
             // less the faster it swings.
-            Start::Pluck => 1.0 / self.kind.partials[k].ratio,
+            Start::Pluck => 1.0 / kind.partials[k].ratio,
         }
     }
 
-    /// Whether partial `k` is low enough to play. One that 44.1 kHz could not
-    /// hold is left out at every rate.
+    /// Whether a partial at `hz` is low enough to play. One that 44.1 kHz could
+    /// not hold is left out at every rate.
     fn plays(&self, hz: f32) -> bool {
         hz < 0.45 * self.rate.min(44_100.0)
     }
@@ -559,34 +600,39 @@ impl<const N: usize> Solid<N> {
     /// over a fifth of a second, struck at the usual place with the usual
     /// mallet.
     fn even(&self, decay: f32) -> f32 {
-        let touch = self.touch(self.kind.hardness);
-        let (mut loud, mut most) = (0.0, 0.0);
-        for (k, partial) in self.kind.partials.iter().enumerate() {
+        let kind = self.instrument.kind();
+        let (touch, hardest) = (self.touch(kind.hardness), self.touch(1.0));
+        let (mut loud, mut most, mut hard) = (0.0, 0.0, 0.0);
+        for (k, partial) in kind.partials.iter().enumerate() {
             let hz = self.hz * partial.ratio_at(self.hz);
             if !self.plays(hz) {
                 continue;
             }
-            let height = partial.level * self.takes(k, USUAL_PLACE).abs() * wakes(hz, touch);
+            let taken = partial.level * self.takes(k, USUAL_PLACE).abs();
+            let height = taken * wakes(hz, touch);
             let falls = 2.0 * LN_1000 / (decay * partial.ring);
             let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
             loud += (height * heard(hz)).powi(2) * time;
             most += height;
+            hard += taken * wakes(hz, hardest);
         }
-        (LOUD / loud.sqrt()).min(MOST / most)
+        if most <= 0.0 {
+            // A note too high for any partial is silent.
+            return 0.0;
+        }
+        (LOUD / loud.sqrt()).min(MOST / most).min(HARDEST_MOST / hard.max(most))
     }
 
     /// Tunes the modes when the note or a setting is new.
-    fn tune(&mut self, [ring, tube, beats]: [f32; 3]) {
+    fn tune(&mut self, ring: f32, tube: f32, beats: f32) {
         let wanted = Some([self.hz, ring, tube, beats]);
         if self.made == wanted {
             return;
         }
         self.made = wanted;
-        let kind = self.kind;
-        let [outside, inside] = kind.loss;
-        let decay = LN_1000 / (outside + inside * self.hz * self.hz);
+        let kind = self.instrument.kind();
+        let decay = self.instrument.rings_for(self.hz);
         let even = self.even(decay);
-        let tube = share(tube);
         let mut mode = 0;
         for (k, partial) in kind.partials.iter().enumerate() {
             let hz = self.hz * partial.ratio_at(self.hz);
@@ -618,74 +664,84 @@ impl<const N: usize> Solid<N> {
     /// Sets how much each mode takes of the blow that lands at `place`.
     fn aim(&mut self, place: f32) {
         let mut mode = 0;
-        for (k, partial) in self.kind.partials.iter().enumerate() {
+        for (k, partial) in self.instrument.kind().partials.iter().enumerate() {
             for _ in 0..=usize::from(partial.pair) {
                 self.ring.take(mode, self.takes(k, place));
                 mode += 1;
             }
         }
     }
-}
 
-impl<const N: usize> Instrument for Solid<N> {
+    /// The next sample. `strike` is the strength of a blow that lands now, from
+    /// 0 to 1. While `free` is false a damper stops the solid.
+    ///
+    /// The instrument, the note, the mallet, and the place act at the next
+    /// strike. The other settings act at once, and make no click if the caller
+    /// moves the resonator smoothly.
     #[inline]
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [hardness, ring, mute] = play.settings();
-        if play.strike {
-            // A solid keeps its pitch until the next strike.
-            if self.hz != play.hz {
-                self.ring.stop();
-                self.hz = play.hz;
-            }
-            self.wait = 0;
+    pub fn tick(&mut self, settings: &Settings, strike: Option<f32>, free: bool) -> f32 {
+        debug_assert!(settings.hz > 0.0 && settings.ring > 0.0 && settings.beats >= 0.0);
+        if strike.is_some() {
+            self.turn_to(settings);
         }
-        let other = |i: usize, usual: f32| play.controls.get(i).copied().unwrap_or(usual);
-        let bar = self.kind.start == Start::Bar;
+        let tube = if self.instrument.has_resonator() {
+            settings.resonator
+        } else {
+            1.0
+        };
         if self.wait == 0 {
             self.wait = LOOK;
-            let (tube, beats) = if bar {
-                (other(4, 100.0), 0.0)
-            } else {
-                (100.0, other(3, 0.0))
-            };
-            self.tune([ring, tube, beats]);
+            self.tune(settings.ring, tube, settings.beats);
             self.ring.rest();
             // A mallet pressed on it stops it within this time.
-            let pressed = 3.0 * (0.04f32 / 3.0).powf(share(mute));
-            self.held = if mute > 0.0 {
+            let pressed = 3.0 * (0.04f32 / 3.0).powf(settings.damp);
+            self.held = if settings.damp > 0.0 {
                 (-LN_1000 / (pressed * self.rate)).exp()
             } else {
                 1.0
             };
         }
         self.wait -= 1;
-        if play.strike {
-            self.aim(share(if bar { other(3, 100.0 * USUAL_PLACE) } else { 0.0 }));
-            let speed = play.velocity.max(0.01);
-            self.mallet
-                .strike(self.touch(hardness) * speed.powf(HERTZ), play.velocity, self.rate);
+        if let Some(velocity) = strike {
+            self.aim(0.5 * settings.place);
+            let speed = velocity.max(0.01);
+            let touch = self.touch(self.mallet_of(settings.hardness));
+            self.mallet.strike(touch * speed.powf(HERTZ), velocity, self.rate);
         }
-        if let [_, _, _, _, tube, rest @ ..] = play.controls {
-            // In every sample, so that a tube that opens makes no click.
-            let softer = self.kind.tube[1];
-            let mut open = softer + (1.0 - softer) * share(*tube);
-            if let [motor, tremolo] = rest {
-                self.turn = (self.turn + motor / self.rate).fract();
-                open *= 1.0 - 0.9 * share(*tremolo) * (0.5 - 0.5 * (TAU * self.turn).cos());
-            }
-            self.ring.louder(0, self.first * open);
-        }
+        // In every sample, so that a tube that opens makes no click.
+        let softer = self.instrument.kind().tube[1];
+        self.ring.louder(0, self.first * (softer + (1.0 - softer) * tube));
         let (push, keep) = self.mallet.tick();
-        let free = if play.gate {
-            self.held
+        let free = if free { self.held } else { self.held.min(self.let_go) };
+        let rings = if self.instrument.beats() {
+            self.ring.tick_first::<MODES>(push, keep * free)
         } else {
-            self.held.min(self.let_go)
+            self.ring.tick_first::<FEW>(push, keep * free)
         };
-        self.ring.tick(push, keep * free)
+        self.last = rings + self.parting;
+        self.parting = if self.parting.abs() < 1e-9 {
+            0.0
+        } else {
+            self.parting * self.parts
+        };
+        self.last
     }
 
-    fn bytes(&self) -> usize {
-        size_of::<Self>()
+    /// Takes the instrument and the note of a strike. A solid keeps both until
+    /// the next one, and what rang before gives way.
+    fn turn_to(&mut self, settings: &Settings) {
+        self.wait = 0;
+        let other = self.instrument != settings.instrument;
+        if !other && self.hz == settings.hz {
+            return;
+        }
+        self.parting = self.last;
+        self.hz = settings.hz;
+        if other {
+            self.become_one(settings.instrument);
+        } else {
+            self.ring.stop();
+        }
     }
 }
 
