@@ -11,10 +11,10 @@ fn problem(text: &str) -> String {
 #[test]
 fn a_scene_is_read() {
     let scene = Scene::parse(
-        "# a comment\n\nseconds = 2\ninstrument = bowed-string\nbow-speed = -0.1\nlfo = bow-force 2 0.5\nnote = 0 1 196\n  note = 1 0.5 220.5  \n",
+        "# a comment\n\nseconds = 2\ninstrument = viola\nspeed = -0.1\nlfo = weight 2 0.5\nnote = 0 1 196\n  note = 1 0.5 220.5  \n",
     )
     .unwrap();
-    assert_eq!(catalogue()[scene.instrument].id, "bowed-string");
+    assert_eq!(catalogue()[scene.instrument].id, "viola");
     assert_eq!((scene.seconds, scene.controls[0]), (2.0, -0.1));
     let force = Lfo {
         control: 1,
@@ -32,17 +32,17 @@ fn a_scene_is_read() {
 #[test]
 fn a_mistake_names_its_line() {
     assert_eq!(problem("seconds = 1"), "the scene names no instrument");
-    assert!(problem("instrument = kazoo").starts_with("line 1: the lab has no \"kazoo\". It has bowed-string"));
-    let after = |line: &str| problem(&format!("instrument = bowed-string\n{line}"));
+    assert!(problem("instrument = kazoo").starts_with("line 1: the lab has no \"kazoo\". It has violin"));
+    let after = |line: &str| problem(&format!("instrument = viola\n{line}"));
     assert_eq!(after("hello"), "line 2: a line is a name, \"=\", and a value");
-    assert!(after("speed = 1").contains("It has bow-speed, bow-force"));
-    assert!(after("bow-speed = 2").contains("goes from -0.5 to 0.5 m/s, not 2"));
-    assert!(after("bow-speed = fast").contains("is a number"));
-    assert!(after("bow-speed = NaN").contains("is a number"));
+    assert!(after("force = 1").contains("It has speed, weight"));
+    assert!(after("speed = 2").contains("goes from -0.6 to 0.6 m/s, not 2"));
+    assert!(after("speed = fast").contains("is a number"));
+    assert!(after("speed = NaN").contains("is a number"));
     for line in [
-        "lfo = bow-speed",
-        "lfo = bow-speed 1",
-        "lfo = bow-speed 1 7",
+        "lfo = speed",
+        "lfo = speed 1",
+        "lfo = speed 1 7",
         "lfo = x 1 0.5",
         "note = 1 2",
         "note = -1 2 100",

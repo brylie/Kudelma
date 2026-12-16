@@ -1,7 +1,0 @@
-# An LFO moves the bow back and forth: the idea the lab began with.
-instrument = bowed-string
-seconds = 8
-bow-speed = 0
-bow-force = 0.5
-lfo = bow-speed 0.5 0.45
-note = 0 7.5 196

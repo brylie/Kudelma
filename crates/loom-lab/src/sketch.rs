@@ -10,7 +10,6 @@
 //! shares are round numbers of our own. They were chosen at 48 kHz, and
 //! `at_rate` turns them into the same filter at another rate.
 
-pub mod bowed;
 pub mod brass;
 pub mod fiddles;
 pub mod flute;

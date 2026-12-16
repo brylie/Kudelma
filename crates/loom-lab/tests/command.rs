@@ -28,9 +28,9 @@ fn complaint(words: &[&str]) -> String {
 #[test]
 fn the_list_names_the_instruments() {
     let list = printed(&["list"]);
-    assert!(list.contains("bowed-string (sketch)"));
+    assert!(list.contains("viola (sketch)"));
     assert!(list.contains("\nmodal-resonator\n"));
-    assert!(list.contains("bow-speed"));
+    assert!(list.contains("speed"));
 }
 
 /// A scene becomes a WAV file, and measuring the file finds the scene's pitch.

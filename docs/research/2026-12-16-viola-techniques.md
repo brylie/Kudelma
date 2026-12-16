@@ -10,7 +10,7 @@ Do not update this snapshot later; write a new one.
 
 ## Method
 
-The code is in `crates/loom-lab/src/sketch/viola.rs`. The numbers are from its tests and from `loom-lab report`, `sweep`, and `render`. Release build, Apple M1 Pro, other work running. `viola-techniques.scene` plays the same four notes in each technique.
+The code is in `crates/loom-lab/src/sketch/fiddles.rs`. The numbers are from its tests and from `loom-lab report`, `sweep`, and `render`. Release build, Apple M1 Pro, other work running. `viola-techniques.scene` plays the same four notes in each technique.
 
 **Nobody has listened yet.** Good numbers do not prove a good sound.
 

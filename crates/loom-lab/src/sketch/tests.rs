@@ -46,8 +46,8 @@ fn rms(sound: &[f32]) -> f32 {
 /// loudly.
 #[test]
 fn the_bow_works_both_ways() {
-    assert!(rms(&settled("bowed-string", 0, 0.0)) < 1e-3);
-    let (there, back) = (settled("bowed-string", 0, 0.2), settled("bowed-string", 0, -0.2));
+    assert!(rms(&settled("viola", 0, 0.0)) < 1e-3);
+    let (there, back) = (settled("viola", 0, 0.2), settled("viola", 0, -0.2));
     assert!(rms(&there) > 0.05);
     assert!((rms(&there) / rms(&back) - 1.0).abs() < 0.02);
 }
@@ -77,7 +77,7 @@ fn a_copy_knows_its_size() {
         let bytes = copy.bytes() / copy.voices();
         assert!((64..64 * 1024).contains(&bytes), "{}: {bytes}", entry.id);
     }
-    assert!((find("bowed-string").map(|i| (catalogue()[i].make)(RATE).bytes())) > Some(16_000));
+    assert!((find("viola").map(|i| (catalogue()[i].make)(RATE).bytes())) > Some(16_000));
 }
 
 /// A filter set for 48 kHz does the same at another rate.

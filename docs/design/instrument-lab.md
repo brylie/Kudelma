@@ -76,10 +76,10 @@ It also prints a summary of about ten lines, which is enough for most questions.
 A **scene** is a small text file: one or more instruments, each with its settings, an LFO, a random source, and its notes. Notes that overlap play on separate voices. Each instrument has up to 16. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
 
 ```text
-instrument = bowed-string
+instrument = viola
 seconds = 4
-bow-speed = 0.2
-lfo = bow-speed 0.5 0.25
+speed = 0.2
+lfo = weight 0.5 0.1
 note = 0.0 3.5 196
 ```
 

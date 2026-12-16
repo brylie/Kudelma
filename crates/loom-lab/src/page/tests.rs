@@ -43,7 +43,7 @@ fn sine(hz: f32, peak: f32, len: usize) -> Vec<f32> {
 fn the_page_reads_the_catalogue() {
     let list = read(lab_catalogue());
     assert_eq!(list.as_array().unwrap().len(), catalogue().len());
-    assert_eq!(list[0]["id"], "bowed-string");
+    assert_eq!(list[0]["id"], "violin");
     assert_eq!(list[0]["controls"][1]["scale"], "ratio");
     let solid = &list[find("modal-resonator").unwrap()];
     assert_eq!(solid["controls"][0]["scale"]["choice"][2], "Plate");

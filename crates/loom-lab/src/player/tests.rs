@@ -76,7 +76,7 @@ fn notes_start_on_time_and_overlap() {
 /// control that is set glides there.
 #[test]
 fn the_lfo_moves_one_control() {
-    let mut player = Player::new(find("bowed-string").unwrap(), RATE);
+    let mut player = Player::new(find("viola").unwrap(), RATE);
     player.set(0, 0.0);
     player.set_lfo(Some(Lfo {
         control: 0,
@@ -90,7 +90,7 @@ fn the_lfo_moves_one_control() {
         high = high.max(player.controls[0]);
     }
     assert!(
-        (-0.5..-0.4).contains(&low) && (0.4..=0.5).contains(&high),
+        (-0.6..-0.5).contains(&low) && (0.5..=0.6).contains(&high),
         "{low} {high}"
     );
     let still = player.entry().controls[1].default;
