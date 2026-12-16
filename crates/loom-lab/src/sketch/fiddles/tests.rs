@@ -463,12 +463,14 @@ fn rough_hair_is_heard() {
 
 /// Each instrument's number in the catalogue, its lowest note, and how many
 /// semitones it plays.
-fn family() -> [(usize, f32, i32); 4] {
+fn family() -> [(usize, f32, i32); 6] {
     [
         ("violin", 196.0, 41),
         ("viola", 130.81, 33),
         ("cello", 65.41, 45),
         ("double-bass", 41.2, 39),
+        ("viola-da-gamba", 73.42, 31),
+        ("erhu", 293.66, 36),
     ]
     .map(|(id, lowest, notes)| (find(id).unwrap(), lowest, notes))
 }

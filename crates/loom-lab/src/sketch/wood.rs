@@ -121,6 +121,35 @@ impl Part {
     }
 }
 
+/// A bass viola da gamba's body. The first three peaks are modes of an early viol
+/// in V. Chatziioannou, *JASA* 145(6), 2019, as a summary of the paper gives them.
+/// The others, and the dip, are ours: those of the cello, moved up a little.
+pub(super) const GAMBA: Body = [
+    Part::LowCut(65.0),
+    Part::Peak(123.0, 8.0, 4.0),
+    Part::Peak(143.0, 5.0, 6.0),
+    Part::Peak(296.0, 7.0, 6.0),
+    Part::Peak(220.0, -6.0, 4.0),
+    Part::Peak(450.0, 4.0, 5.0),
+    Part::Peak(1400.0, 5.0, 1.0),
+    Part::HighCut(3800.0),
+];
+
+/// An erhu's sound box: a skin on a short tube. C. Waltham, "A simple model of the
+/// Erhu soundbox", *POMA* 35, 2018, says that a few pairs of skin and air
+/// resonances stand out, as the formants of a voice do. The peaks at 500, 1,300,
+/// and 2,700 Hz are from a summary of that paper. The rest is ours.
+pub(super) const ERHU: Body = [
+    Part::LowCut(260.0),
+    Part::Peak(500.0, 9.0, 4.0),
+    Part::Peak(600.0, 5.0, 5.0),
+    Part::Peak(1300.0, 9.0, 4.0),
+    Part::Peak(900.0, -8.0, 3.0),
+    Part::Peak(1550.0, 5.0, 5.0),
+    Part::Peak(2700.0, 8.0, 2.5),
+    Part::HighCut(6500.0),
+];
+
 /// `body`, `size` times as large: what it does happens that much lower.
 pub(super) fn sized(body: &Body, size: f32) -> Body {
     body.map(|part| match part {

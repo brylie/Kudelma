@@ -1,6 +1,6 @@
-//! The violin, the viola, the cello, and the double bass: one bowed string on
-//! its body, and the arm that draws the bow. They share the code and differ in
-//! numbers.
+//! The violin, the viola, the cello, the double bass, the viola da gamba, and the
+//! erhu: one bowed string on its body, and the arm that draws the bow. They share
+//! the code and differ in numbers.
 //!
 //! - **The string.** Two travelling waves run between the bow and each end (M.
 //!   E. McIntyre, R. T. Schumacher, and J. Woodhouse, *JASA* 74(5), 1983; J. O.
@@ -131,6 +131,23 @@ pub const BASS_ENTRY: Entry = entry!(
     BASS
 );
 
+/// The bass viola da gamba's: D2 to A4. It has six gut strings, tuned D2, G2, C3,
+/// E3, A3, and D4.
+pub const GAMBA_ENTRY: Entry = entry!(
+    "viola-da-gamba",
+    "Viola da gamba",
+    [73.42, 98.0, 130.81, 164.81, 220.0, 293.66, 440.0],
+    GAMBA
+);
+/// The erhu's (二胡): D4 to D7. Its inner string is tuned to D4 and its outer one
+/// to A4.
+pub const ERHU_ENTRY: Entry = entry!(
+    "erhu",
+    "Erhu",
+    [293.66, 369.99, 440.0, 587.33, 880.0, 1174.66, 1760.0],
+    ERHU
+);
+
 // The lengths of the bows and how long the strings ring are our own round
 // numbers.
 
@@ -160,6 +177,20 @@ pub(super) const BASS: Kind = Kind {
     body: wood::BASS,
     bow: 0.55,
     rings: [4.0, 0.7],
+};
+
+/// The viola da gamba. Gut rings shorter than wound steel.
+const GAMBA: Kind = Kind {
+    body: wood::GAMBA,
+    bow: 0.6,
+    rings: [1.5, 0.3],
+};
+
+/// The erhu. Its bow is longer than a violin's.
+const ERHU: Kind = Kind {
+    body: wood::ERHU,
+    bow: 0.75,
+    rings: [1.0, 0.4],
 };
 
 /// Friction as a share of the bow's weight: while they stick, at high speed, and

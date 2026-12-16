@@ -1,0 +1,16 @@
+# The viola da gamba walks slowly through D minor.
+instrument = viola-da-gamba
+seconds = 16
+speed = 0.18
+note = 0.00 1.63 73.42 0.8
+note = 1.68 0.81 110.0 0.8
+note = 2.52 0.81 146.83 0.8
+note = 3.36 0.81 174.61 0.8
+note = 4.20 0.81 164.81 0.8
+note = 5.04 0.81 146.83 0.8
+note = 5.88 0.81 138.59 0.8
+note = 6.72 1.63 146.83 0.8
+note = 8.40 0.81 110.0 0.8
+note = 9.24 0.81 116.54 0.8
+note = 10.08 1.63 110.0 0.8
+note = 11.76 2.44 73.42 0.8

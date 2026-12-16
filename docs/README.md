@@ -81,6 +81,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Viola techniques, 2026-12-16](research/2026-12-16-viola-techniques.md) | Joined, hammered, bounced, trembling, harmonic, and plucked notes in the lab, the mute and the hair's noise, and the measurements |
 | [The string family, 2026-12-16](research/2026-12-16-string-family.md) | Violin, viola, cello, and double bass from one model: what sets them apart, the friction's lag, and the measurements |
 | [String sections, 2026-12-16](research/2026-12-16-string-sections.md) | Two to twelve players who differ a little: how, the cost, and why mirrored pairs fail |
+| [Erhu, viola da gamba, and fiddle, 2026-12-16](research/2026-12-16-erhu-viol-fiddle.md) | The bow's model outside the violin family, with sources for names, tunings, and techniques |
 
 ## Benchmarks
 
