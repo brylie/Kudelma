@@ -14,8 +14,15 @@
 //!   the bridge. A wide, soft finger lets go slowly and rounds its corners (D.
 //!   Chadefaux and others, *JASA* 131(1), 2012).
 //! - **The finger** lands on the string first and stops what rings there.
-//! - **The body** is a bank of modes: the measured low ones, then many that lie
-//!   as a drawn lot, as a body's higher ones do (Woodhouse, 2004).
+//! - **The body comes before the string.** String and body both answer in
+//!   proportion to what drives them, so their order may be changed. The pluck
+//!   goes through the body's answer first, and what comes out plucks the
+//!   string. The string's own wave is the sound, and nothing is worked out
+//!   after it. This is commuted synthesis (J. O. Smith, *ICMC*, 1993; US patent
+//!   5,500,486, filed in 1993 and expired).
+//! - **The body's answer** is a sum of ringing sines: the measured low ones,
+//!   then many that lie as a drawn lot, as a body's higher ones do (Woodhouse,
+//!   2004).
 
 use super::ring::{LN_1000, Ring, heard};
 use super::string::{FEWEST, Loop, Make, Wire};
@@ -273,7 +280,7 @@ const KOTO_CONTROLS: [Control; 7] = controls(&KOTO);
 const KORA_CONTROLS: [Control; 7] = controls(&KORA);
 
 /// The method behind every string.
-const SOURCE: &str = "Digital waveguide (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, Computer Music Journal 7(2), 1983) with the losses of J. Woodhouse, Acta Acustica 90, 2004, two directions after G. Weinreich, JASA 62(6), 1977, and a body of modes";
+const SOURCE: &str = "Digital waveguide (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, Computer Music Journal 7(2), 1983) with the losses of J. Woodhouse, Acta Acustica 90, 2004, two directions after G. Weinreich, JASA 62(6), 1977, and the body's answer in the pluck (commuted synthesis, J. O. Smith, ICMC, 1993)";
 
 /// One line of the catalogue.
 macro_rules! entry {
@@ -412,7 +419,7 @@ impl Open {
 /// is heard a little.
 const DRY: f32 = 0.35;
 
-/// A body that the bridge pushes.
+/// The answer of a body, which the pluck goes through on its way to the string.
 struct Body {
     ring: Ring<BODY>,
     /// Each mode, for working out its answer.
@@ -463,7 +470,13 @@ impl Body {
         re.hypot(im)
     }
 
-    /// The next sample, with the bridge's push.
+    /// Stills it for a new pluck.
+    fn stop(&mut self) {
+        self.ring.stop();
+        self.still.mean = 0.0;
+    }
+
+    /// The next sample of what plucks the string, with the finger's push.
     #[inline]
     fn tick(&mut self, push: f32, share: f32) -> f32 {
         let dry = self.still.tick(push) * (DRY + (1.0 - DRY) * (1.0 - share));
@@ -718,6 +731,7 @@ impl Instrument for Plucked {
             if self.landing == 0 {
                 self.tune(hz, ring, damp, true);
                 self.release(hz, [hardness, place], technique);
+                self.body.stop();
                 self.let_go.now = 0.0;
             }
         } else {
@@ -739,11 +753,12 @@ impl Instrument for Plucked {
             self.let_go.now += self.let_go.share * (on - self.let_go.now);
             keep = 1.0 - self.let_go.now;
         }
-        let push = self.pluck.tick();
+        // A finger that lands stops what the last pluck still sends, too.
+        let landed = if self.landing > 0 { keep } else { 1.0 };
+        let push = landed * self.body.tick(self.pluck.tick(), share(body));
         let [level, ..] = ACROSS;
         let [first, second] = &mut self.wires;
-        let wave = first.tick(push, keep) + level * second.tick(push, keep);
-        self.body.tick(wave, share(body))
+        first.tick(push, keep) + level * second.tick(push, keep)
     }
 
     fn bytes(&self) -> usize {

@@ -226,3 +226,28 @@ fn partials_ring_as_the_losses_say() {
         }
     }
 }
+
+/// The body is in the pluck and nothing is worked out after the string: once
+/// the pluck has gone, the Body control changes nothing.
+#[test]
+fn the_body_is_in_the_pluck() {
+    for (id, _) in ALL {
+        let index = find(id).unwrap();
+        let body = catalogue()[index].controls.iter().position(|c| c.id == "body").unwrap();
+        let late = |at: f32| {
+            let mut player = Player::new(index, RATE);
+            player.note(0, 220.0);
+            let _ = player.play(3.0);
+            player.set(body, at);
+            player.play(0.2)
+        };
+        let (without, with) = (late(0.0), late(100.0));
+        let moved = without
+            .iter()
+            .zip(&with)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        assert!(size(&with, 0.0, 0.2) > 1e-4, "{id} is silent");
+        assert!(moved < 1e-5, "{id}: {moved}");
+    }
+}
