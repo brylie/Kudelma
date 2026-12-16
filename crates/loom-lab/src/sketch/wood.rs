@@ -75,6 +75,23 @@ impl Part {
     }
 }
 
+/// How much louder a wave at `hz` comes out of [`Wood::mixed`] at `share`, worked
+/// out well below half of any sample rate.
+pub(super) fn answer(hz: f32, share: f32) -> f32 {
+    let (mut re, mut im) = (1.0f32, 0.0f32);
+    for part in VIOLA {
+        let [b0, b1, b2, a1, a2] = part.at(96_000.0);
+        let (sin, cos) = (TAU * hz / 96_000.0).sin_cos();
+        let (sin2, cos2) = (2.0 * TAU * hz / 96_000.0).sin_cos();
+        let (nr, ni) = (b0 + b1 * cos + b2 * cos2, -b1 * sin - b2 * sin2);
+        let (dr, di) = (1.0 + a1 * cos + a2 * cos2, -a1 * sin - a2 * sin2);
+        let d = dr * dr + di * di;
+        let (hr, hi) = ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d);
+        (re, im) = (re * hr - im * hi, re * hi + im * hr);
+    }
+    (1.0 - share + share * re).hypot(share * im)
+}
+
 /// A wooden body.
 ///
 /// Each section hands its sound to the next one sample later, so no section
@@ -102,6 +119,13 @@ impl Wood {
             out: [0.0; PARTS],
             plain: [0.0; PARTS],
         }
+    }
+
+    /// The next sample of `wave`, with `share` of it through the body.
+    #[inline]
+    pub(super) fn mixed(&mut self, wave: f32, share: f32) -> f32 {
+        let (plain, body) = self.tick(wave);
+        plain + share * (body - plain)
     }
 
     /// The next sample of `wave`: as it is, and as the body colours it.

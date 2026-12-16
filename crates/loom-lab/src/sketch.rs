@@ -20,6 +20,7 @@ pub mod shaken;
 pub mod skins;
 pub mod solids;
 mod string;
+pub mod viola;
 mod wood;
 
 use crate::instrument::Play;

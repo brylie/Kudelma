@@ -1,0 +1,10 @@
+# One viola plays long notes over its range, with the bow turning at its end.
+instrument = viola
+seconds = 16
+bow = Turns at its end
+speed = 0.25
+note = 0 3.5 130.81 0.7
+note = 4 2.5 196.0 0.8
+note = 7 2.5 293.66 1
+note = 10 2.5 440.0 0.8
+note = 13 2.5 587.33 0.6

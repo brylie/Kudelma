@@ -74,7 +74,7 @@ fn all_pass_delay(bend: f32, turn: f32) -> f32 {
 /// stands still never grows. While it glides from one setting to another, that is
 /// not proved, only tried: the lab moves the controls at random.
 #[derive(Debug, Clone, Copy)]
-struct Loss {
+pub(super) struct Loss {
     p: f32,
     q: f32,
     r: f32,
@@ -131,9 +131,18 @@ impl Loss {
         }
     }
 
+    /// The next sample of `wave`. `last` is what the filter gave last, and before
+    /// that.
+    #[inline]
+    pub(super) fn tick(&self, wave: f32, last: &mut [f32; 2]) -> f32 {
+        let wave = (wave - self.q * last[0] - self.r * last[1]) / self.p;
+        *last = [wave, last[0]];
+        wave
+    }
+
     /// The size of a sine that turns `turn` radians in each sample, and how far
     /// it is delayed, in samples.
-    fn does(&self, turn: f32) -> (f32, f32) {
+    pub(super) fn does(&self, turn: f32) -> (f32, f32) {
         let (sin, cos) = turn.sin_cos();
         let (sin2, cos2) = (2.0 * turn).sin_cos();
         let across = self.p + self.q * cos + self.r * cos2;
@@ -146,7 +155,7 @@ impl Loss {
 /// the weight of each, for a place `part` of the way from the third to the
 /// fourth.
 #[inline]
-fn weights(part: f32) -> [f32; 6] {
+pub(super) fn weights(part: f32) -> [f32; 6] {
     std::array::from_fn(|i| {
         let mut one = [0.0; 6];
         one[i] = 1.0;
@@ -157,12 +166,46 @@ fn weights(part: f32) -> [f32; 6] {
 /// What reading between samples with `weights` takes off a sine that turns
 /// `turn` radians in each sample, as a power of e. It grows steeply near the
 /// top, so without this a high note was duller at a low sample rate.
-fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
+pub(super) fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
     let (across, up) = weights.iter().zip(0u8..).fold((0.0, 0.0), |(across, up), (weight, i)| {
         let (sin, cos) = (turn * f32::from(i)).sin_cos();
         (across + weight * cos, up + weight * sin)
     });
     -f32::hypot(across, up).max(1e-3).ln()
+}
+
+impl Make {
+    /// The number of the high partial of the fit: a whole number, where every
+    /// rate can hold it.
+    fn high_number(&self) -> f32 {
+        (self.high_hz / self.hz)
+            .round()
+            .clamp(FEWEST, (16_000.0 / self.hz).max(2.0))
+    }
+
+    /// The loss filter and its gain at `rate`. `read` says what reading the
+    /// line already takes off a sine, as a power of e.
+    pub(super) fn losses(&self, rate: f32, read: &dyn Fn(f32) -> f32) -> (Loss, f32) {
+        let turn = TAU * self.hz / rate;
+        let number = self.high_number();
+        let high = (turn * number).min(0.8 * PI);
+        let between = (self.middle_hz / self.hz).round().clamp(2.0, number);
+        // How much less than the first a partial keeps in one turn round the
+        // string, as a power of e.
+        let lost = |seconds: f32| LN_1000 / (seconds.max(0.01) * self.hz);
+        let drop = |seconds: f32| lost(seconds.min(self.ring)) - lost(self.ring);
+        let first = read(turn);
+        // The filter keeps at least half of the loss. If it left all of it to
+        // the reading, the partials below would ring too long.
+        let left = |turn: f32, drop: f32| (turn, (drop - read(turn) + first).max(0.5 * drop));
+        let loss = Loss::through(
+            turn,
+            left(turn * between, drop(self.middle_ring)),
+            left(high, drop(self.high_ring)),
+        );
+        let keep = ((first - lost(self.ring)).exp() / loss.does(turn).0).min(0.999_99);
+        (loss, keep)
+    }
 }
 
 impl Loop {
@@ -183,30 +226,8 @@ impl Loop {
     fn bent(make: Make, rate: f32, known: Option<f32>) -> Self {
         let hz = make.hz;
         let turn = TAU * hz / rate;
-        // The high partial is a whole number of times the first, and where
-        // every rate can hold it.
-        let number = (make.high_hz / hz).round().clamp(FEWEST, (16_000.0 / hz).max(2.0));
-        let high = (turn * number).min(0.8 * PI);
-        let between = (make.middle_hz / hz).round().clamp(2.0, number);
-        // How much less than the first a partial keeps in one turn round the
-        // string, as a power of e.
-        let lost = |seconds: f32| LN_1000 / (seconds.max(0.01) * hz);
-        let drop = |seconds: f32| lost(seconds.min(make.ring)) - lost(make.ring);
-        // `read` says what reading the line already takes off a sine.
-        let fit = |read: &dyn Fn(f32) -> f32| {
-            let first = read(turn);
-            // The filter keeps at least half of the loss. If it left all of it
-            // to the reading, the partials below would ring too long.
-            let left = |turn: f32, drop: f32| (turn, (drop - read(turn) + first).max(0.5 * drop));
-            let loss = Loss::through(
-                turn,
-                left(turn * between, drop(make.middle_ring)),
-                left(high, drop(make.high_ring)),
-            );
-            let keep = ((first - lost(make.ring)).exp() / loss.does(turn).0).min(0.999_99);
-            (loss, keep)
-        };
-        let (loss, _) = fit(&|_| 0.0);
+        let number = make.high_number();
+        let (loss, _) = make.losses(rate, &|_| 0.0);
         let period = rate / hz;
         let bend = known.unwrap_or_else(|| {
             // The all-pass chain delays the first partial more than the high
@@ -237,7 +258,7 @@ impl Loop {
             (period - filters).max(4.0)
         };
         let weights = weights(delay(loss).fract());
-        let (loss, keep) = fit(&|turn| reading_loss(&weights, turn));
+        let (loss, keep) = make.losses(rate, &|turn| reading_loss(&weights, turn));
         Self {
             delay: delay(loss),
             keep,
@@ -335,9 +356,7 @@ impl Wire {
         let wave: f32 = (0..6)
             .map(|i| self.weights[i] * self.line[from.wrapping_sub(i) & mask])
             .sum();
-        let Loss { p, q, r } = now.loss;
-        let mut wave = (wave * now.keep - q * self.lost[0] - r * self.lost[1]) / p;
-        self.lost = [wave, self.lost[0]];
+        let mut wave = now.loss.tick(wave * now.keep, &mut self.lost);
         for last in &mut self.last {
             // One multiplier: y = c x + s, s = x - c y.
             let y = now.bend * wave + *last;

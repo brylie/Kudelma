@@ -1,0 +1,6 @@
+# No keys: an LFO is the arm that draws the bow, and a random source moves the
+# bow along the string.
+instrument = viola
+seconds = 10
+lfo = arm 0.4 0.4
+random = place 0.5 0.3
