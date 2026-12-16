@@ -213,17 +213,15 @@ Three things do not fit one voice:
 - **Body data.** An archive of bridge measurements from more than 60 guitars is published under CC BY 4.0 [8]. The record was seen, not the files. No open set for violins was confirmed.
 - **Copyright.** Copyright covers how something is written, not the idea or the equation. We may build a published method in our own code. We may not copy or closely follow someone's code, text, figures, presets, or data without a licence. Our code should be an independent work, not a derivative one: a derivative work needs the owner's permission. [ADR-0018](../adr/0018-clean-room-module-development.md) covers this part.
 - **Recordings may be measured.** Harmonics, envelopes, and decay times are facts about a sound. But a sample library's terms can forbid this use, so the safe sources are our own recordings and ones with an open licence.
-- **Patents are a separate risk.** A patent covers the method itself. Working clean-room does not avoid one, and a published paper may describe a patented method. The rule proposed beside this snapshot is [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md).
-- **Age lowers the risk.** A patent usually lasts about 20 years from filing, so a method published well before 2006 is the safer choice. A newer patent can still cover an improvement or a combination. See the table below.
-- **What was checked.** Google Patents lists the two main waveguide patents, US 4,984,276 and US 5,212,334, as expired, and also US 7,534,953 on reed synthesis (expired 2025-07-18). Google calls its status "an assumption". These are three US numbers, not a patent search, and nothing here is legal advice.
+- **Methods.** [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) says how a method is chosen and how its source is named. The table below gives the age of each.
 - **Names and traditions.** The list holds instruments with living, some sacred, traditions, and a few terms that are dated or offensive. Names, tunings, and techniques need sources from the traditions themselves before they reach a module or a preset.
 
-| Method | Published | Patent caution |
-|---|---|---|
-| Plucked string loop, friction and reed junctions, modal synthesis | Early 1980s or before, as recalled | Lower |
-| Waveguides, commuted synthesis, statistical shakers | 1986 to 1997 | Lower. The two waveguide patents checked are listed as expired |
-| Curves for bow strokes drawn from measured players | 2009 to 2010 | Check first |
-| Real-time tanpura bridge, friction with bristle memory, real-time gongs | 2016 to 2023 | Check first |
+| Method | Published |
+|---|---|
+| Plucked string loop, friction and reed junctions, modal synthesis | Early 1980s or before, as recalled |
+| Waveguides, commuted synthesis, statistical shakers | 1986 to 1997 |
+| Curves for bow strokes drawn from measured players | 2009 to 2010 |
+| Real-time tanpura bridge, friction with bristle memory, real-time gongs | 2016 to 2023 |
 
 ## Open questions
 

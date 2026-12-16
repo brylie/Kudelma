@@ -67,4 +67,4 @@ The erhu's highest note misses the lab's tolerance at other sample rates, as the
 
 **Not used:** numbers for both bodies that came up in search summaries only. The papers behind them could not be read, and the sources did not agree.
 
-**Patents.** The method is the one of the viola. No new search was made.
+**Method.** The one of [the viola](2026-12-16-viola.md).

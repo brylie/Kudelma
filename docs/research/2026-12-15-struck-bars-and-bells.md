@@ -97,6 +97,6 @@ The simulation also showed that the bar hardly changes how long a mallet touches
 
 **Named but not opened:** J. M. Adrien, 1991; H. Hertz, 1882; A. Chaigne and V. Doutaut, *JASA* 101(1), 1997; I. Bork, *Applied Acoustics* 46, 1995; N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 1998; P. M. Morse, *Vibration and Sound*, 1948. The methods they stand for were checked in the papers above, or by our own simulation and tests.
 
-**Patents.** Modal synthesis and a pulse for a mallet are from before 1992. The measured tables newer than that are facts, not methods.
+**Methods.** Modal synthesis and a pulse for a mallet are from before 1992. Measured tables newer than that were used for facts only.
 
 **Respect.** No source found calls a singing bowl restricted. The name is "Singing bowl", without "Tibetan", as its history is disputed. The kalimba is the modern instrument. The mbira dzavadzimu belongs to ceremonies, and stays out until someone from that tradition has been asked.

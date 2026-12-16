@@ -62,6 +62,6 @@ A section has a **vibrato** control, which one player does not. A patch can rock
 - A player is always as late, and as far off, as before. A real one varies from note to note.
 - The players sit in one place. A section in stereo needs the patch, or a later step.
 
-## Sources and patents
+## Sources
 
-Making a section from several tone generators that are a little apart is old. US 4,205,580, 4,353,279, and 4,649,787, from the 1980s, are about it, as a search summary says, and are past their 20 years. The search found no later patent on many physical models with such differences. The patent offices' own databases were not searched. The method of the single player is the one of [the string family](2026-12-16-string-family.md).
+Making a section from several tone generators that are a little apart is an old idea. The method of the single player is the one of [the string family](2026-12-16-string-family.md).

@@ -18,8 +18,7 @@
 //!   proportion to what drives them, so their order may be changed. The pluck
 //!   goes through the body's answer first, and what comes out plucks the
 //!   string. The string's own wave is the sound, and nothing is worked out
-//!   after it. This is commuted synthesis (J. O. Smith, *ICMC*, 1993; US patent
-//!   5,500,486, filed in 1993 and expired).
+//!   after it. This is commuted synthesis (J. O. Smith, *ICMC*, 1993).
 //! - **The body's answer** is a sum of ringing sines: the measured low ones,
 //!   then many that lie as a drawn lot, as a body's higher ones do (Woodhouse,
 //!   2004).

@@ -91,7 +91,7 @@ These depend less on each other, so their order can change. The hardest come las
 | E5 | **Choir on vowels** | A voice and a mouth | B4, C4 |
 | E6 | **Electric guitar**, electric bass, electric piano | A pickup | A1, A3, D2 |
 
-Steps D3 and E4 are likely to need recent methods, so they need a patent check ([ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md)).
+Steps D3 and E4 are likely to need recent methods, so they need a check first ([ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md)).
 
 ## The families
 

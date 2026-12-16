@@ -1,15 +1,9 @@
 //! The wooden body of a bowed string, as a tone filter.
 //!
 //! The wave on the string is taken from its loop and goes through one filter
-//! after another: peaks, a dip, and a cut at each end. A formant filter after
-//! the loop of a bowed string is in US patent 5,157,218 (Yamaha, filed in 1990
-//! and expired), whose text says it stands for the instrument's body. The
-//! sections are the peaking and cut filters of R. Bristow-Johnson's "Audio EQ
-//! Cookbook", from the bilinear transform of second-order analogue filters.
-//!
-//! A body worked out as vibration modes that the string's force drives is left
-//! out on purpose (ADR-0087): `docs/research/2026-12-15-plucked-strings.md`
-//! says which patent that is about.
+//! after another: peaks, a dip, and a cut at each end. The sections are the
+//! peaking and cut filters of R. Bristow-Johnson's "Audio EQ Cookbook", from
+//! the bilinear transform of second-order analogue filters.
 
 use loom_dsp::filter::flushed;
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};

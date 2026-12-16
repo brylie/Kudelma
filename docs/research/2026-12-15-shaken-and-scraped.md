@@ -1,7 +1,7 @@
 # Shaken and Scraped Instruments: What Was Built and Measured
 
 - **Kind:** Research snapshot. Non-normative.
-- **Date:** 2026-12-15. The güiro's recipe and its patent, 2026-12-16.
+- **Date:** 2026-12-15. The güiro's recipe, 2026-12-16.
 - **Question:** do maracas, a shaker, a tambourine, sleigh bells, and a güiro made of many small hits meet the limits of the [physical instruments specification](../design/physical-instruments.md#limits)?
 - **Follows:** [Drums](2026-12-15-drums.md).
 - **Covers:** step A5 of the [instrument catalogue](../product/instrument-catalogue.md#stage-a-things-that-ring-by-themselves).
@@ -50,10 +50,8 @@ A real maraca may give fewer hits than the 3000 a second here. More and smaller 
 
 ## Sources
 
-**Opened and read:** P. R. Cook and S. Lakatos, *Proc. WASPAA*, 2003 (not its code listing); P. R. Cook, *Real Sound Synthesis for Interactive Applications*, 2002, in part; S. Lakatos and others, *ARLO*, 2000; K. van den Doel and others, *Proc. SIGGRAPH*, 2001; N. Iwatsuki and K. Morikawa, *Journal of System Design and Dynamics* 2(2), 2008; US patents 5,659,143 and 6,049,034, in part.
+**Opened and read:** P. R. Cook and S. Lakatos, *Proc. WASPAA*, 2003 (not its code listing); P. R. Cook, *Real Sound Synthesis for Interactive Applications*, 2002, in part; S. Lakatos and others, *ARLO*, 2000; K. van den Doel and others, *Proc. SIGGRAPH*, 2001; N. Iwatsuki and K. Morikawa, *Journal of System Design and Dynamics* 2(2), 2008.
 
 **Named but not opened:** P. R. Cook, *Computer Music Journal* 21(3), 1997, which its site would not serve to us. The method is as Cook and Lakatos tell it. Nothing here rests on two more that were not opened: W. W. Gaver, *Ecological Psychology* 5(4), 1993, and T. D. Rossing, *Science of Percussion Instruments*, 2000.
 
-**Patents.** A search for patents by P. R. Cook filed before 2006 found none on this method, by their titles. The nearest is US 6,049,034, on a controller that drives a physical model, which ended in 2019. US 5,659,143 is about a shaker one holds in the hand, and is used only for what it says of the sound. US 2007/0118241, a media player one shakes, was abandoned.
-
-**The güiro had a newer method, and it was replaced.** The first version gave two pushes for each notch, as N. Iwatsuki and K. Morikawa measured (2008). That is under 20 years old. A web search on 2026-12-16 found no live patent whose claims seem to cover it, but the Japanese register was not searched. So the older and plainer way was taken, as rule 2 of [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) asks: each notch knocks the stick once. It met the same limits, 0.7 dB quieter, and its peak with random controls fell from 0.67 to 0.50.
+**The güiro's recipe was replaced.** The first version gave two pushes for each notch, as N. Iwatsuki and K. Morikawa measured (2008). Now each notch knocks the stick once, which is older and plainer. It met the same limits, 0.7 dB quieter, and its peak with random controls fell from 0.67 to 0.50.

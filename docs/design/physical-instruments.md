@@ -5,7 +5,7 @@ Acoustic instruments that LoomDSP calculates as they are played: strings, reeds,
 - **Kind:** living specification.
 - **Status:** Outcome, limits, and way of working Agreed by Brylie, 2026-12-15. The recipe of each instrument and the final architecture are open on purpose ([Who decides what](#who-decides-what)). No instrument module is built yet.
 - **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
-- **Decisions behind it:** [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) (published methods, no known patents), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms apart from modules).
+- **Decisions behind it:** [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) (published methods), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms apart from modules).
 - **What to build, and in which order:** the [instrument catalogue](../product/instrument-catalogue.md).
 - **Evidence:** [Physical modelling of acoustic instruments](../research/2026-12-15-physical-modelling.md) and [What the instrument lab found](../research/2026-12-15-instrument-lab-findings.md).
 - **Tool:** the [instrument lab](instrument-lab.md).
@@ -121,7 +121,7 @@ flowchart LR
    - *Why a new crate:* an instrument joins many algorithms and carries data, while `loom-dsp` holds one algorithm at a time. A separate crate also lets other projects use the instruments alone. No `loom-math` crate is needed until two crates need the same mathematics.
 2. **One module for each family, not for each instrument.** The player picks the instrument from a select list: violin, viola, cello, double bass. Instruments of one family share code and differ in numbers. *Why:* a new instrument is then a new set of numbers, and the module browser stays short.
 3. **The exciter and the resonator are one module.** A bow and its string push on each other within one sample, and a cable between two modules adds a delay of one sample. That is the exception [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for parts that work together by design.
-4. **The body of a string is not a bank of modes that the string drives.** A plucked string has its body in the pluck. A bowed string has a tone filter after it. That filter may be a module of its own, so that other sounds can use a violin's body too. *Why:* a live patent describes a string in a loop whose force drives a body of modes, and both other ways are older ([plucked strings](../research/2026-12-15-plucked-strings.md#sources)).
+4. **The body of a string is not a bank of modes that the string drives.** A plucked string has its body in the pluck. A bowed string has a tone filter after it. That filter may be a module of its own, so that other sounds can use a violin's body too. *Why:* a string and a body both answer in proportion to a pluck, so the body may come first. A bow that slips does not, so a bowed string's body comes after it ([plucked strings](../research/2026-12-15-plucked-strings.md#sources)).
 5. **The gesture is a layer of its own.** A note says "play this pitch, this hard". A violin needs bow speed, force, and position that move together through the note. The gesture layer turns the first into the second. A technique is a set of numbers in that layer, and a cable into a control takes over from it. *Why:* the lab shows that a plain note makes a poor attack, and that most techniques are movements, not new models.
 6. **Techniques are reached in more than one way:** a select list on the module, which a cable, a mapping, or a key can also move. How exactly is open.
 
@@ -168,7 +168,7 @@ A coding agent can work through the whole order alone, with [natural places to s
 5. **At the end of each stage, look back.** Play the stage's instruments together in one scene. Then improve the weakest one before the next stage.
 6. **When a step does not pass after three different recipes,** write down what was tried and what went wrong, mark the step as waiting, and take the next one that does not build on it.
 7. **Never change a limit, a test, or a saved report to make a step pass.** Propose the change, with the evidence, and wait for Brylie.
-8. **Stop and ask** before building a method that a live patent may cover, adding a dependency, using a recording with unclear terms, or building an instrument that may be sacred or restricted. The rest of the work goes on.
+8. **Stop and ask** before building a method that may not pass the check in ADR-0087, adding a dependency, using a recording with unclear terms, or building an instrument that may be sacred or restricted. The rest of the work goes on.
 9. **Modules wait for agreement, and steps do not.** Sketches, algorithms, and research need none. A specification that is not yet agreed stays in the description of the stage's pull request, not in a file, because `main` holds only agreed ones. Go on with the next step while it waits.
 
 The work is finished when every step has passed its gate, and Brylie has listened to each instrument and agreed.
@@ -183,7 +183,7 @@ The work is finished when every step has passed its gate, and Brylie has listene
 | `loom-physical` or another split, and the shape of the gesture layer | The developer proposes an ADR once the bow (step B2) and the breath (step C1) have both been tried on it. Brylie decides. Before that, instruments of stage A may leave the lab into `loom-dsp`, as the modal bank did. |
 | What a player sees: modules, ports, controls, ranges, techniques, names, faces | The family's specification, Agreed by Brylie, after the module designer's advice |
 | Whether an instrument sounds good enough | Brylie |
-| A method that may be under a patent, or a limit that cannot be met | Brylie |
+| A method that may not pass the check in ADR-0087, or a limit that cannot be met | Brylie |
 
 The developer does not stop to ask about the first two rows. A wrong turn in a sketch costs little.
 

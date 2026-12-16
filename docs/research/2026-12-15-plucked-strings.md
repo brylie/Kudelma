@@ -1,7 +1,7 @@
 # Plucked Strings: What Was Built and Measured
 
 - **Kind:** Research snapshot. Non-normative.
-- **Date:** 2026-12-15. The order of body and string, and the patents, 2026-12-16.
+- **Date:** 2026-12-15. The order of body and string, and the sources, 2026-12-16.
 - **Question:** do six calculated plucked strings meet the limits of the [physical instruments specification](../design/physical-instruments.md#limits), and how do they compare with published measurements?
 - **Follows:** [Struck bars and bells](2026-12-15-struck-bars-and-bells.md).
 - **Covers:** step A3 of the [instrument catalogue](../product/instrument-catalogue.md#stage-a-things-that-ring-by-themselves).
@@ -88,24 +88,11 @@ Nylon strings alone, with no body, against what Woodhouse's equation and his mea
 
 **Named but not opened:** J. O. Smith, "Efficient synthesis of stringed musical instruments", *ICMC*, 1993; K. Karplus and A. Strong, 1983; D. A. Jaffe and J. O. Smith, 1983; S. A. Van Duyne and J. O. Smith, 1994; V. Välimäki and others, 1996; G. Weinreich, *JASA* 62(6), 1977. Our tests check the string against the theory directly: its pitch, its stretch, and its decay.
 
-**Patents.** The string's methods are from 1983 to 1996, and the pluck and the losses follow measurements. One search for patents on the stiffness filters found none, which is not clearance. The search did turn up US 6,011,213, on plucked-string synthesis. It was filed on 1997-09-24, and Google Patents lists it as expired. That was read there on 2026-12-16. Its claims were read only as a summary.
+**The string's methods** are from 1983 to 1996, and the pluck and the losses follow measurements.
 
-**One patent changed the recipe.** US 8,530,736 (Yamaha, filed on 2011-12-02) is listed by Google Patents as active until 2031-12-02. It was found on 2026-12-16, after the first version of these sketches. Each of its three independent claims, 1, 5, and 6, was read there. Each has these parts:
+**The order of body and string.** The first version of these sketches had a body of modes after the string. Now the body shapes the pluck, before the string, and the sound is the string's own wave. This is commuted synthesis (J. O. Smith, 1993), and Smith's online book describes it too. The strings use no recordings.
 
-1. A closed loop with a delay and a filter stands for the string, and an excitation goes into it.
-2. From the wave in the loop, the force of the string on its support is worked out.
-3. That force drives the body, worked out as the movement of each of its vibration modes.
-4. The sound is worked out from those movements.
-
-The first version had a loop followed by a body of modes, so it was close to all four. Under rules 2 and 5 of [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md), it was replaced. Now the body shapes the pluck, no force is worked out from the loop, nothing in the body is driven by the loop, and the sound is the loop's wave.
-
-**That order is older.** US 5,500,486 (Stanford, J. O. Smith, filed on 1993-07-13) claims a loop with a delay and a filter, and an excitation that holds the impulse response of the instrument's resonant part. Google Patents lists it as expired on 2013-07-13. Claim 1 was read there. Smith's online book describes the method too.
-
-**The bowed string changed too.** A body cannot go before a bowed string, as a bow that slips does not answer in proportion. The lab's bowed sketch had a body of modes after the string. It now has a tone filter there: peaks, a dip, and two cuts in a row. US 5,157,218 (Yamaha, filed on 1990-07-26, listed as expired on 2010-07-26) describes a formant filter that takes the wave from the loop of a bowed string and stands for the instrument's body. The passages were read there.
-
-**Newer patents near this one** were looked for on 2026-12-16, mostly among those that cite the three Stanford patents. None that was opened claims a body's answer in the pluck followed by a string's loop, and nothing else. The nearest is US 8,729,376 (Yamaha, filed on 2012-03-23, listed as active until 2032-07-10). All five of its claims were read. Each needs a stored recording of a natural instrument and a step that removes its weak parts. LoomDSP's strings use no recordings, so **a recorded pluck must not be added without a new check.** Others were seen only as a summary, such as US 11,094,307 (Casio) and US 8,754,316 (Yamaha, on strings that make each other ring). The search was by a few words and by citations. No patent office's own register and no Japanese, Chinese, or Korean text was searched.
-
-This says what was read. It is not legal advice, and no search can prove that nothing else applies.
+**The bowed string's body.** A body cannot go before a bowed string, as a bow that slips does not answer in proportion. The lab's bowed sketch had a body of modes after the string. It now has a tone filter there: peaks, a dip, and two cuts in a row.
 
 ## The koto and the kora
 

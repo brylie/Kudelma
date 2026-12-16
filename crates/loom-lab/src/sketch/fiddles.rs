@@ -40,7 +40,7 @@ use loom_dsp::random::Rng;
 use std::f32::consts::{PI, TAU};
 
 /// Where the methods come from.
-pub(super) const SOURCE: &str = "Stick-slip friction between two travelling waves: M. E. McIntyre, R. T. Schumacher, and J. Woodhouse, JASA 74(5), 1983; friction and the start: K. Guettler, Acta Acustica 88, 2002; friction that lags: A. Ruina, J. Geophys. Res. 88, 1983; weight: J. C. Schelleng, JASA 53(1), 1973. The body is a tone filter after the string, as in US 5,157,218 (filed 1990, expired)";
+pub(super) const SOURCE: &str = "Stick-slip friction between two travelling waves: M. E. McIntyre, R. T. Schumacher, and J. Woodhouse, JASA 74(5), 1983; friction and the start: K. Guettler, Acta Acustica 88, 2002; friction that lags: A. Ruina, J. Geophys. Res. 88, 1983; weight: J. C. Schelleng, JASA 53(1), 1973. The body is a tone filter after the string, of the peaking and cut filters in R. Bristow-Johnson's Audio EQ Cookbook";
 
 /// The settings that every instrument here has.
 pub(super) const CONTROLS: [Control; 9] = [

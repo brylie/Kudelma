@@ -70,4 +70,4 @@ These change the numbers of the viola in the two snapshots before this one.
 
 **Not found:** tensions of double bass strings, which turned out not to be needed, and the resonance of a double bass's bridge.
 
-**Patents.** The method is the one of the viola, with other numbers. No new search was made.
+**Method.** The one of [the viola](2026-12-16-viola.md), with other numbers.
