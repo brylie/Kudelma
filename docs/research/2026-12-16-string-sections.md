@@ -41,7 +41,7 @@ A section has a **vibrato** control, which one player does not. A patch can rock
 | 64 notes with eight players | 131% | 130% | 131% | 130% | **16%** |
 | Memory of one copy, with room for twelve | 236 KB | 236 KB | 236 KB | 236 KB | **64 KB for one voice** |
 
-**A section as one voice misses the limits of cost and memory,** as it is eight to twelve voices. For each player it is 0.25% and 20 KB, which is inside them. 64 players cost about 15% when 128 play (30.6%) and 16.3% when 512 play. Whether a limit for a voice is a limit for a player is for Brylie to say. The lab's test of the 64 KB counts players, and changes back if the answer is no.
+**A section as one voice misses the limits of cost and memory,** as it is eight to twelve voices. For each player it is 0.25% and 20 KB, which is inside them. 64 players cost about 15% when 128 play (30.6%) and 16.3% when 512 play. Brylie decided that a section counts its limits by the player, and the [limits](../design/physical-instruments.md#limits) say so. The lab's test of the 64 KB counts players too.
 
 **Each player alone** was measured too, all twelve of each section, at middle C and at a high note, at three sample rates. Each speaks within 65 ms, however late they come in, and is within 4.8 cents of their own tuning. A test holds this.
 
