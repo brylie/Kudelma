@@ -225,6 +225,12 @@ fn play(patch: &Path, buffer: usize) -> Vec<Vec<f32>> {
     loaded
         .load_into(&mut parts.controller)
         .unwrap_or_else(|e| panic!("{} is valid: {e}", patch.display()));
+    // The app builds a wavetable's levels in the background. Without them the
+    // oscillator is silent, and what is heard would depend on the tests before.
+    parts
+        .controller
+        .build_levels_now()
+        .unwrap_or_else(|e| panic!("{} gets its wavetables: {e}", patch.display()));
     let (frames, notes) = performance(patch);
     let (left, right) = render(&mut parts, frames, buffer, notes);
     vec![left, right]
