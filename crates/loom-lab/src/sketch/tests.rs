@@ -4,29 +4,9 @@ use super::*;
 use crate::instrument::{Play, catalogue, find};
 use crate::player::Player;
 use crate::scene::Scene;
-use loom_analysis::tone;
 
 /// The rate of every test.
 const RATE: f32 = 48_000.0;
-
-/// A mode rings at its pitch and falls by 60 dB in its time. One too high for
-/// the rate is silent.
-#[test]
-fn a_mode_rings_as_set() {
-    let mut modes: Modes<2> = Modes::new(RATE);
-    modes.set(0, 500.0, 0.5, 1.0);
-    modes.set(1, 23_000.0, 0.5, 1.0);
-    let sound: Vec<f32> = (0..24_000)
-        .map(|i| modes.tick(if i == 0 { 1.0 } else { 0.0 }))
-        .collect();
-    let rate = f64::from(RATE);
-    let found = tone::pitch(&sound[..4800], rate, 200.0, 2000.0).unwrap();
-    assert!(tone::cents(found.hz, 500.0).abs() < 1.0);
-    let read = tone::envelopes(&sound, rate, 500.0, 1, 0.01);
-    let decay = tone::decay_seconds(&read.harmonics[0], read.step).unwrap();
-    assert!((decay - 0.5).abs() < 0.01, "{decay}");
-    assert_eq!(modes.gain[1], 0.0);
-}
 
 /// A gesture rises while the note is held, falls after it, and starts at the
 /// first note's pitch with no glide.

@@ -101,6 +101,10 @@ The first version had a loop followed by a body of modes, so it was close to all
 
 **That order is older.** US 5,500,486 (Stanford, J. O. Smith, filed on 1993-07-13) claims a loop with a delay and a filter, and an excitation that holds the impulse response of the instrument's resonant part. Google Patents lists it as expired on 2013-07-13. Claim 1 was read there. Smith's online book describes the method too.
 
+**The bowed string changed too.** A body cannot go before a bowed string, as a bow that slips does not answer in proportion. The lab's bowed sketch had a body of modes after the string. It now has a tone filter there: peaks, a dip, and two cuts in a row. US 5,157,218 (Yamaha, filed on 1990-07-26, listed as expired on 2010-07-26) describes a formant filter that takes the wave from the loop of a bowed string and stands for the instrument's body. The passages were read there.
+
+**Newer patents near this one** were looked for on 2026-12-16, mostly among those that cite the three Stanford patents. None that was opened claims a body's answer in the pluck followed by a string's loop, and nothing else. The nearest is US 8,729,376 (Yamaha, filed on 2012-03-23, listed as active until 2032-07-10). All five of its claims were read. Each needs a stored recording of a natural instrument and a step that removes its weak parts. LoomDSP's strings use no recordings, so **a recorded pluck must not be added without a new check.** Others were seen only as a summary, such as US 11,094,307 (Casio) and US 8,754,316 (Yamaha, on strings that make each other ring). The search was by a few words and by citations. No patent office's own register and no Japanese, Chinese, or Korean text was searched.
+
 This says what was read. It is not legal advice, and no search can prove that nothing else applies.
 
 ## The koto and the kora

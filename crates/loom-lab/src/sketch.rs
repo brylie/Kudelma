@@ -20,10 +20,10 @@ pub mod shaken;
 pub mod skins;
 pub mod solids;
 mod string;
+mod wood;
 
 use crate::instrument::Play;
 use loom_dsp::delay::DelayLine;
-use std::f32::consts::TAU;
 
 /// The lowest pitch a sketch plays, in hertz. It sets the length of the delay
 /// lines.
@@ -142,82 +142,6 @@ impl Steady {
         self.mean += self.share * y;
         y
     }
-}
-
-/// A set of `N` decaying sines, each a two-pole filter (modal synthesis).
-struct Modes<const N: usize> {
-    y1: [f32; N],
-    y2: [f32; N],
-    a1: [f32; N],
-    a2: [f32; N],
-    input: [f32; N],
-    gain: [f32; N],
-    rate: f32,
-}
-
-impl<const N: usize> Modes<N> {
-    /// Silent modes.
-    fn new(rate: f32) -> Self {
-        let zero = [0.0; N];
-        Self {
-            y1: zero,
-            y2: zero,
-            a1: zero,
-            a2: zero,
-            input: zero,
-            gain: zero,
-            rate,
-        }
-    }
-
-    /// Tunes mode `k` to `hz`, falling by 60 dB in `decay` seconds, at `gain`.
-    /// A mode too high for the sample rate is silent.
-    fn set(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
-        if hz >= 0.45 * self.rate {
-            self.silence(k);
-            return;
-        }
-        let radius = 0.001f32.powf(1.0 / (decay.max(0.002) * self.rate));
-        let (sin, cos) = (TAU * hz / self.rate).sin_cos();
-        self.a1[k] = 2.0 * radius * cos;
-        self.a2[k] = -radius * radius;
-        self.input[k] = sin;
-        self.gain[k] = gain;
-    }
-
-    /// Turns mode `k` off.
-    fn silence(&mut self, k: usize) {
-        self.a1[k] = 0.0;
-        self.a2[k] = 0.0;
-        self.input[k] = 0.0;
-        self.gain[k] = 0.0;
-    }
-
-    /// The next sample, with `x` pushing every mode.
-    #[inline]
-    fn tick(&mut self, x: f32) -> f32 {
-        let mut out = 0.0;
-        for k in 0..N {
-            let y = self.a1[k] * self.y1[k] + self.a2[k] * self.y2[k] + self.input[k] * x;
-            self.y2[k] = self.y1[k];
-            self.y1[k] = y;
-            out += y * self.gain[k];
-        }
-        out
-    }
-}
-
-/// A wooden body: 24 short modes, spread from 220 Hz up. The numbers are
-/// invented. A real body's are measured (the snapshot
-/// `docs/research/2026-12-15-physical-modelling.md`, open question 2).
-fn wooden_body(rate: f32) -> Modes<24> {
-    let mut modes = Modes::new(rate);
-    for k in 0..24 {
-        let step = k as f32;
-        let gain = if k % 2 == 0 { 0.05 } else { -0.04 };
-        modes.set(k, 220.0 * 1.145f32.powf(step), 0.12 / (1.0 + 0.12 * step), gain);
-    }
-    modes
 }
 
 /// A percentage as a share of 1.

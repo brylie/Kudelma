@@ -71,7 +71,8 @@ Full physical detail is not the aim. The aim is an instrument that sounds right 
 | What makes the sound start: bow, reed, lips, air jet, pluck, mallet | The physics of the contact, as it decides how the instrument answers | A shaped pulse or noise |
 | What rings: a string or an air column | A delay line with a loss filter | A few modes |
 | What rings: a bar, a bell, a skin | A bank of modes | Fewer modes |
-| The body, the bell, the room around the bridge | A small bank of modes or a few filters | An EQ |
+| The body of a plucked string | Its answer in the pluck, before the string | A tone filter after the string |
+| The body of a bowed string, the bell, the room around the bridge | A tone filter: peaks, dips, and cuts in a row | An EQ |
 | Breath, bow hair, keys, frets | Filtered noise that follows the movement | A short burst |
 | A section of players | Several voices with small differences | Fewer voices and an ensemble effect |
 
@@ -118,7 +119,7 @@ flowchart LR
    - *Why a new crate:* an instrument joins many algorithms and carries data, while `loom-dsp` holds one algorithm at a time. A separate crate also lets other projects use the instruments alone. No `loom-math` crate is needed until two crates need the same mathematics.
 2. **One module for each family, not for each instrument.** The player picks the instrument from a select list: violin, viola, cello, double bass. Instruments of one family share code and differ in numbers. *Why:* a new instrument is then a new set of numbers, and the module browser stays short.
 3. **The exciter and the resonator are one module.** A bow and its string push on each other within one sample, and a cable between two modules adds a delay of one sample. That is the exception [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for parts that work together by design.
-4. **The body may be a module of its own,** since sound passes from the string to the body and hardly comes back. Other sounds can then use a violin's body too.
+4. **The body of a string is not a bank of modes that the string drives.** A plucked string has its body in the pluck. A bowed string has a tone filter after it. That filter may be a module of its own, so that other sounds can use a violin's body too. *Why:* a live patent describes a string in a loop whose force drives a body of modes, and both other ways are older ([plucked strings](../research/2026-12-15-plucked-strings.md#sources)).
 5. **The gesture is a layer of its own.** A note says "play this pitch, this hard". A violin needs bow speed, force, and position that move together through the note. The gesture layer turns the first into the second. A technique is a set of numbers in that layer, and a cable into a control takes over from it. *Why:* the lab shows that a plain note makes a poor attack, and that most techniques are movements, not new models.
 6. **Techniques are reached in more than one way:** a select list on the module, which a cable, a mapping, or a key can also move. How exactly is open.
 
