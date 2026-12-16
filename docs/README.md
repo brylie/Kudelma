@@ -77,6 +77,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Plucked strings, 2026-12-15](research/2026-12-15-plucked-strings.md) | Nylon and steel guitar, harp, lute, koto, and kora in the lab: the recipe, the measurements, and published numbers beside them |
 | [Drums, 2026-12-15](research/2026-12-15-drums.md) | Timpani, tom, bass drum, snare, frame drum, and hand drum in the lab: the recipe, the measurements, and published numbers beside them |
 | [Shaken and scraped instruments, 2026-12-15](research/2026-12-15-shaken-and-scraped.md) | Maracas, shaker, tambourine, sleigh bells, and güiro in the lab: the recipe, the measurements, and how little was published to compare with |
+| [The viola, 2026-12-16](research/2026-12-16-viola.md) | One good long note in the lab: the bow's weight, length, and arm, friction that lags, and the measurements |
 
 ## Benchmarks
 

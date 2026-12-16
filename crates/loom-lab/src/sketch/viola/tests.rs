@@ -74,8 +74,8 @@ fn the_weight_has_its_limit() {
     }
 }
 
-/// The step of a slip is spread by where it falls between two samples, so a
-/// high note has little that is not its own: nothing within 25 dB below it.
+/// The friction lags behind the sliding, so no slip falls on a whole sample. A
+/// high note then has little that is not its own: nothing within 35 dB below it.
 #[test]
 fn high_notes_are_clean() {
     for k in 24..37 {
@@ -89,7 +89,24 @@ fn high_notes_are_clean() {
             levels[at(from)..at(to)].iter().copied().fold(f32::MIN, f32::max)
         };
         let under = most(0.2, 0.8) - most(0.9, 1.1);
-        assert!(under < -25.0, "{hz} Hz: {under} dB");
+        assert!(under < -35.0, "{hz} Hz: {under} dB");
+    }
+}
+
+/// Every semitone of three octaves is in tune, and not only the notes of the
+/// report. A bow whose slips fall on whole samples pulls high notes flat.
+#[test]
+fn every_semitone_is_in_tune() {
+    for rate in [44_100.0, RATE, 96_000.0] {
+        for k in 0..37 {
+            let hz = 130.81 * (k as f32 / 12.0).exp2();
+            let sound = played(hz, rate, &[]);
+            let (from, ideal) = (rate as usize, f64::from(hz));
+            let steady = &sound[from..from + 9600];
+            let found = tone::pitch(steady, f64::from(rate), ideal / 5.0, ideal * 5.0).unwrap();
+            let cents = tone::cents(found.hz, ideal);
+            assert!(cents.abs() < 5.0, "{hz} Hz at {rate}: {cents} cents");
+        }
     }
 }
 

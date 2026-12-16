@@ -6,9 +6,11 @@
 //!   highest one that holds it.
 //! - **The friction** between hair and string falls as they slide faster. The
 //!   curve is K. Guettler's, "On the creation of the Helmholtz motion in bowed
-//!   strings", *Acta Acustica* 88, 2002. The string also twists under the bow,
-//!   which takes some of the push and calms the motion (L. Cremer, *Physik der
-//!   Geige*, 1981).
+//!   strings", *Acta Acustica* 88, 2002. It needs a little sliding to change,
+//!   and a little rest to come back, as dry friction does (E. Rabinowicz, 1958;
+//!   A. Ruina, 1983). So no slip is a sudden step. The string also twists under
+//!   the bow, which takes some of the push and calms the motion (L. Cremer,
+//!   *Physik der Geige*, 1981).
 //! - **The weight** of the bow is a share of the most the string can bear before
 //!   it scratches (J. C. Schelleng, *JASA* 53(1), 1973). That limit goes with
 //!   the bow's speed and its place, so the hand follows both by itself.
@@ -32,7 +34,7 @@ pub const ENTRY: Entry = Entry {
     id: "viola",
     name: "Viola",
     sketch: true,
-    source: "Stick-slip friction between two travelling waves: M. E. McIntyre, R. T. Schumacher, and J. Woodhouse, JASA 74(5), 1983; friction and the start: K. Guettler, Acta Acustica 88, 2002; weight: J. C. Schelleng, JASA 53(1), 1973. The body is a tone filter after the string, as in US 5,157,218 (filed 1990, expired)",
+    source: "Stick-slip friction between two travelling waves: M. E. McIntyre, R. T. Schumacher, and J. Woodhouse, JASA 74(5), 1983; friction and the start: K. Guettler, Acta Acustica 88, 2002; friction that lags: A. Ruina, J. Geophys. Res. 88, 1983; weight: J. C. Schelleng, JASA 53(1), 1973. The body is a tone filter after the string, as in US 5,157,218 (filed 1990, expired)",
     struck: false,
     pitches: &[130.81, 196.0, 261.63, 293.66, 440.0, 659.26, 880.0],
     tuned: Tuned::Repeats,
@@ -64,6 +66,18 @@ const STRINGS: [(f32, f32); 4] = [(130.81, 0.55), (196.0, 0.37), (293.66, 0.25),
 const STICKING: f32 = 1.0;
 const SLIDING: f32 = 0.5;
 const HALVED_AT: f32 = 0.1;
+
+/// How far the hair slides, in metres, while the friction changes by two
+/// thirds. Our own number, as the next is.
+const WEARS: f32 = 2e-5;
+/// How long it takes, in seconds, to come back when the hair is at rest.
+const HEALS: f32 = 1e-4;
+/// How late the bow lets go, in samples. The string is made shorter by it.
+const LATE: f32 = 0.35;
+/// How much later a weight at the limit makes it: in samples, as friction is
+/// worked out once a sample, and in seconds. It grows with the square of the
+/// weight. A player hears the note go flat, and corrects it too.
+const LATER: [f32; 2] = [3.4, 75e-6];
 
 /// How hard the string is to twist beside how hard it is to push aside. Between
 /// 2 and 4 on real strings.
@@ -167,13 +181,6 @@ impl Half {
         self.line[self.write] = flushed(wave);
         self.write = (self.write + 1) & (self.line.len() - 1);
     }
-
-    /// Adds to the wave that was sent last.
-    #[inline]
-    fn mend(&mut self, wave: f32) {
-        let last = self.write.wrapping_sub(1) & (self.line.len() - 1);
-        self.line[last] += wave;
-    }
 }
 
 /// The arm: how fast the bow moves, how it is weighted, and how much of it is
@@ -266,12 +273,10 @@ struct Viola {
     /// The pitch now, and how fast it follows the note.
     hz: f32,
     glide: f32,
-    /// What the strings are made for: the pitch and the place.
-    made: [f32; 2],
-    sticking: bool,
-    /// How far the string was from letting go, and from being caught, in the
-    /// last sample: above 0 is past it.
-    near: [f32; 2],
+    /// What the strings are made for: the pitch, the place, and the weight.
+    made: [f32; 3],
+    /// The friction now, as a share of the bow's weight.
+    grip: f32,
     /// The twist that comes back to the bow from each side, and how fast it follows.
     twist: f32,
     untwist: f32,
@@ -293,7 +298,7 @@ fn make(hz: f32) -> Make {
         hz,
         ring: 1.5,
         middle_ring: 0.5,
-        high_ring: 0.08,
+        high_ring: 0.12,
         middle_hz: 900.0,
         high_hz: 4000.0,
         stiffness: 0.0,
@@ -337,9 +342,8 @@ impl Viola {
             heavy: STRINGS[0].1,
             hz: 0.0,
             glide: 1.0 - (-(LOOK as f32) / (0.005 * rate)).exp(),
-            made: [0.0; 2],
-            sticking: true,
-            near: [0.0; 2],
+            made: [0.0; 3],
+            grip: STICKING,
             twist: 0.0,
             untwist: 0.0,
             most: 1.0,
@@ -362,10 +366,12 @@ impl Viola {
         let hz = self.hz;
         let string = STRINGS.iter().rev().find(|string| string.0 <= hz * 1.001);
         self.heavy = string.unwrap_or(&STRINGS[0]).1;
-        if self.made != [hz, place] {
-            self.made = [hz, place];
+        if self.made != [hz, place, weight] {
+            self.made = [hz, place, weight];
             self.untwist = per_sample(TWIST_PERIODS / hz, self.rate);
-            let period = self.rate / hz;
+            let held = weight.min(1.0);
+            let late = LATE + held * held * (LATER[0] + LATER[1] * self.rate);
+            let period = self.rate / hz - late;
             let split = |loss: &Loss| {
                 let late = loss.does(TAU * hz / self.rate).1;
                 let near = (period * place - late).max(3.0);
@@ -402,52 +408,27 @@ impl Viola {
     }
 
     /// What a bow at speed `bow`, weighted with `force`, adds to the speed of the
-    /// string, when the arriving waves alone would move it at `free`. And what
-    /// it should have added in the sample before.
-    ///
-    /// The string lets go, or is caught, between two samples. So the step is
-    /// spread over both of them by where it falls, as a band-limited step is (T.
-    /// Stilson and J. Smith, *ICMC*, 1996). Without this, high notes were rough.
+    /// string, when the arriving waves alone would move it at `free`.
     #[inline]
-    fn under_bow(&mut self, bow: f32, force: f32, free: f32) -> (f32, f32) {
+    fn under_bow(&mut self, bow: f32, force: f32, free: f32) -> f32 {
         // Pushing the string moves it aside and twists it.
         let both = self.heavy * TWIST / (1.0 + TWIST);
         // The twist comes back from both sides.
         let skin = free + 2.0 * self.twist;
         let gap = (bow - skin).abs();
+        // The friction holds up to its grip. Past that the hair slides.
         let push = 0.5 * force / both;
-        // The sliding speed `s` solves
-        // s = gap - push (SLIDING + (STICKING - SLIDING) / (1 + s / HALVED_AT)).
-        let rest = gap - push * SLIDING;
-        let half = HALVED_AT - rest;
-        let inside = half * half - 4.0 * HALVED_AT * (push * (STICKING - SLIDING) - rest);
-        let slip = if inside >= 0.0 {
-            0.5 * (inside.sqrt() - half)
-        } else {
-            -1.0
-        };
-        // Where both would hold, the string goes on as it was.
-        let was = self.sticking;
-        self.sticking = gap <= push * STICKING && (was || slip <= 0.0);
-        let mut given = if self.sticking { gap } else { gap - slip.max(0.0) };
-        let near = [gap - push * STICKING, if slip > 0.0 { -inside } else { inside.abs() }];
-        let mut before = 0.0;
-        if was != self.sticking {
-            // How long ago it happened, as a part of a sample, and how high the
-            // step is.
-            let k = usize::from(!was);
-            let ago = (near[k] / (near[k] - self.near[k])).clamp(0.0, 1.0);
-            let ago = if ago.is_finite() { ago } else { 0.5 };
-            let step = if was { -slip.max(0.0) } else { (-0.5 * half).max(0.0) };
-            given -= 0.5 * (1.0 - ago) * (1.0 - ago) * step;
-            before = 0.5 * ago * ago * step;
-        }
-        self.near = near;
+        let given = gap.min(push * self.grip);
+        let slip = gap - given;
+        let to = SLIDING + (STICKING - SLIDING) / (1.0 + slip / HALVED_AT);
+        // The grip goes to what this speed leaves, as the hair slides or rests.
+        let worn = (slip / WEARS + 1.0 / HEALS) / self.rate;
+        self.grip += worn / (1.0 + worn) * (to - self.grip);
         let shares = (bow - skin).signum() * both / self.heavy;
         let given = given * shares;
         let away = self.twist + given / TWIST;
         self.twist += self.untwist * (-UNTWISTS * away - self.twist);
-        (given, before * shares)
+        given
     }
 }
 
@@ -489,11 +470,7 @@ impl Instrument for Viola {
         let at_bridge = self.bridge.read();
         let from_bridge = -self.loss.tick(at_bridge * self.keep, &mut self.lost);
         let free = from_nut + from_bridge;
-        let (adds, before) = self.under_bow(bow, self.force * self.arm.on, free);
-        if before != 0.0 {
-            self.nut.mend(before);
-            self.bridge.mend(before);
-        }
+        let adds = self.under_bow(bow, self.force * self.arm.on, free);
         self.nut.write(from_bridge + adds);
         self.bridge.write(from_nut + adds);
         self.wood.mixed(at_bridge * self.level, share(body))
