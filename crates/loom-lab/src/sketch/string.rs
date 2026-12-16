@@ -175,12 +175,16 @@ pub(super) fn reading_loss(weights: &[f32; 6], turn: f32) -> f32 {
 }
 
 impl Make {
-    /// The number of the high partial of the fit: a whole number, where every
-    /// rate can hold it. The highest notes have fewer than `FEWEST`.
+    /// The number of the high partial of the fit, where every rate can hold it. It
+    /// is a whole number on a stiff string, whose partials the fit tunes. Without
+    /// stiffness it need not be, and then nothing steps as the pitch moves.
+    /// The highest notes have fewer than `FEWEST`.
     fn high_number(&self) -> f32 {
         let most = (16_000.0 / self.hz).max(2.0);
         let fewest = FEWEST.min(most.floor());
-        (self.high_hz / self.hz).round().min(most).max(fewest)
+        let wanted = self.high_hz / self.hz;
+        let wanted = if self.stiffness > 0.0 { wanted.round() } else { wanted };
+        wanted.min(most).max(fewest)
     }
 
     /// The loss filter and its gain at `rate`. `read` says what reading the

@@ -12,6 +12,7 @@
 
 pub mod bowed;
 pub mod brass;
+pub mod fiddles;
 pub mod flute;
 pub mod plucks;
 pub mod reed;
@@ -20,7 +21,6 @@ pub mod shaken;
 pub mod skins;
 pub mod solids;
 mod string;
-pub mod viola;
 mod wood;
 
 use crate::instrument::Play;

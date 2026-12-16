@@ -5,7 +5,7 @@
 //! speed between them. The wave at the bridge then goes through `wood`, a tone
 //! filter that stands for the body.
 
-use super::wood::Wood;
+use super::wood::{self, Wood};
 use super::{Gesture, at_rate, bytes_with, lag, line, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use loom_dsp::delay::DelayLine;
@@ -70,7 +70,7 @@ impl Bowed {
             dulling: at_rate(DULLING, rate),
             added: ADDED + lag(at_rate(DULLING, rate)) - lag(DULLING),
             sticking: true,
-            wood: Wood::new(rate),
+            wood: Wood::new(&wood::VIOLA, rate),
         }
     }
 

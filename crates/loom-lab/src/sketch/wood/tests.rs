@@ -4,7 +4,7 @@ use super::*;
 
 /// How much louder a wave at `hz` comes out, in decibels.
 fn gain(hz: f32, rate: f32) -> f32 {
-    let mut wood = Wood::new(rate);
+    let mut wood = Wood::new(&VIOLA, rate);
     let mut top = 0.0f32;
     for i in 0..rate as usize {
         let (_, out) = wood.tick((f64::from(TAU) * f64::from(hz) * i as f64 / f64::from(rate)).sin() as f32);
@@ -42,7 +42,7 @@ fn the_body_is_the_same_at_every_rate() {
 /// The wave without the body comes out as late as the one with it.
 #[test]
 fn both_waves_come_out_together() {
-    let mut wood = Wood::new(48_000.0);
+    let mut wood = Wood::new(&VIOLA, 48_000.0);
     for i in 0..20 {
         let (plain, body) = wood.tick(if i == 0 { 1.0 } else { 0.0 });
         assert_eq!(plain, if i == PARTS - 1 { 1.0 } else { 0.0 }, "{i}");

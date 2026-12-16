@@ -20,7 +20,11 @@ fn played(hz: f32, rate: f32, set: &[(&str, f32)]) -> Vec<f32> {
 
 /// The number of control `id`.
 fn number(id: &str) -> usize {
-    ENTRY.controls.iter().position(|control| control.id == id).unwrap()
+    VIOLA_ENTRY
+        .controls
+        .iter()
+        .position(|control| control.id == id)
+        .unwrap()
 }
 
 /// The size of a sound.
@@ -115,7 +119,7 @@ fn every_semitone_is_in_tune() {
 /// 0.5 m/s the 0.65 m take 1.3 s.
 #[test]
 fn the_bow_turns_at_its_end() {
-    let mut arm = Arm::new(RATE);
+    let mut arm = Arm::new(VIOLA.bow, RATE);
     let all = drawn(&mut arm, 480_000, true);
     assert!(all.iter().all(|(_, used)| (0.0..=1.0).contains(used)));
     let turns = all.windows(2).filter(|x| x[0].0.signum() != x[1].0.signum()).count();
@@ -128,7 +132,7 @@ fn the_bow_turns_at_its_end() {
 /// An endless bow never turns, and its phase starts again at each length.
 #[test]
 fn an_endless_bow_never_turns() {
-    let mut arm = Arm::new(RATE);
+    let mut arm = Arm::new(VIOLA.bow, RATE);
     let all = drawn(&mut arm, 480_000, false);
     assert!(
         all.iter()
@@ -142,7 +146,7 @@ fn an_endless_bow_never_turns() {
 #[test]
 fn a_fast_bow_ends_sooner() {
     let first_turn = |speed: f32| {
-        let mut arm = Arm::new(RATE);
+        let mut arm = Arm::new(VIOLA.bow, RATE);
         (0..960_000)
             .position(|_| {
                 arm.tick(speed, 0.0, true, true, 5.0, true);
@@ -383,7 +387,7 @@ fn techniques_are_safe() {
     for way in 0..7 {
         let mut player = Player::new(index, RATE);
         for step in 0..60u32 {
-            for (i, control) in ENTRY.controls.iter().enumerate() {
+            for (i, control) in VIOLA_ENTRY.controls.iter().enumerate() {
                 let x = (step * 7919 + i as u32 * 104_729).wrapping_mul(2_654_435_761) >> 16;
                 let x = x as f32 / 65_535.0;
                 player.set(i, control.min + x * (control.max - control.min));
@@ -454,5 +458,52 @@ fn rough_hair_is_heard() {
         assert!(usual > smooth + 15.0, "{hz} Hz: {smooth} to {usual} dB");
         let cents = off(&played(hz, RATE, &[("hair", 100.0)]), hz);
         assert!(cents.abs() < 5.0, "{hz} Hz: {cents} cents");
+    }
+}
+
+/// Each instrument's number in the catalogue, its lowest note, and how many
+/// semitones it plays.
+fn family() -> [(usize, f32, i32); 4] {
+    [
+        ("violin", 196.0, 41),
+        ("viola", 130.81, 33),
+        ("cello", 65.41, 45),
+        ("double-bass", 41.2, 39),
+    ]
+    .map(|(id, lowest, notes)| (find(id).unwrap(), lowest, notes))
+}
+
+/// The whole family is in tune over its whole range, at each sample rate.
+#[test]
+fn the_family_is_in_tune() {
+    for (index, lowest, notes) in family() {
+        for k in (0..=notes).step_by(2) {
+            let hz = lowest * (k as f32 / 12.0).exp2();
+            for rate in [44_100.0, 48_000.0, 96_000.0] {
+                let sound = Player::of_scene(Scene::of_one_note(index, hz, 1.6, 1.6), rate).play(1.6);
+                let h = f64::from(hz);
+                let from = rate as usize;
+                let part = &sound[from..from + from / 2];
+                let found = tone::pitch(part, f64::from(rate), h / 1.7, h * 1.7).unwrap();
+                let cents = tone::cents(found.hz, h);
+                assert!(cents.abs() < 5.0, "{index}: {hz} Hz at {rate}: {cents} cents");
+            }
+        }
+    }
+}
+
+/// A short stroke and a pluck sound on every instrument, and die away.
+#[test]
+fn the_family_has_its_techniques() {
+    for (index, lowest, _) in family() {
+        for way in [Technique::Hammered, Technique::Bounced, Technique::Plucked] {
+            let mut player = Player::new(index, RATE);
+            player.set(number("technique"), technique(way));
+            player.note(0, 2.0 * lowest);
+            let sound = player.play(3.0);
+            let peak = sound.iter().fold(0.0f32, |most, x| most.max(x.abs()));
+            assert!((0.04..0.5).contains(&peak), "{index} {way:?}: {peak}");
+            assert!(at(&sound, 2.9) < 0.05 * peak, "{index} {way:?} rings on");
+        }
     }
 }

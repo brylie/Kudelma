@@ -19,7 +19,7 @@ const PARTS: usize = 8;
 
 /// One section.
 #[derive(Clone, Copy)]
-enum Part {
+pub(super) enum Part {
     /// A peak, or a dip if its level is below 0: hertz, decibels, and Q.
     Peak(f32, f32, f32),
     /// Nothing below this, in hertz.
@@ -28,10 +28,29 @@ enum Part {
     HighCut(f32),
 }
 
+/// What sets one body apart.
+pub(super) type Body = [Part; PARTS];
+
+/// A violin's body. The first four peaks are the modes A0, C2, T1, and A2 in A. W.
+/// Brown's table (*Acoustical Studies on the Flat-backed and Round-backed Double
+/// Bass*, Vienna, 2004, table 6.1), which is partly from other authors. The last
+/// is the bridge's, from J. Woodhouse's *Euphonics*, section 5.3. As for each body
+/// here, the dip, the levels, the widths, and the cuts are our own round numbers.
+pub(super) const VIOLIN: Body = [
+    Part::LowCut(150.0),
+    Part::Peak(275.0, 8.0, 4.0),
+    Part::Peak(405.0, 6.0, 6.0),
+    Part::Peak(460.0, 8.0, 6.0),
+    Part::Peak(620.0, -8.0, 4.0),
+    Part::Peak(816.0, 5.0, 5.0),
+    Part::Peak(2300.0, 6.0, 1.0),
+    Part::HighCut(5500.0),
+];
+
 /// A viola's body. The frequencies are read by eye from a plot of one viola's
 /// bridge (E. Maestre, G. P. Scavone, and J. O. Smith, 2013). The levels, the
 /// widths, and the cuts are our own round numbers.
-const VIOLA: [Part; PARTS] = [
+pub(super) const VIOLA: Body = [
     Part::LowCut(130.0),
     Part::Peak(245.0, 8.0, 4.0),
     Part::Peak(360.0, 6.0, 6.0),
@@ -40,6 +59,33 @@ const VIOLA: [Part; PARTS] = [
     Part::Peak(780.0, 5.0, 5.0),
     Part::Peak(2100.0, 6.0, 1.0),
     Part::HighCut(5000.0),
+];
+
+/// A cello's body: the same modes in the same table. The bridge's peak is cello 1's
+/// in A. Zhang and J. Woodhouse, *JASA* 140(4), 2016.
+pub(super) const CELLO: Body = [
+    Part::LowCut(56.0),
+    Part::Peak(102.0, 8.0, 4.0),
+    Part::Peak(170.0, 6.0, 6.0),
+    Part::Peak(203.0, 8.0, 6.0),
+    Part::Peak(250.0, -8.0, 4.0),
+    Part::Peak(302.0, 5.0, 5.0),
+    Part::Peak(1200.0, 6.0, 1.0),
+    Part::HighCut(3500.0),
+];
+
+/// A double bass's body: A0, T1, and C2 in the same table, and the first brace of
+/// Brown's flat-backed bass. No source was found for its bridge, so that peak is
+/// ours too.
+pub(super) const BASS: Body = [
+    Part::LowCut(36.0),
+    Part::Peak(65.0, 8.0, 4.0),
+    Part::Peak(115.0, 8.0, 6.0),
+    Part::Peak(145.0, 6.0, 6.0),
+    Part::Peak(185.0, -8.0, 4.0),
+    Part::Peak(240.0, 5.0, 5.0),
+    Part::Peak(700.0, 6.0, 1.0),
+    Part::HighCut(2500.0),
 ];
 
 impl Part {
@@ -75,11 +121,11 @@ impl Part {
     }
 }
 
-/// How much louder a wave at `hz` comes out of [`Wood::mixed`] at `share`, worked
+/// How much louder a wave at `hz` comes out of [`Wood::mixed`] with `body` at `share`, worked
 /// out well below half of any sample rate.
-pub(super) fn answer(hz: f32, share: f32) -> f32 {
+pub(super) fn answer(body: &Body, hz: f32, share: f32) -> f32 {
     let (mut re, mut im) = (1.0f32, 0.0f32);
-    for part in VIOLA {
+    for part in body {
         let [b0, b1, b2, a1, a2] = part.at(96_000.0);
         let (sin, cos) = (TAU * hz / 96_000.0).sin_cos();
         let (sin2, cos2) = (2.0 * TAU * hz / 96_000.0).sin_cos();
@@ -110,9 +156,9 @@ pub(super) struct Wood {
 }
 
 impl Wood {
-    /// A silent body.
-    pub(super) fn new(rate: f32) -> Self {
-        let parts = VIOLA.map(|part| part.at(rate));
+    /// A silent `body`.
+    pub(super) fn new(body: &Body, rate: f32) -> Self {
+        let parts = body.map(|part| part.at(rate));
         Self {
             set: std::array::from_fn(|n| parts.map(|part| part[n])),
             held: [[0.0; PARTS]; 2],

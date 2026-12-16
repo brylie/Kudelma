@@ -357,10 +357,8 @@ impl Player {
         sum.clamp(-LIMIT, LIMIT)
     }
 
-    /// The next sample of this instrument alone, not yet held at the limit.
-    fn own(&mut self) -> f32 {
-        self.follow_scene();
-        let struck = self.entry.struck && self.voices.iter().any(|voice| voice.strike);
+    /// Moves each control towards its setting, and by what moves it.
+    fn move_controls(&mut self, struck: bool) {
         for i in 0..self.targets.len() {
             let mut target = self.targets[i];
             if let Some(lfo) = self.lfo.filter(|lfo| lfo.control == i) {
@@ -378,6 +376,16 @@ impl Player {
             } else {
                 self.controls[i] + self.glide * (target - self.controls[i])
             };
+        }
+    }
+
+    /// The next sample of this instrument alone, not yet held at the limit.
+    fn own(&mut self) -> f32 {
+        self.follow_scene();
+        let struck = self.entry.struck && self.voices.iter().any(|voice| voice.strike);
+        // Controls at rest stay where they are.
+        if self.lfo.is_some() || self.random.is_some() || self.controls != self.targets {
+            self.move_controls(struck);
         }
         self.lfo_frame += 1;
         let mut sum = 0.0;
