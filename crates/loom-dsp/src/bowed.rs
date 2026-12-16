@@ -331,6 +331,10 @@ const LONG_AGO: f32 = 1.0;
 /// The speed, in m/s, at which a bow has a direction.
 const GOES: f32 = 1e-3;
 
+/// The shortest time, in seconds, between two strokes that an arm alone starts, as
+/// [`Bowed::starts`] counts them. An arm that shakes starts no new stroke each time.
+const STROKES_APART: f32 = 0.05;
+
 /// The notes whose loudness is worked out ahead: semitones from [`LOWEST_HZ`].
 const NOTES: usize = 84;
 
@@ -607,6 +611,11 @@ struct State {
     /// turned in this sample.
     goes: f32,
     turned: bool,
+    /// Whether the bow moved in the last sample, whether the arm alone started a
+    /// stroke in it, and the seconds since the arm last did, up to [`LONG_AGO`].
+    moves: bool,
+    starts: bool,
+    since: f32,
     /// How wide the string swings, for the face.
     swing: f32,
     swing_keeps: f32,
@@ -696,6 +705,9 @@ impl State {
             longest: length as f32 - 4.0,
             goes: 0.0,
             turned: false,
+            moves: false,
+            starts: false,
+            since: LONG_AGO,
             swing: 0.0,
             swing_keeps: exp(-(LOOK as f32) / (SWING_FALLS * rate)),
             highest: 0.0,
@@ -941,6 +953,13 @@ impl State {
             self.turned = self.goes != 0.0;
             self.goes = bow.signum();
         }
+        let moves = bow.abs() > GOES;
+        self.since = (self.since + self.beat).min(LONG_AGO);
+        self.starts = moves && (self.turned || !self.moves) && !play.gate && self.since >= STROKES_APART;
+        self.moves = moves;
+        if self.starts {
+            self.since = 0.0;
+        }
         let from_nut = -self.nut.read(nut);
         let at_bridge = self.bridge.read(bridge);
         let from_bridge = -self.loss.tick(at_bridge * self.keep, &mut self.lost);
@@ -1130,6 +1149,14 @@ impl Bowed {
     #[must_use]
     pub fn turned(&self) -> bool {
         self.state.turned
+    }
+
+    /// Whether the arm alone, with no note held, started a stroke in the last sample:
+    /// from rest, or as it turned. At most 20 times a second.
+    #[inline]
+    #[must_use]
+    pub fn starts(&self) -> bool {
+        self.state.starts
     }
 
     /// Whether the bow goes the way it first does, for which it is used up from 0

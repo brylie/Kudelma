@@ -42,7 +42,6 @@ A bare string moves little air. It shakes a body, and the body's own short ring 
 
 - J. Woodhouse, "On the synthesis of guitar plucks", *Acta Acustica* 90, 2004, on what a string loses and how a body answers.
 - D. Chadefaux and others, "Experimentally based description of harp plucking", *JASA* 131(1), 2012, on how a finger lets go.
-
 - K. Karplus and A. Strong, "Digital Synthesis of Plucked-String Timbres", *Computer Music Journal* 7(2), 1983.
 - D. A. Jaffe and J. O. Smith, "Extensions of the Karplus-Strong Plucked-String Algorithm", *Computer Music Journal* 7(2), 1983.
-- J. O. Smith, *Physical Audio Signal Processing*, on the Karplus-Strong algorithm.
+- J. O. Smith, *Physical Audio Signal Processing*, 2010, on the Karplus-Strong algorithm.

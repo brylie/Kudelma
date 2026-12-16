@@ -67,7 +67,7 @@ The standard texts on the skin (P. M. Morse, 1948) and on modal synthesis (J. M.
 
 ## Acceptance criteria
 
-- [x] Each instrument meets the [limits](physical-instruments.md#limits), with the pitch read once it has settled. One small miss is known: at 96 kHz one octave of the snare drum differs by 2.3 dB, where the lab proposes 1.5 dB. *Why:* its wires are noise, which differs from rate to rate.
+- [x] Each instrument meets the [limits](physical-instruments.md#limits), with the pitch read once it has settled. At 96 kHz one octave of the snare drum differs by 2.3 dB. The rattle of its wires is random, and for random hits the [lab's limit](instrument-lab.md) is 3 dB.
 - [x] A hard stroke falls in pitch, and a soft one hardly does.
 - [x] A very soft stroke on the snare drum does not rattle the wires.
 - [x] An LFO on any control that acts at once makes no click.

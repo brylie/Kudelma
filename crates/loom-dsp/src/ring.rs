@@ -7,7 +7,7 @@
 //! Instruments*, 2nd ed., 1998). Each mode here is a point that turns round a
 //! circle and shrinks: a complex one-pole filter.
 //!
-//! **Why it stands beside [`modal::Bank`](crate::modal::Bank).** The bank uses
+//! **Why it stands next to [`modal::Bank`](crate::modal::Bank).** The bank uses
 //! the two-pole form, which is cheaper for each mode, with ratios and decays
 //! worked out from a few settings. This one keeps its level when the pitch
 //! moves while it rings, which a drum needs, stays in tune in 32 bits at low

@@ -1,4 +1,4 @@
-//! How each shaken and scraped instrument sounds, beside what the lab's report
+//! How each shaken and scraped instrument sounds, apart from what the lab's report
 //! measures. The tables and the promises of the algorithm are tested in
 //! `loom-dsp`.
 

@@ -26,8 +26,10 @@ pub const MOST: usize = 12;
 /// one for the noise of each one's hair.
 pub const SEEDS: usize = MOST + 1;
 
-/// The most that players differ, each way: in tuning (cents), in the size of the
-/// instrument, in the bow's speed and weight, and in vibrato's width, as shares.
+/// How far the differences go, each way. The tuning (in cents) is about the mean of those
+/// who play, so one player can be a little farther from the note. The rest are the most
+/// that players differ, as shares: in the size of the instrument, in the bow's speed and
+/// weight, and in vibrato's width.
 const TUNED: f32 = 12.0;
 const SIZED: f32 = 0.05;
 const BOWED: f32 = 0.2;
@@ -53,8 +55,9 @@ const ROCKED_APART: f32 = 60.0;
 /// speed, still stay below full scale.
 const LEVEL: f32 = 0.85;
 
-/// Where a peak starts to bend, and what it never reaches. Our own numbers. Only an arm
-/// that is thrown about brings all the players there together.
+/// Where a peak starts to bend, and what it never reaches. Our own numbers. Within an
+/// instrument's range a heavy, fast bow hardly comes there. An arm that is thrown about
+/// does, and so does a heavy, fast bow far below the range.
 const BENDS: [f32; 2] = [0.8, 0.99];
 
 /// `x` as it is up to the first of [`BENDS`], and from there ever nearer to the second.
@@ -312,8 +315,10 @@ impl Section {
     }
 
     /// Other people take the seats, the ones `seeds` pick, each with their own noise
-    /// of the hair. What sounds goes on without a click. Before the first note it is
+    /// of the hair. What sounds goes on without a click. Before the first sample it is
     /// as a [`new`](Self::new) section with `seeds`.
+    ///
+    /// Every body is built anew, so this is for the start of a note and not for each sample.
     #[inline]
     pub fn reseed(&mut self, seeds: &[u32; SEEDS]) {
         if self.state.new {
@@ -325,6 +330,13 @@ impl Section {
             player.string.size(player.own.size);
             player.string.reseed(hair);
         }
+    }
+
+    /// Whether nothing was played yet.
+    #[inline]
+    #[must_use]
+    pub fn is_new(&self) -> bool {
+        self.state.new
     }
 
     /// Takes over `other`'s state, with no allocation. False, with nothing
@@ -370,7 +382,13 @@ impl Section {
     /// The next sample, as [`tick`](Self::tick) gives it. `hear` is told what each
     /// player who is heard plays, by their number from 0.
     #[inline]
-    pub fn tick_each(&mut self, settings: &Settings, play: Play, mut hear: impl FnMut(usize, f32)) -> f32 {
+    pub fn tick_each(&mut self, settings: &Settings, play: Play, hear: impl FnMut(usize, f32)) -> f32 {
+        bent(self.straight(settings, play, hear))
+    }
+
+    /// The next sample before its peak is bent.
+    #[inline]
+    fn straight(&mut self, settings: &Settings, play: Play, mut hear: impl FnMut(usize, f32)) -> f32 {
         debug_assert!((1..=MOST).contains(&settings.players));
         let &Settings {
             each,
@@ -461,7 +479,7 @@ impl Section {
             sum += sound;
         }
         state.write = (state.write + 1) & mask;
-        bent(state.part * sum)
+        state.part * sum
     }
 
     /// How far player `number`, from 0, is tuned from the note when `players` play

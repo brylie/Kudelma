@@ -6,7 +6,7 @@ use loom_core::{
     BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Param, ParamOptions,
     ParamSpec, PortDefault, PortRange, PortSpec, SignalType, param_index,
 };
-use loom_dsp::bowed::{Instrument, Play, Settings, Technique};
+use loom_dsp::bowed::{Bowed, Instrument, Play, Settings, Technique};
 
 use super::{BOWED_STRING, GLIDE, Knobs, LONGEST, bounded, note, strength};
 
@@ -407,4 +407,12 @@ impl Player {
         self.lasts = 0.0;
         self.knobs.settle();
     }
+}
+
+/// Whether a new Seed begins now: with a new note, or with a stroke that the arm alone
+/// starts on `string`. A Seed that moves all the time then costs something once in a
+/// note, and not at every sample.
+#[inline]
+pub(super) fn starts(play: &Play, string: &Bowed) -> bool {
+    play.strike.is_some() || string.starts()
 }

@@ -78,7 +78,7 @@ The face shows the skin from above, at a slant. The dot is the place where it is
 
 **Instrument**, **Hardness**, and **Position** act at the next stroke. The other controls, and **Pitch**, act on a skin that already rings. The end of the gate does nothing.
 
-**Snares**, **Snare tension**, and **Seed** show for the snare drum alone, as no other drum has wires.
+**Snares**, **Snare tension**, and **Seed** show for the snare drum alone, as no other drum has wires. The wires are noise, so a snare sounds a little different at another sample rate, by up to 2.3 dB in an octave.
 
 "Rings", on the face, is the time of the skin with **Ring** and **Damp** counted in.
 

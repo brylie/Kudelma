@@ -333,3 +333,33 @@ fn each_voice_has_its_own_noise() {
     assert_eq!(voice(1), voice(1));
     assert_ne!(voice(1), voice(2));
 }
+
+/// A Seed that changes at every sample picks new noise once in each note, and with the
+/// arm alone once in each of its strokes.
+#[test]
+fn a_moving_seed_is_taken_once_a_stroke() {
+    let frames = 48_000;
+    let (low, up) = (vec![0.0; frames], vec![1.0; frames]);
+    let notes: Vec<f32> = (0..frames).map(|i| f32::from(u8::from(i % 12_000 < 9600))).collect();
+    let arm: Vec<f32> = (0..frames)
+        .map(|i| (std::f32::consts::TAU * 2.0 * i as f32 / playing::RATE).sin())
+        .collect();
+    let taken = |gate: &[f32], arm: &[f32]| {
+        let mut module = make(&[]);
+        let mut last = 1;
+        let mut times = 0;
+        for i in 0..frames {
+            module.set_param(BowedString::SEED, (i % 60_000 + 2) as f32);
+            let inputs: [&[f32]; 4] = [&low[i..=i], &gate[i..=i], &up[i..=i], &arm[i..=i]];
+            let _ = play(&mut *module, 1, &inputs, 3);
+            let active = module.as_any().downcast_ref::<BowedString>().unwrap().active;
+            times += usize::from(active != last);
+            last = active;
+        }
+        times
+    };
+    assert_eq!(taken(&notes, &low), 4, "four notes");
+    // Four turns, and the start.
+    assert_eq!(taken(&low, &arm), 5, "an arm that turns four times");
+    assert_eq!(taken(&low, &low), 0, "nothing plays");
+}

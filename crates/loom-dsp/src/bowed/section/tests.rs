@@ -201,3 +201,85 @@ fn a_peak_bends_and_never_arrives() {
     }
     assert_eq!(bent(-2.0), -bent(2.0));
 }
+
+/// Twelve players who move as one stay below full scale by themselves, before any peak
+/// is bent. At full speed and the usual weight they stay far below where the bend
+/// starts, and with the heaviest bow, at any place and on any body, below 1. This
+/// holds from the lowest note of each instrument up. The lowest notes are the loudest.
+#[test]
+fn a_dozen_as_one_stay_below_full_scale_before_the_bend() {
+    let loudest = |settings: &Settings, hz: f32| {
+        let mut section = Section::new(RATE, &seeds(1));
+        let start = Play {
+            hz,
+            gate: true,
+            strike: Some(1.0),
+            arm: 0.0,
+        };
+        let held = Play { strike: None, ..start };
+        let first = section.straight(settings, start, |_, _| ()).abs();
+        (0..36_000).fold(first, |peak, _| {
+            peak.max(section.straight(settings, held, |_, _| ()).abs())
+        })
+    };
+    for (instrument, lowest) in [
+        (Instrument::Violin, 196.0),
+        (Instrument::Viola, 130.81),
+        (Instrument::Cello, 65.41),
+        (Instrument::DoubleBass, 41.2),
+        (Instrument::ViolaDaGamba, 73.42),
+        (Instrument::Erhu, 293.66),
+    ] {
+        for up in [0.0, 3.0, 7.0, 12.0, 24.0] {
+            let hz = lowest * exp2(up / 12.0);
+            let mut settings = Settings {
+                players: MOST,
+                difference: 0.0,
+                vibrato: 0.0,
+                ..Settings::usual(instrument)
+            };
+            settings.each.speed = 0.6;
+            let usual = loudest(&settings, hz);
+            assert!(usual < 0.6, "{instrument:?} at {hz} Hz: {usual}");
+            for technique in [Technique::Long, Technique::Hammered, Technique::Bounced] {
+                for (weight, place, body) in [(1.5, 0.1, 0.8), (1.5, 0.1, 1.0), (1.0, 0.04, 0.8), (1.5, 0.25, 0.0)] {
+                    settings.each.technique = technique;
+                    (settings.each.weight, settings.each.place, settings.each.body) = (weight, place, body);
+                    let peak = loudest(&settings, hz);
+                    assert!(
+                        peak < 0.95,
+                        "{instrument:?} at {hz} Hz, {technique:?}, {weight}, {place}, {body}: {peak}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Far below an instrument's range, a dozen players with a heavy, fast bow do come past
+/// full scale together, and the bend keeps the section below it.
+#[test]
+fn a_dozen_far_below_the_range_are_held_by_the_bend() {
+    let mut settings = Settings {
+        players: MOST,
+        difference: 0.0,
+        vibrato: 0.0,
+        ..Settings::usual(Instrument::Erhu)
+    };
+    (settings.each.speed, settings.each.weight, settings.each.body) = (0.6, 1.5, 1.0);
+    let mut section = Section::new(RATE, &seeds(1));
+    let (mut before, mut after) = (0.0f32, 0.0f32);
+    for i in 0..48_000 {
+        let play = Play {
+            hz: 31.78,
+            gate: true,
+            strike: (i == 0).then_some(1.0),
+            arm: 0.0,
+        };
+        let sound = section.straight(&settings, play, |_, _| ());
+        before = before.max(sound.abs());
+        after = after.max(bent(sound).abs());
+    }
+    assert!(before > 1.0, "{before} does not reach the bend's work");
+    assert!(after < 1.0, "{after}");
+}

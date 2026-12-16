@@ -49,7 +49,7 @@ fn every_note_has_a_string() {
     }
 }
 
-/// The body answers as its sum of modes says, at and beside its peaks.
+/// The body answers as its sum of modes says, at its peaks and next to them.
 #[test]
 fn the_body_answers_as_worked_out() {
     let mut body = Body::new(Instrument::NylonGuitar, RATE);
@@ -183,7 +183,7 @@ fn a_pluck_while_the_finger_lands_does_not_click() {
         twice.extend(play(&mut string, &guitar, Some(1.0), true, landing - 61));
         assert!(
             step(&twice) <= step(&once) + 1e-6,
-            "{} beside {}",
+            "{}, not {}",
             step(&twice),
             step(&once)
         );

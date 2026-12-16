@@ -41,7 +41,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 80% | From the string alone to the body alone. |
 | **Mute** (`mute`) | 0 to 1 (shown as 0% to 100%) | 0% | A weight on the bridge, which makes the sound darker and softer. |
 | **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. Not used when plucked. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair. The same seed gives the same noise. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke. |
 
 ## Panel
 
@@ -65,7 +65,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 
 Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. While a key is down, the bow is on the string and moves. **Velocity** and **Speed** together say how fast.
 
-A real bow has an end, and so has this one. At the usual speed a viola's bow lasts about three seconds, and then it turns and goes the other way. You hear the turn as a short dip. Set **Bow length** to Endless for a bow that never turns.
+A real bow has an end, and so has this one. At the usual speed a viola's bow lasts about three seconds, and then it turns and goes the other way. You hear the turn as a short dip. Set **Bow length** to Endless for a bow with no end, which goes on the same way from note to note.
 
 Or play it with no gate at all. Cable a slow [LFO](loom.mod.lfo.md) into **Arm**. It is the arm that draws the bow, there and back. The note is loudest where the arm is fastest, and silent for a moment where it turns.
 
@@ -83,7 +83,7 @@ Near the bridge the sound is bright, and far from it soft and dark.
 
 A note takes its **Technique** when it starts, and keeps it.
 
-- **Long:** each note has a new stroke, the other way from the last.
+- **Long:** each note has a new stroke. With **Bow length** at Turns it goes the other way from the last.
 - **Joined:** the bow goes on as it was, so the notes run into each other.
 - **Hammered:** a hard start and a short stroke.
 - **Bounced:** the bow drops on the string and leaves it again.
@@ -93,9 +93,9 @@ A note takes its **Technique** when it starts, and keeps it.
 
 Hammered and Bounced strokes are played to their end, however short the key is down.
 
-**Technique** waits for the next note. Every other control acts at once, **Instrument** too. Every control shows for every instrument.
+**Technique** waits for the next note, and **Seed** for the next note or the arm's next stroke. Every other control acts at once, **Instrument** too. Every control shows for every instrument.
 
-The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two.
+The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate, by up to 3.3 dB in an octave.
 
 ## Playing ideas
 

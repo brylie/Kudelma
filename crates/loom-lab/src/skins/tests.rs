@@ -1,4 +1,4 @@
-//! How each drum sounds, beside what the lab's report measures. The tables and
+//! How each drum sounds, apart from what the lab's report measures. The tables and
 //! the promises of the algorithm are tested in `loom-dsp`.
 
 use super::*;

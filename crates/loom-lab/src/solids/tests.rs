@@ -1,4 +1,4 @@
-//! What each bar and bell must do, beside what the lab's report measures.
+//! What each bar and bell must do, apart from what the lab's report measures.
 
 use super::*;
 use crate::instrument::find;

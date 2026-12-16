@@ -230,3 +230,44 @@ fn ln_and_atan2_golden_bits() {
         assert_eq!(got, (log, angle), "{x} {along}: {:#x} {:#x}", got.0, got.1);
     }
 }
+
+/// Golden bits of `e^x` and `e^x - 1`, on both sides of where the second changes its way
+/// of working. CI checks them on another platform.
+#[test]
+fn exp_golden_bits() {
+    let cases: [(f32, u32, u32); 9] = [
+        (-20.5, 0x30ab_d1d8, 0xbf80_0000),
+        (-1.7, 0x3e3b_1163, 0xbf51_3ba7),
+        (-0.350_1, 0x3f34_61d2, 0xbe97_3c5c),
+        (-0.349_9, 0x3f34_6b0f, 0xbe97_29e3),
+        (1e-4, 0x3f80_0347, 0x38d1_b9c6),
+        (0.349_9, 0x3fb5_9f5b, 0x3ed6_7d6d),
+        (0.350_1, 0x3fb5_a8a8, 0x3ed6_a2a0),
+        (3.3, 0x41d8_e6af, 0x41d0_e6af),
+        (42.42, 0x5e12_f19f, 0x5e12_f19f),
+    ];
+    for (x, power, less) in cases {
+        assert_eq!((exp(x).to_bits(), exp_m1(x).to_bits()), (power, less), "{x}");
+    }
+}
+
+/// `e^x` past the range of `f32`, near 0, and for what is no number, as the platform has it.
+#[test]
+fn exp_edges() {
+    assert!(exp(f32::NAN).is_nan() && exp_m1(f32::NAN).is_nan());
+    for (x, power, less) in [
+        (f32::INFINITY, f32::INFINITY, f32::INFINITY),
+        (f32::NEG_INFINITY, 0.0, -1.0),
+        (89.0, f32::INFINITY, f32::INFINITY),
+        (-110.0, 0.0, -1.0),
+        (0.0, 1.0, 0.0),
+        // A subnormal number, and the smallest one: `e^x - 1` is `x` itself.
+        (1e-40, 1.0, 1e-40),
+        (-1e-45, 1.0, -1e-45),
+    ] {
+        assert_eq!((exp(x), exp_m1(x)), (power, less), "{x:e}");
+    }
+    // The largest and the smallest powers that `f32` holds. The second is subnormal.
+    assert!(exp(88.72).is_finite());
+    assert!(exp(-100.0) > 0.0 && exp(-100.0) < f32::MIN_POSITIVE);
+}

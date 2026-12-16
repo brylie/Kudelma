@@ -42,7 +42,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Players** (`players`) | 2, 3, 4, 6, 8, or 12 | 8 | How many play. Each one costs as much as a Bowed String. |
 | **Difference** (`difference`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the players differ in tuning, time, bow, and body. |
 | **Vibrato** (`vibrato`) | 0 to 50 cents | 12 cents | How far each player's hand rocks, at a speed of their own. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke. |
 
 ## Panel
 
@@ -69,9 +69,9 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 
 It plays as [Bowed String](loom.acoustic.bowed-string.md) does, with the same controls for the bow. That page explains them. **Players** says how many play the part.
 
-Each player is a whole instrument, with a string, a bow, and a body. Nothing is copied or blurred. So eight players cost as much as eight Bowed Strings, and a chord of four notes with eight players is 32 instruments. If the engine is too busy, use fewer players.
+Each player is a whole instrument, with a string, a bow, and a body. Nothing is copied or blurred. So eight players cost as much as eight Bowed Strings, and a chord of four notes with eight players is 32 instruments. If the engine is too busy, use fewer players. 64 players take about a sixth of the time there is on the computer we measure on.
 
-At the same settings a section is 2 to 4 dB softer than one Bowed String. That leaves room for twelve players who move as one.
+At the same settings a section is 2 to 4 dB softer than one Bowed String. That leaves room for twelve players who move as one. Players come together and drift apart by chance, so some notes are louder than others, by up to 6 dB on the violas.
 
 **Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, and with **Vibrato** at 0, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
 
@@ -82,6 +82,7 @@ The face shows one bow for each player. They all move as the first player's does
 - **A section that grows:** assign a slow LFO to **Players**. Whoever joins or leaves fades, so there is no click.
 - **From one to many:** move **Difference** from 0% to 50%.
 - **A soft bed:** **Technique** at Trembling, **Position** far from the bridge, and some **Mute**.
+- **New players for each note:** cable the gate into **Trigger** of a [Random](loom.mod.random.md) too, and assign the random value to **Seed**. New players take their seats with each note, and stay until the next one.
 - **Two sections:** use two of them with a different **Seed**, and pan them apart.
 - **One arm for all:** an LFO into **Arm** draws every bow together.
 

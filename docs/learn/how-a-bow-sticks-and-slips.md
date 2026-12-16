@@ -37,4 +37,4 @@ A [plucked string](plucked-strings.md) can have its body's sound put into the pl
 ## Further reading
 
 - K. Guettler, "On the creation of the Helmholtz motion in bowed strings", *Acta Acustica* 88, 2002, on how a clean start needs the right speed and weight.
-- J. O. Smith, *Physical Audio Signal Processing*, on bowed strings and waveguides.
+- J. O. Smith, *Physical Audio Signal Processing*, 2010, on bowed strings and waveguides.

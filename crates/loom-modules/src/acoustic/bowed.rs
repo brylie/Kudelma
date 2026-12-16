@@ -10,7 +10,7 @@ use loom_core::{
 use loom_dsp::bowed::Bowed;
 
 use super::bounded;
-use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player};
+use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, starts};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -35,7 +35,9 @@ static FACE: FaceSpec = FaceSpec {
 /// The controls: the player's, and the seed of the hair's noise.
 const PARAMS: [ParamSpec; CONTROLS + 1] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
-    let seed = seed_param("Picks the noise of the hair. The same seed gives the same noise.");
+    let seed = seed_param(
+        "Picks the noise of the hair. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke.",
+    );
     [a, b, c, d, e, f, g, h, i, seed]
 };
 
@@ -130,7 +132,7 @@ impl BowedString {
         }
     }
 
-    /// Draws the noise again from `seed`. What rings goes on.
+    /// Draws the noise again from `seed`, at the start of a note. What rings goes on.
     fn reseed(&mut self, seed: u32) {
         self.active = seed;
         self.string.reseed(word(seed, self.channel));
@@ -164,10 +166,10 @@ impl Module for BowedString {
         let (inputs, [out, bow, turn]) = io.split::<{ INPUTS.len() }, 3>();
         for i in 0..out.len() {
             let next = seed.map_or(i, self.seed, seed_from);
-            if next != self.active {
+            let (settings, play) = self.player.tick(i, &params, &inputs);
+            if next != self.active && starts(&play, &self.string) {
                 self.reseed(next);
             }
-            let (settings, play) = self.player.tick(i, &params, &inputs);
             out[i] = self.string.tick(&settings, play);
             bow[i] = self.string.used();
             turn[i] = trigger(self.string.turned());
@@ -178,7 +180,6 @@ impl Module for BowedString {
         let value = bounded(&BOWED_STRING.params[index], value);
         if index == Self::SEED {
             self.seed = seed_from(value);
-            self.reseed(self.seed);
         } else {
             self.player.set(index, value);
         }
@@ -197,6 +198,7 @@ impl Module for BowedString {
     /// At rest, with every control at its target, and the noise from its start (live
     /// patching spec, rule 7).
     fn reset(&mut self) {
+        self.active = self.seed;
         self.string.reset(word(self.active, self.channel));
         self.player.reset();
     }

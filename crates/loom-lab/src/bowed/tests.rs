@@ -1,4 +1,4 @@
-//! What the viola and its arm must do, beside what the lab's report measures.
+//! What the viola and its arm must do, apart from what the lab's report measures.
 
 use super::*;
 use crate::instrument::{catalogue, find};

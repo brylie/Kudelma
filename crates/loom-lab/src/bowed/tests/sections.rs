@@ -37,7 +37,7 @@ fn size(sound: &[f32]) -> f32 {
     (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
 }
 
-/// How much the level moves between pieces of 50 ms, beside its mean.
+/// How much the level moves between pieces of 50 ms, as a share of its mean.
 fn moves(sound: &[f32]) -> f32 {
     let sizes: Vec<_> = sound.as_chunks::<2_400>().0.iter().map(|piece| size(piece)).collect();
     let mean = sizes.iter().sum::<f32>() / sizes.len() as f32;
@@ -221,7 +221,8 @@ fn a_section_is_about_as_loud_as_one_player() {
     }
 }
 
-/// A dozen players who move as one, at full speed, stay below full scale.
+/// A dozen players who move as one, at full speed and the usual weight, stay below where
+/// a section's peaks start to bend, so this is their level by itself.
 #[test]
 fn a_dozen_as_one_stay_below_full_scale() {
     for (_, many) in PAIRS {
@@ -230,7 +231,7 @@ fn a_dozen_as_one_stay_below_full_scale() {
                 let set = [("players", 5.0), ("differ", 0.0), ("vibrato", 0.0), ("speed", speed)];
                 let sound = played(many, hz, 2.0, &set);
                 let peak = sound.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
-                assert!(peak < 0.95, "{many} at {hz} Hz and {speed} m/s: {peak}");
+                assert!(peak < 0.8, "{many} at {hz} Hz and {speed} m/s: {peak}");
             }
         }
     }

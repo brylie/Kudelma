@@ -8,7 +8,7 @@ use loom_core::{
 };
 use loom_dsp::bowed::section::{SEEDS, Section, Settings};
 
-use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, share};
+use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, share, starts};
 use super::{GLIDE, Knobs, bounded};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
@@ -80,7 +80,9 @@ const PARAMS: [ParamSpec; CONTROLS + 4] = {
         options: ParamOptions::DEFAULT,
     }
     .smooth(GLIDE);
-    let seed = seed_param("Picks the hands and the hair of the players. The same seed gives the same players.");
+    let seed = seed_param(
+        "Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke.",
+    );
     [a, b, c, d, e, f, g, h, i, players, difference, vibrato, seed]
 };
 
@@ -174,7 +176,7 @@ impl StringSection {
         }
     }
 
-    /// Draws the players again from `seed`. What rings goes on.
+    /// Draws the players again from `seed`, at the start of a note. What rings goes on.
     fn reseed(&mut self, seed: u32) {
         self.active = seed;
         self.section.reseed(&words_for(seed, self.channel));
@@ -213,10 +215,10 @@ impl Module for StringSection {
         let read = |index: usize, value: f32| bounded(&STRING_SECTION.params[index], value);
         for (i, out) in out.iter_mut().enumerate() {
             let next = seed.map_or(i, self.seed, seed_from);
-            if next != self.active {
+            let (each, play) = self.player.tick(i, &params, &inputs);
+            if next != self.active && (self.section.is_new() || starts(&play, self.section.leader())) {
                 self.reseed(next);
             }
-            let (each, play) = self.player.tick(i, &params, &inputs);
             let [own_difference, own_vibrato] = self.knobs.tick();
             let settings = Settings {
                 each,
@@ -232,10 +234,7 @@ impl Module for StringSection {
         let value = bounded(&STRING_SECTION.params[index], value);
         match index {
             Self::PLAYERS => self.players = value,
-            Self::SEED => {
-                self.seed = seed_from(value);
-                self.reseed(self.seed);
-            }
+            Self::SEED => self.seed = seed_from(value),
             _ => {
                 if !self.knobs.set(index, value) {
                     self.player.set(index, value);
@@ -259,6 +258,7 @@ impl Module for StringSection {
     /// At rest, with every control at its target, and the players from their start
     /// (live patching spec, rule 7).
     fn reset(&mut self) {
+        self.active = self.seed;
         self.section.reset(&words_for(self.active, self.channel));
         self.player.reset();
         self.knobs.settle();

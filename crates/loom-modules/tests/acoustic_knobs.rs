@@ -4,7 +4,7 @@ use loom_core::{
     Controller, EngineConfig, EngineParts, ModuleDescriptor, ModuleId, OutputSafety, create_engine, input, output,
     param,
 };
-use loom_modules::{acoustic, io, register_all, test_modules};
+use loom_modules::{acoustic, io, lfo::LFO, register_all, test_modules};
 use std::sync::Arc;
 
 /// Samples from the start of the note to the turn, and from there to the end.
@@ -98,4 +98,80 @@ fn a_modulated_knob_makes_no_click() {
         }
     }
     assert!(seen > 15, "only {seen} knobs glide");
+}
+
+/// A second of a bowed module from `gate`, `arm` in hertz (0 for a still one), and an LFO
+/// of `rate` hertz at full depth on Seed.
+fn with_moving_seed(descriptor: &'static ModuleDescriptor, gate: f32, arm: f32, rate: f32) -> Vec<f32> {
+    let mut registry = loom_core::Registry::new();
+    register_all(&mut registry).expect("built-ins");
+    test_modules::register(&mut registry).expect("test modules");
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    let mut parts = create_engine(Arc::new(registry), config);
+    #[expect(clippy::disallowed_methods, reason = "the module is one of a list")]
+    let (gate_in, arm_in, out, seed) = (
+        descriptor.input_key("gate"),
+        descriptor.input_key("arm"),
+        descriptor.output_key("out"),
+        descriptor.param_key("seed"),
+    );
+    let controller = &mut parts.controller;
+    let module = controller.add_module(descriptor).unwrap();
+    controller.set(module, seed, 30_000.0).unwrap();
+    let up = steady(controller, gate);
+    controller
+        .connect_ports(up, output!(test_modules::LINEAR, "out"), module, gate_in)
+        .unwrap();
+    let lfo = |controller: &mut Controller, rate: f32| {
+        let lfo = controller.add_module(&LFO).unwrap();
+        controller.set(lfo, param!(LFO, "rate"), rate).unwrap();
+        lfo
+    };
+    if arm > 0.0 {
+        let arm = lfo(controller, arm);
+        controller
+            .connect_ports(arm, output!(LFO, "out"), module, arm_in)
+            .unwrap();
+    }
+    let moving = lfo(controller, rate);
+    controller
+        .assign(moving, output!(LFO, "out"), module, seed, 1.0)
+        .unwrap();
+    let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(module, out, audio, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    controller.commit().unwrap();
+    render(&mut parts, 48_000)
+}
+
+/// An LFO on Seed leaves the sound whole. A held note takes one Seed, at its start, so it
+/// sounds the same to the last bit whether the LFO goes on from there fast or slowly.
+/// With the arm alone, each stroke takes one, with no click and no loss of level.
+#[test]
+fn a_moving_seed_leaves_the_sound_whole() {
+    let size = |sound: &[f32]| (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt();
+    for descriptor in [&acoustic::BOWED_STRING, &acoustic::STRING_SECTION] {
+        let id = descriptor.id;
+        let held = with_moving_seed(descriptor, 1.0, 0.0, 1.0);
+        assert!(size(&held) > 0.02, "{id}: {}", size(&held));
+        assert!(held == with_moving_seed(descriptor, 1.0, 0.0, 0.01), "{id}");
+        // A slow LFO moves the Seed too, from stroke to stroke, but hardly within one.
+        let still = with_moving_seed(descriptor, 0.0, 2.0, 0.01);
+        for rate in [1.0, 7.0] {
+            let moving = with_moving_seed(descriptor, 0.0, 2.0, rate);
+            assert!(moving != still, "{id}: {rate} Hz picks nothing new");
+            let level = size(&moving) / size(&still);
+            assert!((0.7..1.4).contains(&level), "{id} at {rate} Hz: {level}");
+            assert!(
+                bend(&moving) < 1.5 * bend(&still),
+                "{id} at {rate} Hz: {} {}",
+                bend(&moving),
+                bend(&still)
+            );
+        }
+    }
 }

@@ -53,7 +53,7 @@ Two modules in the category Acoustic, with the same controls for the player:
 | Body | 0 to 100% | 80% | From the string alone to the body alone |
 | Mute | 0 to 100% | 0% | A weight on the bridge |
 | Hair | 0 to 100% | 40% | How rough the bow's hair is, which is its noise |
-| Seed | 1 to 65535 | 1 | Picks the noise of the hair, and the players of a section |
+| Seed | 1 to 65535 | 1 | Picks the noise of the hair, and the players of a section. A new one begins with the next stroke (rule 15). |
 
 A section also has:
 
@@ -76,11 +76,11 @@ A section also has:
 9. **An instrument can play outside its normal range,** where the limits are not promised. The pitch stops at 30 Hz and at 4,410 Hz.
 10. **Each player in a section is a whole instrument.** Nothing is copied or blurred.
 11. **Bow goes up with one stroke and down with the next.** It tells the place on the bow, so a patch can see the turn coming. An endless bow goes up, or down when Speed is below 0 or the arm moves back. After each length it goes on from the other end.
-12. **Turn fires when the bow really begins to go the other way:** at its end, with a new stroke, also one after a rest, when the arm turns, with each tremble of a Trembling bow, and when Speed crosses 0. It does not fire for a Joined note, which goes on in the same bow, or for the first note. An endless bow has no end, so it never turns by itself.
+12. **Turn fires when the bow really begins to go the other way:** at its end, when the arm turns, with each tremble of a Trembling bow, and when Speed crosses 0. With Bow length at Turns, a new stroke turns it too, also one after a rest. It does not fire for a Joined note, which goes on in the same bow, or for the first note. An endless bow has no end and goes on the same way with a new stroke, so only the arm, Speed, and Trembling turn it.
 13. **A new Instrument plays at once,** and what rang fades in a few milliseconds. *Why not at the next note, as on a plucked string:* an arm that moves has no note to wait for.
-14. **Players who join or leave a section fade in 20 ms,** and the level follows how many are heard. A player who joins uses the first player's technique until the next note.
-15. **The same Seed gives the same sound.** Each voice has its own noise and its own players, and the Seed decides how each player differs.
-16. **A section is about as loud as one player,** so one module can take the other's place. At the usual settings it is 2 to 4 dB softer. *Why not the same:* twelve players who move as one must stay below full scale, and at full bow speed they come to about 0.9. A peak above 0.8 bends softly and never reaches full scale. Only an arm that is thrown about brings a section there.
+14. **Players who join or leave a section fade in 20 ms,** and the level follows how many are heard. A player who joins uses the first player's technique until the next note. Their bow starts at the same place, goes the same way, and trembles in step with the first player's.
+15. **The same Seed gives the same sound.** Each voice has its own noise and its own players, and the Seed decides how each player differs. A new Seed begins with the next note, for the noise of the hair and for the players alike. With the arm alone it begins when the bow next starts, from rest or as it turns, at most 20 times a second. *Why not at once:* other players bring other bodies, which must be built. An LFO on Seed would build them at every sample, and nothing would sound. So a random value for each note gives new players for each note.
+16. **A section is about as loud as one player,** so one module can take the other's place. At the usual settings it is 2 to 4 dB softer (measured 2026-12-16; the [first sketch](../research/2026-12-16-string-sections.md) was 4 to 7 dB softer). *Why not the same:* twelve players who move as one must stay below full scale. At full bow speed and the usual Weight they come to 0.45 at most, and with a heavy one to 0.83 at most, from each instrument's lowest note up. A peak above 0.8 bends softly and never reaches full scale. A heavy, fast bow hardly comes to the bend within the range, and an arm that is thrown about does. Far below the range, where nothing is promised (rule 9), a heavy, fast bow would pass full scale without it: twelve erhus come to 1.11 at 64 Hz, and to 1.39 at 32 Hz.
 17. **The bodies of the erhu and the viola da gamba are our own numbers,** and the help page says so plainly.
 
 ### Face
@@ -110,7 +110,7 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
 
 ## Acceptance criteria
 
-- [x] Each instrument meets the [limits](physical-instruments.md#limits), and each semitone of its normal range is within 5 cents. A section counts its cost and memory for each player. One player costs 0.25% of real time. 64 players in sections are just over the limit of 16%: they cost 16.7% when 128 play, and about 18% when 512 play. These small differences in sound are known too. The lab's tolerances stay as they are, and the modules ship with them (Brylie, 2026-12-16):
+- [x] Each instrument meets the [limits](physical-instruments.md#limits), and each semitone of its normal range is within 5 cents. A section counts its cost and memory for each player. One player costs 0.25% of real time. 64 players in sections are just over the limit of 16%: they cost 16.7% when 128 play, and about 18% when 512 play. *Why:* every hand rocks, so the pitch of each string moves all the time, and its filters follow it. A small movement gets a new loss filter at every eighth look, 188 times a second at 48 kHz. That makes a player a little dearer than a single string. These small differences in sound are known too. The lab's tolerances stay as they are, and the modules ship with them (Brylie, 2026-12-16):
   - **Nearly the same sound at 96 kHz.** The lab proposes 1.5 dB in each octave. The highest notes differ by more: the violin 3.1 dB, the viola 1.6 dB, the erhu 2.8 dB, and 3.3 dB at 44.1 kHz. Sections of violins differ by 3.0 dB, and of violas by 1.8 dB. *Why:* a period of a high note has few samples, so the slip and the body's highest cut differ a little from rate to rate. At 44.1 kHz all but the erhu and a section of violins (2.2 dB) are within 1.5 dB.
   - **Even loudness in a section.** The softest and the loudest note of the violas are 6.0 dB apart, which is the lab's tolerance itself. The violins are 5.1 dB apart, and one player about 1 dB. *Why:* players who differ come together and drift apart by chance.
 - [x] A keyboard alone plays it, and so does an LFO on Arm alone.

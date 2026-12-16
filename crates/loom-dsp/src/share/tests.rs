@@ -42,7 +42,7 @@ fn a_cut_sound_fades_from_where_it_was() {
     assert_eq!(end, Some(0.0));
 }
 
-/// Two equal losses halve the time, and a slow one hardly matters beside a fast one.
+/// Two equal losses halve the time, and a slow one hardly matters next to a fast one.
 #[test]
 fn two_losses_are_faster_than_one() {
     assert_eq!(both(2.0, 2.0), 1.0);

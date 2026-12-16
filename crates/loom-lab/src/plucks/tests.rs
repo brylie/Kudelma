@@ -1,4 +1,4 @@
-//! What each plucked string must do, beside what the lab's report measures.
+//! What each plucked string must do, apart from what the lab's report measures.
 
 mod wire;
 

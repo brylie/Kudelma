@@ -4,7 +4,7 @@ use crate::acoustic;
 use loom_core::{ParamKey, param};
 
 /// The acoustic set's part of [`super::MULTIPLES`]: how big it is and how long
-/// it rings beside the real one are ratios. The
+/// it rings next to the real one are ratios. The
 /// speed of the stick over the distance of the notches is how often it ticks, which
 /// is heard as a frequency is.
 pub(super) const MULTIPLES: &[ParamKey] = &[
