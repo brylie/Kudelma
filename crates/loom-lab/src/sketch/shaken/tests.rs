@@ -120,8 +120,7 @@ fn more_beads_are_not_much_louder() {
     }
 }
 
-/// The stick gives two pushes for each notch it passes, and stops at the end of
-/// the notches.
+/// Each notch knocks the stick once, and it stops at the end of the notches.
 #[test]
 fn the_stick_passes_every_notch() {
     let mut stick = Scraped::new(&GUIRO, RATE);
@@ -146,7 +145,7 @@ fn the_stick_passes_every_notch() {
     }
     // 0.25 m of notches 5 mm apart, at 0.5 m/s. The stick slides a little
     // before it comes to rest.
-    assert!((100..=103).contains(&pushes), "{pushes} pushes");
+    assert!((50..=52).contains(&pushes), "{pushes} pushes");
     assert!((0.48..0.58).contains(&(end as f32 / RATE)), "{end}");
 }
 

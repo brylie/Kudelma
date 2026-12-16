@@ -10,10 +10,9 @@
 //! burst of noise for the hits. Here each hit is one push on the modes, and
 //! thousands of them make the noise.
 //!
-//! **Scraped.** A stick runs over notches, and each gives two pushes, one up
-//! the slope and one off the top (N. Iwatsuki and K. Morikawa, *Journal of
-//! System Design and Dynamics* 2(2), 2008, measured on wooden güiros). So the
-//! ticks come as fast as the stick moves.
+//! **Scraped.** A stick runs over notches, and each knocks it once, as any
+//! bump does that a thing slides over (K. van den Doel and others, *Proc.
+//! SIGGRAPH*, 2001). So the ticks come as fast as the stick moves.
 //!
 //! **The hand.** One control is where the hand is. Moving it shakes the
 //! instrument, by how sharply it turns, or scrapes it, by how far it goes. A
@@ -243,7 +242,7 @@ pub const SLEIGH_BELLS_ENTRY: Entry = entry!(
 pub const GUIRO_ENTRY: Entry = entry!(
     "guiro",
     "Güiro",
-    "A stick over notches, two pushes for each: N. Iwatsuki and K. Morikawa, J. System Design and Dynamics 2(2), 2008; regions of its modes from S. Lakatos et al., ARLO, 2000",
+    "A stick knocked once by each notch, and its loudness: K. van den Doel et al., SIGGRAPH, 2001; regions of its modes from S. Lakatos et al., ARLO, 2000",
     GUIRO_CONTROLS,
     |rate| Box::new(Scraped::new(&GUIRO, rate))
 );
@@ -465,14 +464,14 @@ const FASTEST: f32 = 2.5;
 
 /// Pushes in a second at which a tick is as loud as set: a middle stroke over
 /// middle notches.
-const TICKS: f32 = 240.0;
+const TICKS: f32 = 120.0;
 
 /// One scraped instrument.
 struct Scraped {
     rate: f32,
     shell: Shell,
     hand: Hand,
-    /// How many half notches the stick has passed, with its place between two.
+    /// Where the stick is between two notches, from 0 to 1.
     passed: f32,
     /// How far the note's own stroke can still go, in metres.
     left: f32,
@@ -481,24 +480,21 @@ struct Scraped {
     start: f32,
     velocity: f32,
     seed: u32,
-    /// Whether the next push is the one up the slope.
-    slope: bool,
 }
 
 impl Scraped {
-    /// A stick that rests on the notches.
+    /// A stick that rests between two notches.
     fn new(kind: &'static Kind, rate: f32) -> Self {
         Self {
             rate,
             shell: Shell::new(kind, rate),
             hand: Hand::new(rate),
-            passed: 0.0,
+            passed: 0.5,
             left: 0.0,
             speed: 0.0,
             start: per_sample(0.012, rate),
             velocity: 0.0,
             seed: 88_172_645,
-            slope: true,
         }
     }
 }
@@ -520,7 +516,7 @@ impl Instrument for Scraped {
         // The range from -1 to 1 is the whole length.
         let moved = (moved.abs() * 0.5 * LENGTH).min(FASTEST);
         let speed = self.speed + moved;
-        let often = 2.0 * speed / (notches * 0.001);
+        let often = speed / (notches * 0.001);
         self.passed += often / self.rate;
         if self.passed >= 1.0 {
             self.passed = self.passed.fract();
@@ -528,10 +524,8 @@ impl Instrument for Scraped {
             // den Doel and others, *Proc. SIGGRAPH*, 2001). The stick is
             // pressed as hard as the key, and the hand alone presses halfway.
             let force = if self.speed > moved { self.velocity } else { 0.5 };
-            let size = if self.slope { 1.0 } else { 0.45 };
-            self.slope = !self.slope;
             let rough = 1.0 + 0.3 * next_white(&mut self.seed);
-            let strength = size * rough * force * speed.sqrt() * evens(TICKS, often, ring);
+            let strength = rough * force * speed.sqrt() * evens(TICKS, often, ring);
             (0..self.shell.kind.modes.len()).for_each(|k| self.shell.ring.hit(k, strength));
         }
         self.shell.ring.tick(0.0, 1.0)
