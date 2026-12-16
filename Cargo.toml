@@ -183,8 +183,14 @@ debug = "line-tables-only"
 # Third-party crates build without debug info in dev and test builds. Less
 # debug info means less to write, to link, and to keep on disk in every
 # worktree's target folder.
+#
+# They are optimised, because the tests of the app lay out, shape, and draw
+# text in every process, and most of that work is in these crates. They build
+# once and sccache shares them between worktrees, so this costs no time after
+# an edit (docs/benchmarks/2026-12-15-local-test-run.md).
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
 
 [profile.release]
 debug = 1
@@ -215,6 +221,28 @@ opt-level = 3
 
 [profile.dev.package.rtrb]
 opt-level = 3
+
+# The UI crates under the app, for its tests: each one opens a window in a
+# process of its own. Level 1 takes most of the gain. `loom-app` itself
+# stays unoptimised: it is the largest crate and the one edited most, and
+# optimising it too saved little more.
+[profile.dev.package.loom-canvas]
+opt-level = 1
+
+[profile.dev.package.loom-patch]
+opt-level = 1
+
+[profile.dev.package.loom-picture]
+opt-level = 1
+
+[profile.dev.package.loom-style]
+opt-level = 1
+
+[profile.dev.package.loom-ui]
+opt-level = 1
+
+[profile.dev.package.loom-ui-core]
+opt-level = 1
 
 # Tests also read and write patches of megabytes, and check licence
 # expressions. Unoptimised, these crates run several times slower: their

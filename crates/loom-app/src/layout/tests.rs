@@ -539,11 +539,11 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
     assert_no_overlap(&parts.controller, &positions);
 }
 
-/// The library's picture shows a patch as the app does: for every patch in
-/// the library, the same tiles with the same names, at the same places and
-/// sizes, and lines between the same pairs (patch-library.md, The picture).
+/// The library's picture shows the patch the app does: for every patch in
+/// the library, the same modules with the same names, and lines between the
+/// same pairs (patch-library.md, The picture).
 #[test]
-fn the_picture_has_the_tiles_of_the_canvas() {
+fn the_picture_has_the_modules_of_the_canvas() {
     let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let mut checked = 0;
     for entry in std::fs::read_dir(folder).unwrap() {
@@ -551,67 +551,91 @@ fn the_picture_has_the_tiles_of_the_canvas() {
         if path.extension().is_none_or(|e| e != "ron") {
             continue;
         }
-        let text = std::fs::read_to_string(&path).unwrap();
-        // As saved, and as a patch with no positions.
-        for keep in [true, false] {
-            let mut patch = loom_patch::Patch::from_ron(&text).unwrap();
-            if !keep {
-                patch.modules.iter_mut().for_each(|module| module.position = None);
-            }
-            let prepared = patch
-                .prepare(loom_modules::registry(), EngineConfig::default(), None)
-                .unwrap();
-            let hierarchy = &prepared.hierarchy;
-            let controller = &prepared.parts.controller;
-            let (mut positions, mut sizes) = (BTreeMap::new(), BTreeMap::new());
-            for (id, layout) in hierarchy.layouts(&prepared.patch) {
-                layout.position.map(|at| positions.insert(id.0, at));
-                layout.size.map(|size| sizes.insert(id.0, size));
-            }
-            auto_layout_levels(controller, hierarchy, &sizes, &mut positions);
-            let scene = crate::scene::build(controller, hierarchy, &ModulePath::root(), &positions, &sizes);
+        let patch = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let prepared = patch
+            .prepare(loom_modules::registry(), EngineConfig::default(), None)
+            .unwrap();
+        let hierarchy = &prepared.hierarchy;
+        let controller = &prepared.parts.controller;
+        let (mut positions, sizes) = (BTreeMap::new(), BTreeMap::new());
+        auto_layout_levels(controller, hierarchy, &sizes, &mut positions);
+        let scene = crate::scene::build(controller, hierarchy, &ModulePath::root(), &positions, &sizes);
 
-            let level = loom_picture::Level::new(&prepared);
-            let mut shown: Vec<_> = scene
-                .modules()
-                .iter()
-                .map(|m| (m.id, m.title.clone(), m.icon, m.bounds()))
-                .collect();
-            shown.sort_by_key(|tile| tile.0);
-            let drawn: Vec<_> = level
-                .tiles
-                .iter()
-                .map(|t| (t.id, t.title(), t.icon, t.bounds))
-                .collect();
-            assert_eq!(drawn, shown, "{} keep {keep}", path.display());
+        let level = loom_picture::Level::new(&prepared);
+        let mut shown: Vec<_> = scene.modules().iter().map(|m| (m.id, m.title.clone())).collect();
+        shown.sort();
+        let drawn: Vec<_> = level.tiles.iter().map(|t| (t.id, t.title())).collect();
+        assert_eq!(drawn, shown, "{}", path.display());
 
-            let map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
-            let mut lines: Vec<_> = map
-                .drawing
-                .lines
-                .iter()
-                .map(|line| match line.kind {
-                    loom_canvas::MapLineKind::Signal(role) => (line.from, line.to, Some((role, line.stereo))),
-                    loom_canvas::MapLineKind::Assignment { .. } => (line.from, line.to, None),
-                })
-                .collect();
-            let mut links: Vec<_> = level
-                .links
-                .iter()
-                .map(|link| match link.kind {
-                    loom_picture::LinkKind::Cable { stereo } => (link.from, link.to, Some((link.signal, stereo))),
-                    loom_picture::LinkKind::Modulation { .. } => (link.from, link.to, None),
-                })
-                .collect();
-            let key = |line: &(u32, u32, Option<_>)| (line.0, line.1, line.2.is_some());
-            lines.sort_by_key(key);
-            // The picture draws one line per modulated pair, the map one per
-            // assignment.
-            lines.dedup();
-            links.sort_by_key(key);
-            assert_eq!(links, lines, "{} keep {keep}", path.display());
-            checked += 1;
-        }
+        let map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
+        let mut lines: Vec<_> = map
+            .drawing
+            .lines
+            .iter()
+            .map(|line| match line.kind {
+                loom_canvas::MapLineKind::Signal(role) => (line.from, line.to, Some((role, line.stereo))),
+                loom_canvas::MapLineKind::Assignment { .. } => (line.from, line.to, None),
+            })
+            .collect();
+        let mut links: Vec<_> = level
+            .links
+            .iter()
+            .map(|link| match link.kind {
+                loom_picture::LinkKind::Cable { stereo } => (link.from, link.to, Some((link.signal, stereo))),
+                loom_picture::LinkKind::Modulation { .. } => (link.from, link.to, None),
+            })
+            .collect();
+        let key = |line: &(u32, u32, Option<_>)| (line.0, line.1, line.2.is_some());
+        lines.sort_by_key(key);
+        // The picture draws one line per modulated pair, the map one per
+        // assignment.
+        lines.dedup();
+        links.sort_by_key(key);
+        assert_eq!(links, lines, "{}", path.display());
+        checked += 1;
     }
     assert!(checked > 0);
+}
+
+/// A module's own icon is found by its ID. Every module a player can add has
+/// one, and every icon file names a module (ADR-0088). A slot role is no
+/// module, so it has none.
+#[test]
+fn every_module_has_an_icon() {
+    let registry = loom_modules::registry();
+    let modules: std::collections::BTreeSet<&str> = registry
+        .iter()
+        .filter(|d| !registry.is_internal(d.id) && !d.id.starts_with("test."))
+        .map(|d| d.id)
+        .collect();
+    let missing: Vec<_> = modules
+        .iter()
+        .filter(|id| loom_style::module_icon(id).is_none())
+        .collect();
+    assert!(missing.is_empty(), "{} with no icon: {missing:?}", missing.len());
+}
+
+/// Every icon file is named by a module, and no two module icons look the
+/// same at the size the picture draws them.
+#[test]
+fn the_module_icons_are_modules_and_differ() {
+    let registry = loom_modules::registry();
+    let picture = loom_style::DARK.picture;
+    let mut covers: Vec<(&str, Vec<u8>)> = Vec::new();
+    for id in loom_style::module_icon_ids() {
+        assert!(registry.iter().any(|d| d.id == id), "{id}.svg names no module");
+        let (stroke, fill) = loom_style::module_icon(id).unwrap();
+        let cover = loom_ui::paint::icon_coverage(
+            loom_ui::paint::VectorIcon { stroke, fill },
+            loom_style::Icons::GRID,
+            picture.icon as u32,
+            picture.icon_stroke,
+            0,
+        );
+        assert!(cover.iter().any(|&pixel| pixel > 127), "{id} draws nothing");
+        for (other, seen) in &covers {
+            assert_ne!(seen, &cover, "{id} looks like {other}");
+        }
+        covers.push((id, cover));
+    }
 }

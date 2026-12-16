@@ -8,6 +8,7 @@ mod canvas;
 mod chrome;
 mod faces;
 mod icons;
+mod picture;
 mod roles;
 mod surfaces;
 mod swatches;
@@ -27,6 +28,7 @@ pub use faces::{
     FaceWell, Faces,
 };
 pub use icons::Icons;
+pub use picture::Picture;
 pub use roles::Roles;
 pub use surfaces::Surfaces;
 pub use swatches::{SwatchBase, Swatches};

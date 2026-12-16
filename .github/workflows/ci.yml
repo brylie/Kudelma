@@ -155,16 +155,17 @@ jobs:
 
   # Line coverage, in shards. Each shard runs one part of the tests with
   # coverage (nextest's `--partition`) and writes its lcov report; the
-  # Coverage job merges them. Every shard builds every test binary, about 2
-  # minutes, so more shards save less each. The shards are CI's only test
-  # run, on Linux, at the pull request's head commit (not the merge commit).
+  # Coverage job merges them. Every shard builds every test binary, about 3
+  # minutes, so more shards save less each. The shards and the Module sweeps
+  # job are CI's only test run, on Linux, at the pull request's head commit
+  # (not the merge commit).
   # macOS and Windows are not tested in CI during the early alpha: their
   # test jobs come back before the first release build (release.yml builds
   # for both). Until then the macOS-only paths (Metal drawing, reduced
   # motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by
   # `mise run check` on a Mac, and the Windows-only paths not at all.
   coverage-shard:
-    name: Coverage tests (${{ matrix.shard }}/4)
+    name: Coverage tests (${{ matrix.shard }}/3)
     timeout-minutes: 25
     runs-on: ubuntu-latest
     strategy:
@@ -173,7 +174,7 @@ jobs:
         # The one place that sets the number of shards. Each shard writes
         # the count (strategy.job-total) beside its report, and the Coverage
         # job checks that it got that many reports.
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -203,6 +204,10 @@ jobs:
         with:
           shared-key: coverage
           save-if: ${{ matrix.shard == 1 }}
+      # Some runners take several times longer for the same audio tests.
+      # The log says which processor this one has.
+      - name: Processor
+        run: lscpu | grep -E 'Model name|^CPU\(s\)'
       # Runs this shard's tests with nextest (its `ci` profile writes a JUnit
       # report for Codecov). Doc tests are not measured; the Doc tests job
       # runs them.
@@ -210,6 +215,8 @@ jobs:
         run: mise run coverage-tests
         env:
           LOOM_COVERAGE_PARTITION: slice:${{ matrix.shard }}/${{ strategy.job-total }}
+          # The Module sweeps job runs the sweeps, without coverage.
+          LOOM_COVERAGE_SKIP_SWEEPS: "1"
           # The drawing tests (crates/loom-app/tests/screenshot.rs, the
           # harness's captures, and the layout comparison) must draw and
           # compile canvas.wgsl, and fail, naming the cause, if no adapter is
@@ -241,6 +248,39 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+  # The tests the shards leave out: every module through bad, huge, reset,
+  # and copied input, with no coverage. They render audio one frame at a
+  # time, where counting every line costs the most, and they were about half
+  # of the shards' test time. `LOOM_SWEEPS` in mise.toml is the one list of
+  # them, so every test runs in exactly one of the two jobs. The crate needs
+  # no system packages.
+  sweeps:
+    name: Module sweeps
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The same commit as the shards.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: jdx/mise-action@v5
+      - uses: Swatinem/rust-cache@v2
+      # Some runners take several times longer for the same audio tests.
+      # The log says which processor this one has.
+      - name: Processor
+        run: lscpu | grep -E 'Model name|^CPU\(s\)'
+      - name: Module sweeps
+        run: mise run sweeps
+      # The Coverage job sends it to Codecov with the shards' results.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: module-sweeps
+          path: target/nextest/ci/junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
   # Merges the shards' reports and fails under LOOM_COVERAGE_MIN percent
   # (mise.toml), the same minimum as the "Restrict code coverage" rule of the
   # main branch ruleset, and is part of "CI success", which the ruleset
@@ -249,7 +289,7 @@ jobs:
   # Docs: https://docs.github.com/en/code-security/how-tos/maintain-quality-code/set-up-code-coverage
   coverage:
     name: Coverage
-    needs: coverage-shard
+    needs: [coverage-shard, sweeps]
     if: ${{ !cancelled() }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -272,7 +312,7 @@ jobs:
         run: python -m unittest discover -s scripts/tests -p test_coverage_merge.py
       - uses: actions/download-artifact@v7
         with:
-          pattern: coverage-shard-*
+          pattern: "{coverage-shard-*,module-sweeps}"
           path: shards
       # Writes target/coverage/lcov.info, cobertura.xml, and coverage.txt,
       # and fails under LOOM_COVERAGE_MIN, or if a shard's report is missing
@@ -338,7 +378,7 @@ jobs:
           files: target/coverage/lcov.info
           disable_search: true
           fail_ci_if_error: false
-      # Every shard's JUnit report, also after a test failure, so Codecov
+      # Every shard's JUnit report, and the sweeps', also after a test failure, so Codecov
       # shows which tests failed.
       - name: Test result files
         id: junit
@@ -528,7 +568,7 @@ jobs:
   ci-success:
     name: CI success
     if: always()
-    needs: [lint, build, coverage-shard, coverage, doctest, loopback]
+    needs: [lint, build, coverage-shard, sweeps, coverage, doctest, loopback]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

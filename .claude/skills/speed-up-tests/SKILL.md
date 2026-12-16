@@ -51,7 +51,7 @@ On macOS, run the test binary alone and sample it (`$BIN NAME --exact --test-thr
 |---|---|---|
 | **Harness overhead** | `malloc`, `free`, `memmove`, setup per block, outside the module's `process` | Reuse buffers and tables across blocks; walk sorted changes by index (`loom_core::testing::Runner`, `loom-test`'s `run_span`) |
 | **Quadratic in the code under test** | A scan per item: `iter().any`, `find` over all, `contains_key` inside a loop over all | Fix the production code. Use the one-pass helper if one exists. Add a test that compares the new code with the plain scan on random inputs, and check that a mutant fails it |
-| **Unoptimised dependency** | Time in a third-party crate's bounds or precondition checks | `[profile.dev.package.NAME] opt-level = 3` in the root `Cargo.toml`, as `rtrb`, `ron`, `serde_core`, and `spdx` have |
+| **Unoptimised dependency** | Time in a third-party crate's bounds or precondition checks | Third-party crates build at level 2 in tests. For one that is still hot, `[profile.dev.package.NAME] opt-level = 3` in the root `Cargo.toml`, as `rtrb`, `ron`, `serde_core`, and `spdx` have |
 | **Real sleep or timeout** | Wall time with no CPU | Inject the limit or the clock (as `Clipboard::with_read_limit` does) |
 | **Longer render than the theory needs** | The time is the module's own work | Shorten it with a reason from theory, and show the reason with numbers. For example, a 60 s decay holds 99% of its steady energy after 20 s, and a tail's T60 comes from its slope over 10 s |
 | **More cases than the claim needs** | A count far above what proves the claim | Keep the claim's shape. A step counter that proves linear work proves it at 2,000 as well as at 20,000 |

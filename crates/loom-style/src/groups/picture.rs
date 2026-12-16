@@ -1,0 +1,34 @@
+//! The picture of a patch: a map of small squares, each with its module's
+//! icon (patch-library.md, The picture).
+
+crate::group! {
+    /// The picture of a patch. Its colours are the canvas's.
+    pub struct Picture {
+        /// A square's side.
+        square: Size,
+        /// A square's corner radius.
+        radius: Radius,
+        /// The side of the icon in a square.
+        icon: Size,
+        /// The width of the icon's stroke.
+        icon_stroke: Stroke,
+        /// The space between two columns.
+        column_gap: Spacing,
+        /// The least space between two columns, in a picture that would be
+        /// too wide.
+        least_column_gap: Spacing,
+        /// From the top of one square to the top of the next below it.
+        row: Size,
+        /// The space between two lanes.
+        lane: Spacing,
+        /// The least space between a lane and a square, or the name above
+        /// it, in the same column.
+        clear: Spacing,
+        /// The space around everything.
+        margin: Spacing,
+        /// A line that carries one side.
+        line: Stroke,
+        /// A line that carries stereo.
+        stereo_line: Stroke,
+    }
+}

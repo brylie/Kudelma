@@ -1,7 +1,6 @@
 use super::*;
-use loom_picture::{Fit, Level, LevelTile, Link, LinkKind};
+use loom_picture::{Level, LevelTile, Link, LinkKind, SITE_WIDTH, TileIcon};
 use loom_style::{DARK, SignalRole};
-use loom_ui_core::{Point, Rect, Size};
 
 /// Two tiles named `name`, joined one way by modulation.
 fn drawing(name: &str) -> Drawing {
@@ -9,8 +8,8 @@ fn drawing(name: &str) -> Drawing {
         id,
         name: name.to_string(),
         number: None,
-        icon: Some("notes_and_pitch"),
-        bounds: Rect::new(Point::new(id as f32 * 300.0, 0.0), Size::new(240.0, 160.0)),
+        icon: TileIcon::Module("test.no-drawing"),
+        sink: false,
         sub_patch: false,
     });
     let level = Level {
@@ -22,7 +21,7 @@ fn drawing(name: &str) -> Drawing {
             signal: SignalRole::Modulation,
         }],
     };
-    Drawing::new(&level, &DARK, Fit::SITE)
+    Drawing::new(&level, &DARK, SITE_WIDTH)
 }
 
 /// A name written by someone else stays text: it cannot add to the file.
@@ -34,21 +33,26 @@ fn names_are_escaped() {
     assert!(file.contains("&lt;/title&gt;") && file.contains("a &amp; b"), "{file}");
 }
 
-/// The file holds a box, a name, and an icon per tile, over the lines, with
-/// the style's colours, and the lines again, faintly, inside the boxes but
-/// under the names.
+/// The file holds a square, a name, and an icon per tile, over the lines,
+/// with the style's colours.
 #[test]
 fn the_file_draws_tiles_over_dashed_lines() {
-    let file = svg(&drawing("MIDI Note"), &DARK, "Title", "Words");
-    assert_eq!(file.matches("<title>MIDI Note</title>").count(), 2);
-    assert_eq!(file.matches(">MIDI Note</text>").count(), 2);
+    let file = svg(&drawing("Note"), &DARK, "Title", "Words");
+    assert_eq!(file.matches("<title>Note</title>").count(), 2);
+    assert_eq!(file.matches(">Note</text>").count(), 2);
     assert_eq!(file.matches("fill-rule=\"evenodd\"").count(), 2);
     let line = file.find("stroke=\"#E86AC8\"").unwrap();
-    let again = file.find("<use href=\"#lines\" opacity=\"0.35\"/>").unwrap();
-    let boxes = file.find("<title>MIDI Note").unwrap();
-    assert!(
-        line < boxes && boxes < again && again < file.find("<text").unwrap(),
-        "{file}"
-    );
+    let squares = file.find("<title>Note").unwrap();
+    assert!(line < squares && squares < file.find("<text").unwrap(), "{file}");
     assert!(file[line..].contains("stroke-dasharray=\"4.0\""), "{file}");
+}
+
+/// An empty slot is a dashed outline.
+#[test]
+fn an_empty_slot_is_an_outline() {
+    let outlines = |file: &str| file.matches("fill=\"none\" stroke-dasharray=\"4\"/>").count();
+    let mut level = drawing("Filter");
+    assert_eq!(outlines(&svg(&level, &DARK, "", "")), 0);
+    level.tiles[0].icon = None;
+    assert_eq!(outlines(&svg(&level, &DARK, "", "")), 1);
 }

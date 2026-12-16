@@ -93,6 +93,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Layered polysynth, 2026-11-16](benchmarks/2026-11-16-polysynth-large.md) | The second reference patch, a layered 8-voice synth of 96 modules and 553 module runs per block, as a share of real time (NFR-PERF-01) |
 | [Browser and matrix value change, 2026-11-29](benchmarks/2026-11-29-browser-matrix-value-change.md) | One value change with the module browser over 1,000 entries and a full modulation matrix, with memory and the browser's first build (ui-layer.md, phase 3) |
 | [Per-sample costs, 2026-12-03](benchmarks/2026-12-03-engine-per-sample-costs.md) | The cheaper logarithmic mapping on modulated parameters, holding a finite result, and the typed state keys (#387, #634, #452) |
+| [Local test run, 2026-12-15](benchmarks/2026-12-15-local-test-run.md) | A full test run before and after optimising the UI and third-party crates in test builds, with build times and queue waits |
 
 ## How to read requirement IDs
 

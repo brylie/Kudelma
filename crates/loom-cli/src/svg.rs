@@ -1,6 +1,6 @@
 //! A drawing written as an SVG file.
 
-use loom_picture::{BEHIND, Drawing};
+use loom_picture::{Drawing, Step};
 use loom_style::{Icons, Style};
 use loom_ui_core::Color;
 use std::fmt::Write;
@@ -42,20 +42,22 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
     )?;
     writeln!(out, r#"<g id="lines" fill="none">"#)?;
     for line in &drawing.lines {
-        let [a, b, c, d] = line.points;
+        write!(out, r#"<path d="M{:.1} {:.1}"#, line.start.x, line.start.y)?;
+        for step in &line.steps {
+            match step {
+                Step::Line(to) => write!(out, "L{:.1} {:.1}", to.x, to.y)?,
+                Step::Curve([a, b, to]) => write!(
+                    out,
+                    "C{:.1} {:.1} {:.1} {:.1} {:.1} {:.1}",
+                    a.x, a.y, b.x, b.y, to.x, to.y
+                )?,
+            }
+        }
         write!(
             out,
-            r#"<path d="M{:.1} {:.1}C{:.1} {:.1} {:.1} {:.1} {:.1} {:.1}" stroke="{}" stroke-width="{:.2}""#,
-            a.x,
-            a.y,
-            b.x,
-            b.y,
-            c.x,
-            c.y,
-            d.x,
-            d.y,
+            r#"" stroke="{}" stroke-width="{:.2}""#,
             hex(line.colour),
-            line.width,
+            line.width
         )?;
         if let Some(dash) = line.dash {
             write!(out, r#" stroke-dasharray="{dash:.1}""#)?;
@@ -63,7 +65,7 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
         writeln!(out, "/>")?;
     }
     writeln!(out, "</g>")?;
-    let mut shapes = String::new();
+    let picture = &style.picture;
     writeln!(
         out,
         r#"<g fill="{}" stroke="{}" stroke-width="{:.1}">"#,
@@ -72,55 +74,58 @@ fn write(out: &mut String, drawing: &Drawing, style: &Style, title: &str, descri
         map.tile_edge
     )?;
     for tile in &drawing.tiles {
-        let rect = tile.bounds;
-        let shape = format!(
-            r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}"/>"#,
-            rect.x, rect.y, rect.width, rect.height, map.radius,
-        );
-        writeln!(out, "<g><title>{}</title>{shape}</g>", escape(&tile.title))?;
-        shapes += &shape;
+        // An edge of one pixel is sharp when it is half a pixel in.
+        let (rect, inset) = (tile.square, map.tile_edge / 2.0);
+        let empty = match tile.icon {
+            Some(_) => "",
+            None => r#" fill="none" stroke-dasharray="4""#,
+        };
+        writeln!(
+            out,
+            r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}"{empty}/></g>"#,
+            escape(&tile.title),
+            rect.x + inset,
+            rect.y + inset,
+            rect.width - 2.0 * inset,
+            rect.height - 2.0 * inset,
+            picture.radius,
+        )?;
     }
     writeln!(out, "</g>")?;
-    // The lines again, faintly, inside the tiles only: a line that goes in
-    // at one side of a tile and out at another is seen to pass behind it.
-    writeln!(out, r#"<clipPath id="tiles">{shapes}</clipPath>"#)?;
+    let halo = hex(surfaces.canvas);
     writeln!(
         out,
-        r##"<g clip-path="url(#tiles)"><use href="#lines" opacity="{BEHIND}"/></g>"##
-    )?;
-    writeln!(
-        out,
-        r#"<g font-family="{FONTS}" font-size="{:.1}" fill="{}">"#,
+        r#"<g font-family="{FONTS}" font-size="{:.1}" fill="{}" stroke="{halo}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">"#,
         drawing.text_size,
         hex(surfaces.text)
     )?;
     for tile in &drawing.tiles {
         for (at, text) in &tile.lines {
-            write!(out, r#"<text x="{:.1}" y="{:.1}">{}</text>"#, at.x, at.y, escape(text))?;
+            writeln!(out, r#"<text x="{:.1}" y="{:.1}">{}</text>"#, at.x, at.y, escape(text))?;
         }
-        if let Some((rect, (stroke, fill))) = tile.icon {
-            let scale = rect.width / Icons::GRID;
-            let colour = hex(style.icons.colour);
+    }
+    writeln!(out, "</g>")?;
+    let colour = hex(style.icons.colour);
+    for (rect, (stroke, fill)) in drawing.tiles.iter().filter_map(|tile| tile.icon) {
+        let scale = rect.width / Icons::GRID;
+        write!(
+            out,
+            r#"<g transform="translate({:.1} {:.1}) scale({scale:.4})">"#,
+            rect.x, rect.y
+        )?;
+        if !stroke.is_empty() {
+            let width = picture.icon_stroke / scale;
             write!(
                 out,
-                r#"<g transform="translate({:.1} {:.1}) scale({scale:.4})">"#,
-                rect.x, rect.y
+                r#"<path d="{stroke}" fill="none" stroke="{colour}" stroke-width="{width:.2}" stroke-linecap="round" stroke-linejoin="round"/>"#
             )?;
-            if !stroke.is_empty() {
-                let width = style.icons.stroke / scale;
-                write!(
-                    out,
-                    r#"<path d="{stroke}" fill="none" stroke="{colour}" stroke-width="{width:.2}" stroke-linecap="round" stroke-linejoin="round"/>"#
-                )?;
-            }
-            if !fill.is_empty() {
-                write!(out, r#"<path d="{fill}" fill="{colour}" fill-rule="evenodd"/>"#)?;
-            }
-            write!(out, "</g>")?;
         }
-        writeln!(out)?;
+        if !fill.is_empty() {
+            write!(out, r#"<path d="{fill}" fill="{colour}" fill-rule="evenodd"/>"#)?;
+        }
+        writeln!(out, "</g>")?;
     }
-    writeln!(out, "</g>\n</svg>")
+    writeln!(out, "</svg>")
 }
 
 /// A colour as SVG writes it. Every colour here is opaque.
