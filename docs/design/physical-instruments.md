@@ -155,7 +155,7 @@ The relatives of the first instrument meet points 1 to 4 too.
 
 **The gate is a gate of the lab.** A step that passes it is finished, with no module yet, and the next step can start. Its commits hold the sketch or the algorithm, its tests and scenes, and its snapshot. A stage is one pull request with at least one commit for each step, and its description holds the draft of each family's specification that is not yet agreed.
 
-**The module follows.** When Brylie agrees to the specification of a family, building its modules, faces, help, and example patch goes before any new step, in the pull request of the stage that is open. With no stage open, as after the last one, it gets a pull request of its own.
+**The module follows.** When Brylie agrees to the specification of a family, building its modules, faces, help, and example patch goes before any new step, in a pull request of their own. *Why:* the instruments of a stage can then merge and be heard in the lab while the modules are built.
 
 ### Working without stopping
 
@@ -196,7 +196,7 @@ The developer does not stop to ask about the first two rows. A wrong turn in a s
 5. What does a whole voice cost inside the engine, with its gesture and its cables?
 6. How do strings that share one instrument work: a strummed guitar, a piano with its pedal down, a sitar's sympathetic strings?
 7. Can a light model give a believable gong or cymbal?
-8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. The recommendation is `loom.acoustic.*`, in the Sources family. The first family's specification settles it.
+8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. Settled: `loom.acoustic.*`, in the Sources family ([Bars and Bells](bars-and-bells.md#name-and-id)).
 9. How does the [cycle of breath and bow](#breath-and-bow-are-cycles) feel best: is an endless supply the normal setting, how does a note change as the supply runs low, and what happens to a note that is held past its end?
 
 ## Acceptance criteria

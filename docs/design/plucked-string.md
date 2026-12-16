@@ -1,0 +1,71 @@
+# Plucked String Specification
+
+A string that is plucked, with the body it is tied to, calculated as it is played: guitars, harp, lute, koto, and kora.
+
+- **Kind:** living specification.
+- **Status:** Agreed by Brylie, 2026-12-16. No module is built yet.
+- **Catalogue entry:** MT-ACOUS-02. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
+- **Evidence:** [Plucked strings](../research/2026-12-15-plucked-strings.md).
+- **Advice taken:** the module designer's, 2026-12-15.
+- **Related:** [physical instruments](physical-instruments.md), [module faces](module-faces.md), [modulation](modulation.md).
+
+## Goal
+
+A keyboard plays a nylon guitar. A slow LFO moves the hand from the bridge to the middle of the string, and the tone goes from thin to round. Nothing is recorded.
+
+## Name and ID
+
+Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
+
+## Behaviour
+
+### Ports
+
+| Port | Kind | What it does | Unpatched |
+|---|---|---|---|
+| Pitch | Input | The note. It is followed while the string rings, so a bend or a pressed koto string works. | Middle C |
+| Gate | Input | A rising edge plucks. With Let ring off, its end stops the string. | Silent |
+| Velocity | Input | How far the string is pulled | 1 |
+| Audio | Output | The sound, one channel for each voice | |
+
+### Controls
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Instrument | Nylon guitar, Steel guitar, Harp, Lute, Koto, Kora | Nylon guitar | Which strings and body play |
+| Technique | Normal, Harmonic, Snap | Normal | Harmonic sounds an octave up. Snap lets the string go at its fastest. |
+| Hardness | 0 to 100% | 50% | From the flesh of a finger to a hard pick. 50% is the instrument's usual one. |
+| Position | 0 to 100% | The instrument's usual place | Where it is plucked: 0% at the bridge, 100% in the middle |
+| Ring | 0.1 to 3 | 1 | How long it rings, beside the real one |
+| Damp | 0 to 100% | 0% | The hand on the strings |
+| Body | 0 to 100% | 75% | From the string alone to the body alone |
+| Let ring | Off, On | On | Off: the string stops when the gate ends |
+
+### Rules
+
+1. **Controls are relative to the instrument,** so a new Instrument moves no knob.
+2. **Hardness, Position, Technique, and Body act at the next pluck.** The others act at once, with no click.
+3. **A finger lands on the string before it plucks,** for 2 ms, and stops what rang. A string that is stopped takes the body's sound with it.
+4. **One voice is one string.** Two notes on one voice cut each other off. Strings that ring together need more voices.
+5. **Every note is equally loud at the defaults** over the instrument's range.
+6. **Names and tunings of the koto and the kora come from their own traditions.** The kora's body and strings are our own numbers, and its help page says so plainly.
+
+### Face
+
+The string from bridge to nut, with a dot where it is plucked, which is Position. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it.
+
+## Recipe
+
+A digital waveguide string (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, 1983), losses fitted to J. Woodhouse's equation (2004), and the body's answer in the pluck, before the string (commuted synthesis, J. O. Smith, 1993).
+
+## Acceptance criteria
+
+- [ ] Each instrument meets the [limits](physical-instruments.md#limits).
+- [ ] A keyboard alone plays it, and velocity changes loudness and brightness.
+- [ ] An LFO on any control that acts at once makes no click.
+- [ ] Harmonic sounds an octave above the note.
+- [ ] Output is the same for every block size and every run.
+
+## Out of scope
+
+Strumming, strings that make each other ring, buzzing frets and bridges, electric pickups, and pianos.

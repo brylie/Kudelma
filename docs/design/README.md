@@ -77,6 +77,8 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Automatic placement](auto-placement.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Implemented, M1 |
 | [Automation lanes](automation-lanes.md) | [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-08; not built (M3.5) |
 | [Autosave and crash recovery](autosave.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md) and [files](files.md)) | Implemented, M1 |
+| [Bars and Bells](bars-and-bells.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
+| [Bowed String and String Section](bowed-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
 | [Buffer Reader](buffer-reader.md) | [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M3 |
 | [Buffer Repeat](buffer-repeat.md) | None (builds on [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)) | Implemented, M3 |
 | [Canvas accessibility](canvas-accessibility.md) | None (builds on [ADR-0041](../adr/0041-own-ui-layer.md) and [ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md)) | Implemented, M2 ([#849](https://github.com/brylie/LoomDSP/pull/849)); native screen-reader playtests pending |
@@ -90,6 +92,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Delay](delay-effect.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)) | Agreed, M3 |
 | [Designer brief](designer-brief.md) | None (links the tokens, decisions, and measuring rules a UI designer needs) | Agreed; the M2.5 token homes, floors, zoom, and motion lines Agreed at the M2.5 plan sign-off |
 | [Devices plugged in and out](device-changes.md) | None (builds on [preferences](preferences.md)) | Agreed, M1 |
+| [Drum](drum.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
 | [DSP algorithms](dsp-algorithms.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented |
 | [Dynamics, EQ, and Crossover](dynamics-eq-crossover.md) | [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) | Implemented, M2 |
 | [Effect built-ins](effect-built-ins.md) | None (builds on [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Envelope filter, Tremolo, Harmonic tremolo, and Auto-pan Implemented, M3 |
@@ -120,6 +123,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M4 |
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Physical instruments](physical-instruments.md) | [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) | Outcome, limits, and way of working Agreed, 2026-12-15; the recipes and the architecture are open on purpose; not built (M4, may start early) |
+| [Plucked String](plucked-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
 | [Polyphony and voice allocation](polyphony.md) | [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), refining [ADR-0020](../adr/0020-inferred-channel-count.md); [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | Agreed, M2; the M3 sources are followed as checks only |
 | [Port and parameter text](port-and-parameter-text.md) | [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) | Implemented, M1 |
 | [Port ranges](port-ranges.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Tier 1 Agreed (M1), Tiers 2 and 3 Agreed (M3.5) |
@@ -128,6 +132,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Routing modules](routing.md) | None (builds on [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sampling](sampling.md) | None (builds on [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) and [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Slice Map: Agreed, M3 |
 | [Scale and tuning](scale-and-tuning.md) | [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) | Agreed, M3 |
+| [Shaker and Scraper](shaker-and-scraper.md) | None (builds on [Physical instruments](physical-instruments.md)) | Agreed, 2026-12-16; not built |
 | [Shapers and Drive](shapers.md) | None (builds on [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sound source built-ins](sound-source-built-ins.md) | None (built-ins are sub-patches, [built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)) | Implemented, M3 |
 | [Stereo cables](stereo.md) | [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M1 |
