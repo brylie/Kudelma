@@ -29,6 +29,7 @@ Patch(
         PatchModule(id: 7, kind: "loom.acoustic.string-section@1", label: Some("Four violas"), params: {"players": 2.0}, position: Some((840.0, 600.0))),
         PatchModule(id: 8, kind: "loom.mix.mixer@1", position: Some((1320.0, 240.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1800.0, 240.0))),
+        PatchModule(id: 10, kind: "loom.clock.transport@1", position: Some((0.0, 1440.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (6, "arm")),
