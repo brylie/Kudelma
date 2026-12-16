@@ -42,7 +42,7 @@ A filter that treats every frequency alike needs to see as far ahead as behind. 
 
 - **One sample late:** more is lost at the top of the band, and more folds back.
 - **Two samples late:** LoomDSP's choice. The top of the band is 1 dB down at 12 kHz and 2.8 dB at 16 kHz.
-- **Three samples late:** a little brighter at the very top.
+- **Three samples late:** brighter at the very top. Below 15 kHz it is no cleaner.
 
 Two samples are 42 µs at 48 kHz, far too short to hear as a delay. It matters when the synced wave is mixed with an unsynced copy of itself: the two are out of step, and they cancel most near 12 kHz. Sync both, or neither, to avoid it. The oscillators play on time again when the sync cable is pulled, after a fade of less than a millisecond.
 

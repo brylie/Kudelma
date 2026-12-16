@@ -129,8 +129,8 @@ impl Decimator {
     }
 
     /// Fills the whole memory with a smooth signal, as if it had played until
-    /// now. `at` is as for [`Self::fill_smooth`], for up to [`TAPS`] cells
-    /// before.
+    /// now. `at` is as for [`Self::fill_smooth`], for the
+    /// filter's whole length before.
     #[inline]
     pub fn prefill(&mut self, at: impl Fn(f64) -> f64) {
         for sample in (0..2 * DELAY).rev() {

@@ -21,7 +21,7 @@ Figures are for a filter over 4 cells per sample, each the mean of 16 points whe
 
 1. **One sample late.** No more delay than before. With 8 taps the filter is loose. With the best settings found for it, the response is 2.1 dB down at 12 kHz and 3.8 dB at 16 kHz, and false tones are mostly 3 to 5 dB quieter than before.
 2. **Two samples late.** 16 taps. The response is 0.5 dB down at 10 kHz and 2.8 dB at 16 kHz, with 1.0 dB at 12 kHz. False tones are 10 to 12 dB quieter than before up to a 1,760 Hz master.
-3. **Three samples late.** 24 taps and half as much cost again. A little more of the top of the band is kept.
+3. **Three samples late.** 24 taps. The top is brighter: 0.5 dB down at 14 kHz and 1.6 dB at 16 kHz. Under 15 kHz the false tones are the same as option 2's. Under 20 kHz they are 7 dB quieter for a Saw under a 1,760 Hz master (-44 dB), and within 2 dB at 220 and 4,000 Hz. The dip against an unsynced copy moves down to 8 kHz.
 
 For a synced Saw at 2.7 times its master, at 48 kHz, the false tones under 20 kHz and under 15 kHz:
 
@@ -33,7 +33,7 @@ For a synced Saw at 2.7 times its master, at 48 kHz, the false tones under 20 kH
 
 ## Decision
 
-Option 2. A synced oscillator and the Logistic and Hénon maps of the Chaotic source run through one shared filter, two samples late. The delay is one constant, and the number of taps follows from it.
+Option 2, two samples late. Brylie chose it on 2026-12-16. A synced oscillator and the Logistic and Hénon maps of the Chaotic source run through one shared filter, two samples late. The delay is one constant, and the number of taps follows from it. The window was chosen for two samples, so another delay needs its window chosen again.
 
 Free Saw and Pulse waves have no delay. They read a small table of their own in band-limited levels, a quarter of an octave apart. ADR-0065's levels for wavetables are half an octave apart, which is right for hundreds of frames and loses some of the top of the band for one saw.
 

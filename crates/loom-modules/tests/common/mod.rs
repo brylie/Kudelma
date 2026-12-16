@@ -383,6 +383,8 @@ pub fn load_with(name: &str, config: EngineConfig) -> EngineParts {
     let patch = load_patch(&patch_path(name));
     let mut parts = create_engine(loom_modules::registry(), config);
     patch.load_into(&mut parts.controller).expect("example patch is valid");
+    // As every host does before any audio (wavetables.md, rule 15).
+    parts.controller.build_levels_now().expect("its wavetables build");
     parts
 }
 

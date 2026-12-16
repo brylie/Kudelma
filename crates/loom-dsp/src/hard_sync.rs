@@ -168,7 +168,8 @@ impl Synced {
 
     /// Goes on from a sample some other code read at `phase`, as if this had
     /// made `wave` up to it at `step` per sample: a caller that switches to
-    /// sync mid-note keeps its phase, and the filter starts full.
+    /// sync mid-note keeps its phase, and the filter starts full. A jump inside
+    /// those few samples is made with one point a cell, so fade in from here.
     #[inline]
     pub fn resume<W: Wave>(&mut self, wave: &W, phase: f64, step: f64) {
         self.filter.prefill(|before| wave.value(wrap(phase - before * step)));
