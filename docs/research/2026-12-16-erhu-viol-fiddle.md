@@ -23,7 +23,7 @@ The code is in `crates/loom-lab/src/sketch/fiddles.rs`, with the bodies in `sket
 
 ## The viola da gamba
 
-Its tuning is D2, G2, C3, E3, A3, and D4. The strings are gut, at a lower tension than a cello's, and tied frets stop them. So a real one has no slides. In the model a slide is still possible. The bow is held from below.
+Its tuning is D2, G2, C3, E3, A3, and D4. The strings are gut, at a lower tension than a cello's, and tied frets stop them. The model has no frets, so a slide on it is smooth. The bow is held from below.
 
 ## The fiddle
 
