@@ -2438,7 +2438,11 @@ pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect
 }
 
 pub fn xy_area(rect: Rect, style: &Style) -> Rect {
-    let away = style.canvas.controls.xy_bar_away + style.canvas.controls.xy_bar;
+    // The room beside and under the square: its bars, or the focus ring
+    // round them where that reaches further, so the ring stays in the cell.
+    let controls = &style.canvas.controls;
+    let ring = controls.xy_bar * 0.5 + style.chrome.focus.width;
+    let away = controls.xy_bar_away + controls.xy_bar.max(ring);
     let inset = style.canvas.controls.xy_inset;
     let side = (rect.height - away - inset).min(rect.width - 2.0 * away);
     Rect::new(

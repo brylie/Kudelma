@@ -546,8 +546,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "SVF, One-Pole, Ladder, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
-        faces[1], 12,
-        "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
+        faces[1], 11,
+        "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
     );
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
     assert_eq!(faces[4], 1, "Markov");
@@ -555,10 +555,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[5], 6,
         "Bars and Bells, Bowed String, Drum, Plucked String, Shaker and Scraper, and String Section"
     );
-    // The All-Pass is the one signed face: each half has half the plot, so
-    // its face is a row taller and a stem at gain 0 shows under its handle.
-    // Each panel has its Quality list under the face (delay.md, rule 11).
-    for (id, size) in [(time::DELAY.id, (9, 10)), (time::ALLPASS.id, (9, 11))] {
+    // Both faces are 5 rows, so the Delay Line's readouts fit under its
+    // plot, and the All-Pass, the one signed face, has half the plot in each
+    // half. Each panel has its Quality list under the face (delay.md,
+    // rule 11).
+    for (id, size) in [(time::DELAY.id, (11, 11)), (time::ALLPASS.id, (11, 11))] {
         let d = loom_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }

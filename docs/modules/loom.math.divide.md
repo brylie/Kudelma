@@ -30,7 +30,7 @@ None.
 
 ## Panel
 
-11 by 3 grid units.
+11 by 4 grid units.
 
 - Number line face
 

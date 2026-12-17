@@ -285,7 +285,7 @@ fn each_cell_holds_what_its_label_says() {
     holds(
         &sheet(gate::EUCLID.id, SHORT),
         &[
-            ("Close, 200%", 2.0, Normal, plain),
+            ("Close, 133%", 4.0 / 3.0, Normal, plain),
             ("100%", 1.0, Normal, plain),
             ("Default zoom, 82%", wide, Normal, plain),
             ("Reduced, 54%", reduced, Normal, plain),

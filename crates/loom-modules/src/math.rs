@@ -306,7 +306,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::<Div>::default()),
-    panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &DIV_FACE)]),
+    panel: Panel::new(11, 4, &[Widget::face(0, 0, 11, 4, &DIV_FACE)]),
     displays: &[
         DisplaySpec {
             name: "guards",

@@ -712,10 +712,10 @@ crate::group! {
         edge: Stroke,
         /// The opacity of the light line along a tile's top edge.
         light: Ratio,
-        /// The opacity of the outline round a tile, in `surfaces.tile_edge`,
-        /// `edge` wide: 0 in the usual look, where the shadow sets a tile
-        /// apart, and 1 when the system asks for more contrast
-        /// ([`crate::more_contrast`]).
+        /// Whether a tile has an outline, in `surfaces.tile_edge`, `edge`
+        /// wide: 0 in the usual look, where the shadow sets a tile apart, and
+        /// 1 when the system asks for more contrast
+        /// ([`crate::more_contrast`]). A value between draws it whole.
         outline: Ratio,
         /// The shadow under a tile.
         shadow: (Shadow),
