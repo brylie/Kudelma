@@ -192,7 +192,7 @@ fn a_parameter_and_a_display_of_one_name_are_two_items() {
         assert_eq!(items[0].0, left);
         assert_eq!(
             patch.subpatches["d"].modules[0].params.get("level"),
-            Some(&0.5),
+            Some(&loom_core::SavedValue::Number(0.5)),
             "the inner value stays"
         );
     }

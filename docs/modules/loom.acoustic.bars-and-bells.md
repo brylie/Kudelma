@@ -94,7 +94,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.seq.markov@1"),
         PatchModule(id: 3, kind: "loom.mod.lfo@1", params: {"rate": 5.0}),
-        PatchModule(id: 4, kind: "loom.acoustic.bars-and-bells@1", params: {"instrument": 2.0, "resonator": 0.5}),
+        PatchModule(id: 4, kind: "loom.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -72,7 +72,7 @@ The names are the ones that players and scores use. The help page explains each 
 | Détaché | A new stroke for each note, as long as the note is held |
 | Legato | The bow goes on, so the notes run into each other |
 | Martelé | A hard, biting start and a short stroke |
-| Staccato | A short stroke that the bow itself stops, by resting on the string. It draws for 90 ms, or for nine waves on a low string, which needs longer to speak. |
+| Staccato | A short stroke that the bow itself stops, by resting on the string. It draws for 90 ms, or for nine waves of the pitch the note starts on when that is longer, as a low string needs more time to speak. |
 | Spiccato | The bow drops on the string and springs off, and the string rings a little |
 | Tremolo | Very fast strokes, there and back |
 | Harmonic | A finger touches the middle of the string. It sounds an octave up. |
@@ -107,7 +107,7 @@ The bow crosses the string at Position, and the handle there moves Position alon
 
 A section shows one thin bow for each player, side by side round Position. They all move as the first player's does. *Why not each on its own:* the face shows how many play and when the bows turn. How far the players are apart is heard.
 
-With Technique at Pizzicato there is no bow, and the band has its corner at Position, like the handle. The hand itself plucks 2.5 times as far from the bridge. *Why not draw it there:* the corner would leave the handle that moves it, and the third of the string that is drawn is too short for the highest positions. Speed, Weight, Hair, and Bow length do nothing then.
+With Technique at Pizzicato there is no bow, and the band has its corner at Position, like the handle. The hand itself plucks 2.5 times as far from the bridge, and never farther than 45% of the string: from Position 18% up it stays there. *Why not draw it there:* the corner would leave the handle that moves it, and the third of the string that is drawn is too short for the highest positions. Speed, Weight, Hair, and Bow length do nothing then.
 
 The words at the top right are the one thing a player most needs to know. The first of these that is true is shown:
 

@@ -181,11 +181,11 @@ impl Hierarchy {
                     let value = self
                         .definition_at(&member)
                         .and_then(|d| d.exposed.iter().find(|e| e.name == name).cloned())
-                        .and_then(|e| self.exposed_value(graph, &member, &e));
+                        .and_then(|e| self.exposed_saved(graph, &member, &e));
                     (name, Stored { value, range: None })
                 } else {
                     let node = graph.node(assignment.target);
-                    let value = node.map(|n| n.descriptor.saved_values(&n.params)[assignment.param]);
+                    let value = node.and_then(|n| n.saved_param(&param));
                     let range = node.and_then(|n| stored_range(n, assignment.param));
                     (param.clone(), Stored { value, range })
                 };

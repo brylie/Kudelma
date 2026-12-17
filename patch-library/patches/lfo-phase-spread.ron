@@ -33,9 +33,9 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((-600.0, 105.0))),
-        PatchModule(id: 2, kind: "loom.io.midi-note@1", params: {"mode": 0.0, "voices": 8.0}, position: Some((-600.0, -360.0))),
+        PatchModule(id: 2, kind: "loom.io.midi-note@1", params: {"mode": "Oldest", "voices": 8.0}, position: Some((-600.0, -360.0))),
         // Series: voice k of 8 gets 0.875 x (k - 1) / 7, which is (k - 1) / 8.
-        PatchModule(id: 3, kind: "loom.voice.spread@1", params: {"amount": 0.875, "mode": 1.0}, ranges: {"amount": (-1.0, 1.0)}, position: Some((-360.0, -120.0))),
+        PatchModule(id: 3, kind: "loom.voice.spread@1", params: {"amount": 0.875, "mode": "Series"}, ranges: {"amount": (-1.0, 1.0)}, position: Some((-360.0, -120.0))),
         // LFO A: the shared phase, free at 0.5 Hz.
         PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 0.5}, position: Some((-360.0, 105.0))),
         PatchModule(id: 5, kind: "loom.phase.shift@1", position: Some((-75.0, 105.0))),

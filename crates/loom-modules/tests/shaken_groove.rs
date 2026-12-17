@@ -57,14 +57,20 @@ fn the_stroke_back_swings_with_the_clock() {
     }
 }
 
-/// The güiro's long scrape covers its three steps without a break, and the two short
-/// ones follow it.
+/// The güiro's long scrape covers its three steps without a break, to the swung end
+/// of the third, and the two short ones follow it.
 #[test]
 fn the_long_scrape_is_one_scrape() {
-    let rises: Vec<f32> = edges("gate3").into_iter().filter(|e| e.0).map(|e| e.1).collect();
+    let edges = edges("gate3");
+    let at = |rising: bool| -> Vec<f32> { edges.iter().filter(|e| e.0 == rising).map(|e| e.1).collect() };
+    let (rises, falls) = (at(true), at(false));
     let wanted = [0.0, 0.6, 0.9, 1.2, 1.8, 2.1];
     assert_eq!(rises.len(), wanted.len(), "{rises:?}");
     for (at, wanted) in rises.iter().zip(wanted) {
         assert!((at - wanted).abs() < 0.002, "{at} s, not {wanted} s");
+    }
+    for long in [0, 3] {
+        let end = rises[long] + 0.3 + 0.58 * 0.3;
+        assert!((falls[long] - end).abs() < 0.002, "{} s, not {end} s", falls[long]);
     }
 }

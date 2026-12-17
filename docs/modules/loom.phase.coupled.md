@@ -70,8 +70,8 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.phase.coupled@1", params: {"rate": 3.0, "spread": 0.1, "pull": 0.15}),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.1}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.1}),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.osc.sine@1", params: {"tune": 7.0}),
         PatchModule(id: 7, kind: "loom.level.amplifier@1"),

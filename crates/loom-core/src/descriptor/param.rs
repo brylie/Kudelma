@@ -1268,6 +1268,9 @@ impl ParamSpec {
                 names.len()
             ));
         }
+        if (1..names.len()).any(|at| names[..at].contains(&names[at])) {
+            return problem("two choices have the same name, and a patch file tells them apart by it");
+        }
         if names.iter().any(|name| is_blank(name)) {
             return problem("a choice name is empty");
         }

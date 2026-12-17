@@ -852,11 +852,12 @@ fn the_chord_sequencer_plays_its_progression() {
         .data(data!(CHORD, "chords"), chords.value())
         .transport(TransportSettings::default());
     // The patch names its parameters, as data.
-    for (name, &value) in &module.params {
+    for (name, value) in &module.params {
         let key = CHORD
             .param_keys()
             .find(|key| key.name() == name)
             .expect("a Chord parameter");
+        let value = CHORD.params[key.index()].read_saved(value).expect("a Chord value");
         harness = harness.param(key, value);
     }
     let render = harness.check_block_sizes();

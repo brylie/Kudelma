@@ -391,7 +391,7 @@ impl Hierarchy {
     /// The `params` of the instance at `path`: the live value of each
     /// exposed parameter the outer level does not expose again, else the
     /// stored definition-side value.
-    pub fn instance_values(&self, graph: &Graph, path: &ModulePath) -> BTreeMap<String, f32> {
+    pub fn instance_values(&self, graph: &Graph, path: &ModulePath) -> BTreeMap<String, SavedValue> {
         let mut values = BTreeMap::new();
         let Some(definition) = self.definition_at(path) else {
             return values;
@@ -400,8 +400,8 @@ impl Hierarchy {
         for exposed in &definition.exposed {
             let stored = outer.and_then(|outer| outer.defaults.get(&(path.last(), exposed.name.clone())));
             let value = match stored {
-                Some(stored) => stored.value,
-                None => self.exposed_value(graph, path, exposed),
+                Some(stored) => stored.value.clone(),
+                None => self.exposed_saved(graph, path, exposed),
             };
             if let Some(value) = value {
                 values.insert(exposed.name.clone(), value);
@@ -411,7 +411,7 @@ impl Hierarchy {
         if definition.modes.mode == Mode::Select
             && let Some(value) = self.member_value(graph, path)
         {
-            values.insert(MEMBER_PARAM.to_string(), value);
+            values.insert(MEMBER_PARAM.to_string(), SavedValue::Number(value));
         }
         values
     }

@@ -325,14 +325,17 @@ fn refresh_replaces_a_differing_copy_and_keeps_exposed_values_by_name() {
     let voice = &linked.subpatches["voice"];
     assert_eq!(voice.library.as_deref(), Some("Voices/Voice.ron"));
     assert_eq!(
-        voice.modules[3].params["gain"], 0.5,
+        voice.modules[3].params["gain"],
+        loom_core::SavedValue::Number(0.5),
         "the file's copy replaced the stored one"
     );
     assert_eq!(voice.exposed.len(), 1);
     let instance = linked.modules.iter().find(|m| m.id == 2).unwrap();
     assert_eq!(
         instance.params,
-        [("gain".to_string(), 0.25)].into_iter().collect(),
+        [("gain".to_string(), loom_core::SavedValue::Number(0.25))]
+            .into_iter()
+            .collect(),
         "the value kept by name, the one whose name is gone dropped"
     );
     let (controller, hierarchy) = loads(&linked);

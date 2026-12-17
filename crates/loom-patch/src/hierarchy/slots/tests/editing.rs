@@ -262,7 +262,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         .unwrap();
     assert_eq!(
         slot_module.held[&PartKey::Module(filter::SVF.kind())].params["resonance"],
-        0.109482
+        loom_core::SavedValue::Number(0.109482)
     );
     assert!(
         hierarchy
@@ -300,7 +300,10 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     assert_eq!(node.params[param!(filter::SVF, "cutoff").index()], 400.0);
     assert_eq!(node.params[param!(filter::SVF, "resonance").index()], 0.109482);
     let state = hierarchy.slot(slot).unwrap();
-    assert_eq!(state.held[&PartKey::Module(filter::LADDER.kind())].params["drive"], 0.7);
+    assert_eq!(
+        state.held[&PartKey::Module(filter::LADDER.kind())].params["drive"],
+        loom_core::SavedValue::Number(0.7)
+    );
     assert!(!state.held.contains_key(&PartKey::Module(filter::SVF.kind())));
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();

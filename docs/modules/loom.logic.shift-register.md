@@ -71,11 +71,11 @@ Patch(
     metadata: Metadata(name: "Slowly Changing Loop"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 15}),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": "1/8"}),
         PatchModule(id: 3, kind: "loom.logic.shift-register@1", params: {"change": 0.1}),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {"factor": 0.1}),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),
-        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.15}),
+        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.15}),
         PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],

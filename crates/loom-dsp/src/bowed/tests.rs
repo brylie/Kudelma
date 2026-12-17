@@ -554,6 +554,25 @@ fn a_low_staccato_speaks() {
     }
 }
 
+/// A staccato stroke that is over stays over when the pitch falls: the bow does not
+/// come back to the string before the next note.
+#[test]
+fn a_falling_pitch_wakes_no_staccato() {
+    let settings = Settings {
+        technique: Technique::Staccato,
+        ..VIOLA_PLAYED
+    };
+    let mut bowed = Bowed::new(RATE, 1);
+    let _ = played(&mut bowed, &settings, 220.0, 12_000);
+    let mut pressed = bowed.state.arm.on;
+    for _ in 0..12_000 {
+        let _ = bowed.tick(&settings, held(41.2));
+        let now = bowed.state.arm.on;
+        assert!(now <= pressed, "the bow came back: {now} after {pressed}");
+        pressed = now;
+    }
+}
+
 /// An arm that moves long after a short or a trembling stroke starts the string as
 /// gently as it does after a long one.
 #[test]

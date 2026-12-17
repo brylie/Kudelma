@@ -70,11 +70,11 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Four to One"),
     modules: [
-        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 2, "shape": 4}),
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 2, "shape": "Square"}),
         PatchModule(id: 2, kind: "loom.phase.from-clock@1"),
         PatchModule(id: 3, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 4, kind: "loom.phase.trigger@1"),
-        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
         PatchModule(id: 7, kind: "loom.level.amplifier@1"),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),

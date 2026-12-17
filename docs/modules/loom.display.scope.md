@@ -58,7 +58,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Scope Waveform"),
     modules: [
-        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"shape": 1}),
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"shape": "Triangle"}),
         PatchModule(id: 2, kind: "loom.display.scope@1"),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
         PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),

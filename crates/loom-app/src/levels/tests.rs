@@ -1010,7 +1010,10 @@ fn an_exposed_range_clamps_writes_from_both_sides() {
     // The file saves what plays.
     let saved = ui.app().current_patch();
     let instance = saved.modules.iter().find(|m| m.id == 2).unwrap();
-    assert_eq!(instance.params.get("cutoff"), Some(&cutoff_of(&ui, svf, cutoff)));
+    assert_eq!(
+        instance.params.get("cutoff"),
+        Some(&loom_core::SavedValue::Number(cutoff_of(&ui, svf, cutoff)))
+    );
 }
 
 /// A sub-patch holding a Mixer, whose levels are faders inside.
@@ -1856,12 +1859,12 @@ fn ctrl_enter_in_a_focused_field_opens_nothing() {
 #[test]
 fn an_exposed_button_plays_and_saves_like_the_inner_button() {
     for momentary in [false, true] {
-        let mode = u8::from(momentary);
+        let mode = if momentary { "Momentary" } else { "Toggle" };
         let text = format!(
             r#"Patch(version: 1, subpatches: {{
             "switch": SubPatch(metadata: Metadata(name: "Switch"),
                 exposed: [Exposed(name: "Gate", module: 1, param: "on")],
-                modules: [PatchModule(id: 1, kind: "loom.control.button@1", params: {{"mode": {mode}.0}})]),
+                modules: [PatchModule(id: 1, kind: "loom.control.button@1", params: {{"mode": "{mode}"}})]),
         }}, modules: [
             PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("switch"), position: Some((200.0, 0.0))),
             PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),

@@ -117,10 +117,10 @@ fn each_ring_has_its_own_length() {
     for ring in 1..=4 {
         let mut patch = patch_with((RINGS, &format!("gate{ring}")), None, Phase::Unpatched);
         let rings = patch.modules.iter_mut().find(|m| m.id == RINGS).expect("the rings");
-        rings.params.insert(format!("ring {ring} length"), 0.25);
+        rings.params.insert(format!("ring {ring} length"), 0.25_f32.into());
         let ours = play(&patch, 512);
         let mut lone = lone_ring(ring);
-        lone.params.insert("length".to_string(), 0.25);
+        lone.params.insert("length".to_string(), 0.25_f32.into());
         assert_eq!(
             ours,
             play(&patch_with((RINGS, "gate"), Some(lone), Phase::Unpatched), 512),
@@ -139,7 +139,7 @@ fn each_ring_has_its_own_length() {
             let port = format!("gate{other}");
             let mut set = patch_with((RINGS, &port), None, Phase::Unpatched);
             let rings = set.modules.iter_mut().find(|m| m.id == RINGS).expect("the rings");
-            rings.params.insert(format!("ring {ring} length"), 0.25);
+            rings.params.insert(format!("ring {ring} length"), 0.25_f32.into());
             let default = play(&patch_with((RINGS, &port), None, Phase::Unpatched), 512);
             assert_eq!(play(&set, 512), default, "ring {ring}'s length leaves ring {other}");
         }

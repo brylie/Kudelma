@@ -628,7 +628,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
         .expect("the module is saved")
         .params
         .get("cutoff")
-        .copied()
+        .and_then(loom_core::SavedValue::number)
         .expect("a typed cutoff is saved");
     assert!((cutoff - 1234.0).abs() < 1.0, "the value draft is saved: {cutoff}");
     assert!(ui.app().quit, "the close went on");

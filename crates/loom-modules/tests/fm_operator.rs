@@ -41,7 +41,7 @@ fn example(modulated: bool, modulator: &[(&str, f32)], carrier: &[(&str, f32)]) 
             .find(|m| m.id == id)
             .expect("the operator is in the example");
         for (name, value) in values {
-            tile.params.insert((*name).to_string(), *value);
+            tile.params.insert((*name).to_string(), (*value).into());
         }
     }
     patch

@@ -33,7 +33,7 @@ fn vibrato_out(wheel: bool, amount: Option<f32>) -> Vec<f32> {
     });
     if let Some(amount) = amount {
         let tile = patch.modules.iter_mut().find(|m| m.id == 3).unwrap();
-        tile.params.insert("amount".into(), amount);
+        tile.params.insert("amount".into(), amount.into());
     }
     play(&patch)
 }

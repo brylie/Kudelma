@@ -19,7 +19,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("gate"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("depth"), position: Some((0.0, 285.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Delay and fade"), params: {"mode": 2.0, "delay": 0.3, "attack": 0.5, "release": 0.05}, position: Some((225.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Delay and fade"), params: {"mode": "AR", "delay": 0.3, "attack": 0.5, "release": 0.05}, position: Some((225.0, 0.0))),
         PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 5.5}, position: Some((225.0, 285.0))),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", label: Some("Fade"), position: Some((600.0, 285.0))),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Depth"), position: Some((825.0, 285.0))),

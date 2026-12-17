@@ -328,17 +328,19 @@ fn example_patch_values_are_in_range() {
             let Some(descriptor) = loom_modules::ALL.iter().find(|m| m.id == id) else {
                 continue;
             };
-            for (name, &value) in &module.params {
+            for (name, value) in &module.params {
                 let Some(spec) = descriptor.params.iter().find(|p| p.name == name) else {
                     continue;
                 };
-                if !(spec.min..=spec.max).contains(&value) {
-                    wrong.push(format!(
+                match spec.read_saved(value) {
+                    Err(problem) => wrong.push(format!("{}: {id}: {problem}", path.display())),
+                    Ok(value) if !(spec.min..=spec.max).contains(&value) => wrong.push(format!(
                         "{}: {id} `{name}` is {value}, outside {} to {}",
                         path.display(),
                         spec.min,
                         spec.max
-                    ));
+                    )),
+                    Ok(_) => {}
                 }
             }
         }

@@ -33,7 +33,7 @@ Patch(
                 PatchModule(id: 5, kind: "loom.math.constant@1", label: Some("One"), params: {"value": 1.0}, position: Some((-75.0, -405.0))),
                 PatchModule(id: 6, kind: "loom.route.mute@1", label: Some("Down"), params: {"fade_out": 0.0, "fade_in": 0.0}, position: Some((210.0, -405.0))),
                 PatchModule(id: 7, kind: "loom.level.factor-offset@1", label: Some("Direction select"), params: {"factor": -0.5, "offset": 0.5}, position: Some((435.0, -405.0))),
-                PatchModule(id: 4, kind: "loom.route.selector@1", label: Some("Direction"), params: {"mode": 1.0, "count": 2.0, "fade": 0.0}, position: Some((435.0, -210.0))),
+                PatchModule(id: 4, kind: "loom.route.selector@1", label: Some("Direction"), params: {"mode": "Select", "count": 2.0, "fade": 0.0}, position: Some((435.0, -210.0))),
                 PatchModule(id: 8, kind: "loom.pitch.constant@1", label: Some("Lowest"), params: {"semitones": -48.0}, position: Some((-75.0, 255.0))),
                 PatchModule(id: 9, kind: "loom.math.add@1", label: Some("Base"), position: Some((210.0, 150.0))),
                 PatchModule(id: 10, kind: "loom.struct.subpatch@1", label: Some("Partials"), subpatch: Some("partial"), position: Some((705.0, 120.0))),

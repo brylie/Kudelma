@@ -39,7 +39,7 @@ fn cable(from: (u32, &str), to: (u32, &str)) -> PatchCable {
 /// A constant module with `id` holding `value`.
 fn constant(id: u32, value: f32) -> PatchModule {
     let mut module = PatchModule::new(id, math::CONSTANT.kind());
-    module.params.insert("value".into(), value);
+    module.params.insert("value".into(), value.into());
     module
 }
 
@@ -53,10 +53,10 @@ fn patch(recording: bool) -> Patch {
     let mut patch = common::load_patch(&patch_path("fade.ron"));
     patch.modules.retain(|m| m.id == TILE || m.id == TRANSPORT);
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
-    tile.params.insert("fade in".into(), 0.5);
-    tile.params.insert("fade out".into(), 0.5);
+    tile.params.insert("fade in".into(), 0.5_f32.into());
+    tile.params.insert("fade out".into(), 0.5_f32.into());
     let mut cue = PatchModule::new(CUE, clock::CLOCK.kind());
-    cue.params.insert("note".into(), 6.0);
+    cue.params.insert("note".into(), "1 bar".into());
     patch.modules.extend([
         cue,
         constant(LEFT, 0.5),
@@ -153,8 +153,8 @@ fn recording_covers_the_whole_fade() {
 fn a_cue_during_a_fade_turns_it_round() {
     let mut patch = patch(false);
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).unwrap();
-    tile.params.insert("fade in".into(), 3.0);
-    tile.params.insert("fade out".into(), 3.0);
+    tile.params.insert("fade in".into(), 3.0_f32.into());
+    tile.params.insert("fade out".into(), 3.0_f32.into());
     let (left, _) = play(&patch);
     let turn = SECOND * 4;
     assert!(

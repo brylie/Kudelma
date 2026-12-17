@@ -56,7 +56,7 @@ Patch(
     metadata: Metadata(name: "Note Readout"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.display.number@1", params: {"show": 1}),
+        PatchModule(id: 2, kind: "loom.display.number@1", params: {"show": "Note"}),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "in")),

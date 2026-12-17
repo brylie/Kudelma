@@ -45,6 +45,8 @@ mod panic;
 mod registry;
 pub mod role;
 pub mod safety;
+mod saved_value;
+pub use saved_value::SavedValue;
 pub mod scale;
 pub mod shared_names;
 pub mod signal;

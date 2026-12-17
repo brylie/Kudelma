@@ -78,7 +78,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 5, kind: "loom.mod.note-values@1"),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
-        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"mode": 2.0, "attack": 0.5, "release": 1.0}),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"mode": "AR", "attack": 0.5, "release": 1.0}),
         PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.1}),
         PatchModule(id: 9, kind: "loom.mix.mixer@1"),
         PatchModule(id: 10, kind: "loom.io.audio-out@1"),

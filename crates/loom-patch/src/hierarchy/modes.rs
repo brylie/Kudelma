@@ -372,11 +372,11 @@ impl Hierarchy {
             .expect("an instance has a definition")
             .clone();
         // The surface's values, read before anything moves.
-        let values: Vec<(String, Option<f32>)> = outer
+        let values: Vec<(String, Option<SavedValue>)> = outer
             .exposed
             .iter()
             .filter(|e| e.param().is_some())
-            .map(|e| (e.name.clone(), self.exposed_value(graph, path, e)))
+            .map(|e| (e.name.clone(), self.exposed_saved(graph, path, e)))
             .collect();
         let member_lid = self.next_level_id(path);
         let member_path = path.child(member_lid);

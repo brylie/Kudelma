@@ -68,7 +68,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.noise@1"),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.02}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.02}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.filter.comb@1", params: {"frequency": 261.6, "feedback": 0.99, "damping": 0.4}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

@@ -63,7 +63,7 @@ Patch(
     metadata: Metadata(name: "Average two velocities"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 2}),
-        PatchModule(id: 2, kind: "loom.voice.merge@1", params: {"mode": 1}),
+        PatchModule(id: 2, kind: "loom.voice.merge@1", params: {"mode": "Average"}),
         PatchModule(id: 3, kind: "loom.display.meter@1"),
     ],
     cables: [

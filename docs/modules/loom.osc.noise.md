@@ -52,7 +52,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Wind Noise"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"colour": 1, "seed": 42}),
+        PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"colour": "Pink", "seed": 42}),
         PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 500, "resonance": 0.195737}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],

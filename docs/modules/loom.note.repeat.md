@@ -87,7 +87,7 @@ Patch(
     metadata: Metadata(name: "Bouncing notes"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.note.repeat@1", params: {"pattern": 2, "time": 0.3, "repeats": 8, "ratio": 0.75, "velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
+        PatchModule(id: 2, kind: "loom.note.repeat@1", params: {"pattern": "Bounce", "time": 0.3, "repeats": 8, "ratio": 0.75, "velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.2, "sustain": 0.0, "release": 0.1}),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),

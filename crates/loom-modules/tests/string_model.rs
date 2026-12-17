@@ -17,7 +17,7 @@ fn patch(params: &[(&str, f32)]) -> Patch {
     let mut patch = common::load_patch(&patch_path("string-model.ron"));
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
     for &(name, value) in params {
-        tile.params.insert(name.into(), value);
+        tile.params.insert(name.into(), value.into());
     }
     patch
 }

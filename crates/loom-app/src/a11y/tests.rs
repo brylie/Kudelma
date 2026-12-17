@@ -4347,7 +4347,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
             missing,
             loom_core::UnknownModule {
                 kind: "future.effect@1".into(),
-                params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
+                params: std::collections::BTreeMap::from([("amount".into(), loom_core::SavedValue::Number(0.5))]),
                 ranges: std::collections::BTreeMap::new(),
                 data: Default::default(),
                 inputs: vec!["in".into()],

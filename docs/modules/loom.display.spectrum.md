@@ -57,7 +57,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.saw@1"),
         PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-        PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"peak_hold": 1}),
+        PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"peak_hold": "On"}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [

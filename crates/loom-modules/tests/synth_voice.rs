@@ -25,7 +25,7 @@ fn voice(velocity: Option<f32>) -> Patch {
     patch.cables.retain(|c| c.to.1 != "velocity");
     if let Some(value) = velocity {
         let mut constant = PatchModule::new(9, math::CONSTANT.kind());
-        constant.params.insert("value".to_string(), value);
+        constant.params.insert("value".to_string(), value.into());
         patch.modules.push(constant);
         patch.cables.push(PatchCable {
             from: (9, "out".to_string()),

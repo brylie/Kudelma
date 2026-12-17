@@ -1807,7 +1807,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
             missing,
             loom_core::UnknownModule {
                 kind: "future.effect@1".into(),
-                params: BTreeMap::from([("amount".into(), 0.5)]),
+                params: BTreeMap::from([("amount".into(), loom_core::SavedValue::Number(0.5))]),
                 ranges: BTreeMap::new(),
                 data: Default::default(),
                 inputs: vec!["in".into()],
@@ -1843,7 +1843,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
     let inspector::Inspector::Unknown(rows) = app.ui_snapshot().inspector else {
         panic!("unknown inspector");
     };
-    assert_eq!(rows.params, vec![("amount".into(), 0.5)]);
+    assert_eq!(rows.params, vec![("amount".into(), "0.5".into())]);
     assert_eq!(rows.links.len(), 2);
     let cables = app.session.controller.graph().cables().count();
     app.canvas_event(CanvasEvent::Connect {
@@ -1873,7 +1873,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
         .unknown
         .clone()
         .unwrap();
-    assert_eq!(restored.params.get("amount"), Some(&0.5));
+    assert_eq!(restored.params.get("amount"), Some(&loom_core::SavedValue::Number(0.5)));
     assert_eq!(app.session.controller.graph().cables().count(), cables);
     app.session.selection = BTreeSet::from([missing.0]);
     app.session.edits.history.clear();

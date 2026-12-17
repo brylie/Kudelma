@@ -624,6 +624,9 @@ struct State {
     /// Seconds since the note began, and since it was let go, up to [`LONG_AGO`].
     age: f32,
     over: f32,
+    /// How long this note's bow draws when it is staccato, in seconds. Set as the
+    /// note starts, so a pitch that falls later never wakes a stroke that is over.
+    draws: f32,
     /// Where a tremolo bow is in its way there and back, from 0 to 1.
     tremble: f32,
     /// Whether a note was bowed before, so that the next one turns the bow.
@@ -742,6 +745,7 @@ impl State {
             untwist: 0.0,
             technique: Technique::Detache,
             age: LONG_AGO,
+            draws: STACCATO,
             over: LONG_AGO,
             tremble: 0.0,
             begun: false,
@@ -925,15 +929,16 @@ impl State {
         given
     }
 
-    /// Starts a note, pulled by `pull` when it is plucked.
+    /// Starts a note at `hz`, pulled by `pull` when it is plucked.
     #[inline]
-    fn start(&mut self, settings: &Settings, pull: f32) {
+    fn start(&mut self, settings: &Settings, pull: f32, hz: f32) {
         if (self.technique == Technique::Pizzicato) != (settings.technique == Technique::Pizzicato) {
             // The string rings for another time, from now on.
             self.lossy = [f32::MIN_POSITIVE, 0.0, 0.0];
         }
         self.technique = settings.technique;
         self.age = 0.0;
+        self.draws = STACCATO.max(STACCATO_WAVES / hz.max(LOWEST_HZ));
         self.tremble = 0.0;
         if self.technique != Technique::Pizzicato {
             // A new note is a new stroke, the other way, after a rest too.
@@ -963,21 +968,16 @@ impl State {
         }
         self.rough = settings.hair * self.roughest;
         if let Some(pull) = play.strike {
-            self.start(settings, pull);
+            self.start(settings, pull, play.hz);
         }
         self.over = if play.gate {
             0.0
         } else {
             (self.over + self.beat).min(LONG_AGO)
         };
-        let draws = if self.technique == Technique::Staccato {
-            STACCATO.max(STACCATO_WAVES / play.hz.max(LOWEST_HZ))
-        } else {
-            0.0
-        };
         let stroke = self
             .technique
-            .stroke(self.age, self.tremble, play.gate, self.over, draws);
+            .stroke(self.age, self.tremble, play.gate, self.over, self.draws);
         self.age = (self.age + self.beat).min(LONG_AGO);
         self.tremble += TREMBLES * self.beat;
         if self.tremble >= 1.0 {
@@ -1035,7 +1035,7 @@ impl State {
             Technique::Tremolo if stroke.down => self.most.max(HURRIES),
             // Only while the bow stops the string. An arm that moves later starts
             // as gently as it does after any stroke.
-            Technique::Staccato if stroke.down && self.age >= draws => self.most.max(HURRIES),
+            Technique::Staccato if stroke.down && self.age >= self.draws => self.most.max(HURRIES),
             _ => self.most,
         };
         let bows = self.technique != Technique::Pizzicato;

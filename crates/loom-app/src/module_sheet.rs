@@ -473,7 +473,7 @@ impl Sheet {
             let spec = &self.module.params[param];
             let mut patch = module_view::driven(self.module);
             if let Some(module) = patch.modules.iter_mut().find(|module| module.id == MODULE) {
-                module.params.insert(spec.name.to_owned(), value);
+                module.params.insert(spec.name.to_owned(), spec.saved(value));
             }
             let patch = self.add_played(patch, frames)?;
             let label = format!("Driven, {}: {}", spec.label, param::format(spec, value));
@@ -1056,8 +1056,8 @@ fn mark_attributes(app: &mut App, slot: usize) {
 fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Patch {
     let mut patch = module_view::hollow(module);
     for &(index, value) in values {
-        let name = module.params[index].name.to_owned();
-        patch.modules[0].params.insert(name, value);
+        let spec = &module.params[index];
+        patch.modules[0].params.insert(spec.name.to_owned(), spec.saved(value));
     }
     patch
 }
@@ -1117,7 +1117,8 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|m| m.id == module_view::MODULE)
             .ok_or_else(|| unknown("no module in its driven patch"))?;
         for &(index, value) in &values {
-            own.params.insert(module.params[index].name.to_owned(), value);
+            let spec = &module.params[index];
+            own.params.insert(spec.name.to_owned(), spec.saved(value));
         }
         patch
     } else {
@@ -1129,7 +1130,9 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .iter_mut()
             .find(|m| m.kind == transport::TRANSPORT.kind())
             .ok_or_else(|| unknown("no Transport to set the tempo on"))?;
-        transport.params.insert(crate::TRANSPORT_TEMPO.name().to_owned(), tempo);
+        transport
+            .params
+            .insert(crate::TRANSPORT_TEMPO.name().to_owned(), tempo.into());
     }
     if let Some(target) = case.assigned {
         module

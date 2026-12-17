@@ -87,7 +87,7 @@ fn copy_writes_a_versioned_patch_with_inside_cables_and_assignments_only() {
     let copied: Vec<u32> = patch.modules.iter().map(|m| m.id).collect();
     assert_eq!(copied, vec![sine.0, lfo_phase.0, lfo_a.0, vca.0]);
     let lfo = patch.modules.iter().find(|m| m.id == lfo_phase.0).unwrap();
-    assert_eq!(lfo.params.get("tune"), Some(&3.0));
+    assert_eq!(lfo.params.get("tune"), Some(&loom_core::SavedValue::Number(3.0)));
     assert_eq!(lfo.position, Some((lfo_phase.0 as f32 * 240.0, 96.0)));
     // The cable from the outside phase and the assignment from the outside
     // oscillator are dropped.
@@ -368,7 +368,7 @@ fn copy_and_paste_unknown_module_keeps_unconnected_ports() {
     let id = ModuleId(71);
     let unknown = loom_core::UnknownModule {
         kind: "future.effect@4".into(),
-        params: BTreeMap::from([("gain".into(), 0.7)]),
+        params: BTreeMap::from([("gain".into(), loom_core::SavedValue::Number(0.7))]),
         ranges: BTreeMap::from([("gain".into(), (0.0, 2.0))]),
         data: Default::default(),
         inputs: vec!["audio".into(), "gate".into()],
@@ -705,7 +705,7 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
         "a copy of a linked tile is linked to the same file"
     );
     let tile = copied.modules.iter().find(|m| m.is_instance()).unwrap();
-    assert_eq!(tile.params["gain"], 0.25);
+    assert_eq!(tile.params["gain"], loom_core::SavedValue::Number(0.25));
     assert_eq!(
         copied.cables.len(),
         1,

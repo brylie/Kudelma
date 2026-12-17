@@ -1170,7 +1170,7 @@ fn a_span_that_follows_the_mode_is_read_in_it() {
     let drive = patch(false)
         .replace(
             r#"PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0},"#,
-            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": 5.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": "Fuzz"},"#,
         )
         .replace(
             r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,

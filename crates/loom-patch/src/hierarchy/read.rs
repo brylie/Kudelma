@@ -160,7 +160,7 @@ impl Hierarchy {
                             slot.values
                                 .iter()
                                 .filter(|(name, _)| role.params.iter().any(|p| p.name == name.as_str()))
-                                .map(|(name, value)| (name.clone(), *value))
+                                .map(|(name, value)| (name.clone(), value.clone()))
                                 .collect()
                         } else {
                             BTreeMap::new()

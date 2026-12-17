@@ -62,7 +62,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.slope@1", params: {"slope": 5, "cutoff": 800}),
+        PatchModule(id: 3, kind: "loom.filter.slope@1", params: {"slope": "48 dB/oct", "cutoff": 800}),
         PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 0.2}),
         PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.15}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

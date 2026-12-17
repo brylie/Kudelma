@@ -336,8 +336,8 @@ pub struct UnknownRows {
     pub kind: String,
     /// The saved label or its unapplied inspector draft.
     pub label: String,
-    /// Saved parameter values.
-    pub params: Vec<(String, f32)>,
+    /// Saved parameter values: a number, or the name of a choice.
+    pub params: Vec<(String, String)>,
     /// Existing modulation and MIDI links.
     pub links: Vec<UnknownLink>,
 }
@@ -1703,7 +1703,13 @@ impl App {
                 params: unknown
                     .params
                     .iter()
-                    .map(|(name, value)| (name.clone(), *value))
+                    .map(|(name, value)| {
+                        let text = match value {
+                            loom_core::SavedValue::Number(number) => number.to_string(),
+                            loom_core::SavedValue::Choice(choice) => choice.clone(),
+                        };
+                        (name.clone(), text)
+                    })
                     .collect(),
                 links,
             });

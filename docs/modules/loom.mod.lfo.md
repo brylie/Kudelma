@@ -85,7 +85,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Filter LFO"),
     modules: [
-        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"sync": 0, "rate": 0.5, "shape": 0}),
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"sync": "Free", "rate": 0.5, "shape": "Sine"}),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),

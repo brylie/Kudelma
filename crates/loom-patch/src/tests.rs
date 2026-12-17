@@ -234,9 +234,10 @@ fn example_patches_keep_their_values() {
         // An instance is no module of the graph; its values go inside.
         for module in patch.modules.iter().filter(|m| !m.is_instance()) {
             let node = parts.controller.graph().node(ModuleId(module.id)).unwrap();
-            for (name, &value) in &module.params {
+            for (name, value) in &module.params {
                 let index = node.descriptor.param_index(name).unwrap();
-                let expected = node.descriptor.params[index].clamp(value);
+                let spec = &node.descriptor.params[index];
+                let expected = spec.clamp(spec.read_saved(value).unwrap());
                 assert_eq!(node.params[index], expected, "{}: {} {name}", path.display(), module.id);
             }
         }
@@ -315,7 +316,7 @@ fn a_transient_hold_is_never_saved_or_loaded() {
     assert!(text.contains("mode"), "{text}");
 
     let file =
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.control.button@1", params: {"hold": 1.0, "on": 1.0})])"#;
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.control.button@1", params: {"hold": 1.0, "on": "On"})])"#;
     let patch = Patch::from_ron(file).unwrap();
     let registry = loom_modules::registry();
     assert_eq!(patch.transient_values(&registry), vec![(1, "hold".to_string())]);

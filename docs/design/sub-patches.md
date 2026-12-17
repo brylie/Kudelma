@@ -451,7 +451,7 @@ cables: [
 
 - Module IDs are unique within one definition, not across the patch. *Why:* a definition copied into another patch keeps its own IDs.
 - Definition keys are made from the name and made unique ("voice", "voice 2"). They are not shown to the player. Each instance refers to its own key; no two instances share one.
-- An instance's `params` holds the values of its exposed parameters, by exposed name.
+- An instance's `params` holds the values of its exposed parameters, by exposed name. A choice is held by its own name ([choices go by name](port-and-parameter-text.md#choices-go-by-name)).
 - A definition that contains itself within one file is refused when loading or inserting, with a message naming the loop. A loop through library links (A links B, B links A) leaves the sub-patch where the chain comes back its stored copy, with a note naming the loop, so the patch still opens (rule 5). Inserting, into a library file opened on its own, a link to that file or to a file whose links reach it is refused with the loop message, since it would make the file contain itself. Settled with the maintainer on 2026-11-08.
 
 ### Flattening

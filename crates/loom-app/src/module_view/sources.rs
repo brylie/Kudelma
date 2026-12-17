@@ -88,7 +88,9 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
         right: 0,
     };
     for &(name, value) in values(descriptor) {
-        bench.patch.modules[0].params.insert(name.to_owned(), value);
+        bench.patch.modules[0]
+            .params
+            .insert(name.to_owned(), descriptor.saved(name, value));
     }
     if descriptor.id == CHORD.id {
         let mut lane = Patch::from_ron(CHORD_LANE).expect("the driven Chord's lane reads");
@@ -314,7 +316,10 @@ impl Bench<'_> {
         *row += 1;
         let mut module = PatchModule::new(id, descriptor.kind());
         module.position = Some((x, APART * f32::from(*row)));
-        module.params = values.iter().map(|&(name, value)| (name.to_owned(), value)).collect();
+        module.params = values
+            .iter()
+            .map(|&(name, value)| (name.to_owned(), descriptor.saved(name, value)))
+            .collect();
         self.patch.modules.push(module);
         id
     }

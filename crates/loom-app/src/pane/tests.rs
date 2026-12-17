@@ -43,7 +43,7 @@ const PATCH: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((300.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.control.button@1", params: {"mode": 1.0}, position: Some((0.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.control.button@1", params: {"mode": "Momentary"}, position: Some((0.0, 300.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("empty"), position: Some((600.0, 0.0))),
     ],

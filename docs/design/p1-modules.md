@@ -23,7 +23,7 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in sentence case unless noted.
 3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
-5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order, from 0.
+5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order. A patch file holds the name ([choices go by name](port-and-parameter-text.md#choices-go-by-name)).
 6. **Each module follows the [module checklist](../../CONTRIBUTING.md#adding-a-module)** and has a reference test at block sizes 1, 77, and 512.
 7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Amplifier, Mixer, Crossfade, Scale, and the four arithmetic modules here. A non-finite input still passes through.
 

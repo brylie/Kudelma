@@ -535,7 +535,10 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
     assert_eq!(app.ui_snapshot().undo, step, "writing a library file is not an edit");
     let written = Patch::from_ron(&std::fs::read_to_string(&voice_file).unwrap()).unwrap();
     assert_eq!(written.metadata.name, "Voice");
-    assert_eq!(written.modules.iter().find(|m| m.id == 2).unwrap().params["tune"], 0.1);
+    assert_eq!(
+        written.modules.iter().find(|m| m.id == 2).unwrap().params["tune"],
+        loom_core::SavedValue::Number(0.1)
+    );
     assert_eq!(written.exposed.len(), 1);
     assert_eq!(inner_gain(app, second), 0.25, "the other tile did not change");
     assert_ne!(inner_tune(app, second), 0.1);
@@ -566,7 +569,7 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
             .find(|m| m.id == 2)
             .unwrap()
             .params["tune"],
-        0.1,
+        loom_core::SavedValue::Number(0.1),
         "the stored copy is the file's now"
     );
     assert_eq!(inner_tune(app, second), 0.1, "the linked tile plays the new file");

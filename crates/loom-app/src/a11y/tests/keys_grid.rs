@@ -32,7 +32,7 @@ fn keys() -> Ui {
 fn nineteen() -> Ui {
     let text = r#"Patch(version: 1, modules: [
         PatchModule(id: 1, kind: "test.keys@1", params: {"root": 4.0}),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"tuning": 4.0}),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"tuning": "19 equal"}),
     ])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     ui.resize(1440.0, 900.0);

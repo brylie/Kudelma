@@ -629,7 +629,7 @@ fn the_root_list_counts_the_scale_the_module_plays_in() {
     })"#;
     assert_eq!(count(chord), 12, "no Scale module: twelve equal steps");
     assert_eq!(count(&format!("{chord}, {pentatonic}")), 5, "the patch's scale");
-    let own = r#"PatchModule(id: 1, kind: "loom.note.chord@1", params: {"scale": 1.0}, data: {
+    let own = r#"PatchModule(id: 1, kind: "loom.note.chord@1", params: {"scale": "Own"}, data: {
         "scale": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
     })"#;
     assert_eq!(count(&format!("{own}, {pentatonic}")), 7, "its own scale");

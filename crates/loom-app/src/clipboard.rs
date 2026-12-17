@@ -18,7 +18,9 @@
 #![allow(clippy::disallowed_methods)]
 
 use loom_canvas::GRID;
-use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor};
+use loom_core::{
+    AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor, SavedValue,
+};
 use loom_host_desktop::audio_file::Place;
 use loom_host_desktop::audio_folder::{AudioStore, EncodedAudio};
 use loom_patch::data::PatchData;
@@ -69,7 +71,7 @@ struct InstanceMember {
     /// The tile's own label, if the file gave one.
     label: Option<String>,
     /// Its exposed values, by exposed name.
-    params: BTreeMap<String, f32>,
+    params: BTreeMap<String, SavedValue>,
     layout: Layout,
 }
 
@@ -1293,7 +1295,10 @@ impl Group {
                     }
                     .map_err(|e| e.to_string())?;
                     // A select's Member value is the instance's.
-                    if let Some(&value) = instance.params.get(loom_patch::modes::MEMBER_PARAM)
+                    if let Some(value) = instance
+                        .params
+                        .get(loom_patch::modes::MEMBER_PARAM)
+                        .and_then(SavedValue::number)
                         && let Some(member) = hierarchy.member_module(&hierarchy.path_of(inserted.instance))
                     {
                         controller
@@ -1316,12 +1321,20 @@ impl Group {
                     // surface's range (flattening rules 3 and 12).
                     for (index, exposed) in definition.exposed.iter().enumerate() {
                         let index = loom_patch::ItemIndex(index);
-                        let Some(&value) = instance.params.get(&exposed.name) else {
+                        let Some(saved) = instance.params.get(&exposed.name) else {
                             continue;
                         };
                         let Some(target) = hierarchy.exposed_target(inserted.instance, index) else {
                             continue;
                         };
+                        let node = controller.graph().node(target.module);
+                        let spec = node.and_then(|node| {
+                            let index = node.parameter_index(&target.param)?;
+                            node.descriptor.params.get(index)
+                        });
+                        let spec = spec
+                            .ok_or_else(|| format!("module {} has no parameter `{}`", target.module, target.param))?;
+                        let value = spec.read_saved(saved)?;
                         let value = target.range.map_or(value, |(min, max)| value.clamp(min, max));
                         controller
                             .set_param_named(target.module, &target.param, value)

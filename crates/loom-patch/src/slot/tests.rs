@@ -74,7 +74,7 @@ fn the_slot_example_round_trips() {
     assert_eq!(field.held.len(), 2);
     assert_eq!(
         field.held[&PartKey::Module(filter::SVF.kind())].params["resonance"],
-        0.4
+        loom_core::SavedValue::Number(0.4)
     );
     assert!(field.held.contains_key(&PartKey::SubPatch("comb".to_string())));
     assert_eq!(patch.subpatches["comb"].roles, ["loom.role.filter@1"]);

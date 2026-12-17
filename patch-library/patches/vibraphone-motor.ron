@@ -26,7 +26,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Motor"), params: {"rate": 5.0}, position: Some((240.0, 360.0))),
         PatchModule(id: 4, kind: "loom.mod.lfo@1", label: Some("Mallet"), params: {"rate": 0.1}, position: Some((570.0, 360.0))),
         // Instrument 2 is Vibraphone.
-        PatchModule(id: 5, kind: "loom.acoustic.bars-and-bells@1", params: {"instrument": 2.0, "resonator": 0.5}, position: Some((240.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}, position: Some((240.0, 0.0))),
         PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((570.0, 0.0))),
     ],
     cables: [

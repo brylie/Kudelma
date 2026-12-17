@@ -40,7 +40,7 @@ fn kick(values: &[(&str, f32)]) -> Patch {
         .find(|m| m.id == KICK)
         .expect("the kick is in the example");
     for (name, value) in values {
-        tile.params.insert((*name).to_string(), *value);
+        tile.params.insert((*name).to_string(), (*value).into());
     }
     patch
 }

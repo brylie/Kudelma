@@ -103,7 +103,11 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
     assert_eq!(after.exposed[0].name, "Voice cutoff", "the outer name is its own");
     assert_eq!(after.exposed[0].item, ItemRef::param("Tone"));
     assert_eq!(after.panel, before.panel, "and so is the outer panel");
-    assert_eq!(after.modules[0].params.get("Tone"), Some(&640.0), "the value");
+    assert_eq!(
+        after.modules[0].params.get("Tone"),
+        Some(&loom_core::SavedValue::Number(640.0)),
+        "the value"
+    );
     assert!(!after.modules[0].params.contains_key("Cutoff"));
     assert_eq!(after.subpatches["voice"].midi, before.subpatches["voice"].midi);
     let target = hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0)).unwrap();

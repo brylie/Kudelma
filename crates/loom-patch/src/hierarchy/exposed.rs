@@ -150,13 +150,26 @@ impl Hierarchy {
         let (id, param) = self.resolve_exposed(instance, exposed)?;
         let node = graph.node(id)?;
         let value = match &node.unknown {
-            Some(unknown) => *unknown.params.get(&param)?,
+            Some(unknown) => unknown.params.get(&param)?.number()?,
             None => {
                 let index = node.parameter_index(&param)?;
                 node.descriptor.saved_values(&node.params)[index]
             }
         };
         Some(self.clamp_through(instance, exposed, value))
+    }
+
+    /// [`Hierarchy::exposed_value`] as the file holds it: a choice by its
+    /// name, and what an unknown module was loaded with as it was.
+    pub fn exposed_saved(&self, graph: &Graph, instance: &ModulePath, exposed: &Exposed) -> Option<SavedValue> {
+        let (id, param) = self.resolve_exposed(instance, exposed)?;
+        let node = graph.node(id)?;
+        let value = self.exposed_value(graph, instance, exposed);
+        match (value, node.parameter_index(&param)) {
+            (Some(value), Some(index)) if node.unknown.is_none() => Some(node.descriptor.params[index].saved(value)),
+            (Some(value), _) => Some(SavedValue::Number(value)),
+            (None, _) => node.saved_param(&param),
+        }
     }
 
     /// `value` clamped to each level's range on the way in to `exposed` of
@@ -335,7 +348,7 @@ impl Hierarchy {
             else {
                 return Err(format!("{} exposes no `{param}`", definition.metadata.name));
             };
-            let value = self.exposed_value(graph, &path, &through);
+            let value = self.exposed_saved(graph, &path, &through);
             (param.to_string(), Stored { value, range: None })
         } else if let Some(slot) = self.slots.get(&path) {
             let Some(role_param) = slot.role.param(param) else {
@@ -347,7 +360,7 @@ impl Hierarchy {
                     let index = node.and_then(|n| n.parameter_index(&own));
                     match (node, index) {
                         (Some(node), Some(index)) => Stored {
-                            value: Some(node.descriptor.saved_values(&node.params)[index]),
+                            value: node.saved_param(&own),
                             range: stored_range(node, index),
                         },
                         _ => Stored::default(),
@@ -364,13 +377,13 @@ impl Hierarchy {
             };
             match &node.unknown {
                 Some(unknown) => {
-                    let Some(&value) = unknown.params.get(param) else {
+                    let Some(value) = unknown.params.get(param) else {
                         return Err(format!("{} has no parameter `{param}`", unknown.kind));
                     };
                     (
                         param.to_string(),
                         Stored {
-                            value: Some(value),
+                            value: Some(value.clone()),
                             range: None,
                         },
                     )
@@ -386,7 +399,7 @@ impl Hierarchy {
                     (
                         spec.label.to_string(),
                         Stored {
-                            value: Some(node.descriptor.saved_values(&node.params)[index]),
+                            value: node.saved_param(param),
                             range: stored_range(node, index),
                         },
                     )

@@ -71,12 +71,12 @@ Patch(
     ),
     modules: [
         // 8 voices, Oldest mode.
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 8.0, "mode": 0.0}),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 8.0, "mode": "Oldest"}),
         // Random mode, default seed, about +/-3.6 cents.
         PatchModule(
             id: 2,
             kind: "loom.voice.spread@1",
-            params: {"amount": 0.0003, "mode": 2.0},
+            params: {"amount": 0.0003, "mode": "Random"},
             ranges: {"amount": (-0.01, 0.01)},
         ),
         PatchModule(id: 3, kind: "loom.phase.generator@1"),
