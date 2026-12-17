@@ -275,6 +275,7 @@ fn each_cell_holds_what_its_label_says() {
             ("Every control modulated", 1.0, Normal, plain),
             ("Driven", 1.0, Normal, plain),
             ("Driven, with reduced motion", 1.0, Normal, plain),
+            ("Driven, with increased contrast", 1.0, Normal, plain),
             ("Driven, seen with protanopia", 1.0, Protanopia, plain),
             ("Driven, seen with deuteranopia", 1.0, Deuteranopia, plain),
             ("Driven, seen with tritanopia", 1.0, Tritanopia, plain),
@@ -308,6 +309,7 @@ fn each_cell_holds_what_its_label_says() {
             ("Every control modulated", 1.0, Normal, plain),
             ("Driven", 1.0, Normal, plain),
             ("Driven, with reduced motion", 1.0, Normal, plain),
+            ("Driven, with increased contrast", 1.0, Normal, plain),
             ("Driven, seen with protanopia", 1.0, Protanopia, plain),
             ("Driven, seen with deuteranopia", 1.0, Deuteranopia, plain),
             ("Driven, seen with tritanopia", 1.0, Tritanopia, plain),
@@ -565,7 +567,7 @@ fn the_number_of_cells_follows_the_modes() {
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
         assert_eq!(
             sheet.cells.len(),
-            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
+            20 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
             "{}",
             module.id
         );

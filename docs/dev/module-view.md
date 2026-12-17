@@ -40,7 +40,7 @@ One picture shows the module close up, at each level of detail, with the pointer
 - **Values:** a handle, dot, or hand stays inside its face at both ends of its range.
 - **Modes:** each choice shows the controls it needs, with no empty hole.
 - **Modulation:** each range arc shows whole, and its dot sits on it.
-- **Signals:** the driven cell shows what the module does. The same words and marks must still say so with reduced motion and in each colour vision.
+- **Signals:** the driven cell shows what the module does. The same words and marks must still say so with reduced motion, with increased contrast (each tile drawn with its outline), and in each colour vision.
 - **Focus:** you can tell at a glance which part has the keys.
 - **Dragging:** in each dragged cell, the handle and its twin moved together, and no unrelated parameter changed. The face's picture may follow the edited parameter: when the Delay's Time moves, its stems and the Feedback handle move with it.
 

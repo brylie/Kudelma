@@ -116,6 +116,8 @@ fn file_name(module: &ModuleDescriptor) -> String {
 struct Pose {
     /// The module is selected.
     selected: bool,
+    /// Drawn as with the system's increased-contrast setting on.
+    more_contrast: bool,
     /// The tile itself has the focus ring.
     tile: bool,
     /// The port the keys are on.
@@ -459,6 +461,14 @@ impl Sheet {
             let patch = self.patches.len() - 1;
             self.cells.push(Cell::new("Driven, with reduced motion", patch));
         }
+        self.cells.push(Cell {
+            label: "Driven, with increased contrast".into(),
+            pose: Pose {
+                more_contrast: true,
+                ..driven.pose
+            },
+            ..driven.clone()
+        });
         for vision in [Vision::Protanopia, Vision::Deuteranopia, Vision::Tritanopia] {
             self.cells.push(Cell {
                 label: format!("Driven, seen with {}", format!("{vision:?}").to_lowercase()),
@@ -718,6 +728,11 @@ impl Sheet {
         then: impl FnOnce(&CanvasInput, &CanvasModel<'_>, Rect) -> T,
     ) -> T {
         app.window_scale = scale;
+        app.window_now.contrast = if cell.pose.more_contrast {
+            loom_ui::Contrast::More
+        } else {
+            loom_ui::Contrast::Unknown
+        };
         let model = app
             .canvas_model()
             .overview(None)

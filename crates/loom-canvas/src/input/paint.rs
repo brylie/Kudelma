@@ -950,13 +950,13 @@ impl CanvasModel<'_> {
                             module.panel.widgets[widget].kind,
                             WidgetViewKind::Number { symbol: Some(_), .. }
                         );
+                        let short = crate::tile_text::short_value(shown, item.width, item.size);
                         let closed = if symbol {
-                            crate::tile_text::closed_unit(shown)
+                            crate::tile_text::closed_unit(&short)
                         } else {
-                            shown.into()
+                            short.as_ref().into()
                         };
-                        let shown = crate::tile_text::short_value(&closed, item.width, item.size);
-                        let shown = crate::scene::fit_label(&shown, item.width, item.size);
+                        let shown = crate::scene::fit_label(&closed, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,
