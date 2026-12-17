@@ -1877,6 +1877,15 @@ fn a_pads_ring_hugs_its_square() {
         let clear = style.chrome.focus.gap + style.chrome.focus.width;
         assert!(left >= clear && area.y - ring.y >= clear, "{ring:?} clear of {area:?}");
         assert!(ring.x >= rect.x && ring.x + ring.width <= rect.x + rect.width);
+        // The stroke covers neither modulation bar, and no letter of the caption.
+        let stroke = style.chrome.focus.width;
+        let side = xy_bar(area, ControlPart::Second, 0.0, 1.0, style);
+        let under = xy_bar(area, ControlPart::Main, 0.0, 1.0, style);
+        assert!(ring.x + stroke <= side.x, "{ring:?} clear of {side:?}");
+        let foot = ring.y + ring.height;
+        assert!(foot - stroke >= under.y + under.height, "{ring:?} clear of {under:?}");
+        let letters = rect.y + rect.height - (GRID + crate::tile_text::LABEL_SIZE) * 0.5;
+        assert!(foot <= letters, "{foot} clear of the caption at {letters}");
     }
 }
 
