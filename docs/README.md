@@ -79,10 +79,10 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Shaken and scraped instruments, 2026-12-15](research/2026-12-15-shaken-and-scraped.md) | Maracas, shaker, tambourine, sleigh bells, and güiro in the lab: the recipe, the measurements, and how little was published to compare with |
 | [The viola, 2026-12-16](research/2026-12-16-viola.md) | One good long note in the lab: the bow's weight, length, and arm, friction that lags, and the measurements |
 | [Viola techniques, 2026-12-16](research/2026-12-16-viola-techniques.md) | Joined, hammered, bounced, trembling, harmonic, and plucked notes in the lab, the mute and the hair's noise, and the measurements |
-| [Growls, plucks, and accents, 2026-12-17](research/2026-12-17-growls-plucks-and-accents.md) | What changed after the first listening: a growl that keeps its note, real pizzicato and staccato, a high harmonic, and shakers whose accents differ in tone |
 | [The string family, 2026-12-16](research/2026-12-16-string-family.md) | Violin, viola, cello, and double bass from one model: what sets them apart, the friction's lag, and the measurements |
 | [String sections, 2026-12-16](research/2026-12-16-string-sections.md) | Two to twelve players who differ a little: how, the cost, and why mirrored pairs fail |
 | [Erhu, viola da gamba, and fiddle, 2026-12-16](research/2026-12-16-erhu-viol-fiddle.md) | The bow's model outside the violin family, with sources for names, tunings, and techniques |
+| [Growls, plucks, and accents, 2026-12-17](research/2026-12-17-growls-plucks-and-accents.md) | What changed after the first listening: a growl that keeps its note, real pizzicato and staccato, a high harmonic, and shakers whose accents differ in tone |
 
 ## Benchmarks
 

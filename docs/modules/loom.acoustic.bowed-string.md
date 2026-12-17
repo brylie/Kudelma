@@ -100,7 +100,7 @@ Bowed, and short however long you hold it:
 With a finger that touches the string lightly, so that only a part of it sounds:
 
 - **Harmonic:** an octave up, clear and round.
-- **High harmonic:** two octaves up, thin and soft. Hold it long for a still, tense line. From the C two octaves above middle C (1,047 Hz) and up it has no room left, as the highest pitch is 4,410 Hz.
+- **High harmonic:** two octaves up, thin and soft. Hold it long for a still, tense line. It goes up to the C two octaves above middle C. From higher notes it always sounds the same 4,410 Hz, the highest pitch there is.
 
 With no bow:
 

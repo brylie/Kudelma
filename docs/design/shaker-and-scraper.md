@@ -54,7 +54,7 @@ There is no Pitch, as none of these plays a note.
 4. **Each voice has its own hits,** so several sound like several players.
 5. **A new Instrument plays at once,** and what rang fades in a few milliseconds. *Why not at the next stroke, as on a drum:* a hand that moves has no stroke to wait for.
 
-6. **An accent differs in tone, not only in loudness.** A bead that hits faster touches the shell for a shorter time, and wakes more of its high tones. The beads of a strong throw land together, so its start is sharper. *Why:* these instruments play a pulse of light strokes with a strong one among them. If the strong one is only louder, the rhythm is flat.
+6. **An accent differs in tone, not only in loudness.** A bead that hits faster wakes more of the high tones, as if it touched the shell for a shorter time. The beads of a strong throw land together, so its start is sharper. This is our own assumption, and so is how much, as no measurement was found. *Why:* these instruments play a pulse of light strokes with a strong one among them. If the strong one is only louder, the rhythm is flat.
 7. **A light stroke of the tambourine is a shake in the air, and a strong one meets the palm.** The skin and the wooden rim grow with the cube of Velocity, and the jingles only as Velocity does. So there is no switch between the two, and Velocity alone plays a rhythm of shakes and smacks. Motion never wakes the skin.
 
 ### Face

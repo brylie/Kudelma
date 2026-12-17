@@ -300,7 +300,8 @@ const GUIRO: Kind = Kind {
 const SKIN: usize = 3;
 
 /// Where the softest hits begin to lose the high modes, in hertz. A bead that hits
-/// slowly touches for longer, and wakes less of what is high. Our own number.
+/// slowly wakes less of what is high, as if it touched for longer. This is our own
+/// assumption, and our own number.
 const SLOW_HZ: f32 = 6000.0;
 
 /// How many more hits there are while the beads of a full stroke land, as they come

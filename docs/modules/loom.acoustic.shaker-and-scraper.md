@@ -72,7 +72,7 @@ The face shows the shell where the hand is, with its beads. They fly as high as 
 
 These instruments carry a rhythm by their accents: a few strong strokes among many light ones. Send **Velocity** a value for each step, high on the accents and about 30% to 50% between them.
 
-- **A harder stroke is brighter and sharper,** not only louder, because fast beads touch the shell for a shorter time and land together.
+- **A harder stroke is brighter and sharper,** not only louder, because fast beads wake more of the high tones and land together.
 - **On the Tambourine, a strong stroke meets the palm.** Below about half Velocity you hear only the jingles. Near 100% you also hear the skin and the wooden rim.
 - **There and back:** let the gate last one sixteenth, and play an eighth apart. The end of each gate is the lighter stroke back, on the sixteenth between. If the [Clock](loom.clock.clock.md) swings, so does the stroke back.
 

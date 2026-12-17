@@ -62,9 +62,22 @@ Brightness is the mean frequency. "Start" is how far the first 10 ms stand above
 | Sleigh bells | 20% | 4,151 Hz | 3,769 Hz | −11.6 dB | −11.9 dB |
 | Sleigh bells | 100% | 4,151 Hz | 4,067 Hz | −11.6 dB | −7.9 dB |
 
+The mean level of the first 0.1 s, in dBFS:
+
+| Instrument | 20%, before | 20%, now | 100%, before | 100%, now |
+|---|---|---|---|---|
+| Maracas | −45 | −51 | −31 | −35 |
+| Shaker | −46 | −52 | −32 | −32 |
+| Tambourine | −40 | −46 | −26 | −27 |
+| Sleigh bells | −40 | −42 | −26 | −26 |
+
+So light strokes are softer than before, and the maracas are softer at any Velocity. Their hits are fewer and taller, so their peaks leave no room for more.
+
+With no gate and an LFO on Motion, the maracas went from 4,030 Hz to between 4,900 and 5,830 Hz, and are 3 to 7 dB softer.
+
 Before, a stroke had the same tone at every Velocity. Three things changed:
 
-- **Slow beads wake less of the high modes,** because they touch for longer.
+- **Slow beads wake less of the high modes,** as if they touched for longer. This is our own assumption.
 - **The beads of a strong throw land together,** so there are more hits at its start.
 - **The skin and the rim of the tambourine grow with the cube of Velocity,** and the jingles in proportion. The share of the sound below about 1 kHz was 23% at every Velocity. Now it is 3% at 20%, 15% at 70%, and 30% at 100%.
 
@@ -80,7 +93,7 @@ The best of 40 runs, as a share of real time: Bowed String 0.24%, String Section
 - M. Demoucron, [The violinist's bestiary](https://viennatalk.mdw.ac.at/papers/Pap_01_50_Demoucron.pdf), Second Vienna Talk, 2010: the force of the bow in a *martelé* stroke, and the rest between strokes.
 - M. E. McIntyre and J. Woodhouse, [A parametric study of the bowed string](https://www.ioa.org.uk/system/files/publications/ME%20MCINTYRE%20J%20WOODHOUSE%20A%20PARAMETRIC%20STUDY%20OF%20THE%20BOWED%20STRING%20THE%20VIOLINISTS%20MENAGERIE.pdf): what a string does under a bow that is too heavy.
 - [String harmonic](https://en.wikipedia.org/wiki/String_harmonic), Wikipedia: a touch at a quarter of the string sounds two octaves up.
-- G. Scavone, [Maraca](https://caml.music.mcgill.ca/~gary/618/week12/node12.html), McGill University: the chance of a hit stays nearly the same until the beans rest.
+- [PhISEM particle models](https://caml.music.mcgill.ca/~gary/618/week12/node12.html), course notes kept by G. P. Scavone, McGill University: the chance of a hit stays nearly the same until the beans rest. The notes say nothing of how the speed of a bean changes its tone. No source for that was found, so how much it does is our own number.
 
 ## Not known
 
