@@ -1897,7 +1897,9 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // the focus ring's own gap, so it is clear of what is above.
         WidgetViewKind::XyPad { .. } => {
             let area = xy_area(rect, style);
-            let away = controls.xy_bar_away + controls.xy_bar;
+            // The stroke lies wholly outside the modulation bars beside and
+            // under the square, so it covers neither of them.
+            let away = controls.xy_bar_away + controls.xy_bar * 0.5 + style.chrome.focus.width;
             let over = style.chrome.focus.gap + style.chrome.focus.width;
             (
                 Rect::new(

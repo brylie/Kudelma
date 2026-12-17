@@ -276,7 +276,7 @@ fn a_spectrum_has_a_grid_only_close_up() {
 fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
     let mut scene_module = history_scene().modules()[0].clone();
     scene_module.panel.widgets[0].kind = WidgetViewKind::XyScope {
-        signal: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Modulation,
     };
     let scene = Scene::new(vec![scene_module], Vec::new());
     let style = loom_style::DARK;
@@ -299,6 +299,9 @@ fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
     );
     assert_eq!(close.segments.len(), 3);
     assert_ne!(close.segments[0], close.segments[2]);
+    let role = loom_style::SignalRole::Modulation;
+    let newest = loom_ui::paint::packed(style.trace_fade(role, 1.0));
+    assert_eq!(close.segments[2].colour(), newest, "the path has its signal's colour");
     traces.set(
         7,
         0,
@@ -318,6 +321,8 @@ fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
     assert_eq!(middle.segments.len(), 1);
     let (from, to) = middle.segments[0].ends();
     assert_eq!(from, to, "a dot");
+    let colour = loom_ui::paint::packed(style.signal(role));
+    assert_eq!(middle.segments[0].colour(), colour, "the point has its signal's colour");
 }
 
 /// An XY scope in dot mode draws each point as a dot, the newest
@@ -327,7 +332,7 @@ fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
 fn an_xy_scope_in_dot_mode_draws_dots() {
     let mut scene_module = history_scene().modules()[0].clone();
     scene_module.panel.widgets[0].kind = WidgetViewKind::XyScope {
-        signal: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Modulation,
     };
     let scene = Scene::new(vec![scene_module], Vec::new());
     let style = loom_style::DARK;
@@ -359,6 +364,15 @@ fn an_xy_scope_in_dot_mode_draws_dots() {
         geometry.segments[0].colour(),
         geometry.segments[2].colour(),
         "older dots fade"
+    );
+    // A run's one dot has the age of the run's first point: the fourth of five.
+    let fadest = style.canvas.trace.xy_fadest;
+    let age = fadest + (1.0 - fadest) * 0.75;
+    let newest = style.trace_fade(loom_style::SignalRole::Modulation, age);
+    assert_eq!(
+        geometry.segments[2].colour(),
+        loom_ui::paint::packed(newest),
+        "the dots have their signal's colour"
     );
 }
 
