@@ -112,7 +112,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
 | TH-MEL-01 | Contour | The up and down shape of a line, and a comparison of two shapes. | MT-SEQ-04 | Idea | Paper |
-| TH-MEL-02 | Motif transforms | Transposes, inverts, plays backward, stretches, or shrinks a short phrase. | MT-SEQ-04, MT-SEQ-08 | Idea | Textbook |
+| TH-MEL-02 | Motif transforms | Transposes, inverts, plays backward, stretches, or shrinks a short phrase. | MT-SEQ-04, MT-SEQ-08, MT-SEQ-17, MT-PITCH-05 | Idea | Textbook |
 | TH-MEL-03 | In-scale transposition | Moves a phrase by scale steps, so it stays in the key. | MT-PITCH-01, MT-SEQ-04 | Idea | Textbook |
 
 ## Rhythm and metre

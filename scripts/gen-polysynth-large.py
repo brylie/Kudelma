@@ -14,13 +14,14 @@ that order, so Tab and a screen reader meet each chain from its source to its
 end.
 """
 
+import json
 from pathlib import Path
 
-# Grid spacing on the canvas, in canvas units. A tile's place is snapped to
-# the canvas grid, so every position is a whole number of grid steps.
-COLUMN = 400.0
-ROW = 600.0
-GRID = 15.0
+# The left edge of each column and the top edge of each row, in canvas units, as
+# the included patches are laid out: as close as their tiles allow. Each is a
+# whole number of steps of the canvas grid, which is 15 units.
+COLUMNS = [0, 285, 540, 855, 1080, 1305, 1590, 1815, 2100, 2475, 2700, 2925, 3180, 3555, 3840, 4065, 4290]
+ROWS = [0, 510, 1035, 1515, 1995, 2535, 2850, 3225, 3675]
 
 HEADER = """\
 // Layered polysynth (benchmark): the second reference patch of NFR-PERF-01
@@ -112,12 +113,12 @@ class Patch:
                 lines.append(f"        // {comment}")
             fields = [f"id: {module_id}", f'kind: "{kind}@{VERSIONS.get(kind, 1)}"']
             if params:
-                fields.append("params: {" + ", ".join(f'"{k}": {number(v)}' for k, v in params.items()) + "}")
+                fields.append("params: {" + ", ".join(f'"{k}": {value(v)}' for k, v in params.items()) + "}")
             if ranges:
                 fields.append(
                     "ranges: {" + ", ".join(f'"{k}": ({number(a)}, {number(b)})' for k, (a, b) in ranges.items()) + "}"
                 )
-            fields.append(f"position: Some(({number(snap(column * COLUMN))}, {number(snap(row * ROW))}))")
+            fields.append(f"position: Some(({number(COLUMNS[column])}, {number(ROWS[row])}))")
             lines.append("        PatchModule(" + ", ".join(fields) + "),")
         lines += ["    ],", "    cables: ["]
         for source, output, target, port in self.cables:
@@ -126,14 +127,14 @@ class Patch:
         return "\n".join(lines) + "\n"
 
 
-def snap(value):
-    """`value` rounded to the nearest multiple of the canvas grid."""
-    return round(value / GRID) * GRID
-
-
 # The modules whose saved values changed meaning, at their new version
 # (ADR-0076). Every other module is at version 1.
 VERSIONS = {"loom.filter.multimode": 2, "loom.fx.dynamics": 2}
+
+
+def value(saved):
+    """A parameter's value: the name of a choice in quotes, or a number."""
+    return json.dumps(saved, ensure_ascii=False) if isinstance(saved, str) else number(saved)
 
 
 def number(value):
@@ -184,8 +185,8 @@ MASTER_GAIN = 0.3
 def build():
     """The layered polysynth, in signal order."""
     p = Patch()
-    note = p.add(0, 0, "loom.io.midi-note", {"voices": 8.0, "mode": 0.0}, comment="8 voices, Oldest mode.")
-    assign = p.add(0, 1, "loom.voice.assign", {"voices": 8.0, "mode": 0.0, "unison": 1.0},
+    note = p.add(0, 0, "loom.io.midi-note", {"voices": 8.0, "mode": "Oldest"}, comment="8 voices, Oldest mode.")
+    assign = p.add(0, 1, "loom.voice.assign", {"voices": 8.0, "mode": "Oldest", "unison": 1.0},
                    comment="8 voices, Oldest mode: measured here, not a pattern to copy.")
     for port in ["pitch", "gate", "velocity", "pressure", "timbre"]:
         p.cable(note, port, assign, port)
@@ -196,7 +197,7 @@ def build():
     layer_amp_envs = []
     for index, layer in enumerate(LAYERS):
         row = index + 1
-        spread = p.add(row, 0, "loom.voice.spread", {"amount": layer["detune"], "mode": 2.0, "seed": layer["seed"]},
+        spread = p.add(row, 0, "loom.voice.spread", {"amount": layer["detune"], "mode": "Random", "seed": layer["seed"]},
                        {"amount": (-0.01, 0.01)}, comment=f"Layer {index + 1}: {layer['osc'].split('.')[-1]}.")
         phase = p.add(row, 1, "loom.phase.generator", {"octave": layer["octave"]})
         osc = p.add(row, 2, layer["osc"], layer.get("osc_params"))

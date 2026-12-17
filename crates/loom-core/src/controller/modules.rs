@@ -192,6 +192,20 @@ impl Controller {
         Ok(id)
     }
 
+    /// Keeps `value` as parameter `name` of the placeholder `id`, as a file
+    /// that gave it would. Nothing reads it, so nothing is compiled.
+    /// Returns false if the module is absent or is not a placeholder.
+    pub fn set_unknown_param(&mut self, id: ModuleId, name: &str, value: crate::SavedValue) -> bool {
+        let Some(unknown) = self.graph.nodes.get_mut(&id).and_then(|node| node.unknown.as_mut()) else {
+            return false;
+        };
+        if !unknown.parameters.iter().any(|known| known == name) {
+            unknown.parameters.push(name.to_string());
+        }
+        unknown.params.insert(name.to_string(), value);
+        true
+    }
+
     /// Sets a module's label. An empty label is stored as no label;
     /// any other is kept exactly as given, spaces included, so a file's
     /// label saves back unchanged (clipboard.md, rule 9). Every path that
