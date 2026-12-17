@@ -731,11 +731,11 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 | Widget | Own size | It can be given | Why |
 |---|---|---|---|
-| Number, select list | 5 × 3, 6 × 3 | Any larger width | As wide as the row it stands over or under |
+| Number, select list | 5 × 3, 6 × 3 | Any width from 3 (a number) or 4 (a list), and 2 or more rows | As wide as the row it stands over or under, or as narrow as a knob in a tight row |
 | Vertical fader | 3 × 8 | Any larger width | Its track stands over the button under it, and its value has room |
 | XY pad | 6 × 6 | Any larger width, and as many rows | As wide as its tile, so the pad is large enough to play; it stays square |
 
-- A given width is at least the kind's own. A given height is 3 rows, the knob's. The registry refuses any other size, and a given size on any other kind.
+- A given width is at least the kind's own, except for these, which may be narrower: a number 3 units, as narrow as a knob, which still holds a count; a select list or a button 4 units, which holds a short name; and a toggle with a letter (a two-state button such as the Mixer's M) 2 units. A given height is at least 2 rows. The registry refuses a smaller size, and a width given to a shape, a face, or a readout, whose own description gives it.
 - A wider fader's track stays in the middle of its cell. A toggle, a light, a number, and a list say on which side their name stands (`NameSide`): below, level with a knob's caption, or above, level with a list's. A press takes the whole cell.
 - Only a built-in panel gives these sizes. A [saved panel](#saved-format) does not hold them: it saves a size only for a widget that can grow, so a fader, a toggle, or a light on a sub-patch's panel has its kind's own size, and so it has on a derived panel. *Why:* there the player places each widget, and one that stands beside a knob can be moved.
 
