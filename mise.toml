@@ -112,6 +112,9 @@ description = "Run every test with line coverage, and write no report (coverage-
 # LOOM_COVERAGE_PARTITION runs one part of the tests, as nextest's
 # `--partition` takes it (`slice:2/4` is the second of four parts). CI sets it
 # for each coverage shard. Unset, every test runs.
+# LOOM_COVERAGE_PACKAGES says which crates to build and test, as cargo's own
+# arguments (`-p loom-modules`). CI sets it for each coverage shard. Unset, it
+# is the whole workspace.
 # LOOM_COVERAGE_SKIP_SWEEPS=1 leaves out the module sweeps (LOOM_SWEEPS). CI
 # sets it, and runs them without coverage in a job of their own.
 run = [
@@ -120,7 +123,7 @@ run = [
   '''cargo llvm-cov clean{% if get_env(name="LOOM_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
   # The test run waits in the machine-wide test queue (docs/dev/test-runs.md),
   # build included, since llvm-cov builds and runs in one command. Off in CI.
-  """python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}{% if get_env(name="LOOM_COVERAGE_SKIP_SWEEPS", default="") == "1" %} -E "not ({{ env.LOOM_SWEEPS }})"{% endif %}""",
+  """python scripts/test_run.py queue -- cargo llvm-cov nextest {{ get_env(name="LOOM_COVERAGE_PACKAGES", default="--workspace") }} --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}{% if get_env(name="LOOM_COVERAGE_SKIP_SWEEPS", default="") == "1" %} -E "not ({{ env.LOOM_SWEEPS }})"{% endif %}""",
 ]
 
 [tasks.sweeps]
@@ -145,8 +148,8 @@ run = '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lco
 [tasks.coverage-merge]
 description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-file table), and fail under LOOM_COVERAGE_MIN"
 # scripts/coverage_merge.py says how it merges and counts. It fails if the
-# reports list different files or lines, so a partial shard cannot lower
-# the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
+# reports of one group of shards list different files or lines, so a partial
+# shard cannot lower the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
 # reports it must get. The lcov file goes to Codecov, the Cobertura file to
 # GitHub's code coverage.
 # The lcov files are the task's arguments (`mise run coverage-merge A B`):

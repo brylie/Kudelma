@@ -311,7 +311,7 @@ def ci(run_id: str | None) -> dict:
     jobs, missing, shards = {}, [], {}
     for job in meta.get("jobs", []):
         # A Test matrix job, and the Coverage tests shards ("Coverage tests
-        # (1/4)" and so on), whose tests are read as one job.
+        # (app 1/2)" and so on), whose tests are read as one job.
         if not re.match(r"Test \(|Coverage tests \(|Module sweeps", job["name"]):
             continue
         # nextest colours its output. gh 2.98 and later refuse to print
@@ -327,7 +327,7 @@ def ci(run_id: str | None) -> dict:
             # no tests: the format changed, or the output was refused.
             missing.append(f"{job['name']} (log read, no test lines found)")
             continue
-        name = re.sub(r" \(\d+/\d+\)$", "", job["name"])
+        name = re.sub(r" \((?:\w+ )?\d+/\d+\)$", "", job["name"])
         if name in shards:
             # Another shard of the same run: add its tests. The shards run
             # side by side, so the run time is the slowest shard's.
