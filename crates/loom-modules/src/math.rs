@@ -15,9 +15,6 @@ use loom_core::{
 pub(crate) const LINE_COLUMNS: u8 = 11;
 /// The grid rows of a number line with one axis.
 pub(crate) const LINE_ROWS: u8 = 3;
-/// The grid rows of a number line with two rulers, or with counts under it.
-pub(crate) const TWO_LINE_ROWS: u8 = 4;
-
 /// A number line face's spec: no mode and no read, by default.
 pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> FaceSpec {
     FaceSpec {
@@ -94,11 +91,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Add)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &ADD_FACE)],
-    ),
+    panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &ADD_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -235,11 +228,7 @@ pub static SUB: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Sub)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SUB_FACE)],
-    ),
+    panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &SUB_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -317,11 +306,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::<Div>::default()),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        TWO_LINE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &DIV_FACE)],
-    ),
+    panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &DIV_FACE)]),
     displays: &[
         DisplaySpec {
             name: "guards",
@@ -594,11 +579,11 @@ pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Convert { mode: 0 })),
     // The list under its face.
     panel: Panel::new(
-        LINE_COLUMNS,
-        TWO_LINE_ROWS + 2,
+        11,
+        6,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &CONVERT_FACE),
-            Widget::select(2, TWO_LINE_ROWS, "mode").wide(7),
+            Widget::face(0, 0, 11, 3, &CONVERT_FACE),
+            Widget::select(2, 3, "mode").wide(7),
         ],
     ),
     displays: &[],

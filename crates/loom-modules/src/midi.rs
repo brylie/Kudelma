@@ -90,12 +90,12 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
-        9,
-        4,
+        12,
+        3,
         &[
             Widget::select(0, 0, "mode"),
-            Widget::number(0, 2, "voices").wide(6),
-            Widget::light(6, 0, "gate"),
+            Widget::number(6, 0, "voices").wide(3),
+            Widget::light(9, 0, "gate"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -517,13 +517,13 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(ControllerIn::new(config.sample_rate))),
     panel: Panel::new(
         11,
-        5,
+        6,
         &[
-            Widget::select(0, 0, "source"),
+            Widget::select(0, 0, "source").wide(7),
             // Shown only for the Controller source (ADR-0030).
-            Widget::number(6, 0, "controller"),
-            Widget::number(0, 2, "channel").wide(6),
-            Widget::knob(7, 2, "smoothing"),
+            Widget::number(7, 0, "controller").wide(4),
+            Widget::number(0, 3, "channel").wide(4),
+            Widget::knob(7, 3, "smoothing").wide(4),
         ],
     ),
     displays: &[],
@@ -765,7 +765,7 @@ pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(KeyState::default())),
     panel: Panel::new(
         12,
-        5,
+        6,
         &[
             Widget::number(0, 0, "key").wide(6),
             Widget::number(6, 0, "channel").wide(6),

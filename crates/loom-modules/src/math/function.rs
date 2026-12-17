@@ -82,7 +82,7 @@ pub static FUNCTION: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(NAMES)],
     role: ModuleRole::Dsp(|_| Box::new(Function { choice: Choice::Power })),
-    panel: Panel::new(9, 2, &[Widget::select(0, 0, "function").wide(9)]),
+    panel: Panel::new(7, 3, &[Widget::select(0, 0, "function").wide(7)]),
     displays: &[],
     data: &[],
     roles: &[],

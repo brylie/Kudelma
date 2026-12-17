@@ -96,8 +96,8 @@ fn panel() -> PanelView {
         height: 3,
         widgets: vec![
             widget(WidgetViewKind::Knob { steps: 0 }, 0),
-            widget(WidgetViewKind::Light, 3),
-            widget(WidgetViewKind::Toggle, 6),
+            widget(WidgetViewKind::LIGHT, 3),
+            widget(WidgetViewKind::TOGGLE, 6),
         ],
         ..PanelView::default()
     }
@@ -861,6 +861,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
@@ -944,6 +945,7 @@ fn a_read_only_list_says_why_in_its_hover_text() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app: Some(crate::AppList {
                         inert,
                         ..crate::AppList::default()
@@ -991,6 +993,7 @@ fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app,
                     options: vec!["a".into(), "b".into(), "c".into(), "d".into()],
                 },
@@ -1056,6 +1059,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
@@ -1108,6 +1112,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            name: crate::NameSide::Above,
             app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
@@ -1223,6 +1228,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: None,
         options: vec!["ADSR".into(), "AD".into()],
     };
@@ -1284,6 +1290,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: (0..count).map(|i| format!("c{i}")).collect(),
             },
@@ -1455,6 +1462,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["Sine".into(), "Saw".into(), "Tri".into(), "1/16".into()],
             },
@@ -3182,12 +3190,13 @@ fn a_still_opens_a_focused_select_list() {
         widgets: vec![
             widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app: None,
                     options: vec!["ADSR".into(), "AD".into()],
                 },
                 0,
             ),
-            widget(WidgetViewKind::Toggle, 6),
+            widget(WidgetViewKind::TOGGLE, 6),
         ],
         ..PanelView::default()
     };
@@ -4934,6 +4943,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
@@ -5757,7 +5767,7 @@ fn the_grip_takes_its_corner_but_not_a_control_there() {
             ),
             WidgetView {
                 y: 5,
-                ..widget(WidgetViewKind::Toggle, 6)
+                ..widget(WidgetViewKind::TOGGLE, 6)
             },
         ],
         ..PanelView::default()
@@ -5805,7 +5815,7 @@ fn a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there() {
             ),
             WidgetView {
                 y: 5,
-                ..widget(WidgetViewKind::Toggle, 6)
+                ..widget(WidgetViewKind::TOGGLE, 6)
             },
         ],
         ..PanelView::default()
@@ -6902,6 +6912,7 @@ fn a_press_in_learn_mode_arms_no_app_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app,
                     options: vec!["Value".into(), "Chance".into()],
                 },

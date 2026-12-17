@@ -530,7 +530,7 @@ fn refuses_bad_ranges() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -587,7 +587,7 @@ fn refuses_bad_choice_names() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -763,26 +763,6 @@ fn accepts_a_panel_that_fits() {
     assert_eq!(result, Ok(()));
 }
 
-/// A number with step buttons on a whole-number parameter registers, 7
-/// units wide; on a continuous one it is refused, and 5 units, its width
-/// without buttons, do not hold it (panel-widgets.md, Number).
-#[test]
-fn step_buttons_need_a_whole_number_and_seven_units() {
-    assert_eq!(with_panel!(7, 2, [Widget::number(0, 0, "mode").step_buttons()]), Ok(()));
-    let error = with_panel!(9, 2, [Widget::number(0, 0, "level").step_buttons()]).unwrap_err();
-    assert!(
-        error.contains("only a whole-number parameter has step buttons"),
-        "{error}"
-    );
-    let error = with_panel!(5, 2, [Widget::number(0, 0, "mode").step_buttons()]).unwrap_err();
-    assert!(error.contains("outside the panel"), "{error}");
-    assert_eq!(
-        crate::Widget::number(0, 0, "mode").step_buttons().kind.size(0),
-        (7, 2),
-        "each button is a unit-wide square"
-    );
-}
-
 #[test]
 fn refuses_panels_that_do_not_fit() {
     let refused = [
@@ -800,35 +780,19 @@ fn refuses_panels_that_do_not_fit() {
             "`slope` (Radio): outside the panel",
         ),
         (
-            with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(6)]),
-            "only a number, a select list, a vertical fader, or an XY pad can be given a width",
-        ),
-        (
-            with_panel!(9, 4, [Widget::fader_horizontal(0, 0, "level").wide(7)]),
-            "only a number, a select list, a vertical fader, or an XY pad can be given a width",
-        ),
-        (
             with_panel!(9, 6, [Widget::fader(0, 0, "level").wide(1)]),
-            "a given width is at least its kind's own width",
+            "a given width leaves room for what it draws",
         ),
         (
-            with_panel!(9, 3, [Widget::knob(0, 0, "level").beside_knobs()]),
-            "only a toggle or a light can stand beside knobs",
+            with_panel!(9, 3, [Widget::select(0, 0, "slope").wide(3)]),
+            "a given width leaves room for what it draws",
         ),
         (
-            with_panel!(9, 2, [Widget::toggle(0, 0, "on").beside_knobs()]),
-            "`on` (Toggle): outside the panel",
+            with_panel!(9, 3, [Widget::number(0, 0, "level").wide(2)]),
+            "a given width leaves room for what it draws",
         ),
         (
-            with_panel!(9, 2, [Widget::select(0, 0, "slope").wide(5)]),
-            "a given width is at least its kind's own width",
-        ),
-        (
-            with_panel!(9, 2, [Widget::number(0, 0, "level").wide(4)]),
-            "a given width is at least its kind's own width",
-        ),
-        (
-            with_panel!(6, 2, [Widget::select(0, 0, "slope").wide(7)]),
+            with_panel!(6, 3, [Widget::select(0, 0, "slope").wide(7)]),
             "`slope` (Select): outside the panel",
         ),
         (
@@ -886,7 +850,7 @@ fn refuses_panels_that_do_not_fit() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -1214,7 +1178,7 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -1299,7 +1263,7 @@ fn two_widgets_share_a_place_only_when_never_shown_together() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -1894,7 +1858,7 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -2098,7 +2062,7 @@ fn a_panel_label_must_fit() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }

@@ -241,29 +241,27 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
     // Counts are Numbers (module audit A-30), in the three columns of the
     // row above; Octave, an amount, is a knob. The chords grid is below.
-    panel: Panel::new(
-        18,
-        18,
-        &[
-            Widget::select(0, 0, "read"),
-            Widget::select(6, 0, "mode"),
-            Widget::number(12, 0, "voices").wide(6),
-            Widget::number(0, 2, "division").wide(6),
-            Widget::number(6, 2, "steps").wide(6),
-            Widget::number(12, 2, "inversion").wide(6),
-            Widget::number(0, 4, "spread").wide(6),
-            Widget::knob(8, 4, "octave"),
-            Widget::light(14, 4, "gate").beside_knobs(),
+    panel: Panel::new(18, 18, &[
+
             // A unit of room above it keeps the grid's focus ring off the
             // knob row (panel-widgets.md, Step grid, Size).
-            Widget::grid(1, 8, "chords", &CHORDS_GRID),
+            Widget::grid(1, 0, "chords", &CHORDS_GRID),
+
             // The chord lists edit the grid's current cell, after it in Tab
             // order (p2-modules.md, The chord picker).
-            Widget::chord_field(0, 14, "chords", ChordField::Root).wide(9),
-            Widget::chord_field(9, 14, "chords", ChordField::Shape).wide(9),
-            Widget::chord_field(0, 16, "chords", ChordField::Inversion).wide(18),
-        ],
-    ),
+            Widget::chord_field(0, 6, "chords", ChordField::Root).wide(9),
+            Widget::chord_field(9, 6, "chords", ChordField::Shape).wide(9),
+            Widget::chord_field(0, 9, "chords", ChordField::Inversion).wide(15),
+            Widget::light(15, 9, "gate"),
+            Widget::select(0, 12, "read"),
+            Widget::number(6, 12, "division").wide(4),
+            Widget::number(10, 12, "steps").wide(4),
+            Widget::number(14, 12, "voices").wide(4),
+            Widget::number(0, 15, "octave").wide(4),
+            Widget::number(4, 15, "inversion").wide(4),
+            Widget::number(8, 15, "spread").wide(4),
+            Widget::select(12, 15, "mode"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "step",

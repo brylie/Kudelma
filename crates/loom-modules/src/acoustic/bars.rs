@@ -216,23 +216,17 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bars::new(config))),
-    panel: Panel::new(
-        18,
-        13,
-        // A free unit on each side of Resonator, and one before Hardness, give
-        // their captions room.
-        &[
-            Widget::face(0, 0, 18, 7, &FACE),
-            Widget::select(1, 7, "instrument"),
-            Widget::toggle(15, 7, "let_ring"),
-            Widget::knob(1, 10, "hardness"),
-            Widget::knob(4, 10, "ring"),
-            Widget::knob(7, 10, "damp"),
-            Widget::knob(10, 10, "position"),
-            Widget::knob(14, 10, "resonator"),
-            Widget::knob(10, 10, "beats"),
-        ],
-    ),
+    panel: Panel::new(16, 12, &[
+            Widget::face(0, 0, 16, 6, &FACE),
+            Widget::select(0, 6, "instrument").wide(7),
+            Widget::toggle(13, 6, "let_ring"),
+            Widget::knob(0, 9, "hardness"),
+            Widget::knob(4, 9, "position"),
+            Widget::knob(4, 9, "beats"),
+            Widget::knob(7, 9, "ring"),
+            Widget::knob(10, 9, "damp"),
+            Widget::knob(13, 9, "resonator"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "swing",

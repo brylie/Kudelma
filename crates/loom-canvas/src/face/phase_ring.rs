@@ -241,18 +241,26 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
     }
     let count = picture.steps.len();
     let (side, _) = step_sides(outer, count);
+    // The hits joined, so a rhythm is a shape at a glance: an even one is a
+    // regular figure, and turning it turns the figure.
+    let hits: Vec<Point> = (0..count)
+        .filter(|&step| picture.steps[step])
+        .map(|step| polar(centre, outer, step as f32 / count as f32))
+        .collect();
+    if hits.len() > 1 {
+        let sides = if hits.len() == 2 { 1 } else { hits.len() };
+        shapes.extend((0..sides).map(|i| {
+            let next = hits[(i + 1) % hits.len()];
+            segment(hits[i], next, ring.shape_width, style.roles.gate)
+        }));
+    }
     for (step, &hit) in picture.steps.iter().enumerate() {
         let at = polar(centre, outer, step as f32 / count as f32);
         shapes.push(if hit {
             mark(at, side, style.roles.gate, Color::TRANSPARENT, 0.0)
         } else {
-            mark(
-                at,
-                side,
-                style.surfaces.face_well,
-                style.canvas.controls.handle_edge,
-                style.canvas.controls.handle_edge_width,
-            )
+            // A rest is a small dot: the shape is what plays.
+            mark(at, side * 0.5, style.surfaces.control_edge, Color::TRANSPARENT, 0.0)
         });
     }
     if picture.trigger {

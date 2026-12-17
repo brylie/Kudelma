@@ -158,7 +158,10 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[2, 3, 4]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "hand_off")]),
+    panel: Panel::new(12, 3, &[
+            Widget::select(0, 0, "mode"),
+            Widget::select(6, 0, "hand_off"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -407,7 +410,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Split { first: 1 })),
-    panel: Panel::new(5, 2, &[Widget::number(0, 0, "first")]),
+    panel: Panel::new(5, 3, &[Widget::number(0, 0, "first")]).beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
@@ -879,13 +882,13 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Assign::default())),
     panel: Panel::new(
-        9,
-        6,
+        15,
+        3,
         &[
             Widget::select(0, 0, "mode"),
-            Widget::number(0, 2, "voices").wide(6),
-            Widget::light(6, 0, "gate"),
-            Widget::number(0, 4, "unison").wide(6),
+            Widget::number(6, 0, "voices").wide(3),
+            Widget::number(9, 0, "unison").wide(3),
+            Widget::light(12, 0, "gate"),
         ],
     ),
     displays: &[DisplaySpec {

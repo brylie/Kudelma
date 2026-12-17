@@ -142,15 +142,11 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the sequence of random picks. The same seed gives the same picks."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Selector::new(config))),
-    panel: Panel::new(
-        14,
-        3,
-        &[
+    panel: Panel::new(12, 3, &[
             Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "count"),
-            Widget::knob(11, 0, "fade"),
-        ],
-    ),
+            Widget::number(6, 0, "count").wide(3),
+            Widget::knob(9, 0, "fade"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

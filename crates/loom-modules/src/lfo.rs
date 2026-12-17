@@ -40,7 +40,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         POSITION_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
-    panel: Panel::new(15, 10, WIDGETS),
+    panel: Panel::new(15, 12, WIDGETS),
     displays: &[DisplaySpec {
         name: "read_position",
         label: "Read position",
@@ -255,16 +255,16 @@ const POSITION_PARAM: ParamSpec = ParamSpec {
 const WIDGETS: &[Widget] = &[
     Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)).shown_when("shape", &[0, 1, 2, 3, 4]),
     Widget::readout_text(0, 0, 15, "read_position", table_text)
-        .tall(5)
-        .shown_when("shape", &[WAVETABLE_SHAPE]),
-    Widget::select(1, 5, "sync"),
-    Widget::select(8, 5, "shape"),
-    Widget::knob(0, 7, "amount"),
+        .shown_when("shape", &[WAVETABLE_SHAPE])
+        .high(6),
+    Widget::select(0, 6, "sync").wide(7),
+    Widget::select(8, 6, "shape").wide(7),
     // One of these shows, by the sync mode (ADR-0030).
-    Widget::knob(4, 7, "rate"),
-    Widget::number(3, 7, "cycles"),
-    Widget::knob(8, 7, "offset"),
-    Widget::knob(12, 7, "position"),
+    Widget::knob(0, 9, "rate"),
+    Widget::number(0, 9, "cycles").wide(3),
+    Widget::knob(4, 9, "amount"),
+    Widget::knob(8, 9, "offset"),
+    Widget::knob(12, 9, "position"),
 ];
 
 /// One cycle of the wave the outputs give, with Amount and Offset, for the

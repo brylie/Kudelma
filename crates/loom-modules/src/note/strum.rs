@@ -76,17 +76,13 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Strum::new(config))),
-    panel: Panel::new(
-        16,
-        4,
-        &[
+    panel: Panel::new(12, 6, &[
             Widget::select(0, 0, "direction"),
             Widget::select(6, 0, "mode"),
-            Widget::number(0, 2, "voices").wide(6),
-            Widget::number(6, 2, "seed").wide(6),
-            Widget::knob(12, 0, "time"),
-        ],
-    ),
+            Widget::knob(0, 3, "time"),
+            Widget::number(3, 3, "seed"),
+            Widget::number(9, 3, "voices").wide(3),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

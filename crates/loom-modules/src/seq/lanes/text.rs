@@ -30,15 +30,6 @@ impl Unit {
             (Self::Cycles, false) => "cycles",
         }
     }
-
-    /// One place in the cycle, at the start of a line: "Bar".
-    const fn place(self) -> &'static str {
-        match self {
-            Self::Bars => "Bar",
-            Self::Clocks => "Clock",
-            Self::Cycles => "Cycle",
-        }
-    }
 }
 
 /// The line-up cycle's length in `unit`, for a cycle `twelfths` twelfths of
@@ -96,39 +87,15 @@ pub(super) fn count_text(count: f64) -> String {
     }
 }
 
-/// The readout's sentence: "All rows line up again after 24 bars", "More
-/// than 999 bars", or "Rows follow Select".
+/// What the line-up readout says under its name, "Rows line up again
+/// after": "24 bars", "More than 999 bars", or "No cycle: Select leads".
 pub(super) fn line_up_text(read: &PanelRead<'_>) -> String {
     match line_up(read) {
-        None => "Rows follow Select".to_string(),
+        None => "No cycle: Select leads".to_string(),
         Some((unit, length)) if length > MOST_CYCLE => format!("More than 999 {}", unit.name(length)),
         Some((unit, length)) => {
-            format!(
-                "All rows line up again after {} {}",
-                count_text(length),
-                unit.name(length)
-            )
+            format!("{} {}", count_text(length), unit.name(length))
         }
-    }
-}
-
-/// Where the cycle is now, "Bar 3 of 24", from the `cycle` display; empty
-/// where the sentence shows no bar.
-pub(super) fn place_text(read: &PanelRead<'_>) -> String {
-    match line_up(read) {
-        Some((unit, length)) if length <= MOST_CYCLE => {
-            let cycle = read.displays.get(Lanes::CYCLE_DISPLAY).copied().unwrap_or(0.0);
-            let cycle = if cycle.is_finite() {
-                f64::from(cycle).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            // The place counts from 1 and never passes the last part.
-            let last = length.ceil().max(1.0);
-            let place = ((cycle * length).floor() + 1.0).min(last);
-            format!("{} {place:.0} of {}", unit.place(), count_text(length))
-        }
-        _ => String::new(),
     }
 }
 

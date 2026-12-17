@@ -51,7 +51,7 @@ fn the_panel_has_every_widget_kind() {
     }));
     assert!(kinds.contains(&WidgetKind::Fader { vertical: true }));
     assert!(kinds.contains(&WidgetKind::Fader { vertical: false }));
-    assert!(kinds.contains(&WidgetKind::Number { buttons: false }));
+    assert!(kinds.contains(&WidgetKind::Number { symbol: None }));
 }
 
 /// `test.readout` publishes what it was set to, and has a readout of each

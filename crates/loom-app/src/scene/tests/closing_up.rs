@@ -165,7 +165,8 @@ fn a_number_beside_knobs_closes_up_with_them() {
         WidgetViewKind::Number {
             steps: 15,
             key_step: 0.0,
-            buttons: false,
+            symbol: None,
+            name: loom_canvas::NameSide::Above,
         },
         13,
         3,

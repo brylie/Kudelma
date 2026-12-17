@@ -97,7 +97,7 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
         .sets_unplugged("modulator", &["plays its own sine"], "replaces the own sine", &[]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ring::new(config))),
-    panel: Panel::new(7, 3, &[Widget::knob(0, 0, "mix"), Widget::knob(4, 0, "frequency")]).spoken(spoken_line),
+    panel: Panel::new(7, 3, &[Widget::knob(0, 0, "frequency"), Widget::knob(4, 0, "mix")]).spoken(spoken_line),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],

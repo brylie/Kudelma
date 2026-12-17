@@ -147,17 +147,13 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the starting stages and the changes. The same seed gives the same pattern."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ShiftRegister::new())),
-    panel: Panel::new(
-        12,
-        9,
-        &[
-            Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "source"),
-            Widget::number(1, 3, "length"),
-            Widget::knob(7, 3, "change"),
-            Widget::readout_text(0, 7, 12, "stages", stages_text),
-        ],
-    ),
+    panel: Panel::new(17, 5, &[
+            Widget::readout_text(0, 0, 17, "stages", stages_text).high(2),
+            Widget::select(0, 2, "mode"),
+            Widget::select(6, 2, "source").wide(5),
+            Widget::number(11, 2, "length").wide(3),
+            Widget::knob(14, 2, "change"),
+        ]).beside_ports(),
     displays: &[DisplaySpec {
         name: "stages",
         label: "Stages",

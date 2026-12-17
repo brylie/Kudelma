@@ -173,14 +173,15 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(StateMachine::new())),
     panel: Panel::new(
-        12,
-        2,
+        9,
+        3,
         &[
-            Widget::number(0, 0, "states"),
-            Widget::readout(6, 0, 3, "state"),
-            Widget::light(9, 0, "changed"),
+            Widget::number(0, 0, "states").wide(3),
+            Widget::readout(3, 0, 3, "state"),
+            Widget::light(6, 0, "changed"),
         ],
-    ),
+    )
+    .beside_ports(),
     displays: &[
         DisplaySpec {
             name: "state",

@@ -210,6 +210,8 @@ crate::group! {
         inner: Ratio,
         /// A step's mark on Euclidean Rhythm's ring (G21): layout.
         step: Size,
+        /// The width of the lines that join Euclidean Rhythm's hits.
+        shape_width: Stroke,
         /// The step it is on, larger (G21): layout.
         step_now: Size,
         /// The width of Phase Trigger's fire mark at the wrap (G20).

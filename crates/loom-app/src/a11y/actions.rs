@@ -229,7 +229,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         (Action::SetValue, Piece::Second) if two_numbers => {
             set_sent(index, ControlPart::Second, detail.second.as_ref(), stops(true))
         }
-        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle) => {
+        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
         (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {

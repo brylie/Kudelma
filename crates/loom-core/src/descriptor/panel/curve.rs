@@ -109,7 +109,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }

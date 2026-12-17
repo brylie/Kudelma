@@ -11,7 +11,6 @@
 //! Spec: `docs/design/clock.md`, Controls live on the Transport module,
 //! Starting and stopping, and the Transport row of Modules.
 
-use crate::phase;
 use loom_core::signal::{EdgeDetector, GateReader, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
@@ -176,19 +175,15 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         .transient(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Transport::new())),
-    panel: Panel::new(
-        12,
-        5 + phase::RING_ONE_ROWS,
-        &[
-            Widget::face(0, 0, 12, phase::RING_ONE_ROWS, &TRANSPORT_FACE),
-            Widget::toggle(0, phase::RING_ONE_ROWS, "run"),
-            Widget::light(3, phase::RING_ONE_ROWS, "beat"),
-            Widget::momentary(0, phase::RING_ONE_ROWS + 2, "reset"),
-            Widget::number(6, phase::RING_ONE_ROWS, "tempo"),
-            Widget::knob(6, phase::RING_ONE_ROWS + 2, "beats").captioned("Beats"),
-            Widget::knob(9, phase::RING_ONE_ROWS + 2, "beat_unit").captioned("Unit"),
-        ],
-    ),
+    panel: Panel::new(12, 10, &[
+            Widget::face(0, 0, 12, 4, &TRANSPORT_FACE),
+            Widget::toggle(0, 4, "run").lettered("Run").high(3),
+            Widget::light(3, 4, "beat"),
+            Widget::number(6, 4, "tempo").wide(6),
+            Widget::number(0, 7, "beats").captioned("Beats").wide(4),
+            Widget::select(4, 7, "beat_unit").captioned("Unit").wide(4),
+            Widget::momentary(8, 7, "reset").wide(4),
+        ]).beside_ports(),
     displays: &[
         DisplaySpec {
             name: "running",

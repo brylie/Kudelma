@@ -4,6 +4,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use super::*;
+use loom_canvas::NameSide;
 
 impl App {
     /// [`control_target`] for the open patch.
@@ -89,7 +90,7 @@ fn surface_widget(
         .as_ref()
         .is_some_and(|target| loom_core::control_takes_modulation(&kind, &target.spec));
     let kind = match kind {
-        WidgetKind::Light => WidgetViewKind::Light,
+        WidgetKind::Light => WidgetViewKind::Light { name: NameSide::Above },
         WidgetKind::Readout {
             width,
             height,
@@ -234,6 +235,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         frames,
         designed: true,
         beside_ports: false,
+        bands: None,
     }
 }
 
@@ -286,19 +288,27 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     match kind {
         WidgetKind::Knob => WidgetViewKind::Knob { steps },
         WidgetKind::Fader { vertical } => WidgetViewKind::Fader { vertical, steps },
-        WidgetKind::Number { buttons } => WidgetViewKind::Number {
+        WidgetKind::Number { symbol } => WidgetViewKind::Number {
             steps,
             key_step: spec
                 .and_then(|spec| Some(spec.options.key_step? / (spec.max - spec.min)))
                 .unwrap_or(0.0),
-            buttons,
+            symbol: symbol.map(|symbol| loom_canvas::SymbolLines {
+                rest: symbol.rest,
+                lit: symbol.lit,
+            }),
+            name: NameSide::Above,
         },
         WidgetKind::Button { .. } => WidgetViewKind::Button,
-        WidgetKind::Toggle => WidgetViewKind::Toggle,
+        WidgetKind::Toggle => WidgetViewKind::Toggle {
+            letter: None,
+            name: NameSide::Above,
+        },
         WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
         WidgetKind::Select => WidgetViewKind::Select {
             app: None,
             options: spec.map_or_else(Vec::new, ParamSpec::value_names),
+            name: NameSide::Above,
         },
         WidgetKind::Segmented { width } => WidgetViewKind::Segmented {
             options: choices(),

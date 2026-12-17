@@ -47,8 +47,8 @@ fn module() -> ModuleView {
             widgets: vec![
                 widget(WidgetViewKind::Knob { steps: 0 }, 0, 0, "Cutoff"),
                 widget(WidgetViewKind::Knob { steps: 0 }, 3, 0, "Resonance"),
-                widget(WidgetViewKind::Light, 6, 0, "level"),
-                widget(WidgetViewKind::Toggle, 0, 3, "Drive"),
+                widget(WidgetViewKind::LIGHT, 6, 0, "level"),
+                widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
                     WidgetViewKind::Radio {
                         options: vec!["12".into(), "24".into()],
@@ -341,20 +341,21 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
 /// value, so "120.0 BPM" is not cut (panel-widgets.md, Number).
 #[test]
 fn a_number_box_holds_a_tempo_whole() {
-    let rect = Rect::new(Point::ORIGIN, Size::new(5.0 * GRID, 2.0 * GRID));
+    let rect = Rect::new(Point::ORIGIN, Size::new(5.0 * GRID, 3.0 * GRID));
     let (anchor, _, width) = value_text_place(
         &WidgetViewKind::Number {
             key_step: 0.0,
             steps: 0,
-            buttons: false,
+            symbol: None,
+            name: crate::NameSide::Above,
         },
         rect,
         &loom_style::DARK,
     )
     .unwrap();
-    assert!(number_box(rect, &loom_style::DARK).contains(anchor));
+    assert!(control_box(rect, crate::NameSide::Above, &loom_style::DARK).contains(anchor));
     assert_eq!(fit_label("120.0 BPM", width, LABEL_SIZE), "120.0 BPM");
-    assert_eq!(value_text_place(&WidgetViewKind::Toggle, rect, &loom_style::DARK), None);
+    assert_eq!(value_text_place(&WidgetViewKind::TOGGLE, rect, &loom_style::DARK), None);
 }
 
 /// The header is the icon, the name, and POLY at the right, with no family

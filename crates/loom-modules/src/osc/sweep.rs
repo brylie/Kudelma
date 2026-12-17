@@ -140,15 +140,15 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Sweep::new(config))),
     panel: Panel::new(
-        12,
-        5,
+        15,
+        6,
         &[
-            Widget::select(0, 0, "curve"),
-            Widget::select(6, 0, "repeat"),
-            Widget::knob(0, 2, "start"),
-            Widget::knob(3, 2, "end"),
-            Widget::knob(6, 2, "time"),
-            Widget::light(9, 2, "swept").beside_knobs(),
+            Widget::select(0, 0, "curve").wide(7),
+            Widget::select(7, 0, "repeat").wide(5),
+            Widget::light(12, 0, "swept"),
+            Widget::symbol(0, 3, "start", crate::symbols::SYMBOL_START).wide(5),
+            Widget::symbol(5, 3, "end", crate::symbols::SYMBOL_END).wide(5),
+            Widget::symbol(10, 3, "time", crate::symbols::SYMBOL_TIME).wide(5),
         ],
     ),
     displays: &[DisplaySpec {

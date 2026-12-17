@@ -210,23 +210,25 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Attractor::new(config))),
     panel: Panel::new(
-        9,
-        11,
+        17,
+        6,
         &[
-            Widget::xy_scope(1, 0, "x", "z")
+            Widget::xy_scope(0, 0, "x", "z")
                 .trail_cycles("rate", TRAIL_CYCLES)
                 .captioned("")
-                .shown_when("system", &[0]),
+                .shown_when("system", &[0])
+                .wide(9),
             // Hénon's map is a set of points, not a path: dots.
-            Widget::xy_scope(1, 0, "x", "y")
+            Widget::xy_scope(0, 0, "x", "y")
                 .trail_cycles("rate", TRAIL_CYCLES)
                 .dots()
                 .captioned("")
-                .shown_when("system", &[HENON]),
-            Widget::select(1, 6, "system"),
-            Widget::knob(0, 8, "rate"),
-            Widget::knob(3, 8, "chaos"),
-            Widget::light(6, 8, "step").beside_knobs(),
+                .shown_when("system", &[HENON])
+                .wide(9),
+            Widget::knob(9, 0, "rate"),
+            Widget::knob(12, 0, "chaos"),
+            Widget::select(9, 3, "system").wide(5),
+            Widget::light(14, 3, "step"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -448,19 +450,20 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(IteratedMap::new(config))),
     panel: Panel::new(
-        9,
-        11,
+        15,
+        6,
         &[
             // The return map, each value against the next (May 1976).
-            Widget::xy_scope(1, 0, "previous", "out")
+            Widget::xy_scope(0, 0, "previous", "out")
                 .trail_cycles("rate", RETURN_MAP_CYCLES)
                 .unipolar()
                 .dots()
-                .captioned(""),
-            Widget::knob(0, 6, "rate"),
-            Widget::knob(3, 6, "chaos"),
-            Widget::knob(6, 6, "start"),
-            Widget::light(3, 9, "step"),
+                .captioned("")
+                .wide(9),
+            Widget::knob(9, 0, "rate"),
+            Widget::knob(12, 0, "chaos"),
+            Widget::knob(9, 3, "start"),
+            Widget::light(12, 3, "step"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -652,20 +655,24 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(ChaoticSource::new(config))),
     panel: Panel::new(
         9,
-        11,
+        12,
         &[
             // The system's own state, before the band limit and the DC
             // blocker shape the sound (panel-widgets.md, XY scope, A module's
             // state). A map's points are a set, not a path: dots.
-            Widget::xy_state(1, 0)
+            Widget::xy_state(0, 0)
                 .dots()
                 .captioned("")
-                .shown_when("system", &[0, 1]),
-            Widget::xy_state(1, 0).captioned("").shown_when("system", &[2, 3]),
-            Widget::select(1, 6, "system"),
-            Widget::knob(0, 8, "tune"),
-            Widget::knob(3, 8, "octave"),
-            Widget::knob(6, 8, "chaos"),
+                .shown_when("system", &[0, 1])
+                .wide(9),
+            Widget::xy_state(0, 0)
+                .captioned("")
+                .shown_when("system", &[2, 3])
+                .wide(9),
+            Widget::select(0, 6, "system").wide(9),
+            Widget::knob(0, 9, "tune"),
+            Widget::number(3, 9, "octave").wide(3),
+            Widget::knob(6, 9, "chaos"),
         ],
     ),
     displays: &[],

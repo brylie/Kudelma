@@ -5,8 +5,9 @@
 
 use crate::clip::ClipHolds;
 use loom_canvas::{
-    CableView, CableWidth, HoverText, ModulationView, ModuleView, PanelValues, PanelView, PartText, PartValue,
-    PortShape, PortView, Reading, Scene, TransportSignal, WidgetValue, WidgetView, WidgetViewKind,
+    BandsView, CableView, CableWidth, HoverText, ModulationView, ModuleView, NameSide, PanelValues, PanelView,
+    PartText, PartValue, PortShape, PortSymbol, PortView, Reading, Scene, TransportSignal, WidgetValue, WidgetView,
+    WidgetViewKind,
 };
 use loom_core::ModuleNames;
 use loom_core::{
@@ -348,8 +349,20 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     crate::surface::view_kind(kind, spec.as_ref())
                 }
                 // Light, and any kind this app does not draw yet.
-                _ => WidgetViewKind::Light,
+                _ => WidgetViewKind::Light { name: NameSide::Above },
             };
+            let kind = match (kind, w.letter) {
+                (WidgetViewKind::Toggle { name, .. }, Some(letter)) => WidgetViewKind::Toggle {
+                    letter: Some(letter),
+                    name,
+                },
+                (kind, _) => kind,
+            };
+            let kind = kind.named(if d.names_below(w) {
+                NameSide::Below
+            } else {
+                NameSide::Above
+            });
             let (label, hover) = if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
                 param.map_or((w.bind(), HoverText::default()), |p| {
@@ -446,8 +459,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // strip; the hover text keeps the full label. A meter's peak
                 // hold readout takes its caption's row.
                 // A ring's caption names its node, not drawn.
+                // The letter and the symbol say it in place of a name.
                 label: if (w.kind == WidgetKind::Meter && d.meter_display(w).is_none())
-                    || matches!(w.kind, WidgetKind::Ring { .. })
+                    || matches!(w.kind, WidgetKind::Ring { .. } | WidgetKind::Number { symbol: Some(_) })
+                    || w.letter.is_some()
                 {
                     String::new()
                 } else {
@@ -458,7 +473,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 exposed: false,
                 inert: false,
                 unused: None,
-                given_size: (w.width.is_some() || w.beside_knobs).then(|| d.widget_size(w)),
+                given_size: (w.width.is_some() || w.height.is_some() || w.letter.is_some() || w.level)
+                    .then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
                 level: w.level,
             }
@@ -496,6 +512,19 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         widgets,
         labels,
         beside_ports: d.panel.beside_ports,
+        bands: d.panel.bands.map(|bands| BandsView {
+            symbols: bands
+                .symbols
+                .iter()
+                .map(|symbol| match symbol {
+                    loom_core::PortSymbol::Gate => PortSymbol::Gate,
+                    loom_core::PortSymbol::Value => PortSymbol::Value,
+                    loom_core::PortSymbol::Accent => PortSymbol::Accent,
+                })
+                .collect(),
+            rows: bands.rows.to_vec(),
+            from: bands.from,
+        }),
         ..PanelView::default()
     }
 }

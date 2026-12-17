@@ -386,13 +386,7 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
     let plot = layout.plot();
-    let shapes = vec![Shape::new(
-        plot,
-        controls.display_radius,
-        style.surfaces.tile,
-        style.surfaces.tile_edge,
-        controls.edge,
-    )];
+    let shapes = vec![crate::controls::sunk(plot, controls.display_radius, style)];
     let colour = signal.map_or(style.surfaces.text, |role| style.signal(role));
     let (width, min_px) = (controls.curve_line, style.canvas.trace.min_px);
     // The quarter grid goes under the line, in the faces' grid colour.

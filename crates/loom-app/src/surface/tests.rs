@@ -886,7 +886,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         WidgetKind::Knob,
         WidgetKind::Fader { vertical: true },
         WidgetKind::Fader { vertical: false },
-        WidgetKind::Number { buttons: false },
+        WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,
@@ -914,7 +914,12 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
     }
     for (kind, view) in [
-        (WidgetKind::Light, WidgetViewKind::Light),
+        (
+            WidgetKind::Light,
+            WidgetViewKind::Light {
+                name: loom_canvas::NameSide::Above,
+            },
+        ),
         (
             WidgetKind::Readout {
                 width: 3,

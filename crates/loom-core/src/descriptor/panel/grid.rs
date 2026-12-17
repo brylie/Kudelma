@@ -20,11 +20,6 @@ pub const CELL_UNITS: u8 = 2;
 /// 24 px target at 100% zoom (panel-widgets.md, Step grid, Size).
 pub const BAR_UNITS: u8 = 2;
 
-/// Width in grid units of the column of lane names to the left of the
-/// lanes, on a grid with more than one lane. A grid of one lane has none:
-/// its lane's name is its caption, in a row under its cells.
-pub const LABEL_UNITS: u8 = 3;
-
 /// Which part of the current cell's chord a chord list edits
 /// (p2-modules.md, The chord picker).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,27 +58,27 @@ impl ChordField {
 
 /// Canvas units in a grid unit, for a ring's sizes, which no whole number
 /// of grid units gives. At 100% zoom a canvas unit is a pixel.
-const UNIT: u32 = 15;
+const UNIT: u32 = 20;
 
-/// How deep a ring's cells are, in canvas units: the 24 px target of WCAG
-/// 2.2, SC 2.5.8.
-const RING_CELL_DEPTH: u32 = 24;
+/// How deep a ring's cells are, in canvas units: a step button's
+/// 32 px, over the 24 px target of WCAG 2.2, SC 2.5.8.
+const RING_CELL_DEPTH: u32 = 32;
 
 /// Between one ring's cells and the next ring's, in canvas units: twice the
 /// gap between steps, so the eye joins the cells of a ring.
-const RING_GAP: u32 = 6;
+const RING_GAP: u32 = 8;
 
 /// The length a cell takes round the innermost ring's inner edge, in canvas
-/// units: a 24 px target and the gap beside it.
-const RING_CELL_PITCH: u32 = 27;
+/// units: the 32 px cell and the gap beside it.
+const RING_CELL_PITCH: u32 = 36;
 
 /// The least radius of the hole in the middle of a ring grid, in canvas
 /// units: it holds the names of [`MAX_RING_LANES`] lanes.
-const RING_HOLE: u32 = 45;
+const RING_HOLE: u32 = 60;
 
 /// From the first ring's cells to the grid's edge, in canvas units: the
 /// playing step's strip.
-const RING_MARGIN: u32 = 4;
+const RING_MARGIN: u32 = 5;
 
 /// Most steps a ring draws round its circle. A ring shows its whole slot,
 /// so its `across` is its slot's steps, up to this. The circle grows with
@@ -252,17 +247,6 @@ impl GridSpec {
         if self.one_of.is_some() { 1 } else { self.lanes.len() }
     }
 
-    /// Width in grid units of the column of lane names: [`LABEL_UNITS`]
-    /// with more than one lane in rows, else none. A ring has no column:
-    /// its lanes' names are stacked in the middle.
-    pub const fn label_units(&self) -> u8 {
-        if self.lanes.len() > 1 && matches!(self.layout, GridLayout::Rows) {
-            LABEL_UNITS
-        } else {
-            0
-        }
-    }
-
     /// From a ring grid's centre to the inner edge of lane `lane`'s cells,
     /// in canvas units: the first lane outermost, the rings
     /// `RING_GAP` apart. The innermost ring is long enough at its inner
@@ -293,8 +277,8 @@ impl GridSpec {
         if self.drawn_lanes() == 1 { 1 } else { 0 }
     }
 
-    /// Width and height in grid units, with no scrollbar: the column of
-    /// lane names, two units a step across, two a lane, one row above for
+    /// Width and height in grid units, with no scrollbar: two units a step
+    /// across, or groups of square cells with more than one lane, two a lane, one row above for
     /// the playing step's marker, and the caption's row of a one-lane grid.
     pub const fn size(&self) -> (u8, u8) {
         if matches!(self.layout, GridLayout::Ring) {
@@ -315,9 +299,15 @@ impl GridSpec {
             .saturating_mul(lanes)
             .saturating_add(1)
             .saturating_add(self.caption_rows());
-        let width = self
-            .label_units()
-            .saturating_add(CELL_UNITS.saturating_mul(self.across));
+        let width = if lanes > 1 {
+            // Square cells, 36 units apart, with 8 units more after each
+            // fourth (panel-widgets.md, Step grid, Cells).
+            let across = self.across as u32;
+            let units = (across * 36 + across.saturating_sub(1) / 4 * 8).div_ceil(UNIT);
+            if units > u8::MAX as u32 { u8::MAX } else { units as u8 }
+        } else {
+            CELL_UNITS.saturating_mul(self.across)
+        };
         (width, height)
     }
 }
@@ -333,7 +323,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -350,7 +341,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -368,7 +360,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }

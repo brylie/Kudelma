@@ -86,15 +86,11 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
         .time(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Mute::new(config))),
-    panel: Panel::new(
-        9,
-        3,
-        &[
-            Widget::toggle(0, 0, "mute").beside_knobs(),
-            Widget::knob(3, 0, "fade_out"),
-            Widget::knob(6, 0, "fade_in"),
-        ],
-    ),
+    panel: Panel::new(11, 3, &[
+            Widget::toggle(0, 0, "mute").lettered("Mute").wide(5).high(3),
+            Widget::knob(5, 0, "fade_out"),
+            Widget::knob(8, 0, "fade_in"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

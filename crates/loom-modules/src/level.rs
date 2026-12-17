@@ -3,7 +3,7 @@
 //! An amplifier makes a signal quieter or louder and never flips its sign.
 
 use crate::math;
-use crate::math::{DEFAULT_RANGE, LINE_COLUMNS, LINE_ROWS, TWO_LINE_ROWS, line_face};
+use crate::math::{DEFAULT_RANGE, LINE_COLUMNS, LINE_ROWS, line_face};
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
@@ -87,7 +87,10 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     // The list at the left end of the row of the knob it changes.
-    panel: Panel::new(9, 3, &[Widget::select(0, 0, "response"), Widget::knob(6, 0, "gain")]),
+    panel: Panel::new(10, 3, &[
+            Widget::select(0, 0, "response").wide(7),
+            Widget::knob(7, 0, "gain"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -330,28 +333,11 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 2,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &CLAMP_FACE),
-            Widget::range(2, LINE_ROWS, "low", "high", "Limits"),
-        ],
-    ),
+    panel: Panel::new(12, 3, &[Widget::range(0, 0, "low", "high", "Limits").wide(12)]),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Clamp's face: its two limits as brackets, which are its handles, with
-/// the input's dot and the output's (module-faces.md, G25).
-static CLAMP_FACE: FaceSpec = line_face(
-    &[Handle::along("low"), Handle::along("high")],
-    LineForm::Limits {
-        input: "in",
-        output: "out",
-    },
-);
 
 /// Holds `x` between two limits, and never panics.
 ///
@@ -508,15 +494,11 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SCALE_FACE),
-            Widget::knob(2, LINE_ROWS, "factor"),
-            Widget::knob(6, LINE_ROWS, "offset"),
-        ],
-    ),
+    panel: Panel::new(11, 6, &[
+            Widget::face(0, 0, 11, 3, &SCALE_FACE),
+            Widget::knob(2, 3, "factor"),
+            Widget::knob(6, 3, "offset"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -652,27 +634,23 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Remap::new(config.sample_rate))),
     panel: Panel::new(
-        REMAP_COLUMNS,
-        TWO_LINE_ROWS + 3,
+        17,
+        7,
         &[
-            Widget::face(0, 0, REMAP_COLUMNS, TWO_LINE_ROWS, &REMAP_FACE),
+            Widget::face(0, 0, 17, 4, &REMAP_FACE),
             // A 4-column cell for each knob, so "Out high" keeps clear of
             // the border, and a one-column gap between the In pair and
             // the Out pair (D3a look review, findings 1 and 6).
-            Widget::knob(0, TWO_LINE_ROWS, "in_low"),
-            Widget::knob(4, TWO_LINE_ROWS, "in_high"),
-            Widget::knob(9, TWO_LINE_ROWS, "out_low"),
-            Widget::knob(13, TWO_LINE_ROWS, "out_high"),
+            Widget::number(0, 4, "in_low").wide(4),
+            Widget::number(4, 4, "in_high").wide(4),
+            Widget::number(9, 4, "out_low").wide(4),
+            Widget::number(13, 4, "out_high").wide(4),
         ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Remap's width in grid units: four knobs in a row, each in a 4-column
-/// cell, with one column between the In pair and the Out pair.
-const REMAP_COLUMNS: u8 = 17;
 
 /// Remap's face: two rulers, each on its own range ends, the input above
 /// and the output below (module-faces.md, G26). It has no handles: the
@@ -858,7 +836,14 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
             slew: loom_dsp::slew::Slew::new(config.sample_rate),
         })
     }),
-    panel: Panel::new(6, 3, &[Widget::knob(0, 0, "rise"), Widget::knob(3, 0, "fall")]),
+    panel: Panel::new(
+        8,
+        3,
+        &[
+            Widget::symbol(0, 0, "rise", crate::symbols::SYMBOL_RISE).wide(4),
+            Widget::symbol(4, 0, "fall", crate::symbols::SYMBOL_FALL).wide(4),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],

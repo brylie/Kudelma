@@ -61,7 +61,7 @@ fn tile() -> ModuleView {
             height: 9,
             widgets: vec![
                 widget(WidgetViewKind::Knob { steps: 0 }, 0),
-                widget(WidgetViewKind::Toggle, 6),
+                widget(WidgetViewKind::TOGGLE, 6),
                 widget(WidgetViewKind::Button, 12),
                 widget(WidgetViewKind::Meter { zero: 0.0, clips: true }, 18),
             ],

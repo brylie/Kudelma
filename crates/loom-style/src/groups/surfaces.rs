@@ -18,6 +18,13 @@ crate::group! {
         knob_body: Colour,
         /// The dots of the canvas grid. Decoration.
         canvas_dot: Colour,
+        /// The middle of a raised body a hand moves or presses: a knob, a
+        /// fader's cap, a button that is off.
+        cap: Colour,
+        /// A sunk body that is read or filled in: a box, a display.
+        well: Colour,
+        /// The slot a cap slides in, and an empty step.
+        slot: Colour,
         /// The raised body of a control a player presses or types into.
         control_body: Colour,
         /// The fill behind control text and in an inactive toggle's track.

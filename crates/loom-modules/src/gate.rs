@@ -44,7 +44,6 @@ pub(crate) mod step_follower;
 use hit_length::HitLength;
 use step_follower::{StepFollower, StepFrame, StepSource};
 
-use crate::phase;
 pub use automaton::AUTOMATON;
 pub use markov::MARKOV;
 pub use repeater::REPEATER;
@@ -149,18 +148,14 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
         .percent(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
-    panel: Panel::new(
-        12,
-        7 + phase::RING_STEP_ROWS,
-        &[
-            Widget::face(0, 0, 12, phase::RING_STEP_ROWS, &EUCLID_FACE),
-            Widget::select(0, phase::RING_STEP_ROWS, "source"),
-            Widget::number(6, phase::RING_STEP_ROWS, "steps").wide(6),
-            Widget::number(0, phase::RING_STEP_ROWS + 2, "hits").wide(6),
-            Widget::number(6, phase::RING_STEP_ROWS + 2, "rotation").wide(6),
-            Widget::knob(4, phase::RING_STEP_ROWS + 4, "length"),
-        ],
-    ),
+    panel: Panel::new(13, 19, &[
+            Widget::face(0, 0, 13, 10, &EUCLID_FACE),
+            Widget::select(0, 10, "source"),
+            Widget::number(7, 10, "steps").wide(6),
+            Widget::number(0, 13, "hits").wide(6),
+            Widget::number(7, 13, "rotation").wide(6),
+            Widget::knob(5, 16, "length"),
+        ]),
     displays: &[DisplaySpec {
         name: "step",
         label: "Step",

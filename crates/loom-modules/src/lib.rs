@@ -47,6 +47,7 @@ pub mod sample;
 pub mod seq;
 mod steps;
 pub mod structure;
+mod symbols;
 #[cfg(feature = "test-modules")]
 pub mod test_modules;
 pub mod time;

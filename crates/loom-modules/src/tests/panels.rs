@@ -106,7 +106,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::REPEAT, "voices"),
             param!(ui::KEYBOARD, "octave"),
         ],
-        Number { buttons: false },
+        Number { symbol: None },
     ),
     // A lane's length steps by one while it plays, and Formant's peak
     // count one at a time (panel-widgets.md, Number, Step buttons).
@@ -118,7 +118,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(seq::LANES, "steps4"),
             param!(filter::formant::FORMANT, "peaks"),
         ],
-        Number { buttons: true },
+        Number { symbol: None },
     ),
     (
         &[

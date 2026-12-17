@@ -141,13 +141,13 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        10,
-        5,
+        14,
+        3,
         &[
-            loom_core::Widget::select(0, 0, "pair").wide(7),
-            loom_core::Widget::knob(2, 2, "gain"),
-            loom_core::Widget::toggle(7, 2, "mute").beside_knobs(),
-            loom_core::Widget::light(7, 0, "active"),
+            loom_core::Widget::select(0, 0, "pair").wide(5),
+            loom_core::Widget::light(5, 0, "active"),
+            loom_core::Widget::knob(8, 0, "gain"),
+            loom_core::Widget::toggle(11, 0, "mute").lettered("Mute").high(3),
         ],
     ),
     displays: &[loom_core::DisplaySpec {

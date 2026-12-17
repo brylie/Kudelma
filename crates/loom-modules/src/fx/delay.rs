@@ -289,33 +289,31 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         output_level("The level after the mix.", OUTPUT_TOP, 0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
-    panel: Panel::new(
-        24,
-        14,
-        &[
-            Widget::face(0, 0, 24, 6, &face::DELAY_FACE),
-            Widget::select(0, 6, "mode"),
-            Widget::select(6, 6, "time_mode"),
-            Widget::select(12, 6, "note"),
-            Widget::select(18, 6, "change"),
+    panel: Panel::new(26, 11, &[
+            Widget::face(0, 0, 26, 5, &face::DELAY_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::select(6, 5, "time_mode"),
+            Widget::select(12, 5, "note").wide(7),
+            Widget::select(19, 5, "change").wide(7),
+
             // Change's place: the two never show together (panels.md, A
             // shared place).
-            Widget::select(18, 6, "interval"),
-            Widget::knob(1, 8, "time"),
-            Widget::knob(6, 8, "feedback"),
-            Widget::knob(11, 8, "tone"),
-            Widget::knob(16, 8, "wobble"),
-            Widget::knob(21, 8, "diffusion"),
+            Widget::select(19, 5, "interval").wide(7),
+            Widget::knob(0, 8, "time"),
+
             // A count of things is a Number (module audit, A-30), five
             // units wide, so the knobs after it keep a 2-unit gap. One row
             // down, its box stands level with the knobs' dials and its
             // caption clear of the first row's.
-            Widget::number(2, 12, "taps"),
-            Widget::knob(9, 11, "spread"),
-            Widget::knob(14, 11, "mix"),
-            Widget::knob(19, 11, "output"),
-        ],
-    ),
+            Widget::number(3, 8, "taps").wide(3),
+            Widget::knob(6, 8, "feedback"),
+            Widget::knob(9, 8, "tone"),
+            Widget::knob(12, 8, "wobble"),
+            Widget::knob(12, 8, "diffusion"),
+            Widget::knob(15, 8, "spread"),
+            Widget::knob(20, 8, "mix"),
+            Widget::knob(23, 8, "output"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "time_now",

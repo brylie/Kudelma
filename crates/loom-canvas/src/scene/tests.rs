@@ -77,7 +77,7 @@ fn a_meter_does_not_grow_over_a_widget() {
                 0,
                 0,
             ),
-            widget(WidgetViewKind::Toggle, 0, 6),
+            widget(WidgetViewKind::TOGGLE, 0, 6),
         ],
         ..PanelView::default()
     };
@@ -95,7 +95,7 @@ fn a_meter_does_not_grow_over_a_widget() {
     m.size = None;
     m.panel.width = 6;
     m.panel.height = 6;
-    m.panel.widgets[1] = widget(WidgetViewKind::Toggle, 3, 0);
+    m.panel.widgets[1] = widget(WidgetViewKind::TOGGLE, 3, 0);
     let meter = m.widget_bounds(0).unwrap();
     let initial = m.bounds();
     m.size = Some((40, 40));
@@ -106,7 +106,7 @@ fn a_meter_does_not_grow_over_a_widget() {
     // Past the corner, growing both ways would reach the toggle: it grows down.
     m.size = None;
     m.panel.height = 8;
-    m.panel.widgets[1] = widget(WidgetViewKind::Toggle, 3, 6);
+    m.panel.widgets[1] = widget(WidgetViewKind::TOGGLE, 3, 6);
     let meter = m.widget_bounds(0).unwrap();
     let toggle = m.widget_bounds(1).unwrap();
     let initial = m.bounds();
@@ -273,7 +273,7 @@ fn controls_take_the_press_and_lights_do_not() {
         widgets: vec![
             knob(0, 0),
             WidgetView {
-                kind: WidgetViewKind::Light,
+                kind: WidgetViewKind::LIGHT,
                 x: 3,
                 y: 0,
                 label: "l".into(),
@@ -624,7 +624,7 @@ fn a_widget_below_any_trace_display_moves_down() {
     ] {
         let mut tile = tile_with(kind.clone(), 9, 9);
         tile.panel.widgets.push(WidgetView {
-            kind: WidgetViewKind::Toggle,
+            kind: WidgetViewKind::TOGGLE,
             x: 0,
             y: 6,
             label: String::new(),
@@ -928,7 +928,7 @@ fn mixed_displays_never_overlap_after_a_resize() {
             placed(WidgetViewKind::Meter { zero: 0.0, clips: true }, 16, 7),
             knob(19, 0),
             knob(0, 12),
-            placed(WidgetViewKind::Toggle, 3, 13),
+            placed(WidgetViewKind::TOGGLE, 3, 13),
         ],
     );
     assert_laid_out(&tile);
@@ -950,7 +950,7 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         11,
     );
     tile.panel.widgets.push(WidgetView {
-        kind: WidgetViewKind::Toggle,
+        kind: WidgetViewKind::TOGGLE,
         x: 0,
         y: 8,
         label: String::new(),
@@ -1186,6 +1186,7 @@ fn a_designed_panel_does_not_grow() {
         }],
         designed: true,
         beside_ports: false,
+        bands: None,
     };
     let initial = m.bounds();
     m.size = Some((60, 60));
@@ -1248,7 +1249,7 @@ pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
             | WidgetViewKind::XyPad { .. }
             | WidgetViewKind::Range { .. }
             | WidgetViewKind::Number { .. }
-            | WidgetViewKind::Toggle
+            | WidgetViewKind::Toggle { .. }
             | WidgetViewKind::Radio { .. }
             | WidgetViewKind::Select { .. }
             | WidgetViewKind::Segmented { .. }
@@ -1277,7 +1278,7 @@ fn a_drop_follows_what_the_app_set() {
     assert!(knob.accepts_modulation());
     knob.takes_modulation = false;
     assert!(!knob.accepts_modulation(), "a schedule edit's knob, say");
-    let mut light = widget(WidgetViewKind::Light);
+    let mut light = widget(WidgetViewKind::LIGHT);
     assert!(!light.accepts_modulation());
     light.takes_modulation = true;
     assert!(light.accepts_modulation());
@@ -1294,6 +1295,7 @@ fn beside_ports() -> ModuleView {
         height: 4,
         widgets: vec![knob(0, 0), knob(7, 0)],
         beside_ports: true,
+        bands: None,
         ..PanelView::default()
     };
     m

@@ -29,6 +29,7 @@
 //! The application owns the data. It builds a [`Scene`], passes it in a
 //! [`CanvasModel`], and applies the [`CanvasEvent`]s the canvas reports.
 
+mod bands;
 mod budget;
 mod camera;
 mod controls;
@@ -54,9 +55,9 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    ArmedInFocus, Beyond, GridPlaying, KeysValue, ModulationMark, PanelValues, PartValue, Reading, StepButton,
-    WidgetValue, armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
-    segment_centre, step_buttons, xy_area, xy_edge_point,
+    ArmedInFocus, Beyond, GridPlaying, KeysValue, ModulationMark, PanelValues, PartValue, Reading, WidgetValue,
+    armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
+    segment_centre, xy_area, xy_edge_point,
 };
 pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
@@ -104,10 +105,10 @@ pub use input::{
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
-    AppList, BESIDE_COLUMNS, CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, LabelView,
-    MIN_COLUMNS, ModulationView, ModuleView, PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW,
-    Scene, TARGET, TILE_WIDTH, TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target,
-    snap, text_width, tile_size, tile_size_of,
+    AppList, BESIDE_COLUMNS, BandsView, CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS,
+    LabelView, MIN_COLUMNS, ModulationView, ModuleView, NameSide, PORT_HIT_RADIUS, PanelView, PartText, PortRef,
+    PortShape, PortSymbol, PortView, ROW, Scene, SymbolLines, TARGET, TILE_WIDTH, TransportSignal, WidgetView,
+    WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

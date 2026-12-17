@@ -34,9 +34,9 @@ pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, CurveSnap, CurveWidget, GridLane, GridLayout,
-    GridSpec, KEYS_IN_WIDGET, LABEL_UNITS, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES,
-    Panel, PanelRead, PanelSpan, PanelStatus, PanelText, StatusLine, Widget, WidgetKind, XY_LONGEST_TRAIL,
-    XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
+    GridSpec, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands,
+    Panel, PanelRead, PanelSpan, PanelStatus, PanelText, PortSymbol, StatusLine, Symbol, Widget, WidgetKind,
+    XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,

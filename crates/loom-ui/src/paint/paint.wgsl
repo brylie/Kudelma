@@ -126,7 +126,7 @@ fn fs_shape(v: ShapeOut) -> @location(0) vec4<f32> {
         discard;
     }
     var colour = v.fill;
-    if (v.relief.x > 0.0) {
+    if (v.relief.x + v.relief.y > 0.0) {
         // Raised: light falls from above, and catches the top edge.
         let down = v.local.y / v.half_size.y;
         let line = v.relief.y * clamp(1.0 - (v.local.y + v.half_size.y) / px_per_world(), 0.0, 1.0);

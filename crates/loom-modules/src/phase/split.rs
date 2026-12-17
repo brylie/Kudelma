@@ -1,8 +1,7 @@
 //! Phase Split (MT-PHASE-06): divides one cycle into equal parts, with a
 //! phase for each part (`docs/design/clock.md`, Phase Split details).
 
-use super::{RING_TWO_ROWS, ring_face};
-use crate::math::LINE_COLUMNS;
+use super::ring_face;
 use loom_core::{
     Channels, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, RingForm, SignalType, Widget, output_index, param_index,
@@ -107,13 +106,14 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(PhaseSplit { parts: 4 })),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS + 2,
+        11,
+        8,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SPLIT_FACE),
-            Widget::number(3, RING_TWO_ROWS, "parts"),
+            Widget::face(0, 0, 11, 5, &SPLIT_FACE),
+            Widget::number(4, 5, "parts").wide(3),
         ],
-    ),
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],

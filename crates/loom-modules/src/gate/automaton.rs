@@ -139,18 +139,14 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the random start row. The same seed gives the same rows."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Automaton::new())),
-    panel: Panel::new(
-        12,
-        9,
-        &[
-            Widget::select(0, 0, "source"),
-            Widget::number(6, 0, "steps").wide(6),
-            Widget::number(0, 2, "rule").wide(6),
-            Widget::select(6, 2, "start"),
-            Widget::knob(4, 4, "length"),
-            Widget::readout_text(0, 7, 12, "row", row_text),
-        ],
-    ),
+    panel: Panel::new(14, 8, &[
+            Widget::readout_text(0, 0, 14, "row", row_text).high(2),
+            Widget::number(0, 2, "rule").wide(4),
+            Widget::select(4, 2, "start"),
+            Widget::number(10, 2, "steps").wide(4),
+            Widget::select(0, 5, "source"),
+            Widget::knob(10, 5, "length"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "row",

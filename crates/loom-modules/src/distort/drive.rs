@@ -166,20 +166,16 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Drive::new(config))),
     // The Shaper's grid, so the two read as one family: Low cut takes
     // Bias's place (Drive panel).
-    panel: Panel::new(
-        13,
-        14,
-        &[
-            Widget::shape(0, 0, 13, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),
-            Widget::select(1, 6, "mode").wide(8),
-            Widget::toggle(9, 6, "match"),
-            Widget::knob(1, 8, "drive"),
-            Widget::knob(5, 8, "low_cut"),
-            Widget::knob(9, 8, "tone"),
-            Widget::knob(3, 11, "mix"),
-            Widget::knob(7, 11, "output"),
-        ],
-    )
+    panel: Panel::new(15, 12, &[
+            Widget::shape(0, 0, 15, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::select(0, 6, "mode").wide(7),
+            Widget::toggle(12, 6, "match"),
+            Widget::knob(0, 9, "drive"),
+            Widget::knob(3, 9, "low_cut"),
+            Widget::knob(6, 9, "tone"),
+            Widget::knob(9, 9, "mix"),
+            Widget::knob(12, 9, "output"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],

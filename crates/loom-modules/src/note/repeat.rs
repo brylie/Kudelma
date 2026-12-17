@@ -139,24 +139,21 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeat::new(config))),
-    panel: Panel::new(
-        20,
-        8,
-        &[
-            Widget::select(1, 0, "pattern"),
-            Widget::select(7, 0, "time_mode"),
-            Widget::select(13, 0, "mode"),
+    panel: Panel::new(18, 9, &[
+            Widget::select(0, 0, "pattern"),
+            Widget::select(6, 0, "time_mode"),
+            Widget::select(12, 0, "mode"),
+            Widget::number(0, 3, "repeats").wide(6),
+            Widget::number(6, 3, "scale_steps").wide(6),
+            Widget::number(12, 3, "voices").wide(6),
+
             // At most one of the two time knobs shows, by the mode (ADR-0030).
-            Widget::knob(0, 2, "time"),
-            Widget::knob(4, 2, "note").captioned("Time"),
-            Widget::knob(8, 2, "velocity"),
-            Widget::knob(12, 2, "ratio"),
-            Widget::knob(16, 2, "gate_length"),
-            Widget::number(1, 6, "repeats").wide(6),
-            Widget::number(7, 6, "scale_steps").wide(6),
-            Widget::number(13, 6, "voices").wide(6),
-        ],
-    ),
+            Widget::knob(0, 6, "time"),
+            Widget::knob(0, 6, "note").captioned("Time"),
+            Widget::knob(5, 6, "velocity"),
+            Widget::knob(10, 6, "ratio"),
+            Widget::knob(15, 6, "gate_length"),
+        ]),
     displays: &[],
     data: &[own_scale_slot(
         "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",

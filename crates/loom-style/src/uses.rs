@@ -181,6 +181,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("surfaces.face_well", Use::Surface, NONE),
     colour("surfaces.knob_body", Use::Decoration, NONE),
     colour("surfaces.canvas_dot", Use::Decoration, NONE),
+    colour("surfaces.cap", Use::Fill, NONE),
+    colour("surfaces.well", Use::Surface, NONE),
+    colour("surfaces.slot", Use::Surface, NONE),
     colour("surfaces.control_body", Use::Fill, NONE),
     colour("surfaces.control_track", Use::Fill, NONE),
     // A box's edge and a list's down mark are read against the box too.

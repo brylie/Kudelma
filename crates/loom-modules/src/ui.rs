@@ -297,14 +297,11 @@ pub static XY_PAD: ModuleDescriptor = ModuleDescriptor {
     // The pad is as wide as the tile and square, so it is large enough to
     // play on stage (note-effects.md, XY pad).
     panel: Panel::new(
-        11,
-        11,
-        &[Widget::xy_pad(0, 0, "x", "y", "Point").wide(11).corners([
-            "top_left",
-            "top_right",
-            "bottom_left",
-            "bottom_right",
-        ])],
+        10,
+        10,
+        &[Widget::xy_pad(0, 0, "x", "y", "Point")
+            .corners(["top_left", "top_right", "bottom_left", "bottom_right"])
+            .wide(10)],
     )
     .spoken(xy_spoken),
     displays: &[],

@@ -954,7 +954,7 @@ impl CanvasModel<'_> {
                         .widget_kind(module, widget)
                         .is_some_and(WidgetViewKind::is_one_number);
                     match self.widget_kind(module, widget) {
-                        Some(WidgetViewKind::Toggle) => {
+                        Some(WidgetViewKind::Toggle { .. }) => {
                             self.set_control(out, module, widget, if position > 0.5 { 0.0 } else { 1.0 })
                         }
                         // A repeated key must not press again. The first press is

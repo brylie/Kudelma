@@ -39,7 +39,7 @@ pub static CURVE: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(CurveReader::default())),
-    panel: Panel::new(19, 10, &WIDGETS),
+    panel: Panel::new(15, 7, &WIDGETS),
     displays: &DISPLAYS,
     data: &[DataSlotSpec {
         name: "curve",
@@ -59,10 +59,10 @@ pub static CURVE: ModuleDescriptor = ModuleDescriptor {
 
 /// The panel: the curve, editable on the tile, with its live position,
 /// coloured as `out`'s signal.
-static WIDGETS: [Widget; 1] = [Widget::curve(1, 0, "curve", &PLAYED)];
+static WIDGETS: [Widget; 1] = [Widget::curve(0, 0, "curve", &PLAYED)];
 
 /// The curve widget of [`CURVE`].
-static PLAYED: CurveWidget = CurveWidget::new(17, 9, "phase", "level")
+static PLAYED: CurveWidget = CurveWidget::new(15, 7, "phase", "level")
     .position("position")
     .snap(CurveSnap::Beats)
     .signal_of("out");

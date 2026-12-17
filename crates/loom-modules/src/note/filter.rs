@@ -143,11 +143,11 @@ pub static FILTER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteFilter::new())),
     panel: Panel::new(
+        11,
         6,
-        4,
         &[
-            Widget::range(0, 0, "lowest_note", "highest_note", "Notes"),
-            Widget::range(0, 2, "lowest_velocity", "highest_velocity", "Velocity"),
+            Widget::range(0, 0, "lowest_note", "highest_note", "Notes").wide(11),
+            Widget::range(0, 3, "lowest_velocity", "highest_velocity", "Velocity").wide(11),
         ],
     ),
     displays: &[],

@@ -70,26 +70,6 @@ const fn cutoff_display(max: f32) -> DisplaySpec {
 /// 2026-12-02, Q5).
 const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
 
-/// The grid rows a response curve face takes on a filter's panel: its curve
-/// and one row of readouts under it (module-faces.md, A face on a tile).
-const FACE_ROWS: u8 = 6;
-
-/// The rows of a face whose two handle parameters take a readout row
-/// each, as SVF's and Ladder's do at 11 units (G8).
-const TWO_READOUT_ROWS: u8 = FACE_ROWS + 1;
-
-/// The rows of a face with one readout row and one row of legend, as
-/// One-Pole's is with its two outputs (H3).
-const ONE_LEGEND_ROW: u8 = FACE_ROWS + 1;
-
-/// The rows of a face with two readout rows and two rows of legend, as
-/// SVF's and Crossover's are with three or four outputs (H3).
-const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
-
-/// A filter face's width: the tile's own minimum, 11 units, so it grows no
-/// tile and has room for its readouts.
-const FACE_COLUMNS: u8 = 11;
-
 /// `loom.filter.multimode`: state variable filter with low-pass, band-pass,
 /// high-pass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
@@ -183,15 +163,13 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Svf::new(config))),
-    // Eight units wide with the knobs centred: the gutters give the
-    // Resonance caption and the Band-pass and High-pass labels room (#455).
     panel: Panel::new(
-        FACE_COLUMNS,
-        TWO_LEGEND_ROWS + 3,
+        11,
+        11,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &SVF_FACE),
-            Widget::knob(2, TWO_LEGEND_ROWS, "cutoff"),
-            Widget::knob(6, TWO_LEGEND_ROWS, "resonance"),
+            Widget::face(0, 0, 11, 8, &SVF_FACE),
+            Widget::knob(2, 8, "cutoff"),
+            Widget::knob(6, 8, "resonance"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -423,12 +401,9 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     .smooth(0.01)],
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
     panel: Panel::new(
-        FACE_COLUMNS,
-        ONE_LEGEND_ROW + 3,
-        &[
-            Widget::face(0, 0, FACE_COLUMNS, ONE_LEGEND_ROW, &ONEPOLE_FACE),
-            Widget::knob(4, ONE_LEGEND_ROW, "cutoff"),
-        ],
+        11,
+        9,
+        &[Widget::face(0, 0, 11, 6, &ONEPOLE_FACE), Widget::knob(4, 6, "cutoff")],
     ),
     displays: &[cutoff_display(24_000.0)],
     data: &[],
@@ -643,18 +618,15 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         .choices(&["12 dB", "18 dB", "24 dB"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ladder::new(config))),
-    panel: Panel::new(
-        FACE_COLUMNS,
-        TWO_READOUT_ROWS + 5,
-        &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &LADDER_FACE),
-            Widget::select(2, TWO_READOUT_ROWS, "slope").wide(7),
+    panel: Panel::new(11, 12, &[
+            Widget::face(0, 0, 11, 6, &LADDER_FACE),
+            Widget::select(2, 6, "slope").wide(7),
+
             // One unit apart, so "Resonance" fits between its neighbours.
-            Widget::knob(0, TWO_READOUT_ROWS + 2, "cutoff"),
-            Widget::knob(4, TWO_READOUT_ROWS + 2, "resonance"),
-            Widget::knob(8, TWO_READOUT_ROWS + 2, "drive"),
-        ],
-    ),
+            Widget::knob(0, 9, "cutoff"),
+            Widget::knob(4, 9, "resonance"),
+            Widget::knob(8, 9, "drive"),
+        ]),
     displays: &[cutoff_display(24_000.0)],
     data: &[],
     roles: &[FillsRole::of(&roles::FILTER)],
@@ -905,13 +877,13 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Crossover::new(config))),
     panel: Panel::new(
-        FACE_COLUMNS,
-        TWO_LEGEND_ROWS + 5,
+        11,
+        15,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &CROSSOVER_FACE),
-            Widget::select(2, TWO_LEGEND_ROWS, "bands").wide(7),
-            Widget::knob(2, TWO_LEGEND_ROWS + 2, "low_split"),
-            Widget::knob(6, TWO_LEGEND_ROWS + 2, "high_split"),
+            Widget::face(0, 0, 11, 9, &CROSSOVER_FACE),
+            Widget::select(2, 9, "bands").wide(7),
+            Widget::knob(2, 12, "low_split"),
+            Widget::knob(6, 12, "high_split"),
         ],
     ),
     displays: &[],

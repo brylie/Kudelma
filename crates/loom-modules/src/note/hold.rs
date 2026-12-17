@@ -115,20 +115,17 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
-    panel: Panel::new(
-        18,
-        6,
-        &[
-            Widget::select(0, 0, "length_mode"),
-            Widget::select(6, 0, "latch"),
-            Widget::select(12, 0, "mode"),
+    panel: Panel::new(22, 3, &[
+            Widget::select(0, 0, "length_mode").wide(7),
+
             // At most one of the three knobs shows, by the mode (ADR-0030).
-            Widget::knob(0, 2, "length"),
-            Widget::knob(4, 2, "note").captioned("Length"),
-            Widget::knob(8, 2, "factor"),
-            Widget::number(12, 2, "voices").wide(6),
-        ],
-    ),
+            Widget::knob(7, 0, "length"),
+            Widget::knob(7, 0, "note").captioned("Length"),
+            Widget::knob(7, 0, "factor"),
+            Widget::toggle(10, 0, "latch"),
+            Widget::number(13, 0, "voices").wide(3),
+            Widget::select(16, 0, "mode"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

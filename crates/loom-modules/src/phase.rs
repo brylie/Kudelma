@@ -4,19 +4,6 @@
 //! ramp drive any shaper, and lets users bend time (sync, phase distortion,
 //! step indexing) before it becomes sound.
 
-use crate::math::{LINE_COLUMNS, LINE_ROWS};
-
-/// The grid rows of a phase ring with one ring: 60 px at 100%, over its
-/// 48 px minimum (module-faces.md, A face on a tile).
-pub(crate) const RING_ONE_ROWS: u8 = 4;
-/// The grid rows of a phase ring with two rings: 75 px, over its 72 px
-/// minimum.
-pub(crate) const RING_TWO_ROWS: u8 = 5;
-
-/// The grid rows of Euclidean Rhythm's ring of steps: 90 px, so up to 32
-/// step marks fit round it.
-pub(crate) const RING_STEP_ROWS: u8 = 6;
-
 /// A phase ring face's spec: no read and no mode, by default.
 pub(crate) const fn ring_face(handles: &'static [loom_core::Handle], form: RingForm) -> FaceSpec {
     FaceSpec {
@@ -89,12 +76,12 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     params: &[TUNE_PARAM, OCTAVE_PARAM],
     role: ModuleRole::Dsp(|config| Box::new(Phase::new(config))),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_ONE_ROWS + 3,
+        11,
+        7,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &PHASE_FACE),
-            Widget::knob(2, RING_ONE_ROWS, "tune"),
-            Widget::knob(6, RING_ONE_ROWS, "octave"),
+            Widget::face(0, 0, 11, 4, &PHASE_FACE),
+            Widget::number(2, 4, "octave").wide(3),
+            Widget::knob(6, 4, "tune"),
         ],
     ),
     displays: &[],
@@ -203,11 +190,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
     }),
     // The face's lamp shows a firing, so the panel has no light of its
     // own (navigator, #947 plan, question 12).
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_ONE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &TRIGGER_FACE)],
-    ),
+    panel: Panel::new(11, 4, &[Widget::face(0, 0, 11, 4, &TRIGGER_FACE)]),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",
@@ -313,11 +296,11 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
     .choices(&["Wrap", "Fold"])],
     role: ModuleRole::Dsp(|_| Box::new(Wrap { fold: false })),
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 2,
+        11,
+        6,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &WRAP_FACE),
-            Widget::select(2, LINE_ROWS, "mode").wide(7),
+            Widget::face(0, 0, 11, 3, &WRAP_FACE),
+            Widget::select(3, 3, "mode").wide(5),
         ],
     ),
     displays: &[],
@@ -450,12 +433,12 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(PhaseScale::new())),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS + 2,
+        11,
+        8,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SCALE_FACE),
-            Widget::number(0, RING_TWO_ROWS, "multiply"),
-            Widget::number(6, RING_TWO_ROWS, "divide"),
+            Widget::face(0, 0, 11, 5, &SCALE_FACE),
+            Widget::number(1, 5, "multiply").wide(4),
+            Widget::number(6, 5, "divide").wide(4),
         ],
     ),
     displays: &[],
@@ -623,11 +606,7 @@ pub static RESET: ModuleDescriptor = ModuleDescriptor {
             edge: EdgeDetector::new(),
         })
     }),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &RESET_FACE)],
-    ),
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &RESET_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -743,12 +722,9 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SHIFT_FACE),
-            Widget::knob(4, RING_TWO_ROWS, "offset"),
-        ],
+        11,
+        8,
+        &[Widget::face(0, 0, 11, 5, &SHIFT_FACE), Widget::knob(4, 5, "offset")],
     ),
     displays: &[],
     data: &[],
@@ -841,11 +817,7 @@ pub static REVERSE: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(PhaseReverse)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &REVERSE_FACE)],
-    ),
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &REVERSE_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],

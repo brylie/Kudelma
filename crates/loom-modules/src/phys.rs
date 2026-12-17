@@ -98,7 +98,7 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::knob(0, 0, "fall"),
             Widget::knob(3, 0, "keep"),
-            Widget::light(6, 0, "landed").beside_knobs(),
+            Widget::light(6, 0, "landed"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -292,16 +292,12 @@ pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
         .percent(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Pendulum::new(config))),
-    panel: Panel::new(
-        9,
-        9,
-        &[
-            Widget::xy_scope(1, 0, "x", "y").captioned(""),
+    panel: Panel::new(9, 9, &[
+            Widget::xy_scope(0, 0, "x", "y").captioned("").wide(9),
             Widget::knob(0, 6, "rate"),
             Widget::knob(3, 6, "lift"),
             Widget::knob(6, 6, "friction"),
-        ],
-    ),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

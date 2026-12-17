@@ -80,7 +80,10 @@ pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Subharmonic::new(config))),
     // A unit of margin each side, so the edge labels fit. Division is a
     // count, so a number tile, level with the knob's dial, as on the Delay.
-    panel: Panel::new(12, 3, &[Widget::number(1, 1, "division"), Widget::knob(8, 0, "mix")])
+    panel: Panel::new(7, 3, &[
+            Widget::number(0, 0, "division").wide(3),
+            Widget::knob(4, 0, "mix"),
+        ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
         name: "sub_frequency",

@@ -88,16 +88,12 @@ pub static START_RESET: ModuleDescriptor = ModuleDescriptor {
     }
     .time()],
     role: ModuleRole::Dsp(|config| Box::new(Hub::new(config.sample_rate))),
-    panel: Panel::new(
-        12,
-        4,
-        &[
-            Widget::knob(0, 0, "delay"),
-            Widget::light(3, 0, "started"),
-            Widget::light(6, 0, "stopped"),
-            Widget::light(9, 0, "reset"),
-        ],
-    ),
+    panel: Panel::new(14, 3, &[
+            Widget::number(0, 0, "delay"),
+            Widget::light(5, 0, "started"),
+            Widget::light(8, 0, "stopped"),
+            Widget::light(11, 0, "reset"),
+        ]),
     displays: &[
         light("started", "Start", "Flashes on each start."),
         light("stopped", "Stop", "Flashes on each stop."),

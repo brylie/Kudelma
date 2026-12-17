@@ -88,12 +88,12 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
     // how they play. Voices and Mode are in the inspector: they are set once
     // per patch (note-effects.md, Keyboard).
     panel: Panel::new(
-        16,
+        14,
         8,
         &[
-            Widget::keys(1, 0, "key1", "octave"),
-            Widget::number(3, 6, "octave"),
-            Widget::knob(10, 5, "velocity"),
+            Widget::keys(0, 0, "key1", "octave"),
+            Widget::number(3, 5, "octave").wide(3),
+            Widget::knob(8, 5, "velocity"),
         ],
     )
     .spoken(spoken_line),

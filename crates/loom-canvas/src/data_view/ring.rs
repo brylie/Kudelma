@@ -11,22 +11,22 @@ use loom_ui_core::{Color, Point, Rect, Size};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// How deep a ring's cells are, in canvas units, as loom-core's
-/// `RING_CELL_DEPTH`: the 24 px target at 100% zoom.
-const DEPTH: u32 = 24;
+/// `RING_CELL_DEPTH`: a step button's size.
+const DEPTH: u32 = 32;
 /// Between one ring's cells and the next ring's, as loom-core's `RING_GAP`:
 /// room for the playing step's strip.
-const GAP: u32 = 6;
+const GAP: u32 = 8;
 /// The least radius of the hole in the middle, as loom-core's `RING_HOLE`:
 /// it holds the names of four lanes.
-const HOLE: u32 = 45;
+const HOLE: u32 = 60;
 /// The length each cell takes round the innermost ring's inner edge, as
 /// loom-core's `RING_CELL_PITCH`: the target, and the gap beside it.
-const PITCH: u32 = 27;
+const PITCH: u32 = 36;
 /// Past the first ring's cells to the grid's edge: the playing strip's room.
-const MARGIN: u32 = 4;
+const MARGIN: u32 = 5;
 /// The same on a ring that can show a root: the strip's room and the root's
 /// bar past it.
-const ROOT_MARGIN: u32 = 10;
+const ROOT_MARGIN: u32 = 13;
 
 /// A part of a ring: between two radii round `centre`, from one angle to
 /// another, in radians clockwise from the top.
@@ -281,7 +281,6 @@ pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &
 pub(crate) fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &Style, arcs: &mut Vec<ArcShape>) {
     let controls = &style.canvas.controls;
     let value = style.roles.value;
-    let frame = body.frame(controls.body_edge, style.surfaces.control_edge);
     let mark = |part: Sector, arcs: &mut Vec<ArcShape>| {
         if cell.on {
             arcs.push(part.fill(value));
@@ -292,7 +291,7 @@ pub(crate) fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &S
     if shows == GridAttribute::Value && cell.on {
         arcs.push(body.fill(value));
     } else {
-        arcs.extend(frame);
+        arcs.push(body.fill(style.surfaces.slot));
     }
     if cell.on || !cell.shows_default(shows) {
         match shows {

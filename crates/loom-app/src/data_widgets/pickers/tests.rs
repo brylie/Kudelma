@@ -28,7 +28,7 @@ fn index(pick: impl Fn(&loom_core::Widget) -> bool) -> usize {
 /// normal view.
 #[test]
 fn the_picker_is_an_app_list_of_the_attributes() {
-    let WidgetViewKind::Select { options, app } = picker_view() else {
+    let WidgetViewKind::Select { options, app, .. } = picker_view() else {
         panic!("a select list");
     };
     assert_eq!(options, ["Value", "Chance", "Repeat", "Accent"]);

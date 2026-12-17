@@ -136,19 +136,15 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
         output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Reducer::new(config))),
-    panel: Panel::new(
-        11,
-        8,
-        &[
-            Widget::toggle(2, 0, "smooth"),
-            Widget::toggle(6, 0, "dither"),
-            Widget::knob(0, 2, "rate"),
-            Widget::knob(4, 2, "jitter"),
-            Widget::knob(8, 2, "bits"),
-            Widget::knob(2, 5, "mix"),
-            Widget::knob(6, 5, "output"),
-        ],
-    )
+    panel: Panel::new(21, 3, &[
+            Widget::knob(0, 0, "bits"),
+            Widget::toggle(3, 0, "dither"),
+            Widget::knob(6, 0, "rate"),
+            Widget::knob(9, 0, "jitter"),
+            Widget::toggle(12, 0, "smooth"),
+            Widget::knob(15, 0, "mix"),
+            Widget::knob(18, 0, "output"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],

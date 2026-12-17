@@ -14,9 +14,9 @@ use crate::steps::{Enter, Frame, Input, LaneEntry, Position, Rate, Source, StepR
 use loom_core::scale::{Scale, Tuning};
 use loom_core::{
     Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, GridLane,
-    GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault,
-    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Step, Widget, data_index, display_index, input_index,
-    output_index, param_index,
+    GridSpec, LabelSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, OutputBands, Panel, ParamOptions, ParamSpec,
+    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, PortSymbol, ProcessContext, SignalType, Step, Widget,
+    data_index, display_index, input_index, output_index, param_index,
 };
 use loom_dsp::random::Rng;
 
@@ -295,36 +295,31 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
     // Beside the outputs, grouped by row: each row's ring, its lane of
     // the grid, its length and its rate, with the line-up readout under
     // the grid (p2-modules.md, Multi-lane sequencer, Panel).
-    panel: Panel::new(
-        51,
-        17,
-        &[
-            Widget::select(16, 0, "read"),
-            Widget::number(23, 0, "division").wide(6),
-            Widget::grid_show(30, 0, "pattern"),
-            Widget::ring(1, 3, "step1", "steps1").captioned("Row 1 cycle"),
-            Widget::ring(1, 5, "step2", "steps2").captioned("Row 2 cycle"),
-            Widget::ring(1, 7, "step3", "steps3").captioned("Row 3 cycle"),
-            Widget::ring(1, 9, "step4", "steps4").captioned("Row 4 cycle"),
-            Widget::grid(3, 2, "pattern", &PATTERN_GRID),
+    panel: Panel::new(40, 17, &[
+            Widget::select(0, 0, "read"),
+            Widget::number(7, 0, "division").wide(4),
+            Widget::grid_show(24, 0, "pattern"),
+            Widget::grid(0, 3, "pattern", &PATTERN_GRID),
+
             // Each row's length and rate stand level with its cells, under
             // one heading per column; each keeps its own name, "Steps 2".
-            Widget::number(38, 3, "steps1").step_buttons().level_with_cells().captioned("Steps"),
-            Widget::select(45, 3, "rate1").level_with_cells().captioned("Rate"),
-            Widget::number(38, 5, "steps2").step_buttons().level_with_cells().captioned(""),
-            Widget::select(45, 5, "rate2").level_with_cells().captioned(""),
-            Widget::number(38, 7, "steps3").step_buttons().level_with_cells().captioned(""),
-            Widget::select(45, 7, "rate3").level_with_cells().captioned(""),
-            Widget::number(38, 9, "steps4").step_buttons().level_with_cells().captioned(""),
-            Widget::select(45, 9, "rate4").level_with_cells().captioned(""),
-            Widget::readout_text(13, 14, 14, "cycle_length", text::line_up_text).captioned("Line-up"),
-            Widget::readout_text(28, 14, 6, "cycle", text::place_text)
-                .captioned("Now")
-                .strip(),
-            Widget::knob(35, 14, "length"),
-        ],
-    )
-    .beside_ports(),
+            Widget::number(31, 4, "steps1").level_with_cells().wide(4).high(2),
+            Widget::select(36, 4, "rate1").level_with_cells().wide(4).high(2),
+            Widget::number(31, 6, "steps2").level_with_cells().wide(4).high(2),
+            Widget::select(36, 6, "rate2").level_with_cells().wide(4).high(2),
+            Widget::number(31, 8, "steps3").level_with_cells().wide(4).high(2),
+            Widget::select(36, 8, "rate3").level_with_cells().wide(4).high(2),
+            Widget::number(31, 10, "steps4").level_with_cells().wide(4).high(2),
+            Widget::select(36, 10, "rate4").level_with_cells().wide(4).high(2),
+            Widget::readout_text(0, 14, 14, "cycle", text::line_up_text).strip().captioned("Rows line up again after"),
+            Widget::knob(36, 14, "length"),
+        ])
+    .labels(&[LabelSpec::new(31, 3, 4, "Steps"), LabelSpec::new(36, 3, 4, "Rate")])
+    .banded(OutputBands {
+        symbols: &[PortSymbol::Gate, PortSymbol::Value, PortSymbol::Accent],
+        rows: &[5, 7, 9, 11],
+        from: 40,
+    }),
     displays: &[
         step_display("step1", "Step 1"),
         step_display("step2", "Step 2"),

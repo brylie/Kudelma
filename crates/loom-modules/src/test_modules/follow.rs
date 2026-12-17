@@ -70,7 +70,7 @@ pub static FOLLOW: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Follow::default())),
-    panel: Panel::new(6, 4, &[Widget::select(0, 0, "scale"), Widget::number(0, 2, "own_root")]),
+    panel: Panel::new(6, 6, &[Widget::select(0, 0, "scale"), Widget::number(0, 3, "own_root")]),
     displays: &[],
     data: &[],
     roles: &[],

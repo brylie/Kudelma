@@ -65,7 +65,7 @@ pub static SLICES: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(SliceMap::new())),
     panel: Panel::new(
         11,
-        2,
+        3,
         &[
             Widget::number(0, 0, "count"),
             Widget::readout_text(5, 0, 6, "slice", slice_text),

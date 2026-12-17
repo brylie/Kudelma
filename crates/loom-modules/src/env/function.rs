@@ -179,23 +179,20 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(FunctionGenerator::new(config))),
-    panel: Panel::new(
-        15,
-        12,
-        &[
-            Widget::shape(0, 0, 15, "out", "Shape", |params, x, _| preview(params, x)),
-            Widget::select(0, 6, "time_mode"),
-            Widget::select(6, 6, "after"),
-            Widget::toggle(12, 6, "loop"),
+    panel: Panel::new(17, 12, &[
+            Widget::shape(0, 0, 17, "out", "Shape", |params, x, _| preview(params, x)),
+            Widget::select(0, 6, "time_mode").wide(7),
+            Widget::select(7, 6, "after").wide(7),
+            Widget::toggle(14, 6, "loop"),
+
             // In Notes the two note lists take the place of the two knobs
             // (ADR-0030: a control a mode does not use is hidden).
-            Widget::knob(0, 9, "rise"),
-            Widget::knob(3, 9, "fall"),
-            Widget::select(0, 9, "rise_note"),
-            Widget::select(6, 9, "fall_note"),
-            Widget::knob(12, 9, "curve"),
-        ],
-    )
+            Widget::symbol(0, 9, "rise", crate::symbols::SYMBOL_RISE).wide(7),
+            Widget::symbol(7, 9, "fall", crate::symbols::SYMBOL_FALL).wide(7),
+            Widget::select(0, 9, "rise_note").wide(7),
+            Widget::select(7, 9, "fall_note").wide(7),
+            Widget::symbol(14, 9, "curve", crate::symbols::SYMBOL_CURVE),
+        ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
         name: "stage",

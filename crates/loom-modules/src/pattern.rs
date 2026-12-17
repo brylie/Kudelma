@@ -178,15 +178,15 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(EscapeTimeFractal::new(config))),
     panel: Panel::new(
         15,
-        11,
+        9,
         &[
-            Widget::light(0, 0, "escape"),
-            Widget::readout_text(3, 0, 6, "count", count_text),
-            Widget::xy_scope(9, 0, "orbit_x", "orbit_y").captioned(""),
-            Widget::select(4, 6, "set"),
-            Widget::knob(2, 8, "zoom"),
-            Widget::knob(5, 8, "rate"),
-            Widget::number(8, 9, "limit"),
+            Widget::xy_scope(0, 0, "orbit_x", "orbit_y").captioned("").wide(9),
+            Widget::select(9, 0, "set"),
+            Widget::readout_text(9, 3, 3, "count", count_text),
+            Widget::light(12, 3, "escape"),
+            Widget::knob(2, 6, "zoom"),
+            Widget::knob(6, 6, "rate"),
+            Widget::number(10, 6, "limit").wide(3),
         ],
     ),
     displays: &[

@@ -699,7 +699,7 @@ fn a_display_is_exposed_from_its_row() {
         let light = panel
             .widgets
             .iter()
-            .find(|w| w.kind == loom_canvas::WidgetViewKind::Light);
+            .find(|w| matches!(w.kind, loom_canvas::WidgetViewKind::Light { .. }));
         let light = light.expect("the envelope's light");
         (light.exposed, light.hover.note.clone())
     };

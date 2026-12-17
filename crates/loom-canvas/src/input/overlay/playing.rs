@@ -142,7 +142,10 @@ pub(crate) fn shapes(
             })
             .collect();
     }
-    for (step, lanes) in columns.iter().filter(|_| !notes) {
+    // Rows that each play their own step have the outline alone: one marker
+    // row over all of them would not say whose step it marks.
+    let own = !playing.column && view.lanes.len() > 1;
+    for (step, lanes) in columns.iter().filter(|_| !notes && !own) {
         let step = *step;
         let top = view.cell_rect(place, 0, step);
         if playing.column {

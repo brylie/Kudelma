@@ -168,52 +168,116 @@ pub static MATRIX: ModuleDescriptor = ModuleDescriptor {
     // Rows are inputs and columns are outputs, as the ports run. The
     // headings name them, so a crossing reads without hovering.
     panel: Panel::new(
-        15,
-        21,
+        22,
+        13,
         &[
-            Widget::knob(3, 1, "in1_to_out1").captioned(""),
-            Widget::toggle(3, 4, "mute_in1_to_out1").captioned(""),
-            Widget::knob(6, 1, "in1_to_out2").captioned(""),
-            Widget::toggle(6, 4, "mute_in1_to_out2").captioned(""),
-            Widget::knob(9, 1, "in1_to_out3").captioned(""),
-            Widget::toggle(9, 4, "mute_in1_to_out3").captioned(""),
-            Widget::knob(12, 1, "in1_to_out4").captioned(""),
-            Widget::toggle(12, 4, "mute_in1_to_out4").captioned(""),
-            Widget::knob(3, 6, "in2_to_out1").captioned(""),
-            Widget::toggle(3, 9, "mute_in2_to_out1").captioned(""),
-            Widget::knob(6, 6, "in2_to_out2").captioned(""),
-            Widget::toggle(6, 9, "mute_in2_to_out2").captioned(""),
-            Widget::knob(9, 6, "in2_to_out3").captioned(""),
-            Widget::toggle(9, 9, "mute_in2_to_out3").captioned(""),
-            Widget::knob(12, 6, "in2_to_out4").captioned(""),
-            Widget::toggle(12, 9, "mute_in2_to_out4").captioned(""),
-            Widget::knob(3, 11, "in3_to_out1").captioned(""),
-            Widget::toggle(3, 14, "mute_in3_to_out1").captioned(""),
-            Widget::knob(6, 11, "in3_to_out2").captioned(""),
-            Widget::toggle(6, 14, "mute_in3_to_out2").captioned(""),
-            Widget::knob(9, 11, "in3_to_out3").captioned(""),
-            Widget::toggle(9, 14, "mute_in3_to_out3").captioned(""),
-            Widget::knob(12, 11, "in3_to_out4").captioned(""),
-            Widget::toggle(12, 14, "mute_in3_to_out4").captioned(""),
-            Widget::knob(3, 16, "in4_to_out1").captioned(""),
-            Widget::toggle(3, 19, "mute_in4_to_out1").captioned(""),
-            Widget::knob(6, 16, "in4_to_out2").captioned(""),
-            Widget::toggle(6, 19, "mute_in4_to_out2").captioned(""),
-            Widget::knob(9, 16, "in4_to_out3").captioned(""),
-            Widget::toggle(9, 19, "mute_in4_to_out3").captioned(""),
-            Widget::knob(12, 16, "in4_to_out4").captioned(""),
-            Widget::toggle(12, 19, "mute_in4_to_out4").captioned(""),
+            Widget::knob(2, 1, "in1_to_out1").captioned(""),
+            Widget::toggle(5, 1, "mute_in1_to_out1")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(7, 1, "in1_to_out2").captioned(""),
+            Widget::toggle(10, 1, "mute_in1_to_out2")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(12, 1, "in1_to_out3").captioned(""),
+            Widget::toggle(15, 1, "mute_in1_to_out3")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(17, 1, "in1_to_out4").captioned(""),
+            Widget::toggle(20, 1, "mute_in1_to_out4")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(2, 4, "in2_to_out1").captioned(""),
+            Widget::toggle(5, 4, "mute_in2_to_out1")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(7, 4, "in2_to_out2").captioned(""),
+            Widget::toggle(10, 4, "mute_in2_to_out2")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(12, 4, "in2_to_out3").captioned(""),
+            Widget::toggle(15, 4, "mute_in2_to_out3")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(17, 4, "in2_to_out4").captioned(""),
+            Widget::toggle(20, 4, "mute_in2_to_out4")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(2, 7, "in3_to_out1").captioned(""),
+            Widget::toggle(5, 7, "mute_in3_to_out1")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(7, 7, "in3_to_out2").captioned(""),
+            Widget::toggle(10, 7, "mute_in3_to_out2")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(12, 7, "in3_to_out3").captioned(""),
+            Widget::toggle(15, 7, "mute_in3_to_out3")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(17, 7, "in3_to_out4").captioned(""),
+            Widget::toggle(20, 7, "mute_in3_to_out4")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(2, 10, "in4_to_out1").captioned(""),
+            Widget::toggle(5, 10, "mute_in4_to_out1")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(7, 10, "in4_to_out2").captioned(""),
+            Widget::toggle(10, 10, "mute_in4_to_out2")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(12, 10, "in4_to_out3").captioned(""),
+            Widget::toggle(15, 10, "mute_in4_to_out3")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
+            Widget::knob(17, 10, "in4_to_out4").captioned(""),
+            Widget::toggle(20, 10, "mute_in4_to_out4")
+                .lettered("M")
+                .captioned("")
+                .wide(2)
+                .high(3),
         ],
     )
     .labels(&[
-        LabelSpec::new(3, 0, 3, "Out 1"),
-        LabelSpec::new(6, 0, 3, "Out 2"),
-        LabelSpec::new(9, 0, 3, "Out 3"),
-        LabelSpec::new(12, 0, 3, "Out 4"),
-        LabelSpec::new(0, 2, 3, "In 1"),
-        LabelSpec::new(0, 7, 3, "In 2"),
-        LabelSpec::new(0, 12, 3, "In 3"),
-        LabelSpec::new(0, 17, 3, "In 4"),
+        LabelSpec::new(2, 0, 5, "Out 1"),
+        LabelSpec::new(7, 0, 5, "Out 2"),
+        LabelSpec::new(12, 0, 5, "Out 3"),
+        LabelSpec::new(17, 0, 5, "Out 4"),
+        LabelSpec::new(0, 2, 2, "In 1"),
+        LabelSpec::new(0, 5, 2, "In 2"),
+        LabelSpec::new(0, 8, 2, "In 3"),
+        LabelSpec::new(0, 11, 2, "In 4"),
     ]),
     displays: &[],
     data: &[],

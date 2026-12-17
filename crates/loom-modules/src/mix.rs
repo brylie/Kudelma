@@ -108,18 +108,18 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
     // Four columns, each a knob over a toggle.
     panel: Panel::new(
         12,
-        8,
+        10,
         &[
             // Each strip is labelled once, by its number (principle 10).
             // Faders, so the four levels compare at a glance.
-            Widget::fader(0, 0, "level1").wide(3).captioned("1"),
-            Widget::fader(3, 0, "level2").wide(3).captioned("2"),
-            Widget::fader(6, 0, "level3").wide(3).captioned("3"),
-            Widget::fader(9, 0, "level4").wide(3).captioned("4"),
-            Widget::toggle(0, 6, "mute1").captioned(""),
-            Widget::toggle(3, 6, "mute2").captioned(""),
-            Widget::toggle(6, 6, "mute3").captioned(""),
-            Widget::toggle(9, 6, "mute4").captioned(""),
+            Widget::fader(0, 0, "level1").captioned("1"),
+            Widget::fader(3, 0, "level2").captioned("2"),
+            Widget::fader(6, 0, "level3").captioned("3"),
+            Widget::fader(9, 0, "level4").captioned("4"),
+            Widget::toggle(0, 8, "mute1").lettered("M").captioned(""),
+            Widget::toggle(3, 8, "mute2").lettered("M").captioned(""),
+            Widget::toggle(6, 8, "mute3").lettered("M").captioned(""),
+            Widget::toggle(9, 8, "mute4").lettered("M").captioned(""),
         ],
     ),
     displays: &[],
@@ -413,9 +413,12 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
+        11,
         6,
-        4,
-        &[Widget::select(0, 0, "law"), Widget::fader_horizontal(0, 2, "mix")],
+        &[
+            Widget::select(2, 0, "law").wide(7),
+            Widget::fader_horizontal(0, 3, "mix").wide(11),
+        ],
     ),
     displays: &[],
     data: &[],

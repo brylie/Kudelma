@@ -159,18 +159,17 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[ADSR, AD]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Envelope::new(config))),
-    panel: Panel::new(
-        21,
-        12,
-        &[
+    panel: Panel::new(21, 12, &[
+
             // The Level light sits beside the contour whose level it shows,
             // at the end of the shape's row, and the shape leaves it room;
             // above the Curve knob it read as one control with it
             // (panel-widgets.md, Read-only shape preview; panels.md, Panel
             // layout, rule 4).
-            Widget::shape(0, 0, 18, "out", "Shape", |params, x, _| envelope_preview(params, x)),
-            Widget::light(18, 0, "level"),
+            Widget::shape(0, 0, 21, "out", "Shape", |params, x, _| envelope_preview(params, x)),
             Widget::select(0, 6, "mode"),
+            Widget::light(15, 6, "level"),
+
             // Loop at the right end of the Mode row, under the Level light,
             // clear of the Shape caption (D3b look review). The row starts a
             // grid row below the shape, so Mode's caption stays clear of the
@@ -179,16 +178,16 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             // the Loop caption under its switch keeps clear of the Curve
             // knob's focus ring.
             Widget::toggle(18, 6, "loop"),
+
             // The times in the order the stages run (envelope.md, Panel).
-            Widget::knob(0, 9, "delay"),
-            Widget::knob(3, 9, "attack"),
-            Widget::knob(6, 9, "hold"),
-            Widget::knob(9, 9, "decay"),
-            Widget::knob(12, 9, "sustain"),
-            Widget::knob(15, 9, "release"),
-            Widget::knob(18, 9, "curve"),
-        ],
-    ),
+            Widget::symbol(0, 9, "delay", crate::symbols::SYMBOL_DELAY),
+            Widget::symbol(3, 9, "attack", crate::symbols::SYMBOL_ATTACK),
+            Widget::symbol(6, 9, "hold", crate::symbols::SYMBOL_HOLD),
+            Widget::symbol(9, 9, "decay", crate::symbols::SYMBOL_DECAY),
+            Widget::symbol(12, 9, "sustain", crate::symbols::SYMBOL_SUSTAIN),
+            Widget::symbol(15, 9, "release", crate::symbols::SYMBOL_RELEASE),
+            Widget::symbol(18, 9, "curve", crate::symbols::SYMBOL_CURVE),
+        ]),
     displays: &[DisplaySpec {
         name: "level",
         label: "Level",

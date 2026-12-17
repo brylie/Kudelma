@@ -224,13 +224,13 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Random::new(config))),
     panel: Panel::new(
         12,
-        5,
+        6,
         &[
             Widget::select(0, 0, "mode"),
             Widget::select(6, 0, "distribution"),
-            Widget::range(0, 2, "low", "high", "Range"),
-            Widget::knob(6, 2, "walk_size"),
-            Widget::knob(9, 2, "glide"),
+            Widget::range(0, 3, "low", "high", "Range"),
+            Widget::knob(6, 3, "walk_size"),
+            Widget::knob(9, 3, "glide"),
         ],
     ),
     displays: &[],
@@ -541,7 +541,10 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the sequence of choices. The same seed gives the same choices."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Chance::new())),
-    panel: Panel::new(6, 5, &[Widget::select(0, 0, "mode"), Widget::knob(1, 2, "chance")]),
+    panel: Panel::new(9, 3, &[
+            Widget::select(0, 0, "mode"),
+            Widget::knob(6, 0, "chance"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -729,7 +732,7 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
             held: 0.0,
         })
     }),
-    panel: Panel::new(6, 2, &[Widget::select(0, 0, "mode")]),
+    panel: Panel::new(6, 3, &[Widget::select(0, 0, "mode")]),
     displays: &[],
     data: &[],
     roles: &[],

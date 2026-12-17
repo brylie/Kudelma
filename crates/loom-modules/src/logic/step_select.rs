@@ -98,7 +98,12 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(StepSelect::new())),
-    panel: Panel::new(8, 2, &[Widget::number(0, 0, "steps"), Widget::readout(5, 0, 3, "step")]),
+    panel: Panel::new(
+        6,
+        3,
+        &[Widget::number(0, 0, "steps").wide(3), Widget::readout(3, 0, 3, "step")],
+    )
+    .beside_ports(),
     displays: &[DisplaySpec {
         name: "step",
         label: "Step",

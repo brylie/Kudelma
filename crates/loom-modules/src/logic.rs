@@ -94,15 +94,11 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Divide::new())),
-    panel: Panel::new(
-        13,
-        2,
-        &[
-            Widget::number(0, 0, "division"),
-            Widget::number(5, 0, "offset"),
-            Widget::light(10, 0, "fired"),
-        ],
-    ),
+    panel: Panel::new(9, 3, &[
+            Widget::number(0, 0, "division").wide(3),
+            Widget::number(3, 0, "offset").wide(3),
+            Widget::light(6, 0, "fired"),
+        ]),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",
@@ -291,17 +287,14 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
-    panel: Panel::new(
-        14,
-        3,
-        &[
+    panel: Panel::new(13, 3, &[
             Widget::select(0, 0, "mode"),
+
             // A 4-column cell for each knob, so the Hysteresis and Width
             // captions keep apart (D3a look review, finding 8).
-            Widget::knob(6, 0, "hysteresis"),
+            Widget::knob(6, 0, "hysteresis").wide(4),
             Widget::knob(10, 0, "width"),
-        ],
-    ),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -481,7 +474,11 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
             gates: [GateReader::new(); 4],
         })
     }),
-    panel: Panel::new(9, 2, &[Widget::select(0, 0, "mode"), Widget::toggle(6, 0, "invert")]),
+    panel: Panel::new(
+        8,
+        3,
+        &[Widget::select(0, 0, "mode").wide(5), Widget::toggle(5, 0, "invert")],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
@@ -603,7 +600,7 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["Set/Reset", "Toggle", "Data"])],
     role: ModuleRole::Dsp(|_| Box::new(Memory::default())),
-    panel: Panel::new(9, 2, &[Widget::select(0, 0, "mode"), Widget::light(6, 0, "state")]),
+    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::light(6, 0, "state")]),
     displays: &[DisplaySpec {
         name: "state",
         label: "State",

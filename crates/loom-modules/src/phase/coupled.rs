@@ -146,12 +146,13 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(1, 0, "rate"),
             Widget::knob(4, 0, "spread"),
             Widget::knob(7, 0, "pull"),
-            Widget::light(0, 4, "fired1"),
-            Widget::light(3, 4, "fired2"),
-            Widget::light(6, 4, "fired3"),
-            Widget::light(9, 4, "fired4"),
+            Widget::light(0, 3, "fired1"),
+            Widget::light(3, 3, "fired2"),
+            Widget::light(6, 3, "fired3"),
+            Widget::light(9, 3, "fired4"),
         ],
-    ),
+    )
+    .beside_ports(),
     displays: &[
         fire_light("fired1", "Fired 1"),
         fire_light("fired2", "Fired 2"),

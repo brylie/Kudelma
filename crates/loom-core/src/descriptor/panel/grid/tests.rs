@@ -109,8 +109,7 @@ fn a_grid_binds_its_slot_and_no_parameter() {
     assert_ne!(grid.kind, WidgetKind::Knob);
 }
 
-/// Two units a step and a lane, a marker row above, a column of lane names
-/// only with more than one lane, and a scrollbar row below only when the
+/// Two units a step and a lane, a marker row above, and a scrollbar row below only when the
 /// slot holds more steps than the grid draws across.
 #[test]
 fn a_grid_is_two_units_a_step_and_a_lane() {
@@ -123,15 +122,14 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
         ..NAMED
     };
     assert!(short.check_panel().is_ok(), "{:?}", short.check_panel());
-    assert_eq!((ALL.label_units(), GOOD.label_units()), (0, LABEL_UNITS));
-    assert_eq!(GOOD.size(), (35, 5));
-    assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(0), (35, 5));
+    assert_eq!(GOOD.size(), (30, 5));
+    assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(0), (30, 5));
     assert_eq!(short.widget_size(&ON_SHORT[0]), (8, 4), "a caption row under one lane");
     assert!(!short.grid_scrolls(&ON_SHORT[0]));
     static PANEL: [Widget; 1] = [Widget::grid(0, 0, "scale", &GOOD)];
     let long = module(&PANEL);
     assert!(long.grid_scrolls(&PANEL[0]));
-    assert_eq!(long.widget_size(&PANEL[0]), (35, 5 + BAR_UNITS));
+    assert_eq!(long.widget_size(&PANEL[0]), (30, 5 + BAR_UNITS));
     assert!(!long.grid_scrolls(&Widget::knob(0, 0, "scale")));
 }
 
@@ -294,7 +292,7 @@ fn picker_module(widgets: &'static [Widget]) -> ModuleDescriptor {
 #[test]
 fn an_attribute_picker_is_no_control() {
     static ONE: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 16);
-    static PANEL: [Widget; 2] = [Widget::grid_show(0, 0, "steps"), Widget::grid(0, 2, "steps", &ONE)];
+    static PANEL: [Widget; 2] = [Widget::grid_show(0, 0, "steps"), Widget::grid(0, 3, "steps", &ONE)];
     let module = picker_module(&PANEL);
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
     let picker = &PANEL[0];
@@ -303,7 +301,7 @@ fn an_attribute_picker_is_no_control() {
     assert_eq!(picker.params().count(), 0);
     assert_eq!(picker.shows_grid(), Some("steps"));
     assert_eq!(picker.data_slot(), None);
-    assert_eq!(module.widget_size(picker), (6, 2));
+    assert_eq!(module.widget_size(picker), (6, 3));
     assert!(!module.widget_takes_modulation(picker));
     assert!(!picker.reads_display(), "a picker reads no display");
     assert!(!PANEL[1].reads_display(), "nor does its grid");
@@ -394,8 +392,8 @@ fn a_chord_list_is_no_control() {
     assert_eq!(root.serves_grid(), Some("chords"));
     assert_eq!(root.shows_grid(), None, "it is no attribute picker");
     assert_eq!(root.data_slot(), None);
-    assert_eq!(module.widget_size(root), (6, 2));
-    assert_eq!(module.widget_size(&PANEL[3]), (18, 2));
+    assert_eq!(module.widget_size(root), (6, 3));
+    assert_eq!(module.widget_size(&PANEL[3]), (18, 3));
     assert!(!module.widget_takes_modulation(root));
     assert!(!root.reads_display());
     assert_eq!(ChordField::ALL.map(ChordField::label), ["Root", "Shape", "Inversion"]);
@@ -516,7 +514,6 @@ fn a_ring_grid_is_a_square_round_its_rings() {
         assert_eq!(spec.ring_inner(0) - spec.ring_inner(1), RING_CELL_DEPTH + RING_GAP);
     }
     let three = ring(3, 16);
-    assert_eq!(three.label_units(), 0);
     static SLOT: [DataSlotSpec; 1] = [pattern("gates", &[LaneKind::Gates; 3], 16)];
     let module = ring_module(&SLOT, "gates", three);
     assert!(!module.grid_scrolls(&module.panel.widgets[0]), "a ring never scrolls");

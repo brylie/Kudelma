@@ -94,7 +94,7 @@ fn select_and_shape_panel_bindings_are_checked() {
     static NOT_WHOLE: [ParamSpec; 1] = [param("mode", 0.0, 1.0, 0.0, "")];
     static VALID: [Widget; 2] = [
         Widget::shape(0, 0, 6, "out", "Result", sample),
-        Widget::select(0, 5, "mode"),
+        Widget::select(0, 6, "mode"),
     ];
     static BAD_SHAPE: [Widget; 1] = [Widget::shape(0, 0, 0, "out", "Result", sample)];
 
@@ -109,16 +109,16 @@ fn select_and_shape_panel_bindings_are_checked() {
         outputs: &OUTPUT,
         params,
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
-        panel: Panel::new(6, 7, widgets),
+        panel: Panel::new(6, 9, widgets),
         displays: &[],
         data: &[],
         roles: &[],
     };
     let valid = descriptor(&VALID, &PARAMS);
     assert!(valid.check_panel().is_ok());
-    assert_eq!(valid.widget_size(&VALID[0]), (6, 5));
-    assert_eq!(valid.widget_size(&VALID[1]), (6, 2));
-    assert_eq!(Widget::select(0, 5, "mode"), VALID[1]);
+    assert_eq!(valid.widget_size(&VALID[0]), (6, 6));
+    assert_eq!(valid.widget_size(&VALID[1]), (6, 3));
+    assert_eq!(Widget::select(0, 6, "mode"), VALID[1]);
     assert_eq!(Widget::shape(0, 0, 6, "out", "Result", sample), VALID[0]);
 
     assert!(
@@ -154,7 +154,7 @@ fn a_select_list_needs_a_whole_number_with_at_most_128_values() {
         let params: &'static [ParamSpec] = Box::leak(Box::new([param]));
         let descriptor = ModuleDescriptor {
             params,
-            panel: Panel::new(6, 2, &SELECT),
+            panel: Panel::new(6, 3, &SELECT),
             ..NAMED
         };
         descriptor.check_panel().map_err(|error| error.to_string())
@@ -178,11 +178,11 @@ fn a_fader_needs_a_parameter_and_room() {
         panel: Panel::new(width, height, widgets),
         ..NAMED
     };
-    assert!(descriptor(&TALL, 2, 6).check_panel().is_ok());
-    assert!(descriptor(&WIDE, 6, 2).check_panel().is_ok());
-    assert!(descriptor(&TALL, 2, 5).check_panel().unwrap_err().contains("outside"));
-    assert!(descriptor(&WIDE, 5, 2).check_panel().unwrap_err().contains("outside"));
-    assert!(descriptor(&MISSING, 2, 6).check_panel().is_err());
+    assert!(descriptor(&TALL, 3, 8).check_panel().is_ok());
+    assert!(descriptor(&WIDE, 6, 3).check_panel().is_ok());
+    assert!(descriptor(&TALL, 3, 7).check_panel().unwrap_err().contains("outside"));
+    assert!(descriptor(&WIDE, 5, 3).check_panel().unwrap_err().contains("outside"));
+    assert!(descriptor(&MISSING, 3, 8).check_panel().is_err());
 }
 
 /// An XY pad needs two different parameters that exist and hide together, and
@@ -292,12 +292,12 @@ fn a_range_needs_parameters_that_share_a_track() {
         }
         .check_panel()
     };
-    assert!(check(&GOOD, 6, 2).is_ok());
-    assert!(check(&TALL, 2, 6).is_ok());
-    assert!(check(&RANGES, 6, 2).is_ok());
-    assert!(check(&GOOD, 5, 2).unwrap_err().contains("outside"));
+    assert!(check(&GOOD, 6, 3).is_ok());
+    assert!(check(&TALL, 3, 8).is_ok());
+    assert!(check(&RANGES, 6, 3).is_ok());
+    assert!(check(&GOOD, 5, 3).unwrap_err().contains("outside"));
     for bad in [&WIDER, &CURVED, &LISTS] {
-        assert!(check(bad, 6, 2).unwrap_err().contains("same range"));
+        assert!(check(bad, 6, 3).unwrap_err().contains("same range"));
     }
 }
 
@@ -379,7 +379,7 @@ fn a_readout_strip_needs_a_display_from_0_to_1() {
     static ON_STEP: [Widget; 1] = [Widget::readout(0, 0, 6, "step").strip()];
     let with = |displays, widgets| ModuleDescriptor {
         displays,
-        panel: Panel::new(6, 2, widgets),
+        panel: Panel::new(6, 3, widgets),
         ..NAMED
     };
     assert!(with(&UNIT, &ON_UNIT).check_panel().is_ok());
@@ -444,7 +444,7 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
             text: None,
         },
     ];
-    static GOOD: [Widget; 2] = [Widget::readout(0, 0, 3, "level"), Widget::readout(0, 2, 6, "level")];
+    static GOOD: [Widget; 2] = [Widget::readout(0, 0, 3, "level"), Widget::readout(0, 3, 6, "level")];
     static MISSING: [Widget; 1] = [Widget::readout(0, 0, 3, "nothing")];
     static TRIGGER: [Widget; 1] = [Widget::readout(0, 0, 3, "hit")];
     static WIDTH: [Widget; 1] = [Widget::readout(0, 0, 4, "level")];
@@ -457,7 +457,7 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
     static ONE_ROW: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(1)];
     let descriptor = |widgets| ModuleDescriptor {
         displays: &LEVEL,
-        panel: Panel::new(15, 5, widgets),
+        panel: Panel::new(15, 6, widgets),
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
@@ -469,7 +469,7 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
         (&MISSING[..], "needs a display value"),
         (&TRIGGER[..], "cannot show a trigger"),
         (&WIDTH[..], "3 or 6"),
-        (&WIDE[..], "or 12 or more with its own text"),
+        (&WIDE[..], "or more with its own text"),
         (&FLAT[..], "at least 2 grid rows tall"),
         (&ONE_ROW[..], "at least 2 grid rows tall"),
     ] {
@@ -592,7 +592,7 @@ fn widget_builders_set_kind_place_and_names() {
     ));
     assert!(matches!(
         one(Widget::number(1, 2, "p"), "p").kind,
-        K::Number { buttons: false }
+        K::Number { symbol: None }
     ));
     assert!(matches!(one(Widget::toggle(1, 2, "p"), "p").kind, K::Toggle));
     assert!(matches!(one(Widget::radio(1, 2, "p"), "p").kind, K::Radio));
@@ -999,10 +999,10 @@ fn a_handle_twin_may_be_a_fader_a_number_or_a_range_piece() {
     static TWINS: [Widget; 3] = [
         Widget::face(0, 0, 8, 4, &FACE),
         Widget::fader_horizontal(0, 4, "cutoff"),
-        Widget::number(0, 6, "gain"),
+        Widget::number(0, 7, "gain"),
     ];
     let module = ModuleDescriptor {
-        panel: Panel::new(8, 8, &TWINS),
+        panel: Panel::new(8, 10, &TWINS),
         ..NAMED
     };
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
@@ -1055,7 +1055,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
     for kind in [
         WidgetKind::Knob,
         WidgetKind::Fader { vertical: true },
-        WidgetKind::Number { buttons: false },
+        WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,

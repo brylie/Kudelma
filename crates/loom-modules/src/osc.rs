@@ -242,7 +242,15 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(9, 3, &[TUNING_KNOBS[0], TUNING_KNOBS[1], Widget::knob(6, 0, "width")]),
+    panel: Panel::new(
+        9,
+        3,
+        &[
+            Widget::knob(0, 0, "tune"),
+            Widget::number(3, 0, "octave").wide(3),
+            Widget::knob(6, 0, "width"),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
@@ -431,7 +439,9 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
 .integer()
     .choices(&["White", "Pink", "Brown"])],
     role: ModuleRole::Dsp(|config: &ModuleConfig| Box::new(Noise::new(config.sample_rate))),
-    panel: Panel::new(6, 2, &[Widget::select(0, 0, "colour")]),
+    panel: Panel::new(6, 3, &[
+            Widget::select(0, 0, "colour"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],

@@ -149,6 +149,27 @@ pub struct PartText {
     pub hover: HoverText,
 }
 
+/// A picture of what a value changes, as two lines in a box from 0 to 1
+/// across and up (panel-widgets.md, Symbol over a value).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SymbolLines {
+    /// The whole shape, quiet.
+    pub rest: &'static [[f32; 2]],
+    /// The part the value changes, in the value colour.
+    pub lit: &'static [[f32; 2]],
+}
+
+/// The side of a list, a number, a switch, or a light its name is on
+/// (panels.md, Two kinds of row).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NameSide {
+    /// Above it: a row of boxes.
+    #[default]
+    Above,
+    /// Below it: a row with a knob or a vertical fader.
+    Below,
+}
+
 /// What a widget on a panel is. Mirrors `loom_core::WidgetKind`, so the
 /// canvas does not depend on the engine.
 #[derive(Debug, Clone, PartialEq)]
@@ -160,7 +181,12 @@ pub enum WidgetViewKind {
         steps: u32,
     },
     /// Off or on.
-    Toggle,
+    Toggle {
+        /// The letter on it, when it is drawn as a button.
+        letter: Option<&'static str>,
+        /// The side its name is on.
+        name: NameSide,
+    },
     /// One button per option, top option first.
     Radio {
         /// Option labels.
@@ -200,9 +226,10 @@ pub enum WidgetViewKind {
         /// What one arrow key press adds, as a share of the range, when the
         /// parameter declares its own step. Otherwise 0, as for a knob.
         key_step: f32,
-        /// True with step buttons, − and +, at the ends of the box: the
-        /// widget is then a spin button.
-        buttons: bool,
+        /// The picture over the value, in place of its name and its box.
+        symbol: Option<SymbolLines>,
+        /// The side its name is on.
+        name: NameSide,
     },
     /// Compact choice box with a pop-up list.
     Select {
@@ -212,6 +239,8 @@ pub enum WidgetViewKind {
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.
         app: Option<AppList>,
+        /// The side its name is on.
+        name: NameSide,
     },
     /// A row of joined buttons, one per option (panel-widgets.md,
     /// Segmented control).
@@ -222,7 +251,10 @@ pub enum WidgetViewKind {
         width: u8,
     },
     /// A brightness.
-    Light,
+    Light {
+        /// The side its name is on.
+        name: NameSide,
+    },
     /// A small ring of a cycle that `steps` cells long: its value is the
     /// step playing, from 1, and 0 draws the track alone (panel-widgets.md,
     /// Ring).
@@ -307,7 +339,43 @@ pub enum WidgetViewKind {
     },
 }
 
+#[cfg(test)]
 impl WidgetViewKind {
+    /// A switch with its name above it.
+    pub const TOGGLE: Self = Self::Toggle {
+        letter: None,
+        name: NameSide::Above,
+    };
+    /// A light with its name above it.
+    pub const LIGHT: Self = Self::Light { name: NameSide::Above };
+}
+
+impl WidgetViewKind {
+    /// The side its name is on.
+    pub fn name_side(&self) -> NameSide {
+        match self {
+            Self::Toggle { name, .. }
+            | Self::Number { name, .. }
+            | Self::Select { name, .. }
+            | Self::Light { name } => *name,
+            _ => NameSide::Above,
+        }
+    }
+
+    /// The same widget with its name on `side`, for a kind that can have it
+    /// on either.
+    #[must_use]
+    pub fn named(mut self, side: NameSide) -> Self {
+        if let Self::Toggle { name, .. }
+        | Self::Number { name, .. }
+        | Self::Select { name, .. }
+        | Self::Light { name } = &mut self
+        {
+            *name = side;
+        }
+        self
+    }
+
     /// True for a one-number control: a knob, a fader, or a number box. Code
     /// that treats them alike asks this, not a list.
     pub fn is_one_number(&self) -> bool {
@@ -423,7 +491,7 @@ pub struct WidgetView {
 }
 
 /// A shape preview's height in grid units.
-pub(crate) const SHAPE_ROWS: u8 = 5;
+pub(crate) const SHAPE_ROWS: u8 = 6;
 
 impl WidgetView {
     /// The first line of its hover text: its label, or its title while it
@@ -444,11 +512,11 @@ impl WidgetView {
         }
         match &self.kind {
             WidgetViewKind::Knob { .. } => (3, 3),
-            WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (2, 6),
-            WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 2),
+            WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (3, 8),
+            WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 3),
             WidgetViewKind::XyPad { .. } => (6, 6),
-            WidgetViewKind::Number { buttons: false, .. } => (5, 2),
-            WidgetViewKind::Number { buttons: true, .. } => (7, 2),
+            WidgetViewKind::Number { symbol: Some(_), .. } => (3, 3),
+            WidgetViewKind::Number { symbol: None, .. } => (5, 3),
             WidgetViewKind::Readout {
                 width, height, status, ..
             } => (*width, *height + u8::from(*status)),
@@ -458,12 +526,13 @@ impl WidgetView {
             WidgetViewKind::Spectrum => (9, 5),
             WidgetViewKind::XyScope { .. } => (6, 6),
             WidgetViewKind::Shape { width, .. } => (*width, SHAPE_ROWS),
-            WidgetViewKind::Toggle | WidgetViewKind::Light => (3, 2),
+            WidgetViewKind::Toggle { letter: None, .. } | WidgetViewKind::Light { .. } => (3, 3),
+            WidgetViewKind::Toggle { letter: Some(_), .. } => (3, 2),
             WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
             WidgetViewKind::Radio { options } => (6, 2 * options.len() as u8 + 1),
-            WidgetViewKind::Select { .. } => (6, 2),
+            WidgetViewKind::Select { .. } => (6, 3),
             WidgetViewKind::Segmented { width, .. } => (*width, 2),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
@@ -510,7 +579,7 @@ impl WidgetView {
         !self.inert
             && !matches!(
                 self.kind,
-                WidgetViewKind::Light
+                WidgetViewKind::Light { .. }
                     | WidgetViewKind::Ring { .. }
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
@@ -600,6 +669,51 @@ pub struct PanelView {
     /// True when the panel starts under the input rows, left of the output
     /// column (panels.md, Beside the ports).
     pub beside_ports: bool,
+    /// The outputs in bands, one for each row of the panel, or `None` for a
+    /// plain column (panels.md, Beside the ports).
+    pub bands: Option<BandsView>,
+}
+
+/// What an output in a band is, drawn in place of its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortSymbol {
+    /// A step up and down again.
+    Gate,
+    /// Three bars of different heights.
+    Value,
+    /// A wedge.
+    Accent,
+}
+
+/// A tile's outputs in bands, as `loom_core::OutputBands` gives them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BandsView {
+    /// What each output of a band is, from the top.
+    pub symbols: Vec<PortSymbol>,
+    /// The middle of each row, in grid units from the top of the panel.
+    pub rows: Vec<u8>,
+    /// The column the threads start at.
+    pub from: u8,
+}
+
+impl BandsView {
+    /// The height of one band.
+    fn band_height(&self) -> f32 {
+        ROW * self.symbols.len() as f32
+    }
+
+    /// The top of band `band`, from the top of the panel: the bands stand
+    /// as one block centred on the rows.
+    fn band_top(&self, band: usize) -> f32 {
+        let (first, last) = (self.rows.first().copied(), self.rows.last().copied());
+        let middle = first
+            .zip(last)
+            .map_or(0.0, |(a, b)| (f32::from(a) + f32::from(b)) * 0.5)
+            * GRID;
+        let pitch = self.band_height() + DARK.canvas.bands.gap;
+        let block = pitch * self.rows.len() as f32 - DARK.canvas.bands.gap;
+        middle - block * 0.5 + pitch * band as f32
+    }
 }
 
 /// Static text on a designed panel, in grid units from the panel's corner.
@@ -770,7 +884,9 @@ impl ModuleView {
 
     /// Width of side `output`'s port rows, in world units.
     fn side_width(&self, output: bool) -> f32 {
-        if output {
+        if output && self.panel.bands.is_some() {
+            DARK.canvas.bands.width
+        } else if output {
             self.output_column()
         } else {
             self.width() * 0.5
@@ -801,7 +917,7 @@ impl ModuleView {
             self.position.x
         };
         Rect::new(
-            Point::new(x, self.position.y + HEADER + ROW * index as f32),
+            Point::new(x, self.port_y(output, index) - ROW * 0.5),
             Size::new(half, ROW),
         )
     }
@@ -884,7 +1000,7 @@ impl ModuleView {
         Some(Rect::new(
             Point::new(
                 origin.x + f32::from(widget.x) * GRID + push.x,
-                origin.y + f32::from(widget.y) * GRID + push.y - if widget.level { GRID * 0.5 } else { 0.0 },
+                origin.y + f32::from(widget.y) * GRID + push.y,
             ),
             Size::new(f32::from(w) * GRID + extra.width, f32::from(h) * GRID + extra.height),
         ))
@@ -1011,12 +1127,16 @@ impl ModuleView {
 
     /// Centre of an input port.
     pub fn input_position(&self, index: usize) -> Point {
-        Point::new(self.position.x, self.port_y(index))
+        Point::new(self.position.x, self.port_y(false, index))
     }
 
     /// The middle of port row `index`: ports sit in their rows, and a
     /// resized tile's extra height goes to its displays.
-    fn port_y(&self, index: usize) -> f32 {
+    fn port_y(&self, output: bool, index: usize) -> f32 {
+        if let Some(bands) = self.panel.bands.as_ref().filter(|b| output && !b.symbols.is_empty()) {
+            let (band, place) = (index / bands.symbols.len(), index % bands.symbols.len());
+            return self.panel_origin().y + bands.band_top(band) + ROW * (place as f32 + 0.5);
+        }
         self.position.y + HEADER + ROW * (index as f32 + 0.5)
     }
 
@@ -1033,7 +1153,39 @@ impl ModuleView {
 
     /// Centre of an output port.
     pub fn output_position(&self, index: usize) -> Point {
-        Point::new(self.position.x + self.width(), self.port_y(index))
+        Point::new(self.position.x + self.width(), self.port_y(true, index))
+    }
+
+    /// The symbol output `index` shows in place of its name, when the
+    /// outputs stand in bands.
+    pub fn port_symbol(&self, index: usize) -> Option<PortSymbol> {
+        let symbols = &self.panel.bands.as_ref()?.symbols;
+        symbols.get(index.checked_rem(symbols.len())?).copied()
+    }
+
+    /// Each output band's box, with the two ends of the thread that leads
+    /// to it from its row.
+    pub(crate) fn bands(&self) -> Vec<(Rect, [Point; 2])> {
+        let Some(bands) = &self.panel.bands else {
+            return Vec::new();
+        };
+        let (origin, width) = (self.panel_origin(), DARK.canvas.bands.width);
+        let x = self.position.x + self.width() - width;
+        let row_end = origin.x + f32::from(bands.from) * GRID;
+        bands
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(band, &row)| {
+                let rect = Rect::new(
+                    Point::new(x, origin.y + bands.band_top(band)),
+                    Size::new(width, bands.band_height()),
+                );
+                let room = DARK.canvas.bands.thread_room;
+                let from = Point::new(row_end + room, origin.y + f32::from(row) * GRID);
+                (rect, [from, Point::new(x - room, rect.center_y())])
+            })
+            .collect()
     }
 
     /// Where the assignment count badge of an output goes, if it shows
@@ -1463,6 +1615,7 @@ impl Scene {
         let WidgetViewKind::Select {
             options: shown,
             app: Some(app),
+            ..
         } = &mut view.kind
         else {
             return false;

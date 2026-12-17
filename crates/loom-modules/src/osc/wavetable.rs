@@ -61,15 +61,11 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
             read: 0.0,
         })
     }),
-    panel: Panel::new(
-        9,
-        3,
-        &[
-            own_phase::TUNING_KNOBS[0],
-            own_phase::TUNING_KNOBS[1],
+    panel: Panel::new(9, 3, &[
+            Widget::knob(0, 0, "tune"),
+            Widget::number(3, 0, "octave").wide(3),
             Widget::knob(6, 0, "position"),
-        ],
-    ),
+        ]),
     displays: &[DisplaySpec {
         name: "position",
         label: "Read position",

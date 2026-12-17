@@ -98,7 +98,10 @@ pub static VALUE_STACK: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ValueStack::new())),
-    panel: Panel::new(11, 2, &[Widget::select(0, 0, "order"), Widget::number(6, 0, "size")]),
+    panel: Panel::new(9, 3, &[
+            Widget::select(0, 0, "order"),
+            Widget::number(6, 0, "size").wide(3),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

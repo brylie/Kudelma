@@ -2329,7 +2329,7 @@ fn a_number_steps_by_one_and_shows_the_base_value() {
         )
         .unwrap();
     let (kind, spec) = (target.kind, target.spec);
-    assert_eq!(kind, loom_core::WidgetKind::Number { buttons: false });
+    assert_eq!(kind, loom_core::WidgetKind::Number { symbol: None });
     let value = ui.app().session.values.get(id.0, widget).unwrap();
     assert_eq!(value.text, crate::param::format(&spec, 120.0), "the base value");
     let reach = crate::modulation::Reach {

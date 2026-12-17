@@ -69,17 +69,9 @@ const fn swing_param(name: &'static str, label: &'static str, description: &'sta
     .percent()
 }
 
-/// Columns of the Clock's tile: three knobs and a light.
-const COLUMNS: u8 = 12;
-/// Grid rows of one row of knobs.
-const KNOB_ROWS: u8 = 3;
-/// The grid row of the knobs, under the phase ring.
-const MAIN_ROW: u8 = phase::RING_ONE_ROWS;
-
 mod quantise;
 mod start_reset;
 
-use crate::phase;
 pub use quantise::QUANTISE;
 pub use start_reset::START_RESET;
 
@@ -157,14 +149,14 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
     // One row of knobs and the light under the phase ring (clock.md, Clock
     // details, Panel).
     panel: Panel::new(
-        COLUMNS,
-        MAIN_ROW + KNOB_ROWS,
+        12,
+        7,
         &[
-            Widget::face(0, 0, COLUMNS, phase::RING_ONE_ROWS, &CLOCK_FACE),
-            Widget::knob(0, MAIN_ROW, "note").captioned("Note"),
-            Widget::knob(3, MAIN_ROW, "width"),
-            Widget::knob(6, MAIN_ROW, "swing"),
-            Widget::light(9, MAIN_ROW, "fired").beside_knobs(),
+            Widget::face(0, 0, 12, 4, &CLOCK_FACE),
+            Widget::knob(0, 4, "note").captioned("Note"),
+            Widget::knob(3, 4, "width"),
+            Widget::knob(6, 4, "swing"),
+            Widget::light(9, 4, "fired"),
         ],
     ),
     displays: &[DisplaySpec {

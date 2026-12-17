@@ -294,7 +294,7 @@ fn a_full_queue_changes_neither_value_of_a_range_pair() {
         outputs: &[],
         params: &[end("low"), end("high")],
         role: ModuleRole::Dsp(|_| Box::new(Silent)),
-        panel: Panel::new(6, 2, &[Widget::range(0, 0, "low", "high", "Span")]),
+        panel: Panel::new(6, 3, &[Widget::range(0, 0, "low", "high", "Span")]),
         displays: &[],
         data: &[],
         roles: &[],

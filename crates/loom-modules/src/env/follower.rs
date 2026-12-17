@@ -155,26 +155,24 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     role: ModuleRole::Dsp(|config| Box::new(EnvelopeFollower::new(config))),
-    panel: Panel::new(
-        21,
-        6,
-        &[
-            Widget::select(0, 0, "detect"),
-            Widget::select(6, 0, "filter"),
+    panel: Panel::new(21, 6, &[
+            Widget::select(0, 0, "filter").wide(9),
+            Widget::select(9, 0, "detect").wide(9),
+            Widget::knob(0, 3, "cutoff"),
+            Widget::knob(3, 3, "gain"),
+            Widget::knob(6, 3, "attack"),
+            Widget::knob(9, 3, "release"),
+            Widget::knob(12, 3, "threshold").captioned("Thresh"),
+
+            // The gate's light ends the row of knobs, beside the threshold
+            // and cutoff that move it.
+            Widget::light(15, 3, "gate"),
+
             // The meter at the end, beside the controls that set what it
             // shows (panels.md, Panel layout, rule 4). It meters `out`, so
             // it reads the level in dB from the bottom, as an output meter.
             Widget::meter(18, 0, "out").captioned("Level"),
-            Widget::knob(0, 2, "attack"),
-            Widget::knob(3, 2, "release"),
-            Widget::knob(6, 2, "gain"),
-            Widget::knob(9, 2, "threshold").captioned("Thresh"),
-            Widget::knob(12, 2, "cutoff"),
-            // The gate's light ends the row of knobs, beside the threshold
-            // and cutoff that move it.
-            Widget::light(15, 2, "gate").beside_knobs(),
-        ],
-    )
+        ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
         name: "gate",

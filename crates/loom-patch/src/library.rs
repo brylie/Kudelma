@@ -34,9 +34,9 @@ use std::path::Path;
 /// from a dropped module's cables are placed on it. Repeated here because
 /// the UI crates are desktop only and this crate builds for the web; a test
 /// in `loom-app` checks the two are equal.
-pub const GRID: f32 = 15.0;
+pub const GRID: f32 = 20.0;
 /// A tile's width in world units, as `loom_canvas::TILE_WIDTH`.
-pub const TILE_WIDTH: f32 = 165.0;
+pub const TILE_WIDTH: f32 = 220.0;
 
 /// Why a library item could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]

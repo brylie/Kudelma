@@ -86,10 +86,11 @@ pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
         12,
         4,
         &[
-            Widget::readout_text(0, 0, 12, "notes", names_text),
-            Widget::readout_text(0, 2, 12, "count", count_text),
+            Widget::readout_text(0, 0, 12, "notes", names_text).high(2),
+            Widget::readout_text(0, 2, 12, "count", count_text).high(2),
         ],
     )
+    .beside_ports()
     .spoken(spoken_line),
     displays: &[
         DisplaySpec {

@@ -128,11 +128,11 @@ impl ItemFacts {
             PanelKind::Knob => WidgetKind::Knob,
             PanelKind::Fader => WidgetKind::Fader { vertical: true },
             PanelKind::HorizontalFader => WidgetKind::Fader { vertical: false },
-            // A number keeps its own step buttons; another control shown
-            // as a number has none.
+            // A number keeps its own symbol; another control shown as a
+            // number has none.
             PanelKind::Number => match self.own {
                 WidgetKind::Number { .. } => self.own,
-                _ => WidgetKind::Number { buttons: false },
+                _ => WidgetKind::Number { symbol: None },
             },
             PanelKind::Toggle => WidgetKind::Toggle,
             PanelKind::Radio => WidgetKind::Radio,

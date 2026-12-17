@@ -17,8 +17,8 @@
 use crate::camera::Camera;
 use crate::controls::{
     ArmedInFocus, PanelValues, RangeGrab, ValueDrag, armed_in_focus, arrow_step, focus_ring, radio_option,
-    range_bar_at, range_handle, range_nearest, range_track, select_box, xy_area, xy_bar_at, xy_edge_ring,
-    xy_nearest_edge, xy_position, xy_throw,
+    range_bar_at, range_handle, range_nearest, range_track, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge,
+    xy_position, xy_throw,
 };
 use crate::draft::{DraftSubmit, TypedDraft};
 use crate::gpu::{Cable, Overlay};
@@ -60,7 +60,7 @@ mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod select_popup;
-mod step_buttons;
+mod spin_keys;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
@@ -517,8 +517,7 @@ impl PointerDrag {
             Interaction::Idle
             | Interaction::Scrolling { .. }
             | Interaction::Expose { .. }
-            | Interaction::GridBar(_)
-            | Interaction::StepButton(_) => {
+            | Interaction::GridBar(_) => {
                 return None;
             }
             Interaction::Panning { .. } => Self::Pan,
@@ -1357,7 +1356,6 @@ impl<'a> CanvasModel<'a> {
             Interaction::Moving { .. }
                 | Interaction::Resizing { .. }
                 | Interaction::Turning { .. }
-                | Interaction::StepButton(_)
                 | Interaction::Pad { .. }
                 | Interaction::Handle { .. }
                 | Interaction::Range { .. }
@@ -1528,9 +1526,6 @@ enum Interaction {
     /// A step grid's scrollbar is pressed: an arrow, the track, or the
     /// thumb (panel-widgets.md, Step grid, Scrolling).
     GridBar(grid_scroll::BarPress),
-    /// A number's step button is held (panel-widgets.md, Number): one
-    /// gesture, which repeats while held.
-    StepButton(step_buttons::StepPress),
     /// A curve's point or segment is pressed: the curve's drag, from the
     /// press to the release (panel-widgets.md, Curve, Pointer).
     Curve {
@@ -1676,7 +1671,7 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
-            Self::Holding { .. } | Self::Playing { .. } | Self::StepButton(_) => Cursor::Pointer,
+            Self::Holding { .. } | Self::Playing { .. } => Cursor::Pointer,
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
             Self::Grid { drag, moved, .. } => match drag {
@@ -1999,7 +1994,6 @@ impl CanvasInput {
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
-        model.step_button_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         model.reveal_grid_cell(self, &mut out);
         match event {
@@ -2189,8 +2183,7 @@ impl CanvasInput {
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
         let grid = CanvasModel::grid_due(self);
-        let step = CanvasModel::step_button_due(self);
-        [edit_group, self.hover_text.due(), faces, hint, grid, step]
+        [edit_group, self.hover_text.due(), faces, hint, grid]
             .into_iter()
             .flatten()
             .min()

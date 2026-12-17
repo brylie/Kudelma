@@ -14,13 +14,6 @@ pub const MAX_NAME: usize = 32;
 /// The name of a new Send or Receive, so a new pair joins at once.
 const DEFAULT_NAME: &str = "send";
 
-/// The readout's width in grid units: the widest a readout with its own
-/// text may be, so a long name fits (panel-widgets.md, Readout).
-const READOUT_UNITS: u8 = 12;
-/// The panel's width: the readout with a unit of room on each side, so its
-/// box does not touch the tile's border.
-const PANEL_UNITS: u8 = READOUT_UNITS + 2;
-
 /// The name slot both ends have, first.
 const fn name_slot(description: &'static str) -> DataSlotSpec {
     DataSlotSpec {
@@ -59,9 +52,11 @@ pub static SEND: ModuleDescriptor = ModuleDescriptor {
         end: LinkEnd::Send,
     },
     panel: Panel::new(
-        PANEL_UNITS,
-        3,
-        &[Widget::readout_text(1, 0, READOUT_UNITS, "name", name_readout).with_status(send_status)],
+        12,
+        2,
+        &[Widget::readout_text(0, 0, 12, "name", name_readout)
+            .with_status(send_status)
+            .high(2)],
     )
     .spoken(send_spoken),
     displays: &[],
@@ -96,9 +91,11 @@ pub static RECEIVE: ModuleDescriptor = ModuleDescriptor {
         end: LinkEnd::Receive,
     },
     panel: Panel::new(
-        PANEL_UNITS,
-        3,
-        &[Widget::readout_text(1, 0, READOUT_UNITS, "name", name_readout).with_status(receive_status)],
+        12,
+        2,
+        &[Widget::readout_text(0, 0, 12, "name", name_readout)
+            .with_status(receive_status)
+            .high(2)],
     )
     .spoken(receive_spoken),
     displays: &[],

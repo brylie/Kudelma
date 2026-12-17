@@ -24,10 +24,10 @@ impl CanvasModel<'_> {
     ) -> Option<Rect> {
         let tile = self.scene.module(module)?;
         let rect = tile.widget_bounds(widget)?;
-        let WidgetViewKind::Select { options, .. } = &tile.panel.widgets.get(widget)?.kind else {
+        let WidgetViewKind::Select { options, name, .. } = &tile.panel.widgets.get(widget)?.kind else {
             return None;
         };
-        let box_rect = select_box(rect, self.style);
+        let box_rect = crate::controls::control_box(rect, *name, self.style);
         let anchor = state.camera.to_screen(box_rect.position());
         let width = (box_rect.width * state.camera.zoom)
             .max(SELECT_WIDTH_PX)

@@ -229,21 +229,21 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(ShakerAndScraper::new(config))),
     panel: Panel::new(
-        19,
-        13,
+        16,
+        12,
         &[
-            Widget::face(0, 0, 19, 7, &FACE),
-            Widget::select(0, 7, "instrument"),
-            Widget::number(14, 7, "seed"),
+            Widget::face(0, 0, 16, 6, &FACE),
+            Widget::select(0, 6, "instrument").wide(7),
+            Widget::number(11, 6, "seed"),
             // The güiro's two values with long units stand inside the row, where
             // they have room.
-            Widget::knob(0, 10, "size"),
-            Widget::knob(4, 10, "beads"),
-            Widget::knob(8, 10, "settling"),
-            Widget::knob(4, 10, "notches"),
-            Widget::knob(8, 10, "stroke"),
-            Widget::knob(12, 10, "ring"),
-            Widget::knob(16, 10, "hardness"),
+            Widget::knob(0, 9, "size"),
+            Widget::knob(3, 9, "beads"),
+            Widget::knob(3, 9, "notches"),
+            Widget::knob(6, 9, "settling"),
+            Widget::knob(6, 9, "stroke"),
+            Widget::knob(9, 9, "ring"),
+            Widget::knob(13, 9, "hardness"),
         ],
     ),
     displays: &[

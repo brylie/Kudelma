@@ -14,8 +14,7 @@ mod grid;
 pub use closing::{PanelSpan, closed_lines};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
-    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_RING_LANES,
-    MAX_RING_STEPS,
+    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
 };
 
 /// Most values a select list can offer. A list this long still scrolls and
@@ -48,6 +47,35 @@ pub struct Panel {
     /// block beside the outputs. Ports never move (panels.md, Beside the
     /// ports). Set with [`Panel::beside_ports`].
     pub beside_ports: bool,
+    /// The outputs in bands, one for each row of the panel, or `None` for a
+    /// plain column. Set with [`Panel::banded`].
+    pub bands: Option<OutputBands>,
+}
+
+/// What an output in a band is, as a symbol in place of its name
+/// (panel-widgets.md, Output bands).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortSymbol {
+    /// A step that goes up and down again.
+    Gate,
+    /// Three bars of different heights.
+    Value,
+    /// A wedge, as a written accent.
+    Accent,
+}
+
+/// Repeated outputs as bands: each row of the panel has one sunk band of
+/// outputs, and a dotted thread leads from the row to it, so the outputs
+/// need no number (panels.md, Beside the ports).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputBands {
+    /// What each output of a band is, from the top: the same in each band.
+    pub symbols: &'static [PortSymbol],
+    /// The middle of each row, in grid units from the top of the panel.
+    /// The bands stand centred on the middle of them all.
+    pub rows: &'static [u8],
+    /// The column the threads start at, the right end of the rows.
+    pub from: u8,
 }
 
 /// Static text on a module's panel: one line, in the caption's size, that
@@ -63,6 +91,17 @@ pub struct LabelSpec {
     pub width: u8,
     /// What it says.
     pub text: &'static str,
+}
+
+/// A picture of what a value changes, as two lines in a box from 0 to 1
+/// across and up: `rest` in the text colour, and `lit`, the part the value
+/// shapes, in the value colour (panel-widgets.md, Symbol over a value).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Symbol {
+    /// The points of the whole shape.
+    pub rest: &'static [[f32; 2]],
+    /// The points of the part the value changes.
+    pub lit: &'static [[f32; 2]],
 }
 
 impl LabelSpec {
@@ -85,6 +124,7 @@ impl Panel {
             spoken: None,
             labels: &[],
             beside_ports: false,
+            bands: None,
         }
     }
 
@@ -99,6 +139,13 @@ impl Panel {
     /// module whose outputs do not outnumber its inputs.
     pub const fn beside_ports(mut self) -> Self {
         self.beside_ports = true;
+        self
+    }
+
+    /// The same panel beside the ports, with the outputs in bands.
+    pub const fn banded(mut self, bands: OutputBands) -> Self {
+        self.beside_ports = true;
+        self.bands = Some(bands);
         self
     }
 
@@ -119,6 +166,7 @@ impl PartialEq for Panel {
             && self.labels == other.labels
             && self.spoken.is_some() == other.spoken.is_some()
             && self.beside_ports == other.beside_ports
+            && self.bands == other.bands
     }
 }
 
@@ -150,13 +198,15 @@ pub struct Widget {
     /// How wide it is, in grid units, when it is not its kind's own width.
     /// Set with [`Widget::wide`].
     pub width: Option<u8>,
-    /// Whether it is as tall as the knobs beside it, `KNOB_ROWS` rows,
-    /// and not its kind's own height. Set with [`Widget::beside_knobs`].
-    pub beside_knobs: bool,
-    /// Whether its box stands level with a step grid's row of cells: half a
-    /// grid unit higher than its place, with its caption, if any, a heading
-    /// over a column of them (panels.md, Level with a grid's rows). Set
-    /// with [`Widget::level_with_cells`].
+    /// How tall it is, in grid units, when it is not its kind's own height.
+    /// Set with [`Widget::high`].
+    pub height: Option<u8>,
+    /// The letter on a toggle drawn as a button, such as "M" for mute. Set
+    /// with [`Widget::lettered`].
+    pub letter: Option<&'static str>,
+    /// Whether it stands level with a step grid's row of cells: its box
+    /// alone, as tall as the row, with no caption (panels.md, Level with a
+    /// grid's rows). Set with [`Widget::level_with_cells`].
     pub level: bool,
 }
 
@@ -191,9 +241,6 @@ impl XyTrail {
     }
 }
 
-/// How many rows a knob takes, and a toggle or a light beside knobs.
-pub const KNOB_ROWS: u8 = 3;
-
 /// How many keys a Keys widget has: one octave, C to B (panel-widgets.md,
 /// Keys).
 pub const KEYS_IN_WIDGET: usize = 12;
@@ -207,32 +254,30 @@ impl Widget {
         self
     }
 
-    /// This number, with step buttons: a − before its text and a + after
-    /// it, each stepping the value by one (panel-widgets.md, Number). Only
-    /// for a whole-number parameter: the registry refuses it on another
-    /// widget or parameter.
-    pub const fn step_buttons(mut self) -> Self {
-        if let WidgetKind::Number { .. } = self.kind {
-            self.kind = WidgetKind::Number { buttons: true };
-        }
+    /// This widget, `height` grid units tall: a display larger than its
+    /// kind's own size, or a readout without a name (panels.md, A given
+    /// size).
+    pub const fn high(mut self, height: u8) -> Self {
+        self.height = Some(height);
+        self
+    }
+
+    /// This toggle, as a button with `letter` on it, such as a mixer's M,
+    /// for what a player presses while the music plays: raised when off,
+    /// pressed in and lit when on. Its name stays in its hover text and for
+    /// a screen reader (panel-widgets.md, Two-state button). The registry
+    /// refuses it on another kind.
+    pub const fn lettered(mut self, letter: &'static str) -> Self {
+        self.letter = Some(letter);
         self
     }
 
     /// This number or select list, level with a step grid's row of cells:
-    /// it stands half a grid unit higher, so its box is centred on the
-    /// row's cells. Its caption, if any, heads the column of such boxes,
-    /// and its accessible name stays its parameter's label (panels.md,
-    /// Level with a grid's rows). The registry refuses it on another kind.
+    /// it is its box alone, as tall as the row, with no caption row. A
+    /// label heads the column of such boxes, and its accessible name stays
+    /// its parameter's label (panels.md, Level with a grid's rows). The registry refuses it on another kind.
     pub const fn level_with_cells(mut self) -> Self {
         self.level = true;
-        self
-    }
-
-    /// This toggle or light, as tall as the knobs beside it, so its switch
-    /// or lamp and its caption stand level with theirs (panels.md, A given
-    /// size).
-    pub const fn beside_knobs(mut self) -> Self {
-        self.beside_knobs = true;
         self
     }
 
@@ -308,7 +353,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -334,7 +380,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -433,7 +480,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -450,7 +498,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -470,7 +519,8 @@ impl Widget {
             caption: Some(caption),
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -498,7 +548,8 @@ impl Widget {
             caption: Some(caption),
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -513,7 +564,8 @@ impl Widget {
             caption: Some(caption),
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -528,7 +580,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -544,7 +597,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -559,7 +613,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -568,16 +623,25 @@ impl Widget {
     /// (panel-widgets.md, Number).
     pub const fn number(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Number { buttons: false },
+            kind: WidgetKind::Number { symbol: None },
             x,
             y,
             bind: param,
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
+    }
+
+    /// A value under a picture of what it changes, dragged as a number is
+    /// (panel-widgets.md, Symbol over a value).
+    pub const fn symbol(x: u8, y: u8, param: &'static str, symbol: &'static Symbol) -> Self {
+        let mut widget = Self::number(x, y, param);
+        widget.kind = WidgetKind::Number { symbol: Some(symbol) };
+        widget
     }
 
     /// A toggle for a whole-number parameter from 0 to 1.
@@ -590,7 +654,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -608,7 +673,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -624,7 +690,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -639,7 +706,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -654,7 +722,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -671,7 +740,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -683,7 +753,7 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
-                height: 2,
+                height: 3,
                 text: None,
                 empty: None,
                 status: None,
@@ -695,7 +765,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -708,7 +779,7 @@ impl Widget {
         Self {
             kind: WidgetKind::Readout {
                 width,
-                height: 2,
+                height: 3,
                 text: Some(text),
                 empty: None,
                 status: None,
@@ -720,7 +791,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -799,7 +871,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -815,7 +888,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -846,7 +920,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -879,7 +954,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -898,7 +974,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -915,7 +992,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -934,7 +1012,8 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
             level: false,
         }
     }
@@ -1092,10 +1171,10 @@ pub enum WidgetKind {
     },
     /// A value shown as text, dragged like a knob, for any parameter.
     Number {
-        /// True with step buttons, a − before the text and a + after it,
-        /// for a whole-number parameter: the widget is then a spin button
-        /// (panel-widgets.md, Number). Set with [`Widget::step_buttons`].
-        buttons: bool,
+        /// A picture of what the value changes, over it, in place of its
+        /// name and its box (panel-widgets.md, Symbol over a value). Set
+        /// with [`Widget::symbol`].
+        symbol: Option<&'static Symbol>,
     },
     /// Off or on, for a whole-number parameter from 0 to 1.
     Toggle,
@@ -1322,12 +1401,11 @@ impl WidgetKind {
     pub fn size(&self, choices: usize) -> (u8, u8) {
         match *self {
             Self::Knob => (3, 3),
-            Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (2, 6),
-            Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
+            Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (3, 8),
+            Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 3),
             Self::XyPad { .. } => (6, 6),
-            Self::Number { buttons: false } => (5, 2),
-            // Each button is a square as tall as the box, one unit each.
-            Self::Number { buttons: true } => (7, 2),
+            Self::Number { symbol: Some(_) } => (3, 3),
+            Self::Number { symbol: None } => (5, 3),
             Self::Readout {
                 width, height, status, ..
             } => (width, height + if status.is_some() { 1 } else { 0 }),
@@ -1336,13 +1414,13 @@ impl WidgetKind {
             Self::LevelHistory => (9, 6),
             Self::Spectrum => (9, 5),
             Self::XyScope { .. } => (6, 6),
-            Self::Shape { width, .. } => (width, 5),
+            Self::Shape { width, .. } => (width, 6),
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Curve { spec } => spec.size(),
-            Self::Toggle | Self::Light => (3, 2),
+            Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
-            Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
+            Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 3),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
@@ -1400,7 +1478,7 @@ impl PartialEq for WidgetKind {
                     ..
                 },
             ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb,
-            (Self::Number { buttons: a }, Self::Number { buttons: b }) => a == b,
+            (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
             (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
@@ -1611,7 +1689,13 @@ impl ModuleDescriptor {
             .param_index(widget.bind)
             .map_or(0, |index| self.params[index].options.choices.len());
         let (width, height) = widget.kind.size(choices);
-        let height = if widget.beside_knobs { KNOB_ROWS } else { height };
+        let height = match widget {
+            Widget {
+                height: Some(given), ..
+            } => *given,
+            Widget { level: true, .. } | Widget { letter: Some(_), .. } => CELL_UNITS,
+            _ => height,
+        };
         // A step grid that scrolls has a row under its lanes for the
         // scrollbar, as tall as a lane, so its arrows are a 24 px target.
         let bar = if self.grid_scrolls(widget) { BAR_UNITS } else { 0 };
@@ -1621,6 +1705,19 @@ impl ModuleDescriptor {
             (WidgetKind::XyPad { .. }, Some(given)) => (given, given),
             _ => (widget.width.unwrap_or(width), height),
         }
+    }
+
+    /// True when `widget` shows its name below it: when it shares its row
+    /// with a knob or a vertical fader, whose names are below them, so the
+    /// names of a row make one line (panels.md, Two kinds of row).
+    pub fn names_below(&self, widget: &Widget) -> bool {
+        let dial = |w: &Widget| {
+            matches!(
+                w.kind,
+                WidgetKind::Knob | WidgetKind::Fader { vertical: true } | WidgetKind::Range { vertical: true, .. }
+            )
+        };
+        self.panel.widgets.iter().any(|w| dial(w) && w.y == widget.y)
     }
 
     /// True when `widget` shows for these parameter values: a control while
@@ -1898,6 +1995,17 @@ impl ModuleDescriptor {
         if panel.beside_ports && self.outputs.len() <= self.inputs.len() {
             return Err("a panel beside the ports needs more outputs than inputs".to_string());
         }
+        if let Some(bands) = &panel.bands {
+            if bands.symbols.is_empty() || bands.rows.is_empty() {
+                return Err("output bands need a symbol and a row".to_string());
+            }
+            if self.outputs.len() != bands.symbols.len() * bands.rows.len() {
+                return Err("output bands need one output for each symbol of each row".to_string());
+            }
+            if bands.from > panel.width || bands.rows.iter().any(|&row| row > panel.height) {
+                return Err("output bands lead from a place off the panel".to_string());
+            }
+        }
         for (i, widget) in panel.widgets.iter().enumerate() {
             let name = |problem: &str| match widget.kind {
                 // A face binds no name, and its kind's debug text holds the
@@ -2060,11 +2168,9 @@ impl ModuleDescriptor {
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
-                let wide = text.is_some() && width >= 12;
+                let wide = text.is_some() && width > 6;
                 if width != 3 && width != 6 && !wide {
-                    return Err(name(
-                        "a readout is 3 or 6 grid units wide, or 12 or more with its own text",
-                    ));
+                    return Err(name("a readout is 3 or 6 grid units wide, or more with its own text"));
                 }
                 // A strip draws a place from 0 to 1.
                 if strip && !display.is_some_and(|display| display.range == crate::DisplayRange::UNIT) {
@@ -2101,21 +2207,23 @@ impl ModuleDescriptor {
                 return Err(name("no such display value"));
             }
             if let Some(width) = widget.width {
-                if !matches!(
-                    widget.kind,
-                    WidgetKind::Number { .. }
-                        | WidgetKind::Select
-                        | WidgetKind::ChordField { .. }
-                        | WidgetKind::Fader { vertical: true }
-                        | WidgetKind::XyPad { .. }
-                ) {
-                    return Err(name(
-                        "only a number, a select list, a vertical fader, or an XY pad can be given a width",
-                    ));
+                // As narrow as a knob, a number still holds a count, and a
+                // list four units wide a short name.
+                let least = match widget.kind {
+                    WidgetKind::Number { .. } => 3,
+                    WidgetKind::Select | WidgetKind::Button { .. } => 4,
+                    WidgetKind::Toggle if widget.letter.is_some() => 2,
+                    WidgetKind::Shape { .. } | WidgetKind::Face { .. } | WidgetKind::Readout { .. } => {
+                        return Err(name("its own description gives its width"));
+                    }
+                    kind => kind.size(0).0,
+                };
+                if width < least {
+                    return Err(name("a given width leaves room for what it draws"));
                 }
-                if width < widget.kind.size(0).0 {
-                    return Err(name("a given width is at least its kind's own width"));
-                }
+            }
+            if widget.height.is_some_and(|height| height < 2) {
+                return Err(name("a given height leaves room for what it draws"));
             }
             if let WidgetKind::XyPad {
                 corners: Some(corners), ..
@@ -2141,16 +2249,8 @@ impl ModuleDescriptor {
                     ));
                 }
             }
-            // A step is one, so only a whole-number parameter has buttons.
-            if widget.kind == (WidgetKind::Number { buttons: true })
-                && !self
-                    .param_index(widget.bind)
-                    .is_some_and(|index| self.params[index].options.integer)
-            {
-                return Err(name("only a whole-number parameter has step buttons"));
-            }
-            if widget.beside_knobs && !matches!(widget.kind, WidgetKind::Toggle | WidgetKind::Light) {
-                return Err(name("only a toggle or a light can stand beside knobs"));
+            if widget.letter.is_some() && widget.kind != WidgetKind::Toggle {
+                return Err(name("only a toggle can be a button with a letter"));
             }
             let (w, h) = self.widget_size(widget);
             if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)

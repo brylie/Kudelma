@@ -101,11 +101,11 @@ pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(AllPassStage::new(config))),
     panel: Panel::new(
         7,
-        5,
+        6,
         &[
-            Widget::select(0, 0, "order"),
-            Widget::knob(0, 2, "frequency"),
-            Widget::knob(4, 2, "resonance"),
+            Widget::select(0, 0, "order").wide(7),
+            Widget::knob(0, 3, "frequency"),
+            Widget::knob(4, 3, "resonance"),
         ],
     )
     .spoken(spoken_line),

@@ -73,12 +73,12 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Counter::new())),
     panel: Panel::new(
-        12,
-        2,
+        9,
+        3,
         &[
-            Widget::number(0, 0, "steps"),
-            Widget::readout(6, 0, 3, "step"),
-            Widget::light(9, 0, "wrapped"),
+            Widget::number(0, 0, "steps").wide(3),
+            Widget::readout(3, 0, 3, "step"),
+            Widget::light(6, 0, "wrapped"),
         ],
     ),
     displays: &[

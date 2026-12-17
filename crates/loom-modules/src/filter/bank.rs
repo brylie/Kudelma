@@ -145,17 +145,13 @@ pub static BANK: ModuleDescriptor = ModuleDescriptor {
     // A unit of margin each side, so the edge labels fit. Bands is a count,
     // so a number tile: one row down, its box stands level with the knobs'
     // dials, as on the Delay.
-    panel: Panel::new(
-        19,
-        5,
-        &[
-            Widget::select(6, 0, "tuning"),
-            Widget::knob(1, 2, "frequency"),
-            Widget::knob(5, 2, "spacing"),
-            Widget::knob(9, 2, "resonance"),
-            Widget::number(13, 3, "bands"),
-        ],
-    )
+    panel: Panel::new(15, 6, &[
+            Widget::select(4, 0, "tuning").wide(7),
+            Widget::knob(0, 3, "frequency"),
+            Widget::knob(4, 3, "spacing"),
+            Widget::knob(8, 3, "resonance"),
+            Widget::number(12, 3, "bands").wide(3),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],

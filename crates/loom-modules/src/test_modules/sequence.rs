@@ -85,7 +85,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 46, &WIDGETS),
+    panel: Panel::new(64, 46, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         // The curves' slots have labels apart from their IDs too, so a
@@ -181,7 +181,7 @@ static WIDGETS: [Widget; 7] = [
     Widget::grid_show(1, 0, "pattern"),
     Widget::grid(1, 3, "pattern", &PATTERN_GRID),
     Widget::grid(1, 12, "scale", &SCALE_GRID),
-    Widget::knob(33, 13, "length"),
+    Widget::knob(60, 13, "length"),
     Widget::grid(1, 17, "length", &ROWS_GRID),
     Widget::curve(1, 37, "curve", &TIME_CURVE),
     Widget::curve(19, 37, "shape", &PHASE_CURVE),

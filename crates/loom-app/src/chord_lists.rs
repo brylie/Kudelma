@@ -118,6 +118,7 @@ pub(crate) struct ListState {
 pub(crate) fn list_view(field: ChordField) -> loom_canvas::WidgetViewKind {
     let state = list_state(field, &Pattern::empty(), 0, 0, 1, 12);
     loom_canvas::WidgetViewKind::Select {
+        name: loom_canvas::NameSide::Above,
         options: state.choices,
         app: Some(AppList {
             reset: None,

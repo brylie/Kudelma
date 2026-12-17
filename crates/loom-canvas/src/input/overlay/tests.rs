@@ -394,6 +394,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         options: Vec::new(),
         app: None,
     });
@@ -434,7 +435,7 @@ fn an_armed_and_focused_list_has_a_bar_at_each_end() {
 #[test]
 fn a_control_without_its_focus_ring_keeps_its_learn_dashes() {
     let scene = Scene::new(
-        vec![tile(1, 0.0, PortShape::Circle, vec![widget(WidgetViewKind::Toggle)])],
+        vec![tile(1, 0.0, PortShape::Circle, vec![widget(WidgetViewKind::TOGGLE)])],
         Vec::new(),
     );
     let learn = LearnView::default();

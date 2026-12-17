@@ -33,7 +33,7 @@ pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
     // monitor).
     panel: Panel::new(
         12,
-        5,
+        6,
         &[
             Widget::readout(0, 0, 6, "note").empty(NONE_YET),
             Widget::readout(6, 0, 6, "velocity").empty(""),

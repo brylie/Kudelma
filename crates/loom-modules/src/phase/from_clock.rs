@@ -2,8 +2,7 @@
 //! outside can be multiplied, shifted, and swung like any other phase
 //! (docs/design/clock.md, Clock to phase).
 
-use super::{RING_ONE_ROWS, ring_face};
-use crate::math::LINE_COLUMNS;
+use super::ring_face;
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
@@ -52,11 +51,11 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(FromClock::default())),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_ONE_ROWS + 2,
+        11,
+        7,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &FROM_CLOCK_FACE),
-            Widget::light(4, RING_ONE_ROWS, "running"),
+            Widget::face(0, 0, 11, 4, &FROM_CLOCK_FACE),
+            Widget::light(4, 4, "running"),
         ],
     ),
     displays: &[DisplaySpec {

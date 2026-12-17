@@ -91,15 +91,11 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantiser::new())),
-    panel: Panel::new(
-        16,
-        10,
-        &[
-            Widget::select(1, 0, "mode"),
-            Widget::select(9, 0, "scale"),
-            Widget::grid(1, 2, "scale", &OWN_GRID).shown_when("scale", &[1]),
-        ],
-    ),
+    panel: Panel::new(14, 11, &[
+            Widget::select(0, 0, "mode").wide(7),
+            Widget::select(7, 0, "scale").wide(7),
+            Widget::grid(0, 3, "scale", &OWN_GRID).shown_when("scale", &[1]),
+        ]),
     displays: &[DisplaySpec {
         name: "note",
         label: "Note",

@@ -108,15 +108,11 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
-    panel: Panel::new(
-        12,
-        5,
-        &[
+    panel: Panel::new(13, 6, &[
             Widget::select(0, 0, "response"),
-            Widget::select(6, 0, "slope"),
-            Widget::knob(4, 2, "cutoff"),
-        ],
-    )
+            Widget::select(7, 0, "slope"),
+            Widget::knob(5, 3, "cutoff"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],

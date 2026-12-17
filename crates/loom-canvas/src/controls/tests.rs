@@ -5,7 +5,7 @@ use loom_ui::paint::packed;
 fn scene() -> Scene {
     scene_with(vec![
         (WidgetViewKind::Knob { steps: 0 }, 0),
-        (WidgetViewKind::Toggle, 3),
+        (WidgetViewKind::TOGGLE, 3),
         (
             WidgetViewKind::Radio {
                 options: vec!["a".into(), "b".into(), "c".into()],
@@ -126,7 +126,7 @@ fn the_exposed_mark_is_over_its_widget() {
     let style = loom_style::DARK;
     for kind in [
         WidgetViewKind::Knob { steps: 0 },
-        WidgetViewKind::Light,
+        WidgetViewKind::LIGHT,
         WidgetViewKind::Readout {
             width: 3,
             height: 2,
@@ -1036,7 +1036,8 @@ fn an_arrow_step_follows_the_kind_of_value() {
     let number = WidgetViewKind::Number {
         steps: 0,
         key_step: 0.125,
-        buttons: false,
+        symbol: None,
+        name: crate::NameSide::Above,
     };
     assert_eq!(main(&number, 0.5, false, false), 0.375);
     assert_eq!(main(&number, 0.5, true, true), 0.5125);
@@ -1055,7 +1056,8 @@ fn the_declared_share_is_the_step_taken() {
         WidgetViewKind::Number {
             steps: 0,
             key_step: 0.25,
-            buttons: false,
+            symbol: None,
+            name: crate::NameSide::Above,
         },
         WidgetViewKind::XyPad {
             parts: two_parts(),
@@ -1067,7 +1069,7 @@ fn the_declared_share_is_the_step_taken() {
         let (next, _) = arrow_step(&kind, ControlPart::Main, 0.25, 0.5, true, false).unwrap();
         assert!((next - 0.25 - share).abs() < 1e-6, "{kind:?}");
     }
-    assert_eq!(arrow_share(&WidgetViewKind::Toggle), None);
+    assert_eq!(arrow_share(&WidgetViewKind::TOGGLE), None);
     assert_eq!(arrow_share(&WidgetViewKind::Button), None);
 }
 
@@ -1077,9 +1079,10 @@ fn the_declared_share_is_the_step_taken() {
 fn an_arrow_step_on_a_toggle_and_a_choice() {
     let step =
         |kind: &WidgetViewKind, at: f32, up: bool| arrow_step(kind, ControlPart::Main, at, 0.0, up, false).unwrap().0;
-    assert_eq!(step(&WidgetViewKind::Toggle, 0.0, true), 1.0);
-    assert_eq!(step(&WidgetViewKind::Toggle, 1.0, false), 0.0);
+    assert_eq!(step(&WidgetViewKind::TOGGLE, 0.0, true), 1.0);
+    assert_eq!(step(&WidgetViewKind::TOGGLE, 1.0, false), 0.0);
     let select = WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: None,
         options: vec!["a".into(), "b".into(), "c".into()],
     };
@@ -1116,7 +1119,7 @@ fn an_arrow_step_on_a_control_with_two_values() {
 fn no_arrow_step_on_a_button_or_a_display() {
     for kind in [
         WidgetViewKind::Button,
-        WidgetViewKind::Light,
+        WidgetViewKind::LIGHT,
         WidgetViewKind::Scope {
             signal: loom_style::SignalRole::Audio,
         },
@@ -1143,7 +1146,7 @@ fn an_option_is_where_a_click_finds_it() {
         let bounds = option_bounds(&segmented, rect, index, &loom_style::DARK).unwrap();
         assert_eq!(segment_at(rect, 3, bounds.center(), &loom_style::DARK), Some(index));
     }
-    assert_eq!(option_bounds(&WidgetViewKind::Toggle, rect, 0, &loom_style::DARK), None);
+    assert_eq!(option_bounds(&WidgetViewKind::TOGGLE, rect, 0, &loom_style::DARK), None);
 }
 
 /// A knob is a recessed body in the knob body colour, its range arc in the
@@ -1345,11 +1348,12 @@ fn a_value_past_the_end_has_an_arrow_there() {
             WidgetViewKind::Number {
                 steps: 0,
                 key_step: 0.0,
-                buttons: false,
+                symbol: None,
+                name: crate::NameSide::Above,
             },
             8,
         ),
-        (WidgetViewKind::Toggle, 12),
+        (WidgetViewKind::TOGGLE, 12),
     ]);
     let module = &scene.modules()[0];
     let build = |beyond| {
@@ -1577,18 +1581,18 @@ fn a_knobs_range_arc_stays_in_its_cell() {
     assert!(centre.y + knob.focus_bottom + 1.0 <= letters, "{letters}");
 }
 
-/// A toggle and a light beside knobs stand level with the dials, and in a
-/// cell of their own height in its top row (panels.md, A given size).
+/// A toggle and a light stand level with the dials in a dial row, and with
+/// the boxes in a box row (panels.md, Two kinds of row).
 #[test]
 fn a_toggle_and_a_light_beside_knobs_are_level_with_them() {
     let style = &loom_style::DARK;
     let tall = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
-    let own = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 2.0 * GRID));
     let dial = knob_centre(tall, style).y;
-    assert!((toggle_track(tall, style).center_y() - dial).abs() < 0.01);
-    assert_eq!(light_centre(tall, style).y, dial);
-    assert!(toggle_track(own, style).center_y() < GRID);
-    assert!(light_centre(own, style).y < GRID);
+    assert!((toggle_track(tall, NameSide::Below, style).center_y() - dial).abs() < 0.01);
+    assert_eq!(light_centre(tall, NameSide::Below, style).y, dial);
+    let boxed = control_box(tall, NameSide::Above, style).center_y();
+    assert!((toggle_track(tall, NameSide::Above, style).center_y() - boxed).abs() < 0.01);
+    assert!((light_centre(tall, NameSide::Above, style).y - boxed).abs() < 0.01);
 }
 
 /// A line is cut in the same place at every zoom, for its pieces are built
@@ -1712,6 +1716,7 @@ fn a_length_mark_builds_its_words_only_when_it_changes() {
 #[test]
 fn a_read_only_list_draws_no_down_mark() {
     let list = WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: Some(crate::scene::AppList::default()),
         options: vec!["a".into(), "b".into()],
     };
@@ -1746,6 +1751,7 @@ fn a_read_only_list_draws_no_down_mark() {
 #[test]
 fn a_select_on_an_empty_slot_draws_no_down_mark() {
     let list = || WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: None,
         options: vec!["a".into(), "b".into()],
     };

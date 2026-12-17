@@ -53,6 +53,8 @@ crate::group! {
         grid_dot_fade: Size,
         /// A jack's sizes at its outside edge, stroke included.
         jack: (Jack),
+        /// Outputs in bands.
+        bands: (Bands),
         /// The activity ring round a jack carrying signal.
         ring: (Ring),
         /// The ring round the port under the pointer at the header-and-jacks
@@ -185,6 +187,25 @@ crate::group! {
 }
 
 crate::group! {
+    /// Outputs in bands: a sunk band for each row of the panel, and the
+    /// dotted thread that leads to it (panels.md, Beside the ports).
+    pub struct Bands {
+        /// A band's width, from the tile's edge.
+        width: Size,
+        /// The room between two bands.
+        gap: Spacing,
+        /// The side of a port symbol's square.
+        symbol: Size,
+        /// The width of a symbol's lines, and of a thread's dots.
+        line: Stroke,
+        /// Between the middles of a thread's dots.
+        dots: Spacing,
+        /// The room at each end of a thread.
+        thread_room: Spacing,
+    }
+}
+
+crate::group! {
     /// A ring worked out from a jack's farthest outside point: the room
     /// before it and its width.
     pub struct Ring {
@@ -214,6 +235,8 @@ crate::group! {
         radius: Size,
         /// Their thickness.
         arc: Stroke,
+        /// The width of the part of the ring past the value.
+        track: Stroke,
         /// The least of the value arc drawn, as a share of the sweep.
         start_cap: Ratio,
         /// The radius of its body.
@@ -255,10 +278,49 @@ crate::group! {
 crate::group! {
     /// The small marks on controls.
     pub struct Controls {
+        /// The opacity of the light line along a raised body's top edge.
+        cap_light: Ratio,
+        /// The line across a cap: its width, and its length.
+        cap_line: [Size; 2],
+        /// How much lighter than its middle a raised body is at the top, and
+        /// darker at its foot.
+        cap_shade: Ratio,
+        /// The shadow under a raised body.
+        cap_shadow: (Shadow),
+        /// A button's height: the box height of the shared measures.
+        button_height: Size,
+        /// The room in a select list before its text, and the room its text
+        /// leaves to the box's far edge for the mark.
+        box_text: [Spacing; 2],
+        /// The room before the text of a number as narrow as a knob.
+        box_text_narrow: Spacing,
+        /// A number's small arrows: how wide, and each stroke's thickness.
+        number_arrow: [Size; 2],
+        /// Where they stand: from the box's far edge, and above and below
+        /// its middle.
+        number_arrow_place: [Spacing; 2],
+        /// A symbol over a value: its width and height.
+        symbol: [Size; 2],
+        /// The room above a symbol in its cell.
+        symbol_top: Spacing,
+        /// The width of a symbol's lines.
+        symbol_line: Stroke,
+        /// From the top of a symbol's cell to the middle of its value.
+        symbol_value: Spacing,
+        /// How far a symbol's focus ring stands inside its cell.
+        symbol_inset: Spacing,
+        /// How far a sunk body's inner shade reaches from its top edge.
+        well_shade: Size,
         /// The live value's dot.
         live_dot: Size,
         /// The modulation dot.
         modulation_dot: Size,
+        /// From a number's sides, and from its foot, to its reach bar.
+        reach_inset: [Spacing; 2],
+        /// The height of a number's reach bar.
+        reach_bar: Size,
+        /// The line at a modulated number's value now, across and high.
+        reach_now: [Size; 2],
         /// An XY pad's point.
         xy_point: Size,
         /// An XY pad's modulation bars.
@@ -313,9 +375,6 @@ crate::group! {
         /// its widest stroke and each stroke's width. It fits between the
         /// knob's focus ring and the corner of its cell.
         knob_arrow: [Size; 2],
-        /// The − and + on a number's step buttons: each stroke's length
-        /// and thickness (panel-widgets.md, Number).
-        step_sign: [Size; 2],
         /// A ring widget's circle: its radius and its stroke, for the
         /// track, the part played, and the hand (panel-widgets.md, Ring).
         cycle_ring: [Size; 2],
@@ -328,8 +387,6 @@ crate::group! {
         light: Size,
         /// A light's ring, all of it that shows while it is dark.
         light_edge: Stroke,
-        /// How far below the middle of its row a light sits.
-        light_drop: Spacing,
         /// A meter's clip light while lit: a filled square, on a side.
         clip_lit: Size,
         /// A meter's clip light while unlit: a ring, its radius.
@@ -384,9 +441,6 @@ crate::group! {
         box_caption_lift: Spacing,
         /// A button's body, in from each edge of its cell.
         button_inset: Spacing,
-        /// A toggle's track in its cell: in from the left, and down from
-        /// the top.
-        toggle_inset: [Spacing; 2],
         /// A toggle's track: wide and high. Its knob is centred on half its
         /// height.
         toggle_track: [Size; 2],
@@ -646,6 +700,8 @@ crate::group! {
         radius: Radius,
         /// The tile's edge: a mark, since it outlines the handle.
         edge: Stroke,
+        /// The opacity of the light line along a tile's top edge.
+        light: Ratio,
         /// The shadow under a tile.
         shadow: (Shadow),
     }
@@ -660,6 +716,8 @@ crate::group! {
         label: Size,
         /// A port label's weight.
         label_weight: Weight,
+        /// A readout's text: what a module says.
+        readout: Size,
         /// The header's badges (POLY) and the assignment count, `SMALL`.
         badge: Size,
         /// A badge's weight.

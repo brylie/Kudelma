@@ -65,7 +65,11 @@ pub static FRACTAL_NOISE: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the curve. The same seed gives the same curve."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(FractalNoise::new(config))),
-    panel: Panel::new(8, 3, &[Widget::knob(0, 0, "rate"), Widget::number(3, 0, "layers")]),
+    panel: Panel::new(
+        6,
+        3,
+        &[Widget::knob(0, 0, "rate"), Widget::number(3, 0, "layers").wide(3)],
+    ),
     displays: &[],
     data: &[],
     roles: &[],

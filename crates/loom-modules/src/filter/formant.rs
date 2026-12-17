@@ -6,7 +6,7 @@
 //! One core places the peaks and works out the trim, and the sound, the
 //! face, and the spoken line all read it, so the picture is the sound.
 
-use super::{TWO_READOUT_ROWS, guard_ringing};
+use super::guard_ringing;
 use crate::cached::Cached;
 use loom_core::signal::pitch;
 use loom_core::{
@@ -44,13 +44,6 @@ const MOST_Q: f32 = 20.0;
 /// curve tops out at 0 dB, and the floor between peaks sits at most 24 dB
 /// under it (filters.md, rule 53).
 const RANGE_DB: [f32; 2] = [-27.0, 3.0];
-
-/// The face's width: 12 units, about 17 px per octave at full zoom, so three
-/// bells an octave apart at the default Q stay three peaks.
-const FORMANT_FACE_COLUMNS: u8 = 12;
-
-/// The panel's width: four knobs in a row, the widest row.
-const PANEL_COLUMNS: u8 = 16;
 
 /// `loom.filter.formant`.
 pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
@@ -153,15 +146,15 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
     // 12 units, the width that keeps three peaks an octave apart as three
     // peaks, centred over the knob row.
     panel: Panel::new(
-        PANEL_COLUMNS,
-        TWO_READOUT_ROWS + 5,
+        16,
+        9,
         &[
-            Widget::face(2, 0, FORMANT_FACE_COLUMNS, TWO_READOUT_ROWS, &FACE),
-            Widget::number(4, TWO_READOUT_ROWS, "peaks").step_buttons().wide(8),
-            Widget::knob(0, TWO_READOUT_ROWS + 2, "center"),
-            Widget::knob(4, TWO_READOUT_ROWS + 2, "spacing"),
-            Widget::knob(8, TWO_READOUT_ROWS + 2, "depth"),
-            Widget::knob(12, TWO_READOUT_ROWS + 2, "resonance"),
+            Widget::face(0, 0, 16, 6, &FACE),
+            Widget::number(0, 6, "peaks").wide(3),
+            Widget::knob(3, 6, "center"),
+            Widget::knob(6, 6, "spacing"),
+            Widget::knob(9, 6, "depth"),
+            Widget::knob(13, 6, "resonance"),
         ],
     ),
     displays: &[DisplaySpec {

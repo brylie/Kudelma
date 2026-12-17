@@ -38,7 +38,9 @@ pub static WIDTH: ModuleDescriptor = ModuleDescriptor {
     .percent()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| Box::new(Width::new(config))),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "width")]),
+    panel: Panel::new(3, 3, &[
+            Widget::knob(0, 0, "width"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

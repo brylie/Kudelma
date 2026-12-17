@@ -36,7 +36,7 @@ const LOOP_START: &str = "loop_start";
 const LOOP_END: &str = "loop_end";
 
 /// The curve on the panel, read over time, with the reading's place on it.
-static SHAPE_CURVE: CurveWidget = CurveWidget::new(15, 8, "time", "level").position("position");
+static SHAPE_CURVE: CurveWidget = CurveWidget::new(15, 7, "time", "level").position("position");
 
 /// `loom.mod.segment-envelope`: a drawn curve that a gate plays over a
 /// length of time, holding at a point or looping between two while the gate
@@ -119,13 +119,13 @@ pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(SegmentEnvelope::new(config))),
     panel: Panel::new(
         15,
-        13,
+        10,
         &[
             Widget::curve(0, 0, "shape", &SHAPE_CURVE),
-            Widget::select(1, 10, "time_mode"),
+            Widget::select(0, 7, "time_mode").wide(7),
             // In Notes the note list takes the knob's place (ADR-0030).
-            Widget::knob(9, 10, "length"),
-            Widget::select(8, 10, "length_note"),
+            Widget::number(8, 7, "length").wide(7),
+            Widget::select(8, 7, "length_note").wide(7),
         ],
     )
     .spoken(spoken_line),

@@ -124,7 +124,7 @@ pub(crate) const OWN_OCTAVE: ParamSpec = ParamSpec {
 };
 
 /// The panel knobs for the tuning, left to right, on the top row.
-pub(crate) const TUNING_KNOBS: [Widget; 2] = [Widget::knob(0, 0, "tune"), Widget::knob(3, 0, "octave")];
+pub(crate) const TUNING_KNOBS: [Widget; 2] = [Widget::knob(0, 0, "tune"), Widget::number(3, 0, "octave").wide(3)];
 
 /// A phase that runs at a pitch, shifted by a tune in semitones and an
 /// octave. Phase runs one, and so does every module with an own phase

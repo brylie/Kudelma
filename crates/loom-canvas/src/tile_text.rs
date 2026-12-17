@@ -9,9 +9,9 @@
 //! centred on its anchor, and right-aligned text ends at it.
 
 use crate::controls::{
-    beside_knobs, fader_drawn, knob_drawn, light_centre, number_box, radio_centre, readout_box, select_box,
+    control_box, fader_drawn, knob_drawn, letter_button, radio_centre, readout_box, symbol_value_centre,
 };
-use crate::scene::{GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};
+use crate::scene::{GRID, HEADER, ModuleView, NameSide, PortRef, WidgetViewKind, fit_label, text_width};
 use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
 use loom_ui_core::{Point, Rect, Size};
@@ -21,6 +21,9 @@ use std::borrow::Cow;
 pub const TITLE_SIZE: f32 = DARK.canvas.text.title;
 /// Port label and caption size in world units: `SMALL` at 100% zoom.
 pub const LABEL_SIZE: f32 = DARK.canvas.text.label;
+/// A readout's text size in world units: what a module says, not a part of
+/// its panel to press.
+pub const READOUT_SIZE: f32 = DARK.canvas.text.readout;
 /// A header badge's size in world units: `SMALL` at 100% zoom.
 pub const BADGE_SIZE: f32 = DARK.canvas.text.badge;
 /// The header badge a module that runs as more than one voice shows.
@@ -171,6 +174,10 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         .chain(module.outputs.iter().enumerate().map(|(i, p)| (true, i, p)));
     let mut port_boxes = Vec::new();
     for (output, index, port) in ports {
+        // A symbol stands in its place.
+        if output && module.port_symbol(index).is_some() {
+            continue;
+        }
         // A label starts inside its row's focus ring, and runs inward to
         // the ring's inner edge, short of the tile's middle, where it is
         // cut (visual-system.md, Jacks). A clock mark moves it on.
@@ -211,7 +218,12 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         let y = caption_y(&widget.kind, rect, style);
         let line = line_box(tile.x, tile.width, y);
         let centre = rect.center_x();
-        let natural = text_width(&widget.label, LABEL_SIZE);
+        let label = if unnamed(widget, rect) {
+            ""
+        } else {
+            widget.label.as_str()
+        };
+        let natural = text_width(label, LABEL_SIZE);
         let own = natural.min(rect.width) * 0.5;
         // How far the caption may reach on each side: past what other
         // widgets draw, halfway into a gap it shares with other text (less
@@ -254,8 +266,8 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         // Centred when it fits. Otherwise moved the least it needs toward
         // the free side, as long as it stays over its widget. Otherwise cut.
         let half = (centre - left).min(right - centre);
-        let (anchor, width) = if natural * 0.5 <= half {
-            (centre, rect.width.max(2.0 * half))
+        let (anchor, width) = if natural * 0.5 <= half + 0.01 {
+            (centre, rect.width.max(2.0 * half).max(natural))
         } else {
             let moved = if centre - left < right - centre {
                 left + natural * 0.5
@@ -270,7 +282,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         };
         f(TextItem {
             kind: TextKind::Caption(index),
-            content: fit_label(&widget.label, width, LABEL_SIZE),
+            content: fit_label(label, width, LABEL_SIZE),
             anchor: Point::new(anchor, y),
             align: Align::Center,
             size: LABEL_SIZE,
@@ -282,7 +294,10 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 content: Cow::Borrowed(VALUE_STAND_IN),
                 anchor,
                 align,
-                size: LABEL_SIZE,
+                size: match widget.kind {
+                    WidgetViewKind::Readout { .. } => READOUT_SIZE,
+                    _ => LABEL_SIZE,
+                },
                 width,
             });
         }
@@ -336,6 +351,20 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                     });
                 }
             }
+        }
+        if let WidgetViewKind::Toggle {
+            letter: Some(letter),
+            name,
+        } = widget.kind
+        {
+            f(TextItem {
+                kind: TextKind::Option(index, 0),
+                content: Cow::Borrowed(letter),
+                anchor: letter_button(rect, name, style).center(),
+                align: Align::Center,
+                size: LABEL_SIZE,
+                width: rect.width,
+            });
         }
         if let WidgetViewKind::Radio { options } = &widget.kind {
             // Option text runs from just right of its button to the
@@ -428,16 +457,16 @@ const VALUE_STAND_IN: &str = "00000";
 /// and the room.
 fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<(Point, Align, f32)> {
     match kind {
-        // The text starts 7 units in, and the arrow takes the last 11.
+        // Room before the text, and after it for the mark.
         WidgetViewKind::Select { .. } => {
-            let box_rect = select_box(rect, style);
+            let box_rect = control_box(rect, kind.name_side(), style);
             Some((
                 Point::new(
-                    box_rect.x + 7.0,
+                    box_rect.x + style.canvas.controls.box_text[0],
                     box_rect.center_y() - style.canvas.controls.box_text_lift,
                 ),
                 Align::Left,
-                box_rect.width - 18.0,
+                box_rect.width - style.canvas.controls.box_text.iter().sum::<f32>(),
             ))
         }
         WidgetViewKind::Readout { status, .. } => {
@@ -449,18 +478,22 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
                 box_rect.width - 4.0,
             ))
         }
+        WidgetViewKind::Number { symbol: Some(_), .. } => {
+            Some((symbol_value_centre(rect, style), Align::Center, rect.width - 4.0))
+        }
         WidgetViewKind::Number { .. } => {
-            let box_rect = number_box(rect, style);
-            let at = box_rect.center();
-            // Step buttons take a square at each end, as tall as the box.
-            let buttons = match kind {
-                WidgetViewKind::Number { buttons: true, .. } => 2.0 * box_rect.height,
-                _ => 0.0,
+            let controls = &style.canvas.controls;
+            let box_rect = control_box(rect, kind.name_side(), style);
+            // A box as narrow as a knob starts its text nearer its side.
+            let before = if rect.width <= 3.0 * GRID {
+                controls.box_text_narrow
+            } else {
+                controls.box_text[0]
             };
             Some((
-                Point::new(at.x, at.y - style.canvas.controls.box_text_lift),
-                Align::Center,
-                box_rect.width - buttons - 4.0,
+                Point::new(box_rect.x + before, box_rect.center_y() - controls.box_text_lift),
+                Align::Left,
+                box_rect.width - before - 2.0 * controls.number_arrow_place[0] + controls.number_arrow[0] * 0.5,
             ))
         }
         WidgetViewKind::Meter { clips: true, .. } => {
@@ -527,13 +560,23 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             continue;
         };
         let drawn = match &widget.kind {
-            WidgetViewKind::Knob { .. } => knob_drawn(rect, style),
+            // A dial is round, so beside the names above and below it there
+            // is room: only its middle half keeps text away.
+            WidgetViewKind::Knob { .. } => {
+                let dial = knob_drawn(rect, style);
+                Rect::new(
+                    Point::new(dial.x, dial.y + dial.height * 0.25),
+                    Size::new(dial.width, dial.height * 0.5),
+                )
+            }
             WidgetViewKind::Fader { vertical, .. } => fader_drawn(rect, *vertical, style),
             WidgetViewKind::XyPad { .. } => fader_drawn(rect, true, style),
             WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical, style),
             // The box, in the row below the caption.
-            WidgetViewKind::Select { .. } => select_box(rect, style),
-            WidgetViewKind::Number { .. } => number_box(rect, style),
+            WidgetViewKind::Number { symbol: Some(_), .. } => rect,
+            WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
+                control_box(rect, widget.kind.name_side(), style)
+            }
             WidgetViewKind::Readout { status, .. } => readout_box(rect, *status, style),
             // The buttons, in a column below the caption row.
             WidgetViewKind::Radio { .. } => {
@@ -555,7 +598,11 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             bounds: drawn,
             text: false,
         });
-        let caption = text_width(&widget.label, LABEL_SIZE).min(rect.width);
+        let caption = if unnamed(widget, rect) {
+            0.0
+        } else {
+            text_width(&widget.label, LABEL_SIZE).min(rect.width)
+        };
         boxes.push(PanelBox {
             owner,
             bounds: line_box(
@@ -593,11 +640,33 @@ fn centre_y(rect: Rect, i: usize, style: &Style) -> f32 {
     radio_centre(rect, i, style).y
 }
 
+/// True for a widget that draws no name: a shape, whose picture fills its
+/// cell, and a box in a cell that holds the box alone.
+fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
+    match widget.kind {
+        WidgetViewKind::Shape { .. } | WidgetViewKind::Curve(_) | WidgetViewKind::XyPad { .. } => true,
+        // Its own text says what it is, and its status line what it lacks.
+        WidgetViewKind::Readout { status: true, .. } => true,
+        WidgetViewKind::Number { .. } | WidgetViewKind::Select { .. } | WidgetViewKind::Readout { .. } => {
+            rect.height < 2.5 * GRID
+        }
+        _ => false,
+    }
+}
+
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
         WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
-        WidgetViewKind::Toggle | WidgetViewKind::Light if beside_knobs(rect) => rect.y + style.canvas.knob.caption,
+        // Below it, level with the names of the knobs in its row.
+        WidgetViewKind::Toggle { .. }
+        | WidgetViewKind::Light { .. }
+        | WidgetViewKind::Number { .. }
+        | WidgetViewKind::Select { .. }
+            if kind.name_side() == NameSide::Below =>
+        {
+            rect.y + style.canvas.knob.caption
+        }
         WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => {
             rect.y + rect.height - GRID * 0.5
         }
@@ -611,16 +680,17 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         | WidgetViewKind::XyScope { .. }
         | WidgetViewKind::XyPad { .. } => rect.y + rect.height - GRID * 0.5,
         WidgetViewKind::Shape { .. } => rect.y + rect.height - GRID * 0.5,
-        WidgetViewKind::Toggle | WidgetViewKind::Light => light_centre(rect, style).y + GRID,
         // A ring has no caption of its own: the row beside it names it.
         WidgetViewKind::Ring { .. } => rect.y + rect.height - GRID * 0.5,
         // On the face of the button.
-        WidgetViewKind::Button => rect.center_y(),
+        WidgetViewKind::Button => crate::controls::button_body(rect, style).center_y(),
         WidgetViewKind::Radio { .. } => rect.y + GRID * 0.5,
         WidgetViewKind::Segmented { .. } => rect.y + GRID * 0.5,
-        WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. } => {
-            rect.y + GRID * 0.5 - style.canvas.controls.box_caption_lift
-        }
+        WidgetViewKind::Toggle { .. }
+        | WidgetViewKind::Light { .. }
+        | WidgetViewKind::Number { .. }
+        | WidgetViewKind::Readout { .. }
+        | WidgetViewKind::Select { .. } => rect.y + GRID * 0.5 - style.canvas.controls.box_caption_lift,
         // A step grid of one lane has its lane's name as its caption, in its
         // last row; one of more lanes names them in a column and has none.
         WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => rect.y + rect.height - GRID * 0.5,

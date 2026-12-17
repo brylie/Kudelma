@@ -134,21 +134,18 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         .percent(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeater::new(config))),
-    panel: Panel::new(
-        14,
-        9,
-        &[
-            Widget::select(2, 0, "mode"),
-            Widget::light(9, 0, "fired"),
-            Widget::select(1, 3, "time_mode"),
-            Widget::number(8, 3, "count"),
+    panel: Panel::new(14, 6, &[
+            Widget::select(0, 0, "mode").wide(7),
+            Widget::select(7, 0, "time_mode").wide(7),
+
             // At most one of the pair shows, by its mode (ADR-0030), so both
             // carry the same short caption.
-            Widget::knob(1, 6, "time"),
-            Widget::knob(4, 6, "note").captioned("Time"),
-            Widget::knob(9, 6, "width"),
-        ],
-    ),
+            Widget::knob(0, 3, "time"),
+            Widget::knob(0, 3, "note").captioned("Time"),
+            Widget::number(4, 3, "count").wide(3),
+            Widget::knob(8, 3, "width"),
+            Widget::light(11, 3, "fired"),
+        ]),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",

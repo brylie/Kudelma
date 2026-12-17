@@ -77,11 +77,11 @@ pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
     .choices(SHOW_AS)],
     role: ModuleRole::Dsp(|config| Box::new(Number::new(config.sample_rate))),
     panel: Panel::new(
-        6,
-        4,
+        7,
+        5,
         &[
-            Widget::select(0, 0, "show"),
-            Widget::readout_text(0, 2, 6, "value", text),
+            Widget::readout_text(0, 0, 7, "value", text).high(2),
+            Widget::select(0, 2, "show").wide(7),
         ],
     ),
     displays: &[
