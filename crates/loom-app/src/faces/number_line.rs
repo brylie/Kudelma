@@ -678,13 +678,19 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
 }
 
 /// Divide's notes under its line: its two counts, each with "+" at the cap.
+/// Before the engine reports any, both read 0, since nothing has been
+/// guarded or clipped yet, so the room under the line is never empty.
 pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
+    let none = [(0.0, false); 2];
     match (form, now.counts) {
-        (LineForm::Quotient { .. }, Some([(guards, guards_cap), (clips, clips_cap)])) => vec![format!(
-            "Guards {}   Clips {}",
-            count_text(guards, guards_cap),
-            count_text(clips, clips_cap)
-        )],
+        (LineForm::Quotient { .. }, counts) => {
+            let [(guards, guards_cap), (clips, clips_cap)] = counts.unwrap_or(none);
+            vec![format!(
+                "Guards {}   Clips {}",
+                count_text(guards, guards_cap),
+                count_text(clips, clips_cap)
+            )]
+        }
         _ => Vec::new(),
     }
 }

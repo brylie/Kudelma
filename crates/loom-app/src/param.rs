@@ -90,7 +90,24 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if is_seconds(spec) {
         return loom_core::seconds_text(f64::from(value), seconds_step(spec));
     }
-    format_exact(spec, value)
+    format_digits(spec, value, shown_digits(spec, value))
+}
+
+/// The decimals a value shows on a tile: those of [`digits`], but no more
+/// than one finer than a 1% step of a linear span, so the values of one
+/// parameter read alike: Remap's "0.00" beside "1.00", where its span of
+/// 20 has a step of 0.2 (panel-widgets.md, Number, Size). The typed field
+/// keeps every digit ([`format_exact`]).
+fn shown_digits(spec: &ParamSpec, value: f32) -> usize {
+    let digits = digits(spec, value);
+    let span = f64::from(spec.max) - f64::from(spec.min);
+    if !matches!(spec.options.mapping, ParamMapping::Linear) || !span.is_finite() || span <= 0.0 {
+        return digits;
+    }
+    // In f64 and with a little room, so a step of exactly 0.01 or 0.1 is
+    // not pushed one decimal finer by rounding.
+    let needed = (-(span / 100.0).log10() - 1e-9).ceil().max(0.0) as usize;
+    digits.min(needed + 1)
 }
 
 /// Whether a parameter is a time in seconds, with no names or words of its
@@ -225,7 +242,28 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     if let Some(one) = spec.options.whole_one {
         return spec.whole_text(one, (value * 10.0).round() / 10.0);
     }
-    let digits = digits(spec, value);
+    format_digits(spec, value, digits(spec, value))
+}
+
+/// The plain number `value` with `digits` decimals and the spec's unit,
+/// for a parameter with no names, words, or format of its own.
+fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
+    if let Some(name) = Some(spec)
+        .filter(|spec| !spec.options.choices.is_empty())
+        .and_then(|spec| spec.choice_name(value))
+    {
+        return name.to_string();
+    }
+    if spec.reads_as_percent()
+        || matches!(spec.options.mapping, ParamMapping::Decibels { .. })
+        || spec.options.note_name
+        || (spec.options.zero_word.is_some() && value == 0.0)
+        || is_seconds(spec)
+        || spec.db_span().is_some()
+        || spec.options.whole_one.is_some()
+    {
+        return format_exact(spec, value);
+    }
     let number = format!("{value:.digits$}");
     // A value just below 0 rounds to 0, never "-0".
     let number = match number.strip_prefix('-') {

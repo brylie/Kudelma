@@ -447,7 +447,7 @@ One signal against another: the first moves the trace left and right, the second
 | Inputs | `x`, `y` (default 0). Each runs per channel |
 | Outputs | `x`, `y`, each passing its input through bit for bit |
 | Parameters | `range`: a choice, 0 to 2 for ±0.1, ±1, ±10 (default 1). `time`: 0.001 to 0.1 s, logarithmic, default 0.02. `rotate`: toggle, default 0 |
-| Panel | 6 × 11: the XY scope widget on top, then a select list for `range`, then a knob for `time` and a toggle for `rotate` |
+| Panel | 11 × 11: the XY scope widget on top, then a select list for `range`, then a knob for `time` and a toggle for `rotate` |
 
 - The app probes the pair `(x, y)` with a [paired probe](telemetry.md#paired-probes). An unconnected input reads 0 and draws a dot or a line along an axis.
 - **`time`** is how much history the trace shows. The trace draws at most 2048 points. When `time` holds more frames than that, the app keeps every Nth pair, with `N` the frame count divided by 2048, rounded up (at 48 kHz, 0.1 s is 4800 frames, so `N` is 3). *Why:* the knob then changes the length of the trace over its whole range, and the point count never exceeds 2048. Older points fade, so the newest part is brightest.
@@ -492,7 +492,7 @@ A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-
 | Outputs | `out`, the input passed through bit for bit |
 | Parameters | `show`, labelled "Show as": a select list of Value (default), Note, Pitch in Hz, Peak dB, and Percent |
 | Displays | `value` (Level): the number the readout writes. `connected` (Level): 1 while `in` has a cable, 0 without. `shown_as` (Level): the Show as choice the module plays, 0 to 4 |
-| Panel | 6 × 4: the select list on top and the readout under it, each 6 wide |
+| Panel | 7 × 5: the select list on top and the readout under it, each 6 wide |
 
 - **What each choice writes:**
   - **Value:** the plain number to three decimals, such as "0.250" and "−1.500". It is the default, so a new Number on an LFO or a knob's signal reads a number, not a note name the signal never meant.
@@ -551,7 +551,7 @@ The frequency content of a signal ([#109](https://github.com/brylie/LoomDSP/issu
 - **Reduced motion:** a still snapshot, refreshed at most once a second and labelled "1 s ago" in a row under it ([module faces, Reduced motion](module-faces.md#reduced-motion)).
 - **Hold:** an optional peak line that stays for 2 s, then falls at 20 dB per second.
 - **Data and redraw:** the thread wakes the UI when a column it would draw moves more than half a physical pixel, so a steady tone stops waking the UI once its line settles. A silent spectrum draws no frames (rule 7). [Redraw rules](panels.md#drawing-the-scope-trace)
-- **Pointer:** a display. **Full step:** a faint grid at 100 Hz, 1 kHz, and 10 kHz. **Reduced step:** the line only, no grid. **Starting size:** 9 × 5, growable.
+- **Pointer:** a display. **Full step:** a faint grid at 100 Hz, 1 kHz, and 10 kHz. **Reduced step:** the line only, no grid. **Starting size:** 11 × 5, growable.
 
 ## Shapes and data
 

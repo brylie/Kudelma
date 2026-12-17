@@ -928,3 +928,20 @@ fn a_spoken_count_says_once_times_and_at_least() {
     assert_eq!(said_count(12_345.0, false), "12,345 times");
     assert_eq!(said_count(3.0, true), "at least 9,999,999 times");
 }
+
+/// Divide's counts read 0 before the engine reports any, so the room under
+/// its line is never empty, and follow the report once it comes.
+#[test]
+fn divides_counts_read_zero_before_a_report() {
+    let form = LineForm::Quotient {
+        a: "a",
+        b: "b",
+        output: "out",
+    };
+    assert_eq!(notes(&form, &LineInputs::default()), ["Guards 0   Clips 0"]);
+    let now = LineInputs {
+        counts: Some([(3.0, false), (9.0, true)]),
+        ..LineInputs::default()
+    };
+    assert_eq!(notes(&form, &now), ["Guards 3   Clips 9+"]);
+}

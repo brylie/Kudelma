@@ -142,7 +142,7 @@ For each sample:
 
 **Sibling: Dynamics** (`loom.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
-Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **14 × 14**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
+Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **15 × 12**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 
 | Widget | Kind | Place | Size | Shown in |
 |---|---|---|---|---|
@@ -160,7 +160,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 - **Mix then Output, as the Delay.** Dynamics puts Output first; the Shaper follows the Delay, the other effect with a Tone.
 - **Harmonic is a number,** not a knob, because it is a count with no unit ([panel widgets](panel-widgets.md#which-modules-use-which-widget)). It needs a number's 5 units, so the tile is 14 wide.
 - **Knobs are 4 units apart,** one unit between them, as Ladder's are. Dynamics packs its knobs 3 apart. The Shaper's captions are longer.
-- **In every curve but Harmonic,** the Curve row closes up and centres: Curve and Match side by side. The tile keeps its 14 × 14 size, and no hole is left (rule 5 of panel layout).
+- **In every curve but Harmonic,** the Curve row closes up and centres: Curve and Match side by side. The tile keeps its 15 × 12 size, and no hole is left (rule 5 of panel layout).
 - **The margin** keeps a focused value whole at the edge. A knob at the tile's edge has only its own 3 units for its value, and Tone's widest, "Thin 100%", needs more. The Delay has the same margin, so the two effects with a Tone lay out alike.
 - **Curve is 6 wide,** a select list's own width, and its longest name, "Half rectify", shows whole in it (the module sheet's Half rectify state). If it does not fit, the panel widens and the spec changes, never the name.
 - **The shape preview** is `Widget::shape`, drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is clipped at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run off its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. It is decoration only, and it is hidden from the accessibility tree. Its line takes the audio role's colour, as Dynamics' curve does.
@@ -206,7 +206,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Bit Reducer panel
 
-**Sibling: Dynamics**, for its toggle above knobs and its Mix and Output, and the Shaper, for the knob spacing. It has no shape preview: a still picture of a stepped wave would only repeat Bits and Rate, and a module with no useful result has no preview ([panel widgets](panel-widgets.md#read-only-shape-preview)). The panel is **11 × 8**.
+**Sibling: Dynamics**, for its toggle above knobs and its Mix and Output, and the Shaper, for the knob spacing. It has no shape preview: a still picture of a stepped wave would only repeat Bits and Rate, and a module with no useful result has no preview ([panel widgets](panel-widgets.md#read-only-shape-preview)). The panel is **21 × 3**.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
@@ -333,7 +333,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 ### Drive panel
 
-**Sibling: the Shaper.** It has the same grid, so the two tiles read as one family, and a player who swaps one for the other in a Shaper slot finds Drive, Tone, Mix, and Output in the same places. The panel is **13 × 14**, with the Shaper's margin.
+**Sibling: the Shaper.** It has the same grid, so the two tiles read as one family, and a player who swaps one for the other in a Shaper slot finds Drive, Tone, Mix, and Output in the same places. The panel is **15 × 12**, with the Shaper's margin.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|

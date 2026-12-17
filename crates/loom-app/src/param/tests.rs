@@ -56,7 +56,8 @@ fn formats_with_units() {
         "1000 Hz",
         "a value field keeps its precision"
     );
-    assert_eq!(format(&GAIN, 0.25), "0.250");
+    assert_eq!(format(&GAIN, 0.25), "0.25", "a span of 20 needs no third decimal");
+    assert_eq!(format_exact(&GAIN, 0.25), "0.250", "the typed field keeps its digits");
 }
 
 /// The UI's text for the Mixer's levels is what the spec shows, because this
@@ -184,8 +185,9 @@ fn every_one_percent_step_changes_the_text() {
     }
 }
 
-/// Every span of 0.1 or more keeps today's text: 0 to 1 shows "1.00", and
-/// -0.1 to 0.1 shows 3 decimals.
+/// Every span from 0.1 to under 10 keeps today's text: 0 to 1 shows "1.00",
+/// and -0.1 to 0.1 shows 3 decimals. A span of 10 or more drops a third
+/// decimal its step does not need.
 #[test]
 fn other_ranges_keep_todays_text() {
     let unit = GAIN.in_range(loom_core::ParamRange::new(0.0, 1.0));
@@ -196,7 +198,13 @@ fn other_ranges_keep_todays_text() {
     assert_eq!(format(&tenth, 0.0004), "0.000");
     let wide = GAIN.in_range(loom_core::ParamRange::new(-10.0, 10.0));
     assert_eq!(format(&wide, 5.0), "5.00");
-    assert_eq!(format(&GAIN, 0.0004), "0.000", "the full range too");
+    // A span of 10 or more shows no more than one decimal finer than its 1%
+    // step, so 0 reads "0.00" beside "1.00", as on Remap.
+    assert_eq!(format(&wide, 0.0), "0.00");
+    assert_eq!(format(&wide, -1.0), "-1.00");
+    assert_eq!(format(&GAIN, 0.0004), "0.00", "the full range too");
+    let nine = GAIN.in_range(loom_core::ParamRange::new(0.0, 9.0));
+    assert_eq!(format(&nine, 0.25), "0.250", "a span under 10 keeps today's text");
 }
 
 /// A whole number shows no decimals on any range, fine or not.
