@@ -103,7 +103,7 @@ fn deleting_a_module_takes_its_items_off_the_front_panel() {
     assert!(app.delete_modules(&[2]));
     assert_eq!(names(&app), ["Detune"]);
     assert_eq!(value(&app, 4, "factor"), 0.0003);
-    assert_eq!(shown(&app, "Detune").text, "0.000");
+    assert_eq!(shown(&app, "Detune").text, "0.00");
 }
 
 /// A value outside only the front panel's range stays as it is: the control

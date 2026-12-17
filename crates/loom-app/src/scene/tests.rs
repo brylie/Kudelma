@@ -395,3 +395,25 @@ fn targets_of(scene: &loom_canvas::Scene, m: &loom_canvas::ModuleView) -> Vec<Ta
     }
     out
 }
+
+/// A row is a row of knobs only while a knob in it shows: Drum's Instrument
+/// list names itself below, level with Snares and Tension, on a snare drum,
+/// and above, as in a row of boxes, on a tom, which hides them (panels.md,
+/// rule 3).
+#[test]
+fn a_row_without_its_knobs_names_its_boxes_above() {
+    let d = &loom_modules::acoustic::DRUM;
+    let side = |instrument: f32| {
+        let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        values[d.param_index("instrument").expect("instrument")] = instrument;
+        let panel = panel_for(d, &values);
+        let list = panel
+            .widgets
+            .iter()
+            .find(|w| w.label == "Instrument")
+            .expect("the list");
+        list.kind.name_side()
+    };
+    assert_eq!(side(3.0), loom_canvas::NameSide::Below, "a snare drum shows its knobs");
+    assert_eq!(side(1.0), loom_canvas::NameSide::Above, "a tom hides them");
+}

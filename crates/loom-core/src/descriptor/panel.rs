@@ -1716,16 +1716,21 @@ impl ModuleDescriptor {
     }
 
     /// True when `widget` shows its name below it: when it shares its row
-    /// with a knob or a vertical fader, whose names are below them, so the
-    /// names of a row make one line (panels.md, Two kinds of row).
-    pub fn names_below(&self, widget: &Widget) -> bool {
+    /// with a knob or a vertical fader that shows for these parameter
+    /// values, whose names are below them, so the names of a row make one
+    /// line (panels.md, Two kinds of row). A row whose dials a mode hides
+    /// names its other controls above, as a row with no dial does.
+    pub fn names_below(&self, widget: &Widget, values: &[f32]) -> bool {
         let dial = |w: &Widget| {
             matches!(
                 w.kind,
                 WidgetKind::Knob | WidgetKind::Fader { vertical: true } | WidgetKind::Range { vertical: true, .. }
             )
         };
-        self.panel.widgets.iter().any(|w| dial(w) && w.y == widget.y)
+        self.panel
+            .widgets
+            .iter()
+            .any(|w| dial(w) && w.y == widget.y && self.is_widget_shown(w, values))
     }
 
     /// True when `widget` shows for these parameter values: a control while

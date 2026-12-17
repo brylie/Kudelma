@@ -358,7 +358,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.names_below(w) {
+            let kind = kind.named(if d.names_below(w, values) {
                 NameSide::Below
             } else {
                 NameSide::Above

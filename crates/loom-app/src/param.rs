@@ -93,21 +93,24 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     format_digits(spec, value, shown_digits(spec, value))
 }
 
-/// The decimals a value shows on a tile: those of [`digits`], but no more
-/// than one finer than a 1% step of a linear span, so the values of one
-/// parameter read alike: Remap's "0.00" beside "1.00", where its span of
-/// 20 has a step of 0.2 (panel-widgets.md, Number, Size). The typed field
-/// keeps every digit ([`format_exact`]).
+/// The decimals a value shows on a tile: those of its parameter's larger
+/// bound, and at least enough that one 1% step of the span changes the
+/// text, so every value of one parameter reads alike: Remap's "0.00"
+/// beside "1.00" on -1 to 1 (control-ranges.md, The rule). A whole number,
+/// a span under [`FINE_SPAN`], and a bad span keep [`digits`]. The typed
+/// field keeps every digit ([`format_exact`]).
 fn shown_digits(spec: &ParamSpec, value: f32) -> usize {
     let digits = digits(spec, value);
     let span = f64::from(spec.max) - f64::from(spec.min);
-    if !matches!(spec.options.mapping, ParamMapping::Linear) || !span.is_finite() || span <= 0.0 {
+    let linear = matches!(spec.options.mapping, ParamMapping::Linear);
+    if spec.options.integer || !linear || !span.is_finite() || span < FINE_SPAN {
         return digits;
     }
+    let bound = spec.min.abs().max(spec.max.abs());
     // In f64 and with a little room, so a step of exactly 0.01 or 0.1 is
     // not pushed one decimal finer by rounding.
     let needed = (-(span / 100.0).log10() - 1e-9).ceil().max(0.0) as usize;
-    digits.min(needed + 1)
+    size_digits(bound).max(needed).min(digits)
 }
 
 /// Whether a parameter is a time in seconds, with no names or words of its
