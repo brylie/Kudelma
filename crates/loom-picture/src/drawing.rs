@@ -29,7 +29,7 @@ const OWN_LOOP: f32 = 8.0;
 pub struct DrawnTile {
     /// Its square.
     pub square: Rect,
-    /// Its whole name.
+    /// Its whole name, with the number the picture leaves out.
     pub title: String,
     /// The name's lines as they fit, each with the middle of its baseline.
     pub lines: Vec<(Point, String)>,
@@ -155,7 +155,7 @@ impl Drawing {
         let names: Vec<Vec<String>> = level
             .tiles
             .iter()
-            .map(|tile| wrap(&tile.name, tile.number, room, text_size * WIDER, MOST_LINES))
+            .map(|tile| wrap(&tile.name, room, text_size * WIDER, MOST_LINES))
             .collect();
         let half = picture.square / 2.0;
         let mut rooms: Vec<Room> = names
@@ -406,13 +406,11 @@ fn draw_tile(tile: &LevelTile, name: Vec<String>, middle: Point, line_height: f3
 }
 
 /// A name broken at its spaces, and after its hyphens, into at most `most`
-/// lines, cut with "…" where it does not fit. The number is always whole.
-pub(crate) fn wrap(name: &str, number: Option<u32>, width: f32, size: f32, most: usize) -> Vec<String> {
-    let number = number.map(|number| number.to_string());
-    let words = name.split_whitespace().chain(number.as_deref());
+/// lines, cut with "…" where it does not fit.
+pub(crate) fn wrap(name: &str, width: f32, size: f32, most: usize) -> Vec<String> {
     // Each part with what joins it to the one before on the same line.
     let mut parts: Vec<(&str, &str)> = Vec::new();
-    for word in words {
+    for word in name.split_whitespace() {
         let pieces = word.split_inclusive('-').enumerate();
         parts.extend(pieces.map(|(at, piece)| (if at == 0 { " " } else { "" }, piece)));
     }
@@ -435,22 +433,11 @@ pub(crate) fn wrap(name: &str, number: Option<u32>, width: f32, size: f32, most:
             _ => rest = join.to_owned() + part,
         }
     }
-    let Some(mut last) = lines.pop() else { return lines };
-    last += &rest;
-    let mut lines: Vec<String> = lines
+    if let Some(last) = lines.last_mut() {
+        last.push_str(&rest);
+    }
+    lines
         .iter()
         .map(|line| fit_label(line, width, size).into_owned())
-        .collect();
-    let end = number.map(|number| format!(" {number}"));
-    lines.push(
-        match end.as_deref().and_then(|end| Some((last.strip_suffix(end)?, end))) {
-            Some((start, end)) if !fits(&last) => {
-                fit_label(start, width - text_width(end, size), size).into_owned() + end
-            }
-            // A number alone on its line is never cut.
-            None if end.as_deref().is_some_and(|end| end[1..] == last) => last,
-            _ => fit_label(&last, width, size).into_owned(),
-        },
-    );
-    lines
+        .collect()
 }
