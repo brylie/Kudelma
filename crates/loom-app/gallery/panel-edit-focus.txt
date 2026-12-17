@@ -142,10 +142,9 @@ Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regul
 Canvas.text text "--" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
 canvas.camera -126.44446 -202.77777 0.8181818
 canvas.background #1c1e23ff
-canvas.cable_dim 0.4
-canvas.scene.cables 165 49 240 49 #35e6f5ff 2.4 0 1.2 0
-canvas.scene.cables 405 49 540 49 #35e6f5ff 2.4 0 1.2 0
-canvas.scene.cables 405 49 0 349 #35e6f5ff 2.4 0 1.2 0
+canvas.scene.cables 165 49 240 49 #35e6f5ff 2.4 0 1.2 0.42
+canvas.scene.cables 405 49 540 49 #35e6f5ff 2.4 0 1.2 0.42
+canvas.scene.cables 405 49 0 349 #35e6f5ff 2.4 0 1.2 0.42
 canvas.scene.shapes 0 8 165 210 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 165 210 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 240 8 165 345 #00000059 #00000000 10 0 1 0 20 0 0 0
@@ -271,7 +270,7 @@ canvas.controls.shapes 622.09894 483.8197 9.962078 8 #3a2f4fff #00000000 4 0 1 -
 canvas.controls.shapes 624.04004 483.56415 9.962087 8 #3a2f4fff #00000000 4 0 1 -0.065449744 0 0 0 0
 canvas.controls.shapes 548.5 533.75 27 13.5 #f5a623ff #f5a623ff 6.75 1.5 1 0 0 0 0 0
 canvas.controls.shapes 563.75 535.5 10 10 #1c1e23ff #00000000 5 0 1 0 0 0 0 0
-canvas.controls.shapes 601.5 535.25 12 12 #777d88ff #777d88ff 6 1 1 0 0 0 0 0
+canvas.controls.shapes 601.5 535.25 12 12 #7ce08a00 #777d88ff 6 1.5 1 0 0 0 0 0
 canvas.controls.shapes 545 567.5 80 35 #454954ff #888e9aff 7.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 633 546 69 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
 canvas.controls.shapes 631.75 534.25 5 5 #9aa0adff #00000000 1 0 1 0 0 0 0 0
@@ -401,7 +400,6 @@ Pane.text Quad(Quad { rect: Rect { x: 797.0, y: 865.0, width: 352.0, height: 10.
 Pane.text End
 pane.camera -14 22 1
 pane.background #2b2e35ff
-pane.cable_dim 0.4
 pane.controls.arcs 37.5 98.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 pane.controls.arcs 37.5 98.78 11 2.1 -2.3561945 2.668736 0 0 #f5a623ff 0 0 0 0
 pane.controls.arcs 97.5 98.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0

@@ -128,8 +128,11 @@ fn no_focus_ring_covers_a_letter() {
                     loom_ui::paint::Align::Right => item.anchor.x - width,
                 };
                 let top = item.anchor.y - LETTERS.0 * item.size;
-                // A value can be any text; a caption is the one it shows.
-                let low = matches!(item.kind, loom_canvas::TextKind::Value(_))
+                // A value can be any text, but a number box holds only
+                // digits, which never hang below the line; a caption is the
+                // one it shows.
+                let number = matches!(tile.panel.widgets[of].kind, loom_canvas::WidgetViewKind::Number { .. });
+                let low = (matches!(item.kind, loom_canvas::TextKind::Value(_)) && !number)
                     || item.content.contains(['g', 'j', 'p', 'q', 'y', 'Q']);
                 let height = (LETTERS.0 + if low { LETTERS.1 } else { LETTERS.2 }) * item.size;
                 letters.push((

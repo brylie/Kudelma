@@ -269,7 +269,10 @@ pub enum WidgetViewKind {
     Spectrum,
     /// An XY scope: a frame, a cross at 0, and the line the app sets in
     /// [`crate::ScopeTraces`] (panel-widgets.md, XY scope).
-    XyScope,
+    XyScope {
+        /// The signal its line takes the colour of.
+        signal: SignalRole,
+    },
     /// Read-only result shape sampled from parameters.
     Shape {
         /// Width in panel grid units.
@@ -330,7 +333,7 @@ impl WidgetViewKind {
     pub fn is_growable(&self) -> bool {
         matches!(
             self,
-            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope | Self::Meter { .. }
+            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. } | Self::Meter { .. }
         )
     }
 
@@ -339,7 +342,7 @@ impl WidgetViewKind {
     pub fn draws_a_trace(&self) -> bool {
         matches!(
             self,
-            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope
+            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. }
         ) || matches!(self, Self::Face(face) if face.measured)
     }
 }
@@ -453,7 +456,7 @@ impl WidgetView {
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
-            WidgetViewKind::XyScope => (6, 6),
+            WidgetViewKind::XyScope { .. } => (6, 6),
             WidgetViewKind::Shape { width, .. } => (*width, SHAPE_ROWS),
             WidgetViewKind::Toggle | WidgetViewKind::Light => (3, 2),
             WidgetViewKind::Ring { .. } => (2, 2),
@@ -514,7 +517,7 @@ impl WidgetView {
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
-                    | WidgetViewKind::XyScope
+                    | WidgetViewKind::XyScope { .. }
                     | WidgetViewKind::Shape { .. }
                     | WidgetViewKind::Note { .. }
                     | WidgetViewKind::Face(_)
@@ -534,7 +537,7 @@ impl WidgetView {
             WidgetViewKind::Scope { .. }
                 | WidgetViewKind::LevelHistory
                 | WidgetViewKind::Spectrum
-                | WidgetViewKind::XyScope
+                | WidgetViewKind::XyScope { .. }
         ) || self.face().is_some_and(|face| face.measured)
     }
 
@@ -859,7 +862,7 @@ impl ModuleView {
             WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
-            | WidgetViewKind::XyScope => {
+            | WidgetViewKind::XyScope { .. } => {
                 let extra = self.size() - self.minimum_size();
                 let edges = self.display_edges();
                 let on = |edge: Option<u16>, end: u16, room: f32| if edge == Some(end) { room } else { 0.0 };

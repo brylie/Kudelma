@@ -27,7 +27,9 @@ crate::group! {
         /// A port label at rest. Hover and focus raise it to
         /// `surfaces.text` (visual-system.md, Jacks).
         port_label: Colour,
-        /// How far cables out of focus dim: their opacity.
+        /// The least opacity a cable out of focus rests at. A colour that
+        /// would fall under the mark contrast there rests higher
+        /// (`Style::cable_rest`).
         cable_dim: Ratio,
         /// The opacity of the tile-coloured veil over a control out of use.
         veil: Ratio,
@@ -61,9 +63,11 @@ crate::group! {
         selection: (Selection),
         /// The width of a control's outline while MIDI learn has it armed.
         learn_armed_width: Stroke,
-        /// The width of the ring round every control MIDI learn can arm, in
-        /// the focus colour, while learn is on.
+        /// The width of the dashed ring round every control MIDI learn can
+        /// arm, in the focus colour, while learn is on.
         learn_ready_width: Stroke,
+        /// That ring's dash and the space after it.
+        learn_ready_dash: [Size; 2],
         /// The width of the dashed ring round a control that would take a
         /// dragged output.
         drop_target_width: Stroke,
@@ -322,8 +326,8 @@ crate::group! {
         arrow_inset: Spacing,
         /// A light's radius.
         light: Size,
-        /// A light's outline.
-        light_edge: Rule,
+        /// A light's ring, all of it that shows while it is dark.
+        light_edge: Stroke,
         /// How far below the middle of its row a light sits.
         light_drop: Spacing,
         /// A meter's clip light while lit: a filled square, on a side.
@@ -753,6 +757,12 @@ crate::group! {
         border: Rule,
         /// The highlighted row's corners.
         highlight_radius: Radius,
+        /// The highlighted row's edge, which marks it: its fill is close to
+        /// the list's own.
+        highlight_edge: Stroke,
+        /// The column before every name that holds the chosen one's check
+        /// mark.
+        mark_column: Size,
         /// The scroll bar's corners.
         bar_radius: Radius,
     }

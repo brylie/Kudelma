@@ -32,8 +32,6 @@ pub struct FrameRecord {
     pub camera: [f32; 3],
     /// The background colour.
     pub background: [f32; 4],
-    /// How far cables out of focus dim: their opacity.
-    pub cable_dim: f32,
     /// The lists.
     pub lists: Vec<RecordList>,
 }
@@ -170,7 +168,6 @@ impl CanvasFrame {
         FrameRecord {
             camera: [self.camera.origin.x, self.camera.origin.y, self.camera.zoom],
             background: [background.r, background.g, background.b, background.a],
-            cable_dim: self.cable_dim,
             lists,
         }
     }

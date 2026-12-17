@@ -2950,22 +2950,24 @@ fn learn_outlines_cover_only_visible_tiles() {
         panel: panel(),
         ..module(2, 5_000.0)
     };
-    let scene = Scene::new(vec![near, far], Vec::new());
+    let alone = Scene::new(vec![near.clone()], Vec::new());
+    let both = Scene::new(vec![near, far], Vec::new());
     let none = BTreeSet::new();
     let learn = LearnView::default();
-    let canvas = learning(&scene, &none, &learn);
-    let plain = canvas
-        .overlay(&CanvasInput::default(), &LinesCache::default())
-        .shapes
-        .len();
-    let view = Rect::new(Point::new(-50.0, -50.0), Size::new(800.0, 600.0));
-    // Two controls (a knob and a toggle) on the one visible tile.
-    assert_eq!(
-        canvas
+    let marks = |scene: &Scene, view: Rect| {
+        learning(scene, &none, &learn)
             .overlay_in(&CanvasInput::default(), &LinesCache::default(), view)
             .shapes
-            .len(),
-        plain + 2
+            .len()
+    };
+    let near_view = Rect::new(Point::new(-50.0, -50.0), Size::new(800.0, 600.0));
+    let wide_view = Rect::new(Point::new(-50.0, -50.0), Size::new(8_000.0, 600.0));
+    let one_tile = marks(&alone, near_view);
+    assert!(one_tile > 0, "the visible tile's controls are marked");
+    assert_eq!(marks(&both, near_view), one_tile, "the far tile adds no mark");
+    assert!(
+        marks(&both, wide_view) > one_tile,
+        "in view, the far tile is marked too"
     );
 }
 

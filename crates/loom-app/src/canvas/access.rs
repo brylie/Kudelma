@@ -810,7 +810,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::Ring { .. } => {
             return Access::new(Role::Image, detail.name.clone()).value(Value::Text(widget.text.clone()));
         }
-        WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope => {
+        WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope { .. } => {
             if widget.trace.is_some_and(|trace| trace.invalid) {
                 let mark = loom_canvas::Trace::INVALID_LABEL;
                 description = Some(description.map_or_else(|| mark.to_string(), |axes| format!("{axes}. {mark}")));

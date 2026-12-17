@@ -595,7 +595,9 @@ fn every_growing_display_takes_the_room() {
         },
         WidgetViewKind::LevelHistory,
         WidgetViewKind::Spectrum,
-        WidgetViewKind::XyScope,
+        WidgetViewKind::XyScope {
+            signal: loom_style::SignalRole::Audio,
+        },
     ] {
         let mut tile = tile_with(kind.clone(), 9, 6);
         assert!(tile.is_growable(), "{kind:?}");
@@ -616,7 +618,9 @@ fn a_widget_below_any_trace_display_moves_down() {
         },
         WidgetViewKind::LevelHistory,
         WidgetViewKind::Spectrum,
-        WidgetViewKind::XyScope,
+        WidgetViewKind::XyScope {
+            signal: loom_style::SignalRole::Audio,
+        },
     ] {
         let mut tile = tile_with(kind.clone(), 9, 9);
         tile.panel.widgets.push(WidgetView {
@@ -914,7 +918,13 @@ fn mixed_displays_never_overlap_after_a_resize() {
                 10,
                 0,
             ),
-            placed(WidgetViewKind::XyScope, 10, 7),
+            placed(
+                WidgetViewKind::XyScope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                10,
+                7,
+            ),
             placed(WidgetViewKind::Meter { zero: 0.0, clips: true }, 16, 7),
             knob(19, 0),
             knob(0, 12),
@@ -932,7 +942,13 @@ fn mixed_displays_never_overlap_after_a_resize() {
 /// them (`docs/design/panels.md`, Resizable tiles).
 #[test]
 fn a_growing_xy_scope_moves_what_is_below_it() {
-    let mut tile = tile_with(WidgetViewKind::XyScope, 6, 11);
+    let mut tile = tile_with(
+        WidgetViewKind::XyScope {
+            signal: loom_style::SignalRole::Audio,
+        },
+        6,
+        11,
+    );
     tile.panel.widgets.push(WidgetView {
         kind: WidgetViewKind::Toggle,
         x: 0,

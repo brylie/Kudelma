@@ -256,6 +256,7 @@ impl CanvasModel<'_> {
         // MIDI learn mode outlines every control on screen, and the armed
         // one more strongly, so the user sees what a click will do.
         if let Some(learn) = self.learn {
+            let focus = state.focus.tab_control();
             let visible_modules = self
                 .scene
                 .modules()
@@ -271,17 +272,32 @@ impl CanvasModel<'_> {
                     let Some(rect) = module.widget_bounds(index) else {
                         continue;
                     };
-                    // The armed control's outline in the value orange, and
-                    // the others a thinner ring in the focus blue, each its
-                    // token's width on screen (visual-system.md, Marks on
-                    // controls).
+                    // The armed control has a whole ring in the value
+                    // orange, and the others a dashed one, so the one solid
+                    // blue ring is the focus (visual-system.md, Marks on
+                    // controls). Every width is its token's on screen.
                     let (ring, radius) = focus_ring(&view.kind, rect, self.style);
-                    let (colour, width) = if learn.armed.contains(&(module.id, index)) {
-                        (p.canvas.learn_armed, p.canvas.learn_armed_width)
-                    } else {
-                        (p.roles.focus, p.canvas.learn_ready_width)
-                    };
-                    overlay.shapes.push(marks::ring(ring, radius, width * px, colour));
+                    let focused = focus == Some((module.id, index));
+                    if learn.armed.contains(&(module.id, index)) {
+                        // The focus is the outermost mark: the armed ring
+                        // moves inside it.
+                        let inside = if focused { p.chrome.focus.width * px } else { 0.0 };
+                        overlay.shapes.push(marks::ring(
+                            ring.expand(-inside),
+                            (radius - inside).max(0.0),
+                            p.canvas.learn_armed_width * px,
+                            p.canvas.learn_armed,
+                        ));
+                    } else if !focused {
+                        let [on, off] = p.canvas.learn_ready_dash;
+                        overlay.shapes.extend(marks::dashed(
+                            ring,
+                            p.canvas.learn_ready_width * px,
+                            on * px,
+                            off * px,
+                            p.roles.focus,
+                        ));
+                    }
                 }
             }
         }
@@ -424,7 +440,7 @@ impl CanvasModel<'_> {
                     index: cable.to.1,
                 };
                 if let (Some(a), Some(b)) = (self.scene.port_position(from), self.scene.port_position(to)) {
-                    overlay.cables.push(Cable::installed(a, b, cable, p).focused());
+                    overlay.cables.push(Cable::installed(a, b, cable, p));
                 }
             }
         }
@@ -451,7 +467,7 @@ impl CanvasModel<'_> {
                 }),
             );
             if let (Some(a), Some(b)) = ends {
-                let line = Cable::installed(a, b, cable, p).focused();
+                let line = Cable::installed(a, b, cable, p);
                 let (zoom, scale) = (state.camera.zoom, self.display_scale);
                 let edge = p.canvas.selection.edge;
                 let gap = p.chrome.focus.gap;
@@ -654,8 +670,7 @@ impl CanvasModel<'_> {
                         Cable::new(start, end, colour, false, p)
                     } else {
                         Cable::new(end, start, colour, false, p)
-                    }
-                    .focused();
+                    };
                     overlay.cables.push(cable);
                 }
             }
@@ -776,7 +791,7 @@ impl CanvasModel<'_> {
             } else {
                 p.assignment_off()
             };
-            let mut line = Cable::new(start, end, colour, true, p).thin().focused();
+            let mut line = Cable::new(start, end, colour, true, p).thin();
             if !m.enabled {
                 line = line.half_width();
             }

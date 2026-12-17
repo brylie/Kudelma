@@ -66,7 +66,6 @@ fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     let close = at_zoom(&model, 1.0).frame(&model, size, &FrameCache::default());
     assert_eq!(close.camera.origin, Point::new(3.0, 4.0));
     assert_eq!(close.camera.zoom, 1.0);
-    assert_eq!(close.cable_dim, loom_style::DARK.canvas.cable_dim);
     assert!(close.controls.is_some());
     assert!(close.traces.is_none(), "the model has no traces");
     assert!(close.bars.is_empty(), "text is drawn, so no bars stand in for it");

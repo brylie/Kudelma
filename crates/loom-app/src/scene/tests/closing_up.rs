@@ -372,7 +372,9 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
         signal: loom_style::SignalRole::Audio,
     });
     assert_eq!((scope.width, scope.height), declared(size), "the scope keeps its size");
-    let (size, xy) = find(WidgetViewKind::XyScope);
+    let (size, xy) = find(WidgetViewKind::XyScope {
+        signal: loom_style::SignalRole::Audio,
+    });
     let (w, h) = declared(size);
     assert_eq!(
         (xy.width, xy.height),

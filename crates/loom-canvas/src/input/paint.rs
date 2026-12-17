@@ -1230,25 +1230,29 @@ impl CanvasModel<'_> {
             for (index, option) in options.iter().enumerate().skip(popup.scroll).take(rows) {
                 let row = (index - popup.scroll) as f32;
                 if index == popup.highlight {
-                    painter.quad(Quad::filled(
-                        Rect::new(
+                    // The fill alone is too close to the list's own to
+                    // see, so an edge marks the row (SC 1.4.11).
+                    painter.quad(Quad {
+                        angle: 0.0,
+                        rect: Rect::new(
                             Point::new(at.x + 2.0, at.y + SELECT_ROW_PX * row + 1.0),
                             Size::new(rect.width - 4.0, SELECT_ROW_PX - 2.0),
                         ),
-                        self.style.surfaces.control_track,
-                        self.style.canvas.select.highlight_radius,
-                    ));
+                        fill: self.style.surfaces.control_track,
+                        border: self.style.surfaces.control_edge,
+                        border_width: self.style.canvas.select.highlight_edge,
+                        radius: self.style.canvas.select.highlight_radius,
+                    });
                 }
                 let chosen = self.position(module, widget).round().max(0.0) as usize == index;
-                let label = if chosen {
-                    format!("✓  {option}")
-                } else {
-                    format!("    {option}")
-                };
-                painter.text(&TextRun {
-                    text: &label,
-                    anchor: Point::new(at.x + 7.0, at.y + SELECT_ROW_PX * (row + 0.5)),
-                    bounds: Size::new(rect.width - 12.0, 17.0),
+                // The check mark has a column of its own, so every name
+                // starts at the same place.
+                let mark = self.style.canvas.select.mark_column;
+                let middle = at.y + SELECT_ROW_PX * (row + 0.5);
+                let words = |text, x: f32, width: f32| TextRun {
+                    text,
+                    anchor: Point::new(x, middle),
+                    bounds: Size::new(width, 17.0),
                     align: Align::Left,
                     vertical: Vertical::Center,
                     // The check mark is not in every interface font; full
@@ -1257,7 +1261,12 @@ impl CanvasModel<'_> {
                     wrap: false,
                     colour: self.style.surfaces.text,
                     clip: bounds,
-                });
+                };
+                let left = at.x + 7.0;
+                if chosen {
+                    painter.text(&words("✓", left, mark));
+                }
+                painter.text(&words(option.as_str(), left + mark, rect.width - 12.0 - mark));
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).

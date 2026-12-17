@@ -61,8 +61,30 @@ fn derived_colours_keep_todays_values() {
     assert_eq!(s.signal_level(SignalRole::Gate, 1.0), s.roles.gate);
     assert_eq!(s.trace_bright(), mix(s.roles.light_on, s.surfaces.text, 0.5));
     assert_eq!(s.trace_dim(), mix(s.roles.light_off, s.roles.light_on, 0.7));
-    assert_eq!(s.trace_fade(0.0), s.surfaces.canvas);
-    assert_eq!(s.trace_fade(1.0), s.roles.light_on);
+    assert_eq!(s.lamp_fill(0.0).a, 0.0);
+    assert_eq!(s.lamp_fill(1.0), s.roles.light_on);
+    assert_eq!(s.trace_fade(SignalRole::Pitch, 0.0), s.surfaces.canvas);
+    assert_eq!(s.trace_fade(SignalRole::Pitch, 1.0), s.roles.pitch);
+}
+
+/// A cable at rest is quieter than one in focus, and every signal's colour
+/// still reads at 3:1 on the canvas there (WCAG 2.2, SC 1.4.11). A style
+/// whose colours read at `cable_dim` uses that for all of them.
+#[test]
+fn a_cable_at_rest_reads_on_the_canvas() {
+    for role in SignalRole::ALL {
+        let rest = DARK.cable_rest(role);
+        assert!((DARK.canvas.cable_dim..1.0).contains(&rest), "{role:?} rests at {rest}");
+        let drawn = mix(DARK.surfaces.canvas, DARK.signal(role), rest);
+        let ratio = contrast_ratio(drawn, DARK.surfaces.canvas);
+        assert!(ratio >= 3.0, "{role:?} at {rest}: {ratio}");
+    }
+    assert_eq!(DARK.cable_rest(SignalRole::Gate), DARK.canvas.cable_dim);
+    let mut strong = DARK;
+    strong.canvas.cable_dim = 0.9;
+    for role in SignalRole::ALL {
+        assert_eq!(strong.cable_rest(role), 0.9);
+    }
 }
 
 /// The swatches are the eight colours, then each mixed halfway to white.

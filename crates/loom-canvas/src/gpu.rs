@@ -113,7 +113,7 @@ impl Cable {
         Self {
             ends: [from.x, from.y, to.x, to.y],
             colour: packed(colour),
-            params: [cable.width, if dashed { 1.0 } else { 0.0 }, cable.min, 0.0],
+            params: [cable.width, if dashed { 1.0 } else { 0.0 }, cable.min, 1.0],
         }
     }
 
@@ -168,9 +168,16 @@ impl Cable {
         (self.params[0], self.params[2])
     }
 
-    /// Draws the cable at full opacity, in front of the tiles.
-    pub fn focused(mut self) -> Self {
-        self.params[3] = 1.0;
+    /// The opacity.
+    #[cfg(test)]
+    pub fn opacity(&self) -> f32 {
+        self.params[3]
+    }
+
+    /// Draws the cable at `opacity`: at rest, behind the tiles
+    /// (`Style::cable_rest`).
+    pub(crate) fn resting(mut self, opacity: f32) -> Self {
+        self.params[3] = opacity;
         self
     }
 }
@@ -312,6 +319,7 @@ impl Geometry {
         let (style, style_key) = (styled.style(), styled.key());
         stats::count(Counter::SceneBuilds);
         let mut cables = Vec::with_capacity(scene.cables().len());
+        let rests = loom_style::SignalRole::ALL.map(|role| (role, style.cable_rest(role)));
         for cable in scene.cables() {
             let (Some(from), Some(to)) = (
                 scene.module(cable.from.0).filter(|m| cable.from.1 < m.outputs.len()),
@@ -319,12 +327,19 @@ impl Geometry {
             ) else {
                 continue;
             };
-            cables.push(Cable::installed(
-                from.output_position(cable.from.1),
-                to.input_position(cable.to.1),
-                cable,
-                style,
-            ));
+            let rest = rests
+                .iter()
+                .find(|(role, _)| *role == cable.signal)
+                .map_or(1.0, |r| r.1);
+            cables.push(
+                Cable::installed(
+                    from.output_position(cable.from.1),
+                    to.input_position(cable.to.1),
+                    cable,
+                    style,
+                )
+                .resting(rest),
+            );
         }
 
         let patched = scene.patched_ports();
@@ -595,8 +610,6 @@ pub struct CanvasFrame {
     /// this frame draws: clock marks and title bars ([`Geometry::bars`]).
     pub(crate) bars: Vec<std::ops::Range<u32>>,
     pub(crate) camera: Camera,
-    /// Opacity of cables that are not in focus.
-    pub(crate) cable_dim: f32,
     /// Text and floating boxes painted over the scene, in the host's
     /// logical pixels. Empty until the host paints into it.
     pub(crate) paint: PaintList,
@@ -656,8 +669,7 @@ struct Globals {
     size: [f32; 2],
     zoom: f32,
     scale: f32,
-    cable_dim: f32,
-    pad: f32,
+    pad: [f32; 2],
 }
 
 /// What [`CanvasRenderer::draw`] draws, kept from the frame last prepared.
@@ -942,8 +954,7 @@ impl CanvasRenderer {
             size: [target.size.width.max(1.0), target.size.height.max(1.0)],
             zoom: frame.camera.zoom,
             scale: target.scale,
-            cable_dim: frame.cable_dim,
-            pad: 0.0,
+            pad: [0.0; 2],
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
         stats::frame();
@@ -1160,8 +1171,7 @@ impl CanvasRenderer {
             size: [target.size.width.max(1.0), target.size.height.max(1.0)],
             zoom,
             scale: target.scale,
-            cable_dim: 1.0,
-            pad: 0.0,
+            pad: [0.0; 2],
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
         let bytes = bytemuck::bytes_of(&cable);

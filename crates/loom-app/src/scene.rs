@@ -301,7 +301,17 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
-                WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
+                WidgetKind::XyScope { state, .. } => WidgetViewKind::XyScope {
+                    // A state is no port, so it takes the colour of what the
+                    // module makes from it: its first output.
+                    signal: if state {
+                        d.outputs
+                            .first()
+                            .map_or(SignalRole::Audio, |port| signal_role(port.signal))
+                    } else {
+                        declared_signal(d, w.bind())
+                    },
+                },
                 WidgetKind::Face { face, width, height } => {
                     WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
                 }

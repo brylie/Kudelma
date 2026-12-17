@@ -311,7 +311,6 @@ Canvas.text Quad(Quad { rect: Rect { x: 1005.12256, y: 720.8237, width: 126.1134
 Canvas.text End
 canvas.camera -20 -20 1
 canvas.background #1c1e23ff
-canvas.cable_dim 0.4
 canvas.scene.shapes 0 413 405 435 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 405 405 435 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 0 878 405 435 #00000059 #00000000 10 0 1 0 20 0 0 0
@@ -381,7 +380,7 @@ canvas.controls.shapes 23.75 550.5 10 10 #1c1e23ff #00000000 5 0 1 0 0 0 0 0
 canvas.controls.shapes 48 573.25 8.5 8.5 #f5a623ff #888e9aff 4.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 48 603.25 8.5 8.5 #2b2e35ff #888e9aff 4.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 48 633.25 8.5 8.5 #2b2e35ff #888e9aff 4.25 1.5 1 0 0 0 0 0
-canvas.controls.shapes 151.5 550.25 12 12 #777d88ff #777d88ff 6 1 1 0 0 0 0 0
+canvas.controls.shapes 151.5 550.25 12 12 #7ce08a00 #777d88ff 6 1.5 1 0 0 0 0 0
 canvas.controls.shapes 140 582.5 80 35 #454954ff #888e9aff 7.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 2 654.5 131 71 #1c1e23ff #777d88ff 3.75 1 1 0 0 0 0 0
 canvas.controls.shapes 2 689.5 131 1 #777d88ff #00000000 0 0 1 0 0 0 0 0
@@ -440,7 +439,7 @@ canvas.controls.shapes 126 1012.5 6 6 #e86ac8ff #00000000 3 0 1 0 0 0 0 0
 canvas.controls.shapes 48 1038.25 8.5 8.5 #f5a623ff #888e9aff 4.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 48 1068.25 8.5 8.5 #2b2e35ff #888e9aff 4.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 48 1098.25 8.5 8.5 #2b2e35ff #888e9aff 4.25 1.5 1 0 0 0 0 0
-canvas.controls.shapes 151.5 1015.25 12 12 #777d88ff #777d88ff 6 1 1 0 0 0 0 0
+canvas.controls.shapes 151.5 1015.25 12 12 #7ce08a00 #777d88ff 6 1.5 1 0 0 0 0 0
 canvas.controls.shapes 216 1042.5 6 6 #e86ac8ff #00000000 3 0 1 0 0 0 0 0
 canvas.controls.shapes 140 1047.5 80 35 #454954ff #888e9aff 7.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 2 1119.5 131 71 #1c1e23ff #777d88ff 3.75 1 1 0 0 0 0 0
@@ -542,7 +541,7 @@ canvas.controls.shapes 502.09885 243.81972 9.962108 8 #3a2f4fff #00000000 4 0 1 
 canvas.controls.shapes 504.04 243.56416 9.962087 8 #3a2f4fff #00000000 4 0 1 -0.065449744 0 0 0 0
 canvas.controls.shapes 428.5 293.75 27 13.5 #f5a623ff #f5a623ff 6.75 1.5 1 0 0 0 0 0
 canvas.controls.shapes 443.75 295.5 10 10 #1c1e23ff #00000000 5 0 1 0 0 0 0 0
-canvas.controls.shapes 481.5 295.25 12 12 #777d88ff #777d88ff 6 1 1 0 0 0 0 0
+canvas.controls.shapes 481.5 295.25 12 12 #7ce08a00 #777d88ff 6 1.5 1 0 0 0 0 0
 canvas.controls.shapes 425 327.5 80 35 #454954ff #888e9aff 7.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 513 306 69 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
 canvas.controls.shapes 524.56 330.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0

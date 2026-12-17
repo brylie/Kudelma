@@ -1152,12 +1152,11 @@ impl ControlGeometry {
                     }
                     WidgetViewKind::Light => {
                         let b = position.clamp(0.0, 1.0);
-                        let fill = style.light(b);
                         shapes.push(circle(
                             light_centre(rect, style),
                             style.canvas.controls.light,
-                            fill,
-                            style.surfaces.tile_edge,
+                            style.lamp_fill(b),
+                            style.light(b),
                             style.canvas.controls.light_edge,
                         ));
                     }
@@ -1208,7 +1207,7 @@ impl ControlGeometry {
                             0.0,
                         ));
                     }
-                    WidgetViewKind::XyScope => {
+                    WidgetViewKind::XyScope { .. } => {
                         // The frame and a faint cross at 0. The trace has its
                         // own buffer.
                         let area = crate::trace::trace_draw_area(rect, &widget.kind, aged);
@@ -1692,7 +1691,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
-            | WidgetViewKind::XyScope
+            | WidgetViewKind::XyScope { .. }
             | WidgetViewKind::Shape { .. },
             _,
         ) => None,
@@ -1893,7 +1892,21 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
             )
         }
         WidgetViewKind::Fader { vertical: false, .. } => (fader_drawn(rect, false, style), plain.radius),
-        WidgetViewKind::XyPad { .. } => (fader_drawn(rect, true, style), plain.radius),
+        // Round the square and the bars on its left and bottom edges, not
+        // the cell, which is wider. Over the square there is no bar, only
+        // the focus ring's own gap, so it is clear of what is above.
+        WidgetViewKind::XyPad { .. } => {
+            let area = xy_area(rect, style);
+            let away = controls.xy_bar_away + controls.xy_bar;
+            let over = style.chrome.focus.gap + style.chrome.focus.width;
+            (
+                Rect::new(
+                    Point::new(area.x - away, area.y - over),
+                    Size::new(area.width + 2.0 * away, area.height + over + away),
+                ),
+                plain.radius,
+            )
+        }
         WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical, style), plain.radius),
         WidgetViewKind::Toggle => (toggle_track(rect, style).expand(round.gap), round.radius),
         WidgetViewKind::Number { .. } => (number_box(rect, style).expand(boxed.gap), boxed.radius),
@@ -1928,7 +1941,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum
-        | WidgetViewKind::XyScope
+        | WidgetViewKind::XyScope { .. }
         | WidgetViewKind::Shape { .. }
         | WidgetViewKind::Note { .. }
         // A curve is no focus stop, so it takes no ring.

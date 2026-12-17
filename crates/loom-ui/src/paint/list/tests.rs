@@ -132,7 +132,8 @@ fn the_anchor_places_the_text_box() {
         top > anchor.y && top < anchor.y + size.height,
         "the baseline is inside the line"
     );
-    assert!((baseline(Vertical::Center) - (top - size.height / 2.0)).abs() < 1e-3);
+    // Within the pixel the layout rounds its own baseline by.
+    assert!((baseline(Vertical::Center) - (top - size.height / 2.0)).abs() <= 1.0);
 }
 
 /// Glyphs carry the run's colour and clip, and one face is named once.
@@ -306,4 +307,28 @@ fn a_list_with_only_an_icon_is_not_empty() {
     });
     assert!(list.glyphs.is_empty() && list.boxes.is_empty());
     assert!(!list.is_empty());
+}
+
+/// Centred text has the middle between its ascent and its descent on the
+/// anchor at every size, with no whole-pixel step as the size changes: the
+/// canvas sets its text at the size its zoom gives.
+#[test]
+fn centred_text_stays_centred_at_every_size() {
+    let Some(text) = text() else { return };
+    let offset = |size: f32| {
+        let mut list = PaintList::new(BOUNDS);
+        let mut one = run("1", Point::new(400.0, 300.0), Align::Left, Vertical::Center);
+        one.style.size = size;
+        ListPainter::new(&text, &mut list).text(&one);
+        (list.glyphs[0].origin.y - 300.0) / size
+    };
+    let wide = offset(100.0);
+    for tenths in 70..240 {
+        let size = tenths as f32 / 10.0;
+        assert!(
+            (offset(size) - wide).abs() < 0.01,
+            "at {size} px: {} and {wide}",
+            offset(size)
+        );
+    }
 }

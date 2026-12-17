@@ -245,7 +245,7 @@ fn square_in(area: Rect) -> Rect {
 /// [`Steps::shows_age`](crate::Steps::shows_age)) leaves it a row.
 pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind, aged: bool) -> Rect {
     match kind {
-        WidgetViewKind::XyScope => square_in(over_age_row(trace_area(rect), aged)),
+        WidgetViewKind::XyScope { .. } => square_in(over_age_row(trace_area(rect), aged)),
         // A measured face draws on the response curve's axes, and is the
         // only face with a snapshot.
         WidgetViewKind::Face(face) => crate::face::FaceLayout::drawn(rect, face, true, aged).plot,
@@ -369,11 +369,11 @@ impl TraceGeometry {
                     if full {
                         segments.extend(second_line());
                     }
-                } else if widget.kind == WidgetViewKind::XyScope {
+                } else if let WidgetViewKind::XyScope { signal } = widget.kind {
                     // Older points fade, so the newest part is brightest. The
                     // app sends one point at the Reduced step, drawn as a dot.
                     if let [only] = trace.points.as_slice() {
-                        segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area, style));
+                        segments.push(Segment::new(at(*only), at(*only), style.signal(signal), area, style));
                     } else if trace.dots {
                         // A map's points are a set, not a path: one dot each,
                         // a zero-length segment, and one dot for a run of the
@@ -386,7 +386,7 @@ impl TraceGeometry {
                                 continue;
                             }
                             previous = Some(point);
-                            let colour = style.trace_fade(fadest + (1.0 - fadest) * i as f32 / last);
+                            let colour = style.trace_fade(signal, fadest + (1.0 - fadest) * i as f32 / last);
                             let p = at(point);
                             segments.push(Segment::with_width(p, p, colour, area, dot, style.canvas.trace.min_px));
                         }
@@ -396,7 +396,7 @@ impl TraceGeometry {
                     segments.extend(trace.points.windows(2).enumerate().map(|(i, pair)| {
                         let fadest = style.canvas.trace.xy_fadest;
                         let age = fadest + (1.0 - fadest) * i as f32 / last;
-                        let colour = style.trace_fade(age);
+                        let colour = style.trace_fade(signal, age);
                         Segment::new(at(pair[0]), at(pair[1]), colour, area, style)
                     }));
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {

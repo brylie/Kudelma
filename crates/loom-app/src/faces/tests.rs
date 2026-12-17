@@ -1307,7 +1307,9 @@ fn every_display_keeps_its_picture_over_its_age() {
                 },
                 WidgetKind::LevelHistory => loom_canvas::WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => loom_canvas::WidgetViewKind::Spectrum,
-                WidgetKind::XyScope { .. } => loom_canvas::WidgetViewKind::XyScope,
+                WidgetKind::XyScope { .. } => loom_canvas::WidgetViewKind::XyScope {
+                    signal: loom_style::SignalRole::Audio,
+                },
                 WidgetKind::Face { .. } if face.is_some() => {
                     let (_, face) = face.unwrap();
                     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -1327,7 +1329,7 @@ fn every_display_keeps_its_picture_over_its_age() {
             let aged = loom_canvas::trace_draw_area(rect, &kind, true);
             assert!(aged.height < whole.height, "{}: it has the row", d.id);
             assert!(aged.height > whole.height * 0.5, "{}: {aged:?} of {whole:?}", d.id);
-            if kind == loom_canvas::WidgetViewKind::XyScope {
+            if matches!(kind, loom_canvas::WidgetViewKind::XyScope { .. }) {
                 assert!(aged.width >= 4.0 * loom_canvas::GRID, "{}: {aged:?}", d.id);
             }
         }

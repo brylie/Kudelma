@@ -308,13 +308,27 @@ fn an_open_choice_list_paints_in_its_own_layer_over_the_tile_text() {
 
     let recorder = painted(&model, &input);
     assert_eq!(kinds(&recorder, 0)[..tile_text], "T".repeat(tile_text));
-    assert_eq!(kinds(&recorder, tile_text), "BQQTTE", "box, highlight, text, text");
+    assert_eq!(
+        kinds(&recorder, tile_text),
+        "BQQTTTE",
+        "box, highlight, check mark, two names"
+    );
     assert_eq!(recorder.painted[tile_text], Painted::Begin(BOUNDS));
     let rows: Vec<_> = recorder.painted[tile_text..]
         .iter()
         .filter_map(Painted::as_text)
         .collect();
-    assert_eq!(rows, ["✓  ADSR", "    AD"]);
+    assert_eq!(rows, ["✓", "ADSR", "AD"]);
+    let left = |at: usize| match &recorder.painted[tile_text + at] {
+        Painted::Text { run, .. } => run.anchor.x,
+        _ => panic!("a text"),
+    };
+    assert_eq!(left(4), left(5), "both names start at one place");
+    assert!(left(3) < left(4), "the check mark has its own column");
+    let Painted::Quad(highlight) = &recorder.painted[tile_text + 2] else {
+        panic!("the highlight follows the box");
+    };
+    assert_eq!(highlight.border, loom_style::DARK.surfaces.control_edge);
     let Painted::Quad(list) = &recorder.painted[tile_text + 1] else {
         panic!("the box is first in the layer");
     };

@@ -311,8 +311,9 @@ fn installed_cable_widths_and_delay_dash_share_the_gpu_instance() {
         };
         let installed = Cable::installed(Point::ORIGIN, Point::new(100.0, 0.0), &cable, &loom_style::DARK);
         let widths = loom_style::DARK.canvas.cable;
-        assert_eq!(installed.params, [widths.width * scale, 1.0, widths.min * scale, 0.0]);
-        assert_eq!(installed.focused().params[..3], installed.params[..3]);
+        assert_eq!(installed.params, [widths.width * scale, 1.0, widths.min * scale, 1.0]);
+        assert_eq!(installed.resting(0.5).params[..3], installed.params[..3]);
+        assert_eq!((installed.opacity(), installed.resting(0.5).opacity()), (1.0, 0.5));
     }
 }
 

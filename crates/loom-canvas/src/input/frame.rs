@@ -152,10 +152,6 @@ impl CanvasInput {
             overlay,
             bars,
             camera,
-            // Cables out of focus dim by the style's opacity. It never
-            // changes with hover or selection, so moving the pointer only
-            // changes the cables it points at, never the whole patch.
-            cable_dim: model.style.canvas.cable_dim,
             paint: PaintList::default(),
             // A panel lies on its own card's colour, with no grid.
             background: if model.is_panel() {

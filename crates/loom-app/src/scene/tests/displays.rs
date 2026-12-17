@@ -260,6 +260,40 @@ fn an_xy_scope_reads_its_parameters_and_says_its_inputs() {
     assert_eq!(values.get(xy.0, 0).unwrap().text, "XY scope of X and Y");
 }
 
+/// An XY scope's line takes the signal colour of the output it draws across,
+/// and a scope of the module's own state that of its first output
+/// (panel-widgets.md, XY scope; visual-system.md, rule 10).
+#[test]
+fn an_xy_scope_takes_its_outputs_role() {
+    let mut scopes = 0;
+    for d in loom_modules::registry().iter() {
+        let drawn: Vec<_> = panel_view(d)
+            .widgets
+            .iter()
+            .filter_map(|widget| match widget.kind {
+                WidgetViewKind::XyScope { signal } => Some(signal),
+                _ => None,
+            })
+            .collect();
+        let declared: Vec<_> = d
+            .panel
+            .widgets
+            .iter()
+            .filter_map(|widget| match widget.kind {
+                loom_core::WidgetKind::XyScope { state: true, .. } => Some(&d.outputs[0]),
+                loom_core::WidgetKind::XyScope { .. } => {
+                    Some(d.outputs.iter().find(|port| port.name == widget.bind()).unwrap())
+                }
+                _ => None,
+            })
+            .map(|port| signal_role(port.signal))
+            .collect();
+        assert_eq!(drawn, declared, "{}", d.id);
+        scopes += drawn.len();
+    }
+    assert!(scopes >= 7, "the built-in scopes are covered: {scopes}");
+}
+
 /// A meter's number is the one its text says, with the range the meter
 /// draws. Text with no single number in it gives none: a stereo meter says
 /// two, and a level under the floor is words (ui-layer.md, section 7).

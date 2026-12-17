@@ -28,7 +28,7 @@ struct CableIn {
     @location(0) ends: vec4<f32>,
     @location(1) colour: vec4<f32>,
     // width (world), dashed (0 or 1), minimum width (physical px),
-    // focused (1: full opacity, 0: dimmed by the globals' `dim`).
+    // opacity.
     @location(2) params: vec4<f32>,
 };
 
@@ -88,7 +88,7 @@ fn vs_cable(@builtin(vertex_index) vi: u32, cable: CableIn) -> CableOut {
     result.half_width = half_width;
     result.along = t * length_estimate;
     result.dashed = cable.params.y;
-    result.opacity = select(g.dim, 1.0, cable.params.w > 0.5);
+    result.opacity = cable.params.w;
     return result;
 }
 

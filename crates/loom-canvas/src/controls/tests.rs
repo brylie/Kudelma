@@ -1849,3 +1849,37 @@ fn a_readout_strip_fills_its_share_of_the_box() {
     let [_, _, full, _] = readout_strip(rect, 2.0, &style).unwrap().rect();
     assert!((full - inner.width).abs() < 1e-4);
 }
+
+/// A pad's focus ring goes round its square and its bars, the same room to
+/// the left and the right, whatever the width of its cell (panel-widgets.md,
+/// XY pad).
+#[test]
+fn a_pads_ring_hugs_its_square() {
+    let style = &loom_style::DARK;
+    let kind = WidgetViewKind::XyPad {
+        corners: None,
+        parts: Box::default(),
+    };
+    for width in [8.0, 12.0] {
+        let rect = Rect::new(Point::new(30.0, 60.0), Size::new(width * GRID, 8.0 * GRID));
+        let area = xy_area(rect, style);
+        let (ring, _) = focus_ring(&kind, rect, style);
+        let (left, right) = (area.x - ring.x, ring.x + ring.width - area.x - area.width);
+        assert!((left - right).abs() < 0.001, "{left} and {right}");
+        let clear = style.chrome.focus.gap + style.chrome.focus.width;
+        assert!(left >= clear && area.y - ring.y >= clear, "{ring:?} clear of {area:?}");
+        assert!(ring.x >= rect.x && ring.x + ring.width <= rect.x + rect.width);
+    }
+}
+
+/// A dark lamp is a ring with no fill, and a lit one a disc, so the state
+/// shows without its colour (visual-system.md, Signal colours and shapes;
+/// WCAG 2.2, SC 1.4.1).
+#[test]
+fn a_dark_lamp_is_a_ring() {
+    let style = &loom_style::DARK;
+    assert_eq!(style.lamp_fill(0.0).a, 0.0);
+    assert_eq!(style.lamp_fill(1.0), style.roles.light_on);
+    assert_eq!(style.light(0.0), style.roles.light_off);
+    assert!(style.canvas.controls.light_edge >= 1.5);
+}

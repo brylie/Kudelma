@@ -324,7 +324,6 @@ fn frame_lines(view: &str, record: &FrameRecord, lines: &mut Vec<String>) {
     lines.push(format!("{view}.camera {x} {y} {zoom}"));
     let [r, g, b, a] = record.background;
     lines.push(format!("{view}.background {}", hex(Color { r, g, b, a })));
-    lines.push(format!("{view}.cable_dim {}", record.cable_dim));
     for list in &record.lists {
         for item in &list.items {
             let mut line = format!("{view}.{}", list.name);

@@ -4,6 +4,8 @@
 //! write a mix where a colour is drawn; the compiler enforces it.
 
 use crate::Style;
+use crate::floors::MARK_CONTRAST;
+use crate::measure::contrast_ratio;
 use loom_ui_core::Color;
 
 /// A signal type's role: what a port's jack and a cable's strip carry
@@ -178,9 +180,36 @@ impl Style {
         with_alpha(self.roles.assignment, self.faces.band_alpha)
     }
 
-    /// A light's fill at `brightness`, from light off (0) to light on (1).
+    /// The opacity a cable carrying `role` rests at, behind the tiles and out
+    /// of focus: `canvas.cable_dim`, or more where the colour would fall
+    /// under 3:1 on the canvas (visual-system.md, Cables at rest). It never
+    /// changes with hover or selection, so moving the pointer only changes
+    /// the cables it points at, never the whole patch.
+    pub fn cable_rest(&self, role: SignalRole) -> f32 {
+        let colour = self.signal(role);
+        let reads = |opacity: f32| {
+            let drawn = mix(self.surfaces.canvas, colour, opacity);
+            contrast_ratio(drawn, self.surfaces.canvas) >= MARK_CONTRAST
+        };
+        // Whole hundredths, so the same colours give the same opacity on
+        // every platform.
+        let least = (self.canvas.cable_dim * 100.0).round() as u32;
+        (least..100)
+            .map(|hundredths| hundredths as f32 / 100.0)
+            .find(|&opacity| reads(opacity))
+            .unwrap_or(1.0)
+    }
+
+    /// A light's colour at `brightness`, from light off (0) to light on (1).
     pub fn light(&self, brightness: f32) -> Color {
         mix(self.roles.light_off, self.roles.light_on, brightness)
+    }
+
+    /// A lamp's fill at `brightness`: none while it is dark, so a dark lamp
+    /// is a ring and a lit one a disc (visual-system.md, Signal colours and
+    /// shapes). Its ring is [`Style::light`].
+    pub const fn lamp_fill(&self, brightness: f32) -> Color {
+        with_alpha(self.roles.light_on, brightness)
     }
 
     /// A meter's colour in `zone`.
@@ -216,10 +245,10 @@ impl Style {
         mix(self.roles.light_off, self.roles.light_on, self.canvas.trace_dim_mix)
     }
 
-    /// An XY scope's line fading with its `age`, from the canvas (0) to light on
-    /// (1).
-    pub fn trace_fade(&self, age: f32) -> Color {
-        mix(self.surfaces.canvas, self.roles.light_on, age)
+    /// An XY scope's line fading with its `age`, from the canvas (0) to its
+    /// signal's colour (1).
+    pub fn trace_fade(&self, role: SignalRole, age: f32) -> Color {
+        mix(self.surfaces.canvas, self.signal(role), age)
     }
 }
 

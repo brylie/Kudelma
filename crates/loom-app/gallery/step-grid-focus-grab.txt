@@ -147,7 +147,6 @@ Canvas.text Quad(Quad { rect: Rect { x: 1053.4152, y: 719.67834, width: 192.4888
 Canvas.text End
 canvas.camera 580 -20 1
 canvas.background #1c1e23ff
-canvas.cable_dim 0.4
 canvas.scene.shapes 0 8 180 375 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 180 375 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 600 8 555 855 #00000059 #00000000 10 0 1 0 20 0 0 0
@@ -228,7 +227,7 @@ canvas.controls.shapes 82.09886 243.81972 9.962101 8 #3a2f4fff #00000000 4 0 1 -
 canvas.controls.shapes 84.040016 243.56416 9.962087 8 #3a2f4fff #00000000 4 0 1 -0.065449744 0 0 0 0
 canvas.controls.shapes 8.5 293.75 27 13.5 #f5a623ff #f5a623ff 6.75 1.5 1 0 0 0 0 0
 canvas.controls.shapes 23.75 295.5 10 10 #1c1e23ff #00000000 5 0 1 0 0 0 0 0
-canvas.controls.shapes 61.5 295.25 12 12 #777d88ff #777d88ff 6 1 1 0 0 0 0 0
+canvas.controls.shapes 61.5 295.25 12 12 #7ce08a00 #777d88ff 6 1.5 1 0 0 0 0 0
 canvas.controls.shapes 5 327.5 80 35 #454954ff #888e9aff 7.25 1.5 1 0 0 0 0 0
 canvas.controls.shapes 93 306 69 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
 canvas.controls.shapes 104.56 330.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0

@@ -22,10 +22,8 @@ struct Globals {
     zoom: f32,
     // Physical pixels per logical pixel (2.0 on Retina).
     scale: f32,
-    // A host's own value for its own stages; painted boxes and glyphs do not
-    // read it. The canvas keeps the opacity of cables out of focus here.
-    dim: f32,
-    _pad: f32,
+    // To a multiple of 16 bytes.
+    _pad: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;

@@ -339,12 +339,53 @@ fn learn_marks_keep_their_width() {
             on_screen(armed[0].border_width(), zoom, DARK.canvas.learn_armed_width),
             "at {zoom}"
         );
-        let ready = ringed(&overlay, DARK.roles.focus);
-        assert_eq!(ready.len(), 1, "tile 2's knob");
+        assert!(ringed(&overlay, DARK.roles.focus).is_empty(), "no solid blue ring");
+        let blue = packed(DARK.roles.focus);
+        let dashes: Vec<_> = overlay.shapes.iter().filter(|s| s.fill() == blue).collect();
+        // Far out, a side of the ring is shorter than two dashes.
+        let least = if zoom >= 1.0 { 8 } else { 4 };
         assert!(
-            on_screen(ready[0].border_width(), zoom, DARK.canvas.learn_ready_width),
-            "at {zoom}"
+            dashes.len() >= least,
+            "tile 2's knob is dashed at {zoom}: {}",
+            dashes.len()
         );
+        for dash in dashes {
+            let thin = dash.rect()[2].min(dash.rect()[3]);
+            assert!(on_screen(thin, zoom, DARK.canvas.learn_ready_width) || thin * zoom < 1.5);
+        }
+    }
+}
+
+/// In learn mode the focused control has the one solid blue ring, armed or
+/// not, and the armed ring sits inside it (midi-learn.md, Making a mapping;
+/// WCAG 2.2, SC 2.4.7).
+#[test]
+fn learn_mode_keeps_the_focus_ring_outermost() {
+    let scene = pair();
+    let selection = BTreeSet::from([1]);
+    let visible = Rect::new(Point::new(-1000.0, -1000.0), Size::new(4000.0, 4000.0));
+    for armed in [false, true] {
+        let learn = LearnView {
+            armed: armed.then_some((1, 0)).into_iter().collect(),
+            ..LearnView::default()
+        };
+        let model = CanvasModel::new(&scene, &selection).learn(Some(&learn));
+        for zoom in ZOOMS {
+            let state = CanvasInput {
+                focus: FocusState::at(1, 0, true, FocusMode::Browse),
+                ..at(zoom)
+            };
+            let overlay = model.overlay_in(&state, &LinesCache::default(), visible);
+            let focus = ringed(&overlay, DARK.roles.focus);
+            assert_eq!(focus.len(), 1, "one solid ring at {zoom}");
+            let orange = ringed(&overlay, DARK.canvas.learn_armed);
+            assert_eq!(orange.len(), usize::from(armed));
+            for ring in orange {
+                let (outer, inner) = (focus[0].rect(), ring.rect());
+                let room = (inner[0] - outer[0]) * zoom;
+                assert!((room - DARK.chrome.focus.width).abs() < 0.01, "{room} at {zoom}");
+            }
+        }
     }
 }
 
