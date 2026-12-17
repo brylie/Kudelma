@@ -213,6 +213,32 @@ The canvas's neutral surfaces. Ratios are by the WCAG 2.2 formula.
 - **The header's fill is the tile's own,** `#2B2E35`, the same for every family (rule 6 of Signal colours and shapes): the header is a row of the tile, set apart by its place, its icon, and its name.
 - **Raised and recessed bodies.** A control a player presses or types into has a raised body in `control_body` (`#3A3E47`): a toggle, a radio button, a number box, a select box, and the typed value field. A control a player turns or drags has a recessed body in the knob body colour: a knob and an XY pad. The patch map's fill is the face well. *Why:* the body tells the hand what the control wants before the eye reads it.
 
+### Shared measures
+
+**Status:** Agreed, 2026-12-17 ([ADR-0093](../adr/0093-controls-share-one-set-of-measures.md)).
+
+Every control takes its size from this list, in logical pixels at 100% zoom. *Why:* parts with the same proportions read as one set, and each is large enough to take hold of.
+
+| Measure | Size | Used by |
+|---|---|---|
+| Grip | 32 | A knob's body, a fader's cap, a range's handle |
+| Grip depth | 20 | A fader's cap, a range's handle |
+| Track | 8 | Fader, range |
+| Box height | 32 | Select list, number, button, step |
+| Switch | 44 × 24 | Switch |
+| Column | 56 | Knob, fader |
+| Margin | 16 | A tile's sides and foot |
+| Gap | a multiple of 4 | Everything: 4 or 8 inside a group, 16 between groups |
+| Text | 14 | Every word and value on a tile |
+
+- **Depth says what a part is for.** A part a player moves or presses is raised. A part they read, or fill in, is sunk. A part that only shows never looks like one to press.
+- **Orange is a value the player set,** and nothing else.
+- **A button or a switch.** A two-state button is for what a player presses while the music plays, such as mute and solo: raised when off, pressed in and lit when on. A switch is for a setting that is chosen and left, such as Loop.
+- **A knob or a value.** A knob or a fader is for what a player moves while the music plays, or modulates. A symbol over a value that drags is for a setting whose exact number matters, where the symbol can be a picture of what it changes. Where no symbol is clear, the word stays.
+- **A link is drawn.** Where a row leads to a group of ports, a dotted thread in `control_edge`, 3:1 or more on the tile, joins the two, and neither has a number. The rows and the groups share one centre line, so the threads mirror each other.
+- **Progress shows on the thing that plays,** such as an outline round the playing step.
+- **A module is laid out as a whole,** after its parts are known: shared centre lines, shared edges, and nothing that says again what another part shows.
+
 ### Type scale
 
 The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, status bar) use five text sizes, in logical pixels:
