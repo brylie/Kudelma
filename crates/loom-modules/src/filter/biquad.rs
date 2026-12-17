@@ -44,6 +44,7 @@ const fn coefficient(
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .typed(4)
     .smooth(GLIDE_SECONDS)
 }
 

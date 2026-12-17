@@ -159,6 +159,10 @@ pub struct ParamOptions {
     /// number, such as a MIDI channel's "All", or `None`. Typing the word
     /// sets 0. Set with [`ParamSpec::reads_zero_as`].
     pub zero_word: Option<&'static str>,
+    /// The decimals a value typed from a book or a design tool keeps, on
+    /// the tile and in the field alike, such as a filter coefficient's 4,
+    /// so the tile shows what was typed. Set with [`ParamSpec::typed`].
+    pub typed_digits: Option<u8>,
     /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
     /// active scale, 1 Own uses the module's own. While it is Patch, the
     /// compiler runs the module after the Scale and Tuning module (the
@@ -321,6 +325,7 @@ impl ParamOptions {
         whole_one: None,
         note_name: false,
         zero_word: None,
+        typed_digits: None,
         transient: false,
         unmodulated: false,
     };
@@ -845,6 +850,14 @@ impl ParamSpec {
     /// 0 listens to every channel. Typing the word sets 0.
     pub const fn reads_zero_as(mut self, word: &'static str) -> Self {
         self.options.zero_word = Some(word);
+        self
+    }
+
+    /// Shows the value with `digits` decimals on the tile and in the field,
+    /// for a value typed from a book or a design tool rather than swept
+    /// (control-ranges.md, Showing the value).
+    pub const fn typed(mut self, digits: u8) -> Self {
+        self.options.typed_digits = Some(digits);
         self
     }
 

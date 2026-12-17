@@ -103,7 +103,8 @@ fn shown_digits(spec: &ParamSpec, value: f32) -> usize {
     let digits = digits(spec, value);
     let span = f64::from(spec.max) - f64::from(spec.min);
     let linear = matches!(spec.options.mapping, ParamMapping::Linear);
-    if spec.options.integer || !linear || !span.is_finite() || span < FINE_SPAN {
+    let typed = spec.options.typed_digits.is_some();
+    if spec.options.integer || typed || !linear || !span.is_finite() || span < FINE_SPAN {
         return digits;
     }
     let bound = spec.min.abs().max(spec.max.abs());
@@ -339,6 +340,9 @@ pub(crate) fn decimal(value: f32) -> f64 {
 fn digits(spec: &ParamSpec, value: f32) -> usize {
     if spec.options.integer {
         return 0;
+    }
+    if let Some(typed) = spec.options.typed_digits {
+        return usize::from(typed).min(MAX_DIGITS);
     }
     let floor = size_digits(value);
     let span = f64::from(spec.max) - f64::from(spec.min);

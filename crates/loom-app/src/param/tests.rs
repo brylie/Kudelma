@@ -441,3 +441,13 @@ fn a_value_just_below_zero_reads_as_zero() {
     assert_eq!(format(&octave, -1.0), "-1");
     assert!(!format(&GAIN, -0.0001).starts_with('-'));
 }
+
+/// A coefficient typed from a book shows its 4 decimals on the tile as in
+/// the field, so the tile confirms what was typed: Biquad's "-1.8227".
+#[test]
+fn a_typed_coefficient_shows_its_digits() {
+    let spec = param("back1", -2.0, 2.0, 0.0, "").typed(4);
+    assert_eq!(format(&spec, -1.8227), "-1.8227");
+    assert_eq!(format(&spec, 1.0), "1.0000");
+    assert_eq!(format_exact(&spec, -1.8227), "-1.8227");
+}
