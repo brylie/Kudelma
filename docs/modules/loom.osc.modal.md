@@ -75,8 +75,8 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Struck Membrane"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@2", params: {"note": 15, "width": 0.1}),
-        PatchModule(id: 2, kind: "loom.osc.modal@1", params: {"body": 3, "decay": 0.6, "octave": -1}),
+        PatchModule(id: 1, kind: "loom.clock.clock@2", params: {"note": "1/8", "width": 0.1}),
+        PatchModule(id: 2, kind: "loom.osc.modal@1", params: {"body": "Membrane", "decay": 0.6, "octave": -1}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],
     cables: [

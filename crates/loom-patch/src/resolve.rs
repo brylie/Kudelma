@@ -234,7 +234,7 @@ impl ResolvedModule {
                 // A transient value is a live gesture, never saved
                 // (transient-params.md).
                 .filter(|(spec, value)| **value != spec.default && !spec.is_transient())
-                .map(|(spec, value)| (spec.name.to_string(), *value))
+                .map(|(spec, value)| (spec.name.to_string(), spec.saved(*value)))
                 .collect(),
             position,
             size,
@@ -428,9 +428,14 @@ impl LevelRef<'_> {
             }
         }
         let mut values = descriptor.default_params();
-        for (name, &value) in &module.params {
+        for (name, value) in &module.params {
             let index = descriptor.param_index(name).ok_or_else(|| unknown_param(name))?;
-            values[index] = value;
+            values[index] = descriptor.params[index]
+                .read_saved(value)
+                .map_err(|problem| PatchError::BadValue {
+                    module: module.id,
+                    problem,
+                })?;
         }
         // A saved value for a transient parameter is ignored: the module
         // starts released (transient-params.md). `transient_values` lists

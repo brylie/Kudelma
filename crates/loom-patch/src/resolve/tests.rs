@@ -94,8 +94,7 @@ fn no_transient_parameter_offers_ranges() {
 /// A saved transient value is released, and loading does not set it.
 #[test]
 fn a_transient_value_is_released_and_not_set() {
-    let text =
-        r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": 1.0, "hold": 1.0})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": "Momentary", "hold": 1.0})])"#;
     let module = &resolve(text, ResolveOptions::FILE).unwrap()[0];
     let hold = param!(ui::BUTTON, "hold").index();
     let mode = param!(ui::BUTTON, "mode").index();

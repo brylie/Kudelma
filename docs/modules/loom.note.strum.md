@@ -82,7 +82,7 @@ Patch(
                 6: Chord(root: Name("G"), shape: "major"),
             })]),
         }),
-        PatchModule(id: 3, kind: "loom.note.strum@1", params: {"time": 0.04, "direction": 2}),
+        PatchModule(id: 3, kind: "loom.note.strum@1", params: {"time": 0.04, "direction": "Alternate"}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.5, "sustain": 0.2, "release": 0.4}),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.2}),

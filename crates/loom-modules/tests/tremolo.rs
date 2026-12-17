@@ -34,7 +34,7 @@ fn cable(from: (u32, &str), to: (u32, &str)) -> PatchCable {
 /// A module of `kind` with `id` and one parameter set.
 fn module(id: u32, kind: String, param: &str, value: f32) -> PatchModule {
     let mut module = PatchModule::new(id, kind);
-    module.params.insert(param.into(), value);
+    module.params.insert(param.into(), value.into());
     module
 }
 
@@ -53,7 +53,7 @@ fn run(file: &str, source: Source, params: &[(&str, f32)]) -> (Vec<f32>, Vec<f32
     patch.modules.retain(|m| [TILE, OUT, TRANSPORT].contains(&m.id));
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
     for &(name, value) in params {
-        tile.params.insert(name.into(), value);
+        tile.params.insert(name.into(), value.into());
     }
     patch.cables = vec![cable((TILE, "out"), (OUT, "in"))];
     match source {

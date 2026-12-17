@@ -239,7 +239,7 @@ fn holds(path: &Path, kind: Draft) -> bool {
             .modules
             .iter()
             .find(|module| module.id == FILTER)
-            .and_then(|module| module.params.get("cutoff").copied())
+            .and_then(|module| module.params.get("cutoff").and_then(loom_core::SavedValue::number))
             .is_some_and(|hz| (hz - 1234.0).abs() < 1.0),
         Draft::Range => saved
             .midi

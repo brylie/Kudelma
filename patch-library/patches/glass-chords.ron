@@ -17,7 +17,7 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((-525.0, 165.0))),
-        PatchModule(id: 2, kind: "loom.io.midi-note@1", params: {"mode": 0.0, "voices": 4.0}, position: Some((-525.0, -360.0))),
+        PatchModule(id: 2, kind: "loom.io.midi-note@1", params: {"mode": "Oldest", "voices": 4.0}, position: Some((-525.0, -360.0))),
         PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((-300.0, -360.0))),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.06, "decay": 0.24, "release": 0.52, "sustain": 0.67}, position: Some((-300.0, -120.0))),
         PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"cutoff": 1400.0, "resonance": 0.0704909}, position: Some((15.0, -360.0))),

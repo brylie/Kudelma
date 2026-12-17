@@ -36,7 +36,7 @@ Patch(
         PatchModule(id: 17, kind: "loom.mix.mixer@1", label: Some("Excitation"), position: Some((750.0, 240.0))),
         PatchModule(id: 4, kind: "loom.filter.low-pass-gate@1", label: Some("Pluck"), params: {"decay": 0.05}, position: Some((450.0, 15.0))),
         PatchModule(id: 6, kind: "loom.pitch.math@1", label: Some("Pick point"), params: {"ratio_top": 6.0}, position: Some((450.0, -225.0))),
-        PatchModule(id: 7, kind: "loom.filter.comb@1", label: Some("Pick"), params: {"form": 1.0, "frequency": 261.62558, "depth": 1.0}, position: Some((750.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.filter.comb@1", label: Some("Pick"), params: {"form": "Notches", "frequency": 261.62558, "depth": 1.0}, position: Some((750.0, 0.0))),
         PatchModule(id: 8, kind: "loom.filter.comb@1", label: Some("String"), params: {"frequency": 261.62558, "feedback": 0.0, "damping": 0.3}, position: Some((1005.0, -225.0))),
         PatchModule(id: 11, kind: "loom.math.constant@1", label: Some("Ring"), params: {"value": 0.97}, position: Some((750.0, -345.0))),
         PatchModule(id: 12, kind: "loom.math.constant@1", label: Some("One"), params: {"value": 1.0}, position: Some((750.0, -600.0))),

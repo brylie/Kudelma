@@ -187,7 +187,7 @@ pub struct SlotState {
     /// The role values an empty slot keeps from the part that left it, by
     /// role name, which the next part takes (sub-patches.md, Empty slots).
     /// Empty while the slot holds a part.
-    pub values: BTreeMap<String, f32>,
+    pub values: BTreeMap<String, SavedValue>,
 }
 
 impl SlotState {

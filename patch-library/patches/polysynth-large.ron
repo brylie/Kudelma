@@ -64,13 +64,13 @@ Patch(
     ),
     modules: [
         // 8 voices, Oldest mode.
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 8.0, "mode": 0.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 8.0, "mode": "Oldest"}, position: Some((0.0, 0.0))),
         // 8 voices, Oldest mode: measured here, not a pattern to copy.
-        PatchModule(id: 2, kind: "loom.voice.assign@1", params: {"voices": 8.0, "mode": 0.0, "unison": 1.0}, position: Some((285.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.voice.assign@1", params: {"voices": 8.0, "mode": "Oldest", "unison": 1.0}, position: Some((285.0, 0.0))),
         // Each voice's pitch with the shared vibrato.
         PatchModule(id: 3, kind: "loom.math.add@1", position: Some((540.0, 0.0))),
         // Layer 1: saw.
-        PatchModule(id: 4, kind: "loom.voice.spread@1", params: {"amount": 0.0003, "mode": 2.0, "seed": 1.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 510.0))),
+        PatchModule(id: 4, kind: "loom.voice.spread@1", params: {"amount": 0.0003, "mode": "Random", "seed": 1.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 510.0))),
         PatchModule(id: 5, kind: "loom.phase.generator@1", params: {"octave": 0.0}, position: Some((285.0, 510.0))),
         PatchModule(id: 6, kind: "loom.osc.saw@1", position: Some((540.0, 510.0))),
         PatchModule(id: 7, kind: "loom.level.factor-offset@1", params: {"offset": -0.9}, ranges: {"offset": (-1.0, 1.0)}, position: Some((855.0, 510.0))),
@@ -85,7 +85,7 @@ Patch(
         PatchModule(id: 16, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "decay": 0.5, "sustain": 0.7, "release": 0.8}, position: Some((3180.0, 510.0))),
         PatchModule(id: 17, kind: "loom.level.amplifier@1", position: Some((3555.0, 510.0))),
         // Layer 2: pulse.
-        PatchModule(id: 18, kind: "loom.voice.spread@1", params: {"amount": 0.0004, "mode": 2.0, "seed": 2.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1035.0))),
+        PatchModule(id: 18, kind: "loom.voice.spread@1", params: {"amount": 0.0004, "mode": "Random", "seed": 2.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1035.0))),
         PatchModule(id: 19, kind: "loom.phase.generator@1", params: {"octave": -1.0}, position: Some((285.0, 1035.0))),
         PatchModule(id: 20, kind: "loom.osc.pulse@1", params: {"width": 0.35}, position: Some((540.0, 1035.0))),
         PatchModule(id: 21, kind: "loom.level.factor-offset@1", params: {"offset": -0.88}, ranges: {"offset": (-1.0, 1.0)}, position: Some((855.0, 1035.0))),
@@ -100,7 +100,7 @@ Patch(
         PatchModule(id: 30, kind: "loom.mod.envelope@1", params: {"attack": 0.02, "decay": 0.5, "sustain": 0.6, "release": 0.6}, position: Some((3180.0, 1035.0))),
         PatchModule(id: 31, kind: "loom.level.amplifier@1", position: Some((3555.0, 1035.0))),
         // Layer 3: triangle.
-        PatchModule(id: 32, kind: "loom.voice.spread@1", params: {"amount": 0.0002, "mode": 2.0, "seed": 3.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1515.0))),
+        PatchModule(id: 32, kind: "loom.voice.spread@1", params: {"amount": 0.0002, "mode": "Random", "seed": 3.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1515.0))),
         PatchModule(id: 33, kind: "loom.phase.generator@1", params: {"octave": 1.0}, position: Some((285.0, 1515.0))),
         PatchModule(id: 34, kind: "loom.osc.triangle@1", position: Some((540.0, 1515.0))),
         PatchModule(id: 35, kind: "loom.level.factor-offset@1", params: {"offset": -0.92}, ranges: {"offset": (-1.0, 1.0)}, position: Some((855.0, 1515.0))),
@@ -115,7 +115,7 @@ Patch(
         PatchModule(id: 44, kind: "loom.mod.envelope@1", params: {"attack": 0.3, "decay": 0.5, "sustain": 0.8, "release": 1.5}, position: Some((3180.0, 1515.0))),
         PatchModule(id: 45, kind: "loom.level.amplifier@1", position: Some((3555.0, 1515.0))),
         // Layer 4: sine.
-        PatchModule(id: 46, kind: "loom.voice.spread@1", params: {"amount": 0.0005, "mode": 2.0, "seed": 4.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1995.0))),
+        PatchModule(id: 46, kind: "loom.voice.spread@1", params: {"amount": 0.0005, "mode": "Random", "seed": 4.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1995.0))),
         PatchModule(id: 47, kind: "loom.phase.generator@1", params: {"octave": 0.0}, position: Some((285.0, 1995.0))),
         PatchModule(id: 48, kind: "loom.osc.sine@1", position: Some((540.0, 1995.0))),
         PatchModule(id: 49, kind: "loom.level.factor-offset@1", params: {"offset": -0.86}, ranges: {"offset": (-1.0, 1.0)}, position: Some((855.0, 1995.0))),

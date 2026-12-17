@@ -80,7 +80,11 @@ fn a_range_inside_a_slots_part_counts() {
             "{outer}, front"
         );
         let instance = saved.modules.iter().find(|m| m.id == 2).unwrap();
-        assert_eq!(instance.params["cutoff"], span.1, "{outer}");
+        assert_eq!(
+            instance.params["cutoff"],
+            loom_core::SavedValue::Number(span.1),
+            "{outer}"
+        );
     }
 }
 
@@ -110,7 +114,7 @@ fn nested() -> (EngineParts, Hierarchy) {
         file.subpatches.get_mut(key).unwrap().exposed[0].range = None;
     }
     let voice = file.modules.iter_mut().find(|m| m.id == 2).unwrap();
-    voice.params.insert("cutoff".into(), 1000.0);
+    voice.params.insert("cutoff".into(), 1000.0_f32.into());
     file.exposed.push(Exposed {
         hover: None,
         name: "Tone".into(),

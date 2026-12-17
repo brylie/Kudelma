@@ -14,7 +14,7 @@ pub struct UnknownModule {
     /// Original versioned module kind.
     pub kind: String,
     /// Original parameter values, preserved even when they are defaults.
-    pub params: BTreeMap<String, f32>,
+    pub params: BTreeMap<String, crate::SavedValue>,
     /// Original selected ranges, preserved without interpretation.
     pub ranges: BTreeMap<String, (f32, f32)>,
     /// Original data by slot name, as the patch's own text. Nothing here

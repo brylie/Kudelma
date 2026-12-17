@@ -111,6 +111,20 @@ fn choice_names_follow_the_value() {
     assert_eq!(GAIN.check_choices(), Ok(()));
 }
 
+/// A patch file tells choices apart by name, so a list never has one twice.
+#[test]
+fn a_list_never_has_a_name_twice() {
+    let twice = param("mode", 0.0, 2.0, 0.0, "")
+        .integer()
+        .choices(&["Warm", "Hard", "Warm"]);
+    assert!(
+        twice
+            .check_choices()
+            .unwrap_err()
+            .contains("two choices have the same name")
+    );
+}
+
 #[test]
 fn results_are_always_valid() {
     for spec in [CUTOFF, GAIN, SEED] {

@@ -231,7 +231,7 @@ Toggle, segmented control, radio buttons, and select list are Implemented. All f
 
 ### Choice names
 
-A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a panel that switches one choice widget for another must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
+A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too, and a patch file saves them ([choices go by name](port-and-parameter-text.md#choices-go-by-name)) ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a panel that switches one choice widget for another must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
 
 ### Select list
 

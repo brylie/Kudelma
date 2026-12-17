@@ -978,7 +978,7 @@ fn with_an_unknown_module() -> Ui {
             missing,
             loom_core::UnknownModule {
                 kind: "future.effect@1".into(),
-                params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
+                params: std::collections::BTreeMap::from([("amount".into(), loom_core::SavedValue::Number(0.5))]),
                 ranges: std::collections::BTreeMap::new(),
                 data: Default::default(),
                 inputs: vec!["in".into()],

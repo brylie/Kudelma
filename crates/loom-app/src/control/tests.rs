@@ -4098,7 +4098,7 @@ fn save_commits_a_draft_or_says_why_not() {
             .modules
             .iter()
             .find(|module| module.id == filter.0)
-            .and_then(|module| module.params.get("cutoff").copied())
+            .and_then(|module| module.params.get("cutoff").and_then(loom_core::SavedValue::number))
     };
 
     app.type_value_draft(filter.0, index, "1234".into());

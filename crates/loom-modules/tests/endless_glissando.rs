@@ -6,7 +6,7 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, OutputSafety, SavedValue, create_engine};
 use loom_modules::math;
 use loom_patch::{Patch, PatchCable, PatchModule};
 
@@ -17,11 +17,11 @@ const TILE: u32 = 5;
 const HELD: u32 = 20;
 
 /// The example patch with `params` set on the Endless glissando's tile.
-fn patch(params: &[(&str, f32)]) -> Patch {
+fn patch(params: &[(&str, SavedValue)]) -> Patch {
     let mut patch = common::load_patch(&patch_path("endless-glissando.ron"));
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
-    for &(name, value) in params {
-        tile.params.insert(name.into(), value);
+    for (name, value) in params {
+        tile.params.insert((*name).into(), value.clone());
     }
     patch
 }
@@ -77,8 +77,8 @@ fn rms(x: &[f32]) -> f32 {
 /// first one's frequency, over the strongest within 3% of 1 / 1.32. The
 /// partials are an octave apart, so a glide up puts one at 1.32 and leaves
 /// 1 / 1.32 between partials at 0.66 and 1.32.
-fn up_over_down(params: &[(&str, f32)]) -> f64 {
-    let mut all = vec![("Rate", 0.25)];
+fn up_over_down(params: &[(&str, SavedValue)]) -> f64 {
+    let mut all = vec![("Rate", SavedValue::Number(0.25))];
     all.extend_from_slice(params);
     let out = play(&patch(&all), 0.5);
     let start = peak(span(&out, 0.15, 0.25), 300.0, 600.0);
@@ -100,7 +100,7 @@ fn the_partials_glide_up() {
 /// With Down on, they glide down by the same step.
 #[test]
 fn down_makes_them_glide_down() {
-    let ratio = up_over_down(&[("Down", 1.0)]);
+    let ratio = up_over_down(&[("Down", "On".into())]);
     assert!(ratio < 0.2, "{ratio}");
 }
 
@@ -110,7 +110,7 @@ fn down_makes_them_glide_down() {
 /// the loudness stays within 3 dB.
 #[test]
 fn the_level_holds_as_it_glides() {
-    let out = play(&patch(&[("Rate", 0.25)]), 0.55);
+    let out = play(&patch(&[("Rate", SavedValue::Number(0.25))]), 0.55);
     let levels: Vec<f32> = (0..4)
         .map(|q| rms(span(&out, 0.05 + 0.125 * q as f32, 0.175 + 0.125 * q as f32)))
         .collect();
@@ -139,9 +139,9 @@ fn the_partials_are_an_octave_apart() {
 /// shows (ADR-0043).
 #[test]
 fn a_cable_into_phase_drives_the_glide() {
-    let mut patch = patch(&[("Rate", 0.25)]);
+    let mut patch = patch(&[("Rate", SavedValue::Number(0.25))]);
     let mut held = PatchModule::new(HELD, math::CONSTANT.kind());
-    held.params.insert("value".into(), 0.3);
+    held.params.insert("value".into(), 0.3_f32.into());
     patch.modules.push(held);
     patch.cables.push(PatchCable {
         from: (HELD, "out".to_string()),

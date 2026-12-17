@@ -82,7 +82,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.eq@1", params: {"low_slope": 2, "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
+        PatchModule(id: 3, kind: "loom.filter.eq@1", params: {"low_slope": "24", "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [

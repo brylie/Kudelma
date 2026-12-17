@@ -29,7 +29,7 @@ use crate::{
 use loom_core::SignalType;
 use loom_core::{
     Controller, FillsRole, Graph, LoomError, MidiControl, ModuleDescriptor, ModuleId, ModuleNames, ParamRange,
-    Registry, RoleDescriptor, THRU_IN, THRU_OUT,
+    ParamSpec, Registry, RoleDescriptor, SavedValue, THRU_IN, THRU_OUT,
 };
 use loom_dsp::blend;
 use std::borrow::Cow;
@@ -916,13 +916,22 @@ fn flatten_level(
             }
         }
         if let Some(held) = module.slot.as_ref().map(|s| &s.held) {
-            for key in held.keys() {
+            for (key, held) in held {
                 if let crate::PartKey::SubPatch(key) = key
                     && !ctx.table.contains_key(key)
                 {
                     return Err(bad(format!(
                         "it holds the sub-patch `{key}`, which the patch does not have"
                     )));
+                }
+                // A value that does not fit is refused now, not at the swap
+                // that brings the part back. A name the part does not have
+                // is left alone, as the swap does.
+                for (name, value) in &held.params {
+                    if let Some(spec) = held_spec(ctx, key, name) {
+                        spec.read_saved(value)
+                            .map_err(|problem| bad(format!("a part it holds: {problem}")))?;
+                    }
                 }
             }
         }
@@ -1216,9 +1225,12 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
     let mut modules = definition.modules.clone();
     let mut written = Vec::new();
     let mut member = None;
-    for (name, &value) in &module.params {
+    for (name, value) in &module.params {
         if definition.mode == Mode::Select && name == MEMBER_PARAM {
-            member = Some(value);
+            member = Some(value.number().ok_or_else(|| PatchError::BadValue {
+                module: module.id,
+                problem: format!("`{MEMBER_PARAM}` takes a number, not {value}"),
+            })?);
             continue;
         }
         let found = definition.exposed.iter().find(|e| &e.name == name);
@@ -1229,8 +1241,8 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
             });
         };
         let value = match exposed.range {
-            Some((min, max)) if min.is_finite() && max.is_finite() && min < max => value.clamp(min, max),
-            _ => value,
+            Some(range) if is_span(range) => held_to(ctx, &modules, exposed, range, value),
+            _ => value.clone(),
         };
         let Some(inner) = modules.iter().find(|m| m.id == exposed.module) else {
             // Reported as a bad exposed entry when the definition is
@@ -1288,6 +1300,74 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
     })
 }
 
+/// `value` held to the `range` of an exposed entry on one level. A choice is
+/// held by its place in the list of the parameter behind the entry. What has
+/// no such place goes in as it is, and is refused or kept further in.
+fn held_to(
+    ctx: &Context<'_>,
+    modules: &[PatchModule],
+    exposed: &Exposed,
+    range: (f32, f32),
+    value: &SavedValue,
+) -> SavedValue {
+    if let Some(number) = value.number() {
+        return SavedValue::Number(number.clamp(range.0, range.1));
+    }
+    let spec = exposed
+        .param()
+        .and_then(|param| spec_behind(ctx, modules, exposed.module, param, 0));
+    match spec.map(|spec| (spec, spec.read_saved(value))) {
+        Some((spec, Ok(number))) => spec.saved(number.clamp(range.0, range.1)),
+        _ => value.clone(),
+    }
+}
+
+/// The parameter `name` of a part a slot holds, or `None` when it has none.
+fn held_spec(ctx: &Context<'_>, part: &crate::PartKey, name: &str) -> Option<&'static ParamSpec> {
+    match part {
+        crate::PartKey::Module(kind) => {
+            let descriptor = ctx.registry.resolve(kind).ok()?;
+            descriptor.params.get(descriptor.param_index(name)?)
+        }
+        crate::PartKey::SubPatch(key) => {
+            let definition = ctx.table.get(key)?;
+            let exposed = definition.exposed.iter().find(|e| e.name == name)?;
+            spec_behind(ctx, &definition.modules, exposed.module, exposed.param()?, 0)
+        }
+    }
+}
+
+/// The parameter `param` of member `id` stands for, through slots and nested
+/// sub-patches. `None` for an unknown module, and past as many levels as the
+/// table has, which only a loop of definitions reaches.
+fn spec_behind(
+    ctx: &Context<'_>,
+    modules: &[PatchModule],
+    id: u32,
+    param: &str,
+    depth: usize,
+) -> Option<&'static ParamSpec> {
+    if depth > ctx.table.len() {
+        return None;
+    }
+    let mut module = modules.iter().find(|m| m.id == id)?;
+    let mut param = param.to_string();
+    if let Some(slot) = &module.slot {
+        let part = slot.part?;
+        module = modules.iter().find(|m| m.id == part)?;
+        if module.subpatch.is_none() {
+            param = part_own_param(ctx.registry, &module.kind, crate::role_id(&slot.role), &param)?;
+        }
+    }
+    if let Some(key) = &module.subpatch {
+        let definition = ctx.table.get(key)?;
+        let through = definition.exposed.iter().find(|e| e.name == param)?;
+        return spec_behind(ctx, &definition.modules, through.module, through.param()?, depth + 1);
+    }
+    let descriptor = ctx.registry.resolve(&module.kind).ok()?;
+    descriptor.params.get(descriptor.param_index(&param)?)
+}
+
 /// Flattens the inside of the instance at `path` by its definition's mode
 /// (sub-patches.md, Modes): as it is, as members mixed or selected, or as
 /// copies summed. `member` is a select instance's Member value.
@@ -1321,8 +1401,10 @@ fn added_module(
     params: &[(&str, f32)],
 ) -> Result<FlatModule, PatchError> {
     let mut module = PatchModule::new(path.last(), kind);
+    let descriptor = ctx.registry.resolve(kind).ok();
     for (name, value) in params {
-        module.params.insert((*name).to_string(), *value);
+        let saved = descriptor.map_or(SavedValue::Number(*value), |d| d.saved(name, *value));
+        module.params.insert((*name).to_string(), saved);
     }
     let empty = LevelRef {
         modules: &[],

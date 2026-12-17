@@ -149,7 +149,10 @@ fn a_front_panel_range_steers_midi_and_moves_no_value() {
     let index = param!(filter::SVF, "cutoff").index();
     assert_eq!(node.params[index], 8000.0);
     let saved = written(&hierarchy, &controller, &file.metadata);
-    assert_eq!(saved.modules[0].params.get("cutoff"), Some(&8000.0));
+    assert_eq!(
+        saved.modules[0].params.get("cutoff"),
+        Some(&loom_core::SavedValue::Number(8000.0))
+    );
     assert_eq!(saved.exposed, file.exposed);
 }
 

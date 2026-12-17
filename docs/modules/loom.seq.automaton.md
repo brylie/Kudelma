@@ -79,7 +79,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.seq.automaton@1", params: {"length": 0.5}),
         PatchModule(id: 3, kind: "loom.osc.noise@1"),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],

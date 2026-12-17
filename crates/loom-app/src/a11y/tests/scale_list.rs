@@ -475,9 +475,9 @@ fn an_undo_lands_on_the_scale_the_edit_was_made_on() {
 /// marks the note held, and has no list, since the module has one scale.
 #[test]
 fn the_quantiser_shows_its_own_scale() {
-    let quantiser = |own: f32| {
+    let quantiser = |scale: &str| {
         let text = format!(
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.pitch.quantise@1", params: {{"scale": {own:?}}})])"#
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.pitch.quantise@1", params: {{"scale": {scale:?}}})])"#
         );
         let mut ui = Ui::with_app(crate::tests::app_with_text(&text));
         ui.resize(1440.0, 900.0);
@@ -491,8 +491,8 @@ fn the_quantiser_shows_its_own_scale() {
         let panel = &ui.app().session.scene.module(1).expect("the tile").panel;
         (panel.width, panel.height)
     };
-    let mut patch = quantiser(0.0);
-    let mut own = quantiser(1.0);
+    let mut patch = quantiser("Patch");
+    let mut own = quantiser("Own");
     assert_eq!((size(&patch), size(&own)), ((16, 2), (16, 10)));
     assert!(
         !patch.a11y_tree().has_part_under(&grid),

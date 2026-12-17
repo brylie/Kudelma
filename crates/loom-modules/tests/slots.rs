@@ -1305,7 +1305,7 @@ fn open_chain(effect_2_mix: f32) -> String {
         ("effect 2 mix", effect_2_mix),
         ("effect 3 mix", 0.0),
     ] {
-        instance.params.insert(name.to_string(), mix);
+        instance.params.insert(name.to_string(), mix.into());
     }
     patch.to_ron().expect("writes")
 }

@@ -24,7 +24,7 @@ Patch(
         // assignments move.
         PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}),
         // LFO: a free-running sine at 2 Hz (shape 0 is sine).
-        PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 2.0, "shape": 0.0}),
+        PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 2.0, "shape": "Sine"}),
         // Filter envelope. It reaches the cutoff only through an assignment.
         PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),
         // Amplitude envelope and an Amplifier as the VCA.

@@ -90,10 +90,10 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Note And Tail"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@2", params: {"note": 12}),
-        PatchModule(id: 2, kind: "loom.gate.shaper@2", params: {"length_mode": 1, "note": 18}),
+        PatchModule(id: 1, kind: "loom.clock.clock@2", params: {"note": "1/4"}),
+        PatchModule(id: 2, kind: "loom.gate.shaper@2", params: {"length_mode": "Notes", "note": "1/16"}),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.triangle@1"),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
         PatchModule(id: 7, kind: "loom.level.amplifier@1"),

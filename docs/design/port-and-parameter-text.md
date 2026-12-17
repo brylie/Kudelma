@@ -47,7 +47,7 @@ params: &[
 
 1. **Every field is named and required.** There is no `new()`. *Why:* a missing field is then a compile error, and rust-analyzer shows it while typing. With five positional numbers, it was hard to tell the minimum from the default.
 2. **Optional parameter settings live in `ParamOptions`.** Start from `ParamOptions::DEFAULT` and change them with builder methods such as `.integer()` and `.logarithmic()`. *Why:* a new option later then breaks no module. `ParamSpec` as a whole has no default, because the label and description must always be written. It is a constant, not `Default::default()`, because descriptors are `static`.
-3. **Labels and descriptions are not stable IDs.** Reword them whenever it helps. *Why:* patch files store only names, so a new text never breaks a patch. Translation can look text up by module ID plus name.
+3. **Labels and descriptions are not stable IDs.** Reword them whenever it helps. *Why:* patch files store only names, so a new text never breaks a patch. A choice's name is the exception: files hold it ([Choices go by name](#choices-go-by-name)). Translation can look text up by module ID plus name.
 4. **A label is a short display name in sentence case**, usually one or two words: "Bend range", "Low cut". Acronyms, symbols, and units keep their capitals (MIDI, LFO, Q, dB, Hz). Choice names follow the same rule. Text that names a label copies it as shown. *Why:* it sits under a knob on a tile, and one rule for labels and choices reads calmly (ADR-0075).
 5. **A description is one short sentence that fits a tooltip.** Follow the writing style in AGENTS.md: plain words, no em dashes. Longer theory goes in an explainer in `docs/learn/` and in the help page. *Why:* many readers use English as a second language, and a tooltip has little room.
 6. **A port's shown label can come from module data.** Only where the module declares it, as the Automation module does for its lanes; one function gives the shown label to every view, and the descriptor's label stays the port's name ([automation lanes](automation-lanes.md#a-port-label-from-module-data), ADR-0077). Agreed, not built: M3.5.
@@ -162,7 +162,7 @@ The table, in family order. It matches `CATEGORIES`.
 
 **Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `every_allowlist_entry_names_a_real_key` in `crates/loom-modules/src/tests.rs`, `saved_values_follow_their_unit` in `crates/loom-modules/src/tests/mappings.rs`, and `a_percent_reads_the_value_times_100` in `crates/loom-core/src/descriptor/param/tests.rs`.
 
-A patch file saves each parameter as one number. These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
+A patch file saves each parameter as one number, or as the name of a choice ([Choices go by name](#choices-go-by-name)). These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
 
 ### Names for level and gain
 
@@ -191,6 +191,17 @@ For the parameters of modules a player can add, the label says what the control 
 7. **A note is saved in semitones from middle C and reads as its name.** `.reads_as_note()` shows 0 as "C4" and 4 as "E4", and a value between two notes with its cents, "E4 +30¢". A typed name sets the value: "E4", "c#3", "Db3", "C-1". A typed number is semitones. Key state's Key and Note filter's two ends read this way. *Why:* a player watching a key thinks "E4", not "+4 st", and the saved number stays the one pitch maths uses (navigator, #1171 review).
 8. **A value of 0 that means something other than a number reads as a word.** `.reads_zero_as("All")` shows a MIDI channel of 0, which listens to every channel, as "All", and a typed "All" sets 0. Every other value reads as a number. Every MIDI channel parameter reads this way. *Why:* "0" is no channel, and a player should not have to read the description to learn it listens to all.
 
+### Choices go by name
+
+A parameter with choices is saved as the name the player sees, in quotes: `"shape": "Triangle"`, `"loop": "On"` ([ADR-0092](../adr/0092-a-patch-file-names-a-choice.md)). *Why:* a list can then be put in another order, or grow in the middle, and every patch still means the same choice.
+
+1. **It holds everywhere a file keeps a parameter's value:** a module's `params`, the `params` of a sub-patch instance whose exposed item is a choice, what a slot holds, and the clipboard. The engine, the control channel, a control range, a modulation depth, a MIDI range, and a sub-patch's spread use the number, which is the place in the list.
+2. **A value that does not fit stops the patch from loading,** with a message that names the module, the parameter, and what it takes. That is a name the list does not have, a number on a parameter with choices, or a name on a parameter without. *Why not take the nearest or the default:* the patch would play something nobody chose, and the next save would keep it.
+3. **A part swapped into a slot keeps its own value** where it has no choice of the name the part before it had. *Why:* parts differ, and a swap during a performance is never refused for it.
+4. **A module this build does not know keeps its names as the file wrote them** ([unknown modules](unknown-modules.md)).
+5. **No two choices of one parameter have the same name.** The registry refuses the module.
+6. **Renaming or removing a choice breaks the patches that use it.** Before the first release, change every patch in the same pull request.
+
 ### Keys
 
 A key is a port, parameter, display, or data-slot name (ADR-0075).
@@ -208,6 +219,9 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 - [x] No parameter has the unit "%"; every percent parameter lies within -1 to 1, except a listed factor shown past 100% (test over the registry). Implemented: `saved_values_follow_their_unit`, and `literal_shares_and_trims_are_in_their_saved_unit` for numbers written in the source.
 - [x] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry). Implemented: `saved_values_follow_their_unit`.
 - [x] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test). Implemented: `a_percent_reads_the_value_times_100`.
+- [x] A choice is saved and read by its name, also through nested sub-patches, and a list in another order gives the same choice (`saved_values/tests.rs` in `loom-patch`, `saved_value/tests.rs` in `loom-core`).
+- [x] A name the list does not have, a number on a parameter with choices, and a name on a parameter without are refused, with the reason (the same tests).
+- [x] Two choices with the same name are refused by the registry (`descriptor/param/tests.rs`).
 - [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.
 - [x] A note value reads "C4" at 0 and "E4" at 4, takes a typed name or number, and gives its saved range first; a MIDI channel reads "All" at 0 and takes a typed "All" (test). Implemented: `a_note_value_reads_and_is_typed_as_a_name`, `a_word_for_zero_reads_and_is_typed`, `note_values_and_zero_words_are_checked`.
 - [x] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test). Implemented: `an_old_key_or_an_old_version_does_not_load_as_the_new_one`.

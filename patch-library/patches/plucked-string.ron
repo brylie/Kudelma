@@ -22,7 +22,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {
             "attack": 0.001,
             "decay": 0.02,
-            "mode": 1.0,
+            "mode": "AD",
         }),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.6}),

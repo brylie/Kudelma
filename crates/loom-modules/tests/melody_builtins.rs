@@ -8,7 +8,7 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, OutputSafety, SavedValue, create_engine};
 use loom_modules::{clock, io, mix};
 use loom_patch::{Patch, PatchCable, PatchModule};
 
@@ -33,12 +33,12 @@ const BAR_RESET: u32 = 97;
 
 /// The example `name` with the tile's `pitch` on the left and its `gate` on
 /// the right, its exposed items set to `params`, and nothing else sounding.
-fn patch(name: &str, params: &[(&str, f32)]) -> Patch {
+fn patch(name: &str, params: &[(&str, SavedValue)]) -> Patch {
     let mut patch = common::load_patch(&patch_path(name));
     patch.modules.retain(|m| m.id == TILE || m.id == TRANSPORT);
     let tile = patch.modules.iter_mut().find(|m| m.id == TILE).expect("the tile");
-    for &(name, value) in params {
-        tile.params.insert(name.into(), value);
+    for (name, value) in params {
+        tile.params.insert((*name).into(), value.clone());
     }
     patch.modules.push(PatchModule::new(JOIN, mix::JOIN.kind()));
     patch.modules.push(PatchModule::new(OUT, io::AUDIO_OUT.kind()));
@@ -102,7 +102,7 @@ fn scale_melody_plays_semitones_in_its_range() {
     );
     assert_ne!(
         line,
-        notes(&patch("scale-melody.ron", &[("seed", 2.0)]), 512),
+        notes(&patch("scale-melody.ron", &[("seed", SavedValue::Number(2.0))]), 512),
         "the seed picks the line"
     );
 }
@@ -113,11 +113,23 @@ fn scale_melody_plays_semitones_in_its_range() {
 #[test]
 fn scale_melody_follows_lowest_and_span_and_walks() {
     on_semitones(
-        &notes(&patch("scale-melody.ron", &[("lowest", 12.0), ("span", 6.0)]), 512),
+        &notes(
+            &patch(
+                "scale-melody.ron",
+                &[("lowest", SavedValue::Number(12.0)), ("span", SavedValue::Number(6.0))],
+            ),
+            512,
+        ),
         0.1,
         0.15,
     );
-    let walk = notes(&patch("scale-melody.ron", &[("mode", 1.0), ("walk size", 0.1)]), 512);
+    let walk = notes(
+        &patch(
+            "scale-melody.ron",
+            &[("mode", "Walk".into()), ("walk size", SavedValue::Number(0.1))],
+        ),
+        512,
+    );
     on_semitones(&walk, 0.0, 0.2);
     for pair in walk.windows(2) {
         assert!((pair[1] - pair[0]).abs() <= 0.02 + SEMITONE, "a walk step: {pair:?}");
@@ -128,13 +140,25 @@ fn scale_melody_follows_lowest_and_span_and_walks() {
 /// with change it drifts away from that loop.
 #[test]
 fn changing_melody_repeats_then_drifts() {
-    let fixed = notes(&patch("changing-melody.ron", &[("change", 0.0), ("length", 8.0)]), 512);
+    let fixed = notes(
+        &patch(
+            "changing-melody.ron",
+            &[("change", SavedValue::Number(0.0)), ("length", SavedValue::Number(8.0))],
+        ),
+        512,
+    );
     on_semitones(&fixed, 0.0, 0.2);
     assert!(distinct(&fixed) >= 3, "the loop has a tune: {fixed:?}");
     for i in 8..fixed.len() {
         assert_eq!(fixed[i], fixed[i - 8], "note {i} repeats the loop");
     }
-    let drifting = notes(&patch("changing-melody.ron", &[("change", 0.5), ("length", 8.0)]), 512);
+    let drifting = notes(
+        &patch(
+            "changing-melody.ron",
+            &[("change", SavedValue::Number(0.5)), ("length", SavedValue::Number(8.0))],
+        ),
+        512,
+    );
     on_semitones(&drifting, 0.0, 0.2);
     assert!(
         (8..drifting.len()).any(|i| drifting[i] != drifting[i - 8]),
@@ -146,7 +170,13 @@ fn changing_melody_repeats_then_drifts() {
 #[test]
 fn changing_melody_follows_lowest_and_span() {
     on_semitones(
-        &notes(&patch("changing-melody.ron", &[("lowest", -12.0), ("span", 6.0)]), 512),
+        &notes(
+            &patch(
+                "changing-melody.ron",
+                &[("lowest", SavedValue::Number(-12.0)), ("span", SavedValue::Number(6.0))],
+            ),
+            512,
+        ),
         -0.1,
         -0.05,
     );
@@ -156,7 +186,7 @@ fn changing_melody_follows_lowest_and_span() {
 /// every bar, eight eighth notes.
 fn reset_every_bar(mut patch: Patch) -> Patch {
     let mut bar = PatchModule::new(BAR_RESET, clock::CLOCK.kind());
-    bar.params.insert("note".into(), 6.0);
+    bar.params.insert("note".into(), "1 bar".into());
     patch.modules.push(bar);
     patch.cables.push(PatchCable {
         from: (BAR_RESET, "trigger".into()),
@@ -171,7 +201,7 @@ fn reset_every_bar(mut patch: Patch) -> Patch {
 fn reset_repeats_the_line() {
     for (name, params) in [
         ("scale-melody.ron", &[][..]),
-        ("changing-melody.ron", &[("change", 0.5)][..]),
+        ("changing-melody.ron", &[("change", SavedValue::Number(0.5))][..]),
     ] {
         let line = notes(&reset_every_bar(patch(name, params)), 512);
         assert!(distinct(&line[..8]) >= 3, "{name} has a tune: {line:?}");

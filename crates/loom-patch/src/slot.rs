@@ -16,7 +16,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use crate::{Exposed, INPUT_KIND, OUTPUT_KIND, PatchData, PatchModule, SubPatch};
-use loom_core::{ParamKind, Registry, RoleDescriptor, RoleMismatch, SignalType};
+use loom_core::{ParamKind, Registry, RoleDescriptor, RoleMismatch, SavedValue, SignalType};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -56,8 +56,8 @@ impl std::fmt::Display for PartKey {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Held {
     /// Parameter values by the part's own names. Omitted when empty.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub params: BTreeMap<String, f32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "crate::saved_values")]
+    pub params: BTreeMap<String, SavedValue>,
     /// Selected control ranges by the part's own names, as `(min, max)`.
     /// Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -85,8 +85,8 @@ pub struct Slot {
     /// role parameter name, so the next part swapped in takes them, as a
     /// swap between two parts carries them (sub-patches.md, Empty slots).
     /// Omitted when empty; ignored while the slot holds a part.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub values: BTreeMap<String, f32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "crate::saved_values")]
+    pub values: BTreeMap<String, SavedValue>,
 }
 
 impl Slot {

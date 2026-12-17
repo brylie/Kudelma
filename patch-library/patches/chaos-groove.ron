@@ -157,7 +157,7 @@ Patch(
         // 120 BPM), near r = 3.7, where it is chaotic but leans on a few values.
         PatchModule(id: 3, kind: "loom.pattern.iterated-map@1", params: {"rate": 8.0, "chaos": 0.75}, position: Some((0.0, 0.0))),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", label: Some("Two octaves"), params: {"factor": 0.2, "offset": -0.2}, position: Some((345.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.pitch.quantise@1", params: {"mode": 1.0}, position: Some((570.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.pitch.quantise@1", params: {"mode": "On trigger"}, position: Some((570.0, 0.0))),
         PatchModule(id: 6, kind: "loom.route.send@1", label: Some("Send notes"), data: {"name": Text("notes")}, position: Some((870.0, 0.0))),
         // The accents: a curve drawn over each beat, strong on the beat and on
         // its last sixteenth.
@@ -183,10 +183,10 @@ Patch(
         PatchModule(id: 20, kind: "loom.osc.saw@1", position: Some((1140.0, 945.0))),
         PatchModule(id: 21, kind: "loom.level.factor-offset@1", label: Some("Cutoff span"), params: {"factor": 0.3}, position: Some((1140.0, 1350.0))),
         PatchModule(id: 22, kind: "loom.filter.multimode@2", params: {"cutoff": 600.0, "resonance": 0.5}, position: Some((1470.0, 945.0))),
-        PatchModule(id: 23, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 0.002, "decay": 0.15}, position: Some((1470.0, 1500.0))),
+        PatchModule(id: 23, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.002, "decay": 0.15}, position: Some((1470.0, 1500.0))),
         PatchModule(id: 24, kind: "loom.level.amplifier@1", label: Some("Saw level"), params: {"gain": 0.12}, position: Some((1875.0, 945.0))),
         PatchModule(id: 25, kind: "loom.mix.mixer@1", params: {"level1": 0.8, "level2": 0.8}, position: Some((2280.0, 585.0))),
-        PatchModule(id: 26, kind: "loom.fx.delay@2", params: {"time_mode": 1.0, "note": 16.0, "feedback": 0.3, "mix": 0.2, "spread": 0.8}, position: Some((2520.0, 585.0))),
+        PatchModule(id: 26, kind: "loom.fx.delay@2", params: {"time_mode": "Notes", "note": "1/8 dotted", "feedback": 0.3, "mix": 0.2, "spread": 0.8}, position: Some((2520.0, 585.0))),
         PatchModule(id: 27, kind: "loom.io.audio-out@1", position: Some((2940.0, 585.0))),
     ],
     cables: [

@@ -374,7 +374,10 @@ fn role_values_carry_through_an_empty_slot_and_a_reload() {
     hierarchy.sync(&mut controller).unwrap();
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(hierarchy.slot(filter).unwrap().values.get("cutoff"), Some(&640.0));
+    assert_eq!(
+        hierarchy.slot(filter).unwrap().values.get("cutoff"),
+        Some(&loom_core::SavedValue::Number(640.0))
+    );
     // Saved and loaded again, the empty slot still holds the value.
     let text = written(&hierarchy, &controller).to_ron().unwrap();
     assert!(text.contains("values"), "{text}");
@@ -407,7 +410,7 @@ fn slot_values_keep_only_role_parameters_on_load() {
     let (_, hierarchy) = load(&Patch::from_ron(&text).unwrap());
     let filter = hierarchy.id_at(&ModulePath::root(), 9).unwrap();
     let values = &hierarchy.slot(filter).unwrap().values;
-    assert_eq!(values.get("cutoff"), Some(&640.0));
+    assert_eq!(values.get("cutoff"), Some(&loom_core::SavedValue::Number(640.0)));
     assert_eq!(values.get("slope"), None, "Slope is not a Filter role parameter");
 }
 

@@ -245,8 +245,8 @@ fn example_button_saves_the_old_patch_when_requested() {
         .app_mut()
         .send(Message::Question(QuestionMessage::Answer(Answer::Save)));
     let saved = crate::patch_file::load(&destination).expect("old patch was saved");
-    let gain = saved.modules.iter().find(|module| module.id == 5).unwrap().params["gain"];
-    assert_eq!(gain, value);
+    let gain = &saved.modules.iter().find(|module| module.id == 5).unwrap().params["gain"];
+    assert_eq!(gain.number(), Some(value));
     assert!(
         ui.app().session.document.file().is_none(),
         "the example is an untitled copy"

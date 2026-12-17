@@ -548,7 +548,7 @@ fn a_placeholder_inside_a_definition_keeps_its_links() {
     let unknown = shimmer.module.unknown.as_ref().expect("a placeholder");
     assert_eq!(unknown.inputs, ["input"]);
     assert_eq!(unknown.outputs, ["output"]);
-    assert_eq!(unknown.params["size"], 0.9);
+    assert_eq!(unknown.params["size"], loom_core::SavedValue::Number(0.9));
     assert!(
         unknown.parameters.contains(&"tone".to_string()),
         "{:?}",
@@ -873,7 +873,7 @@ fn a_moved_value_reads_in_the_saved_mode_s_span() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.distort.drive@2", params: {"mode": 5.0, "drive": 1.5}),
+        PatchModule(id: 1, kind: "loom.distort.drive@2", params: {"mode": "Fuzz", "drive": 1.5}),
     ],
     cables: [],
     exposed: [

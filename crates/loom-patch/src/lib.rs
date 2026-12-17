@@ -29,6 +29,7 @@
 
 #![warn(missing_docs)]
 
+use loom_core::SavedValue;
 use loom_core::{
     Graph, InputRef, LoomError, MidiEncoding, MidiMappingOptions, MidiMode, ModuleId, ModuleNames, OutputRef, Polarity,
     Registry,
@@ -43,6 +44,7 @@ pub use data::{
 };
 mod level;
 mod prepare;
+mod saved_values;
 pub use prepare::PreparedPatch;
 pub mod metadata;
 pub use metadata::Metadata;
@@ -149,9 +151,10 @@ pub struct PatchModule {
     /// Optional user label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// Parameter values by name. Missing parameters use their defaults.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub params: BTreeMap<String, f32>,
+    /// Parameter values by name. Missing parameters use their defaults. A
+    /// parameter with choices holds the name of one (ADR-0092).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", with = "crate::saved_values")]
+    pub params: BTreeMap<String, SavedValue>,
     /// Position on the canvas, for the editor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<(f32, f32)>,
@@ -441,6 +444,15 @@ pub enum PatchError {
         module: u32,
         /// Parameter name.
         param: String,
+    },
+    /// A value its parameter cannot take: a name that is not one of its
+    /// choices, a number where a name belongs, or a name where a number does.
+    #[error("module {module}: {problem}")]
+    BadValue {
+        /// Module ID in the patch.
+        module: u32,
+        /// What is wrong, naming the parameter and what it takes.
+        problem: String,
     },
     /// An instance names a definition the `subpatches` table does not have.
     #[error("module {module}: there is no sub-patch `{key}`")]

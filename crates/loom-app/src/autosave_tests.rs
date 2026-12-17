@@ -683,7 +683,7 @@ fn a_copy_leaves_an_open_draft_out() {
         .modules
         .iter()
         .find(|m| m.id == 4)
-        .and_then(|m| m.params.get("resonance").copied());
+        .and_then(|m| m.params.get("resonance").and_then(loom_core::SavedValue::number));
     assert_eq!(resonance, Some(0.195737), "not the 0.5 being typed");
     assert!(app.session.value_draft.is_some(), "the draft is still open");
 }
@@ -756,6 +756,6 @@ fn focus_leaving_a_field_lets_autosave_copy_its_draft() {
         .modules
         .iter()
         .find(|m| m.id == 4)
-        .and_then(|m| m.params.get("resonance").copied());
+        .and_then(|m| m.params.get("resonance").and_then(loom_core::SavedValue::number));
     assert_eq!(resonance, Some(0.5), "the copy holds the committed draft");
 }

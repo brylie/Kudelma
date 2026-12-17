@@ -41,7 +41,7 @@ fn the_spec_example_round_trips() {
     let instance = &patch.modules[0];
     assert!(instance.is_instance());
     assert_eq!(instance.subpatch.as_deref(), Some("voice"));
-    assert_eq!(instance.params["cutoff"], 1200.0);
+    assert_eq!(instance.params["cutoff"], loom_core::SavedValue::Number(1200.0));
 
     let text = patch.to_ron().unwrap();
     assert_eq!(Patch::from_ron(&text).unwrap(), patch);

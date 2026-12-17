@@ -35,7 +35,7 @@ use crate::{
     SUBPATCH_KIND, Slot, SubPatch, unique_name,
 };
 use behind::{InputStep, Step};
-use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry};
+use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry, SavedValue};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 mod modes;
@@ -143,7 +143,7 @@ pub struct Instance {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Stored {
     /// The value written in the definition, if any.
-    pub value: Option<f32>,
+    pub value: Option<SavedValue>,
     /// The control range written in the definition, if any.
     pub range: Option<(f32, f32)>,
 }
@@ -754,7 +754,7 @@ fn defaults_of(definition: &SubPatch, registry: &Registry) -> BTreeMap<(u32, Str
             }
         };
         let stored = Stored {
-            value: member.params.get(&param).copied(),
+            value: member.params.get(&param).cloned(),
             range: member.ranges.get(&param).copied(),
         };
         defaults.insert((exposed.module, through.to_string()), stored);
@@ -769,9 +769,9 @@ fn path_of_member(level: &ModulePath, lid: u32) -> ModulePath {
 
 /// Writes a stored value and range into a module entry.
 fn apply_stored(module: &mut PatchModule, param: &str, stored: &Stored) {
-    match stored.value {
+    match &stored.value {
         Some(value) => {
-            module.params.insert(param.to_string(), value);
+            module.params.insert(param.to_string(), value.clone());
         }
         None => {
             module.params.remove(param);

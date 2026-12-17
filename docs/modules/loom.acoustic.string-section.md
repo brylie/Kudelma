@@ -99,7 +99,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Eight Violas"),
     modules: [
-        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 0.1, "shape": 4.0}),
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 0.1, "shape": "Square"}),
         PatchModule(id: 2, kind: "loom.acoustic.string-section@1"),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],

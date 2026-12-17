@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.osc.wavetable@1", params: {"octave": -1, "position": 0.5}, data: {
             "table": Buffer(builtin: "harmonics"),
         }),
-        PatchModule(id: 2, kind: "loom.mod.lfo@1", params: {"sync": 1, "cycles": 2, "shape": 1}),
+        PatchModule(id: 2, kind: "loom.mod.lfo@1", params: {"sync": "Synced", "cycles": 2, "shape": "Triangle"}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],
     cables: [

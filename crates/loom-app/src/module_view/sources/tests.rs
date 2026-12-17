@@ -132,7 +132,7 @@ fn a_driven_audio_out_is_silent() {
     let source = cable.map(|c| c.from.0).expect("the jack is patched");
     let source = patch.modules.iter().find(|m| m.id == source).unwrap();
     assert_eq!(source.kind, math::CONSTANT.kind());
-    assert_eq!(source.params.get("value"), Some(&0.0));
+    assert_eq!(source.params.get("value"), Some(&loom_core::SavedValue::Number(0.0)));
     // `heard` checks that the engine plays zeros.
     assert!(heard(out).is_empty(), "it has no outputs");
     // No other driven patch holds an audio output at all.

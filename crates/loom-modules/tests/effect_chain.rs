@@ -24,7 +24,7 @@ fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
     let mut patch = common::load_patch(&patch_path("effect-chain.ron"));
     let instance = patch.modules.iter_mut().find(|m| m.id == 5).expect("the chain tile");
     for (n, mix) in mixes.iter().enumerate() {
-        instance.params.insert(format!("effect {} mix", n + 1), *mix);
+        instance.params.insert(format!("effect {} mix", n + 1), (*mix).into());
     }
     edit(&mut patch);
     patch

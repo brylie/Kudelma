@@ -89,7 +89,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.filter.formant@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"sync": 0, "rate": 0.3, "shape": 0}),
+        PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"sync": "Free", "rate": 0.3, "shape": "Sine"}),
         PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.033}),
     ],
     cables: [

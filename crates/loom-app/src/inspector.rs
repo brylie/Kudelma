@@ -336,8 +336,8 @@ pub struct UnknownRows {
     pub kind: String,
     /// The saved label or its unapplied inspector draft.
     pub label: String,
-    /// Saved parameter values.
-    pub params: Vec<(String, f32)>,
+    /// Saved parameter values, as the file holds them.
+    pub params: Vec<(String, String)>,
     /// Existing modulation and MIDI links.
     pub links: Vec<UnknownLink>,
 }
@@ -1703,7 +1703,7 @@ impl App {
                 params: unknown
                     .params
                     .iter()
-                    .map(|(name, value)| (name.clone(), *value))
+                    .map(|(name, value)| (name.clone(), value.to_string()))
                     .collect(),
                 links,
             });

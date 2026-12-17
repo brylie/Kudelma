@@ -1,0 +1,155 @@
+//! Choices in a patch file go by name (ADR-0092).
+
+use crate::{FlatIds, Hierarchy, Layout, Patch, PatchError};
+use loom_core::{Controller, EngineConfig, ParamSpec, SavedValue, create_engine, param_index};
+use loom_modules::filter::slope::SLOPE as HELD;
+use loom_modules::lfo::LFO;
+
+/// Loads `text`.
+fn load(text: &str) -> Result<(Controller, Hierarchy), PatchError> {
+    let patch = Patch::from_ron(text)?;
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let mut ids = FlatIds::new();
+    patch.load_with_ids(&mut parts.controller, &mut ids)?;
+    let hierarchy = Hierarchy::from_patch(&patch, parts.controller.graph(), ids, parts.controller.registry())?;
+    Ok((parts.controller, hierarchy))
+}
+
+/// The patch a save writes.
+fn written((controller, hierarchy): &(Controller, Hierarchy)) -> Patch {
+    hierarchy.unflatten(controller.graph(), |_| Layout::default())
+}
+
+/// One LFO with these parameters.
+fn lfo(params: &str) -> String {
+    format!(r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {{{params}}})])"#)
+}
+
+/// The refusal of one LFO with these parameters.
+fn refused(params: &str) -> String {
+    match load(&lfo(params)) {
+        Ok(_) => panic!("{params} loaded"),
+        Err(error) => error.to_string(),
+    }
+}
+
+/// A choice is read by its name, and saved by it, next to plain numbers.
+#[test]
+fn a_choice_is_saved_by_its_name() {
+    let saved = written(&load(&lfo(r#""shape": "Triangle", "rate": 2.5"#)).unwrap());
+    assert_eq!(saved.modules[0].params["shape"], SavedValue::from("Triangle"));
+    assert_eq!(saved.modules[0].params["rate"], SavedValue::Number(2.5));
+    let text = saved.to_ron().unwrap();
+    assert!(text.contains(r#""shape": "Triangle""#), "{text}");
+    assert!(text.contains(r#""rate": 2.5"#), "{text}");
+    assert_eq!(Patch::from_ron(&text).unwrap(), saved);
+}
+
+/// A choice that does not exist, a place in the list, and a name on a knob
+/// are each refused, with the module, the parameter, and what it takes.
+#[test]
+fn a_value_that_does_not_fit_is_refused() {
+    let unknown = refused(r#""shape": "Wobble""#);
+    assert!(
+        unknown.starts_with("module 1: `shape` has no choice \"Wobble\": it is one of \"Sine\""),
+        "{unknown}"
+    );
+    let place = refused(r#""shape": 1.0"#);
+    assert!(
+        place.starts_with("module 1: `shape` takes the name of a choice, not 1"),
+        "{place}"
+    );
+    assert_eq!(
+        refused(r#""rate": "Fast""#),
+        "module 1: `rate` takes a number, not \"Fast\""
+    );
+    assert!(refused(r#""shape": ["Sine"]"#).contains("a number, or the name of a choice in quotes"));
+}
+
+/// A module this build does not know keeps its names as they were.
+#[test]
+fn an_unknown_module_keeps_its_names() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "future.bow@1", params: {"technique": "Ricochet", "size": 0.9})])"#;
+    let saved = written(&load(text).unwrap());
+    assert_eq!(saved.modules[0].params["technique"], SavedValue::from("Ricochet"));
+    assert_eq!(saved.modules[0].params["size"], SavedValue::Number(0.9));
+}
+
+/// Two levels around an LFO, each exposing its Shape. The inner one offers
+/// the second to the third choice.
+fn nested(outer: &str) -> String {
+    format!(
+        r#"Patch(version: 1, subpatches: {{
+            "in": SubPatch(metadata: Metadata(name: "In"),
+                exposed: [Exposed(name: "Wave", module: 1, param: "shape", range: Some((1.0, 2.0)))],
+                modules: [PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {{"shape": "Sine"}})]),
+            "out": SubPatch(metadata: Metadata(name: "Out"),
+                exposed: [Exposed(name: "Form", module: 1, param: "Wave")],
+                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in"))]),
+        }}, modules: [
+            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("out"), params: {{{outer}}}),
+        ])"#
+    )
+}
+
+/// A sub-patch's tile saves the choice behind it by name, through any depth,
+/// and a range on the way holds it.
+#[test]
+fn a_sub_patch_saves_the_choice_behind_it() {
+    const SHAPE: ParamSpec = LFO.params[param_index!(LFO, "shape")];
+    let shapes = SHAPE.options.choices;
+    for (asked, plays) in [(shapes[1], 1), (shapes[2], 2), (shapes[0], 1), (shapes[3], 2)] {
+        let loaded = load(&nested(&format!(r#""Form": {asked:?}"#))).unwrap();
+        let saved = written(&loaded);
+        assert_eq!(
+            saved.modules[0].params["Form"],
+            SavedValue::from(shapes[plays]),
+            "{asked}"
+        );
+        let inner = &saved.subpatches["in"].modules[0];
+        assert_eq!(inner.params["shape"], SavedValue::from("Sine"), "the definition's own");
+        let playing = loaded.0.graph().nodes().next().unwrap().1.params[param_index!(LFO, "shape")];
+        assert_eq!(playing, plays as f32, "{asked}");
+    }
+    let error = load(&nested(r#""Form": "Wobble""#))
+        .err()
+        .expect("no such choice")
+        .to_string();
+    assert!(error.contains("`shape` has no choice \"Wobble\""), "{error}");
+    assert!(load(&nested(r#""Form": 1.0"#)).is_err(), "a place in the list");
+}
+
+/// A slot with an empty part that holds a filter with these parameters.
+fn holding(params: &str) -> String {
+    format!(
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.slot@1",
+            slot: Some(Slot(role: "loom.role.filter@1", held: {{
+                Module("loom.filter.HELD"): Held(params: {{{params}}}),
+            }})))])"#
+    )
+    .replace("loom.filter.HELD", &HELD.kind())
+}
+
+/// What a slot holds for a part that is out goes by name too, and a value
+/// that does not fit is found when the patch loads.
+#[test]
+fn a_slot_holds_choices_by_name() {
+    let list = HELD
+        .params
+        .iter()
+        .find(|spec| !spec.options.choices.is_empty())
+        .unwrap();
+    let choice = list.options.choices[1];
+    let text = holding(&format!("{:?}: {choice:?}", list.name));
+    let saved = written(&load(&text).unwrap());
+    let held = &saved.modules[0].slot.as_ref().unwrap().held;
+    assert_eq!(
+        held.values().next().unwrap().params[list.name],
+        SavedValue::from(choice)
+    );
+    let place = load(&holding(&format!("{:?}: 1.0", list.name)))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(place.contains("takes the name of a choice, not 1"), "{place}");
+}

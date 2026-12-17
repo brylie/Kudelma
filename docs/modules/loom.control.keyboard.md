@@ -73,7 +73,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Keys to Saw"),
     modules: [
-        PatchModule(id: 1, kind: "loom.control.keyboard@1", params: {"voices": 4, "mode": 0}),
+        PatchModule(id: 1, kind: "loom.control.keyboard@1", params: {"voices": 4, "mode": "Oldest"}),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1"),
         PatchModule(id: 4, kind: "loom.level.amplifier@1"),

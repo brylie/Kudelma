@@ -23,11 +23,11 @@ Patch(
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((105.0, -300.0))),
         PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((330.0, -300.0))),
         // Show as Note.
-        PatchModule(id: 6, kind: "loom.display.number@1", params: {"show": 1.0}, position: Some((-480.0, -30.0))),
+        PatchModule(id: 6, kind: "loom.display.number@1", params: {"show": "Note"}, position: Some((-480.0, -30.0))),
         // Show as Pitch in Hz.
-        PatchModule(id: 7, kind: "loom.display.number@1", params: {"show": 2.0}, position: Some((-255.0, 225.0))),
+        PatchModule(id: 7, kind: "loom.display.number@1", params: {"show": "Pitch in Hz"}, position: Some((-255.0, 225.0))),
         // Show as Peak dB.
-        PatchModule(id: 8, kind: "loom.display.number@1", params: {"show": 3.0}, position: Some((330.0, -60.0))),
+        PatchModule(id: 8, kind: "loom.display.number@1", params: {"show": "Peak dB"}, position: Some((330.0, -60.0))),
         // Every patch has one transport (clock.md). Nothing here follows
         // it; it sits here as in every example, at 120 BPM, 4/4, running.
         PatchModule(id: 9, kind: "loom.clock.transport@1", position: Some((105.0, 225.0))),

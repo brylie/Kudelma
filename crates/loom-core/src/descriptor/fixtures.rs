@@ -4,7 +4,7 @@ use super::*;
 use crate::signal::SignalType;
 
 /// A parameter for test descriptors.
-pub(super) const fn param(name: &'static str, min: f32, max: f32, default: f32, unit: &'static str) -> ParamSpec {
+pub(crate) const fn param(name: &'static str, min: f32, max: f32, default: f32, unit: &'static str) -> ParamSpec {
     ParamSpec {
         name,
         label: name,
