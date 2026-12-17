@@ -1877,15 +1877,43 @@ fn a_pads_ring_hugs_its_square() {
         let clear = style.chrome.focus.gap + style.chrome.focus.width;
         assert!(left >= clear && area.y - ring.y >= clear, "{ring:?} clear of {area:?}");
         assert!(ring.x >= rect.x && ring.x + ring.width <= rect.x + rect.width);
-        // The stroke covers neither modulation bar, and stays in the cell:
-        // the pad draws no caption, so its square takes the caption row.
-        let stroke = style.chrome.focus.width;
+        // The stroke covers neither modulation bar, at 100% and below,
+        // where a stroke in screen pixels is wider in canvas units. The pad
+        // draws no caption, so its square takes the caption row: at 100%
+        // the ring stays in the cell, and below it reaches out only by the
+        // stroke's extra width, less than the tile's margin.
         let side = xy_bar(area, ControlPart::Second, 0.0, 1.0, style);
         let under = xy_bar(area, ControlPart::Main, 0.0, 1.0, style);
-        assert!(ring.x + stroke <= side.x, "{ring:?} clear of {side:?}");
-        let foot = ring.y + ring.height;
-        assert!(foot - stroke >= under.y + under.height, "{ring:?} clear of {under:?}");
-        assert!(foot <= rect.y + rect.height + 0.001, "{foot} in the cell");
+        for zoom in [1.0, 0.82, 0.5, 0.25] {
+            let px = 1.0 / zoom;
+            let ring = xy_focus_ring(rect, px, style);
+            let stroke = style.chrome.focus.width * px;
+            assert!(
+                ring.x + stroke <= side.x + 0.001,
+                "at {zoom}: {ring:?} clear of {side:?}"
+            );
+            let foot = ring.y + ring.height;
+            assert!(
+                foot - stroke >= under.y + under.height - 0.001,
+                "at {zoom}: {ring:?} clear of {under:?}"
+            );
+            assert!(
+                area.y - ring.y - stroke >= style.chrome.focus.gap * px - 0.001,
+                "at {zoom}"
+            );
+            let extra = stroke - style.chrome.focus.width + 0.001;
+            let cell = rect.expand(extra);
+            assert!(
+                ring.x >= cell.x && ring.x + ring.width <= cell.x + cell.width && foot <= cell.y + cell.height,
+                "at {zoom}: {ring:?} in {cell:?}"
+            );
+            assert!(extra < style.canvas.tile.padding, "at {zoom}: within the tile's margin");
+        }
+        assert_eq!(
+            xy_focus_ring(rect, 1.0, style),
+            ring,
+            "the canvas draws this ring at 100%"
+        );
     }
 }
 

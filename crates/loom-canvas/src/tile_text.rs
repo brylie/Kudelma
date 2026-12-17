@@ -784,12 +784,14 @@ pub fn port_label_at(scene: &crate::scene::Scene, style: &Style, point: Point) -
         })
 }
 
-/// `text` with the space between its number and its unit taken out,
-/// "300ms", as a value under a symbol shows it so a row of them reads the
-/// same. Text that is not a number and one unit stays as it is.
+/// `text` with the space between its number and its unit symbol taken
+/// out, "300ms", as a value under a symbol shows it so a row of them reads
+/// the same. Only a unit symbol closes up: a word such as "2 bars" keeps
+/// its space, since "2bars" reads as one word.
 pub fn closed_unit(text: &str) -> Cow<'_, str> {
+    const SYMBOLS: [&str; 7] = ["ms", "s", "Hz", "kHz", "dB", "%", "st"];
     match text.split_once(' ') {
-        Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && !unit.contains(' ') => {
+        Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && SYMBOLS.contains(&unit) => {
             format!("{number}{unit}").into()
         }
         _ => text.into(),

@@ -656,4 +656,6 @@ fn a_value_under_a_symbol_closes_its_unit() {
     assert_eq!(closed_unit("-6.0 dB"), "-6.0dB");
     assert_eq!(closed_unit("0.700"), "0.700");
     assert_eq!(closed_unit("Dark 40%"), "Dark 40%", "words are not a number and a unit");
+    assert_eq!(closed_unit("2 bars"), "2 bars", "a unit that is a word keeps its space");
+    assert_eq!(closed_unit("1/8 note"), "1/8 note");
 }

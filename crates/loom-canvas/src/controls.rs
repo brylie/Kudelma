@@ -1731,6 +1731,23 @@ pub fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -
     }
 }
 
+/// An XY pad's focus ring, round the square and the bars on its left and
+/// bottom edges, for a stroke `focus.width * px` wide, where `px` is one
+/// screen pixel in canvas units. The stroke is drawn in screen pixels, so
+/// below 100% zoom it is wider in canvas units, and the ring stands further
+/// out so the stroke still covers neither bar.
+pub(crate) fn xy_focus_ring(rect: Rect, px: f32, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let area = xy_area(rect, style);
+    let stroke = style.chrome.focus.width * px;
+    let away = controls.xy_bar_away + controls.xy_bar * 0.5 + stroke;
+    let over = style.chrome.focus.gap * px + stroke;
+    Rect::new(
+        Point::new(area.x - away, area.y - over),
+        Size::new(area.width + 2.0 * away, area.height + over + away),
+    )
+}
+
 /// Centre of a knob's dial: in the top rows of its 3 × 3 cell.
 pub(crate) fn knob_centre(rect: Rect, style: &Style) -> Point {
     Point::new(rect.x + rect.width * 0.5, rect.y + GRID + style.canvas.knob.drop)
@@ -1895,20 +1912,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // Round the square and the bars on its left and bottom edges, not
         // the cell, which is wider. Over the square there is no bar, only
         // the focus ring's own gap, so it is clear of what is above.
-        WidgetViewKind::XyPad { .. } => {
-            let area = xy_area(rect, style);
-            // The stroke lies wholly outside the modulation bars beside and
-            // under the square, so it covers neither of them.
-            let away = controls.xy_bar_away + controls.xy_bar * 0.5 + style.chrome.focus.width;
-            let over = style.chrome.focus.gap + style.chrome.focus.width;
-            (
-                Rect::new(
-                    Point::new(area.x - away, area.y - over),
-                    Size::new(area.width + 2.0 * away, area.height + over + away),
-                ),
-                plain.radius,
-            )
-        }
+        WidgetViewKind::XyPad { .. } => (xy_focus_ring(rect, 1.0, style), plain.radius),
         WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical, style), plain.radius),
         WidgetViewKind::Toggle { letter: Some(_), name } => (letter_button(rect, *name, style).expand(boxed.gap), boxed.radius),
         WidgetViewKind::Toggle { name, .. } => (toggle_track(rect, *name, style).expand(round.gap), round.radius),
