@@ -139,8 +139,9 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks each phase's rate offset and start. The same seed gives the same pattern."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Coupled::new(config))),
-    // A row of room between the knobs' names and the lights' names, so the
-    // two rows of words read apart.
+    // A row of room between the knobs' names and the lights, so the two
+    // rows read apart. Each light is numbered: the eye sees it fire, and
+    // hover and a screen reader keep "Fired 1".
     panel: Panel::new(
         12,
         7,
@@ -148,10 +149,10 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(1, 0, "rate"),
             Widget::knob(4, 0, "spread"),
             Widget::knob(7, 0, "pull"),
-            Widget::light(0, 4, "fired1"),
-            Widget::light(3, 4, "fired2"),
-            Widget::light(6, 4, "fired3"),
-            Widget::light(9, 4, "fired4"),
+            Widget::light(0, 4, "fired1").captioned("1"),
+            Widget::light(3, 4, "fired2").captioned("2"),
+            Widget::light(6, 4, "fired3").captioned("3"),
+            Widget::light(9, 4, "fired4").captioned("4"),
         ],
     )
     .beside_ports(),

@@ -54,7 +54,7 @@ pub fn surface_values(
                 Some((dragged_key, reach)) if *dragged_key == key => std::slice::from_ref(reach),
                 _ => all,
             };
-            let live = (target.kind.has_range() && all.iter().any(|r| r.enabled))
+            let live = (target.kind.shows_reach() && all.iter().any(|r| r.enabled))
                 .then(|| source.position(controller, target.module, target.index))
                 .flatten();
             let widget_value = WidgetValue {

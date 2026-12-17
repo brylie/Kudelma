@@ -1366,6 +1366,14 @@ impl WidgetKind {
         matches!(self, Self::Knob | Self::Fader { .. }) || self.is_two_numbers()
     }
 
+    /// True for a widget that shows an assignment's reach and the live
+    /// value: one with a range, or a number or symbol, which draws a bar
+    /// and an upright line that only show and are never dragged
+    /// (panel-widgets.md, Number, Modulation).
+    pub const fn shows_reach(&self) -> bool {
+        self.has_range() || matches!(self, Self::Number { .. })
+    }
+
     /// True for a widget that sets two numbers through their parameters'
     /// mappings (panel-widgets.md, Two numbers). It takes no typed value.
     pub const fn is_two_numbers(&self) -> bool {

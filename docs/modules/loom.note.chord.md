@@ -41,7 +41,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 | **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle, used in Phase mode or with a phase cable. |
 | **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps the lane plays. |
 | **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Moves every chord up or down by this many octaves. |
-| **Inversion** (`inversion`) | 0 to 3, whole numbers | 0 | How many of the lowest notes move up an octave, for steps set to Module setting. |
+| **Invert all** (`inversion`) | 0 to 3, whole numbers | 0 | How many of the lowest notes move up an octave, for steps set to Module setting. |
 | **Spread** (`spread`) | 0 to 3, whole numbers | 0 | How far the notes open up over the octaves, for steps set to Module setting. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | With fewer voices than notes, the oldest note is stolen first, often the 7th. |
 | **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
@@ -62,7 +62,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 - Number: **Steps** (`steps`)
 - Number: **Voices** (`voices`)
 - Number: **Octave** (`octave`)
-- Number: **Inversion** (`inversion`)
+- Number: **Invert all** (`inversion`)
 - Number: **Spread** (`spread`)
 - Select: **Mode** (`mode`)
 

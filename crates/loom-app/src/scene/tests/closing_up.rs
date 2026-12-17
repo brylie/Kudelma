@@ -65,9 +65,10 @@ fn a_mode_hides_the_controls_it_does_not_use() {
         ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
     );
     assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
-    // With Loop hidden, Mode is centred alone in its row.
+    // With Loop hidden, Mode and the Level light are centred in their row,
+    // a unit apart.
     let mode = ar.widgets.iter().find(|w| w.hover_title() == "Mode").unwrap();
-    assert_eq!(mode.x, 6);
+    assert_eq!(mode.x, 5);
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets
@@ -468,4 +469,24 @@ fn the_descriptor_gives_the_size_of_the_closed_up_panel() {
         }
     }
     assert!(smaller > 0, "some panel closes up");
+}
+
+/// A row that closes up keeps the room its layout left before a long
+/// caption: on Bars and Bells, a Marimba hides Beats, and Position still
+/// stands a unit clear of Hardness, so their names do not run together
+/// (panels.md, A shared place).
+#[test]
+fn a_closed_row_keeps_room_for_a_long_caption() {
+    let d = &loom_modules::acoustic::BARS_AND_BELLS;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let panel = panel_for(d, &values);
+    let at = |name: &str| {
+        panel
+            .widgets
+            .iter()
+            .find(|w| w.hover_title() == name && !w.hidden)
+            .unwrap()
+    };
+    let (hardness, position) = (at("Hardness"), at("Position"));
+    assert_eq!(position.x, hardness.x + 4, "a unit of room between the knobs");
 }

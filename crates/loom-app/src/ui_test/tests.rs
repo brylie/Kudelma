@@ -2303,8 +2303,8 @@ fn widget_of(ui: &Ui, module: ModuleId, param: &str) -> usize {
 }
 
 /// A number shows the base value as text and steps a whole number by one
-/// per drag step, even over 1000 values. While modulated, its mark is a dot
-/// and its text stays the base value (panel-widgets.md, Number).
+/// per drag step, even over 1000 values. While modulated, its mark is the
+/// reach bar, and its text stays the base value (panel-widgets.md, Number).
 #[test]
 fn a_number_steps_by_one_and_shows_the_base_value() {
     let mut ui = Ui::open("sine.ron");
@@ -2337,9 +2337,12 @@ fn a_number_steps_by_one_and_shows_the_base_value() {
         enabled: true,
         polarity: loom_core::Polarity::Unipolar,
     };
-    assert_eq!(
-        crate::modulation::mark(kind, &spec, 120.0, &[reach]),
-        loom_canvas::ModulationMark::Dot
+    assert!(
+        matches!(
+            crate::modulation::mark(kind, &spec, 120.0, &[reach]),
+            loom_canvas::ModulationMark::Range { low, high } if low < high
+        ),
+        "a reach bar, not a dot"
     );
 }
 

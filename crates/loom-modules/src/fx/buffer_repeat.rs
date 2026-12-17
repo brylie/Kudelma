@@ -156,9 +156,10 @@ pub static BUFFER_REPEAT: ModuleDescriptor = ModuleDescriptor {
         17,
         6,
         &[
-            Widget::select(0, 0, "time_mode").wide(7),
-            Widget::select(7, 0, "note").wide(7),
-            Widget::toggle(14, 0, "reverse").lettered("Rev").high(3),
+            // The button says its whole word: a cut word reads as a fault.
+            Widget::select(0, 0, "time_mode").wide(6),
+            Widget::select(6, 0, "note").wide(7),
+            Widget::toggle(13, 0, "reverse").lettered("Reverse").wide(4).high(3),
             Widget::knob(1, 3, "length"),
             Widget::knob(5, 3, "stop_time"),
             Widget::knob(9, 3, "mix"),

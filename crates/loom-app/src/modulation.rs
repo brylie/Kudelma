@@ -453,7 +453,7 @@ pub fn mark(kind: WidgetKind, spec: &ParamSpec, base: f32, reaches: &[Reach]) ->
     if reaches.iter().all(|r| !r.enabled) {
         return ModulationMark::Ring;
     }
-    if !kind.has_range() {
+    if !kind.shows_reach() {
         return ModulationMark::Dot;
     }
     let (low, high) = range_positions(spec, base, reaches);

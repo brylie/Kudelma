@@ -208,7 +208,9 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         },
         whole(
             "inversion",
-            "Inversion",
+            // Not "Inversion": the step's own list has that name, and this
+            // one turns every step set to Module setting.
+            "Invert all",
             "How many of the lowest notes move up an octave, for steps set to Module setting.",
             0.0,
             3.0,

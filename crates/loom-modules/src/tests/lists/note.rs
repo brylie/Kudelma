@@ -39,6 +39,9 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(note::STRUM, "time"), para
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // Left as they are by the audit's ruling (ADR-0076, Q9).
     AnyKey::Param(param!(note::CHORD, "read")),
+    // Labelled "Invert all" so it is not read as the step's own Inversion
+    // list; the key stays, as patch files hold it.
+    AnyKey::Param(param!(note::CHORD, "inversion")),
     // Chord's step reader, shared, so it keeps Chord's key.
     AnyKey::Param(param!(note::ARPEGGIATOR, "read")),
     // A sharp note name: the label writes `#`, which a key cannot hold.
