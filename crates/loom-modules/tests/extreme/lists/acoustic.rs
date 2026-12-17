@@ -28,10 +28,10 @@ const PLUCK_KEEPS: &str = "A pluck reads the velocity. A huge one is held to a f
 const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really strikes, and the skin rings on for a \
                             second or more, as a real one does.";
 
-/// Why a huge gate or velocity leaves a shaken instrument playing other hits.
-const HITS_MOVE_ON: &str = "A huge gate is a real rising edge and a huge velocity a full stroke, so the beads or the \
-                            stick really hit. Each hit draws the next random numbers, so the hits after it are \
-                            others of the same kind.";
+/// Why a huge gate, velocity, or motion leaves a shaken instrument playing other hits.
+const HITS_MOVE_ON: &str = "A huge gate is a real rising edge, a huge velocity a full stroke, and a huge motion a hard \
+                            throw, so the beads or the stick really hit. Each hit draws the next random numbers, so \
+                            the hits after it are others of the same kind.";
 
 /// Why a huge gate leaves beads settling.
 const BEADS_SETTLE: &str = "A huge gate and a huge motion really throw the beads, which take up to half a second to \
@@ -67,6 +67,7 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::PLUCKED_STRING, "velocity"), PLUCK_KEEPS),
     (input!(acoustic::SHAKER_AND_SCRAPER, "gate"), HITS_MOVE_ON),
     (input!(acoustic::SHAKER_AND_SCRAPER, "velocity"), HITS_MOVE_ON),
+    (input!(acoustic::SHAKER_AND_SCRAPER, "motion"), HITS_MOVE_ON),
     (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
@@ -144,12 +145,6 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: acoustic::SHAKER_AND_SCRAPER.id,
         inputs: Inputs::Default,
-        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 1.0)],
-        reason: BEADS_SETTLE,
-    },
-    AllInputException {
-        module: acoustic::SHAKER_AND_SCRAPER.id,
-        inputs: Inputs::Default,
         settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 2.0)],
         reason: BEADS_SETTLE,
     },
@@ -204,7 +199,13 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: acoustic::STRING_SECTION.id,
         inputs: Inputs::Default,
-        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 6.0)],
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 5.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 8.0)],
         reason: BOWED_RINGS,
     },
     AllInputException {

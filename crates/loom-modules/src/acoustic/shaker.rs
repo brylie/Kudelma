@@ -107,8 +107,9 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             name: "velocity",
             label: "Velocity",
             signal: SignalType::Modulation,
-            description: "How hard the stroke of the gate is, from 0 to 1, read when it starts. On the güiro, it \
-                          presses the stick harder.",
+            description: "How hard the stroke of the gate is, from 0 to 1, read when it starts. A harder one is \
+                          brighter, and on the tambourine it meets the palm. On the güiro, it presses the stick \
+                          harder.",
             default: PortDefault::Value(1.0),
             range: PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,

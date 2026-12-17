@@ -17,7 +17,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | The note, followed at once, for slides and vibrato. 0 is middle C, and +0.1 is one octave up. |
 | **Gate** (`gate`) | gate | 0 | The bow is on the string and moves while the gate is high. A rising edge starts a note. |
-| **Velocity** (`velocity`) | modulation | 1 | How much of Speed the bow has, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
+| **Velocity** (`velocity`) | modulation | 1 | How much of Speed the bow has, from 0 to 1, followed while the note is held. For Pizzicato, how far the string is pulled, read when the note starts. |
 | **Arm** (`arm`) | modulation | 0 | Where the arm is, from -1 to 1, which is the length of the bow. Moving it draws the bow, with no gate needed. An LFO here plays. |
 
 ## Outputs
@@ -33,7 +33,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Instrument** (`instrument`) | Violin, Viola, Cello, Double bass, Viola da gamba, or Erhu | Viola | Which one plays: its body, the length of its bow, and how long its string rings. A new one plays at once, and moves no other control. |
-| **Technique** (`technique`) | Long, Joined, Hammered, Bounced, Trembling, Harmonic, or Plucked | Long | What the bow or the hand does with the next note. Joined carries on with the same bow. Hammered and Bounced are short strokes. Harmonic touches the string, and sounds an octave up. |
+| **Technique** (`technique`) | Détaché, Legato, Martelé, Staccato, Spiccato, Tremolo, Harmonic, High harmonic, or Pizzicato | Détaché | What the bow or the hand does with the next note. Détaché is a new stroke for each, and Legato one long one. Martelé is a short, hard one, Staccato is short and stopped, and Spiccato bounces. Tremolo trembles. Harmonic is an octave up, and High harmonic two, thin and soft. Pizzicato is plucked. |
 | **Speed** (`speed`) | -0.6 to 0.6 m/s | 0.2 m/s | How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. Not used when plucked. |
 | **Weight** (`weight`) | 0.08 to 1.5 (shown as 8% to 150%) | 40% | How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, and past 100% it growls. Not used when plucked. |
 | **Position** (`position`) | 0.04 to 0.25 (shown as 4% to 25%) | 10% | Where the bow is, as a share of the string from the bridge. Nearer the bridge is brighter. |
@@ -45,7 +45,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 
 ## Panel
 
-19 by 16 grid units.
+20 by 16 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -75,7 +75,7 @@ The face shows the string next to its bridge, with the bow across it. The bow sl
 
 ## Weight, speed, and place
 
-A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so one setting fits every string and stroke. From about 10% to 60% the note holds, and stays in tune. Above 60% it goes flat, and near 80% it is no longer steady. Past 100% the string growls, and the face says so.
+A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so one setting fits every string and stroke. From about 10% to 60% the note holds, and stays in tune. Above 60% it goes flat and grows rough. Past 100% the string growls, and the face says so. You still hear the note in the growl.
 
 Near the bridge the sound is bright, and far from it soft and dark.
 
@@ -83,15 +83,30 @@ Near the bridge the sound is bright, and far from it soft and dark.
 
 A note takes its **Technique** when it starts, and keeps it.
 
-- **Long:** each note has a new stroke. With **Bow length** at Turns it goes the other way from the last.
-- **Joined:** the bow goes on as it was, so the notes run into each other.
-- **Hammered:** a hard start and a short stroke.
-- **Bounced:** the bow drops on the string and leaves it again.
-- **Trembling:** very fast strokes, there and back.
-- **Harmonic:** a finger touches the middle of the string, and it sounds an octave up.
-- **Plucked:** the hand plucks, with no bow. **Speed**, **Weight**, **Hair**, and **Bow length** do nothing.
+These are the names in scores. Most of them differ in how the note starts and how it ends.
 
-Hammered and Bounced strokes are played to their end, however short the key is down.
+Bowed, for as long as you hold the note:
+
+- **Détaché** ("separate"): each note has a new stroke. With **Bow length** at Turns it goes the other way from the last.
+- **Legato** ("tied"): the bow goes on as it was, so the notes run into each other.
+- **Tremolo** ("trembling"): very fast strokes, there and back.
+
+Bowed, and short however long you hold it:
+
+- **Martelé** ("hammered"): the bow bites the string, then lets go. Near to what a score marks "marcato".
+- **Staccato** ("detached"): a short stroke, and the bow stays on the string and stops it. It ends at once. On a low string the stroke is a little longer, so the note can speak.
+- **Spiccato** ("distinct"): the bow bounces. It drops on the string and leaves it again, so the string rings a little.
+
+With a finger that touches the string lightly, so that only a part of it sounds:
+
+- **Harmonic:** an octave up, clear and round.
+- **High harmonic:** two octaves up, thin and soft. Hold it long for a still, tense line. It goes up to the C two octaves above middle C. From higher notes it always sounds the same 4,410 Hz, the highest pitch there is.
+
+With no bow:
+
+- **Pizzicato** ("plucked"): a finger plucks the string. It is short, because the soft finger that stops the string takes the sound away. **Velocity** is how far it is pulled. **Speed**, **Weight**, **Hair**, and **Bow length** do nothing. **Position** still makes it brighter or rounder, and the finger is always nearer the middle than the bow would be.
+
+Martelé, Staccato, and Spiccato strokes are played to their end, however short the key is down.
 
 **Technique** waits for the next note, and **Seed** for the next note or the arm's next stroke. Every other control acts at once, **Instrument** too. Every control shows for every instrument.
 
@@ -101,6 +116,8 @@ The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the neare
 
 - **Breathing with the bow:** the **Bow** output tells where on the bow the string is. Assign it to a filter, and the filter follows each stroke.
 - **Something new at each turn:** **Turn** is a trigger. Send it to a sequencer that steps the harmony.
+- **A cold, still line:** **Technique** at High harmonic, and long notes. A little vibrato on **Pitch** warms it.
+- **An even arm:** an LFO into **Arm** with its **Shape** at Triangle draws the bow at one speed. At Sine the arm slows down before each turn, so the note swells and ebbs.
 - **A swell:** assign an envelope to **Speed**, and a little of it to **Weight**.
 - **Vibrato:** add a small LFO of about 5 Hz to the pitch.
 - **Several players:** play it with a polyphonic keyboard, as each voice has its own noise, or use [String Section](loom.acoustic.string-section.md).

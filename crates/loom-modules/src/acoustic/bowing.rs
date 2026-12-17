@@ -34,8 +34,8 @@ pub(super) const INPUTS: [PortSpec; 4] = [
         name: "velocity",
         label: "Velocity",
         signal: SignalType::Modulation,
-        description: "How much of Speed the bow has, from 0 to 1, followed while the note is held. For Plucked, \
-                      how far the string is pulled, read when the note starts.",
+        description: "How much of Speed the bow has, from 0 to 1, followed while the note is held. For \
+                      Pizzicato, how far the string is pulled, read when the note starts.",
         default: PortDefault::Value(1.0),
         range: PortRange::Span(0.0, 1.0),
         channels: Channels::Downmix,
@@ -117,23 +117,27 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
     ParamSpec {
         name: "technique",
         label: "Technique",
-        description: "What the bow or the hand does with the next note. Joined carries on with the same bow. \
-                      Hammered and Bounced are short strokes. Harmonic touches the string, and sounds an octave up.",
+        description: "What the bow or the hand does with the next note. Détaché is a new stroke for each, and Legato \
+                      one long one. Martelé is a short, hard one, Staccato is short and stopped, and Spiccato \
+                      bounces. Tremolo trembles. Harmonic is an octave up, and High harmonic two, thin and soft. \
+                      Pizzicato is plucked.",
         min: 0.0,
-        max: 6.0,
+        max: 8.0,
         default: 0.0,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
     .integer()
     .choices(&[
-        "Long",
-        "Joined",
-        "Hammered",
-        "Bounced",
-        "Trembling",
+        "Détaché",
+        "Legato",
+        "Martelé",
+        "Staccato",
+        "Spiccato",
+        "Tremolo",
         "Harmonic",
-        "Plucked",
+        "High harmonic",
+        "Pizzicato",
     ]),
     ParamSpec {
         name: "speed",
@@ -250,7 +254,7 @@ pub(super) fn technique_of(value: f32) -> Technique {
 
 /// Whether the hand plucks, with no bow.
 fn is_plucked(params: &[f32]) -> bool {
-    technique_of(params[TECHNIQUE]) == Technique::Plucked
+    technique_of(params[TECHNIQUE]) == Technique::Pizzicato
 }
 
 /// What the face draws for a player's parameters, with `bows` bows on the string.
@@ -356,7 +360,7 @@ impl Player {
             mute,
             hair,
         };
-        self.lasts = if settings.technique == Technique::Plucked {
+        self.lasts = if settings.technique == Technique::Pizzicato {
             settings.instrument.rings_for()
         } else {
             settings.instrument.bow_for(speed).min(LONGEST)

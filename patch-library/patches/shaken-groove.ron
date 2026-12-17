@@ -1,0 +1,88 @@
+// A swung groove in a Latin manner: maracas, tambourine, güiro, clave, and a hand
+// drum. It plays on its own; if the transport is stopped, turn on Run.
+//
+// Nothing is recorded. A Clock counts sixteenths, with Swing at 58%, so every second
+// one comes late. Two Multi-Lane Sequencers follow its Phase, with Division at 1, so
+// each turn of the Clock is one step, and a step is as long as the Clock makes it.
+// Each row's value goes to Velocity, so a row holds its rhythm and its accents
+// together.
+//
+// The maracas and the tambourine have a hit on every eighth. Its gate lasts one
+// sixteenth, and the end of a gate is the stroke back. So the hand goes there and
+// back, and the stroke back is the late, swung one. Most strokes are light shakes.
+// The accents are on beats 2 and 4: there the tambourine meets the palm, and its skin
+// and rim are heard. A stronger stroke is brighter too, not only louder.
+//
+// The güiro plays one long scrape and two short ones. The clave row is the 3-2 son
+// clave, squeezed into one bar. The hand drum's second row moves Position, from a
+// slap at the rim on beat 2 to two open tones on beat 4.
+//
+// Try Swing at 50% and at 67%. Try all the values of a row at the same height, and
+// the groove goes flat.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Shaken groove",
+        description: "Maracas, tambourine, güiro, clave, and hand drum in a swung bar. Light shakes and strong accents differ in tone, not only in loudness.",
+        authors: ["LoomDSP contributors"],
+        tags: ["acoustic", "percussion", "rhythm", "swing"],
+        license: "CC0-1.0",
+        self_playing: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 100.0}, position: Some((0.0, 270.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", label: Some("Swung sixteenths"), params: {"note": "1/16", "swing": 0.58}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.seq.lanes@1", label: Some("Shakers and clave"), params: {"division": 1.0, "length": 1.0, "type2": "Gate", "type3": "Gate"}, data: {
+            "pattern": Pattern(lanes: [
+                // Maracas.
+                Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.55, 0.0, 0.4, 0.0, 1.0, 0.0, 0.4, 0.0, 0.55, 0.0, 0.45, 0.0, 1.0, 0.0, 0.6]),
+                // Tambourine.
+                Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.4, 0.0, 0.3, 0.0, 1.0, 0.0, 0.35, 0.0, 0.4, 0.0, 0.55, 0.0, 1.0, 0.0, 0.35]),
+                // Güiro: one long scrape and two short ones, twice.
+                Steps(on: [0, 1, 2, 4, 6, 8, 9, 10, 12, 14], values: [0.9, 0.9, 0.9, 0.0, 0.5, 0.0, 0.65, 0.0, 0.9, 0.9, 0.9, 0.0, 0.5, 0.0, 0.65]),
+                // Clave: 3-2 son.
+                Steps(on: [0, 3, 6, 10, 12], values: [0.9, 0.0, 0.0, 0.75, 0.0, 0.0, 0.85, 0.0, 0.0, 0.0, 0.75, 0.0, 0.85]),
+            ]),
+        }, position: Some((240.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Hand drum"), params: {"division": 1.0, "length": 0.5, "type2": "Value"}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.3, 0.0, 0.15, 0.0, 0.85, 0.0, 0.15, 0.0, 0.3, 0.0, 0.15, 0.0, 0.75, 0.0, 0.9]),
+                Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [1.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.5, 0.0, 0.6, 0.0, 0.6]),
+            ]),
+        }, position: Some((240.0, 450.0))),
+        PatchModule(id: 5, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Maracas"), position: Some((1200.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Tambourine"), params: {"instrument": "Tambourine", "seed": 2.0}, position: Some((1200.0, 360.0))),
+        PatchModule(id: 7, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Güiro"), params: {"instrument": "Güiro", "seed": 3.0}, position: Some((1200.0, 720.0))),
+        PatchModule(id: 8, kind: "loom.pitch.constant@1", label: Some("Clave pitch"), params: {"semitones": 34.0}, position: Some((1200.0, 1080.0))),
+        PatchModule(id: 9, kind: "loom.acoustic.bars-and-bells@1", label: Some("Clave"), params: {"instrument": "Xylophone", "ring": 0.3}, position: Some((1425.0, 1080.0))),
+        PatchModule(id: 10, kind: "loom.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1425.0, 1440.0))),
+        PatchModule(id: 11, kind: "loom.mix.mixer@1", label: Some("Shakers"), params: {"level1": 1.8, "level2": 1.3, "level3": 0.45}, position: Some((1545.0, 0.0))),
+        PatchModule(id: 12, kind: "loom.mix.mixer@1", label: Some("All"), position: Some((1785.0, 0.0))),
+        PatchModule(id: 13, kind: "loom.io.audio-out@1", position: Some((2025.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "phase"), to: (3, "phase")),
+        PatchCable(from: (2, "phase"), to: (4, "phase")),
+        PatchCable(from: (3, "gate1"), to: (5, "gate")),
+        PatchCable(from: (3, "value1"), to: (5, "velocity")),
+        PatchCable(from: (3, "gate2"), to: (6, "gate")),
+        PatchCable(from: (3, "value2"), to: (6, "velocity")),
+        PatchCable(from: (3, "gate3"), to: (7, "gate")),
+        PatchCable(from: (3, "value3"), to: (7, "velocity")),
+        PatchCable(from: (3, "gate4"), to: (9, "gate")),
+        PatchCable(from: (3, "value4"), to: (9, "velocity")),
+        PatchCable(from: (8, "out"), to: (9, "pitch")),
+        PatchCable(from: (4, "gate1"), to: (10, "gate")),
+        PatchCable(from: (4, "value1"), to: (10, "velocity")),
+        PatchCable(from: (5, "out"), to: (11, "in1")),
+        PatchCable(from: (6, "out"), to: (11, "in2")),
+        PatchCable(from: (7, "out"), to: (11, "in3")),
+        PatchCable(from: (11, "out"), to: (12, "in1")),
+        PatchCable(from: (9, "out"), to: (12, "in2")),
+        PatchCable(from: (10, "out"), to: (12, "in3")),
+        PatchCable(from: (12, "out"), to: (13, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (4, "value2"), target: (10, "position"), depth: 1.0),
+    ],
+)

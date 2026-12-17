@@ -125,7 +125,10 @@ fn any_people_are_about_as_loud() {
 fn a_short_note_reaches_everyone() {
     let mut player = player::Player::new(find("violins").unwrap(), RATE);
     player.set(number("differ"), 100.0);
-    player.set(number("technique"), 3.0);
+    player.set(
+        number("technique"),
+        super::technique(loom_dsp::bowed::Technique::Spiccato),
+    );
     let _ = player.play(0.2);
     player.note(0, 440.0);
     let mut sound = player.play(0.02);

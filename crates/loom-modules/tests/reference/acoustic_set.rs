@@ -141,7 +141,7 @@ fn bowed_string_plucked() {
             Signal::from_fn(|frame| f32::from(u8::from(frame < 6000))),
         )
         .param(param!(acoustic::BOWED_STRING, "instrument"), 2.0)
-        .param(param!(acoustic::BOWED_STRING, "technique"), 6.0)
+        .param(param!(acoustic::BOWED_STRING, "technique"), 8.0)
         .check(reference!("bowed_string_plucked"));
 }
 

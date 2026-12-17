@@ -189,8 +189,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("moving-hand") => (48_000, &[]),
         // 2 s holds a bar, with every drum in it.
         Some("wandering-stick") => (96_000, &[]),
-        // 2 s holds a quarter of a breath, from the hand's usual speed to its fastest.
+        // 2 s holds eight throws and two scrapes there and back.
         Some("hand-on-an-lfo") => (96_000, &[]),
+        // 2.4 s holds one bar, with every accent in it.
+        Some("shaken-groove") => (115_200, &[]),
         // 2 s holds one swing of the arm, there and back, under the section's first note.
         Some("arm-on-an-lfo") => (96_000, &[]),
         // 1 s holds two beats: four of Markov's eighth notes on the string.

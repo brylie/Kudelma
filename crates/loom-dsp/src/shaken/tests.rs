@@ -289,3 +289,75 @@ fn extremes_stay_in_range() {
         }
     }
 }
+
+/// The sound of one stroke at each of `velocities`, from many seeds one after another,
+/// as the hits are random.
+fn strokes<const N: usize>(instrument: Instrument, velocities: [f32; N]) -> [Vec<f32>; N] {
+    let settings = Settings::usual(instrument);
+    velocities.map(|velocity| {
+        (1..41)
+            .flat_map(|seed| {
+                let mut shaken = Shaken::new(RATE, 7919 * seed);
+                (0..4800).map(move |i| {
+                    let play = Play {
+                        gate: true,
+                        strike: (i == 0).then_some(velocity),
+                        ..Play::default()
+                    };
+                    shaken.tick(&settings, play)
+                })
+            })
+            .collect()
+    })
+}
+
+/// The mean frequency of a sound, in hertz: how fast it changes for its size.
+fn brightness(sound: &[f32]) -> f32 {
+    let steps: Vec<f32> = sound.windows(2).map(|x| x[1] - x[0]).collect();
+    size(&steps) / size(sound) * RATE / core::f32::consts::TAU
+}
+
+/// A harder stroke is brighter, and not only louder. The tambourine has its own test,
+/// as its palm adds low tones.
+#[test]
+fn an_accent_is_brighter() {
+    for instrument in [Instrument::Maracas, Instrument::Shaker, Instrument::SleighBells] {
+        let [light, hard] = strokes(instrument, [0.3, 1.0]);
+        let ratio = brightness(&hard) / brightness(&light);
+        assert!(ratio > 1.04, "{instrument:?}: {ratio}");
+        assert!(size(&hard) > 3.0 * size(&light), "{instrument:?}");
+    }
+}
+
+/// A full throw lands at once, so its start stands out more than a light one's.
+#[test]
+fn an_accent_is_sharper() {
+    for instrument in SHAKEN {
+        let [light, hard] = strokes(instrument, [0.3, 1.0]).map(|sound| {
+            let part = |from: usize, to: usize| -> Vec<f32> {
+                sound.chunks(4800).flat_map(|one| one[from..to].to_vec()).collect()
+            };
+            size(&part(0, 480)) / size(&part(960, 2400))
+        });
+        assert!(hard > 1.15 * light, "{instrument:?}: {light}, {hard}");
+    }
+}
+
+/// A light stroke of the tambourine is a shake, with hardly any skin. A full one meets
+/// the palm, and the skin and the rim are a good part of the sound.
+#[test]
+fn a_strong_stroke_meets_the_palm() {
+    let [light, hard] = strokes(Instrument::Tambourine, [0.3, 1.0]).map(|sound| {
+        let mut low = 0.0;
+        let under: Vec<f32> = sound
+            .iter()
+            .map(|x| {
+                low += 0.13 * (x - low);
+                low
+            })
+            .collect();
+        (size(&under) / size(&sound)).powi(2)
+    });
+    assert!(light < 0.08, "{light}");
+    assert!(hard > 0.2, "{hard}");
+}

@@ -101,13 +101,13 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
     params: &PARAMS,
     role: ModuleRole::Dsp(|config| Box::new(StringSection::new(config))),
     panel: Panel::new(
-        19,
+        20,
         19,
         &[
-            Widget::face(0, 0, 19, 7, &FACE),
+            Widget::face(0, 0, 20, 7, &FACE),
             Widget::select(0, 7, "instrument").wide(7),
-            Widget::select(7, 7, "technique").wide(6),
-            Widget::select(13, 7, "bow_length").wide(6),
+            Widget::select(7, 7, "technique").wide(7),
+            Widget::select(14, 7, "bow_length").wide(6),
             Widget::select(0, 10, "players").wide(7),
             Widget::number(14, 10, "seed"),
             Widget::knob(1, 13, "speed"),

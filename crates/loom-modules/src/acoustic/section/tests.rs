@@ -151,7 +151,7 @@ fn the_face_has_a_bow_for_each_player() {
     assert_eq!(words(&params), BodyWords::Says("Endless"));
     params[WEIGHT] = 1.5;
     assert_eq!(words(&params), BodyWords::Says("Growls"));
-    params[TECHNIQUE] = 6.0;
+    params[TECHNIQUE] = 8.0;
     assert_eq!(words(&params), BodyWords::Time("Rings"));
     assert!(matches!(shape(&params), BodyShape::Bowed { bows: 0, .. }));
     let mut module = make(&[]);
