@@ -158,30 +158,39 @@ fn the_words_say_modulation_and_sub_patches() {
     );
 }
 
-/// A name wraps at its spaces and hyphens, is cut where it does not fit, and always
-/// keeps its whole number.
+/// A name wraps at its spaces and hyphens, and is cut where it does not fit.
 #[test]
-fn a_cut_name_keeps_its_number() {
+fn a_name_wraps_and_is_cut_where_it_does_not_fit() {
     let size = 11.0;
-    assert_eq!(wrap("Voice Assigner", None, 200.0, size, 3), ["Voice Assigner"]);
-    assert_eq!(wrap("Voice Assigner", None, 60.0, size, 3), ["Voice", "Assigner"]);
-    assert_eq!(wrap("Amplifier", Some(28), 55.0, size, 2), ["Amplifier", "28"]);
-    for width in [42.0, 50.0] {
-        let lines = wrap("Amplifier", Some(28), width, size, 1);
-        assert_eq!(lines.len(), 1);
-        assert!(lines[0].starts_with('A') && lines[0].ends_with("… 28"), "{lines:?}");
-        assert!(text_width(&lines[0], size) <= width, "{lines:?}");
-    }
-    let lines = wrap("Start and Reset Hub", Some(28), 60.0, size, 2);
-    assert_eq!(lines[0], "Start and");
-    assert!(lines[1].starts_with("Reset") && lines[1].ends_with("… 28"), "{lines:?}");
+    assert_eq!(wrap("Voice Assigner", 200.0, size, 3), ["Voice Assigner"]);
+    assert_eq!(wrap("Voice Assigner", 60.0, size, 3), ["Voice", "Assigner"]);
+    assert_eq!(wrap("Start and Reset Hub", 60.0, size, 2), ["Start and", "Reset Hub"]);
+    let lines = wrap("Start and Reset Hub", 60.0, size, 1);
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].starts_with("Start") && lines[0].ends_with('…'), "{lines:?}");
+    assert!(text_width(&lines[0], size) <= 60.0, "{lines:?}");
     assert_eq!(
-        wrap("Cross-modulated pair", None, 80.0, size, 2),
+        wrap("Cross-modulated pair", 80.0, size, 2),
         ["Cross-", "modulated pair"]
     );
-    assert_eq!(wrap("All-Pass", None, 80.0, size, 2), ["All-Pass"]);
-    assert_eq!(wrap("", Some(28), 5.0, size, 1), ["28"]);
-    assert!(wrap("", None, 50.0, size, 3).is_empty());
+    assert_eq!(wrap("All-Pass", 80.0, size, 2), ["All-Pass"]);
+    assert!(wrap("", 50.0, size, 3).is_empty());
+}
+
+/// Two modules of one type show the same name in the picture. The number
+/// that tells them apart is in each square's title and in the words.
+#[test]
+fn the_picture_leaves_out_the_numbers_and_the_words_keep_them() {
+    let mut level = row(&["Envelope", "Envelope"], &[(0, 1)]);
+    level.tiles[0].number = Some(5);
+    level.tiles[1].number = Some(28);
+    let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+    for (tile, title) in drawing.tiles.iter().zip(["Envelope 5", "Envelope 28"]) {
+        let lines: Vec<&str> = tile.lines.iter().map(|(_, text)| text.as_str()).collect();
+        assert_eq!(lines, ["Envelope"]);
+        assert_eq!(tile.title, title);
+    }
+    assert_eq!(describe(&level), "2 modules. Envelope 5 to Envelope 28.");
 }
 
 /// A cable leaves the middle of the source's right edge and enters the
