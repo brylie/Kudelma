@@ -389,6 +389,78 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
     }
 }
 
+/// A focused and armed list has the focus ring in its usual place and an
+/// orange bar at each end inside it, each its token's width on screen.
+#[test]
+fn an_armed_and_focused_list_has_a_bar_at_each_end() {
+    let select = widget(WidgetViewKind::Select {
+        options: Vec::new(),
+        app: None,
+    });
+    let scene = Scene::new(vec![tile(1, 0.0, PortShape::Circle, vec![select])], Vec::new());
+    let selection = BTreeSet::from([1]);
+    let learn = LearnView {
+        armed: [(1, 0)].into(),
+        ..LearnView::default()
+    };
+    let model = CanvasModel::new(&scene, &selection).learn(Some(&learn));
+    let visible = Rect::new(Point::new(-1000.0, -1000.0), Size::new(4000.0, 4000.0));
+    for zoom in ZOOMS {
+        let state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..at(zoom)
+        };
+        let overlay = model.overlay_in(&state, &LinesCache::default(), visible);
+        let focus = ringed(&overlay, DARK.roles.focus);
+        assert_eq!(focus.len(), 1, "one solid blue ring at {zoom}");
+        assert!(ringed(&overlay, DARK.canvas.learn_armed).is_empty(), "no second ring");
+        let orange = packed(DARK.canvas.learn_armed);
+        let bars: Vec<_> = overlay.shapes.iter().filter(|s| s.fill() == orange).collect();
+        assert_eq!(bars.len(), 2);
+        for bar in &bars {
+            assert!(
+                on_screen(bar.rect()[2], zoom, DARK.canvas.learn_armed_width),
+                "at {zoom}"
+            );
+        }
+        let left = (bars[0].rect()[0] - focus[0].rect()[0]) * zoom;
+        assert!((left - DARK.chrome.focus.width).abs() < 0.01, "{left} at {zoom}");
+    }
+}
+
+/// A control the focus is on but that draws no focus ring, since a dialog's
+/// own part has the keys or its module is not selected, keeps the dashes that
+/// say it can learn.
+#[test]
+fn a_control_without_its_focus_ring_keeps_its_learn_dashes() {
+    let scene = Scene::new(
+        vec![tile(1, 0.0, PortShape::Circle, vec![widget(WidgetViewKind::Toggle)])],
+        Vec::new(),
+    );
+    let learn = LearnView::default();
+    let visible = Rect::new(Point::new(-1000.0, -1000.0), Size::new(4000.0, 4000.0));
+    let state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..at(1.0)
+    };
+    for (selected, beside) in [(true, false), (true, true), (false, false)] {
+        let selection: BTreeSet<u32> = selected.then_some(1).into_iter().collect();
+        let model = CanvasModel::new(&scene, &selection)
+            .learn(Some(&learn))
+            .focus_policy(CanvasFocusPolicy {
+                text_field_keys: beside,
+                ..CanvasFocusPolicy::default()
+            })
+            .in_larger_view();
+        let overlay = model.overlay_in(&state, &LinesCache::default(), visible);
+        let solid = !ringed(&overlay, DARK.roles.focus).is_empty();
+        let blue = packed(DARK.roles.focus);
+        let dashed = overlay.shapes.iter().any(|s| s.fill() == blue);
+        assert_eq!(solid, selected && !beside, "selected {selected}, keys beside {beside}");
+        assert_ne!(solid, dashed, "one mark, selected {selected}, keys beside {beside}");
+    }
+}
+
 /// The picked part of a range is filled in the focus blue and ringed in
 /// the text colour, its ring the token's width on screen at every zoom and
 /// never white.

@@ -256,7 +256,7 @@ impl CanvasModel<'_> {
         // MIDI learn mode outlines every control on screen, and the armed
         // one more strongly, so the user sees what a click will do.
         if let Some(learn) = self.learn {
-            let focus = state.focus.tab_control();
+            let focus = self.ringed_control(state);
             let visible_modules = self
                 .scene
                 .modules()
@@ -279,15 +279,20 @@ impl CanvasModel<'_> {
                     let (ring, radius) = focus_ring(&view.kind, rect, self.style);
                     let focused = focus == Some((module.id, index));
                     if learn.armed.contains(&(module.id, index)) {
-                        // The focus is the outermost mark: the armed ring
-                        // moves inside it.
-                        let inside = if focused { p.chrome.focus.width * px } else { 0.0 };
-                        overlay.shapes.push(marks::ring(
-                            ring.expand(-inside),
-                            (radius - inside).max(0.0),
-                            p.canvas.learn_armed_width * px,
-                            p.canvas.learn_armed,
-                        ));
+                        let (width, colour) = (p.canvas.learn_armed_width * px, p.canvas.learn_armed);
+                        let mark = if focused {
+                            armed_in_focus(&view.kind, rect, self.style, px)
+                        } else {
+                            ArmedInFocus::Ring(ring, radius)
+                        };
+                        match mark {
+                            ArmedInFocus::Ring(ring, radius) => {
+                                overlay.shapes.push(marks::ring(ring, radius, width, colour));
+                            }
+                            ArmedInFocus::Ends(bars) => overlay
+                                .shapes
+                                .extend(bars.map(|bar| Shape::new(bar, 0.0, colour, Color::TRANSPARENT, 0.0))),
+                        }
                     } else if !focused {
                         let [on, off] = p.canvas.learn_ready_dash;
                         overlay.shapes.extend(marks::dashed(
@@ -303,6 +308,30 @@ impl CanvasModel<'_> {
         }
         self.panel_edit_marks(state, visible, &mut overlay);
         overlay
+    }
+
+    /// The widget that draws the focus ring, by its module and its place in
+    /// the panel: the one question both the ring and MIDI learn's marks ask,
+    /// so a control always has one of them.
+    ///
+    /// The ring shows for keyboard focus only. After a click or a drag the
+    /// pointer already shows where the user is, and the ring would only crowd
+    /// the value text (#92). In a larger view the widget keeps its place while
+    /// the dialog's list or button has the keys, so it draws no ring then: one
+    /// ring at a time. A control that went inert under the focus, such as one
+    /// bound to a slot whose part was just removed, gets no ring. A face draws
+    /// its own (`face_marks`). A step grid is no control but takes the ring
+    /// round it, as a control does.
+    fn ringed_control(&self, state: &CanvasInput) -> Option<(u32, usize)> {
+        let keys_beside = self.larger && self.focus_policy.text_field_keys;
+        let (module, widget) = state.focus.tab_control().filter(|_| !keys_beside)?;
+        let view = self.scene.module(module)?.panel.widgets.get(widget)?;
+        let takes_ring = view.is_control()
+            || matches!(
+                view.kind,
+                WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Curve(_)
+            );
+        (self.selection.contains(&module) && takes_ring).then_some((module, widget))
     }
 
     /// The overlay with nothing left out for being off screen. `lines`
@@ -514,21 +543,9 @@ impl CanvasModel<'_> {
         self.row_marks(state, &mut overlay);
         self.face_marks(state, &mut overlay);
         self.corner_marks(state, &mut overlay);
-        // The focus ring shows for keyboard focus only. After a click or a
-        // drag the pointer already shows where the user is, and the ring
-        // would only crowd the value text (#92). In a larger view the widget
-        // keeps its place while the dialog's list or button has the keys,
-        // so it draws no ring then: one ring at a time.
-        let keys_beside = self.larger && self.focus_policy.text_field_keys;
-        if let Some((module, widget)) = state.focus.tab_control().filter(|_| !keys_beside)
-            && self.selection.contains(&module)
+        if let Some((module, widget)) = self.ringed_control(state)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
-            // A control that went inert under the focus, such as one bound
-            // to a slot whose part was just removed, gets no ring. A face
-            // draws its own (`face_marks`). A step grid is no control but
-            // takes the ring round it, as a control does.
-            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Curve(_)))
         {
             let (ring, radius) = match view.kind {
                 // A step grid's lane names and cells reach its edges, so its

@@ -1956,6 +1956,35 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
     }
 }
 
+/// MIDI learn's armed mark on a control that also has the focus ring, inside
+/// that ring, so the focus stays the outer mark (visual-system.md, Marks on
+/// controls).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ArmedInFocus {
+    /// A whole ring: its outer box and its corner radius.
+    Ring(Rect, f32),
+    /// A bar at each end of a list's or a number's box. Their text fills the
+    /// box's height and their caption stands close above it, so a second ring
+    /// would cover letters inside the focus ring or outside it.
+    Ends([Rect; 2]),
+}
+
+/// Where the armed mark goes inside the focus ring of a control, at `px`
+/// world units a screen pixel.
+pub fn armed_in_focus(kind: &WidgetViewKind, rect: Rect, style: &Style, px: f32) -> ArmedInFocus {
+    let (ring, radius) = focus_ring(kind, rect, style);
+    let focus = style.chrome.focus.width * px;
+    let inner = ring.expand(-focus);
+    match kind {
+        WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
+            let width = style.canvas.learn_armed_width * px;
+            let bar = |x: f32| Rect::new(Point::new(x, inner.y), Size::new(width, inner.height));
+            ArmedInFocus::Ends([bar(inner.x), bar(inner.x + inner.width - width)])
+        }
+        _ => ArmedInFocus::Ring(inner, (radius - focus).max(0.0)),
+    }
+}
+
 /// A fader's track: down the cell above the caption row, or across the cell
 /// below it.
 pub(crate) fn fader_track(rect: Rect, vertical: bool, style: &Style) -> Rect {

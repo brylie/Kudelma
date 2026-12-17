@@ -91,10 +91,24 @@ fn every_select_choice_fits_its_box() {
     assert!(interval, "the Delay's Interval was checked in Shimmer");
 }
 
+/// The width of the widest text a number box shows, over 200 steps of its
+/// parameter's range, its ends included.
+fn widest_number(d: &loom_core::ModuleDescriptor, widget: usize, values: &[f32], size: f32) -> f32 {
+    let param = d
+        .control_param(&d.panel.widgets[widget], values)
+        .expect("a number's parameter");
+    let spec = d.spec_at(param, values).expect("a number's spec");
+    (0..=200u8)
+        .map(|step| spec.clamp(spec.denormalize(f32::from(step) / 200.0)))
+        .map(|value| loom_canvas::text_width(&crate::param::format(&spec, value), size))
+        .fold(0.0, f32::max)
+}
+
 /// The keyboard focus ring of a list, a number, or a knob covers no letter
 /// of the control's own words, and none of a list or a number near it, on
 /// every built-in panel, at one voice and at eight, at 100% and at 200%
-/// (panels.md, Acceptance criteria: panel layout). The ring may cover a
+/// (panels.md, Acceptance criteria: panel layout). So does the armed mark
+/// inside it in MIDI learn. The ring may cover a
 /// box's outline. It covers no letter of another control's caption. The text
 /// in a list's or a number's box
 /// stays inside the box's edge.
@@ -113,12 +127,12 @@ fn no_focus_ring_covers_a_letter() {
                     _ => return,
                 };
                 let line = item.bounds();
-                // A list's choice can be any of its names.
-                let width = match &tile.panel.widgets[of].kind {
-                    loom_canvas::WidgetViewKind::Select { .. } | loom_canvas::WidgetViewKind::Number { .. }
-                        if matches!(item.kind, loom_canvas::TextKind::Value(_)) =>
-                    {
-                        item.width
+                // A list's choice can be any of its names, and a number any
+                // value of its parameter, cut to the room it has.
+                let width = match (&tile.panel.widgets[of].kind, item.kind) {
+                    (loom_canvas::WidgetViewKind::Select { .. }, loom_canvas::TextKind::Value(_)) => item.width,
+                    (loom_canvas::WidgetViewKind::Number { .. }, loom_canvas::TextKind::Value(_)) => {
+                        widest_number(d, of, &values, item.size).min(item.width)
                     }
                     _ => line.width,
                 };
@@ -128,9 +142,9 @@ fn no_focus_ring_covers_a_letter() {
                     loom_ui::paint::Align::Right => item.anchor.x - width,
                 };
                 let top = item.anchor.y - LETTERS.0 * item.size;
-                // A value can be any text, but a number box holds only
-                // digits, which never hang below the line; a caption is the
-                // one it shows.
+                // A list's value can be any of its names. A number's text is
+                // digits and its unit, and a caption is the one it shows, so
+                // both are read for a letter that hangs below the line.
                 let number = matches!(tile.panel.widgets[of].kind, loom_canvas::WidgetViewKind::Number { .. });
                 let low = (matches!(item.kind, loom_canvas::TextKind::Value(_)) && !number)
                     || item.content.contains(['g', 'j', 'p', 'q', 'y', 'Q']);
@@ -177,12 +191,23 @@ fn no_focus_ring_covers_a_letter() {
                 rings += 1;
                 for zoom in [1.0, 2.0] {
                     let width = style.chrome.focus.width / zoom;
+                    let armed = style.canvas.learn_armed_width / zoom;
+                    let mark = loom_canvas::armed_in_focus(&widget.kind, cell, style, 1.0 / zoom);
                     for (_, _, text, letter) in &letters {
                         assert!(
                             !band_meets(ring, radius, width, *letter),
                             "{} at {zoom}x: the ring of `{}` {ring:?} covers `{text}` {letter:?}",
                             d.id,
                             widget.label
+                        );
+                        let covers = match mark {
+                            loom_canvas::ArmedInFocus::Ring(ring, radius) => band_meets(ring, radius, armed, *letter),
+                            loom_canvas::ArmedInFocus::Ends(bars) => bars.iter().any(|bar| bar.intersects(*letter)),
+                        };
+                        assert!(
+                            !covers,
+                            "{} at {zoom}x: the armed mark of `{}` {mark:?} covers `{text}` {letter:?}",
+                            d.id, widget.label
                         );
                     }
                 }
