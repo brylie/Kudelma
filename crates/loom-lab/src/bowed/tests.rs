@@ -201,10 +201,8 @@ fn techniques_are_in_tune() {
                 (Technique::Pizzicato, 1.0),
             ] {
                 let wanted = f64::from(hz) * times;
-                if wanted > 2100.0 {
-                    // Above the violin's top note, notes are a little flat.
-                    continue;
-                }
+                // Above the violin's top note, notes are a little flat.
+                let within = if wanted > 2100.0 { 13.0 } else { 5.0 };
                 let sound = notes(way, rate, &[(hz, 0.0, 1.0)], 0.5);
                 let from = (0.15 * rate) as usize;
                 let found = tone::pitch(
@@ -214,13 +212,13 @@ fn techniques_are_in_tune() {
                     wanted * 1.7,
                 );
                 let cents = tone::cents(found.unwrap().hz, wanted);
-                assert!(cents.abs() < 5.0, "{way:?} {hz} Hz at {rate}: {cents} cents");
+                assert!(cents.abs() < within, "{way:?} {hz} Hz at {rate}: {cents} cents");
             }
         }
     }
 }
 
-/// Hammered, bounced, and plucked notes end by themselves while the key is down,
+/// Martelé, staccato, spiccato, and plucked notes end by themselves while the key is down,
 /// and a long note does not.
 #[test]
 fn short_notes_end() {
@@ -228,7 +226,12 @@ fn short_notes_end() {
         let sound = notes(way, RATE, &[(220.0, 0.0, 2.0)], 1.0);
         at(&sound, 0.8) / at(&sound, 0.06)
     };
-    for way in [Technique::Martele, Technique::Spiccato, Technique::Pizzicato] {
+    for way in [
+        Technique::Martele,
+        Technique::Staccato,
+        Technique::Spiccato,
+        Technique::Pizzicato,
+    ] {
         assert!(left(way) < 0.1, "{way:?}: {}", left(way));
     }
     assert!(left(Technique::Detache) > 0.5);
@@ -237,7 +240,7 @@ fn short_notes_end() {
 /// A short stroke is played to its end, however short the key was down.
 #[test]
 fn a_short_key_gives_a_whole_stroke() {
-    for way in [Technique::Martele, Technique::Spiccato] {
+    for way in [Technique::Martele, Technique::Staccato, Technique::Spiccato] {
         let long = notes(way, RATE, &[(220.0, 0.0, 1.0)], 0.2);
         let short = notes(way, RATE, &[(220.0, 0.0, 0.02)], 0.2);
         assert!((at(&short, 0.07) / at(&long, 0.07) - 1.0).abs() < 0.05, "{way:?}");

@@ -2,8 +2,10 @@
 // drum. It plays on its own; if the transport is stopped, turn on Run.
 //
 // Nothing is recorded. A Clock counts sixteenths, with Swing at 58%, so every second
-// one comes late. Two Multi-Lane Sequencers follow it. Each row's value goes to
-// Velocity, so a row holds its rhythm and its accents together.
+// one comes late. Two Multi-Lane Sequencers follow its Phase, with Division at 1, so
+// each turn of the Clock is one step, and a step is as long as the Clock makes it.
+// Each row's value goes to Velocity, so a row holds its rhythm and its accents
+// together.
 //
 // The maracas and the tambourine have a hit on every eighth. Its gate lasts one
 // sixteenth, and the end of a gate is the stroke back. So the hand goes there and
@@ -30,7 +32,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 100.0}, position: Some((0.0, 270.0))),
         PatchModule(id: 2, kind: "loom.clock.clock@2", label: Some("Swung sixteenths"), params: {"note": 18.0, "swing": 0.58}, position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.seq.lanes@1", label: Some("Shakers and clave"), params: {"read": 1.0, "length": 1.0, "type2": 0.0, "type3": 0.0}, data: {
+        PatchModule(id: 3, kind: "loom.seq.lanes@1", label: Some("Shakers and clave"), params: {"division": 1.0, "length": 1.0, "type2": 0.0, "type3": 0.0}, data: {
             "pattern": Pattern(lanes: [
                 // Maracas.
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.55, 0.0, 0.4, 0.0, 1.0, 0.0, 0.4, 0.0, 0.55, 0.0, 0.45, 0.0, 1.0, 0.0, 0.6]),
@@ -42,7 +44,7 @@ Patch(
                 Steps(on: [0, 3, 6, 10, 12], values: [0.9, 0.0, 0.0, 0.75, 0.0, 0.0, 0.85, 0.0, 0.0, 0.0, 0.75, 0.0, 0.85]),
             ]),
         }, position: Some((240.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Hand drum"), params: {"read": 1.0, "length": 0.5, "type2": 2.0}, data: {
+        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Hand drum"), params: {"division": 1.0, "length": 0.5, "type2": 2.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.3, 0.0, 0.15, 0.0, 0.85, 0.0, 0.15, 0.0, 0.3, 0.0, 0.15, 0.0, 0.75, 0.0, 0.9]),
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [1.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.5, 0.0, 0.6, 0.0, 0.6]),
@@ -59,8 +61,8 @@ Patch(
         PatchModule(id: 13, kind: "loom.io.audio-out@1", position: Some((2025.0, 0.0))),
     ],
     cables: [
-        PatchCable(from: (2, "trigger"), to: (3, "clock")),
-        PatchCable(from: (2, "trigger"), to: (4, "clock")),
+        PatchCable(from: (2, "phase"), to: (3, "phase")),
+        PatchCable(from: (2, "phase"), to: (4, "phase")),
         PatchCable(from: (3, "gate1"), to: (5, "gate")),
         PatchCable(from: (3, "value1"), to: (5, "velocity")),
         PatchCable(from: (3, "gate2"), to: (6, "gate")),

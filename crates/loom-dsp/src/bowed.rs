@@ -267,9 +267,12 @@ const START: f32 = 1.3;
 const HAMMERED: f32 = 0.16;
 const BOUNCED: f32 = 0.09;
 
-/// How long a staccato stroke draws, and how long the bow then rests on the string
+/// How long a staccato stroke draws at least, and how long the bow then rests on the string
 /// to stop it, in seconds.
 const STACCATO: f32 = 0.09;
+/// The least number of waves in a staccato stroke. A low string needs longer to
+/// speak, and a player gives it longer. Our own number.
+const STACCATO_WAVES: f32 = 9.0;
 const STOPS: f32 = 0.12;
 
 /// How long the bow goes on after a legato note, in seconds, so the next one
@@ -523,9 +526,9 @@ impl Technique {
     /// it was let go, which is 0 while it is held. A short stroke is played to
     /// its end in any case, and after it an arm that still moves has the plain
     /// weight. `tremble` is where a tremolo bow is in its way there and back, from
-    /// 0 to 1.
+    /// 0 to 1. `draws` is how long a staccato bow draws, in seconds.
     #[inline]
-    fn stroke(self, age: f32, tremble: f32, gate: bool, over: f32) -> Stroke {
+    fn stroke(self, age: f32, tremble: f32, gate: bool, over: f32, draws: f32) -> Stroke {
         let held = Stroke {
             speed: 1.0,
             weight: 1.0,
@@ -550,13 +553,13 @@ impl Technique {
                 weight: 1.2 * sin_cos(PI * age / BOUNCED).0,
                 down: true,
             },
-            Self::Staccato if age < STACCATO + STOPS => Stroke {
-                speed: if age < STACCATO { 1.0 } else { 0.0 },
+            Self::Staccato if age < draws + STOPS => Stroke {
+                speed: if age < draws { 1.0 } else { 0.0 },
                 // A firm start, then a bow that rests ever lighter.
-                weight: if age < STACCATO {
-                    1.5 - 0.5 * age / STACCATO
+                weight: if age < draws {
+                    1.5 - 0.5 * age / draws
                 } else {
-                    let rest = 1.0 - (age - STACCATO) / STOPS;
+                    let rest = 1.0 - (age - draws) / STOPS;
                     (rest * rest).max(0.02)
                 },
                 down: true,
@@ -967,7 +970,14 @@ impl State {
         } else {
             (self.over + self.beat).min(LONG_AGO)
         };
-        let stroke = self.technique.stroke(self.age, self.tremble, play.gate, self.over);
+        let draws = if self.technique == Technique::Staccato {
+            STACCATO.max(STACCATO_WAVES / play.hz.max(LOWEST_HZ))
+        } else {
+            0.0
+        };
+        let stroke = self
+            .technique
+            .stroke(self.age, self.tremble, play.gate, self.over, draws);
         self.age = (self.age + self.beat).min(LONG_AGO);
         self.tremble += TREMBLES * self.beat;
         if self.tremble >= 1.0 {
@@ -990,6 +1000,9 @@ impl State {
             let plucked = self.technique == Technique::Pizzicato && play.gate;
             let playing = stroke.down || plucked || moved > 1e-3;
             let fastest = if plucked {
+                // At the place of the control, not at the one 2.5 times as far in
+                // where the hand plucks. So a pluck is up to 4 dB louder than its
+                // pull alone, which makes up for its shorter ring.
                 USUAL * place
             } else if stroke.down {
                 speed.abs()
@@ -1019,8 +1032,10 @@ impl State {
         }
         self.wait -= 1;
         let most = match self.technique {
-            Technique::Tremolo => self.most.max(HURRIES),
-            Technique::Staccato if self.age >= STACCATO => self.most.max(HURRIES),
+            Technique::Tremolo if stroke.down => self.most.max(HURRIES),
+            // Only while the bow stops the string. An arm that moves later starts
+            // as gently as it does after any stroke.
+            Technique::Staccato if stroke.down && self.age >= draws => self.most.max(HURRIES),
             _ => self.most,
         };
         let bows = self.technique != Technique::Pizzicato;

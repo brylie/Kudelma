@@ -94,8 +94,8 @@ Bowed, for as long as you hold the note:
 Bowed, and short however long you hold it:
 
 - **Martelé** ("hammered"): the bow bites the string, then lets go. Near to what a score marks "marcato".
-- **Staccato** ("detached"): a short stroke, and the bow stays on the string and stops it. It ends at once.
-- **Spiccato** ("bounced"): the bow drops on the string and leaves it again, so the string rings a little.
+- **Staccato** ("detached"): a short stroke, and the bow stays on the string and stops it. It ends at once. On a low string the stroke is a little longer, so the note can speak.
+- **Spiccato** ("distinct"): the bow bounces. It drops on the string and leaves it again, so the string rings a little.
 
 With a finger that touches the string lightly, so that only a part of it sounds:
 
