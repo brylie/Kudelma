@@ -27,7 +27,7 @@ Shaker and Scraper, `loom.acoustic.shaker-and-scraper`, in the category Acoustic
 |---|---|---|---|
 | Motion | Input | Where the hand is, from -1 to 1. Turning it sharply throws the beads. On the güiro, its way is the stick's way. | Still |
 | Gate | Input | A rising edge is one stroke, and its end is the lighter one back. On the güiro, the stick moves while the gate is on. | Silent |
-| Velocity | Input | How hard the stroke of the gate is. On the güiro, it also presses the stick harder. | 1 |
+| Velocity | Input | How hard the stroke of the gate is: louder, brighter, and sharper. On the tambourine, a strong one meets the palm. On the güiro, it presses the stick harder. | 1 |
 | Out | Output | The sound, one channel for each voice | |
 
 There is no Pitch, as none of these plays a note.
@@ -54,6 +54,9 @@ There is no Pitch, as none of these plays a note.
 4. **Each voice has its own hits,** so several sound like several players.
 5. **A new Instrument plays at once,** and what rang fades in a few milliseconds. *Why not at the next stroke, as on a drum:* a hand that moves has no stroke to wait for.
 
+6. **An accent differs in tone, not only in loudness.** A bead that hits faster touches the shell for a shorter time, and wakes more of its high tones. The beads of a strong throw land together, so its start is sharper. *Why:* these instruments play a pulse of light strokes with a strong one among them. If the strong one is only louder, the rhythm is flat.
+7. **A light stroke of the tambourine is a shake in the air, and a strong one meets the palm.** The skin and the wooden rim grow with the cube of Velocity, and the jingles only as Velocity does. So there is no switch between the two, and Velocity alone plays a rhythm of shakes and smacks. Motion never wakes the skin.
+
 ### Face
 
 The shell, from side to side with the hand, over a line that is its way. Its beads are dots: they lie at the foot, fly as high as their energy, and settle after. A few stand for many, and there are more when Beads is higher. On the güiro, the stick over its notches, with a dot where it knocks, and the notches stand closer as Notches does.
@@ -69,6 +72,7 @@ Random hits that share one energy, and a stick that each notch knocks once. Thes
 - [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside. No setting brings it to the limit of a sample (`extremes_stay_in_range`).
 - [x] An LFO on Motion plays it with no gate, and a still one is silent.
 - [x] A keyboard alone plays it.
+- [x] A hard stroke is brighter and sharper than a light one (`an_accent_is_brighter`, `an_accent_is_sharper`), and wakes the skin and the rim of the tambourine (`a_strong_stroke_meets_the_palm`).
 - [x] Output is the same for every block size and every run.
 
 ## Out of scope

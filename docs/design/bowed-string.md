@@ -34,7 +34,7 @@ Two modules in the category Acoustic, with the same controls for the player:
 |---|---|---|---|
 | Pitch | Input | The note. It is followed at once, for slides and vibrato. | Middle C |
 | Gate | Input | The bow is on the string and moves while the gate is high | Silent |
-| Velocity | Input | How much of Speed the bow has, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. | 1 |
+| Velocity | Input | How much of Speed the bow has, followed while the note is held. For Pizzicato, how far the string is pulled, read when the note starts. | 1 |
 | Arm | Input | Where the arm is. Moving it draws the bow, with no gate needed. | Still |
 | Out | Output | The sound, one channel for each voice | |
 | Bow | Output | Where on the bow the string is, from 0 at its start to 1 at its end. Not on a section. | |
@@ -45,9 +45,9 @@ Two modules in the category Acoustic, with the same controls for the player:
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Instrument | Violin, Viola, Cello, Double bass, Viola da gamba, Erhu | Viola | The body, the length of the bow, and how long the string rings |
-| Technique | Long, Joined, Hammered, Bounced, Trembling, Harmonic, Plucked | Long | What the bow or the hand does with a note |
+| Technique | Détaché, Legato, Martelé, Staccato, Spiccato, Tremolo, Harmonic, High harmonic, Pizzicato | Détaché | What the bow or the hand does with a note ([techniques](#techniques)) |
 | Speed | −0.6 to 0.6 m/s | 0.2 | How fast the bow moves. Below 0 it moves the other way. |
-| Weight | 8 to 150% | 40% | How hard the bow presses, as a share of what the string bears. The note holds from about 10 to 60%. Past 100% it growls. |
+| Weight | 8 to 150% | 40% | How hard the bow presses, as a share of what the string bears. The note holds from about 10 to 60%. Past 100% it growls, and the note is still heard. |
 | Position | 4 to 25% | 10% | Where the bow is, from the bridge |
 | Bow length | Endless, Turns | Turns | What happens at the end of the bow |
 | Body | 0 to 100% | 80% | From the string alone to the body alone |
@@ -63,24 +63,40 @@ A section also has:
 | Difference | 0 to 100% | 50% | How much the players differ in tuning, time, bow, and body |
 | Vibrato | 0 to 50 cents | 12 | How far each player's hand rocks, at a speed of their own |
 
+### Techniques
+
+The names are the ones that players and scores use. The help page explains each in plain words.
+
+| Technique | What happens |
+|---|---|
+| Détaché | A new stroke for each note, as long as the note is held |
+| Legato | The bow goes on, so the notes run into each other |
+| Martelé | A hard, biting start and a short stroke |
+| Staccato | A short stroke that the bow itself stops, by resting on the string |
+| Spiccato | The bow drops on the string and springs off, and the string rings a little |
+| Tremolo | Very fast strokes, there and back |
+| Harmonic | A finger touches the middle of the string. It sounds an octave up. |
+| High harmonic | A finger touches a quarter of the string, under a light bow. It sounds two octaves up, thin and soft. |
+| Pizzicato | A finger plucks the string, nearer its middle than the bow would be. It rings for less than half as long as a bowed string does, because a soft finger stops it. |
+
 ### Rules
 
 1. **Weight follows speed and position by itself,** so one setting fits every stroke. From about 10 to 60% the note holds.
 2. **The bow gathers speed only as fast as gives a clean start.**
 3. **A fast bow runs out sooner.** A viola's bow at 0.2 m/s lasts about 3 seconds.
 4. **A still bow is silent.**
-5. **Pitch stays true while Weight is below 60%.** Above that it goes flat, near 80% it is no longer steady, and past 100% it breaks, as on a real string.
+5. **Pitch stays true while Weight is below 60%.** Above that it goes flat and grows rough, and past 100% it growls. The note is still heard in the growl. *Why:* a real string pressed this hard loses its pitch, and becomes noise. No section plays so. So past 70% the weight comes ever nearer to a highest one, which is less near the bridge.
 6. **Every note is about equally loud at the defaults.** Half of the loudness that a faster bow gives is evened out.
 7. **A note takes its technique when it starts,** and keeps it. A change is heard at the next note.
-8. **Hammered and bounced strokes are played to their end,** however short the key is down.
+8. **Martelé, staccato, and spiccato strokes are played to their end,** however short the key is down.
 9. **An instrument can play outside its normal range,** where the limits are not promised. The pitch stops at 30 Hz and at 4,410 Hz.
 10. **Each player in a section is a whole instrument.** Nothing is copied or blurred.
 11. **Bow goes up with one stroke and down with the next.** It tells the place on the bow, so a patch can see the turn coming. An endless bow goes up, or down when Speed is below 0 or the arm moves back. After each length it goes on from the other end.
-12. **Turn fires when the bow really begins to go the other way:** at its end, when the arm turns, with each tremble of a Trembling bow, and when Speed crosses 0. With Bow length at Turns, a new stroke turns it too, also one after a rest. It does not fire for a Joined note, which goes on in the same bow, or for the first note. An endless bow has no end and goes on the same way with a new stroke, so only the arm, Speed, and Trembling turn it.
+12. **Turn fires when the bow really begins to go the other way:** at its end, when the arm turns, with each turn of a Tremolo bow, and when Speed crosses 0. With Bow length at Turns, a new stroke turns it too, also one after a rest. It does not fire for a Legato note, which goes on in the same bow, or for the first note. An endless bow has no end and goes on the same way with a new stroke, so only the arm, Speed, and Tremolo turn it.
 13. **A new Instrument plays at once,** and what rang fades in a few milliseconds. *Why not at the next note, as on a plucked string:* an arm that moves has no note to wait for.
 14. **Players who join or leave a section fade in 20 ms,** and the level follows how many are heard. A player who joins uses the first player's technique until the next note. Their bow starts at the same place, goes the same way, and trembles in step with the first player's.
 15. **The same Seed gives the same sound.** Each voice has its own noise and its own players, and the Seed decides how each player differs. A new Seed begins with the next note, for the noise of the hair and for the players alike. With the arm alone it begins when the bow next starts, from rest or as it turns, at most 20 times a second. *Why not at once:* other players bring other bodies, which must be built. An LFO on Seed would build them at every sample, and nothing would sound. So a random value for each note gives new players for each note.
-16. **A section is about as loud as one player,** so one module can take the other's place. At the usual settings it is 2 to 4 dB softer (measured 2026-12-16; the [first sketch](../research/2026-12-16-string-sections.md) was 4 to 7 dB softer). *Why not the same:* twelve players who move as one must stay below full scale. At full bow speed and the usual Weight they come to 0.45 at most, and with a heavy one to 0.83 at most, from each instrument's lowest note up. A peak above 0.8 bends softly and never reaches full scale. A heavy, fast bow hardly comes to the bend within the range, and an arm that is thrown about does. Far below the range, where nothing is promised (rule 9), a heavy, fast bow would pass full scale without it: twelve erhus come to 1.11 at 64 Hz, and to 1.39 at 32 Hz.
+16. **A section is about as loud as one player,** so one module can take the other's place. At the usual settings it is 2 to 4 dB softer (measured 2026-12-16; the [first sketch](../research/2026-12-16-string-sections.md) was 4 to 7 dB softer). *Why not the same:* twelve players who move as one must stay below full scale. At full bow speed and the usual Weight they come to 0.45 at most, and with a heavy one to 0.75 at most, from each instrument's lowest note up. A peak above 0.8 bends softly and never reaches full scale. A heavy, fast bow hardly comes to the bend within the range, and an arm that is thrown about does. Far below the range, where nothing is promised (rule 9), a heavy, fast bow would pass full scale without it: twelve erhus come to 1.1 at 42 Hz, with the bow near the bridge.
 17. **The bodies of the erhu and the viola da gamba are our own numbers,** and the help page says so plainly.
 
 ### Face
@@ -91,11 +107,11 @@ The bow crosses the string at Position, and the handle there moves Position alon
 
 A section shows one thin bow for each player, side by side round Position. They all move as the first player's does. *Why not each on its own:* the face shows how many play and when the bows turn. How far the players are apart is heard.
 
-With Technique at Plucked there is no bow, and the band has its corner where the string is plucked. Speed, Weight, Hair, and Bow length do nothing then.
+With Technique at Pizzicato there is no bow, and the band has its corner where the string is plucked. Speed, Weight, Hair, and Bow length do nothing then.
 
 The words at the top right are the one thing a player most needs to know. The first of these that is true is shown:
 
-1. "Rings 1.5 s" when the string is plucked.
+1. "Rings 600 ms" when the string is plucked.
 2. "Still" when Speed is 0.
 3. "Growls" when Weight is past 100%.
 4. "Endless" when the bow has no end.

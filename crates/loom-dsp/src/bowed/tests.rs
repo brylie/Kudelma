@@ -108,7 +108,7 @@ fn the_bow_tells_its_turns() {
     assert_eq!(turns(&endless, &[0], 4 * second), 0);
     assert_eq!(turns(&fast, &[0, second], second + second / 2), 1);
     let joined = Settings {
-        technique: Technique::Joined,
+        technique: Technique::Legato,
         ..fast
     };
     assert_eq!(turns(&joined, &[0, second], second + second / 2), 0);
@@ -142,9 +142,9 @@ fn a_new_note_turns_the_bow_after_a_rest() {
         })
     };
     for rest in [0, 480, 2 * second] {
-        assert_eq!(ways(Technique::Long, rest), [1.0, -1.0, 1.0, -1.0], "{rest}");
-        assert_eq!(ways(Technique::Joined, rest), [1.0; 4], "{rest}");
-        assert_eq!(ways(Technique::Plucked, rest), [1.0; 4], "{rest}");
+        assert_eq!(ways(Technique::Detache, rest), [1.0, -1.0, 1.0, -1.0], "{rest}");
+        assert_eq!(ways(Technique::Legato, rest), [1.0; 4], "{rest}");
+        assert_eq!(ways(Technique::Pizzicato, rest), [1.0; 4], "{rest}");
     }
 }
 
@@ -152,7 +152,7 @@ fn a_new_note_turns_the_bow_after_a_rest() {
 #[test]
 fn a_trembling_bow_keeps_its_time() {
     let settings = Settings {
-        technique: Technique::Trembling,
+        technique: Technique::Tremolo,
         ..VIOLA_PLAYED
     };
     let second = RATE as usize;
@@ -207,9 +207,9 @@ fn an_arm_bows_with_its_whole_weight_after_any_stroke() {
             .collect();
         size(&sound[48_000..])
     };
-    let long = after(Technique::Long);
+    let long = after(Technique::Detache);
     assert!(long > 0.02, "{long}");
-    for short in [Technique::Hammered, Technique::Bounced] {
+    for short in [Technique::Martele, Technique::Spiccato] {
         let ratio = after(short) / long;
         assert!((0.9..1.1).contains(&ratio), "{short:?}: {ratio}");
     }
@@ -219,7 +219,7 @@ fn an_arm_bows_with_its_whole_weight_after_any_stroke() {
 /// step larger than the sound's own.
 #[test]
 fn a_stroke_hands_over_to_the_arm() {
-    for technique in [Technique::Hammered, Technique::Bounced] {
+    for technique in [Technique::Martele, Technique::Spiccato] {
         let settings = Settings {
             technique,
             ..VIOLA_PLAYED
@@ -283,7 +283,7 @@ fn silence_is_exact() {
 #[test]
 fn a_pluck_is_as_loud_as_its_pull() {
     let settings = Settings {
-        technique: Technique::Plucked,
+        technique: Technique::Pizzicato,
         ..VIOLA_PLAYED
     };
     let loud = |pull: f32| {
@@ -384,7 +384,7 @@ fn the_times_are_told() {
     assert!((Instrument::Viola.bow_for(0.2) - 3.25).abs() < 1e-5);
     assert!((Instrument::Viola.bow_for(-0.2) - 3.25).abs() < 1e-5);
     assert!(Instrument::Viola.bow_for(0.0).is_infinite());
-    assert!((Instrument::DoubleBass.rings_for() - 4.0).abs() < 1e-6);
+    assert!((Instrument::DoubleBass.rings_for() - 1.6).abs() < 1e-6);
 }
 
 /// A bowed note that starts while a finger is still on the string takes the
@@ -393,7 +393,7 @@ fn the_times_are_told() {
 fn a_bowed_note_lifts_the_finger() {
     let after = |technique: Technique| {
         let mut bowed = Bowed::new(RATE, 1);
-        for (technique, samples) in [(Technique::Plucked, 96), (technique, 1)] {
+        for (technique, samples) in [(Technique::Pizzicato, 96), (technique, 1)] {
             let settings = Settings {
                 technique,
                 ..VIOLA_PLAYED
@@ -402,8 +402,8 @@ fn a_bowed_note_lifts_the_finger() {
         }
         (bowed.state.touching, bowed.state.slipping)
     };
-    assert_eq!(after(Technique::Long), (0.0, 0.0));
-    let (touching, slipping) = after(Technique::Plucked);
+    assert_eq!(after(Technique::Detache), (0.0, 0.0));
+    let (touching, slipping) = after(Technique::Pizzicato);
     assert!(touching > 0.9 * TOUCHES && slipping == 1.0);
 }
 
@@ -444,5 +444,118 @@ fn a_strike_lets_the_string_arrive() {
         for (a, b) in struck.iter().zip(settled) {
             assert!((a - b).abs() < 0.01, "after {moves} moves: {struck:?}, not {settled:?}");
         }
+    }
+}
+
+/// How much one wave of `sound` repeats the last, for a period near `period`
+/// samples: 1 is a perfect copy, and noise is near 0.
+fn repeats(sound: &[f32], period: f32) -> f32 {
+    let count = sound.len() / 2;
+    let like = |lag: usize| {
+        let (one, next) = (&sound[..count], &sound[lag..lag + count]);
+        let both: f32 = one.iter().zip(next).map(|(a, b)| a * b).sum();
+        both / (count as f32 * size(one) * size(next))
+    };
+    ((0.94 * period) as usize..(1.12 * period) as usize + 2)
+        .map(like)
+        .fold(0.0, f32::max)
+}
+
+/// A bow that presses far too hard growls, and the note is still heard in it: most of
+/// each wave repeats the last, but not all, on every instrument.
+#[test]
+fn a_growl_keeps_its_note() {
+    for (instrument, hz) in [
+        (Instrument::Violin, 392.0),
+        (Instrument::Viola, 261.63),
+        (Instrument::Cello, 130.81),
+        (Instrument::DoubleBass, 82.41),
+        (Instrument::ViolaDaGamba, 146.83),
+        (Instrument::Erhu, 587.33),
+    ] {
+        let at = |weight: f32| {
+            let settings = Settings {
+                weight,
+                ..Settings::usual(instrument)
+            };
+            let sound = played(&mut Bowed::new(RATE, 1), &settings, hz, 72_000);
+            repeats(&sound[24_000..], RATE / hz)
+        };
+        let (usual, growl) = (at(0.4), at(1.5));
+        assert!(usual > 0.99, "{instrument:?}: {usual}");
+        assert!((0.4..0.98).contains(&growl), "{instrument:?}: {growl}");
+    }
+}
+
+/// The weight is eased without a step or a way back, and never past what the place bears.
+#[test]
+fn more_weight_is_never_less() {
+    for place in [0.04, 0.1, 0.25, 0.45] {
+        let pressed: Vec<f32> = (0..=240).map(|i| eased(i as f32 / 100.0, place)).collect();
+        assert!(pressed.windows(2).all(|w| w[1] > w[0] && w[1] - w[0] < 0.0101));
+        assert_eq!(pressed[40], 0.4);
+        assert!(pressed[240] < BEARS_AT_MOST);
+    }
+}
+
+/// A staccato note is stopped by its bow: it is gone while the key is still down,
+/// and sooner than a spiccato one, whose string rings.
+#[test]
+fn staccato_is_short() {
+    for (instrument, hz) in [
+        (Instrument::Violin, 440.0),
+        (Instrument::Viola, 220.0),
+        (Instrument::Cello, 98.0),
+    ] {
+        let after = |technique: Technique| {
+            let settings = Settings {
+                technique,
+                ..Settings::usual(instrument)
+            };
+            let sound = played(&mut Bowed::new(RATE, 1), &settings, hz, 24_000);
+            size(&sound[7200..9600]) / size(&sound[2400..4320])
+        };
+        let (staccato, spiccato) = (after(Technique::Staccato), after(Technique::Spiccato));
+        assert!(staccato < 0.4, "{instrument:?}: {staccato}");
+        assert!(staccato < 0.6 * spiccato, "{instrument:?}: {staccato}, {spiccato}");
+    }
+}
+
+/// A high harmonic is much softer than the note itself, on every instrument.
+#[test]
+fn a_high_harmonic_is_soft() {
+    for instrument in Instrument::ALL {
+        let loud = |technique: Technique| {
+            let settings = Settings {
+                technique,
+                ..Settings::usual(instrument)
+            };
+            size(&played(&mut Bowed::new(RATE, 1), &settings, 261.63, 48_000)[24_000..])
+        };
+        let ratio = loud(Technique::HighHarmonic) / loud(Technique::Detache);
+        assert!((0.2..0.7).contains(&ratio), "{instrument:?}: {ratio}");
+    }
+}
+
+/// The heaviest bow makes a string slip, and so sound, soon after a light one does, at
+/// the lowest note of each instrument. The body alone lets no push of the bow through.
+#[test]
+fn a_heavy_bow_still_speaks() {
+    for (instrument, hz) in [
+        (Instrument::Violin, 196.0),
+        (Instrument::Viola, 130.81),
+        (Instrument::Cello, 65.41),
+        (Instrument::DoubleBass, 41.2),
+        (Instrument::ViolaDaGamba, 73.42),
+        (Instrument::Erhu, 293.66),
+    ] {
+        let settings = Settings {
+            weight: 1.5,
+            body: 1.0,
+            ..Settings::usual(instrument)
+        };
+        let sound = played(&mut Bowed::new(RATE, 1), &settings, hz, 24_000);
+        let speaks = sound.chunks(480).position(|part| size(part) > 0.02);
+        assert!(speaks.is_some_and(|at| at < 15), "{instrument:?}: {speaks:?}");
     }
 }

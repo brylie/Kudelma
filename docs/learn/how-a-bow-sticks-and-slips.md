@@ -22,6 +22,8 @@ The trip takes as long as one swing of the note. So the length of the string kee
 
 How much weight is too much depends on the speed and the place of the bow. A faster bow may press harder, and one nearer the bridge may too. So in LoomDSP **Weight** is a share of the most that the string bears right now, and one setting stays right while the bow moves. The note holds from about 10% to 60%. Above that it goes flat, because a heavy bow holds the string a little too long in each trip. Past 100% it growls.
 
+On a real string, a bow that presses much too hard leaves only noise. Here the string never gets the whole of such a weight, so the trips keep some of their rhythm, and the note is still heard in the growl.
+
 ## Near the bridge, and far from it
 
 Near the bridge the corner stays sharp, and a sharp corner holds many high partials. The sound is bright. Far from it the corner is rounder and the sound is softer. That is the **Position** control.

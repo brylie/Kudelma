@@ -95,7 +95,7 @@ fn other_people_take_their_seats_without_a_click() {
 #[test]
 fn who_joins_trembles_too() {
     let mut settings = VIOLINS;
-    settings.each.technique = Technique::Trembling;
+    settings.each.technique = Technique::Tremolo;
     settings.players = 2;
     let mut section = Section::new(RATE, &seeds(1));
     let _ = played(&mut section, &settings, true, 100_000);
@@ -138,7 +138,7 @@ fn players_come_and_go_without_a_click() {
 fn a_moving_lateness_loses_no_note() {
     let mut section = Section::new(RATE, &seeds(1));
     let mut settings = VIOLINS;
-    settings.each.technique = Technique::Bounced;
+    settings.each.technique = Technique::Spiccato;
     for i in 0..96_000 {
         settings.difference = 0.5 + 0.5 * (TAU * 9.0 * i as f32 / RATE).sin();
         let play = Play {
@@ -241,7 +241,7 @@ fn a_dozen_as_one_stay_below_full_scale_before_the_bend() {
             settings.each.speed = 0.6;
             let usual = loudest(&settings, hz);
             assert!(usual < 0.6, "{instrument:?} at {hz} Hz: {usual}");
-            for technique in [Technique::Long, Technique::Hammered, Technique::Bounced] {
+            for technique in [Technique::Detache, Technique::Martele, Technique::Spiccato] {
                 for (weight, place, body) in [(1.5, 0.1, 0.8), (1.5, 0.1, 1.0), (1.0, 0.04, 0.8), (1.5, 0.25, 0.0)] {
                     settings.each.technique = technique;
                     (settings.each.weight, settings.each.place, settings.each.body) = (weight, place, body);
@@ -266,12 +266,17 @@ fn a_dozen_far_below_the_range_are_held_by_the_bend() {
         vibrato: 0.0,
         ..Settings::usual(Instrument::Erhu)
     };
-    (settings.each.speed, settings.each.weight, settings.each.body) = (0.6, 1.5, 1.0);
+    (
+        settings.each.speed,
+        settings.each.weight,
+        settings.each.body,
+        settings.each.place,
+    ) = (0.6, 1.5, 1.0, 0.04);
     let mut section = Section::new(RATE, &seeds(1));
     let (mut before, mut after) = (0.0f32, 0.0f32);
-    for i in 0..48_000 {
+    for i in 0..96_000 {
         let play = Play {
-            hz: 31.78,
+            hz: 42.0,
             gate: true,
             strike: (i == 0).then_some(1.0),
             arm: 0.0,

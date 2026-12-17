@@ -1,7 +1,7 @@
 # A violin played as a fiddle: a quick reel of our own over a held string.
 instrument = violin
 seconds = 11
-technique = Joined
+technique = Legato
 weight = 50
 note = 0.00 0.133 587.33 0.9
 note = 0.14 0.133 739.99 0.65

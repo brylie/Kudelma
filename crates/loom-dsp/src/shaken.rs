@@ -185,19 +185,19 @@ struct Kind {
 /// A gourd with seeds. Most of its sound is from 3 to 10 kHz.
 const MARACAS: Kind = Kind {
     modes: &[
-        (3200.0, 0.006, 1.0),
-        (5200.0, 0.004, 0.5),
-        (8800.0, 0.0025, 0.45),
-        (1500.0, 0.005, 0.12),
+        (3400.0, 0.006, 0.7),
+        (5800.0, 0.0045, 0.9),
+        (9400.0, 0.003, 0.8),
+        (1700.0, 0.005, 0.12),
     ],
     one_each: false,
-    hits: [600.0, 14_000.0],
+    hits: [150.0, 7000.0],
     beads: 0.5,
     settle: 0.14,
     throw: 0.006,
     thump: 0.0,
     back: 0.45,
-    level: 0.2,
+    level: 0.22,
 };
 
 /// A metal tube with steel shot. Most of its sound is above 6 kHz.
@@ -221,9 +221,10 @@ const SHAKER: Kind = Kind {
 /// Pairs of small plates in a frame with a skin.
 const TAMBOURINE: Kind = Kind {
     modes: &[
-        // The skin and the frame, which only a stroke wakes.
+        // The skin and the wooden rim, which only the palm wakes.
         (210.0, 0.16, 1.0),
         (395.0, 0.09, 0.5),
+        (930.0, 0.03, 0.45),
         (4150.0, 0.16, 0.5),
         (4870.0, 0.14, 0.6),
         (5620.0, 0.17, 0.8),
@@ -241,7 +242,7 @@ const TAMBOURINE: Kind = Kind {
     settle: 0.32,
     throw: 0.004,
     thump: 0.5,
-    back: 0.4,
+    back: 0.5,
     level: 0.22,
 };
 
@@ -295,8 +296,20 @@ const GUIRO: Kind = Kind {
     level: 0.2,
 };
 
-/// Where the skin's modes end in [`TAMBOURINE`].
-const SKIN: usize = 2;
+/// Where the modes of the skin and the rim end in [`TAMBOURINE`].
+const SKIN: usize = 3;
+
+/// Where the softest hits begin to lose the high modes, in hertz. A bead that hits
+/// slowly touches for longer, and wakes less of what is high. Our own number.
+const SLOW_HZ: f32 = 6000.0;
+
+/// How many more hits there are while the beads of a full stroke land, as they come
+/// against the wall together. Our own number.
+const LANDS: f32 = 8.0;
+
+/// How a palm's blow grows with the stroke, as a power. A light stroke is a shake in
+/// the air, and a full one meets the palm. Our own number.
+const SMACKS: i32 = 3;
 
 /// Samples between two looks at what has changed.
 const LOOK: u32 = 32;
@@ -458,6 +471,8 @@ struct Beads {
     made: Option<[f32; 2]>,
     /// Seconds until the next hit.
     next: f32,
+    /// What a hit as hard as the energy gives wakes of each mode.
+    wakes: [f32; MODES],
 }
 
 impl Beads {
@@ -471,6 +486,7 @@ impl Beads {
             even: 1.0,
             made: None,
             next: 0.0,
+            wakes: [1.0; MODES],
         }
     }
 }
@@ -586,6 +602,14 @@ impl Shaken {
         }
         self.wait = LOOK - 1;
         self.ring.rest();
+        if !self.instrument.is_scraped() {
+            // Beads that are still being thrown already go as fast as they will.
+            let slow = 1.0 - (self.beads.energy + self.beads.thrown).min(1.0).sqrt();
+            let size = wanted[0] * SLOW_HZ;
+            for (wake, &(hz, ..)) in self.beads.wakes.iter_mut().zip(self.instrument.kind().modes) {
+                *wake = 1.0 / (1.0 + slow * (hz / size).powi(2));
+            }
+        }
         if self.tuned == Some(wanted) {
             return;
         }
@@ -640,8 +664,9 @@ impl Shaken {
         if let Some(velocity) = play.strike {
             self.velocity = velocity;
             self.beads.thrown += velocity;
+            self.wait = 0;
             if kind.thump > 0.0 {
-                self.thump.strike(TOUCH, kind.thump * velocity, self.rate);
+                self.thump.strike(TOUCH, kind.thump * velocity.powi(SMACKS), self.rate);
             }
         } else if self.gate && !play.gate {
             self.beads.thrown += kind.back * self.velocity;
@@ -662,7 +687,7 @@ impl Shaken {
                 beads.often = hits(settings.beads);
                 beads.even = evens(hits(kind.beads), beads.often, settings.ring);
             }
-            beads.next -= 1.0 / self.rate;
+            beads.next -= (1.0 + LANDS * (beads.thrown.min(1.0) - beads.energy).max(0.0)) / self.rate;
             // Several hits can fall in one sample, but never without end.
             for _ in 0..MOST_HITS {
                 if self.beads.next > 0.0 {
@@ -689,9 +714,9 @@ impl Shaken {
             let place = next_white(&mut self.seed) * 0.5 + 0.5;
             let bells = kind.modes.len() - first;
             let k = first + ((place * bells as f32) as usize).min(bells - 1);
-            self.ring.hit(k, strength);
+            self.ring.hit(k, strength * self.beads.wakes[k]);
         } else {
-            (0..kind.modes.len()).for_each(|k| self.ring.hit(k, strength));
+            (0..kind.modes.len()).for_each(|k| self.ring.hit(k, strength * self.beads.wakes[k]));
         }
     }
 

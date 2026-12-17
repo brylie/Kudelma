@@ -17,7 +17,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | The note, followed at once, for slides and vibrato. 0 is middle C, and +0.1 is one octave up. |
 | **Gate** (`gate`) | gate | 0 | The bow is on the string and moves while the gate is high. A rising edge starts a note. |
-| **Velocity** (`velocity`) | modulation | 1 | How much of Speed the bow has, from 0 to 1, followed while the note is held. For Plucked, how far the string is pulled, read when the note starts. |
+| **Velocity** (`velocity`) | modulation | 1 | How much of Speed the bow has, from 0 to 1, followed while the note is held. For Pizzicato, how far the string is pulled, read when the note starts. |
 | **Arm** (`arm`) | modulation | 0 | Where the arm is, from -1 to 1, which is the length of the bow. Moving it draws the bow, with no gate needed. An LFO here plays. |
 
 ## Outputs
@@ -31,7 +31,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Instrument** (`instrument`) | Violin, Viola, Cello, Double bass, Viola da gamba, or Erhu | Viola | Which one plays: its body, the length of its bow, and how long its string rings. A new one plays at once, and moves no other control. |
-| **Technique** (`technique`) | Long, Joined, Hammered, Bounced, Trembling, Harmonic, or Plucked | Long | What the bow or the hand does with the next note. Joined carries on with the same bow. Hammered and Bounced are short strokes. Harmonic touches the string, and sounds an octave up. |
+| **Technique** (`technique`) | Détaché, Legato, Martelé, Staccato, Spiccato, Tremolo, Harmonic, High harmonic, or Pizzicato | Détaché | What the bow or the hand does with the next note. Détaché is a new stroke for each, and Legato one long one. Martelé is a short, hard one, Staccato is short and stopped, and Spiccato bounces. Tremolo trembles. Harmonic is an octave up, and High harmonic two, thin and soft. Pizzicato is plucked. |
 | **Speed** (`speed`) | -0.6 to 0.6 m/s | 0.2 m/s | How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. Not used when plucked. |
 | **Weight** (`weight`) | 0.08 to 1.5 (shown as 8% to 150%) | 40% | How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, and past 100% it growls. Not used when plucked. |
 | **Position** (`position`) | 0.04 to 0.25 (shown as 4% to 25%) | 10% | Where the bow is, as a share of the string from the bridge. Nearer the bridge is brighter. |
@@ -46,7 +46,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 
 ## Panel
 
-19 by 19 grid units.
+20 by 19 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -81,7 +81,8 @@ The face shows one bow for each player. They all move as the first player's does
 
 - **A section that grows:** assign a slow LFO to **Players**. Whoever joins or leaves fades, so there is no click.
 - **From one to many:** move **Difference** from 0% to 50%.
-- **A soft bed:** **Technique** at Trembling, **Position** far from the bridge, and some **Mute**.
+- **A soft bed:** **Technique** at Tremolo, **Position** far from the bridge, and some **Mute**.
+- **A high, still veil:** **Technique** at High harmonic, with long notes. All players sound two octaves up, and softly.
 - **New players for each note:** cable the gate into **Trigger** of a [Random](loom.mod.random.md) too, and assign the random value to **Seed**. New players take their seats with each note, and stay until the next one.
 - **Two sections:** use two of them with a different **Seed**, and pan them apart.
 - **One arm for all:** an LFO into **Arm** draws every bow together.

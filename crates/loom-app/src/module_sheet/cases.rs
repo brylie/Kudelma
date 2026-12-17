@@ -386,7 +386,7 @@ const BOWED_STRING: &[Case] = &[
     )
     .driven(),
     Case::of("Bowed: an endless bow", &[("bow_length", Choice("Endless"))]).driven(),
-    Case::of("Plucked", &[("technique", Choice("Plucked"))]).driven(),
+    Case::of("Plucked", &[("technique", Choice("Pizzicato"))]).driven(),
 ];
 
 /// The fewest players, and the most at both ends of the bow's place.

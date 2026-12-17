@@ -106,7 +106,7 @@ impl Instrument {
     #[inline]
     #[must_use]
     pub const fn rings_for(self) -> f32 {
-        self.kind().rings[0]
+        FINGERED * self.kind().rings[0]
     }
 }
 
@@ -143,7 +143,7 @@ impl Settings {
     pub const fn usual(instrument: Instrument) -> Self {
         Self {
             instrument,
-            technique: Technique::Long,
+            technique: Technique::Detache,
             speed: 0.2,
             weight: 0.4,
             place: 0.1,
@@ -262,19 +262,27 @@ const TWIST_PERIODS: f32 = 0.1;
 /// Where in the clean range the bow gathers speed: 1 is the least.
 const START: f32 = 1.3;
 
-/// How long a hammered and a bounced stroke last, in seconds. The numbers of the
+/// How long a martelé and a spiccato stroke last, in seconds. The numbers of the
 /// techniques are our own round ones.
 const HAMMERED: f32 = 0.16;
 const BOUNCED: f32 = 0.09;
 
-/// How long the bow goes on after a joined note, in seconds, so the next one
+/// How long a staccato stroke draws, and how long the bow then rests on the string
+/// to stop it, in seconds.
+const STACCATO: f32 = 0.09;
+const STOPS: f32 = 0.12;
+
+/// How long the bow goes on after a legato note, in seconds, so the next one
 /// can take it over.
 const JOINED: f32 = 0.08;
 
-/// How often a trembling bow goes there and back in a second.
+/// How loud a high harmonic is, as a share of other notes. Our own number.
+const SOFT: f32 = 0.4;
+
+/// How often a tremolo bow goes there and back in a second.
 const TREMBLES: f32 = 6.5;
 
-/// The least a trembling bow changes its speed by, in m/s². A low string would
+/// The least a tremolo bow changes its speed by, in m/s². A low string would
 /// like a gentler start than there is time for.
 const HURRIES: f32 = 30.0;
 
@@ -288,6 +296,23 @@ const TOUCHES: f32 = 0.006;
 const PLUCKED: f32 = 1.6;
 const SLIPS_OFF: f32 = 0.0008;
 const COMES_BACK: f32 = 0.3;
+
+/// Where the hand plucks, as a multiple of where the bow would be: over the
+/// fingerboard, nearer the middle of the string (K. Guettler, "Onset-transient
+/// times").
+const PLUCKS_AT: f32 = 2.5;
+
+/// How long a plucked string rings, as a share of a bowed one. The finger that
+/// stops it is soft, and takes most of the sound away. Our own number.
+const FINGERED: f32 = 0.4;
+
+/// A bow may be asked to press harder than the string bears. The string then gets
+/// no more than lets it keep a pitch: past the first share of what it bears, the
+/// weight comes ever nearer to a highest one. Near the bridge that is less.
+/// Our own numbers, from how much of one wave the next repeats.
+const EASES_AT: f32 = 0.7;
+const BEARS_AT_MOST: f32 = 0.96;
+const BEARS_LESS_NEAR: f32 = 0.007;
 
 /// Where a mute begins to take the sound away, in hertz. It is a weight on the
 /// bridge, and a weight moves less the faster it is pushed.
@@ -441,19 +466,24 @@ impl Half {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Technique {
     /// One stroke for as long as the note is held.
-    Long,
+    Detache,
     /// The bow goes on from note to note.
-    Joined,
-    /// A heavy start that lets go at once, and a stop.
-    Hammered,
+    Legato,
+    /// A heavy start that lets go at once, and a short stroke.
+    Martele,
+    /// A short stroke, stopped by the bow, which stays on the string.
+    Staccato,
     /// The bow falls on the string and springs off, and the string rings.
-    Bounced,
+    Spiccato,
     /// Fast small strokes, there and back.
-    Trembling,
+    Tremolo,
     /// A finger touches the middle of the string, and it sounds an octave up.
     Harmonic,
-    /// A finger in place of the bow.
-    Plucked,
+    /// A finger touches a quarter of the string, under a light bow, and it sounds
+    /// two octaves up.
+    HighHarmonic,
+    /// A finger plucks, in place of the bow.
+    Pizzicato,
 }
 
 /// What a technique makes of a stroke at one moment.
@@ -477,20 +507,22 @@ impl Stroke {
 
 impl Technique {
     /// Every technique, in the order of a list.
-    pub const ALL: [Self; 7] = [
-        Self::Long,
-        Self::Joined,
-        Self::Hammered,
-        Self::Bounced,
-        Self::Trembling,
+    pub const ALL: [Self; 9] = [
+        Self::Detache,
+        Self::Legato,
+        Self::Martele,
+        Self::Staccato,
+        Self::Spiccato,
+        Self::Tremolo,
         Self::Harmonic,
-        Self::Plucked,
+        Self::HighHarmonic,
+        Self::Pizzicato,
     ];
 
     /// The stroke `age` seconds after the note began and `over` seconds after
     /// it was let go, which is 0 while it is held. A short stroke is played to
     /// its end in any case, and after it an arm that still moves has the plain
-    /// weight. `tremble` is where a trembling bow is in its way there and back, from
+    /// weight. `tremble` is where a tremolo bow is in its way there and back, from
     /// 0 to 1.
     #[inline]
     fn stroke(self, age: f32, tremble: f32, gate: bool, over: f32) -> Stroke {
@@ -500,12 +532,12 @@ impl Technique {
             down: gate,
         };
         match self {
-            Self::Long => held,
-            Self::Joined => Stroke {
+            Self::Detache => held,
+            Self::Legato => Stroke {
                 down: gate || over < JOINED,
                 ..held
             },
-            Self::Hammered if age < HAMMERED => {
+            Self::Martele if age < HAMMERED => {
                 let way = age / HAMMERED;
                 Stroke {
                     speed: 1.6 * (1.0 - way * way),
@@ -513,18 +545,30 @@ impl Technique {
                     down: true,
                 }
             }
-            Self::Bounced if age < BOUNCED => Stroke {
+            Self::Spiccato if age < BOUNCED => Stroke {
                 speed: 1.6,
                 weight: 1.2 * sin_cos(PI * age / BOUNCED).0,
                 down: true,
             },
-            Self::Hammered | Self::Bounced => Stroke { down: false, ..held },
-            Self::Trembling => Stroke {
+            Self::Staccato if age < STACCATO + STOPS => Stroke {
+                speed: if age < STACCATO { 1.0 } else { 0.0 },
+                // A firm start, then a bow that rests ever lighter.
+                weight: if age < STACCATO {
+                    1.5 - 0.5 * age / STACCATO
+                } else {
+                    let rest = 1.0 - (age - STACCATO) / STOPS;
+                    (rest * rest).max(0.02)
+                },
+                down: true,
+            },
+            Self::Martele | Self::Staccato | Self::Spiccato => Stroke { down: false, ..held },
+            Self::Tremolo => Stroke {
                 speed: if tremble < 0.5 { 1.0 } else { -1.0 },
                 ..held
             },
             Self::Harmonic => Stroke { weight: 0.7, ..held },
-            Self::Plucked => Stroke { down: false, ..held },
+            Self::HighHarmonic => Stroke { weight: 0.5, ..held },
+            Self::Pizzicato => Stroke { down: false, ..held },
         }
     }
 }
@@ -577,7 +621,7 @@ struct State {
     /// Seconds since the note began, and since it was let go, up to [`LONG_AGO`].
     age: f32,
     over: f32,
-    /// Where a trembling bow is in its way there and back, from 0 to 1.
+    /// Where a tremolo bow is in its way there and back, from 0 to 1.
     tremble: f32,
     /// Whether a note was bowed before, so that the next one turns the bow.
     begun: bool,
@@ -643,6 +687,18 @@ fn most_weight(speed: f32, place: f32) -> f32 {
     2.0 * (speed + place * HALVED_AT) / ((STICKING - SLIDING) * place)
 }
 
+/// How hard a bow really presses at `place` when `weight` is asked of it, both as
+/// shares of what the string bears.
+#[inline]
+fn eased(weight: f32, place: f32) -> f32 {
+    let over = weight - EASES_AT;
+    if over <= 0.0 {
+        return weight;
+    }
+    let room = (BEARS_AT_MOST - BEARS_LESS_NEAR / place - EASES_AT).max(0.01);
+    EASES_AT + over * room / (over + room)
+}
+
 /// The least a bow of weight `force` must gain speed for a clean start, in m/s²
 /// (Guettler, 2002).
 fn least_start(hz: f32, force: f32, place: f32) -> f32 {
@@ -681,7 +737,7 @@ impl State {
             grip: STICKING,
             twist: 0.0,
             untwist: 0.0,
-            technique: Technique::Long,
+            technique: Technique::Detache,
             age: LONG_AGO,
             over: LONG_AGO,
             tremble: 0.0,
@@ -743,8 +799,15 @@ impl State {
         // bears less.
         let weight = weight / (1.0 + (hz / BEARS_LESS).powi(2));
         // A string that rings by itself is not late.
-        let held = if bowed { weight.min(1.0) } else { -1.0 };
+        let heavy = weight;
+        let weight = eased(weight, place);
+        let held = if bowed { weight } else { -1.0 };
         let asked = [hz, place, held];
+        let rings = if self.technique == Technique::Pizzicato {
+            self.rings.map(|ring| FINGERED * ring)
+        } else {
+            self.rings
+        };
         if self.made != asked || self.lossy != asked {
             self.made = asked;
             let late = if bowed {
@@ -771,7 +834,7 @@ impl State {
                     let (near, far) = split(&self.loss);
                     let (near, far) = (weights(near.fract()), weights(far.fract()));
                     let read = |turn: f32| reading_loss(&near, turn) + reading_loss(&far, turn);
-                    (self.loss, self.keep) = make(hz, self.rings).losses(self.rate, &read);
+                    (self.loss, self.keep) = make(hz, rings).losses(self.rate, &read);
                 }
             }
             let (near, far) = split(&self.loss);
@@ -783,7 +846,8 @@ impl State {
         }
         let speed = speed.abs();
         self.force = weight * most_weight(speed, place);
-        self.most = (START * least_start(hz, self.force, place)).max(0.5);
+        // A bow that is asked to press harder starts as fast as that needs.
+        self.most = (START * least_start(hz, heavy * most_weight(speed, place), place)).max(0.5);
         if !playing {
             // A string that rings on after the bow keeps its level.
             return;
@@ -796,8 +860,12 @@ impl State {
         let evens = self.instrument.evens();
         let even = evens[below] + way * (evens[below + 1] - evens[below]);
         let fall = (speed / place / USUAL).max(0.2);
-        // A string pressed past what it bears growls, and is louder for it.
-        let level = even / (USUAL * (fall * weight.max(1.0)).sqrt());
+        let soft = if self.technique == Technique::HighHarmonic {
+            SOFT
+        } else {
+            1.0
+        };
+        let level = soft * even / (USUAL * fall.sqrt());
         // It falls at once, so a sudden stroke is never too loud.
         let share = if new || level < self.level { 1.0 } else { self.settle };
         self.level += share * (level - self.level);
@@ -857,17 +925,21 @@ impl State {
     /// Starts a note, pulled by `pull` when it is plucked.
     #[inline]
     fn start(&mut self, settings: &Settings, pull: f32) {
+        if (self.technique == Technique::Pizzicato) != (settings.technique == Technique::Pizzicato) {
+            // The string rings for another time, from now on.
+            self.lossy = [f32::MIN_POSITIVE, 0.0, 0.0];
+        }
         self.technique = settings.technique;
         self.age = 0.0;
         self.tremble = 0.0;
-        if self.technique != Technique::Plucked {
+        if self.technique != Technique::Pizzicato {
             // A new note is a new stroke, the other way, after a rest too.
-            if settings.turns && self.begun && self.technique != Technique::Joined {
+            if settings.turns && self.begun && self.technique != Technique::Legato {
                 self.arm.way = -self.arm.way;
             }
             self.begun = true;
         }
-        if self.technique == Technique::Plucked {
+        if self.technique == Technique::Pizzicato {
             self.slipping = 1.0;
             self.touching = TOUCHES;
             self.pull = pull;
@@ -915,7 +987,7 @@ impl State {
             self.swing = flushed(self.highest.max(self.swing * self.swing_keeps));
             self.highest = 0.0;
             let moved = self.arm.moved.abs();
-            let plucked = self.technique == Technique::Plucked && play.gate;
+            let plucked = self.technique == Technique::Pizzicato && play.gate;
             let playing = stroke.down || plucked || moved > 1e-3;
             let fastest = if plucked {
                 USUAL * place
@@ -925,15 +997,20 @@ impl State {
                 0.0
             };
             let fastest = fastest.max(moved).max(self.arm.speed.abs());
-            let octave = if self.technique == Technique::Harmonic {
-                2.0
+            let octave = match self.technique {
+                Technique::Harmonic => 2.0,
+                Technique::HighHarmonic => 4.0,
+                _ => 1.0,
+            };
+            let place = if self.technique == Technique::Pizzicato {
+                (PLUCKS_AT * place).min(0.45)
             } else {
-                1.0
+                place
             };
             let hz = (octave * play.hz.max(LOWEST_HZ)).min(HIGHEST_HZ.min(0.1 * self.rate));
             let bowed = stroke.down || moved > 1e-3;
             // A hand that plucks does not press, so nothing growls.
-            let weight = if self.technique == Technique::Plucked {
+            let weight = if self.technique == Technique::Pizzicato {
                 settings.weight.min(1.0)
             } else {
                 settings.weight * stroke.weight
@@ -942,10 +1019,11 @@ impl State {
         }
         self.wait -= 1;
         let most = match self.technique {
-            Technique::Trembling => self.most.max(HURRIES),
+            Technique::Tremolo => self.most.max(HURRIES),
+            Technique::Staccato if self.age >= STACCATO => self.most.max(HURRIES),
             _ => self.most,
         };
-        let bows = self.technique != Technique::Plucked;
+        let bows = self.technique != Technique::Pizzicato;
         let drawn = speed * stroke.speed;
         let bow = self.arm.tick(drawn, play.arm, stroke.down, settings.turns, most, bows);
         self.turned = false;
