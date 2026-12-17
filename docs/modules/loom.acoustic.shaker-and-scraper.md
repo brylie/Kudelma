@@ -17,7 +17,7 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bel
 |---|---|---|---|
 | **Motion** (`motion`) | modulation | 0 | Where the hand is, from -1 to 1. Turning it sharply throws the beads. On the güiro, its way is the stick's way over the notches. An LFO here plays with no gate. |
 | **Gate** (`gate`) | gate | 0 | A rising edge is one stroke, and the end of the gate is the lighter one back. On the güiro, the stick moves while the gate is high, to the end of the notches. |
-| **Velocity** (`velocity`) | modulation | 1 | How hard the stroke of the gate is, from 0 to 1, read when it starts. On the güiro, it presses the stick harder. |
+| **Velocity** (`velocity`) | modulation | 1 | How hard the stroke of the gate is, from 0 to 1, read when it starts. A harder one is brighter, and on the tambourine it meets the palm. On the güiro, it presses the stick harder. |
 
 ## Outputs
 
@@ -68,6 +68,16 @@ Nothing is recorded. The beads are not followed one by one. They share one energ
 
 The face shows the shell where the hand is, with its beads. They fly as high as their energy. The picture has fewer beads than the sound. For the güiro it shows the stick on its notches, with a dot where it knocks.
 
+## Accents and groove
+
+These instruments carry a rhythm by their accents: a few strong strokes among many light ones. Send **Velocity** a value for each step, high on the accents and about 30% to 50% between them.
+
+- **A harder stroke is brighter and sharper,** not only louder, because fast beads wake more of the high tones and land together.
+- **On the Tambourine, a strong stroke meets the palm.** Below about half Velocity you hear only the jingles. Near 100% you also hear the skin and the wooden rim.
+- **There and back:** let the gate last one sixteenth, and play an eighth apart. The end of each gate is the lighter stroke back, on the sixteenth between. If the [Clock](loom.clock.clock.md) swings, so does the stroke back.
+
+Open `patch-library/patches/shaken-groove.ron` for a whole bar of it: maracas, tambourine, güiro, clave, and hand drum.
+
 ## Playing techniques
 
 - **A shaker that follows the beat:** set the LFO's **Sync** to Synced, and its **Cycles** to 8. In a 4/4 bar that is two waves to a beat, there and back each time. The Transport must run.
@@ -116,4 +126,5 @@ Patch(
 - [Drum](loom.acoustic.drum.md)
 - [Bars and Bells](loom.acoustic.bars-and-bells.md)
 - [LFO](loom.mod.lfo.md)
+- [Multi-Lane Sequencer](loom.seq.lanes.md): a rhythm and its accents in one row.
 - [Euclidean Rhythm](loom.gate.euclidean.md)

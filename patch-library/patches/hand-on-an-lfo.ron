@@ -1,32 +1,34 @@
 // An LFO is the hand that shakes the maracas. It plays on its own.
 //
 // Nothing is recorded: Shaker and Scraper (MT-ACOUS-08) calculates every hit of
-// every seed. One LFO goes to the Motion of the maracas, so each turn of the hand
-// throws the seeds. A slower LFO draws a stick over the notches of a güiro, there
-// and back. No gate is used.
+// every seed. One LFO goes to the Motion of the maracas. Its Shape is Ramp up, so the
+// hand drifts one way and snaps back, and each wave has one hard throw. A slower LFO
+// draws a stick over the notches of a güiro, there and back. No gate is used.
 //
-// A third, very slow LFO is assigned to the Rate of the first. As the hand speeds
-// up, the maracas get louder, as real ones do. Try Instrument: the same hand
-// shakes a tambourine or sleigh bells. Try Notches on the güiro.
+// Try Shape at Sine: the hand swings evenly, and the throws are soft. A faster hand is
+// louder, as a real one is. Try Instrument: the same hand shakes a tambourine or
+// sleigh bells. Try Notches on the güiro.
+//
+// A hand on an LFO has no accents. For a rhythm with light and strong strokes, see
+// Shaken groove.
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Hand on an LFO",
-        description: "One LFO shakes the maracas and another draws a stick over a güiro. A faster hand is louder, and no gate is used.",
+        description: "One LFO shakes the maracas, with one hard throw in each wave, and another draws a stick over a güiro. No gate is used.",
         authors: ["LoomDSP contributors"],
         tags: ["acoustic", "percussion", "modulation", "lfo"],
         license: "CC0-1.0",
         self_playing: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.mod.lfo@1", label: Some("Hand speed"), params: {"rate": 0.125}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Shaking hand"), params: {"rate": 4.0}, position: Some((285.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Scraping hand"), params: {"rate": 1.0}, position: Some((285.0, 360.0))),
-        PatchModule(id: 4, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Maracas"), position: Some((570.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Güiro"), params: {"instrument": "Güiro"}, position: Some((570.0, 360.0))),
-        PatchModule(id: 6, kind: "loom.mix.mixer@1", position: Some((915.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((1155.0, 0.0))),
-        PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((0.0, 390.0))),
+        PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Shaking hand"), params: {"rate": 4.0, "shape": "Ramp up"}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Scraping hand"), params: {"rate": 1.0}, position: Some((0.0, 360.0))),
+        PatchModule(id: 4, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Maracas"), position: Some((285.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Güiro"), params: {"instrument": "Güiro"}, position: Some((285.0, 360.0))),
+        PatchModule(id: 6, kind: "loom.mix.mixer@1", position: Some((630.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((870.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((0.0, 720.0))),
     ],
     cables: [
         PatchCable(from: (2, "out"), to: (4, "motion")),
@@ -34,8 +36,5 @@ Patch(
         PatchCable(from: (4, "out"), to: (6, "in1")),
         PatchCable(from: (5, "out"), to: (6, "in2")),
         PatchCable(from: (6, "out"), to: (7, "in")),
-    ],
-    modulation: [
-        PatchModulation(source: (1, "out"), target: (2, "rate"), depth: 0.08),
     ],
 )

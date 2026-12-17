@@ -154,7 +154,7 @@ fn a_note_keeps_its_technique() {
         let mut module = make(&[]);
         let first = play(&mut *module, 512, &[&low, &up, &up, &low], 3);
         if change {
-            module.set_param(TECHNIQUE, 4.0);
+            module.set_param(TECHNIQUE, 5.0);
         }
         let rest = play(&mut *module, 512, &[&low, &up, &up, &low], 3);
         [first, rest].concat()
@@ -277,7 +277,7 @@ fn the_face_reads_the_bow() {
     assert!((0.1..=1.0).contains(&swing), "{swing}");
     assert!((lasts - Instrument::Viola.bow_for(0.2)).abs() < 0.01, "{lasts}");
     assert!((0.2..0.5).contains(&used), "{used}");
-    let mut plucked = make(&[(TECHNIQUE, 6.0)]);
+    let mut plucked = make(&[(TECHNIQUE, 8.0)]);
     bowed(&mut *plucked, 4800, 4800);
     assert_eq!(read(&*plucked)[1], Instrument::Viola.rings_for());
 }
@@ -302,7 +302,7 @@ fn the_corner_says_what_matters() {
             turns: false
         }
     ));
-    params[TECHNIQUE] = 6.0;
+    params[TECHNIQUE] = 8.0;
     assert_eq!(words(&params), BodyWords::Time("Rings"));
     assert!(matches!(shape(&params, 1), BodyShape::Bowed { bows: 0, .. }));
 }
@@ -311,8 +311,8 @@ fn the_corner_says_what_matters() {
 /// what they do not say does.
 #[test]
 fn a_pluck_uses_what_its_controls_say() {
-    let with = |index: usize, value: f32| bowed(&mut *make(&[(TECHNIQUE, 6.0), (index, value)]), 9600, 12_000);
-    let usual = with(TECHNIQUE, 6.0);
+    let with = |index: usize, value: f32| bowed(&mut *make(&[(TECHNIQUE, 8.0), (index, value)]), 9600, 12_000);
+    let usual = with(TECHNIQUE, 8.0);
     for (index, spec) in PLAYER.iter().enumerate().skip(SPEED) {
         let unused = spec.description.contains("Not used when plucked.");
         for value in [spec.min, spec.max] {
