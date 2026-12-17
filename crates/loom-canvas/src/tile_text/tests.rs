@@ -601,3 +601,59 @@ fn a_short_value_keeps_its_scale() {
     assert_eq!(short("Dark 100%", "Dark 100"), "Dark 100");
     assert_eq!(short("2 to 1", "2"), "2 to 1", "words are not a unit");
 }
+
+/// A symbol draws no caption, and its name stands over it, whole and centred,
+/// while it has the focus or is held, as a touch holds it: a touch has no
+/// hover (panel-widgets.md, Number, A symbol).
+#[test]
+fn a_symbols_name_shows_over_it_at_the_focus() {
+    const LINES: crate::scene::SymbolLines = crate::scene::SymbolLines {
+        rest: &[[0.0, 0.0], [1.0, 1.0]],
+        lit: &[[0.0, 0.0], [0.5, 0.5]],
+    };
+    let mut tile = module();
+    let mut attack = widget(
+        WidgetViewKind::Number {
+            key_step: 0.0,
+            steps: 0,
+            symbol: Some(LINES),
+            name: crate::NameSide::Above,
+        },
+        0,
+        5,
+        "",
+    );
+    attack.hover.title = "Attack".into();
+    tile.panel.widgets.push(attack);
+    let index = tile.panel.widgets.len() - 1;
+    let style = &loom_style::DARK;
+    let caption = items(&tile)
+        .into_iter()
+        .find(|item| item.kind == TextKind::Caption(index))
+        .expect("a place for the name");
+    assert_eq!(caption.content, "", "no caption at rest");
+    let rect = tile.widget_bounds(index).unwrap();
+    let area = crate::controls::symbol_area(rect, style);
+    assert_eq!(
+        caption.anchor,
+        Point::new(area.center_x(), area.center_y()),
+        "over the symbol"
+    );
+    let shown = caption.caption_replacement(&tile, style, Some((index, "10 ms")), None);
+    assert_eq!(shown.as_deref(), Some("Attack"), "its name, not its value");
+    assert_eq!(caption.caption_replacement(&tile, style, None, None), None);
+    assert_eq!(
+        caption.caption_replacement(&tile, style, Some((0, "1 kHz")), None),
+        None
+    );
+}
+
+/// Under a symbol a value's unit closes up, so a row of them reads the same:
+/// "0ms" beside "200ms" (panel-widgets.md, Number, Size).
+#[test]
+fn a_value_under_a_symbol_closes_its_unit() {
+    assert_eq!(closed_unit("0 ms"), "0ms");
+    assert_eq!(closed_unit("-6.0 dB"), "-6.0dB");
+    assert_eq!(closed_unit("0.700"), "0.700");
+    assert_eq!(closed_unit("Dark 40%"), "Dark 40%", "words are not a number and a unit");
+}

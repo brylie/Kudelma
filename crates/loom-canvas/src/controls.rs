@@ -2618,6 +2618,18 @@ fn symbol_lines(rect: Rect, symbol: &SymbolLines, style: &Style) -> Vec<Shape> {
         .collect()
 }
 
+/// Where a symbol's lines are drawn in its cell, with the width of a line
+/// round them: what its name covers while it has the focus.
+pub(crate) fn symbol_area(rect: Rect, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let [width, height] = controls.symbol;
+    Rect::new(
+        Point::new(rect.center_x() - width / 2.0, rect.y + controls.symbol_top),
+        Size::new(width, height),
+    )
+    .expand(controls.symbol_line)
+}
+
 /// The middle of a symbol's value text in its cell.
 pub(crate) fn symbol_value_centre(rect: Rect, style: &Style) -> Point {
     Point::new(rect.center_x(), rect.y + style.canvas.controls.symbol_value)

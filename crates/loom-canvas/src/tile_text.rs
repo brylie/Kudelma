@@ -216,6 +216,30 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             continue;
         };
         let y = caption_y(&widget.kind, rect, style);
+        // A symbol draws no caption. Its place, over the symbol, holds the
+        // name at the focus, so it is the cell's width and centred.
+        if matches!(widget.kind, WidgetViewKind::Number { symbol: Some(_), .. }) {
+            let area = crate::controls::symbol_area(rect, style);
+            f(TextItem {
+                kind: TextKind::Caption(index),
+                content: Cow::Borrowed(""),
+                anchor: Point::new(area.center_x(), y),
+                align: Align::Center,
+                size: LABEL_SIZE,
+                width: rect.width - 2.0 * style.canvas.controls.symbol_inset,
+            });
+            if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
+                f(TextItem {
+                    kind: TextKind::Value(index),
+                    content: Cow::Borrowed(VALUE_STAND_IN),
+                    anchor,
+                    align,
+                    size: LABEL_SIZE,
+                    width,
+                });
+            }
+            continue;
+        }
         let line = line_box(tile.x, tile.width, y);
         let centre = rect.center_x();
         let label = if unnamed(widget, rect) {
@@ -402,8 +426,20 @@ impl TextItem<'_> {
             return Some(fit_label(label, self.width, self.size));
         }
         let (index, value) = active?;
-        if self.kind == TextKind::Caption(index) && module.panel.widgets[index].value_replaces_caption() {
+        if self.kind != TextKind::Caption(index) {
+            return None;
+        }
+        let widget = &module.panel.widgets[index];
+        if widget.value_replaces_caption() {
             return Some(self.fit_value(module, style, value));
+        }
+        // A symbol's name shows over it while it has the focus or is held,
+        // so a touch, which has no hover, finds it too (panel-widgets.md,
+        // Number, A symbol).
+        if matches!(widget.kind, WidgetViewKind::Number { symbol: Some(_), .. }) {
+            return Some(Cow::Owned(
+                fit_label(widget.hover_title(), self.width, self.size).into_owned(),
+            ));
         }
         None
     }
@@ -661,6 +697,8 @@ fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
         WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
+        // A symbol has no caption: its name, at the focus, stands where it is.
+        WidgetViewKind::Number { symbol: Some(_), .. } => crate::controls::symbol_area(rect, style).center_y(),
         // Below it, level with the names of the knobs in its row.
         WidgetViewKind::Toggle { .. }
         | WidgetViewKind::Light { .. }
@@ -744,6 +782,18 @@ pub fn port_label_at(scene: &crate::scene::Scene, style: &Style, point: Point) -
             });
             found
         })
+}
+
+/// `text` with the space between its number and its unit taken out,
+/// "300ms", as a value under a symbol shows it so a row of them reads the
+/// same. Text that is not a number and one unit stays as it is.
+pub fn closed_unit(text: &str) -> Cow<'_, str> {
+    match text.split_once(' ') {
+        Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && !unit.contains(' ') => {
+            format!("{number}{unit}").into()
+        }
+        _ => text.into(),
+    }
 }
 
 /// `number` with as many of its decimals as fit with `unit` after it:

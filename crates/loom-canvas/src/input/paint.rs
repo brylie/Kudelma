@@ -944,7 +944,18 @@ impl CanvasModel<'_> {
                     // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
-                        let shown = crate::tile_text::short_value(shown, item.width, item.size);
+                        // Symbols stand in a row, so each value's unit closes
+                        // up the same way, "0ms" beside "200ms".
+                        let symbol = matches!(
+                            module.panel.widgets[widget].kind,
+                            WidgetViewKind::Number { symbol: Some(_), .. }
+                        );
+                        let closed = if symbol {
+                            crate::tile_text::closed_unit(shown)
+                        } else {
+                            shown.into()
+                        };
+                        let shown = crate::tile_text::short_value(&closed, item.width, item.size);
                         let shown = crate::scene::fit_label(&shown, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
@@ -1105,6 +1116,21 @@ impl CanvasModel<'_> {
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                // A symbol's name covers the symbol in its well's colour.
+                if let (Some(_), TextKind::Caption(index)) = (&substitute, item.kind)
+                    && matches!(
+                        module.panel.widgets[index].kind,
+                        WidgetViewKind::Number { symbol: Some(_), .. }
+                    )
+                    && let Some(rect) = module.widget_bounds(index)
+                {
+                    let area = crate::controls::symbol_area(rect, self.style);
+                    painter.quad(Quad::filled(
+                        Rect::new(to_screen(area.position()), area.size() * zoom),
+                        self.style.surfaces.well,
+                        0.0,
+                    ));
+                }
                 painter.text(&weighted(
                     one_line(
                         substitute.as_deref().unwrap_or(&item.content),
