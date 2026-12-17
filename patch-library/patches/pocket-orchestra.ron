@@ -1,0 +1,100 @@
+// A small orchestra that fits in a patch. It plays on its own; if the transport is
+// stopped, turn on Run.
+//
+// Nothing is recorded. 25 voices are calculated at once: 12 violins in three parts of
+// four, 4 cellos, 6 strings of a harp, a timpani, tubular bells, and a tambourine.
+//
+// One Chord module feeds the violins and the harp, and one row of roots feeds the
+// cellos and the timpani, so the whole orchestra changes chord together. A slow LFO
+// draws the violins' bows faster and slower, which is their crescendo: Speed is how loud
+// a bowed string is.
+//
+// Try Tremolo as the violins' Technique, and Staccato on the cellos.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Pocket orchestra",
+        description: "Violins, cellos, harp, timpani, tubular bells, and tambourine: 25 calculated voices play four chords together, live.",
+        authors: ["LoomDSP contributors"],
+        tags: ["acoustic", "orchestra", "strings", "harp", "percussion"],
+        license: "CC0-1.0",
+        self_playing: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 80.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+        }, position: Some((0.0, 420.0))),
+        PatchModule(id: 3, kind: "loom.clock.clock@2", label: Some("Once a bar"), params: {"note": "1 bar"}, position: Some((0.0, 795.0))),
+        PatchModule(id: 4, kind: "loom.note.chord@1", label: Some("Four chords"), params: {"voices": 3.0}, data: {
+            "chords": Pattern(lanes: [Chords(chords: {
+                0: Chord(root: Degree(1), shape: "scale3"),
+                1: Chord(root: Degree(5), shape: "scale3", inversion: 1),
+                2: Chord(root: Degree(6), shape: "scale3", inversion: 1),
+                3: Chord(root: Degree(4), shape: "scale3", inversion: 1),
+            })]),
+        }, position: Some((0.0, 1080.0))),
+        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Roots"), params: {"read": "Clock", "type1": "Pitch", "steps1": 4.0, "length": 0.95}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 1, 2, 3], values: [0.5, 0.2917, 0.375, 0.2083]),
+            ]),
+        }, position: Some((330.0, 780.0))),
+        PatchModule(id: 6, kind: "loom.seq.lanes@1", label: Some("Percussion"), params: {"division": 8.0, "steps1": 8.0, "steps2": 8.0, "type2": "Gate", "type3": "Value"}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 6, 7], values: [0.8, 0, 0, 0, 0, 0, 0.35, 0.5]),
+                Steps(on: [2, 3, 6], values: [0, 0, 0.5, 0.3, 0, 0, 1.0]),
+                Steps(on: [0], values: [0.6]),
+            ]),
+        }, position: Some((1590.0, 1350.0))),
+        PatchModule(id: 7, kind: "loom.clock.clock@2", label: Some("Every four bars"), params: {"note": "4 bars"}, position: Some((1590.0, 855.0))),
+        PatchModule(id: 8, kind: "loom.mod.lfo@1", label: Some("Crescendo"), params: {"rate": 0.083}, position: Some((330.0, 405.0))),
+        PatchModule(id: 9, kind: "loom.note.arpeggiator@1", params: {"octaves": 2.0, "pattern": "Up and down", "division": 8.0, "voices": 6.0, "mode": "Oldest"}, position: Some((330.0, 0.0))),
+        PatchModule(id: 10, kind: "loom.pitch.math@1", label: Some("Two octaves down"), params: {"octave": -2.0}, position: Some((1230.0, 375.0))),
+        PatchModule(id: 11, kind: "loom.pitch.constant@1", label: Some("High C"), params: {"semitones": 12.0}, position: Some((1590.0, 1140.0))),
+        PatchModule(id: 12, kind: "loom.acoustic.string-section@1", label: Some("Violins"), params: {"instrument": "Violin", "technique": "Legato", "players": "4", "speed": 0.22}, position: Some((1230.0, 630.0))),
+        PatchModule(id: 13, kind: "loom.acoustic.string-section@1", label: Some("Cellos"), params: {"instrument": "Cello", "players": "4"}, position: Some((1590.0, 180.0))),
+        PatchModule(id: 14, kind: "loom.acoustic.plucked-string@1", label: Some("Harp"), params: {"instrument": "Harp"}, position: Some((1230.0, 0.0))),
+        PatchModule(id: 15, kind: "loom.acoustic.drum@1", label: Some("Timpani"), params: {"instrument": "Timpani"}, position: Some((2490.0, 750.0))),
+        PatchModule(id: 16, kind: "loom.acoustic.bars-and-bells@1", label: Some("Tubular bells"), params: {"instrument": "Tubular bells"}, position: Some((2490.0, 375.0))),
+        PatchModule(id: 17, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Tambourine"), params: {"instrument": "Tambourine"}, position: Some((2490.0, 1110.0))),
+        PatchModule(id: 18, kind: "loom.voice.merge@1", label: Some("Violin parts"), position: Some((1590.0, 675.0))),
+        PatchModule(id: 19, kind: "loom.voice.merge@1", label: Some("Harp strings"), position: Some((1590.0, 0.0))),
+        PatchModule(id: 20, kind: "loom.mix.stereo@1", label: Some("Strings"), params: {"pan1": -0.4, "pan2": 0.5, "pan3": -0.7, "level1": 1.0, "level2": 1.4, "level3": 0.75}, position: Some((2490.0, 0.0))),
+        PatchModule(id: 21, kind: "loom.mix.stereo@1", label: Some("Percussion mix"), params: {"pan1": 0.2, "pan2": 0.6, "pan3": -0.2, "pan4": 0.0, "level1": 1.8, "level2": 1.2, "level3": 1.4}, position: Some((2835.0, 0.0))),
+        PatchModule(id: 22, kind: "loom.fx.reverb@2", params: {"output": 1.4, "size": 0.85, "decay": 3.0, "mix": 0.3}, position: Some((3075.0, 0.0))),
+        PatchModule(id: 23, kind: "loom.io.audio-out@1", position: Some((3360.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (12, "out"), to: (18, "in")),
+        PatchCable(from: (14, "out"), to: (19, "in")),
+        PatchCable(from: (3, "trigger"), to: (5, "clock")),
+        PatchCable(from: (4, "pitch"), to: (12, "pitch")),
+        PatchCable(from: (4, "gate"), to: (12, "gate")),
+        PatchCable(from: (4, "pitch"), to: (9, "pitch")),
+        PatchCable(from: (4, "gate"), to: (9, "gate")),
+        PatchCable(from: (9, "pitch"), to: (14, "pitch")),
+        PatchCable(from: (9, "gate"), to: (14, "gate")),
+        PatchCable(from: (5, "value1"), to: (10, "pitch")),
+        PatchCable(from: (10, "pitch"), to: (13, "pitch")),
+        PatchCable(from: (5, "gate1"), to: (13, "gate")),
+        PatchCable(from: (10, "pitch"), to: (15, "pitch")),
+        PatchCable(from: (6, "gate1"), to: (15, "gate")),
+        PatchCable(from: (6, "value1"), to: (15, "velocity")),
+        PatchCable(from: (7, "trigger"), to: (16, "gate")),
+        PatchCable(from: (11, "out"), to: (16, "pitch")),
+        PatchCable(from: (6, "gate2"), to: (17, "gate")),
+        PatchCable(from: (6, "value2"), to: (17, "velocity")),
+        PatchCable(from: (18, "out"), to: (20, "in1")),
+        PatchCable(from: (13, "out"), to: (20, "in2")),
+        PatchCable(from: (19, "out"), to: (20, "in3")),
+        PatchCable(from: (15, "out"), to: (21, "in1")),
+        PatchCable(from: (17, "out"), to: (21, "in2")),
+        PatchCable(from: (16, "out"), to: (21, "in3")),
+        PatchCable(from: (20, "out"), to: (21, "in4")),
+        PatchCable(from: (21, "out"), to: (22, "in")),
+        PatchCable(from: (22, "out"), to: (23, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (8, "out"), target: (12, "speed"), depth: 0.09),
+    ],
+)

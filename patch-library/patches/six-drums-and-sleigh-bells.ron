@@ -1,0 +1,95 @@
+// All six instruments of the Drum module (MT-ACOUS-05), with sleigh bells and a shaker
+// from Shaker and Scraper (MT-ACOUS-08). It plays on its own; if the transport is stopped,
+// turn on Run.
+//
+// Nothing is recorded: each skin is calculated as it is struck, so no two strokes have to
+// be the same. A slow random source moves the stick on the tom and on the frame drum, and
+// their tone follows.
+//
+// The first sequencer holds the beat in 14 eighths. In the second, the frame drum turns in
+// 14, the hand drum in 10, and the shaker in 4, so the whole pattern comes round after
+// 140 eighths, which is ten turns of the beat.
+//
+// Try Pitch drop on the bass drum, and Snare tension on the snare drum.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Six drums and sleigh bells",
+        description: "Timpani, bass drum, tom, snare drum, frame drum, and hand drum share a rhythm of seven beats with sleigh bells and a shaker.",
+        authors: ["LoomDSP contributors"],
+        tags: ["acoustic", "drums", "percussion", "polymeter", "sequencer"],
+        license: "CC0-1.0",
+        self_playing: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 112.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", label: Some("Eighths"), params: {"note": "1/8", "swing": 0.54}, position: Some((0.0, 420.0))),
+        PatchModule(id: 3, kind: "loom.seq.lanes@1", label: Some("Big drums"), params: {"read": "Clock", "type2": "Gate", "type3": "Gate", "steps1": 14.0, "steps2": 14.0, "steps3": 14.0, "steps4": 14.0}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 5, 8], values: [1, 0, 0, 0, 0, 0.6, 0, 0, 0.8]),
+                Steps(on: [4, 10, 13], values: [0, 0, 0, 0, 0.9, 0, 0, 0, 0, 0, 1, 0, 0, 0.25]),
+                Steps(on: [2, 3, 11, 12], values: [0, 0, 0.6, 0.75, 0, 0, 0, 0, 0, 0, 0, 0.6, 0.85]),
+                Steps(on: [0, 7], values: [1, 0, 0, 0, 0, 0, 0, 0.6]),
+            ]),
+        }, position: Some((240.0, 225.0))),
+        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Hands and bells"), params: {"read": "Clock", "type2": "Gate", "type3": "Gate", "steps1": 14.0, "steps2": 10.0, "steps3": 4.0, "steps4": 14.0}, data: {
+            "pattern": Pattern(lanes: [
+                Steps(on: [0, 3, 6, 7, 9, 12], values: [0.9, 0, 0, 0.6, 0, 0, 0.7, 0.5, 0, 0.8, 0, 0, 0.6]),
+                Steps(on: [0, 2, 3, 5, 7, 8], values: [0.9, 0, 0.4, 0.6, 0, 0.8, 0, 0.4, 0.6]),
+                Steps(on: [0, 1, 2, 3], values: [0.7, 0.25, 0.4, 0.3]),
+                Steps(on: [0, 4, 8, 12], values: [0.6, 0, 0, 0, 0.35, 0, 0, 0, 0.5, 0, 0, 0, 0.35]),
+            ]),
+        }, position: Some((240.0, 690.0))),
+        PatchModule(id: 5, kind: "loom.mod.random@1", label: Some("Where the stick lands"), params: {"mode": "Walk", "low": -1.0, "high": 1.0, "walk_size": 0.25}, position: Some((240.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.acoustic.drum@1", label: Some("Bass drum"), params: {"instrument": "Bass drum"}, position: Some((1140.0, 360.0))),
+        PatchModule(id: 7, kind: "loom.acoustic.drum@1", label: Some("Snare drum"), params: {"instrument": "Snare drum"}, position: Some((1140.0, 720.0))),
+        PatchModule(id: 8, kind: "loom.acoustic.drum@1", label: Some("Tom"), params: {"instrument": "Tom"}, position: Some((1140.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.acoustic.drum@1", label: Some("Timpani"), params: {"instrument": "Timpani"}, position: Some((1140.0, 1095.0))),
+        PatchModule(id: 10, kind: "loom.acoustic.drum@1", label: Some("Frame drum"), params: {"instrument": "Frame drum"}, position: Some((1140.0, 1455.0))),
+        PatchModule(id: 11, kind: "loom.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum"}, position: Some((1140.0, 1815.0))),
+        PatchModule(id: 12, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((1140.0, 2175.0))),
+        PatchModule(id: 13, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Sleigh bells"), params: {"instrument": "Sleigh bells"}, position: Some((1140.0, 2550.0))),
+        PatchModule(id: 14, kind: "loom.mix.stereo@1", label: Some("Big drums mix"), params: {"pan1": 0.0, "pan2": 0.15, "pan3": -0.45, "pan4": 0.5, "level1": 0.9, "level2": 1.0, "level3": 1.1, "level4": 1.1}, position: Some((1485.0, 0.0))),
+        PatchModule(id: 15, kind: "loom.mix.stereo@1", label: Some("Hands mix"), params: {"pan1": -0.6, "pan2": 0.4, "pan3": 0.7, "pan4": -0.25, "level1": 1.1, "level2": 1.3, "level3": 2.0, "level4": 1.6}, position: Some((1485.0, 375.0))),
+        PatchModule(id: 16, kind: "loom.mix.mixer@1", label: Some("Both"), position: Some((1725.0, 0.0))),
+        PatchModule(id: 17, kind: "loom.fx.reverb@2", params: {"output": 1.3, "mode": "Room", "decay": 1.1, "mix": 0.2}, position: Some((1965.0, 0.0))),
+        PatchModule(id: 18, kind: "loom.io.audio-out@1", position: Some((2250.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (5, "trigger")),
+        PatchCable(from: (2, "trigger"), to: (3, "clock")),
+        PatchCable(from: (2, "trigger"), to: (4, "clock")),
+        PatchCable(from: (3, "gate1"), to: (6, "gate")),
+        PatchCable(from: (3, "value1"), to: (6, "velocity")),
+        PatchCable(from: (6, "out"), to: (14, "in1")),
+        PatchCable(from: (3, "gate2"), to: (7, "gate")),
+        PatchCable(from: (3, "value2"), to: (7, "velocity")),
+        PatchCable(from: (7, "out"), to: (14, "in2")),
+        PatchCable(from: (3, "gate3"), to: (8, "gate")),
+        PatchCable(from: (3, "value3"), to: (8, "velocity")),
+        PatchCable(from: (8, "out"), to: (14, "in3")),
+        PatchCable(from: (3, "gate4"), to: (9, "gate")),
+        PatchCable(from: (3, "value4"), to: (9, "velocity")),
+        PatchCable(from: (9, "out"), to: (14, "in4")),
+        PatchCable(from: (4, "gate1"), to: (10, "gate")),
+        PatchCable(from: (4, "value1"), to: (10, "velocity")),
+        PatchCable(from: (10, "out"), to: (15, "in1")),
+        PatchCable(from: (4, "gate2"), to: (11, "gate")),
+        PatchCable(from: (4, "value2"), to: (11, "velocity")),
+        PatchCable(from: (11, "out"), to: (15, "in2")),
+        PatchCable(from: (4, "gate3"), to: (12, "gate")),
+        PatchCable(from: (4, "value3"), to: (12, "velocity")),
+        PatchCable(from: (12, "out"), to: (15, "in3")),
+        PatchCable(from: (4, "gate4"), to: (13, "gate")),
+        PatchCable(from: (4, "value4"), to: (13, "velocity")),
+        PatchCable(from: (13, "out"), to: (15, "in4")),
+        PatchCable(from: (14, "out"), to: (16, "in1")),
+        PatchCable(from: (15, "out"), to: (16, "in2")),
+        PatchCable(from: (16, "out"), to: (17, "in")),
+        PatchCable(from: (17, "out"), to: (18, "in")),
+    ],
+    modulation: [
+        PatchModulation(source: (5, "out"), target: (8, "position"), depth: 0.3),
+        PatchModulation(source: (5, "out"), target: (10, "position"), depth: 0.4),
+    ],
+)
