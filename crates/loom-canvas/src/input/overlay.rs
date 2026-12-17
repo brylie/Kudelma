@@ -556,7 +556,8 @@ impl CanvasModel<'_> {
                     (rect.expand(reach), p.canvas.controls.focus_plain.radius + reach)
                 }
                 // An XY pad's ring clears its bars at every zoom: its
-                // stroke is in screen pixels.
+                // stroke is in screen pixels. The pad draws no caption, so
+                // nothing else needs the room under its square.
                 WidgetViewKind::XyPad { .. } => (
                     crate::controls::xy_focus_ring(rect, px, self.style),
                     p.canvas.controls.focus_plain.radius,
