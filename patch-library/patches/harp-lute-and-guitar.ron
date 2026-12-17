@@ -2,9 +2,10 @@
 // stopped, turn on Run.
 //
 // Nothing is recorded: Plucked String (MT-ACOUS-02) calculates each string and the body
-// it is tied to. One Chord module feeds two hands. The Arpeggiator plays its notes one by
-// one over three octaves on the harp, and Strum spreads them on the steel guitar, up and
-// then down. The lute has a melody of its own from a Markov module.
+// it is tied to. Two Chord modules hold the same four chords, one for each hand.
+// The Arpeggiator plays the first one's notes one by one over three octaves on the harp.
+// The second is struck again on each half bar, and Strum spreads it on the steel guitar,
+// up and then down. The lute has a melody of its own from a Markov module.
 //
 // A slow LFO moves the harp player's hand from near the end of the strings to their
 // middle, so the same notes go from thin to round.

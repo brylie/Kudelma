@@ -2,19 +2,21 @@
 // tubular bells. It plays on its own; if the transport is stopped, turn on Run.
 //
 // Nothing is recorded: Bars and Bells (MT-ACOUS-01) calculates each bar as it is
-// struck. Each player has a Markov melody of its own, at its own speed, and all four
-// follow one pentatonic scale, so any two notes fit.
+// struck. Three of the players have a Markov melody of their own, each at its own
+// speed, and all three follow one pentatonic scale, so any two notes fit. The tubular
+// bells have no melody: a slow Clock strikes one low D every two bars.
 //
 // The players move. One LFO carries the marimba's mallet along the bar, from its
 // end to its middle, and one opens and shuts the vibraphone's tubes, as its motor does.
 //
 // Try Instrument on any of them: a kalimba or a celesta plays the same line. Change
-// the scale's root, and the whole garden moves.
+// the scale's root, and the three melodies move. The bell stays on D, until you change
+// its Pitch Constant too.
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Mallet garden",
-        description: "A marimba, a vibraphone, a glockenspiel, and tubular bells, all calculated, play four lines that drift past each other.",
+        description: "A marimba, a vibraphone, a glockenspiel, and tubular bells, all calculated. Three melodies drift past each other over one slow bell.",
         authors: ["LoomDSP contributors"],
         tags: ["acoustic", "mallets", "marimba", "vibraphone", "generative"],
         license: "CC0-1.0",

@@ -7,7 +7,7 @@
 //
 // The instruments shape each other. The shaker's loudness opens the bass filter a little on
 // each stroke, so the bass seems to be shaken too. The kalimba goes through a tape echo
-// of three eighths.
+// of a dotted eighth.
 //
 // Try Swing on the Clock at 50%, then at 66%.
 Patch(
