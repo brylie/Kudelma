@@ -25,7 +25,6 @@ Patch(
         PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 420.0))),
-        PatchModule(id: 3, kind: "loom.clock.clock@2", label: Some("Once a bar"), params: {"note": "1 bar"}, position: Some((0.0, 795.0))),
         PatchModule(id: 4, kind: "loom.note.chord@1", label: Some("Four chords"), params: {"voices": 3.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
@@ -33,8 +32,8 @@ Patch(
                 2: Chord(root: Degree(6), shape: "scale3", inversion: 1),
                 3: Chord(root: Degree(4), shape: "scale3", inversion: 1),
             })]),
-        }, position: Some((0.0, 1080.0))),
-        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Roots"), params: {"read": "Clock", "type1": "Pitch", "steps1": 4.0, "length": 0.95}, data: {
+        }, position: Some((0.0, 795.0))),
+        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Roots"), params: {"division": 1.0, "type1": "Pitch", "steps1": 4.0, "length": 0.95}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0.5, 0.2917, 0.375, 0.2083]),
             ]),
@@ -67,7 +66,6 @@ Patch(
     cables: [
         PatchCable(from: (12, "out"), to: (18, "in")),
         PatchCable(from: (14, "out"), to: (19, "in")),
-        PatchCable(from: (3, "trigger"), to: (5, "clock")),
         PatchCable(from: (4, "pitch"), to: (12, "pitch")),
         PatchCable(from: (4, "gate"), to: (12, "gate")),
         PatchCable(from: (4, "pitch"), to: (9, "pitch")),

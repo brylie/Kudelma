@@ -128,3 +128,61 @@ fn each_value_of_the_row_is_the_instrument_the_notes_name() {
         }
     }
 }
+
+/// The lanes that move once a bar in the showcase patches, by file and label, with
+/// the tempo of the patch. Each shares its patch with parts that follow the
+/// transport.
+const ONCE_A_BAR: [(&str, &str, f32); 7] = [
+    ("eight-bells-one-tune.ron", "Which instrument", 88.0),
+    ("six-plucked-strings-one-tune.ron", "Which instrument", 84.0),
+    ("six-bowed-strings-one-tune.ron", "Which instrument", 72.0),
+    ("pizzicato-and-bow.ron", "Roots", 76.0),
+    ("pizzicato-and-bow.ron", "High line", 76.0),
+    ("pocket-orchestra.ron", "Roots", 80.0),
+    ("drum-draws-the-bow.ron", "Cello notes", 90.0),
+];
+
+/// Back to bar 1 while the patch plays, a lane that moves once a bar is at its first
+/// step again, as the chords and the tune are, so the parts stay together.
+#[test]
+fn a_reset_takes_the_once_a_bar_lanes_back_to_the_start() {
+    const BLOCK: usize = 512;
+    for (file, label, tempo) in ONCE_A_BAR {
+        let mut patch = common::load_patch(&patch_path(file));
+        let id_of =
+            |found: &dyn Fn(&PatchModule) -> bool| patch.modules.iter().find(|m| found(m)).expect("the module").id;
+        let lane = id_of(&|m| m.label.as_deref() == Some(label));
+        let out = id_of(&|m| m.kind == io::AUDIO_OUT.kind());
+        patch.cables.retain(|c| c.to.0 != out);
+        patch.cables.push(loom_patch::PatchCable {
+            from: (lane, "value1".to_string()),
+            to: (out, "in".to_string()),
+        });
+        let config = EngineConfig {
+            output_safety: OutputSafety::Off,
+            ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+        };
+        let mut parts = create_engine(loom_modules::registry(), config);
+        patch.load_into(&mut parts.controller).expect("the patch loads");
+        let bar = (4.0 * 60.0 / tempo * SAMPLE_RATE) as usize;
+        // In the third bar, where each lane is away from its first step.
+        let reset = (5 * bar / 2).next_multiple_of(BLOCK);
+        let row = common::render_with(&mut parts, reset + 2 * bar, BLOCK, &[], |start, parts| {
+            if start == reset {
+                parts.controller.reset_transport().expect("the reset is sent");
+            }
+        })
+        .0;
+        for after in [bar / 4, bar / 2, 5 * bar / 4] {
+            assert_eq!(
+                row[reset + after],
+                row[after],
+                "{file}, {label}, {after} frames after the reset"
+            );
+        }
+        assert!(
+            row[bar / 2] != row[3 * bar / 2] || row[bar / 2] != row[reset - 1],
+            "{file}, {label}: the lane moves"
+        );
+    }
+}

@@ -9,7 +9,7 @@
 //
 // A bow has a length. When it reaches its end it turns, and the cello's Turn output
 // fires. That strikes a singing bowl, so the bowl keeps the time of the bow, and not of
-// the clock.
+// the bar.
 //
 // Try a longer Release on the follower, so the bow never rests, or Endless as the cello's
 // Bow length: then the bow never turns, and the bowl is silent.
@@ -35,12 +35,11 @@ Patch(
                 Steps(on: [0, 3, 6, 8, 11, 13, 14], values: [0.9, 0, 0, 0.2, 0, 0, 0.7, 0, 0.9, 0, 0, 0.1, 0, 0.1, 0.5]),
             ]),
         }, position: Some((0.0, 795.0))),
-        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Cello notes"), params: {"read": "Clock", "type1": "Pitch", "steps1": 4.0, "length": 1.0}, data: {
+        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Cello notes"), params: {"division": 1.0, "type1": "Pitch", "steps1": 4.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0.0, 0.125, 0.2917, 0.2083]),
             ]),
         }, position: Some((900.0, 360.0))),
-        PatchModule(id: 5, kind: "loom.clock.clock@2", label: Some("Once a bar"), params: {"note": "1 bar"}, position: Some((0.0, 1260.0))),
         PatchModule(id: 6, kind: "loom.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((900.0, 0.0))),
         PatchModule(id: 7, kind: "loom.mod.envelope-follower@1", label: Some("Listens to the drum"), params: {"attack": 0.02, "release": 0.3, "gain": 8.0}, position: Some((1800.0, 0.0))),
         PatchModule(id: 8, kind: "loom.pitch.math@1", label: Some("Octave down"), params: {"octave": -2.0}, position: Some((1800.0, 240.0))),
@@ -53,7 +52,6 @@ Patch(
         PatchModule(id: 15, kind: "loom.io.audio-out@1", position: Some((3390.0, 0.0))),
     ],
     cables: [
-        PatchCable(from: (5, "trigger"), to: (4, "clock")),
         PatchCable(from: (3, "gate1"), to: (6, "gate")),
         PatchCable(from: (3, "value1"), to: (6, "velocity")),
         PatchCable(from: (6, "out"), to: (7, "in")),

@@ -26,7 +26,6 @@ Patch(
         PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 3, 5, 7, 8, 10])]),
         }, position: Some((0.0, 420.0))),
-        PatchModule(id: 3, kind: "loom.clock.clock@2", label: Some("Once a bar"), params: {"note": "1 bar", "width": 0.8}, position: Some((0.0, 795.0))),
         PatchModule(id: 4, kind: "loom.note.chord@1", label: Some("Viola chords"), params: {"octave": -1.0, "voices": 3.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
@@ -42,7 +41,7 @@ Patch(
                 Steps(on: [0], values: [0.0]),
             ]),
         }, position: Some((1200.0, 1545.0))),
-        PatchModule(id: 6, kind: "loom.seq.lanes@1", label: Some("Roots"), params: {"read": "Clock", "type1": "Value", "steps1": 4.0, "length": 1.0}, data: {
+        PatchModule(id: 6, kind: "loom.seq.lanes@1", label: Some("Roots"), params: {"division": 1.0, "type1": "Value", "steps1": 4.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0, 0.3333333333333333, 0.125, 0.4166666666666667]),
             ]),
@@ -53,7 +52,7 @@ Patch(
         PatchModule(id: 10, kind: "loom.mod.lfo@1", label: Some("Vibrato"), params: {"rate": 5.6}, position: Some((300.0, 0.0))),
         PatchModule(id: 11, kind: "loom.level.factor-offset@1", label: Some("Vibrato depth"), params: {"factor": 0.002}, ranges: {"factor": (-0.01, 0.01)}, position: Some((1200.0, 0.0))),
         PatchModule(id: 12, kind: "loom.pitch.math@1", label: Some("Violin pitch"), position: Some((2100.0, 495.0))),
-        PatchModule(id: 13, kind: "loom.seq.lanes@1", label: Some("High line"), params: {"read": "Clock", "type1": "Pitch", "steps1": 8.0, "length": 1.0}, data: {
+        PatchModule(id: 13, kind: "loom.seq.lanes@1", label: Some("High line"), params: {"division": 1.0, "type1": "Pitch", "steps1": 8.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 2, 5], values: [0.0, 0.0, 0.2917, 0.2917, 0.2917, 0.125]),
             ]),
@@ -69,8 +68,6 @@ Patch(
     ],
     cables: [
         PatchCable(from: (14, "out"), to: (18, "in")),
-        PatchCable(from: (3, "trigger"), to: (6, "clock")),
-        PatchCable(from: (3, "gate"), to: (13, "clock")),
         PatchCable(from: (4, "pitch"), to: (14, "pitch")),
         PatchCable(from: (4, "gate"), to: (14, "gate")),
         PatchCable(from: (6, "value1"), to: (7, "in")),

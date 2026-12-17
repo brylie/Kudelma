@@ -3,7 +3,7 @@
 // on Run.
 //
 // There is one instrument module. The row of eight steps is assigned to its Instrument,
-// and a Clock moves that row on once a bar. A new instrument plays from the next strike,
+// and that row moves on once a bar. A new instrument plays from the next strike,
 // so the last notes of the one before ring on into the next bar.
 //
 // In order: marimba, xylophone, vibraphone, glockenspiel, tubular bells, singing bowl,
@@ -26,14 +26,13 @@ Patch(
         PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 420.0))),
-        PatchModule(id: 3, kind: "loom.clock.clock@2", label: Some("Once a bar"), params: {"note": "1 bar"}, position: Some((0.0, 795.0))),
         PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Tune"), params: {"type1": "Pitch", "type2": "Value", "division": 8.0, "steps1": 8.0, "steps2": 8.0, "length": 0.6}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [0.0, 0.1667, 0.2917, 0.5, 0.4583, 0.2917, 0.375, 0.2917]),
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [1, 0.5, 0.6, 0.95, 0.6, 0.5, 0.75, 0.5]),
             ]),
         }, position: Some((300.0, 465.0))),
-        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Which instrument"), params: {"read": "Clock", "type1": "Value", "steps1": 8.0, "length": 1.0}, data: {
+        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Which instrument"), params: {"division": 1.0, "type1": "Value", "steps1": 8.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [0.0, 0.1429, 0.2857, 0.4286, 0.5714, 0.7143, 0.8571, 1.0]),
             ]),
@@ -43,7 +42,6 @@ Patch(
         PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((1815.0, 0.0))),
     ],
     cables: [
-        PatchCable(from: (3, "trigger"), to: (5, "clock")),
         PatchCable(from: (4, "value1"), to: (6, "pitch")),
         PatchCable(from: (4, "gate1"), to: (6, "gate")),
         PatchCable(from: (4, "value2"), to: (6, "velocity")),

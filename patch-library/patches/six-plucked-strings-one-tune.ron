@@ -2,7 +2,7 @@
 // one for each bar. It plays on its own; if the transport is stopped, turn on Run.
 //
 // There is one instrument module. A row of six steps is assigned to its Instrument, and
-// a Clock moves that row on once a bar. The second row drops the tune by an octave for
+// that row moves on once a bar. The second row drops the tune by an octave for
 // the lower instruments.
 //
 // In order: nylon guitar, steel guitar, harp, lute, koto, and kora. The tune is a plain
@@ -26,14 +26,13 @@ Patch(
         PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 420.0))),
-        PatchModule(id: 3, kind: "loom.clock.clock@2", label: Some("Once a bar"), params: {"note": "1 bar"}, position: Some((0.0, 795.0))),
         PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Tune"), params: {"type1": "Pitch", "type2": "Value", "division": 8.0, "steps1": 8.0, "steps2": 8.0, "length": 0.7}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [0.0, 0.2917, 0.5, 0.6667, 0.5833, 0.5, 0.2917, 0.375]),
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [1, 0.6, 0.7, 0.95, 0.7, 0.6, 0.8, 0.55]),
             ]),
         }, position: Some((1200.0, 210.0))),
-        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Which instrument"), params: {"read": "Clock", "type1": "Value", "type2": "Value", "steps1": 6.0, "steps2": 6.0, "length": 1.0}, data: {
+        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Which instrument"), params: {"division": 1.0, "type1": "Value", "type2": "Value", "steps1": 6.0, "steps2": 6.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3, 4, 5], values: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]),
                 Steps(on: [0, 1, 2, 3, 4, 5], values: [0.3333, 0.3333, 0.0, 0.3333, 0.0, 0.0]),
@@ -46,7 +45,6 @@ Patch(
         PatchModule(id: 10, kind: "loom.io.audio-out@1", position: Some((3045.0, 0.0))),
     ],
     cables: [
-        PatchCable(from: (3, "trigger"), to: (5, "clock")),
         PatchCable(from: (5, "value2"), to: (6, "in")),
         PatchCable(from: (4, "value1"), to: (7, "pitch")),
         PatchCable(from: (6, "out"), to: (7, "add")),
