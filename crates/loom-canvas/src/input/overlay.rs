@@ -555,6 +555,12 @@ impl CanvasModel<'_> {
                     let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
                     (rect.expand(reach), p.canvas.controls.focus_plain.radius + reach)
                 }
+                // An XY pad's ring clears its bars at every zoom: its
+                // stroke is in screen pixels.
+                WidgetViewKind::XyPad { .. } => (
+                    crate::controls::xy_focus_ring(rect, px, self.style),
+                    p.canvas.controls.focus_plain.radius,
+                ),
                 _ => focus_ring(&view.kind, rect, self.style),
             };
             overlay

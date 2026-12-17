@@ -1869,15 +1869,35 @@ fn a_pads_ring_hugs_its_square() {
         let clear = style.chrome.focus.gap + style.chrome.focus.width;
         assert!(left >= clear && area.y - ring.y >= clear, "{ring:?} clear of {area:?}");
         assert!(ring.x >= rect.x && ring.x + ring.width <= rect.x + rect.width);
-        // The stroke covers neither modulation bar, and no letter of the caption.
-        let stroke = style.chrome.focus.width;
+        let letters = rect.y + rect.height - (GRID + crate::tile_text::LABEL_SIZE) * 0.5;
+        assert!(ring.y + ring.height <= letters, "clear of the caption at {letters}");
+        // The stroke covers neither modulation bar, at 100% and below,
+        // where a stroke in screen pixels is wider in canvas units.
         let side = xy_bar(area, ControlPart::Second, 0.0, 1.0, style);
         let under = xy_bar(area, ControlPart::Main, 0.0, 1.0, style);
-        assert!(ring.x + stroke <= side.x, "{ring:?} clear of {side:?}");
-        let foot = ring.y + ring.height;
-        assert!(foot - stroke >= under.y + under.height, "{ring:?} clear of {under:?}");
-        let letters = rect.y + rect.height - (GRID + crate::tile_text::LABEL_SIZE) * 0.5;
-        assert!(foot <= letters, "{foot} clear of the caption at {letters}");
+        for zoom in [1.0, 0.82, 0.5, 0.25] {
+            let px = 1.0 / zoom;
+            let ring = xy_focus_ring(rect, px, style);
+            let stroke = style.chrome.focus.width * px;
+            assert!(
+                ring.x + stroke <= side.x + 0.001,
+                "at {zoom}: {ring:?} clear of {side:?}"
+            );
+            let foot = ring.y + ring.height;
+            assert!(
+                foot - stroke >= under.y + under.height - 0.001,
+                "at {zoom}: {ring:?} clear of {under:?}"
+            );
+            assert!(
+                area.y - ring.y - stroke >= style.chrome.focus.gap * px - 0.001,
+                "at {zoom}"
+            );
+        }
+        assert_eq!(
+            xy_focus_ring(rect, 1.0, style),
+            ring,
+            "the canvas draws this ring at 100%"
+        );
     }
 }
 
