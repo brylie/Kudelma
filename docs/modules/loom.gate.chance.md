@@ -35,7 +35,7 @@ Passes each trigger or gate to output A with a set chance, and to output B other
 
 ## Panel
 
-6 by 5 grid units.
+9 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Knob: **Chance** (`chance`)

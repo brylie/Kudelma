@@ -106,6 +106,12 @@ fn the_opening_view_holds_the_tile_alone() {
             let app = crate::snapshot::headless(&args).unwrap();
             let camera = opening_camera(&app, size);
             assert!((DEFAULT_ZOOM..=CLOSEST).contains(&camera.zoom), "{}", descriptor.id);
+            // The test sequence shows every form of a step grid at once, and
+            // is taller than the window at the least zoom.
+            if descriptor.id == test_modules::SEQUENCE.id && size == canvas {
+                assert_eq!(camera.zoom, DEFAULT_ZOOM);
+                continue;
+            }
             let shown = camera.visible(size);
             for tile in app.session.scene.modules() {
                 if tile.id == MODULE {

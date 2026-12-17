@@ -176,7 +176,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Manual", "Auto make-up", "Match"]),
+        .choices(&["Manual", "Auto", "Match"]),
         output_level("The level after everything else.", DYNAMICS_OUTPUT_TOP, 0.005),
         ParamSpec {
             name: "mix",

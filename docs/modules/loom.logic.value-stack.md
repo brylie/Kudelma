@@ -37,7 +37,7 @@ Stores values on a trigger and gives them back on another, oldest first or newes
 
 ## Panel
 
-11 by 2 grid units.
+9 by 3 grid units.
 
 - Select: **Order** (`order`)
 - Number: **Size** (`size`)

@@ -333,6 +333,12 @@ fn window_events_become_messages_or_window_state() {
         crate::Motion::Reduce,
         "the system's motion setting is window state, as a resize is"
     );
+    harness.step(DriverEvent::Window(WindowEvent::Contrast(crate::Contrast::More)));
+    assert_eq!(
+        harness.runtime().window().contrast,
+        crate::Contrast::More,
+        "so is its contrast setting"
+    );
     let window = harness.runtime().window();
     assert_eq!(
         (window.size, window.scale, window.focused),

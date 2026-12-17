@@ -157,7 +157,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `out` (output) | Out | audio | | |
 | `center` | Center | 100 Hz to 5 kHz | 1.4 kHz | Logarithmic. The middle of the peaks. |
 | `spacing` | Spacing | 0.25 to 2 oct | 0.85 oct | The distance between neighbouring peaks. A share of an octave, so the registry's whole-octave check names it as its exception, as for the Filter Bank. |
-| `peaks` | Peaks | 1 to 5 | 3 | Whole numbers. A Number with step buttons. |
+| `peaks` | Peaks | 1 to 5 | 3 | Whole numbers. A Number. |
 | `depth` | Depth | 0 to 24 dB | 12 dB | The gain of every peak. |
 | `resonance` | Resonance | 0 to 1 | 0.4 | Q = 20^r, from 1 to 20. |
 
@@ -231,7 +231,7 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 | Comb Filter | SVF | Form select; Frequency, Feedback or Depth, Damping knobs |
 | Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
 | All-Pass Stage | One-Pole | Order select; Frequency and Resonance knobs |
-| Formant | SVF | the Response curve face, 12 wide; Peaks number with step buttons; Center, Spacing, Depth, Resonance knobs in one row |
+| Formant | SVF | the Response curve face, 12 wide; Peaks number; Center, Spacing, Depth, Resonance knobs in one row |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |
 | Hilbert Pair | Multiply | no controls; the ports only |
 | Biquad | EQ | five knobs in one row |

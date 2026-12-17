@@ -35,9 +35,9 @@ Turns a run gate and a reset into start, stop, and reset triggers for many modul
 
 ## Panel
 
-12 by 4 grid units.
+14 by 3 grid units.
 
-- Knob: **Delay** (`delay`)
+- Number: **Delay** (`delay`)
 - Light: **Start** (`started`): Flashes on each start.
 - Light: **Stop** (`stopped`): Flashes on each stop.
 - Light: **Reset** (`reset`): Flashes on each reset.

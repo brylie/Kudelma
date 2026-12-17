@@ -52,19 +52,19 @@ Plays a progression of chords from its own lane, as notes on several voices.
 
 18 by 18 grid units.
 
-- Select: **Source** (`read`)
-- Select: **Mode** (`mode`)
-- Number: **Voices** (`voices`)
-- Number: **Division** (`division`)
-- Number: **Steps** (`steps`)
-- Number: **Inversion** (`inversion`)
-- Number: **Spread** (`spread`)
-- Knob: **Octave** (`octave`)
-- Light: **Gate** (`gate`): Lit while a note is held.
 - Step grid: **Chords** (`chords`), lanes Chords
 - Root list: the root of the chord in the current cell of the step grid on **Chords** (`chords`)
 - Shape list: the shape of the chord in the current cell of the step grid on **Chords** (`chords`)
 - Inversion list: the inversion of the chord in the current cell of the step grid on **Chords** (`chords`)
+- Light: **Gate** (`gate`): Lit while a note is held.
+- Select: **Source** (`read`)
+- Number: **Division** (`division`)
+- Number: **Steps** (`steps`)
+- Number: **Voices** (`voices`)
+- Number: **Octave** (`octave`)
+- Number: **Inversion** (`inversion`)
+- Number: **Spread** (`spread`)
+- Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

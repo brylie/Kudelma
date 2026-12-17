@@ -40,7 +40,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 
 ## Panel
 
-18 by 13 grid units.
+16 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)

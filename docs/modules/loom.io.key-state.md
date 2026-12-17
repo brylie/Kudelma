@@ -32,7 +32,7 @@ None.
 
 ## Panel
 
-12 by 5 grid units.
+12 by 6 grid units.
 
 - Number: **Key** (`key`)
 - Number: **Channel** (`channel`)

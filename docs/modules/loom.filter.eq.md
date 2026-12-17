@@ -42,20 +42,20 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 
 ## Panel
 
-15 by 17 grid units.
+17 by 15 grid units.
 
 - Response curve face, with handles on **Low cut** (`low_cut`), **Low freq** (`low_freq`), **Low gain** (`low_gain`), **Mid freq** (`mid_freq`), **Mid gain** (`mid_gain`), **High freq** (`high_freq`), **High gain** (`high_gain`), **High cut** (`high_cut`)
+- Number: **Low cut** (`low_cut`)
+- Number: **Low freq** (`low_freq`)
+- Number: **Mid freq** (`mid_freq`)
+- Number: **High freq** (`high_freq`)
+- Number: **High cut** (`high_cut`)
 - Select: **Low slope** (`low_slope`)
-- Select: **High slope** (`high_slope`)
-- Knob: **Low cut** (`low_cut`)
-- Knob: **Low freq** (`low_freq`)
 - Knob: **Low gain** (`low_gain`)
-- Knob: **Mid freq** (`mid_freq`)
 - Knob: **Mid gain** (`mid_gain`)
-- Knob: **Mid Q** (`mid_q`)
-- Knob: **High freq** (`high_freq`)
 - Knob: **High gain** (`high_gain`)
-- Knob: **High cut** (`high_cut`)
+- Select: **High slope** (`high_slope`)
+- Knob: **Mid Q** (`mid_q`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

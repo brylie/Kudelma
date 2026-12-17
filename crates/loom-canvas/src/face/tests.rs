@@ -57,8 +57,8 @@ fn the_octave_grid_has_nine_lines() {
 /// a focus stop).
 #[test]
 fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
-    assert_eq!(HANDLE_MARGIN, 11.0);
-    let rect = Rect::new(Point::new(100.0, 50.0), Size::new(120.0, 90.0));
+    assert_eq!(HANDLE_MARGIN, 12.625);
+    let rect = Rect::new(Point::new(100.0, 50.0), Size::new(160.0, 120.0));
     let layout = FaceLayout::curve(rect, 1);
     let ring_reach = DARK.chrome.focus.gap + DARK.chrome.focus.width;
     for place in [
@@ -97,7 +97,7 @@ fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
 /// centre (visual-system.md, the floors).
 #[test]
 fn a_handles_target_is_24_px() {
-    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), 0);
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(160.0, 120.0)), 0);
     let place = HandlePlace {
         x: 0.5,
         y: 0.5,
@@ -126,7 +126,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         "the restyle would move it"
     );
     assert_ne!(restyled.face_handle_margin(), DARK.face_handle_margin());
-    let rect = Rect::new(Point::ORIGIN, Size::new(120.0, 90.0));
+    let rect = Rect::new(Point::ORIGIN, Size::new(160.0, 120.0));
     let face = FaceView {
         archetype: crate::face::Archetype::ResponseCurve,
         width: 8,
@@ -289,7 +289,7 @@ fn svf() -> (Rect, FaceView) {
         measured: false,
         name: "SVF response curve".into(),
     };
-    (Rect::new(Point::ORIGIN, Size::new(165.0, 135.0)), face)
+    (Rect::new(Point::ORIGIN, Size::new(220.0, 180.0)), face)
 }
 
 /// The flat response of output `output`, at `height` up the axis.
@@ -310,7 +310,7 @@ fn the_legend_has_a_fixed_slot_for_each_output_under_the_graph() {
     let (rect, face) = svf();
     let layout = FaceLayout::new(rect, &face);
     assert_eq!(face.legend_rows(), 2);
-    assert_eq!(layout.plot.height, 53.0, "SVF's graph, as before the legend");
+    assert_eq!(layout.plot.height, 74.75, "SVF's graph");
     let (area, readouts) = (layout.legend.unwrap(), layout.readouts.unwrap());
     assert!(layout.plot.y + layout.plot.height <= area.y, "under the graph");
     assert_eq!(area.y + area.height, readouts.y, "over the readouts");

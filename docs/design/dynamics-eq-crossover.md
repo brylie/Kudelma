@@ -47,7 +47,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 | `release` | 10 ms to 2 s | 150 ms | Logarithmic |
 | `range` | 0 to 96 dB | 40 dB | The most the gain falls. Expand, Gate, and Duck only |
 | `detect` | 0 Peak, 1 RMS | Peak | Choice. Not in Limit |
-| `make_up` | 0 Manual, 1 Auto make-up, 2 Match | Manual | Choice, labelled Make-up. All three choices in every mode; Auto make-up acts in Compress only (rule 18) |
+| `make_up` | 0 Manual, 1 Auto, 2 Match | Manual | Choice, labelled Make-up. All three choices in every mode; Auto acts in Compress only (rule 18) |
 | `output` | 0 to 15.85, shown as −∞ to +24 dB | 1 (0 dB) | Decibel mapping, smoothed. Saved as a gain ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)) |
 | `mix` | 0 to 1 | 1 | Smoothed |
 

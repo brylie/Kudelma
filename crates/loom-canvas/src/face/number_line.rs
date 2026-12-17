@@ -47,8 +47,6 @@ pub struct LinePicture {
     pub zone: Option<[f32; 2]>,
     /// Divide's guard line at zero, as a place on the first ruler (G25).
     pub zero: Option<f32>,
-    /// True when the handles are limits, drawn as brackets (Clamp, G25).
-    pub brackets: bool,
     /// True when the output's dot is the handle, as on a constant: at the
     /// Full step the handle shows it, so the live dot is not drawn over it.
     pub dot_is_handle: bool,
@@ -290,47 +288,13 @@ pub(crate) fn build(
         }
     }
     for place in handles.iter().filter(|place| full && place.shown) {
-        if picture.brackets {
-            bracket(layout, *place, style, shapes);
-        } else {
-            let handle = layout.handle_rect(*place);
-            shapes.push(Shape::new(
-                handle,
-                handle.width * 0.5,
-                style.roles.value,
-                style.canvas.controls.handle_edge,
-                style.canvas.controls.handle_edge_width,
-            ));
-        }
-    }
-}
-
-/// A limit as an orange bracket across the axis (G25): a bar the bracket's
-/// height, and two short arms pointing in, toward the other limit. Which
-/// way is in comes from the place: the left half points right. Its foot is
-/// at the ticks' ends, so it never meets a tick's label, and the rest of its
-/// height stands above the axis.
-fn bracket(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
-    let line = &LINE;
-    let centre = layout.handle_centre(place);
-    let foot = centre.y + TICK;
-    let top = foot - line.bracket;
-    let width = line.arrow_width;
-    let inward = if place.x < 0.5 { 1.0 } else { -1.0 };
-    let arm = line.arrow_head;
-    let colour = style.roles.value;
-    shapes.push(segment(
-        Point::new(centre.x, top),
-        Point::new(centre.x, foot),
-        width,
-        colour,
-    ));
-    for y in [top, foot] {
-        shapes.push(segment(
-            Point::new(centre.x, y),
-            Point::new(centre.x + inward * arm, y),
-            width,
-            colour,
+        let handle = layout.handle_rect(*place);
+        shapes.push(Shape::new(
+            handle,
+            handle.width * 0.5,
+            style.roles.value,
+            style.canvas.controls.handle_edge,
+            style.canvas.controls.handle_edge_width,
         ));
     }
 }

@@ -34,7 +34,7 @@ Follows the pitch of a single-note input and adds a sine at a half, a third, or 
 
 ## Panel
 
-12 by 3 grid units.
+7 by 3 grid units.
 
 - Number: **Division** (`division`)
 - Knob: **Mix** (`mix`)

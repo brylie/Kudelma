@@ -33,7 +33,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 
 ## Panel
 
-6 by 4 grid units.
+11 by 6 grid units.
 
 - Select: **Law** (`law`)
 - Fader: **Mix** (`mix`)

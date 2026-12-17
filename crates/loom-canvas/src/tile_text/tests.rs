@@ -47,7 +47,7 @@ fn module() -> ModuleView {
             widgets: vec![
                 widget(WidgetViewKind::Knob { steps: 0 }, 0, 0, "Cutoff"),
                 widget(WidgetViewKind::Knob { steps: 0 }, 3, 0, "Resonance"),
-                widget(WidgetViewKind::LIGHT, 6, 0, "level"),
+                widget(WidgetViewKind::LIGHT, 8, 0, "level"),
                 widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
                     WidgetViewKind::Radio {
@@ -337,8 +337,8 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
     assert_eq!(marked.clock_mark_centre(0), None);
 }
 
-/// A number's text item sits in its box and leaves room for the spec's example
-/// value, so "120.0 BPM" is not cut (panel-widgets.md, Number).
+/// A number's text item sits in its box and leaves room for a tempo, so
+/// "120.0" is not cut (panel-widgets.md, Number).
 #[test]
 fn a_number_box_holds_a_tempo_whole() {
     let rect = Rect::new(Point::ORIGIN, Size::new(5.0 * GRID, 3.0 * GRID));
@@ -354,7 +354,7 @@ fn a_number_box_holds_a_tempo_whole() {
     )
     .unwrap();
     assert!(control_box(rect, crate::NameSide::Above, &loom_style::DARK).contains(anchor));
-    assert_eq!(fit_label("120.0 BPM", width, LABEL_SIZE), "120.0 BPM");
+    assert_eq!(fit_label("120.0", width, LABEL_SIZE), "120.0");
     assert_eq!(value_text_place(&WidgetViewKind::TOGGLE, rect, &loom_style::DARK), None);
 }
 
@@ -390,8 +390,11 @@ fn the_header_drops_poly_before_it_cuts_the_name() {
     // keeps whole, and the badge goes.
     poly.panel.width = crate::scene::MIN_COLUMNS;
     poly.panel.widgets.clear();
-    poly.title = "Filterbank Eleven".into();
-    assert_eq!(kinds(&poly), [(TextKind::Title, "Filterbank Eleven".to_string())]);
+    poly.title = "Filterbank Number Eleven".into();
+    assert_eq!(
+        kinds(&poly),
+        [(TextKind::Title, "Filterbank Number Eleven".to_string())]
+    );
     // A name too long for the header is cut with "…", with no badge.
     poly.title = "A very long module name indeed".into();
     let cut = kinds(&poly);
@@ -421,7 +424,7 @@ fn every_tile_text_takes_its_token_size() {
             assert_eq!(item.size, text.label);
         }
     }
-    assert_eq!(text.label, loom_style::DARK.type_scale.small);
+    assert_eq!(text.label, 14.0, "the least text on a tile");
 }
 
 /// A designed panel's labels and the titles of its frames are cut to their
@@ -512,12 +515,22 @@ fn grid_of(names: &[&str]) -> ModuleView {
     module
 }
 
+/// The same grid as the larger view draws it.
+fn larger_grid_of(names: &[&str]) -> ModuleView {
+    let mut module = grid_of(names);
+    let WidgetViewKind::Grid(view) = &mut module.panel.widgets[0].kind else {
+        panic!("a grid");
+    };
+    **view = view.enlarged();
+    module
+}
+
 /// A grid of more than one lane names each in a column left of its cells,
 /// level with its lane and cut with "…" to fit; a grid of one lane has no
 /// column, since its caption names it.
 #[test]
-fn a_grid_names_its_lanes_in_a_column() {
-    let module = grid_of(&["Kick", "Open hi-hat with a long tail"]);
+fn a_larger_grid_names_its_lanes_in_a_column() {
+    let module = larger_grid_of(&["Kick", "Open hi-hat with a long tail"]);
     let rect = module.widget_bounds(0).unwrap();
     let names: Vec<_> = items(&module)
         .into_iter()
@@ -531,13 +544,19 @@ fn a_grid_names_its_lanes_in_a_column() {
         assert_eq!(item.kind, TextKind::Option(0, lane));
         let text = item.bounds();
         assert!(
-            text.x >= rect.x && text.x + text.width <= rect.x + column,
+            text.x >= rect.x && text.x + text.width <= rect.x + column + GRID,
             "{} stays in the column",
             item.content
         );
-        let cells = rect.y + GRID + lane as f32 * 2.0 * GRID;
+        let cells = rect.y + 2.0 * GRID + lane as f32 * 2.0 * GRID;
         assert_eq!(item.anchor.y, cells + GRID, "level with its lane");
     }
+    assert!(
+        !items(&grid_of(&["Kick", "Snare"]))
+            .iter()
+            .any(|item| matches!(item.kind, TextKind::Option(..))),
+        "a tile's rows have no names"
+    );
     let alone = grid_of(&["Kick"]);
     assert!(
         !items(&alone)
@@ -561,4 +580,24 @@ fn a_grid_of_one_lane_has_its_caption_under_its_cells() {
     let cells_end = rect.y + GRID + 2.0 * GRID;
     assert_eq!(caption.anchor.y, cells_end + GRID * 0.5, "in the row under the cells");
     assert_eq!(rect.y + rect.height, cells_end + GRID, "the grid's last row");
+}
+
+/// A value too wide for its box is shortened a step at a time, and a
+/// frequency in kHz never loses its "k": 1.0 would read as 1 Hz
+/// (panel-widgets.md, Number, Size).
+#[test]
+fn a_short_value_keeps_its_scale() {
+    let short = |text: &str, room: &str| short_value(text, text_width(room, LABEL_SIZE) + 0.1, LABEL_SIZE).into_owned();
+    assert_eq!(short("300 ms", "300 ms"), "300 ms", "whole where it fits");
+    assert_eq!(short("300 ms", "300ms"), "300ms");
+    assert_eq!(short("-12.0 dB", "-12.0"), "-12.0");
+    assert_eq!(short("1.0 kHz", "1.0kHz"), "1.0kHz");
+    assert_eq!(short("1.0 kHz", "1.0k"), "1.0k");
+    assert_eq!(
+        short("10.3 ms", "10ms"),
+        "10ms",
+        "a time keeps its unit before its decimals"
+    );
+    assert_eq!(short("Dark 100%", "Dark 100"), "Dark 100");
+    assert_eq!(short("2 to 1", "2"), "2 to 1", "words are not a unit");
 }

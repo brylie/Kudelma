@@ -42,7 +42,7 @@ crate::group! {
         now: Colour,
         /// The height of the row of readouts under a response curve (G8).
         readout_row: Size,
-        /// A number line's axis, dots, arrows, and brackets (G23 to G26).
+        /// A number line's axis, dots, and arrows (G23 to G26).
         line: (FaceLine),
         /// A phase ring's rings, hands, step marks, fire mark, and lamp
         /// (G18 to G21).
@@ -171,8 +171,6 @@ crate::group! {
         arrow_head: Size,
         /// B's dash and the space after it (G24).
         dash: [Size; 2],
-        /// A bracket's height across the axis, for Clamp's limits (G25).
-        bracket: Size,
         /// The opacity of Phase Wrap and Fold's 0 to 1 zone (G22).
         zone_alpha: Ratio,
         /// The width of Divide's guard line at zero, in the warning colour

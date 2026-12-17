@@ -41,17 +41,17 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 
 ## Panel
 
-15 by 12 grid units.
+17 by 12 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
 - Select: **Time mode** (`time_mode`)
 - Select: **After** (`after`)
 - Toggle: **Loop** (`loop`)
-- Knob: **Rise** (`rise`)
-- Knob: **Fall** (`fall`)
+- Number: **Rise** (`rise`)
+- Number: **Fall** (`fall`)
 - Select: **Rise note** (`rise_note`)
 - Select: **Fall note** (`fall_note`)
-- Knob: **Curve** (`curve`)
+- Number: **Curve** (`curve`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

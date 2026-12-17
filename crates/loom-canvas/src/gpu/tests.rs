@@ -391,7 +391,7 @@ fn the_grid_takes_its_dots_from_the_style() {
     let style = loom_style::DARK;
     let grid = GridDots::of(&style);
     assert_eq!(grid.colour, packed(style.surfaces.canvas_dot));
-    assert_eq!(grid.dots[..3], [30.0, 0.9, 8.0], "two grid units apart");
+    assert_eq!(grid.dots[..3], [40.0, 1.2, 8.0], "two grid units apart");
     let mut other = style.clone();
     other.canvas.grid_dot_spacing = 32.0;
     assert_ne!(GridDots::of(&other), grid);

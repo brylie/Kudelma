@@ -710,7 +710,7 @@ fn the_cell_ring_touches_only_tile() {
     let style = canvas.style;
     let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
     let inset = style.canvas.controls.cell_inset;
-    for (zoom, focused, grabbed) in [(1.0_f32, 25.0, 22.0), (0.68, 15.4, 12.4)] {
+    for (zoom, focused, grabbed) in [(1.0_f32, 31.0, 28.0), (0.68, 19.48, 16.48)] {
         let px = 1.0 / zoom;
         for (grab, left) in [(false, focused), (true, grabbed)] {
             let cell = GridFocus {
@@ -1356,9 +1356,9 @@ fn focus_on_a_thin_gate_leaves_its_frame_closed() {
         } else {
             let whole = view.sector(place.origin, GATE, 3, style.canvas.controls.cell_inset);
             let body = whole.trim(covered).past_length(data.shows, style);
-            let frame = body.frame(style.canvas.controls.body_edge, style.surfaces.control_edge);
+            let slot = [body.fill(style.surfaces.slot)];
             let bytes = |arcs: &[crate::gpu::Arc]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
-            assert_eq!(bytes(&marks.arcs[marks.arcs.len() - 4..]), bytes(&frame));
+            assert_eq!(bytes(&marks.arcs[marks.arcs.len() - 1..]), bytes(&slot));
         }
     }
 }

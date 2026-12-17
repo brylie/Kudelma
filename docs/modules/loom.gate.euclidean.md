@@ -39,7 +39,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 ## Panel
 
-12 by 13 grid units.
+13 by 19 grid units.
 
 - Phase ring face
 - Select: **Source** (`source`)

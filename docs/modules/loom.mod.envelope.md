@@ -43,16 +43,16 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 21 by 12 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
-- Light: **Level** (`level`): The envelope's level, from dark at 0 to full at 1.
 - Select: **Mode** (`mode`)
+- Light: **Level** (`level`): The envelope's level, from dark at 0 to full at 1.
 - Toggle: **Loop** (`loop`)
-- Knob: **Delay** (`delay`)
-- Knob: **Attack** (`attack`)
-- Knob: **Hold** (`hold`)
-- Knob: **Decay** (`decay`)
-- Knob: **Sustain** (`sustain`)
-- Knob: **Release** (`release`)
-- Knob: **Curve** (`curve`)
+- Number: **Delay** (`delay`)
+- Number: **Attack** (`attack`)
+- Number: **Hold** (`hold`)
+- Number: **Decay** (`decay`)
+- Number: **Sustain** (`sustain`)
+- Number: **Release** (`release`)
+- Number: **Curve** (`curve`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

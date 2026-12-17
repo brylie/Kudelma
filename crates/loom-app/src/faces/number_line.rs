@@ -105,9 +105,6 @@ const REMAP_ENDS: [ParamKey; 4] = [
     param!(level::REMAP, "out_high"),
 ];
 
-/// Clamp's two limits.
-const CLAMP_LIMITS: [ParamKey; 2] = [param!(level::CLAMP, "low"), param!(level::CLAMP, "high")];
-
 /// Scale's factor and offset, in the order the face says them.
 const SCALE_SETTINGS: [ParamKey; 2] = [param!(level::SCALE, "factor"), param!(level::SCALE, "offset")];
 
@@ -169,7 +166,6 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
     match *form {
         LineForm::Walk { a, .. } => vec![port_ruler(node, a, &[])],
         LineForm::Quotient { a, .. } => vec![port_ruler(node, a, &[])],
-        LineForm::Limits { input, .. } => vec![port_ruler(node, input, &CLAMP_LIMITS)],
         LineForm::Constant { output, .. } => {
             let value = node.descriptor.param_keys().next();
             vec![port_ruler(node, output, value.as_slice())]
@@ -394,7 +390,6 @@ pub(crate) fn picture(
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
-        brackets: matches!(form, LineForm::Limits { .. }),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
         shared: matches!(form, LineForm::Scale { .. }),
     };
@@ -478,7 +473,7 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
                 marks.push(mark(0, MarkKind::Dot, vb, role_of(d, b), true, false));
             }
         }
-        LineForm::Limits { input: name, .. } | LineForm::Wrap { input: name, .. } => {
+        LineForm::Wrap { input: name, .. } => {
             if let Some(v) = input(0) {
                 marks.push(mark(0, MarkKind::Dot, v, role_of(d, name), false, false));
             }
@@ -607,7 +602,6 @@ pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Ve
             .collect()
     };
     let list = match form {
-        LineForm::Limits { .. } => words(&CLAMP_LIMITS),
         LineForm::Scale { .. } => words(&SCALE_SETTINGS),
         LineForm::Remap { .. } => words(&REMAP_ENDS),
         _ => Vec::new(),
@@ -646,7 +640,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                 ));
             }
         }
-        LineForm::Limits { .. } | LineForm::Scale { .. } | LineForm::Remap { .. } => {
+        LineForm::Scale { .. } | LineForm::Remap { .. } => {
             if let (Some(i), Some(out)) = (input(0), now.output) {
                 words.push(format!("In {}, out {}.", v(i), v(out)));
             }

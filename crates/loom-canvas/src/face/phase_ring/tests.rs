@@ -14,7 +14,7 @@ fn layout(two: bool) -> FaceLayout {
         measured: false,
         name: "Phase Scale phase ring".to_string(),
     };
-    FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 75.0)), &face)
+    FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face)
 }
 
 /// A phase ring's layout in a face `width` by `height` grid units at
@@ -31,9 +31,10 @@ fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout 
         measured: false,
         name: "Ring".to_string(),
     };
-    let size = size.map_or(Size::new(f32::from(width) * 15.0, f32::from(height) * 15.0), |side| {
-        Size::new(side, side)
-    });
+    let size = size.map_or(
+        Size::new(f32::from(width) * crate::GRID, f32::from(height) * crate::GRID),
+        |side| Size::new(side, side),
+    );
     FaceLayout::new(Rect::new(Point::ORIGIN, size), &face)
 }
 
@@ -79,8 +80,12 @@ fn each_ring_has_its_form() {
     };
     let mut euclid = Vec::new();
     build(&layout(false), &steps, true, style, &mut euclid);
-    assert_eq!(filled(&euclid, style.roles.gate), 3, "three hits");
-    assert_eq!(filled(&euclid, style.surfaces.face_well), 5, "five rests, hollow");
+    assert_eq!(
+        filled(&euclid, style.roles.gate),
+        6,
+        "three hits and the three lines that join them"
+    );
+    assert_eq!(filled(&euclid, style.surfaces.control_edge), 5, "five rests, small");
     let trigger = RingPicture {
         reads: true,
         trigger: true,

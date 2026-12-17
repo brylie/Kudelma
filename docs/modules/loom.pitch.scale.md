@@ -45,7 +45,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 ## Panel
 
-16 by 13 grid units.
+14 by 14 grid units.
 
 - Select: **Tuning** (`tuning`)
 - Step grid: **Scale notes** (`scales`), lanes Scale, Scale, Scale, Scale, Scale, Scale, Scale, Scale

@@ -45,7 +45,7 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 
 ## Panel
 
-12 by 11 grid units.
+12 by 13 grid units.
 
 - Fader: **Level 1** (`level1`)
 - Fader: **Level 2** (`level2`)
@@ -100,29 +100,29 @@ Patch(
     ),
     modules: [
         // The patch transport: 120 BPM, 4/4, running.
-        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 870.0))),
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1460.0))),
         // Kick: every beat.
-        PatchModule(id: 2, kind: "loom.gate.euclidean@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, -225.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((240.0, -225.0))),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((240.0, -510.0))),
-        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((615.0, -510.0))),
-        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((840.0, -225.0))),
+        PatchModule(id: 2, kind: "loom.gate.euclidean@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, -300.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((360.0, -300.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((360.0, -680.0))),
+        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((880.0, -680.0))),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((1180.0, -300.0))),
         // Snare: beats 2 and 4.
-        PatchModule(id: 7, kind: "loom.gate.euclidean@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 135.0))),
-        PatchModule(id: 8, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((240.0, 135.0))),
-        PatchModule(id: 9, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((615.0, 135.0))),
-        PatchModule(id: 10, kind: "loom.filter.multimode@2", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.0923772}, position: Some((840.0, 135.0))),
-        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Snare amp"), params: {"gain": 0.6}, position: Some((1065.0, 135.0))),
+        PatchModule(id: 7, kind: "loom.gate.euclidean@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 280.0))),
+        PatchModule(id: 8, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((360.0, 280.0))),
+        PatchModule(id: 9, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((880.0, 280.0))),
+        PatchModule(id: 10, kind: "loom.filter.multimode@2", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.0923772}, position: Some((1180.0, 280.0))),
+        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Snare amp"), params: {"gain": 0.6}, position: Some((1500.0, 280.0))),
         // Hat: the offbeat eighths.
-        PatchModule(id: 12, kind: "loom.gate.euclidean@1", label: Some("Hat"), params: {"hits": 4.0, "rotation": 2.0}, position: Some((0.0, 510.0))),
-        PatchModule(id: 13, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((240.0, 510.0))),
-        PatchModule(id: 14, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((615.0, 510.0))),
-        PatchModule(id: 15, kind: "loom.filter.multimode@2", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.0479128}, position: Some((840.0, 510.0))),
-        PatchModule(id: 16, kind: "loom.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.35}, position: Some((1065.0, 510.0))),
+        PatchModule(id: 12, kind: "loom.gate.euclidean@1", label: Some("Hat"), params: {"hits": 4.0, "rotation": 2.0}, position: Some((0.0, 880.0))),
+        PatchModule(id: 13, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((360.0, 880.0))),
+        PatchModule(id: 14, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((880.0, 880.0))),
+        PatchModule(id: 15, kind: "loom.filter.multimode@2", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.0479128}, position: Some((1180.0, 880.0))),
+        PatchModule(id: 16, kind: "loom.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.35}, position: Some((1500.0, 880.0))),
         // The mix: the kick centred at +3 dB, the snare 30% left, the hat
         // 60% right.
-        PatchModule(id: 17, kind: "loom.mix.stereo@1", params: {"level1": 1.41, "pan2": -0.3, "pan3": 0.6}, position: Some((1290.0, 135.0))),
-        PatchModule(id: 18, kind: "loom.io.audio-out@1", position: Some((1530.0, 135.0))),
+        PatchModule(id: 17, kind: "loom.mix.stereo@1", params: {"level1": 1.41, "pan2": -0.3, "pan3": 0.6}, position: Some((1800.0, 280.0))),
+        PatchModule(id: 18, kind: "loom.io.audio-out@1", position: Some((2140.0, 280.0))),
     ],
     cables: [
         PatchCable(from: (2, "trigger"), to: (3, "gate")),

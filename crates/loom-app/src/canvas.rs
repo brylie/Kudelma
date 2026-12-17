@@ -927,7 +927,7 @@ impl App {
         let (typed_key, typed) = self.a11y.typed_request();
         let (list_key, list) = self.a11y.list_request();
         CanvasModel::new(scene, self.view_selection(view))
-            .style(canvas_style())
+            .style(self.drawn_style())
             .display_scale(self.window_scale)
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)

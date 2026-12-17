@@ -50,7 +50,7 @@ A piano keyboard on the tile. Pressing keys plays notes on its own voices.
 
 ## Panel
 
-16 by 8 grid units.
+14 by 8 grid units.
 
 - Keys: one octave, C to B, at **Octave** (`octave`); each key holds one of 12 parameters that are never saved
 - Number: **Octave** (`octave`)

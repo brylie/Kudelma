@@ -12,7 +12,7 @@ const TILE: u32 = 7;
 pub(crate) const VIEW: Rect = Rect {
     x: 40.0,
     y: 20.0,
-    width: 120.0,
+    width: 160.0,
     height: 60.0,
 };
 

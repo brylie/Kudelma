@@ -257,7 +257,7 @@ const DYNAMICS: &[Case] = &[
     Case::of(
         "Auto make-up, -30 dB, 4:1: the curve meets the top right corner",
         &[
-            ("make_up", Choice("Auto make-up")),
+            ("make_up", Choice("Auto")),
             ("threshold", Number(-30.0)),
             ("ratio", Number(4.0)),
         ],
@@ -265,7 +265,7 @@ const DYNAMICS: &[Case] = &[
     Case::of(
         "Auto make-up, -60 dB, 20:1: held at +24 dB, short of the corner",
         &[
-            ("make_up", Choice("Auto make-up")),
+            ("make_up", Choice("Auto")),
             ("threshold", Number(-60.0)),
             ("ratio", Number(20.0)),
             ("knee", Number(0.0)),
@@ -274,7 +274,7 @@ const DYNAMICS: &[Case] = &[
     Case::of(
         "Auto make-up in Limit: no make-up",
         &[
-            ("make_up", Choice("Auto make-up")),
+            ("make_up", Choice("Auto")),
             ("mode", Choice("Limit")),
             ("threshold", Number(-30.0)),
         ],

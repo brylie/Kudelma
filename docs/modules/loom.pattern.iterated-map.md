@@ -36,7 +36,7 @@ Applies the logistic map once per cycle of its phase and holds each new value. C
 
 ## Panel
 
-9 by 11 grid units.
+15 by 6 grid units.
 
 - XY scope: **Previous** (`previous`) across, **Out** (`out`) up
 - Knob: **Rate** (`rate`)

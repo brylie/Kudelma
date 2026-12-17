@@ -79,11 +79,11 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(
         11,
-        10,
+        11,
         &[
-            Widget::face(0, 0, 11, 4, &taps::LINE_FACE),
-            Widget::select(2, 4, "quality").wide(7),
-            Widget::knob(4, 7, "time"),
+            Widget::face(0, 0, 11, 5, &taps::LINE_FACE),
+            Widget::select(2, 5, "quality").wide(7),
+            Widget::knob(4, 8, "time"),
         ],
     ),
     displays: &[time_now(2.0)],

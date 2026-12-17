@@ -890,7 +890,7 @@ fn the_registry_refuses_each_bad_face() {
         reads: &[],
         mode: None,
         draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Limits {
+            form: crate::LineForm::Remap {
                 input: "nothing",
                 output: "low",
             },
@@ -900,7 +900,7 @@ fn the_registry_refuses_each_bad_face() {
     line_refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
     static NO_OUTPUT: FaceSpec = FaceSpec {
         draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Limits {
+            form: crate::LineForm::Remap {
                 input: "in",
                 output: "nothing",
             },
@@ -912,7 +912,7 @@ fn the_registry_refuses_each_bad_face() {
     static ACROSS: FaceSpec = FaceSpec {
         handles: &[Handle::both("gain", "cutoff")],
         draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Limits {
+            form: crate::LineForm::Remap {
                 input: "in",
                 output: "low",
             },

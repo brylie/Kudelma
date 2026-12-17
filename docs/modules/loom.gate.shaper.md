@@ -40,16 +40,16 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 ## Panel
 
-14 by 9 grid units.
+21 by 6 grid units.
 
 - Select: **Length mode** (`length_mode`)
-- Light: **Gate** (`gate`): Lit while the shaped gate is high, and for a moment after.
 - Select: **Delay mode** (`delay_mode`)
 - Select: **Retrigger** (`retrigger`)
 - Knob: **Length** (`length`)
 - Knob: **Note length** (`note`)
 - Knob: **Delay** (`delay`)
 - Knob: **Note delay** (`delay_note`)
+- Light: **Gate** (`gate`): Lit while the shaped gate is high, and for a moment after.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

@@ -1575,7 +1575,7 @@ pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
 }
 
 /// The arrow of a control whose value is past an end of its travel: beside
-/// that end of a knob's arc, outside its focus ring, on a fader's handle,
+/// that end of a knob's arc, inside its focus ring, on a fader's handle,
 /// and inside that edge of a number's box. Other controls have no travel to point past.
 fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
@@ -1585,15 +1585,13 @@ fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style)
     };
     let mut size = controls.arrow;
     let (centre, pointing) = match kind {
-        // In the corner the ring's round corner leaves free, its end level
-        // with the ring's, so it stays with the dial and above the caption.
+        // Under the body, beside that end of the arc and inside the focus
+        // ring, so it stays with the dial and above the caption.
         WidgetViewKind::Knob { .. } => {
             size = controls.knob_arrow;
-            let [widest, stroke] = size;
-            let away = 1.5 * GRID - 1.5 * stroke;
             let dial = knob_centre(rect, style);
-            let end = dial.y + style.canvas.knob.focus_bottom;
-            (Point::new(dial.x + side * away, end - 0.5 * widest), level.0)
+            let [aside, under] = style.canvas.knob.beyond;
+            (Point::new(dial.x + side * aside, dial.y + under), level.0)
         }
         WidgetViewKind::Fader { vertical, .. } => {
             let handle = fader_handle(rect, *vertical, t, style);
@@ -1706,13 +1704,12 @@ fn reach_marks(
 /// value and caption.
 pub fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Point {
     match kind {
-        // In the gap at the bottom of the ring, clear of the knob body.
+        // At the top right, between the ring and the focus ring: the name
+        // stands too near the bottom of the ring to leave room there.
         WidgetViewKind::Knob { .. } => {
             let c = knob_centre(rect, style);
-            Point::new(
-                c.x,
-                c.y + style.canvas.knob.radius + style.canvas.controls.knob_dot_below,
-            )
+            let [right, up] = style.canvas.controls.knob_dot;
+            Point::new(c.x + right, c.y - up)
         }
         // In the middle of the bar's place beside the track.
         WidgetViewKind::Fader { vertical, .. } => fader_bar_point(rect, *vertical, 0.5, style),
@@ -1885,7 +1882,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // it is clear of the tile's edge (panels.md, A given size).
         WidgetViewKind::Fader { vertical: true, .. } => {
             let drawn = fader_drawn(rect, true, style);
-            let width = drawn.width.min(2.0 * GRID);
+            let width = drawn.width.min(2.5 * GRID);
             (
                 Rect::new(
                     Point::new(drawn.center_x() - width * 0.5, drawn.y),
@@ -2907,6 +2904,8 @@ fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: 
 pub(crate) struct ValueDrag {
     /// True if movement along the screen's x axis counts. Otherwise y does.
     horizontal: bool,
+    /// True if movement along either axis counts: right and up both raise.
+    both: bool,
     /// Screen pixels for the full range.
     throw: f32,
 }
@@ -2915,6 +2914,7 @@ impl ValueDrag {
     /// A knob: up raises, and the full range is 200 pixels at any zoom.
     pub const KNOB: Self = Self {
         horizontal: false,
+        both: false,
         throw: MIN_THROW,
     };
 
@@ -2926,6 +2926,7 @@ impl ValueDrag {
         let length = if vertical { track.height } else { track.width };
         Self {
             horizontal: !vertical,
+            both: false,
             throw: (length * zoom).max(MIN_THROW),
         }
     }
@@ -2939,24 +2940,32 @@ impl ValueDrag {
     pub fn xy_axis(area: Rect, part: ControlPart, zoom: f32) -> Self {
         Self {
             horizontal: part != ControlPart::Second,
+            both: false,
             throw: xy_throw(area, zoom),
         }
     }
 
-    /// A number: up raises. A whole number takes `200 / steps` pixels per
+    /// A number: up or right raises. A whole number takes `200 / steps` pixels per
     /// value, and at least 4, so a small range feels like a knob and a large
     /// range never skips a value (panel-widgets.md, Number).
     pub fn number(steps: u32) -> Self {
         let steps = steps as f32;
         Self {
             horizontal: false,
+            both: true,
             throw: (steps * (MIN_THROW / steps.max(1.0)).max(MIN_PIXELS_PER_STEP)).max(MIN_THROW),
         }
     }
 
     /// Where a screen point lies along the drag, growing as the value does.
     pub fn along(&self, screen: Point) -> f32 {
-        if self.horizontal { screen.x } else { -screen.y }
+        if self.both {
+            screen.x - screen.y
+        } else if self.horizontal {
+            screen.x
+        } else {
+            -screen.y
+        }
     }
 
     /// A new position after the pointer moved `moved` pixels along the drag.

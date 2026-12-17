@@ -16,15 +16,15 @@ const SVF: u32 = 2;
 /// The Transport tile on the canvas: nothing on it is exposed.
 const TRANSPORT: u32 = 4;
 
-/// A knob on the Transport's tile that is not exposed: where it is in the
+/// A number on the Transport's tile that is not exposed: where it is in the
 /// window, and its label.
-fn free_knob(ui: &mut Ui) -> (Point, String) {
+fn free_control(ui: &mut Ui) -> (Point, String) {
     let snapshot = ui.app().ui_snapshot();
     let tile = (snapshot.tiles.iter())
         .find(|tile| tile.id == TRANSPORT)
         .expect("the Transport tile");
     let knob = (tile.widgets.iter())
-        .find(|widget| widget.kind == "knob" && !widget.exposed && widget.bounds.is_some())
+        .find(|widget| widget.label == "Beats" && !widget.exposed && widget.bounds.is_some())
         .unwrap_or_else(|| {
             let shown: Vec<_> = (tile.widgets.iter())
                 .map(|widget| {
@@ -36,7 +36,7 @@ fn free_knob(ui: &mut Ui) -> (Point, String) {
                     )
                 })
                 .collect();
-            panic!("no knob that is not exposed: {shown:?}")
+            panic!("no number that is not exposed: {shown:?}")
         });
     let bounds = knob.bounds.expect("its bounds");
     let world = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
@@ -124,7 +124,7 @@ fn key_drag(ui: &mut Ui, from: Point, to: Point) {
 #[test]
 fn a_knob_dropped_on_the_pane_is_exposed_in_one_step() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let (before, steps_before) = (values(&ui), steps(&ui));
     assert_eq!(on_panel(&ui, &label), None);
     assert!(!by_hand(&ui));
@@ -149,7 +149,7 @@ fn a_knob_dropped_on_the_pane_is_exposed_in_one_step() {
 #[test]
 fn a_knob_lands_where_it_is_dropped() {
     let mut ui = open(&with_panel(&patch(false), PANEL));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let cell = (23.5, 9.5);
     let to = in_pane(&mut ui, cell);
     key_drag(&mut ui, knob, to);
@@ -172,7 +172,7 @@ fn a_knob_lands_where_it_is_dropped_at_twice_the_zoom() {
     ui.zoom_canvas(2.0);
     let zoom = ui.pane().expect("the pane").camera.zoom;
     assert!((zoom - 2.0).abs() < 1e-3, "the pane is at {zoom}");
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     assert!(ui.canvas().bounds.contains(knob), "the knob is on the canvas");
     let cell = (16.5, 4.5);
     let to = in_pane(&mut ui, cell);
@@ -194,10 +194,10 @@ fn a_knob_lands_where_it_is_dropped_at_twice_the_zoom() {
 fn in_edit_the_new_widget_is_selected_and_its_place_said() {
     let mut ui = open(&with_panel(&patch(false), PANEL));
     turn_on(&mut ui);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (23.5, 9.5));
     key_drag(&mut ui, knob, to);
-    let said = format!("{label}, knob");
+    let said = format!("{label}, number");
     assert_eq!(selected(&ui), std::slice::from_ref(&said));
     let (x, y, _, _) = area(&ui, &said);
     let line = status(&ui);
@@ -216,7 +216,7 @@ fn in_edit_the_new_widget_is_selected_and_its_place_said() {
 #[test]
 fn a_drop_outside_the_pane_adds_nothing() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let steps_before = steps(&ui);
     let away = Point::new(knob.x + 40.0, knob.y + 40.0);
     key_drag(&mut ui, knob, away);
@@ -233,7 +233,7 @@ fn with_the_pane_closed_the_line_says_to_open_it() {
     ui.resize(1800.0, 900.0);
     let _ = ui.redraw();
     let mut listener = Listener::starts(&mut ui);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let away = Point::new(knob.x + 200.0, knob.y);
     key_drag(&mut ui, knob, away);
     assert_eq!(on_panel(&ui, &label), None);
@@ -252,7 +252,7 @@ fn with_the_pane_closed_the_line_says_to_open_it() {
 fn escape_cancels_the_drag() {
     let mut ui = open(&patch(false));
     let mut listener = Listener::starts(&mut ui);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     let _ = ui.hold(Modifiers::platform_shortcut());
     ui.move_to(knob);
@@ -274,7 +274,7 @@ fn escape_cancels_the_drag() {
 fn escape_before_the_drag_begins_says_nothing() {
     let mut ui = open(&patch(false));
     let mut listener = Listener::starts(&mut ui);
-    let (knob, _) = free_knob(&mut ui);
+    let (knob, _) = free_control(&mut ui);
     let _ = ui.hold(Modifiers::platform_shortcut());
     ui.move_to(knob);
     ui.press();
@@ -292,7 +292,7 @@ fn escape_before_the_drag_begins_says_nothing() {
 fn a_lost_window_focus_ends_the_drag_with_no_word() {
     let mut ui = open(&patch(false));
     let mut listener = Listener::starts(&mut ui);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     begin_drag(&mut ui, knob, to);
     let _ = ui.window_event(loom_ui::WindowEvent::Focused(false));
@@ -309,7 +309,7 @@ fn a_lost_window_focus_ends_the_drag_with_no_word() {
 #[test]
 fn closing_the_pane_ends_the_drag() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     let _ = ui.hold(Modifiers::platform_shortcut());
     ui.move_to(knob);
@@ -392,7 +392,7 @@ fn a_drop_on_a_full_panel_is_refused_and_changes_nothing() {
     // room for the Transport's tile.
     ui.resize(3200.0, 900.0);
     let _ = ui.redraw();
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     assert!(ui.canvas().bounds.contains(knob), "the knob is on the canvas");
     let steps_before = steps(&ui);
     let panel = ui.app().session.hierarchy.panel_at(&ModulePath::root()).cloned();
@@ -412,7 +412,7 @@ const RANDOM: u32 = 7;
 fn with_random() -> String {
     patch(false).replacen(
         r#"PatchModule(id: 4, "#,
-        r#"PatchModule(id: 7, kind: "loom.mod.random@1", position: Some((600.0, 400.0))),
+        r#"PatchModule(id: 7, kind: "loom.mod.random@1", position: Some((-500.0, 400.0))),
         PatchModule(id: 4, "#,
         1,
     )
@@ -475,7 +475,7 @@ fn drop_at(ui: &mut Ui, to: Point) {
 #[test]
 fn letting_go_of_the_key_during_the_drag_cancels_nothing() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     begin_drag(&mut ui, knob, to);
     let _ = ui.hold(Modifiers::NONE);
@@ -492,7 +492,7 @@ fn letting_go_of_the_key_during_the_drag_cancels_nothing() {
 #[test]
 fn the_first_drop_on_an_empty_panel_lands_where_it_is_dropped() {
     let mut ui = open(&patch(true));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let cell = (3.5, 1.0);
     let to = in_pane(&mut ui, cell);
     key_drag(&mut ui, knob, to);
@@ -554,7 +554,7 @@ fn an_inner_knob_dropped_on_the_pane_shows_on_the_tile_outside() {
 #[test]
 fn a_patch_opened_during_the_drag_ends_it() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     begin_drag(&mut ui, knob, to);
     let same = loom_patch::Patch::from_ron(&patch(false)).expect("the patch");
@@ -570,7 +570,7 @@ fn a_patch_opened_during_the_drag_ends_it() {
 #[test]
 fn undo_during_the_drag_ends_it() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     key_drag(&mut ui, knob, to);
     assert!(on_panel(&ui, &label).is_some());
@@ -590,7 +590,7 @@ fn undo_during_the_drag_ends_it() {
 #[test]
 fn another_level_during_the_drag_ends_it() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     begin_drag(&mut ui, knob, to);
     ui.app_mut().show_level(&ModulePath::top(1));
@@ -605,7 +605,7 @@ fn another_level_during_the_drag_ends_it() {
 #[test]
 fn a_value_turned_during_the_drag_does_not_end_it() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     let resonance = (ui.app().session.controller.graph().node(ModuleId(SVF)))
         .and_then(|node| node.descriptor.panel.widgets.iter().position(|w| w.binds("resonance")))
@@ -698,7 +698,7 @@ fn a_wide_widget_dropped_on_the_corner_is_moved_inside() {
 #[test]
 fn a_drop_on_the_panes_header_adds_nothing() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let bounds = ui.pane().expect("the pane is open").bounds;
     let header = Point::new(bounds.x + bounds.width / 2.0, bounds.y - 8.0);
     key_drag(&mut ui, knob, header);
@@ -750,7 +750,7 @@ fn where_one_twin_is_exposed_only_the_other_is_added() {
 #[test]
 fn a_value_set_by_a_screen_reader_during_the_drag_does_not_end_it() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     begin_drag(&mut ui, knob, to);
     let resonance = crate::a11y::tree::tile_id(SVF).with("param").with("resonance");
@@ -778,7 +778,7 @@ fn a_value_moved_by_midi_during_the_drag_does_not_end_it() {
         1,
     );
     let mut ui = open(&text);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     let before = ui
         .app()
@@ -820,7 +820,7 @@ fn a_drop_on_a_filled_panel_grows_it_no_more_than_it_needs() {
     // The other exposed controls sit in a row below the scope.
     let before = panel_size(&ui);
     assert_eq!(before.1, 9, "{before:?}");
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (9.8, 0.2));
     key_drag(&mut ui, knob, to);
     let (x, y, w, h) = on_panel(&ui, &label).expect("exposed");
@@ -856,7 +856,7 @@ fn tile_control_id(ui: &Ui, label: &str) -> UiId {
 #[test]
 fn a_shortcut_click_with_no_drag_focuses_the_control_and_changes_nothing() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let before = values(&ui);
     let _ = ui.hold(Modifiers::platform_shortcut());
     ui.move_to(knob);
@@ -874,7 +874,7 @@ fn a_shortcut_click_with_no_drag_focuses_the_control_and_changes_nothing() {
 #[test]
 fn a_play_drop_leaves_the_focus_on_the_dragged_control() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     key_drag(&mut ui, knob, to);
     assert!(on_panel(&ui, &label).is_some(), "{label} is exposed");
@@ -911,7 +911,7 @@ fn whole(outline: (f32, f32, f32, f32)) -> (i64, i64, i64, i64) {
 #[test]
 fn the_outline_is_where_the_drop_lands() {
     let mut ui = open(&with_panel(&patch(false), PANEL));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (23.5, 9.5));
     begin_drag(&mut ui, knob, to);
     let outline = whole(outlined(&mut ui).expect("an outline"));
@@ -933,7 +933,7 @@ fn the_outline_is_where_the_drop_lands() {
 #[test]
 fn the_outline_moves_in_whole_units_and_nothing_animates() {
     let mut ui = open(&with_panel(&patch(false), PANEL));
-    let (knob, _) = free_knob(&mut ui);
+    let (knob, _) = free_control(&mut ui);
     let to = in_pane(&mut ui, (23.5, 9.5));
     begin_drag(&mut ui, knob, to);
     let unit = loom_canvas::GRID * ui.pane().expect("the pane").camera.zoom;
@@ -970,7 +970,7 @@ fn the_ghost_follows_the_zoom_and_the_outline_does_not() {
         ui.zoom_canvas(zoom);
         let pane = ui.pane().expect("the pane").camera.zoom;
         assert!((pane - zoom).abs() < 1e-3, "the pane is at {pane}");
-        let (knob, _) = free_knob(&mut ui);
+        let (knob, _) = free_control(&mut ui);
         let to = in_pane(&mut ui, (16.5, 4.5));
         begin_drag(&mut ui, knob, to);
         let marks = ui.app().drop_marks();
@@ -1002,7 +1002,7 @@ fn the_ghost_follows_the_zoom_and_the_outline_does_not() {
 #[test]
 fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
     let mut ui = open(&with_panel(&patch(false), PANEL));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     // The ghost over its own place: the pointer in the place's middle.
     let to = in_pane(&mut ui, (23.5, 9.5));
     begin_drag(&mut ui, knob, to);
@@ -1077,7 +1077,7 @@ fn where_nothing_fits_there_is_no_outline_and_the_pointer_says_so() {
     let mut ui = open(&with_panel(&patch(false), full));
     ui.resize(3200.0, 900.0);
     let _ = ui.redraw();
-    let (knob, _) = free_knob(&mut ui);
+    let (knob, _) = free_control(&mut ui);
     let to = in_pane(&mut ui, (2.0, 2.0));
     begin_drag(&mut ui, knob, to);
     assert_eq!(ui.app().drop_marks().place, None);
@@ -1121,7 +1121,7 @@ fn over_an_exposed_knob_the_outline_is_round_its_widget() {
 #[test]
 fn after_an_undo_during_the_drag_nothing_shows() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     key_drag(&mut ui, knob, to);
     assert!(on_panel(&ui, &label).is_some());
@@ -1166,7 +1166,7 @@ fn zoom_during_the_drag(edit: bool) {
     // At 100%, so one step in zooms the pane too: it holds at 100% while
     // the canvas is further out.
     ui.zoom_canvas(1.0);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let to = in_pane(&mut ui, (23.5, 9.5));
     begin_drag(&mut ui, knob, to);
     let zoom = ui.pane().expect("the pane").camera.zoom;
@@ -1201,7 +1201,7 @@ fn hold_for_hint(ui: &mut Ui, at: Point) {
 fn the_held_key_says_how_to_expose_a_knob() {
     let mut ui = open(&patch(false));
     let mut listener = Listener::starts(&mut ui);
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     let _ = ui.move_to(knob);
     let before = status(&ui);
     let _ = ui.hold(Modifiers::platform_shortcut());
@@ -1235,7 +1235,7 @@ fn with_the_pane_closed_the_held_key_gives_no_hint() {
     let mut ui = Ui::with_app(app_of(&patch(false)));
     ui.resize(1800.0, 900.0);
     let _ = ui.redraw();
-    let (knob, _) = free_knob(&mut ui);
+    let (knob, _) = free_control(&mut ui);
     let _ = ui.move_to(knob);
     let before = status(&ui);
     let _ = ui.hold(Modifiers::platform_shortcut());
@@ -1249,7 +1249,7 @@ fn with_the_pane_closed_the_held_key_gives_no_hint() {
 #[test]
 fn the_hint_never_replaces_a_warning() {
     let mut ui = open(&patch(false));
-    let (knob, _) = free_knob(&mut ui);
+    let (knob, _) = free_control(&mut ui);
     ui.app_mut().alerts.warn("The device stopped");
     hold_for_hint(&mut ui, knob);
     assert!(ui.app().alerts.expose_hint.is_some(), "the hint is there");
@@ -1262,7 +1262,7 @@ fn the_hint_never_replaces_a_warning() {
 #[test]
 fn a_spoken_result_takes_the_line_from_the_hint() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     hold_for_hint(&mut ui, knob);
     assert_eq!(status(&ui), format!("Drag to the panel to expose {label}"));
     let mut listener = Listener::starts(&mut ui);
@@ -1280,7 +1280,7 @@ fn a_spoken_result_takes_the_line_from_the_hint() {
 #[test]
 fn new_words_bring_the_hint_back() {
     let mut ui = open(&patch(false));
-    let (knob, _) = free_knob(&mut ui);
+    let (knob, _) = free_control(&mut ui);
     hold_for_hint(&mut ui, knob);
     ui.app_mut().alerts.announce("Saved");
     // The end of the update the result came in.
@@ -1298,7 +1298,7 @@ fn new_words_bring_the_hint_back() {
 #[test]
 fn the_same_words_do_not_bring_the_hint_back() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     hold_for_hint(&mut ui, knob);
     ui.app_mut().alerts.announce("Saved");
     let _ = ui.redraw();
@@ -1325,7 +1325,7 @@ fn the_same_words_do_not_bring_the_hint_back() {
 #[test]
 fn the_hint_follows_an_undo_while_the_key_is_held() {
     let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
+    let (knob, label) = free_control(&mut ui);
     hold_for_hint(&mut ui, knob);
     assert_eq!(status(&ui), format!("Drag to the panel to expose {label}"));
     // Dropped on the pane with the key still held, then back on the knob.
@@ -1402,7 +1402,7 @@ fn tip_on(ui: &Ui, module: u32, widget: usize) -> Option<String> {
 #[test]
 fn the_expose_tip_shows_only_where_a_drag_exposes_something_new() {
     let mut ui = open(&with_displays());
-    let knob = widget_where(&ui, TRANSPORT, |kind| matches!(kind, WidgetKind::Knob));
+    let knob = widget_where(&ui, TRANSPORT, |kind| matches!(kind, WidgetKind::Number { .. }));
     assert!(
         !ui.app()
             .ui_snapshot()

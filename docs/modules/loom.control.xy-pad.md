@@ -35,7 +35,7 @@ None.
 
 ## Panel
 
-11 by 11 grid units.
+10 by 10 grid units.
 
 - XY pad: **X** (`x`), **Y** (`y`)
 

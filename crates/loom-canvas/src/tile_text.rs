@@ -425,7 +425,7 @@ impl TextItem<'_> {
     /// cell: a caption moved off its control's centre has only its own width.
     /// The final positions of other labels may differ from their panel cells,
     /// so use the drawn bounds.
-    pub fn fit_value<'text>(&self, module: &ModuleView, style: &Style, text: &'text str) -> Cow<'text, str> {
+    pub fn fit_value(&self, module: &ModuleView, style: &Style, text: &str) -> Cow<'static, str> {
         let caption = self.bounds();
         let cell = match self.kind {
             TextKind::Caption(index) => module.widget_bounds(index).map_or(0.0, |cell| cell.width),
@@ -446,7 +446,7 @@ impl TextItem<'_> {
                 width = width.min((2.0 * (gap - 1.0)).max(caption.width));
             }
         });
-        crate::scene::fit_label(text, width, self.size)
+        Cow::Owned(fit_label(&short_value(text, width, self.size), width, self.size).into_owned())
     }
 }
 
@@ -479,7 +479,10 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
             ))
         }
         WidgetViewKind::Number { symbol: Some(_), .. } => {
-            Some((symbol_value_centre(rect, style), Align::Center, rect.width - 4.0))
+            // Clear of the focus ring, which runs inside the cell.
+            let controls = &style.canvas.controls;
+            let side = controls.symbol_inset + controls.focus_box.gap + controls.body_edge;
+            Some((symbol_value_centre(rect, style), Align::Center, rect.width - 2.0 * side))
         }
         WidgetViewKind::Number { .. } => {
             let controls = &style.canvas.controls;
@@ -741,6 +744,48 @@ pub fn port_label_at(scene: &crate::scene::Scene, style: &Style, point: Point) -
             });
             found
         })
+}
+
+/// `number` with as many of its decimals as fit with `unit` after it:
+/// "10.3" in ms as "10ms". `None` when not even the whole number fits.
+fn rounded_to(number: &str, unit: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
+    let value: f32 = number.parse().ok()?;
+    let decimals = number.split_once('.').map_or(0, |(_, after)| after.len());
+    (0..decimals)
+        .rev()
+        .map(|decimals| format!("{value:.decimals$}{unit}"))
+        .find(|text| fits(text))
+}
+
+/// `text` as short as it must be for `width`: first its unit moves up to the
+/// number ("300ms"), then a frequency in kHz keeps only its "k" ("1.0k", as
+/// a player may type it), a time in ms gives up decimals ("10ms"), and any
+/// other unit goes. A number a player can read
+/// beats a unit cut to "…", and a "k" is never lost, since 1.0 would then
+/// read as 1 Hz. The accessible value keeps the unit whole.
+pub fn short_value(text: &str, width: f32, size: f32) -> Cow<'_, str> {
+    let fits = |text: &str| text_width(text, size) <= width;
+    if fits(text) {
+        return text.into();
+    }
+    match text.split_once(' ') {
+        Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && !unit.contains(' ') => {
+            let closed = format!("{number}{unit}");
+            if fits(&closed) {
+                closed.into()
+            } else if unit == "kHz" {
+                format!("{number}k").into()
+            } else if unit == "ms"
+                && let Some(rounded) = rounded_to(number, unit, fits)
+            {
+                rounded.into()
+            } else {
+                number.into()
+            }
+        }
+        // "Dark 100" reads as well as "Dark 100%".
+        _ => text.strip_suffix('%').unwrap_or(text).into(),
+    }
 }
 
 #[cfg(test)]

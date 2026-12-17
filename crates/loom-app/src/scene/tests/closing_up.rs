@@ -27,11 +27,11 @@ fn a_mode_hides_the_controls_it_does_not_use() {
     let adsr = panel_for(d, &values);
     assert!(adsr.widgets.iter().all(|w| !w.hidden));
     // The row the knobs are declared on.
-    let row = adsr.widgets.iter().find(|w| w.label == "Attack").unwrap().y;
+    let row = adsr.widgets.iter().find(|w| w.hover_title() == "Attack").unwrap().y;
     let knob_row = |panel: &PanelView| -> (Vec<String>, Vec<u8>) {
         let shown: Vec<_> = panel.widgets.iter().filter(|w| w.y == row && !w.hidden).collect();
         (
-            shown.iter().map(|w| w.label.clone()).collect(),
+            shown.iter().map(|w| w.hover_title().to_owned()).collect(),
             shown.iter().map(|w| w.x).collect(),
         )
     };
@@ -40,7 +40,7 @@ fn a_mode_hides_the_controls_it_does_not_use() {
             .widgets
             .iter()
             .filter(|w| w.hidden)
-            .map(|w| w.label.clone())
+            .map(|w| w.hover_title().to_owned())
             .collect()
     };
 
@@ -65,11 +65,9 @@ fn a_mode_hides_the_controls_it_does_not_use() {
         ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
     );
     assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
-    // With Loop hidden, Mode is centred alone in its row: six units in the
-    // twenty-one. Its caption stays clear of Shape's, which the text test
-    // checks.
-    let mode = ar.widgets.iter().find(|w| w.label == "Mode").unwrap();
-    assert_eq!(mode.x, 7);
+    // With Loop hidden, Mode is centred alone in its row.
+    let mode = ar.widgets.iter().find(|w| w.hover_title() == "Mode").unwrap();
+    assert_eq!(mode.x, 6);
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets
@@ -265,21 +263,21 @@ fn the_shaper_closes_up_without_harmonic() {
     for c in 0..6 {
         values[curve] = c as f32;
         let panel = panel_for(d, &values);
-        assert_eq!((panel.width, panel.height), (14, 14));
+        assert_eq!((panel.width, panel.height), (15, 12));
         assert!(place(&panel, "harmonic").0, "curve {c}");
         assert_eq!(place(&panel, "curve"), (false, 2, 6), "curve {c}");
-        assert_eq!(place(&panel, "match"), (false, 8, 6), "curve {c}");
-        assert_eq!(place(&panel, "mix"), (false, 3, 11), "curve {c}");
-        assert_eq!(place(&panel, "output"), (false, 7, 11), "curve {c}");
+        assert_eq!(place(&panel, "match"), (false, 9, 6), "curve {c}");
+        assert_eq!(place(&panel, "mix"), (false, 9, 9), "curve {c}");
+        assert_eq!(place(&panel, "output"), (false, 12, 9), "curve {c}");
     }
     values[curve] = 6.0;
     let panel = panel_for(d, &values);
-    assert_eq!((panel.width, panel.height), (14, 14));
+    assert_eq!((panel.width, panel.height), (15, 12));
     assert_eq!(place(&panel, "curve"), (false, 0, 6));
-    assert_eq!(place(&panel, "harmonic"), (false, 6, 6));
-    assert_eq!(place(&panel, "match"), (false, 11, 6));
-    assert_eq!(place(&panel, "mix"), (false, 3, 11));
-    assert_eq!(place(&panel, "output"), (false, 7, 11));
+    assert_eq!(place(&panel, "harmonic"), (false, 7, 6));
+    assert_eq!(place(&panel, "match"), (false, 12, 6));
+    assert_eq!(place(&panel, "mix"), (false, 9, 9));
+    assert_eq!(place(&panel, "output"), (false, 12, 9));
 }
 
 /// A display drawn in a frame has no caption, even with no `captioned("")`,
@@ -470,4 +468,48 @@ fn the_descriptor_gives_the_size_of_the_closed_up_panel() {
         }
     }
     assert!(smaller > 0, "some panel closes up");
+}
+
+/// TEMPORARY: prints every tile's place and size.
+#[test]
+fn zz_dump_tiles() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for dir in std::env::var("ZZ_DIRS").unwrap_or_default().split(',') {
+        let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
+            continue;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "ron") {
+                continue;
+            }
+            let mut args = crate::tests::app_args();
+            args.patch = Some(path.clone());
+            args.test_modules = true;
+            let mut app = crate::App::new(args);
+            let mut levels = vec![loom_patch::ModulePath::root()];
+            while let Some(level) = levels.pop() {
+                if !level.is_root() {
+                    let _ = app.send(crate::Message::OpenLevel(level.clone()));
+                }
+                for a in app.session.scene.modules() {
+                    let lid = *app.session.hierarchy.path_of(ModuleId(a.id)).0.last().unwrap();
+                    let b = a.bounds();
+                    println!(
+                        "TILE\t{dir}/{}\t{:?}\t{lid}\t{}\t{}\t{}\t{}\t{}",
+                        path.file_name().unwrap().to_string_lossy(),
+                        level.0,
+                        b.x,
+                        b.y,
+                        b.width,
+                        b.height,
+                        a.title
+                    );
+                    if a.hover.name.as_deref() == Some(loom_patch::SUBPATCH_KIND) {
+                        levels.push(level.child(lid));
+                    }
+                }
+            }
+        }
+    }
 }

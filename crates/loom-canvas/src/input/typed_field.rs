@@ -287,6 +287,19 @@ impl CanvasModel<'_> {
         Some(Rect::new(Point::new(x, y), Size::new(FIELD_WIDTH_PX, FIELD_HEIGHT_PX)))
     }
 
+    /// Opens the field on the focused control, holding its value, selected:
+    /// Enter on any one-number control, and a click on a number. The focus
+    /// must be on the control already.
+    pub(super) fn open_shown_value(&self, state: &mut CanvasInput, module: u32, widget: usize) {
+        let shown = self
+            .values
+            .and_then(|values| values.get(module, widget))
+            .map_or_else(String::new, |value| value.text.clone());
+        state
+            .focus
+            .open_typing(TypedField::opened(shown, self.draft_check(module, widget, false)));
+    }
+
     /// Opens the field if this key starts one on the focused control: Enter,
     /// holding the value text, or the first character of a number. Not in MIDI
     /// learn mode, where digits do nothing and Enter arms, not with Command,
@@ -323,13 +336,7 @@ impl CanvasModel<'_> {
         if matches!(*key, Key::Enter) {
             // A held Enter must not open the field again after a commit.
             if !repeat {
-                let shown = self
-                    .values
-                    .and_then(|values| values.get(module, widget))
-                    .map_or_else(String::new, |value| value.text.clone());
-                state
-                    .focus
-                    .open_typing(TypedField::opened(shown, self.draft_check(module, widget, false)));
+                self.open_shown_value(state, module, widget);
             }
             return true;
         }
@@ -345,7 +352,9 @@ impl CanvasModel<'_> {
     }
 
     /// A key while the field is open. It takes every key, so none acts behind
-    /// it, except Tab, which closes the field and then moves focus as usual.
+    /// it, except Tab, which closes the field and then moves focus as usual,
+    /// and the keys that step, which close a field nothing was typed in and
+    /// then step the control, as a spin button's do.
     /// The panic shortcut still works: it listens whatever has the keys.
     /// Returns true if the field used the key.
     pub(super) fn typed_field_key(
@@ -365,6 +374,12 @@ impl CanvasModel<'_> {
         };
         match *key {
             Key::Tab => return false,
+            Key::Up | Key::Down | Key::PageUp | Key::PageDown
+                if field.cell.is_none() && field.unchanged.as_ref() == Some(&field.draft.text) =>
+            {
+                out.redraw();
+                return false;
+            }
             Key::Escape => {}
             Key::Enter if repeat => state.focus.open_typing(field),
             Key::Enter => match field.draft.submit(field.unchanged.as_deref()) {

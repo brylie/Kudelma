@@ -734,8 +734,13 @@ impl CanvasModel<'_> {
                         drag,
                         last,
                         position,
+                        still,
                     } => {
-                        let along = drag.along(screen);
+                        // A click's small shake must not change a number.
+                        if still.is_some_and(|start| start.distance(screen) > CLICK_SLOP) {
+                            *still = None;
+                        }
+                        let along = if still.is_some() { *last } else { drag.along(screen) };
                         let next = drag.moved(*position, along - *last, state.modifiers.shift);
                         *last = along;
                         if next != *position {
@@ -1003,6 +1008,14 @@ impl CanvasModel<'_> {
                             self.emit(out, CanvasEvent::OpenLarger { module, widget });
                         }
                     },
+                    // A number is its own field: a click that did not move
+                    // opens it for typing (panel-widgets.md, Number).
+                    Interaction::Turning {
+                        module,
+                        widget,
+                        still: Some(_),
+                        ..
+                    } if *button == PointerButton::Left => self.open_shown_value(state, module, widget),
                     Interaction::Holding { module, widget } => {
                         if !Self::key_holds_button(state, module, widget) {
                             self.emit(out, CanvasEvent::ButtonReleased { module, widget });
@@ -1347,6 +1360,8 @@ impl CanvasModel<'_> {
                                 drag,
                                 last: drag.along(screen),
                                 position,
+                                still: matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Number { .. }))
+                                    .then_some(screen),
                             },
                             out,
                         );
@@ -1559,7 +1574,7 @@ impl CanvasModel<'_> {
         match self.opening {
             Some(Opening::At { zoom, centre }) => {
                 let zoom = zoom
-                    .unwrap_or(DARK.detail_zooms().full)
+                    .unwrap_or(crate::DEFAULT_ZOOM)
                     .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
                 let centre = centre.unwrap_or(world.center());
                 state.camera = Camera {

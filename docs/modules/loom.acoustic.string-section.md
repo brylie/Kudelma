@@ -46,22 +46,22 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 
 ## Panel
 
-20 by 19 grid units.
+22 by 15 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
 - Select: **Technique** (`technique`)
 - Select: **Bow length** (`bow_length`)
-- Select: **Players** (`players`)
-- Number: **Seed** (`seed`)
 - Knob: **Speed** (`speed`)
 - Knob: **Weight** (`weight`)
 - Knob: **Position** (`position`)
 - Knob: **Hair** (`hair`)
 - Knob: **Body** (`body`)
 - Knob: **Mute** (`mute`)
-- Knob: **Vibrato** (`vibrato`)
+- Select: **Players** (`players`)
 - Knob: **Difference** (`difference`)
+- Knob: **Vibrato** (`vibrato`)
+- Number: **Seed** (`seed`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

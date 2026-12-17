@@ -40,14 +40,14 @@ Plays a row of steps as gates, and each time round grows the next row from it by
 
 ## Panel
 
-12 by 9 grid units.
+14 by 8 grid units.
 
-- Select: **Source** (`source`)
-- Number: **Steps** (`steps`)
+- Readout: **Row** (`row`): The newest row, steps 1 to 16: 1 for a live step, step 1 first.
 - Number: **Rule** (`rule`)
 - Select: **Start** (`start`)
+- Number: **Steps** (`steps`)
+- Select: **Source** (`source`)
 - Knob: **Length** (`length`)
-- Readout: **Row** (`row`): The newest row, steps 1 to 16: 1 for a live step, step 1 first.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

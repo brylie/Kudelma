@@ -33,7 +33,7 @@ fn steps1(ui: &Ui, id: ModuleId) -> f32 {
 fn the_spin_button_keys_reach_the_app() {
     let mut ui = Ui::open("sine.ron");
     let id = sequencer(&mut ui);
-    // A click on the text, between the buttons, focuses it.
+    // A click on the text focuses it and opens it, and Page Up steps it.
     let text = ui.control(id.0, "steps1");
     ui.move_to(text);
     ui.press();
@@ -84,4 +84,35 @@ fn the_rate_lists_show_in_select_mode() {
     let _ = ui.redraw();
     let node = ui.app().session.controller.graph().node(id).unwrap();
     assert_eq!(node.params[rates[0]], 4.0);
+}
+
+/// A click on a number opens its text. While nothing is typed in it, a
+/// stepping key closes it and steps the value; once something is, the key
+/// does nothing, so a typed value is never lost (panel-widgets.md, Typing a
+/// value).
+#[test]
+fn a_stepping_key_steps_the_value_from_an_untouched_field() {
+    let mut ui = Ui::open("sine.ron");
+    ui.app_mut().pointer = crate::pointer::Pointer::new(true);
+    let id = sequencer(&mut ui);
+    let text = ui.control(id.0, "steps1");
+    let click = |ui: &mut Ui| {
+        let _ = ui.wake_after(std::time::Duration::from_secs(1));
+        ui.move_to(text);
+        ui.press();
+        ui.release();
+        let _ = ui.redraw();
+    };
+    let typed = |ui: &Ui| ui.app().ui_snapshot().typed_field.map(|field| field.text);
+    click(&mut ui);
+    assert_eq!(typed(&ui).as_deref(), Some("16"));
+    ui.tap(Key::Up, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!((steps1(&ui, id), typed(&ui)), (17.0, None));
+    click(&mut ui);
+    ui.typewrite("9");
+    ui.tap(Key::Up, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(steps1(&ui, id), 17.0);
+    assert_eq!(typed(&ui).as_deref(), Some("9"));
 }

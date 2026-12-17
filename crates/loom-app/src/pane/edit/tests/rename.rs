@@ -142,7 +142,7 @@ fn undo_from_another_level() {
     rename(&mut ui, "Cutoff", "Attack");
     go_inside(&mut ui, 1);
     turn_on(&mut ui);
-    pick(&mut ui, "Attack, knob");
+    pick(&mut ui, "Attack, number");
     history(&mut ui, Message::Undo);
     assert!(ui.app().session.level.is_root());
     assert!(selected_anywhere(&ui).is_empty());

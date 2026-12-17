@@ -364,15 +364,16 @@ fn every_grid(registry: &loom_core::Registry) -> Vec<(&'static str, GridView)> {
         .iter()
         .flat_map(|d| {
             d.panel.widgets.iter().filter_map(move |w| match w.kind {
-                loom_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec, 12))),
+                loom_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec, 12).enlarged())),
                 _ => None,
             })
         })
         .collect()
 }
 
-/// Each lane name of a step grid in `registry` that its column cuts, with
-/// its module. A grid of one lane has no column: its name is its caption.
+/// Each lane name of a step grid in `registry` that its column cuts in the
+/// larger view, with its module. A tile names no lane, and a grid of one lane
+/// has no column: its name is its caption.
 fn cut_lane_names(registry: &loom_core::Registry) -> Vec<(&'static str, String)> {
     every_grid(registry)
         .into_iter()
@@ -386,10 +387,9 @@ fn cut_lane_names(registry: &loom_core::Registry) -> Vec<(&'static str, String)>
         .collect()
 }
 
-/// Every lane name of a shipped module's step grid fits its column at the
-/// tile's text size, so no shipped module cuts one: "…" is only a safety
-/// net (panel-widgets.md, Step grid, Lane names). No shipped module has a
-/// step grid yet, so today it checks the test below's control only.
+/// Every lane name of a shipped module's step grid fits its column in the
+/// larger view, so no shipped module cuts one: "…" is only a safety
+/// net (panel-widgets.md, Step grid, Lane names).
 #[test]
 fn every_shipped_lane_name_fits_its_column() {
     assert_eq!(cut_lane_names(&loom_modules::registry()), []);

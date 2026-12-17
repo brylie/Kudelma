@@ -35,7 +35,7 @@ Shows one signal against another. Passes both inputs through unchanged.
 
 ## Panel
 
-6 by 11 grid units.
+11 by 11 grid units.
 
 - XY scope: **X** (`x`) across, **Y** (`y`) up
 - Select: **Range** (`range`)

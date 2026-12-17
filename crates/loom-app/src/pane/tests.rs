@@ -1075,10 +1075,10 @@ fn an_exposed_item_shows_in_the_open_pane() {
     assert_eq!(has(&mut ui), Some(before));
 }
 
-/// The pane is drawn at the canvas's zoom, and holds at 100% while the
-/// canvas zooms further out. Panning the canvas does not move it.
+/// The pane is drawn at the canvas's zoom, and holds where its text is 11
+/// pixels while the canvas zooms further out. Panning the canvas does not move it.
 #[test]
-fn the_pane_zooms_with_the_canvas_and_stops_at_100_percent() {
+fn the_pane_zooms_with_the_canvas_and_stops_where_text_is_small() {
     let mut ui = open();
     let zoomed = |ui: &mut Ui, zoom: f32| {
         ui.zoom_canvas(zoom);
@@ -1087,7 +1087,7 @@ fn the_pane_zooms_with_the_canvas_and_stops_at_100_percent() {
     for zoom in [1.2, 1.5, 2.0, 1.1, 0.9, 0.5, 1.5] {
         let (canvas, pane) = zoomed(&mut ui, zoom);
         assert!((canvas - zoom).abs() < 1e-3, "the wheel zooms: {canvas}");
-        assert_eq!(pane, canvas.max(1.0));
+        assert_eq!(pane, canvas.max(crate::style::PANE_ZOOM_MIN));
     }
     let before = ui.pane_control("Cutoff");
     ui.step(&[crate::ui_test::Input::pointer(loom_ui_core::PointerEvent::Scrolled(

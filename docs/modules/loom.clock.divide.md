@@ -33,7 +33,7 @@ With Offset 0 it fires on the first clock after the start or a reset, then once 
 
 ## Panel
 
-13 by 2 grid units.
+9 by 3 grid units.
 
 - Number: **Division** (`division`)
 - Number: **Offset** (`offset`)

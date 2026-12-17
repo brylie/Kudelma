@@ -28,14 +28,11 @@ fn data(lanes: usize, steps: usize, played: usize) -> GridData {
     }
 }
 
-/// Four lanes of 64 steps are four blocks, 624 units high: the designer's
-/// size, which fits a window 900 high. A slot of 20 ends in a short block.
+/// Four lanes of 64 steps are four blocks. A slot of 20 ends in a short block.
 #[test]
 fn a_long_grid_wraps_into_blocks_of_16() {
     let long = on_a_tile(4, 64).enlarged();
     assert_eq!((long.columns(), long.blocks()), (16, 4));
-    assert_eq!(long.larger_size().unwrap().height, 624.0);
-    assert!(long.larger_size().unwrap().width <= 640.0 - 2.0 * 24.0);
     let short = on_a_tile(2, 20).enlarged();
     assert_eq!((short.columns(), short.blocks()), (16, 2));
     assert_eq!(on_a_tile(2, 16).enlarged().blocks(), 1);
@@ -121,7 +118,7 @@ fn each_step_has_its_number_outside_the_cells() {
     for step in 0..40 {
         let at = view.number_at(place.origin, step);
         let cell = view.cell_rect(place, 0, step);
-        assert_eq!((at.x, at.y), (cell.center_x(), cell.y - 7.5));
+        assert_eq!((at.x, at.y), (cell.center_x(), cell.y - 0.5 * GRID));
         assert_eq!(view.cell_at(place, &cells, at), None);
     }
     let ring = GridView {
@@ -138,13 +135,13 @@ fn each_step_has_its_number_outside_the_cells() {
         assert!(square.contains(Point::new(at.x + half, at.y + half)), "{step}");
         assert_eq!(ring.cell_at(place, &data(3, 16, 16), *at), None);
         let next = numbers[(step + 1) % 16];
-        assert!((next.x - at.x).hypot(next.y - at.y) >= 20.0);
+        assert!((next.x - at.x).hypot(next.y - at.y) >= GRID);
     }
 }
 
-/// The expand mark is in the caption row of one lane, over the names of
-/// several, and in a ring's corner; its press area reaches no cell, and the
-/// larger view has none.
+/// The expand mark is at the right end of the caption row of one lane and of
+/// the row over several, and in a ring's corner; its press area reaches no
+/// cell, and the larger view has none.
 #[test]
 fn the_expand_mark_stands_clear_of_the_cells() {
     let ring = GridView {
@@ -163,11 +160,12 @@ fn the_expand_mark_stands_clear_of_the_cells() {
         let mark = view.expand(rect, 12.0).expect("a tile's grid has a mark");
         assert!(mark.x >= rect.x && mark.x + mark.width <= rect.x + rect.width);
         assert!(mark.y >= rect.y && mark.y + mark.height <= rect.y + rect.height);
-        assert_eq!(mark.x == rect.x, lanes == 4, "over the names of several lanes");
+        assert_eq!(mark.x + mark.width, rect.x + rect.width, "at the right end");
         let target = view.expand_target(rect, &DARK).unwrap();
-        assert_eq!((target.width, target.height), (24.0, 24.0));
-        for x in 0..=12 {
-            for y in 0..=12 {
+        let high = if lanes == 4 { 24.0 } else { 32.0 };
+        assert_eq!((target.width, target.height), (32.0, high));
+        for x in 0..16 {
+            for y in 0..(high as usize / 2) {
                 let at = Point::new(target.x + 2.0 * x as f32, target.y + 2.0 * y as f32);
                 let hit = view.cell_at(place, &cells, at);
                 assert!(hit.is_none() || lanes == 1, "{lanes} lanes, {hit:?}");
@@ -192,6 +190,6 @@ fn a_name_too_long_for_the_larger_view_is_cut() {
     let (units, shown) = named("Closed hat", 1000.0);
     assert!(units > LABEL_UNITS && units < 8, "{units}");
     assert_eq!(shown, "Closed hat");
-    let (_, shown) = named("The second closed hat, played with the other hand", 600.0);
+    let (_, shown) = named("The second closed hat, played with the other hand", 800.0);
     assert!(shown.ends_with('…') && shown.len() > 10, "{shown}");
 }

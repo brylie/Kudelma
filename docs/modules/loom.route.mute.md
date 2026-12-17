@@ -34,7 +34,7 @@ Silences a signal while its button is on, with a fade out and a fade in so it ne
 
 ## Panel
 
-9 by 3 grid units.
+11 by 3 grid units.
 
 - Toggle: **Mute** (`mute`)
 - Knob: **Fade out** (`fade_out`)

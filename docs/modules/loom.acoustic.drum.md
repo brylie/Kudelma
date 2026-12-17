@@ -41,13 +41,13 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 
 ## Panel
 
-18 by 13 grid units.
+18 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
-- Number: **Seed** (`seed`)
 - Knob: **Snares** (`snares`)
 - Knob: **Snare tension** (`snare_tension`)
+- Number: **Seed** (`seed`)
 - Knob: **Hardness** (`hardness`)
 - Knob: **Position** (`position`)
 - Knob: **Pitch drop** (`pitch_drop`)

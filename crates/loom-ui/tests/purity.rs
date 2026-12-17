@@ -275,12 +275,15 @@ fn only_the_clipboard_names_its_crates() {
     assert_eq!(found, Vec::<String>::new());
 }
 
-/// Only the shell's motion read names the platform crates it reads the
-/// system's motion setting with.
+/// Only the shell's motion and contrast reads name the platform crates they
+/// read the system's settings with.
 #[test]
-fn only_the_motion_read_names_its_crates() {
+fn only_the_motion_and_contrast_reads_name_their_crates() {
     let (scanned, found) = scan(&MOTION, |path| {
-        path != Path::new("shell/motion.rs") && !path.starts_with("shell/motion")
+        path != Path::new("shell/motion.rs")
+            && !path.starts_with("shell/motion")
+            && path != Path::new("shell/contrast.rs")
+            && !path.starts_with("shell/contrast")
     });
     assert!(scanned >= 1, "the scan found the crate's files, not {scanned}");
     assert_eq!(found, Vec::<String>::new());

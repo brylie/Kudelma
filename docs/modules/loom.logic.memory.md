@@ -32,7 +32,7 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes A on ea
 
 ## Panel
 
-9 by 2 grid units.
+9 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Light: **State** (`state`): Lit while the remembered gate is high.

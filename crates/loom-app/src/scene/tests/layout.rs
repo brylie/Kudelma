@@ -168,7 +168,9 @@ fn no_focus_ring_covers_a_letter() {
                 }
                 let (ring, _) = loom_canvas::focus_ring(kind, tile.widget_bounds(*of).unwrap(), style);
                 let controls = &style.canvas.controls;
-                let inside = ring.expand(-(controls.focus_box.gap + controls.body_edge));
+                // A five-digit number in a cell as wide as a knob, such as
+                // EQ's 10000, may stand a pixel into the gap.
+                let inside = ring.expand(1.0 - (controls.focus_box.gap + controls.body_edge));
                 boxed_values += 1;
                 assert!(
                     letter.x >= inside.x
@@ -577,13 +579,17 @@ fn every_pointer_target_is_at_least_24_px() {
             }
             // Every port row is under the header and above the panel; beside
             // the ports the outputs run down beside the panel instead.
-            let all_rows = top + m.rows() as f32 * loom_canvas::ROW;
             let inputs = (0..m.inputs.len()).map(|i| m.port_row(false, i));
             for row in inputs {
                 assert!(row.y >= top && row.y + row.height <= rows_end, "{}", m.title);
             }
             for row in (0..m.outputs.len()).map(|i| m.port_row(true, i)) {
-                assert!(row.y >= top && row.y + row.height <= all_rows, "{}", m.title);
+                let end = if m.panel.beside_ports {
+                    m.position.y + m.height()
+                } else {
+                    rows_end
+                };
+                assert!(row.y >= top && row.y + row.height <= end, "{}", m.title);
                 if m.panel.beside_ports {
                     assert!(row.x >= column, "{}: an output row in the panel", m.title);
                 }
@@ -622,4 +628,44 @@ fn the_matrix_headings_are_read_before_their_rows() {
             "In {row}"
         );
     }
+}
+
+/// No value of a built-in number is cut, and none reads at another scale
+/// for want of room: a time keeps its "ms" and a frequency its "k"
+/// (panel-widgets.md, Number, Size).
+#[test]
+fn no_number_loses_its_scale() {
+    let style = &loom_style::DARK;
+    let mut checked = 0;
+    let mut wrong = std::collections::BTreeSet::new();
+    for d in loom_modules::ALL {
+        for values in default_and_every_mode(d) {
+            let tile = tile_of(d, &values);
+            loom_canvas::for_each_tile_text(&tile, style, |item| {
+                let loom_canvas::TextKind::Value(of) = item.kind else {
+                    return;
+                };
+                if !matches!(tile.panel.widgets[of].kind, loom_canvas::WidgetViewKind::Number { .. }) {
+                    return;
+                }
+                let Some(param) = d.control_param(&d.panel.widgets[of], &values) else {
+                    return;
+                };
+                let spec = d.spec_at(param, &values).expect("a number's spec");
+                for step in 0..=200u8 {
+                    let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+                    let text = crate::param::format(&spec, value);
+                    let shown = loom_canvas::short_value(&text, item.width, item.size);
+                    let scaled = !(text.ends_with("ms") && !shown.ends_with("ms"))
+                        && !(text.ends_with("kHz") && !shown.contains('k'));
+                    if !scaled || loom_canvas::text_width(&shown, item.size) > item.width {
+                        wrong.insert(format!("{} {}: {text} shows as {shown}", d.id, spec.name));
+                    }
+                    checked += 1;
+                }
+            });
+        }
+    }
+    assert!(checked > 1_000, "{checked} values");
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

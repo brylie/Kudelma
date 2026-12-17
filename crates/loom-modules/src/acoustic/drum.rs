@@ -202,7 +202,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 18, 6, &FACE),
             Widget::select(0, 6, "instrument").wide(7),
             Widget::knob(7, 6, "snares"),
-            Widget::knob(10, 6, "snare_tension"),
+            Widget::knob(10, 6, "snare_tension").captioned("Tension"),
             Widget::number(13, 6, "seed"),
             Widget::knob(1, 9, "hardness"),
             Widget::knob(5, 9, "position"),

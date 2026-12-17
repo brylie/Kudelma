@@ -204,7 +204,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
 /// curve on SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum, and the
-/// number line on Add, Subtract, Divide, Scale, Clamp, the three constants,
+/// number line on Add, Subtract, Divide, Scale, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
 /// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
@@ -234,7 +234,6 @@ fn the_built_faces_match_their_archetype() {
         (math::DIV.id, NumberLine),
         (level::SCALE.id, NumberLine),
         (level::REMAP.id, NumberLine),
-        (level::CLAMP.id, NumberLine),
         (math::CONSTANT.id, NumberLine),
         (level::CONSTANT.id, NumberLine),
         (math::PITCH_CONSTANT.id, NumberLine),
@@ -327,10 +326,6 @@ fn the_number_lines_have_exactly_their_handles() {
         (&math::DIV, &[]),
         (&level::SCALE, &[param!(level::SCALE, "offset")]),
         (&level::REMAP, &[]),
-        (
-            &level::CLAMP,
-            &[param!(level::CLAMP, "low"), param!(level::CLAMP, "high")],
-        ),
         (&math::CONSTANT, &[param!(math::CONSTANT, "value")]),
         (&level::CONSTANT, &[param!(level::CONSTANT, "level")]),
         (&math::PITCH_CONSTANT, &[param!(math::PITCH_CONSTANT, "semitones")]),

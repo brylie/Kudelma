@@ -39,13 +39,13 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 | **Hold** (`hold`) | 0.001 to 2 s, logarithmic | 0.02 s | How long it stays as it is after the signal falls, before the release begins. |
 | **Release** (`release`) | 0.01 to 2 s, logarithmic | 0.15 s | How fast the gain moves when the signal falls, as one time constant. |
 | **Detect** (`detect`) | Peak or RMS | Peak | How it reads the level: each peak, or the average power. |
-| **Make-up** (`make_up`) | Manual, Auto make-up, or Match | Manual | Manual leaves the level to Output. Auto make-up, in Compress only, turns the result up by what the curve takes off a 0 dB input, at most 24 dB. Match follows the loudness of the input, so you compare the sound and not the level. |
+| **Make-up** (`make_up`) | Manual, Auto, or Match | Manual | Manual leaves the level to Output. Auto make-up, in Compress only, turns the result up by what the curve takes off a 0 dB input, at most 24 dB. Match follows the loudness of the input, so you compare the sound and not the level. |
 | **Output** (`output`) | 0 to 15.848932 (shown as −∞ to +24.0 dB) | 0.0 dB | The level after everything else. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the processed signal alone. |
 
 ## Panel
 
-15 by 16 grid units.
+18 by 15 grid units.
 
 - Shape preview: **Curve** (`out`) (read-only)
 - Meter: **Reduction** (`reduction`): How far the gain has fallen.
@@ -59,8 +59,8 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 - Knob: **Attack** (`attack`)
 - Knob: **Hold** (`hold`)
 - Knob: **Release** (`release`)
-- Knob: **Output** (`output`)
 - Knob: **Mix** (`mix`)
+- Knob: **Output** (`output`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

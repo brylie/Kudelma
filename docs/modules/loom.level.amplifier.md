@@ -33,7 +33,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 ## Panel
 
-9 by 3 grid units.
+10 by 3 grid units.
 
 - Select: **Response** (`response`)
 - Knob: **Gain** (`gain`)

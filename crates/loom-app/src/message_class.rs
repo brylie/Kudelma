@@ -143,6 +143,7 @@ impl Message {
             | Self::AudioMade(..)
             | Self::QuitLimit
             | Self::SystemMotion
+            | Self::SystemContrast
             | Self::ToolbarMeasured(_)
             | Self::FieldPasteRefused
             | Self::FieldCopyRefused => QUIET,

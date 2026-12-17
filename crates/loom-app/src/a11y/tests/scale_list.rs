@@ -398,7 +398,7 @@ fn the_list_stands_over_its_grid() {
     let margin = crate::style::LARGER_GRID_MARGIN;
     assert!((body.y + margin - grid.y).abs() <= 1.0, "{body:?} {grid:?}");
     assert!(list.y + list.height <= body.y - 14.0, "{list:?} {body:?}");
-    assert!((list.width - 9.0 * loom_canvas::GRID).abs() < 0.5);
+    assert!((list.width - crate::style::LARGER_LIST_WIDTH).abs() < 0.5);
 
     let tuning = param_index!(SCALE, "tuning");
     ui.app_mut().set_param(1, tuning, 7.0);
@@ -493,7 +493,7 @@ fn the_quantiser_shows_its_own_scale() {
     };
     let mut patch = quantiser("Patch");
     let mut own = quantiser("Own");
-    assert_eq!((size(&patch), size(&own)), ((16, 2), (16, 10)));
+    assert_eq!((size(&patch), size(&own)), ((14, 3), (14, 11)));
     assert!(
         !patch.a11y_tree().has_part_under(&grid),
         "no grid while it follows the patch"

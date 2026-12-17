@@ -17,8 +17,8 @@ use loom_modules::{display, env, filter, level, logic, midi, phase};
 /// A light sits beside what it reports, never just above a knob: no
 /// built-in panel has a light in the column of a knob right below it, at
 /// most a row between, where the two read as one control. Envelope's Level
-/// light shares the rows of the shape it reports (panels.md, Panel layout,
-/// rule 4; panel-widgets.md, Read-only shape preview).
+/// light shares its mode's row, right under the shape it reports
+/// (panels.md, Panel layout, rule 4).
 ///
 /// The criterion first said no light may sit anywhere in a knob's column
 /// above it. That cannot hold for Envelope: its five knobs, each three
@@ -50,27 +50,20 @@ fn no_light_sits_above_a_knob() {
     }
     let envelope = &env::ENVELOPE;
     let widgets = envelope.panel.widgets;
-    let shape = widgets
-        .iter()
-        .find(|w| matches!(w.kind, WidgetKind::Shape { .. }))
-        .expect("its shape");
+    let mode = widgets.iter().find(|w| w.binds("mode")).expect("its mode");
     let light = widgets.iter().find(|w| w.kind == WidgetKind::Light).expect("its light");
-    let (shape_width, shape_height) = envelope.widget_size(shape);
-    assert!(
-        light.y >= shape.y && light.y < shape.y + shape_height,
-        "in the shape's rows"
-    );
-    assert_eq!(light.x, shape.x + shape_width, "beside the shape, at its end");
+    assert_eq!(light.y, mode.y, "at the end of the mode row, right under the shape");
 }
 
-/// Built-in tiles use knobs for single continuous values. A read-only shape
-/// or a named choice does not change that input grammar. Only the controls
-/// with a task for another widget differ: tempo, mixer levels, a crossfade, the
+/// Built-in tiles use a knob for a continuous value that is played, and a
+/// number for one that is set to an exact amount. A read-only shape or a
+/// named choice does not change that input grammar. Only the controls with
+/// a task for another widget differ: tempo, mixer levels, a crossfade, the
 /// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
 // edge: reads names from each descriptor's own panel and face data (ADR-0080).
 #[allow(clippy::disallowed_methods)]
-fn continuous_panel_controls_are_knobs() {
+fn continuous_panel_controls_are_knobs_or_numbers() {
     use loom_modules::{mix, note, rand, transport, ui};
     let tasks = [
         param!(transport::TRANSPORT, "tempo"),
@@ -96,12 +89,15 @@ fn continuous_panel_controls_are_knobs() {
         for widget in descriptor.panel.widgets.iter().filter(|widget| widget.is_control()) {
             let param = &descriptor.params[descriptor.param_index(widget.bind()).unwrap()];
             if !param.options.integer && !task(descriptor, widget.bind()) {
-                assert_eq!(
-                    widget.kind,
-                    loom_core::WidgetKind::Knob,
-                    "{}.{}",
+                assert!(
+                    matches!(
+                        widget.kind,
+                        loom_core::WidgetKind::Knob | loom_core::WidgetKind::Number { .. }
+                    ),
+                    "{}.{} is {:?}",
                     descriptor.id,
-                    widget.bind()
+                    widget.bind(),
+                    widget.kind
                 );
             }
         }

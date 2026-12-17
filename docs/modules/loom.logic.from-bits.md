@@ -38,7 +38,7 @@ Turns one gate per bit into a number from 0 to 1: the code of the high bits, div
 
 ## Panel
 
-5 by 2 grid units.
+3 by 3 grid units.
 
 - Number: **Bits** (`bits`)
 

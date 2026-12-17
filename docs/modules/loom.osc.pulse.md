@@ -40,7 +40,7 @@ A pulse wave at the pitch, with a set width and every harmonic that fits, so hig
 9 by 3 grid units.
 
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
+- Number: **Octave** (`octave`)
 - Knob: **Width** (`width`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

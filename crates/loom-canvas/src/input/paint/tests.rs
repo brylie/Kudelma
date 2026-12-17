@@ -202,7 +202,7 @@ fn text_too_small_to_read_is_not_painted() {
             .collect::<Vec<_>>()
     };
     assert!(at(0.2).is_empty());
-    assert_eq!(at(0.6), ["Osc"]);
+    assert_eq!(at(0.5), ["Osc"]);
     assert!(at(0.7).len() > 1, "{:?}", at(0.7));
 }
 

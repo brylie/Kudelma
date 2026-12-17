@@ -41,15 +41,15 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bel
 
 ## Panel
 
-19 by 13 grid units.
+16 by 12 grid units.
 
 - Body face
 - Select: **Instrument** (`instrument`)
 - Number: **Seed** (`seed`)
 - Knob: **Size** (`size`)
 - Knob: **Beads** (`beads`)
-- Knob: **Settling** (`settling`)
 - Knob: **Notches** (`notches`)
+- Knob: **Settling** (`settling`)
 - Knob: **Stroke** (`stroke`)
 - Knob: **Ring** (`ring`)
 - Knob: **Hardness** (`hardness`)

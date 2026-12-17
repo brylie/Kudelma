@@ -34,7 +34,7 @@ Shows its input over time. Passes the input through unchanged.
 
 ## Panel
 
-9 by 8 grid units.
+11 by 8 grid units.
 
 - Scope: **Out** (`out`)
 - Knob: **Window** (`window`)

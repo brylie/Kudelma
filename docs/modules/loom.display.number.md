@@ -31,10 +31,10 @@ A readout that shows its input as a number: a value, a pitch as a note or in Hz,
 
 ## Panel
 
-6 by 4 grid units.
+7 by 5 grid units.
 
-- Select: **Show as** (`show`)
 - Readout: **Value** (`value`): The input's value, in the unit Show as picks. It reads Not connected when no cable reaches it.
+- Select: **Show as** (`show`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

@@ -229,7 +229,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 0, "mode"),
             Widget::select(6, 0, "distribution"),
             Widget::range(0, 3, "low", "high", "Range"),
-            Widget::knob(6, 3, "walk_size"),
+            Widget::knob(6, 3, "walk_size").captioned("Walk"),
             Widget::knob(9, 3, "glide"),
         ],
     ),

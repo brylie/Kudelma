@@ -112,5 +112,5 @@ pub use scene::{
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;
-pub use tile_text::{TextItem, TextKind, for_each as for_each_tile_text};
+pub use tile_text::{TextItem, TextKind, for_each as for_each_tile_text, short_value};
 pub use trace::{MAX_POINTS as MAX_TRACE_POINTS, ScopeTraces, Trace, trace_draw_area};

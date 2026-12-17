@@ -43,15 +43,15 @@ A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, 
 
 ## Panel
 
-15 by 10 grid units.
+15 by 12 grid units.
 
 - Shape preview: **Wave** (`out`) (read-only)
 - Readout: **Read position** (`read_position`): The frame of the table read now, from 0 to 1, with modulation, on the Wavetable shape.
 - Select: **Sync** (`sync`)
 - Select: **Shape** (`shape`)
-- Knob: **Amount** (`amount`)
 - Knob: **Rate** (`rate`)
 - Number: **Cycles** (`cycles`)
+- Knob: **Amount** (`amount`)
 - Knob: **Offset** (`offset`)
 - Knob: **Position** (`position`)
 

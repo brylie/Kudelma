@@ -64,13 +64,13 @@ fn with_front() -> (Controller, Hierarchy) {
         )
         .replace(
             r#"            panel: Some(Panel(
-                size: (20, 12),"#,
+                size: (20, 14),"#,
             r#"            mode: Stack,
             copies: 2,
             spread: {"Cutoff": 0.5},
             midi: [PatchMidiMapping(channel: 1, controller: 20, target: (3, "cutoff"))],
             panel: Some(Panel(
-                size: (20, 12),"#,
+                size: (20, 14),"#,
         );
     assert!(text.contains("controller: 20"));
     let (mut controller, mut hierarchy) = load_text(&text);

@@ -627,7 +627,7 @@ fn focus_text_goes_when_the_keys_leave_the_canvas() {
 /// cell it shows the cell's lane, step, and what it holds (panel-widgets.md,
 /// Step grid, Hover text).
 #[test]
-fn a_lane_name_shows_its_whole_name_on_hover() {
+fn a_cells_hover_text_says_its_step_and_value() {
     let mut ui = Ui::open("subtractive.ron");
     let id = ui
         .app_mut()
@@ -641,17 +641,14 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
     ui.app_mut().commit();
     ui.centre_on(id);
     let _ = ui.redraw();
-    let (name, cells) = {
+    let cells = {
         let module = ui.app().session.scene.module(id).expect("the tile");
         let WidgetViewKind::Grid(grid) = &module.panel.widgets[1].kind else {
             panic!("the pattern's grid")
         };
         let origin = module.widget_bounds(1).unwrap().position();
         let cell = grid.lane_origin(origin, 0, 0);
-        (
-            grid.name_rect(origin, 0, 0).center(),
-            Point::new(cell.x + 10.0, cell.y + 10.0),
-        )
+        Point::new(cell.x + 10.0, cell.y + 10.0)
     };
     /// Rests the pointer at `world` until hover text shows, and what it
     /// is about.
@@ -681,19 +678,6 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
     assert!(
         words.iter().any(|text| text == "Step 1 of 16, off, 0.00"),
         "the cell's words: {words:?}"
-    );
-    assert_eq!(
-        rest_on(&mut ui, name),
-        Some(loom_canvas::HoverTarget::Lane(id, 1, 0, 0))
-    );
-    let texts = painted(&mut ui);
-    assert!(
-        texts.iter().any(|text| text == "Gate and value"),
-        "the whole name: {texts:?}"
-    );
-    assert!(
-        texts.iter().any(|text| text.starts_with("Gate") && text.ends_with('…')),
-        "the cut one"
     );
 }
 

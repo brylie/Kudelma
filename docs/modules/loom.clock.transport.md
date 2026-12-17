@@ -42,15 +42,15 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 ## Panel
 
-12 by 9 grid units.
+12 by 10 grid units.
 
 - Phase ring face
 - Toggle: **Run** (`run`)
 - Light: **Beat** (`beat`): Flashes on each beat.
-- Button: **Reset** (`reset`) (momentary)
 - Number: **Tempo** (`tempo`)
-- Knob: **Beats per bar** (`beats`)
-- Knob: **Beat unit** (`beat_unit`)
+- Number: **Beats per bar** (`beats`)
+- Select: **Beat unit** (`beat_unit`)
+- Button: **Reset** (`reset`) (momentary)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

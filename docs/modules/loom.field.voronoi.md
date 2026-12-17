@@ -37,7 +37,7 @@ A plane divided into cells around seed points that wander. A probe reads which c
 
 ## Panel
 
-11 by 3 grid units.
+9 by 3 grid units.
 
 - Knob: **Drift** (`drift`)
 - Number: **Seeds** (`seeds`)

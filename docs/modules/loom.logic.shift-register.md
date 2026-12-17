@@ -45,13 +45,13 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 
 ## Panel
 
-12 by 9 grid units.
+17 by 5 grid units.
 
+- Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
 - Select: **Mode** (`mode`)
 - Select: **Source** (`source`)
 - Number: **Length** (`length`)
 - Knob: **Change** (`change`)
-- Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

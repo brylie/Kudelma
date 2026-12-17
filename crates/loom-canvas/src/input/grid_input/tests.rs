@@ -442,8 +442,9 @@ fn a_press_on_a_chord_or_off_the_cells_does_nothing() {
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let now = Instant::now();
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let names = view.name_rect(place.origin, GATE, 0).center();
-    for at in [cell(&canvas, CHORD, 0, STILL), names] {
+    let over = view.cell_rect(place, GATE, 0);
+    let off = Point::new(over.center_x(), place.origin.y + 2.0);
+    for at in [cell(&canvas, CHORD, 0, STILL), off] {
         let mut state = state();
         let mut events = press(&canvas, &mut state, at, now);
         events.extend(drag(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
@@ -554,7 +555,7 @@ fn a_cell_hovers_with_what_it_holds() {
 /// short lane's last played cell hovers with the length mark's words: the
 /// app's, or the length alone without them.
 #[test]
-fn a_lane_name_and_a_length_mark_hover() {
+fn a_length_mark_hovers() {
     let scene = scene();
     let selected = BTreeSet::new();
     let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
@@ -563,13 +564,8 @@ fn a_lane_name_and_a_length_mark_hover() {
     views.set(TILE, GRID_WIDGET, data);
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(place.origin, VALUE, 0).center();
     let inset = DARK.canvas.controls.cell_inset;
     let gap = view.mark_rect(place, data, GATE, inset).unwrap().center();
-    assert_eq!(
-        hover_words(&canvas, name).unwrap(),
-        ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE, 0))
-    );
     assert_eq!(
         hover_words(&canvas, gap).unwrap(),
         (
@@ -630,8 +626,9 @@ fn a_cell_says_what_a_press_does() {
     assert_eq!(over(&mut state, BOTH, 2), [Some(BOTH_HINT)]);
     assert_eq!(over(&mut state, CHORD, 3), [Some(CHORD_HINT)]);
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(place.origin, GATE, 0).center();
-    assert_eq!(event(&mut state, PointerEvent::Moved, name), [None]);
+    let over_cells = view.cell_rect(place, GATE, 0);
+    let beside = Point::new(over_cells.center_x(), place.origin.y + 2.0);
+    assert_eq!(event(&mut state, PointerEvent::Moved, beside), [None]);
     assert_eq!(over(&mut state, GATE, 0), [Some(GATE_HINT)]);
     let at = cell(&canvas, GATE, 0, Vector::ZERO);
     let pressed = event(&mut state, PointerEvent::Pressed(PointerButton::Left), at);

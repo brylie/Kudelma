@@ -94,6 +94,24 @@ pub fn dark() -> &'static Style {
     &SHARED
 }
 
+/// [`DARK`] as it draws when the system asks for more contrast: each tile
+/// has its outline back, in `surfaces.tile_edge`, over 3:1 on the canvas
+/// and the tile (visual-system.md, Surfaces; ADR-0093). Every other token
+/// is the same, so nothing moves.
+pub fn more_contrast() -> &'static Style {
+    static SHARED: Style = Style {
+        canvas: Canvas {
+            tile: Tile {
+                outline: 1.0,
+                ..DARK.canvas.tile
+            },
+            ..DARK.canvas
+        },
+        ..DARK
+    };
+    &SHARED
+}
+
 impl Style {
     /// The icon named `name`: a family's (`loom_core::Family::icon`), the
     /// sub-patch's, or a triangle's. `None` for a name with no drawing.

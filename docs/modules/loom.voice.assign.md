@@ -42,12 +42,12 @@ Gives notes from any source to this module's own voices, with unison.
 
 ## Panel
 
-9 by 6 grid units.
+15 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
-- Light: **Gate** (`gate`): Lit while a note is held.
 - Number: **Unison** (`unison`)
+- Light: **Gate** (`gate`): Lit while a note is held.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

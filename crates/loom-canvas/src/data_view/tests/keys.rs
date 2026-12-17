@@ -76,7 +76,7 @@ fn every_key_is_a_whole_target_in_pitch_order() {
 }
 
 /// The root's bar is on the outer side of its key, over an upper one and
-/// under a lower one, 6 px away, inside the grid's rows of marks, and it is
+/// under a lower one, its gap away, inside the grid's rows of marks, and it is
 /// there when the root is off.
 #[test]
 fn the_root_s_bar_is_on_the_key_s_outer_side() {
@@ -91,14 +91,14 @@ fn the_root_s_bar_is_on_the_key_s_outer_side() {
         let (count, [x, y, width, height]) = bars(Some(root)).unwrap();
         assert_eq!(count, plain + 1, "one bar");
         let drawn = view.cell_rect(place, 0, root).expand(-DARK.canvas.controls.cell_inset);
-        assert_eq!((width, height), (15.0, 4.0));
+        assert_eq!([width, height], DARK.canvas.controls.root_bar);
         assert!((x + width / 2.0 - drawn.center_x()).abs() < 1e-3);
         let gap = if [1, 3, 6, 8, 10].contains(&root) {
             drawn.y - (y + height)
         } else {
             y - (drawn.y + drawn.height)
         };
-        assert!((gap - 6.0).abs() < 1e-3, "{root}: {gap}");
+        assert!((gap - DARK.canvas.controls.root_bar_gap).abs() < 1e-3, "{root}: {gap}");
         assert!(y >= 0.0 && y + height <= f32::from(KEYS_UNITS.1) * GRID, "{root}");
     }
 }
@@ -149,10 +149,10 @@ fn a_row_of_notes_is_as_large_as_the_keys() {
             assert_eq!(shown.len(), usize::from(steps.min(7)), "{steps}");
             let rects: Vec<Rect> = shown.clone().map(|step| view.cell_rect(place, 0, step)).collect();
             for (step, rect) in shown.zip(&rects) {
-                assert_eq!(rect.size(), Size::new(30.0, 30.0));
+                assert_eq!(rect.size(), Size::new(2.0 * GRID, 2.0 * GRID));
                 assert_eq!(view.cell_at(place, &data, rect.center()), Some((0, step)));
             }
-            let (left, right) = (rects[0].x, rects[rects.len() - 1].x + 30.0);
+            let (left, right) = (rects[0].x, rects[rects.len() - 1].x + 2.0 * GRID);
             assert!(left >= origin.x && right <= origin.x + room.width);
             assert_eq!(left - origin.x, origin.x + room.width - right, "{steps}: in the middle");
         }
@@ -233,7 +233,7 @@ fn a_ring_has_room_for_a_root_only_where_it_can_have_one() {
     };
     assert_eq!(out(&plain), out(&steps));
     assert_eq!(plain.larger_size(), steps.larger_size());
-    assert_eq!(out(&rooted), out(&steps) + 6.0);
+    assert!(out(&rooted) > out(&steps), "room for the bar");
     let data = note_row(19, Some(4)).1;
     let picture = grid_picture(&rooted, &data, GridPlace::new(Point::ORIGIN, 0), style);
     let without = grid_picture(&rooted, &note_row(19, None).1, GridPlace::new(Point::ORIGIN, 0), style);

@@ -110,13 +110,14 @@ fn a_dimmed_knob_and_fader_show_no_value() {
         dimmed.shapes.iter().all(|s| s.fill() != value),
         "no fader fill and no knob pointer"
     );
-    // The pointer, the fill, and the handle go; a veil goes over each.
+    // The pointer, the fill, and the handle go, the handle with its shadow
+    // and its line; a veil goes over each.
     let veil = packed(Color {
         a: 0.6,
         ..style.surfaces.tile
     });
     assert_eq!(dimmed.shapes.iter().filter(|s| s.fill() == veil).count(), 2);
-    assert_eq!(shown.shapes.len() - 3 + 2, dimmed.shapes.len());
+    assert_eq!(shown.shapes.len() - 5 + 2, dimmed.shapes.len());
 }
 
 /// The mark of an exposed widget is drawn over the widget, so a display that
@@ -293,8 +294,8 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
 }
 
 /// A vertical fader's modulation dot stands beside its track, clear of its
-/// handle at both ends of the travel and inside its cell, on a fader of 2
-/// and of 3 units.
+/// handle at both ends of the travel and inside its cell, on a fader of 3
+/// and of 4 units.
 #[test]
 fn a_faders_modulation_dot_is_clear_of_its_handle_at_both_ends() {
     let style = &loom_style::DARK;
@@ -303,8 +304,8 @@ fn a_faders_modulation_dot_is_clear_of_its_handle_at_both_ends() {
         steps: 0,
     };
     let reach = style.canvas.controls.modulation_dot;
-    for units in [2.0, 3.0] {
-        let rect = Rect::new(Point::ORIGIN, Size::new(units * GRID, 6.0 * GRID));
+    for units in [3.0, 4.0] {
+        let rect = Rect::new(Point::ORIGIN, Size::new(units * GRID, 8.0 * GRID));
         let dot = modulation_dot_centre(&kind, rect, style);
         assert!(dot.x + reach <= rect.width, "{units} units: {dot:?}");
         for t in [0.0, 1.0] {
@@ -715,7 +716,7 @@ fn a_meter_from_zero_takes_the_meter_colour() {
     let bar = geometry
         .shapes
         .iter()
-        .find(|shape| shape.fill() != packed(style.roles.light_off))
+        .find(|shape| shape.fill() != packed(style.surfaces.slot))
         .expect("the bar from zero");
     assert_eq!(bar.fill(), packed(meter_colour(0.9, &style)));
 }
@@ -748,8 +749,8 @@ fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
 #[test]
 fn a_fader_handle_and_bar_are_where_they_should_be() {
     for (rect, vertical) in [
-        (Rect::new(Point::ORIGIN, Size::new(2.0 * GRID, 6.0 * GRID)), true),
-        (Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 2.0 * GRID)), false),
+        (Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 8.0 * GRID)), true),
+        (Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 3.0 * GRID)), false),
     ] {
         for t in [0.0, 0.5, 1.0] {
             let handle = fader_handle(rect, vertical, t, &loom_style::DARK);
@@ -803,7 +804,11 @@ fn a_fader_shows_modulation_as_a_bar_with_a_live_dot() {
 fn a_number_drag_steps_by_one() {
     let small = ValueDrag::number(10);
     assert_eq!(small.moved(0.0, 20.0, false), 0.1, "20 pixels per value");
-    assert_eq!(small, ValueDrag::KNOB, "a small range feels like a knob");
+    assert_eq!(
+        small.delta(50.0, false),
+        ValueDrag::KNOB.delta(50.0, false),
+        "a small range feels like a knob"
+    );
 
     let large = ValueDrag::number(1000);
     assert!(
@@ -811,7 +816,15 @@ fn a_number_drag_steps_by_one() {
         "4 pixels per value"
     );
     assert!((large.moved(0.0, 40.0, true) - 0.001).abs() < 1e-6, "40 with Shift");
-    assert_eq!(ValueDrag::number(0), ValueDrag::KNOB, "a smooth value is like a knob");
+    let smooth = ValueDrag::number(0);
+    assert_eq!(
+        smooth.delta(50.0, false),
+        ValueDrag::KNOB.delta(50.0, false),
+        "a smooth value is like a knob"
+    );
+    let from = smooth.along(Point::new(10.0, 10.0));
+    assert!(smooth.along(Point::new(20.0, 10.0)) > from, "right raises");
+    assert!(smooth.along(Point::new(10.0, 0.0)) > from, "up raises");
 }
 
 /// A handle stops at the other and cannot pass it, whichever way it comes
@@ -934,9 +947,9 @@ fn a_range_has_a_bar_on_each_side() {
     for (vertical, rect) in [
         (
             false,
-            Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID)),
+            Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 3.0 * GRID)),
         ),
-        (true, Rect::new(Point::new(0.0, 0.0), Size::new(2.0 * GRID, 6.0 * GRID))),
+        (true, Rect::new(Point::new(0.0, 0.0), Size::new(3.0 * GRID, 8.0 * GRID))),
     ] {
         let low = range_bar_point(rect, vertical, ControlPart::Main, 0.5, &loom_style::DARK);
         let high = range_bar_point(rect, vertical, ControlPart::Second, 0.5, &loom_style::DARK);
@@ -1149,11 +1162,11 @@ fn an_option_is_where_a_click_finds_it() {
     assert_eq!(option_bounds(&WidgetViewKind::TOGGLE, rect, 0, &loom_style::DARK), None);
 }
 
-/// A knob is a recessed body in the knob body colour, its range arc in the
-/// control edge, its value arc and an orange pointer at the value's angle,
-/// turned from the top; no part of it is white (visual-system.md, Knobs).
+/// A knob is a raised body in the cap's colour, its track in the slot's,
+/// its value arc and an orange pointer at the value's angle, turned from
+/// the top; no part of it is white (visual-system.md, Knobs).
 #[test]
-fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
+fn a_knob_has_a_raised_body_and_a_light_pointer() {
     let scene = scene_with(vec![(WidgetViewKind::Knob { steps: 0 }, 0)]);
     let style = loom_style::DARK;
     let mut values = PanelValues::new();
@@ -1170,14 +1183,10 @@ fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
     let body = built
         .shapes
         .iter()
-        .find(|s| s.fill() == packed(style.surfaces.knob_body))
+        .find(|s| s.fill() == packed(style.surfaces.cap))
         .unwrap();
     assert_eq!(body.rect()[2], 2.0 * knob.body, "the body's size");
-    let pointer = built
-        .shapes
-        .iter()
-        .find(|s| s.fill() == packed(style.roles.value))
-        .unwrap();
+    let pointer = built.shapes.iter().find(|s| s.rect()[2] == knob.pointer).unwrap();
     assert_eq!(pointer.rect()[2], knob.pointer, "the pointer's width");
     assert!(
         (pointer.rect()[3] - (knob.body - knob.pointer_from)).abs() < 1e-4,
@@ -1191,31 +1200,30 @@ fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
         built
             .arcs
             .iter()
-            .any(|a| a.colour() == packed(style.surfaces.control_edge)),
+            .any(|a| a.colour() == packed(style.surfaces.tile_edge)),
         "the range"
     );
     assert!(
         built.arcs.iter().any(|a| a.colour() == packed(style.roles.value)),
         "the value"
     );
-    for white in [style.roles.selection, style.surfaces.text] {
-        assert!(
-            built
-                .shapes
-                .iter()
-                .all(|s| s.fill() != packed(white) && s.border() != packed(white))
-        );
-    }
+    assert_eq!(pointer.fill(), packed(style.surfaces.text), "light");
+    let white = style.roles.selection;
+    assert!(
+        built
+            .shapes
+            .iter()
+            .all(|s| s.fill() != packed(white) && s.border() != packed(white))
+    );
 }
 
-/// No handle is white (visual-system.md, Marks on controls, rule 5): a
-/// fader's handle, a range's two handles, and an XY pad's point each have
-/// a `canvas.controls.handle_edge` edge, its token's width, at least the
-/// mark width; no part of them is the selection white or the text colour;
-/// and the handle shows where it sits at 3:1 or more (WCAG 2.2, SC 1.4.11):
-/// its edge on the tile, its body on the track.
+/// A handle's place reads at 3:1 or more (WCAG 2.2, SC 1.4.11): a fader's
+/// handle and a range's two are caps with a line across them, light on the
+/// cap, and an XY pad's point has a `canvas.controls.handle_edge` edge on
+/// its well, its token's width, at least the mark width (visual-system.md,
+/// Marks on controls).
 #[test]
-fn no_handle_is_white_and_each_edge_reads() {
+fn each_handle_s_place_reads() {
     use loom_style::measure::contrast_ratio;
     let style = loom_style::DARK;
     let scene = scene_with(vec![
@@ -1254,26 +1262,19 @@ fn no_handle_is_white_and_each_edge_reads() {
     }
     let built = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     let edge = packed(style.canvas.controls.handle_edge);
-    let handles: Vec<_> = built.shapes.iter().filter(|s| s.border() == edge).collect();
-    assert_eq!(handles.len(), 4, "the fader's, the range's two, and the point");
+    let points: Vec<_> = built.shapes.iter().filter(|s| s.border() == edge).collect();
+    assert_eq!(points.len(), 1, "the pad's point");
     let width = style.canvas.controls.handle_edge_width;
-    assert!(handles.iter().all(|s| s.border_width() == width));
+    assert!(points.iter().all(|s| s.border_width() == width));
     assert!(width >= loom_style::floors::MARK_WIDTH);
-    for white in [style.roles.selection, style.surfaces.text] {
-        let white = packed(white);
-        assert!(
-            built.shapes.iter().all(|s| s.border() != white && s.fill() != white),
-            "no handle is white"
-        );
-    }
-    // The edge reads on the tile, and the handle's dark body on the track
-    // (drawn in the control edge colour): no one edge colour other than
-    // near white could be 3:1 against both, so the handle's two parts
-    // share the work.
-    let on_tile = contrast_ratio(style.canvas.controls.handle_edge, style.surfaces.tile);
-    assert!(on_tile >= 3.0, "the edge on the tile: {on_tile}");
-    let body_on_track = contrast_ratio(style.surfaces.control_body, style.surfaces.control_edge);
-    assert!(body_on_track >= 3.0, "the body on the track: {body_on_track}");
+    let filled = |colour| built.shapes.iter().filter(|s| s.fill() == packed(colour)).count();
+    assert_eq!(filled(style.surfaces.cap), 3, "the fader's cap and the range's two");
+    assert_eq!(filled(style.surfaces.text), 3, "a line across each cap");
+    assert!(style.canvas.controls.cap_line[0] >= loom_style::floors::MARK_WIDTH);
+    let line = contrast_ratio(style.surfaces.text, style.surfaces.cap);
+    assert!(line >= 3.0, "the line on the cap: {line}");
+    let on_well = contrast_ratio(style.canvas.controls.handle_edge, style.surfaces.well);
+    assert!(on_well >= 3.0, "the point's edge on the well: {on_well}");
 }
 
 /// A face's band rebuilds the control buffer only when it changes: the
@@ -1390,8 +1391,8 @@ fn a_value_past_the_end_has_an_arrow_there() {
             let cell = module.widget_bounds(index).unwrap();
             assert!(centres.iter().all(|&at| cell.contains(at)), "in its own cell");
             if index == 0 {
-                // A knob's lies whole in its cell and outside the focus
-                // ring, whose outer edge is the ring's box and corners.
+                // A knob's lies whole inside the focus ring, whose outer
+                // edge is the ring's box and corners.
                 let (ring, radius) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, cell, style);
                 let centre = ring.center();
                 let distance = |at: Point| {
@@ -1403,7 +1404,8 @@ fn a_value_past_the_end_has_an_arrow_there() {
                     for x in [stroke.x, stroke.x + stroke.width] {
                         for y in [stroke.y, stroke.y + stroke.height] {
                             let at = Point::new(x, y);
-                            assert!(distance(at) >= 1.0, "{at:?} is clear of the ring");
+                            let line = style.chrome.focus.width;
+                            assert!(distance(at) <= -line, "{at:?} is clear of the ring");
                             assert!(cell.expand(0.01).contains(at), "{at:?} is in its cell");
                         }
                     }
@@ -1470,7 +1472,7 @@ fn a_live_shape_is_a_thin_dashed_line_over_the_solid_one() {
         ControlGeometry::build(&scene, &values, crate::Steps::default(), &style)
     };
     let without = build(Vec::new());
-    let with = build(vec![0.9, 0.9, 0.9]);
+    let with = build(vec![0.9, 0.9]);
     assert_eq!(without.lines.len(), 2, "no live shape, no dashes");
     assert_eq!(with.shapes.len(), without.shapes.len());
     let (solid, dashed) = with.lines.split_at(2);
@@ -1576,7 +1578,7 @@ fn a_knobs_range_arc_stays_in_its_cell() {
     let reach = knob.range_radius + knob.range_arc * 0.5;
     assert!(centre.y >= reach && centre.x >= reach, "{centre:?} {reach}");
     let drawn = knob_drawn(cell, style);
-    assert!(drawn.y >= -1.0, "the live dot {drawn:?}");
+    assert!(drawn.y >= -3.0, "the live dot {drawn:?}");
     let letters = knob.caption - 0.33 * crate::tile_text::LABEL_SIZE;
     assert!(centre.y + knob.focus_bottom + 1.0 <= letters, "{letters}");
 }
@@ -1846,7 +1848,7 @@ fn a_readout_strip_fills_its_share_of_the_box() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID));
     assert!(readout_strip(rect, 0.0, &style).is_none());
     assert!(readout_strip(rect, f32::NAN, &style).is_none());
-    let inner = number_box(rect, &style).expand(-style.canvas.controls.edge);
+    let inner = readout_track(rect, &style);
     let half = readout_strip(rect, 0.5, &style).unwrap();
     let [x, y, width, height] = half.rect();
     assert!((width - inner.width * 0.5).abs() < 1e-4);

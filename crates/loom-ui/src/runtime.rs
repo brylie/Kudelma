@@ -2606,6 +2606,7 @@ impl<A: App> Runtime<A> {
                 redraw = self.panels().end_holds(EndHolds::Lost);
             }
             WindowEvent::Motion(motion) => self.window.motion = *motion,
+            WindowEvent::Contrast(contrast) => self.window.contrast = *contrast,
             WindowEvent::Hidden(false)
             | WindowEvent::CloseRequested
             | WindowEvent::FileDropped(_)

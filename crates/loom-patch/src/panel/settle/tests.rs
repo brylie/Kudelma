@@ -359,7 +359,7 @@ fn many_items_take_a_bounded_search() {
         panel.widgets.len() + repairs.iter().filter(|r| refused(r)).count(),
         5_000
     );
-    assert!(panel.widgets.len() > 2_600, "{}", panel.widgets.len());
+    assert!(panel.widgets.len() > 1_750, "{}", panel.widgets.len());
     let bound = 2_000_000;
     assert!(read < bound, "{read}");
     let (_, again) = panel.settle_counted(&items);

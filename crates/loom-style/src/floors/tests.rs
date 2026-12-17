@@ -275,7 +275,7 @@ fn the_surfaces_are_as_measured() {
     let near = |got: f32, want: f32| (got - want).abs() < 0.01;
     assert!(near(contrast_ratio(s.tile_edge, s.tile), 3.28));
     assert!(near(contrast_ratio(s.tile_edge, s.canvas), 4.03));
-    assert!(near(contrast_ratio(s.face_well, s.tile), 1.13));
+    assert!(near(contrast_ratio(s.face_well, s.tile), 1.20));
     assert!(near(contrast_ratio(s.knob_body, s.tile), 1.06));
     assert!(near(contrast_ratio(s.canvas_dot, s.canvas), 1.17), "the designer's dot");
     assert_eq!(s.canvas_dot, hex(0x262B32));

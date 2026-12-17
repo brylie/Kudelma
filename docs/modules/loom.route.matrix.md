@@ -71,7 +71,7 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
 
 ## Panel
 
-15 by 21 grid units.
+22 by 13 grid units.
 
 - Knob: **In 1 to out 1** (`in1_to_out1`)
 - Toggle: **Mute in 1 to out 1** (`mute_in1_to_out1`)

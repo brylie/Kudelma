@@ -641,7 +641,7 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
     let roles = [
         ("knob", Role::Slider),
         ("fader", Role::Slider),
-        ("number", Role::Slider),
+        ("number", Role::SpinButton),
         ("toggle", Role::Switch),
         ("button", Role::Button),
         ("radio", Role::RadioGroup),

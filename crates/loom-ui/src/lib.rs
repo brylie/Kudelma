@@ -127,7 +127,7 @@ pub use effect::{ClipboardText, ClipboardWritten, Effect, Effects};
 pub use element::{
     Align, Element, IconLook, Inline, Length, Looks, MarkSize, Padding, Placement, ScrollStyle, ShadowStyle, StateLook,
 };
-pub use event::{AccessEvent, DriverEvent, Graphics, Ime, Motion, WindowEvent, WindowState};
+pub use event::{AccessEvent, Contrast, DriverEvent, Graphics, Ime, Motion, WindowEvent, WindowState};
 pub use field::FieldEvent;
 pub use focus::{AccessNodes, FocusStep, RingStyle};
 pub use hint::{HintStyle, hint_keeps};

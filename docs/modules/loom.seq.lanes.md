@@ -62,15 +62,11 @@ Four rows of steps, each with its own length and rate, that drift against each o
 
 ## Panel
 
-51 by 17 grid units.
+40 by 17 grid units.
 
 - Select: **Source** (`read`)
 - Number: **Division** (`division`)
 - Attribute picker: what the step grid on **Pattern** (`pattern`) shows (Value, Chance, Repeat, Accent)
-- Ring: **Step 1** (`step1`), out of **Steps 1** (`steps1`): The step the row plays, counted from 1; 0 before its first.
-- Ring: **Step 2** (`step2`), out of **Steps 2** (`steps2`): The step the row plays, counted from 1; 0 before its first.
-- Ring: **Step 3** (`step3`), out of **Steps 3** (`steps3`): The step the row plays, counted from 1; 0 before its first.
-- Ring: **Step 4** (`step4`), out of **Steps 4** (`steps4`): The step the row plays, counted from 1; 0 before its first.
 - Step grid: **Pattern** (`pattern`), lanes Row 1, Row 2, Row 3, Row 4
 - Number: **Steps 1** (`steps1`)
 - Select: **Rate 1** (`rate1`)
@@ -80,7 +76,6 @@ Four rows of steps, each with its own length and rate, that drift against each o
 - Select: **Rate 3** (`rate3`)
 - Number: **Steps 4** (`steps4`)
 - Select: **Rate 4** (`rate4`)
-- Readout: **Line-up cycle length** (`cycle_length`): How long until every row is back at its first step together: bars, or clocks in Clock mode; 0 when it is longer than 999 or in Select mode.
 - Readout: **Line-up cycle** (`cycle`): Where the rows are in the cycle after which they all line up again, from 0 to 1.
 - Knob: **Gate length** (`length`)
 

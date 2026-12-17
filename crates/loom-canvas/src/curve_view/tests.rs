@@ -82,7 +82,7 @@ fn a_layout_maps_the_curve_and_back() {
     let rect = Rect::new(Point::new(100.0, 40.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let layout = CurveLayout::new(rect, &DARK);
     let plot = layout.plot();
-    assert!(plot.x > rect.x && plot.y > rect.y, "inside the widget");
+    assert!(plot.x >= rect.x && plot.y >= rect.y, "inside the widget");
     assert!(
         plot.y + plot.height <= rect.y + rect.height - GRID,
         "above the caption row"

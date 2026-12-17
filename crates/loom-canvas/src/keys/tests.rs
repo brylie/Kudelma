@@ -1,9 +1,9 @@
 use super::*;
 use loom_style::DARK;
 
-/// The widget at its own size at 100%: 14 by 5 grid units of 15 px.
+/// The widget at its own size at 100%: 14 by 5 grid units of 20 px.
 fn widget() -> Rect {
-    Rect::new(Point::new(0.0, 0.0), loom_ui_core::Size::new(210.0, 75.0))
+    Rect::new(Point::new(0.0, 0.0), loom_ui_core::Size::new(280.0, 100.0))
 }
 
 /// Every key is at least a 24 px target at 100% (WCAG 2.2, SC 2.5.8):
@@ -34,12 +34,12 @@ fn a_press_finds_the_key_on_top() {
     let low = Point::new(c_sharp.x + 1.0, c_sharp.y + c_sharp.height + 5.0);
     assert_eq!(key_at(rect, low, &DARK), Some(0), "C, below C sharp");
     assert_eq!(
-        key_at(rect, Point::new(60.0, 60.0), &DARK),
+        key_at(rect, Point::new(80.0, 80.0), &DARK),
         Some(4),
         "E, at its join with F's gap"
     );
     assert_eq!(
-        key_at(rect, Point::new(60.0, 76.0), &DARK),
+        key_at(rect, Point::new(80.0, 101.0), &DARK),
         None,
         "below the widget is no key"
     );

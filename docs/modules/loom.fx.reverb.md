@@ -42,7 +42,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 ## Panel
 
-15 by 17 grid units.
+19 by 15 grid units.
 
 - Shape preview: **Tail** (`out`) (read-only)
 - Select: **Mode** (`mode`)

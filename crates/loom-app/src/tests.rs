@@ -598,7 +598,7 @@ fn adding_from_the_browser_is_one_undo_step_at_the_snapped_point() {
     // The pointer, snapped to the nearest grid corner.
     assert_eq!(
         app.session.positions[&id],
-        (17.0 * loom_canvas::GRID, 9.0 * loom_canvas::GRID)
+        (13.0 * loom_canvas::GRID, 7.0 * loom_canvas::GRID)
     );
 
     app.undo();

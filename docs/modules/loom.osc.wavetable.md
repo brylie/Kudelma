@@ -39,7 +39,7 @@ Plays a wavetable from its list at the pitch, clean on high notes, with Position
 9 by 3 grid units.
 
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
+- Number: **Octave** (`octave`)
 - Knob: **Position** (`position`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

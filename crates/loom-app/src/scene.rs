@@ -451,6 +451,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     (v.label, HoverText::new(v.label, v.description, v.name))
                 })
             };
+            // The letter and the symbol say it in place of a name, so the
+            // name leads the hover text.
+            let marked = matches!(w.kind, WidgetKind::Number { symbol: Some(_) }) || w.letter.is_some();
+            let hover = if marked { hover.titled(label) } else { hover };
             WidgetView {
                 kind,
                 x: w.x,
@@ -459,10 +463,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // strip; the hover text keeps the full label. A meter's peak
                 // hold readout takes its caption's row.
                 // A ring's caption names its node, not drawn.
-                // The letter and the symbol say it in place of a name.
                 label: if (w.kind == WidgetKind::Meter && d.meter_display(w).is_none())
-                    || matches!(w.kind, WidgetKind::Ring { .. } | WidgetKind::Number { symbol: Some(_) })
-                    || w.letter.is_some()
+                    || matches!(w.kind, WidgetKind::Ring { .. })
+                    || marked
                 {
                     String::new()
                 } else {

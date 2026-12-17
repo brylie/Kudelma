@@ -8,18 +8,15 @@ use loom_test::lists::{count, join};
 
 mod clock;
 mod env;
+mod filter;
 mod gate;
-mod io;
-mod midi;
 mod note;
-mod route;
+mod pattern;
 mod seq;
-mod voice;
 
 /// The controls whose longest values are cut in their caption's place while
 /// they have the focus: a Clock note length's dotted and triplet names, which
-/// Gate Shaper's two note knobs, Note Repeat's note knob, and Repeater's note
-/// knob share. The value field and the inspector show them whole. An octave is
+/// Note Hold's and Repeater's note knobs share. The value field and the inspector show them whole. An octave is
 /// a whole number, so its value fits.
 pub(super) const VALUES_CUT: &[ParamKey] = &join::<_, { count(VALUES_CUT_PARTS) }>(VALUES_CUT_PARTS);
 
@@ -41,11 +38,8 @@ pub(super) const ROWS_OFF_CENTRE: &[(&str, u8)] = &join::<_, { count(ROWS_OFF_CE
 const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     // keep-sorted start
     env::ROWS_OFF_CENTRE,
-    io::ROWS_OFF_CENTRE,
-    midi::ROWS_OFF_CENTRE,
-    note::ROWS_OFF_CENTRE,
-    route::ROWS_OFF_CENTRE,
+    filter::ROWS_OFF_CENTRE,
+    pattern::ROWS_OFF_CENTRE,
     seq::ROWS_OFF_CENTRE,
-    voice::ROWS_OFF_CENTRE,
     // keep-sorted end
 ];

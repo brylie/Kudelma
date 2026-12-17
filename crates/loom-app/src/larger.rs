@@ -658,27 +658,27 @@ fn capitalised(words: &str) -> String {
 }
 
 /// The zoom a step grid draws at in `room`, the larger view's body: a grid
-/// of one block, and a ring, as large as fits, from 100% to
-/// [`style::LARGER_ZOOM`], and a grid of more blocks at 100%, where a cell
-/// is still a 24 px target (panel-widgets.md, Step grid, In the larger
-/// view).
+/// as large as fits, from [`style::LARGER_ZOOM_LEAST`], where a cell is
+/// still more than a 24 px target, to [`style::LARGER_ZOOM`]
+/// (panel-widgets.md, Step grid, In the larger view).
 fn grid_zoom(grid: &GridView, room: Size) -> f32 {
     let margin = 2.0 * style::LARGER_GRID_MARGIN;
     match grid.larger_size() {
-        Some(size) if grid.blocks() == 1 => {
+        Some(size) => {
             let fits = ((room.width - margin) / size.width).min((room.height - margin) / size.height);
-            fits.clamp(1.0, style::LARGER_ZOOM)
+            fits.clamp(style::LARGER_ZOOM_LEAST, style::LARGER_ZOOM)
         }
-        _ => 1.0,
+        None => style::LARGER_ZOOM,
     }
 }
 
 /// `grid` as the larger view draws it in `room`, its body: every step, and
-/// its lane names whole as far as the view has room for them at 100%, beside
+/// its lane names whole as far as the view has room for them, beside
 /// its scrollbar.
 fn enlarged(grid: &GridView, room: Size) -> GridView {
     let beside = 2.0 * style::LARGER_GRID_MARGIN + crate::canvas::canvas_style().scroll_gutter();
-    grid.enlarged().with_whole_names(room.width - beside)
+    grid.enlarged()
+        .with_whole_names((room.width - beside) / style::LARGER_ZOOM_LEAST)
 }
 
 /// The larger view's scene: `tile` alone, with only `widget` shown, at the

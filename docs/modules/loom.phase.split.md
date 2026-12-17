@@ -40,7 +40,7 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 
 ## Panel
 
-11 by 7 grid units.
+11 by 8 grid units.
 
 - Phase ring face
 - Number: **Parts** (`parts`)

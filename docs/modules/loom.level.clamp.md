@@ -32,9 +32,8 @@ Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp m
 
 ## Panel
 
-11 by 5 grid units.
+12 by 3 grid units.
 
-- Number line face, with handles on **Low** (`low`), **High** (`high`)
 - Range: **Low** (`low`) to **High** (`high`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

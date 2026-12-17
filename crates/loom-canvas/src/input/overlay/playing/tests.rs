@@ -75,8 +75,8 @@ fn a_step_falls_in_view_at_an_end_or_nowhere() {
     assert_eq!(place_of(12, 12, 0, 16), None, "past the length");
 }
 
-/// Each lane marks its own cell: an outline on the cell and a filled
-/// marker above its column, one marker for lanes on the same step.
+/// Each lane marks its own cell with an outline, and nothing over the
+/// lanes: a marker there would not say whose step it marks.
 #[test]
 fn each_lane_marks_its_own_cell() {
     let (view, data) = grid(2, 8, 8, 8);
@@ -92,14 +92,10 @@ fn each_lane_marks_its_own_cell() {
     let place = GridPlace::new(Point::new(0.0, 0.0), 0);
     let rings: Vec<Rect> = shapes.iter().filter(|s| !filled(s)).map(rect_of).collect();
     assert_eq!(rings, [view.cell_rect(place, 0, 0), view.cell_rect(place, 1, 3)]);
-    let markers: Vec<Rect> = shapes.iter().filter(|s| filled(s)).map(rect_of).collect();
-    assert_eq!(markers.len(), 2);
-    for (marker, step) in markers.iter().zip([0, 3]) {
-        let cell = view.cell_rect(place, 0, step);
-        assert_eq!(marker.center_x(), cell.center_x(), "over its column");
-        assert!(marker.y + marker.height <= cell.y, "above the lanes");
-        assert!(marker.y >= 0.0, "inside the marker row");
-    }
+    assert!(
+        !shapes.iter().any(filled),
+        "the cell itself shows it, with no marker over the lanes"
+    );
     let same = marks_of(
         &view,
         &data,
@@ -109,7 +105,7 @@ fn each_lane_marks_its_own_cell() {
             column: false,
         },
     );
-    assert_eq!(same.iter().filter(|s| filled(s)).count(), 1, "one marker a column");
+    assert_eq!(same.len(), 2, "an outline each, on the same step too");
 }
 
 /// One display for every lane marks the whole column with one outline.
@@ -252,7 +248,7 @@ fn the_marker_stands_over_the_numbers_in_its_block() {
     let place = GridPlace::new(Point::ORIGIN, 0);
     let playing = GridPlaying {
         steps: vec![Some(20), Some(20)],
-        column: false,
+        column: true,
     };
     let marks = shapes(&view, &data, place, &playing, 1.0, &DARK);
     let [x, y, width, height] = marks.shapes.last().expect("a marker").rect();
@@ -260,9 +256,12 @@ fn the_marker_stands_over_the_numbers_in_its_block() {
     let cell = view.cell_rect(place, 0, 20);
     let number = view.number_at(place.origin, 20);
     assert_eq!(marker.center_x(), cell.center_x());
-    assert!(marker.y + marker.height <= number.y - 7.5, "{marker:?} over {number:?}");
     assert!(
-        marker.y >= view.cell_rect(place, 1, 4).y + 30.0,
+        marker.y + marker.height <= number.y - 0.5 * crate::GRID,
+        "{marker:?} over {number:?}"
+    );
+    assert!(
+        marker.y >= view.cell_rect(place, 1, 4).y + 2.0 * crate::GRID,
         "under the block above"
     );
 }

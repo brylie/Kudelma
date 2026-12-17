@@ -47,20 +47,20 @@ Plays a line in the patch scale that moves as melodies do, each note picked from
 
 ## Panel
 
-12 by 23 grid units.
+15 by 18 grid units.
 
 - Chain face
+- Readout: **Degree** (`degree`): The degree of the scale it is playing, counted from 1 at the root; 0 before the first step.
 - Select: **Style** (`style`)
-- Select: **Source** (`source`)
 - Number: **Seed** (`seed`)
 - Number: **Steps** (`steps`)
-- Knob: **Lowest** (`lowest`)
-- Knob: **Span** (`span`)
-- Knob: **Length** (`length`)
 - Toggle: **Learn** (`learn`)
 - Number: **Weight** (`weight`)
 - Button: **Clear** (`clear`) (momentary)
-- Readout: **Degree** (`degree`): The degree of the scale it is playing, counted from 1 at the root; 0 before the first step.
+- Select: **Source** (`source`)
+- Knob: **Lowest** (`lowest`)
+- Knob: **Span** (`span`)
+- Knob: **Length** (`length`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

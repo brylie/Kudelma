@@ -45,13 +45,13 @@ Spreads the notes of a chord in time, from low to high or high to low.
 
 ## Panel
 
-16 by 4 grid units.
+12 by 6 grid units.
 
 - Select: **Direction** (`direction`)
 - Select: **Mode** (`mode`)
-- Number: **Voices** (`voices`)
-- Number: **Seed** (`seed`)
 - Knob: **Time** (`time`)
+- Number: **Seed** (`seed`)
+- Number: **Voices** (`voices`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

@@ -107,20 +107,20 @@ fn the_panel_matches_its_table() {
         [
             ("out", 0, 0),
             ("curve", 0, 6),
-            ("harmonic", 6, 6),
-            ("match", 11, 6),
-            ("drive", 1, 8),
-            ("bias", 5, 8),
-            ("tone", 9, 8),
-            ("mix", 3, 11),
-            ("output", 7, 11),
+            ("harmonic", 7, 6),
+            ("match", 12, 6),
+            ("drive", 0, 9),
+            ("bias", 3, 9),
+            ("tone", 6, 9),
+            ("mix", 9, 9),
+            ("output", 12, 9),
         ]
     );
-    assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (14, 14));
+    assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (15, 12));
     let sizes: Vec<(u8, u8)> = SHAPER.panel.widgets.iter().map(|w| SHAPER.widget_size(w)).collect();
     assert_eq!(
         sizes,
-        [(14, 5), (6, 2), (5, 2), (3, 2), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]
+        [(15, 6), (7, 3), (4, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]
     );
     let harmonic = SHAPER.panel.widgets.iter().find(|w| w.bind() == "harmonic").unwrap();
     let mut params: Vec<f32> = SHAPER.params.iter().map(|spec| spec.default).collect();

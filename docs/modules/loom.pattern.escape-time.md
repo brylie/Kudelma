@@ -42,12 +42,12 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 ## Panel
 
-15 by 11 grid units.
+16 by 9 grid units.
 
-- Light: **Escape** (`escape`): Flashes each time an orbit escapes.
-- Readout: **Count** (`count`): The Count output: how many steps the last orbit stayed before it escaped, as a share of Limit, or exactly 1 when it stayed inside.
 - XY scope: **Orbit X** (`orbit_x`) across, **Orbit Y** (`orbit_y`) up
 - Select: **Set** (`set`)
+- Readout: **Count** (`count`): The Count output: how many steps the last orbit stayed before it escaped, as a share of Limit, or exactly 1 when it stayed inside.
+- Light: **Escape** (`escape`): Flashes each time an orbit escapes.
 - Knob: **Zoom** (`zoom`)
 - Knob: **Rate** (`rate`)
 - Number: **Limit** (`limit`)

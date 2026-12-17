@@ -10,7 +10,7 @@ fn places_beside_the_anchor() {
     // Three grid units right, and the first input's row as near the
     // anchor's height as the grid allows.
     let g = loom_canvas::GRID;
-    assert_eq!(corner, Point::new(12.0 * g, -g));
+    assert_eq!(corner, Point::new(10.0 * g, -g));
     let input = corner.y + loom_canvas::HEADER + loom_canvas::ROW * 0.5;
     assert!((input - anchor.y).abs() <= g * 0.5, "{input}");
 }
@@ -23,7 +23,7 @@ fn moves_down_past_tiles() {
     let blocker = Rect::new(Point::new(200.0, 0.0), Size::new(132.0, 60.0));
     let corner = place(&display::METER, anchor, &[blocker]);
     let g = loom_canvas::GRID;
-    assert_eq!(corner, Point::new(12.0 * g, 5.0 * g));
+    assert_eq!(corner, Point::new(10.0 * g, 3.0 * g));
     let descriptor = &display::METER;
     let (width, height) = crate::scene::default_panel_size(descriptor);
     let size = loom_canvas::tile_size(1, 1, width, height);
@@ -38,7 +38,7 @@ fn moves_down_past_a_stack_of_tiles() {
     let tiles = [column(0.0), column(60.0), column(120.0)];
     let corner = place(&display::METER, anchor, &tiles);
     let g = loom_canvas::GRID;
-    assert_eq!(corner, Point::new(12.0 * g, 13.0 * g));
+    assert_eq!(corner, Point::new(10.0 * g, 9.0 * g));
 }
 
 /// Far from the origin, where f32 cannot add a step, placing still ends.

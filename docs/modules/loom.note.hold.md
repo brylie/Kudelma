@@ -47,15 +47,15 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 
 ## Panel
 
-18 by 6 grid units.
+22 by 3 grid units.
 
 - Select: **Length mode** (`length_mode`)
-- Select: **Latch** (`latch`)
-- Select: **Mode** (`mode`)
 - Knob: **Length** (`length`)
 - Knob: **Note length** (`note`)
 - Knob: **Factor** (`factor`)
+- Toggle: **Latch** (`latch`)
 - Number: **Voices** (`voices`)
+- Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

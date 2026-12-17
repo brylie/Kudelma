@@ -210,7 +210,7 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Attractor::new(config))),
     panel: Panel::new(
-        17,
+        18,
         6,
         &[
             Widget::xy_scope(0, 0, "x", "z")
@@ -225,10 +225,10 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
                 .captioned("")
                 .shown_when("system", &[HENON])
                 .wide(9),
-            Widget::knob(9, 0, "rate"),
-            Widget::knob(12, 0, "chaos"),
-            Widget::select(9, 3, "system").wide(5),
-            Widget::light(14, 3, "step"),
+            Widget::select(9, 0, "system").wide(9),
+            Widget::knob(9, 3, "rate"),
+            Widget::knob(12, 3, "chaos"),
+            Widget::light(15, 3, "step"),
         ],
     ),
     displays: &[DisplaySpec {

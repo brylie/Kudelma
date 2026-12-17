@@ -370,8 +370,13 @@ impl Geometry {
             // The light along the top edge, with the shadow, lifts the tile
             // off the canvas (visual-system.md, Surfaces).
             let light = if module.unknown { 0.0 } else { tile.light };
+            // The outline comes back only when the system asks for more
+            // contrast (`loom_style::more_contrast`; ADR-0093).
+            let edge = style.surfaces.tile_edge;
+            let outline = Color::rgba(edge.r, edge.g, edge.b, edge.a * tile.outline);
+            let outline_width = if tile.outline > 0.0 { tile.edge } else { 0.0 };
             shapes
-                .push(Shape::new(bounds, tile.radius, style.surfaces.tile, Color::TRANSPARENT, 0.0).raised(0.0, light));
+                .push(Shape::new(bounds, tile.radius, style.surfaces.tile, outline, outline_width).raised(0.0, light));
             if module.unknown {
                 let dash: f32 = 6.0;
                 let mut x = 0.0;

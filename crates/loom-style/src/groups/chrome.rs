@@ -159,6 +159,9 @@ crate::group! {
         /// The zoom the larger view draws its widget at, so its points and
         /// lines are larger than on a tile at 100%.
         larger_zoom: Ratio,
+        /// The least zoom a step grid in the larger view draws at, so a
+        /// cell there is still a target past 24 px.
+        larger_zoom_least: Ratio,
         /// The question's box.
         question_width: Size,
         /// The licence chooser's box.

@@ -154,7 +154,7 @@ fn the_level_meter_closes_up_its_history() {
 #[test]
 fn a_new_tile_uses_the_default_panel() {
     assert_eq!(default_panel_size(&display::METER), (3, 6));
-    assert_eq!(default_panel_size(&display::SCOPE), (9, 8));
+    assert_eq!(default_panel_size(&display::SCOPE), (11, 8));
 }
 
 /// Changing `view` changes the scene's layout key, and the tile's width and

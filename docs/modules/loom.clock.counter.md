@@ -33,7 +33,7 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 ## Panel
 
-12 by 2 grid units.
+9 by 3 grid units.
 
 - Number: **Steps** (`steps`)
 - Readout: **Step** (`step`): The step it is on, counted from 1.

@@ -51,19 +51,19 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 ## Panel
 
-20 by 8 grid units.
+18 by 9 grid units.
 
 - Select: **Pattern** (`pattern`)
 - Select: **Time mode** (`time_mode`)
 - Select: **Mode** (`mode`)
+- Number: **Repeats** (`repeats`)
+- Number: **Scale steps** (`scale_steps`)
+- Number: **Voices** (`voices`)
 - Knob: **Time** (`time`)
 - Knob: **Note length** (`note`)
 - Knob: **Velocity** (`velocity`)
 - Knob: **Ratio** (`ratio`)
 - Knob: **Gate length** (`gate_length`)
-- Number: **Repeats** (`repeats`)
-- Number: **Scale steps** (`scale_steps`)
-- Number: **Voices** (`voices`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

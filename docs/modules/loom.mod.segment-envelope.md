@@ -34,11 +34,11 @@ A drawn envelope that a gate plays over a set length, holding at a point or loop
 
 ## Panel
 
-15 by 13 grid units.
+15 by 10 grid units.
 
 - Curve: the points of **Shape** (`shape`), read as time and level
 - Select: **Time mode** (`time_mode`)
-- Knob: **Length** (`length`)
+- Number: **Length** (`length`)
 - Select: **Length note** (`length_note`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

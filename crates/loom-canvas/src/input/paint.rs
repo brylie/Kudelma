@@ -944,8 +944,8 @@ impl CanvasModel<'_> {
                     // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
-                        let shown =
-                            crate::scene::fit_label(short_value(shown, item.width, item.size), item.width, item.size);
+                        let shown = crate::tile_text::short_value(shown, item.width, item.size);
+                        let shown = crate::scene::fit_label(&shown, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,
@@ -1574,18 +1574,3 @@ fn short_readout(number: &str) -> String {
 
 #[cfg(test)]
 mod tests;
-
-/// `text` without its unit when the two do not fit in `width`: a number a
-/// player can read beats a unit cut to "…". The accessible value keeps it.
-fn short_value(text: &str, width: f32, size: f32) -> &str {
-    match text.split_once(' ') {
-        Some((number, unit))
-            if number.ends_with(|c: char| c.is_ascii_digit())
-                && !unit.contains(' ')
-                && crate::scene::text_width(text, size) > width =>
-        {
-            number
-        }
-        _ => text,
-    }
-}

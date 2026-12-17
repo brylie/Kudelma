@@ -40,17 +40,17 @@ Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphon
 
 ## Panel
 
-18 by 13 grid units.
+16 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
 - Toggle: **Let ring** (`let_ring`)
 - Knob: **Hardness** (`hardness`)
+- Knob: **Position** (`position`)
+- Knob: **Beats** (`beats`)
 - Knob: **Ring** (`ring`)
 - Knob: **Damp** (`damp`)
-- Knob: **Position** (`position`)
 - Knob: **Resonator** (`resonator`)
-- Knob: **Beats** (`beats`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

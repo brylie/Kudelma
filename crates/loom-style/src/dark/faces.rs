@@ -54,7 +54,6 @@ pub(crate) const FACES: Faces = Faces {
         arrow_width: 4.0,
         arrow_head: 6.75,
         dash: [4.0, 3.0],
-        bracket: 18.75,
         zone_alpha: 0.18,
         guard_width: 1.5,
         level_one: 0.6,

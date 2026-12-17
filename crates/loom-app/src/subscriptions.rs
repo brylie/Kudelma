@@ -481,6 +481,7 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
         // The update reads the new setting from its context; the message
         // only runs one, so the canvas and Preferences follow it.
         loom_ui::WindowEvent::Motion(_) => Some(Message::SystemMotion),
+        loom_ui::WindowEvent::Contrast(_) => Some(Message::SystemContrast),
         _ => None,
     }
 }

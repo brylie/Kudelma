@@ -547,6 +547,12 @@ impl Ui {
         self.turn(DriverEvent::Window(loom_ui::WindowEvent::Motion(motion)));
     }
 
+    /// The system's contrast setting, as a window's driver reports it
+    /// (ui-layer.md, section 2, rule 12).
+    pub(crate) fn system_contrast(&mut self, contrast: loom_ui::Contrast) {
+        self.turn(DriverEvent::Window(loom_ui::WindowEvent::Contrast(contrast)));
+    }
+
     /// One turn of the runtime for `event`, at the harness's time, then
     /// what comes of it until nothing waits: messages for the next turn,
     /// wake-ups, a deadline that has come, and the captures, drawn

@@ -108,8 +108,59 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         ],
         Number { symbol: None },
     ),
+    // Settings a player sets to an exact amount and then leaves: a time, a
+    // corner frequency, a curve, an octave, a coefficient. The number is
+    // the control, with a symbol for its name where one is clear
+    // (panel-widgets.md, Number).
+    (
+        &[
+            param!(chaos::CHAOTIC_SOURCE, "octave"),
+            param!(clock::START_RESET, "delay"),
+            param!(env::ENVELOPE, "delay"),
+            param!(env::ENVELOPE, "attack"),
+            param!(env::ENVELOPE, "hold"),
+            param!(env::ENVELOPE, "decay"),
+            param!(env::ENVELOPE, "sustain"),
+            param!(env::ENVELOPE, "release"),
+            param!(env::ENVELOPE, "curve"),
+            param!(env::FUNCTION_GENERATOR, "rise"),
+            param!(env::FUNCTION_GENERATOR, "fall"),
+            param!(env::FUNCTION_GENERATOR, "curve"),
+            param!(env::SEGMENT_ENVELOPE, "length"),
+            param!(crate::eq::EQ, "low_cut"),
+            param!(crate::eq::EQ, "low_freq"),
+            param!(crate::eq::EQ, "mid_freq"),
+            param!(crate::eq::EQ, "high_freq"),
+            param!(crate::eq::EQ, "high_cut"),
+            param!(filter::biquad::BIQUAD, "forward0"),
+            param!(filter::biquad::BIQUAD, "forward1"),
+            param!(filter::biquad::BIQUAD, "forward2"),
+            param!(filter::biquad::BIQUAD, "back1"),
+            param!(filter::biquad::BIQUAD, "back2"),
+            param!(level::REMAP, "in_low"),
+            param!(level::REMAP, "in_high"),
+            param!(level::REMAP, "out_low"),
+            param!(level::REMAP, "out_high"),
+            param!(level::SLEW, "rise"),
+            param!(level::SLEW, "fall"),
+            param!(note::CHORD, "octave"),
+            param!(osc::SINE, "octave"),
+            param!(osc::SAW, "octave"),
+            param!(osc::PULSE, "octave"),
+            param!(osc::TRIANGLE, "octave"),
+            param!(osc::WAVETABLE, "octave"),
+            param!(osc::SWEEP, "start"),
+            param!(osc::SWEEP, "end"),
+            param!(osc::SWEEP, "time"),
+            param!(osc::MODAL, "octave"),
+            param!(osc::ADDITIVE, "octave"),
+            param!(phase::PHASE, "octave"),
+            param!(transport::TRANSPORT, "beats"),
+        ],
+        Number { symbol: None },
+    ),
     // A lane's length steps by one while it plays, and Formant's peak
-    // count one at a time (panel-widgets.md, Number, Step buttons).
+    // count one at a time (panel-widgets.md, Number).
     (
         &[
             param!(seq::LANES, "steps1"),
@@ -220,6 +271,7 @@ fn panels_follow_the_spec() {
     // parameter except these, and lights on MIDI Note and Envelope. Button's
     // `on` is the button itself. Its `mode` stays in the inspector.
     let inspector_only = INSPECTOR_ONLY;
+    let mut wrong = Vec::new();
     for descriptor in crate::ALL {
         // The modules the editor and the flattener add have no panel: they
         // are never on the canvas (sub-patches.md, The modules the
@@ -301,12 +353,27 @@ fn panels_follow_the_spec() {
                 .find(|(keys, _)| keys.contains(&key))
                 .map(|(_, kind)| *kind);
             if let Some(kind) = moved {
-                assert_eq!(widget.map(|w| w.kind), Some(kind), "{}.{}", descriptor.id, param.name);
+                let found = widget.map(|w| match w.kind {
+                    // A symbol is a name drawn as a picture, not a widget of
+                    // its own.
+                    Number { .. } => Number { symbol: None },
+                    other => other,
+                });
+                if found != Some(kind) {
+                    wrong.push(format!("{}.{} is {found:?}, not {kind:?}", descriptor.id, param.name));
+                }
                 continue;
             }
             let knob = widget.is_some_and(|w| w.kind == loom_core::WidgetKind::Knob);
             let expected = !inspector_only.contains(&key);
-            assert_eq!(knob, expected, "{}.{}", descriptor.id, param.name);
+            if knob != expected {
+                wrong.push(format!(
+                    "{}.{} is {:?}",
+                    descriptor.id,
+                    param.name,
+                    widget.map(|w| w.kind)
+                ));
+            }
         }
         let lights: Vec<&str> = panel
             .widgets
@@ -343,12 +410,14 @@ fn panels_follow_the_spec() {
         };
         assert_eq!(scopes, expected, "{}", descriptor.id);
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// Every built-in panel reads top to bottom as view, then choices, then
 /// continuous controls (panels.md, Panel layout, principles 1 to 3): no
 /// result view starts below a choice or knob, and no choice starts
-/// below a knob.
+/// below a knob. String Section's Players may: it heads its own row, the
+/// section's, and changes nothing in the bow's row above it.
 #[test]
 fn panels_put_the_view_first_then_choices_then_knobs() {
     use loom_core::WidgetKind as K;
@@ -358,6 +427,7 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
         K::Knob => Some(2),
         _ => None,
     };
+    let mut wrong = Vec::new();
     for d in crate::registry().iter() {
         let ranked: Vec<_> = d
             .panel
@@ -367,18 +437,18 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
             .collect();
         for &(ra, ya, a) in &ranked {
             for &(rb, yb, b) in &ranked {
-                assert!(
-                    !(ra < rb && ya > yb),
-                    "{}: `{a}` sits below `{b}`, which should come after it",
-                    d.id
-                );
+                let heads_its_row = param!(acoustic::STRING_SECTION, "players");
+                if ra < rb && ya > yb && !(heads_its_row.is_of(d) && heads_its_row.name() == a) {
+                    wrong.push(format!("{}: `{a}` sits below `{b}`", d.id));
+                }
             }
         }
     }
+    assert!(wrong.is_empty(), "should come first:\n{}", wrong.join("\n"));
 }
 
 /// Every named choice a built-in tile shows is a select list, or a toggle
-/// when its names are exactly Off and On. The four knobs are the ones the
+/// when its names are exactly Off and On. The knobs are the ones the
 /// spec names, with their reasons (panels.md, Panel layout, principle 6).
 /// Every toggle and button holds a parameter named Off and On, so the
 /// inspector shows it as a switch (module audit A-21).
@@ -432,7 +502,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     knobs.sort_unstable();
     let mut expected = [
         param!(clock::CLOCK, "note"),
-        param!(transport::TRANSPORT, "beat_unit"),
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),
         param!(gate::SHAPER, "note"),
@@ -538,13 +607,11 @@ fn on_and_off_parameters_are_named() {
 
 /// A count of things is a Number on the tile, never a Knob (module audit
 /// A-30): a whole number with no unit and no choice names. A whole number
-/// with a unit, such as Octave, is an amount and may be a knob. The
-/// exception is the one panels.md, principle 11, names.
+/// with a unit, such as Octave, is an amount and may be a knob.
 #[test]
 // edge: reads names from each descriptor's own panel and face data (ADR-0080).
 #[allow(clippy::disallowed_methods)]
 fn counts_are_numbers_on_the_tile() {
-    let exceptions = [param!(transport::TRANSPORT, "beats")];
     let mut knobs = Vec::new();
     for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
         for widget in descriptor.panel.widgets {
@@ -556,11 +623,7 @@ fn counts_are_numbers_on_the_tile() {
                     continue;
                 };
                 let param = &descriptor.params[index];
-                if param.options.integer
-                    && param.unit.is_empty()
-                    && param.options.choices.is_empty()
-                    && !listed(&exceptions, descriptor, param.name)
-                {
+                if param.options.integer && param.unit.is_empty() && param.options.choices.is_empty() {
                     knobs.push(format!("{} {}", descriptor.id, param.name));
                 }
             }

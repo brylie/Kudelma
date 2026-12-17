@@ -121,18 +121,18 @@ Patch(
         Exposed(name: "Release", module: 8, param: "release"),
     ],
     panel: Some(Panel(
-        size: (29, 6),
+        size: (27, 5),
         widgets: [
-            Widget(kind: Knob, at: (1, 2), bind: "Detune"),
-            Widget(kind: Knob, at: (6, 2), bind: "Cutoff"),
-            Widget(kind: Knob, at: (10, 2), bind: "Resonance"),
-            Widget(kind: Knob, at: (16, 2), bind: "LFO rate"),
-            Widget(kind: Knob, at: (20, 2), bind: "LFO depth"),
-            Widget(kind: Knob, at: (25, 2), bind: "Release"),
+            Widget(kind: Knob, at: (0, 1), bind: "Detune"),
+            Widget(kind: Knob, at: (5, 1), bind: "Cutoff"),
+            Widget(kind: Knob, at: (9, 1), bind: "Resonance"),
+            Widget(kind: Knob, at: (15, 1), bind: "LFO rate"),
+            Widget(kind: Knob, at: (19, 1), bind: "LFO depth"),
+            Widget(kind: Knob, at: (24, 1), bind: "Release"),
         ],
         frames: [
-            Frame(at: (5, 0), size: (9, 6), title: Some("Filter")),
-            Frame(at: (15, 0), size: (9, 6), title: Some("Sweep")),
+            Frame(at: (4, 0), size: (9, 5), title: Some("Filter")),
+            Frame(at: (14, 0), size: (9, 5), title: Some("Sweep")),
         ],
     )),
 )

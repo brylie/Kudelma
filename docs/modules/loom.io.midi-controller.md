@@ -32,7 +32,7 @@ None.
 
 ## Panel
 
-11 by 5 grid units.
+11 by 6 grid units.
 
 - Select: **Source** (`source`)
 - Number: **Controller** (`controller`)

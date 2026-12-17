@@ -42,7 +42,7 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 
 ## Panel
 
-20 by 8 grid units.
+22 by 6 grid units.
 
 - Select: **Stages** (`stages`)
 - Select: **Rate mode** (`rate_mode`)

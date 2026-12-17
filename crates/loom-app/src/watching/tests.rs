@@ -573,7 +573,7 @@ fn a_followed_ports_tile_is_watched_with_its_age_row() {
         let zoom = ui.canvas().camera.zoom;
         loom_canvas::Steps::new(zoom, None).zoom == loom_canvas::Detail::Reduced
     };
-    ui.zoom_canvas(0.72);
+    ui.zoom_canvas(0.6);
     assert!(reduced(&mut ui));
     let size = |ui: &crate::ui_test::Ui| {
         let watch = ui.app().session.engine.monitor.watched();

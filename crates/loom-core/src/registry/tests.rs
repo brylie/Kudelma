@@ -845,7 +845,7 @@ fn refuses_panels_that_do_not_fit() {
         ),
         (with_panel!(3, 2, [Widget::knob(0, 0, "level")]), "outside the panel"),
         (
-            with_panel!(6, 3, [Widget::knob(0, 0, "level"), Widget::toggle(2, 1, "on")]),
+            with_panel!(6, 4, [Widget::knob(0, 0, "level"), Widget::toggle(2, 1, "on")]),
             "`on` (Toggle): overlaps `level`",
         ),
     ];

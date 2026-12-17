@@ -123,7 +123,7 @@ fn enter_adds_the_highlighted_module_at_the_snapped_point() {
             assert_eq!(d.id, osc::SAW.id);
             // The nearest grid corner to the pointer.
             let g = loom_canvas::GRID;
-            assert_eq!(at, Point::new(7.0 * g, 2.0 * g).into());
+            assert_eq!(at, Point::new(5.0 * g, 1.0 * g).into());
         }
         other => panic!("expected an add, got {other:?}"),
     }

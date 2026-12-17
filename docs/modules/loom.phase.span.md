@@ -31,7 +31,7 @@ None.
 
 ## Panel
 
-12 by 6 grid units.
+11 by 7 grid units.
 
 - Phase ring face
 - Number: **Bars** (`bars`)

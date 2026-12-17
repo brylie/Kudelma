@@ -19,9 +19,9 @@ from pathlib import Path
 
 # The left edge of each column and the top edge of each row, in canvas units, as
 # the included patches are laid out: as close as their tiles allow. Each is a
-# whole number of steps of the canvas grid, which is 15 units.
-COLUMNS = [0, 285, 540, 855, 1080, 1305, 1590, 1815, 2100, 2475, 2700, 2925, 3180, 3555, 3840, 4065, 4290]
-ROWS = [0, 510, 1035, 1515, 1995, 2535, 2850, 3225, 3675]
+# whole number of steps of the canvas grid, which is 20 units.
+COLUMNS = [0, 420, 860, 1300, 1620, 1960, 2360, 2680, 3080, 3600, 3920, 4240, 4600, 5120, 5580, 5900, 6200]
+ROWS = [0, 560, 1220, 1840, 2460, 3140, 3560, 4000, 4540]
 
 HEADER = """\
 // Layered polysynth (benchmark): the second reference patch of NFR-PERF-01

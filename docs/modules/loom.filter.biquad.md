@@ -40,13 +40,13 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 
 ## Panel
 
-20 by 3 grid units.
+15 by 6 grid units.
 
-- Knob: **Forward 0** (`forward0`)
-- Knob: **Forward 1** (`forward1`)
-- Knob: **Forward 2** (`forward2`)
-- Knob: **Back 1** (`back1`)
-- Knob: **Back 2** (`back2`)
+- Number: **Forward 0** (`forward0`)
+- Number: **Forward 1** (`forward1`)
+- Number: **Forward 2** (`forward2`)
+- Number: **Back 1** (`back1`)
+- Number: **Back 2** (`back2`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

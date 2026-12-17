@@ -49,6 +49,9 @@ pub(crate) struct WindowNow {
     /// The system's motion setting, as the window's driver last read it
     /// (ui-layer.md, section 2, rule 12). `Unknown` with no window.
     pub(crate) motion: loom_ui::Motion,
+    /// The system's contrast setting, as the window's driver last read it
+    /// (ui-layer.md, section 2, rule 12). `Unknown` with no window.
+    pub(crate) contrast: loom_ui::Contrast,
 }
 
 impl App {
@@ -63,6 +66,11 @@ impl App {
         } else {
             self.window_now.motion
         };
+        let contrast = if window {
+            cx.window().contrast
+        } else {
+            self.window_now.contrast
+        };
         self.window_now = WindowNow {
             canvas: crate::canvas::live_view(View::Canvas, cx),
             pane: crate::canvas::live_view(View::Pane, cx),
@@ -75,6 +83,7 @@ impl App {
             by_key: cx.focus_by_key(),
             repeat: cx.repeated_key(),
             motion,
+            contrast,
         };
         // The larger view's widget takes the dialog's room, which follows
         // the window: built again on a resize, never per frame.
@@ -88,6 +97,18 @@ impl App {
     /// The canvas reads it; nothing reaches the engine.
     pub(crate) fn motion_reduced(&self) -> bool {
         self.rig.store.saved().reduced_motion.resolve(self.window_now.motion)
+    }
+
+    /// The style the canvas draws with now: the dark one, or with each
+    /// tile's outline back when the system asks for more contrast
+    /// (visual-system.md, Surfaces; ADR-0093). The two share every measure,
+    /// so what reads geometry keeps `canvas::canvas_style`.
+    pub(crate) fn drawn_style(&self) -> &'static loom_style::Style {
+        if self.window_now.contrast == loom_ui::Contrast::More {
+            loom_style::more_contrast()
+        } else {
+            crate::canvas::canvas_style()
+        }
     }
 
     /// The text field that has the keys now.

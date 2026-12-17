@@ -295,6 +295,8 @@ fn delay_at_full(feedback: f32) -> crate::ui_test::Ui {
     )]);
     ui.hold(Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
+    // The whole face is on the canvas, with room past its right end.
+    ui.centre_on(7);
     ui
 }
 

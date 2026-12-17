@@ -107,6 +107,23 @@ pub enum WindowEvent {
     /// The system's motion setting, as the driver read it (ui-layer.md,
     /// section 2, rule 12). The runtime stores it as it stores a resize.
     Motion(Motion),
+    /// The system's contrast setting, as the driver read it (ui-layer.md,
+    /// section 2, rule 12). The runtime stores it as it stores a resize.
+    Contrast(Contrast),
+}
+
+/// The system's increased-contrast setting, as a driver reads it
+/// (ui-layer.md, section 2, rule 12; visual-system.md, Surfaces).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Contrast {
+    /// The system asks for more contrast.
+    More,
+    /// The system shows the usual contrast.
+    Standard,
+    /// The system gives no setting, or the driver cannot read it yet: the
+    /// usual contrast is shown.
+    #[default]
+    Unknown,
 }
 
 /// The system's reduced-motion setting, as a driver reads it (ui-layer.md,
@@ -152,6 +169,8 @@ pub struct WindowState {
     pub frame: Duration,
     /// The system's motion setting, as the driver last reported it.
     pub motion: Motion,
+    /// The system's contrast setting, as the driver last reported it.
+    pub contrast: Contrast,
 }
 
 impl WindowState {
@@ -168,6 +187,7 @@ impl WindowState {
             focused: true,
             frame: Self::FRAME,
             motion: Motion::Unknown,
+            contrast: Contrast::Unknown,
         }
     }
 }

@@ -32,7 +32,7 @@ Applies one chosen function to A, and to B where it takes two values: power, roo
 
 ## Panel
 
-9 by 2 grid units.
+7 by 3 grid units.
 
 - Select: **Function** (`function`)
 

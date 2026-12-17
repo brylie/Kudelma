@@ -36,7 +36,7 @@ Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on t
 
 ## Panel
 
-19 by 5 grid units.
+15 by 6 grid units.
 
 - Select: **Tuning** (`tuning`)
 - Knob: **Frequency** (`frequency`)

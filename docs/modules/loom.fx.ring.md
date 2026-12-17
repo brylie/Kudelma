@@ -36,8 +36,8 @@ Multiplies the input by a second signal, from tremolo to metallic ring tones.
 
 7 by 3 grid units.
 
-- Knob: **Mix** (`mix`)
 - Knob: **Frequency** (`frequency`)
+- Knob: **Mix** (`mix`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

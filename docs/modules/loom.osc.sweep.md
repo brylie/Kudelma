@@ -38,14 +38,14 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 
 ## Panel
 
-12 by 5 grid units.
+15 by 6 grid units.
 
 - Select: **Curve** (`curve`)
 - Select: **Repeat** (`repeat`)
-- Knob: **Start** (`start`)
-- Knob: **End** (`end`)
-- Knob: **Time** (`time`)
 - Light: **Swept** (`swept`): Flashes each time the sweep reaches End.
+- Number: **Start** (`start`)
+- Number: **End** (`end`)
+- Number: **Time** (`time`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

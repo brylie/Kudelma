@@ -442,6 +442,9 @@ enum Message {
     WindowRescaled,
     /// The system's motion setting changed, as the window's driver read it.
     SystemMotion,
+    /// The system's contrast setting changed, as the window's driver read
+    /// it: the canvas draws with each tile's outline, or without.
+    SystemContrast,
     /// The toolbar's widest set was measured with the window's typesetter:
     /// the least width it needs (`App::widest_toolbar`).
     ToolbarMeasured(f32),
@@ -965,6 +968,7 @@ impl Message {
             | Self::SendGrid
             | Self::WindowRescaled
             | Self::SystemMotion
+            | Self::SystemContrast
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -3044,6 +3048,9 @@ impl App {
             // The faces' bands and the watchers follow the new setting at
             // once (preferences.md, Reduced motion).
             Message::SystemMotion => self.refresh_values(),
+            // The update read the new setting; the canvas's draw key holds
+            // its style, so the next frame draws with it.
+            Message::SystemContrast => {}
             Message::ToolbarMeasured(width) => self.toolbar_width = Some(width),
             Message::DismissError(cause) => self.alerts.dismiss(cause),
             Message::MidiPoll => self.poll_midi(),

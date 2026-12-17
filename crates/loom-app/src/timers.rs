@@ -199,6 +199,7 @@ impl Timer {
             | Message::StartWatching
             | Message::SwapSlot { .. }
             | Message::SystemMotion
+            | Message::SystemContrast
             | Message::Telemetry(_)
             | Message::TogglePane
             | Message::ToolbarFocus(_)

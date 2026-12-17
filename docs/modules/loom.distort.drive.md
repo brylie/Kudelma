@@ -38,7 +38,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 
 ## Panel
 
-13 by 14 grid units.
+15 by 12 grid units.
 
 - Shape preview: **Curve** (`out`) (read-only)
 - Select: **Mode** (`mode`)

@@ -76,7 +76,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 
 ## Panel
 
-12 by 2 grid units.
+9 by 3 grid units.
 
 - Number: **States** (`states`)
 - Readout: **State** (`state`): The state the machine is in, counted from 1.

@@ -95,14 +95,14 @@ fn data(first: bool) -> GridData {
 /// with more than one lane, and a scrollbar row only when it scrolls.
 #[test]
 fn a_grid_is_two_units_a_step_and_a_lane() {
-    assert_eq!(grid().size(), (LABEL_UNITS + 8, 5));
+    assert_eq!(grid().size(), (8, 5), "no column of names");
     let scrolling = GridView {
         layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
     };
-    assert_eq!(scrolling.size(), (LABEL_UNITS + 8, 5 + BAR_UNITS));
+    assert_eq!(scrolling.size(), (8, 5 + BAR_UNITS));
     let alone = GridView {
         layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates)],
@@ -110,7 +110,7 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
     };
     assert_eq!(alone.size(), (8, 4), "one lane: no column, and a caption row");
     let module = tile(1, 0.0, grid());
-    assert_eq!(module.panel.widgets[1].size(), (LABEL_UNITS + 8, 5));
+    assert_eq!(module.panel.widgets[1].size(), (8, 5));
     assert!(!module.panel.widgets[1].is_control());
 }
 
@@ -154,39 +154,40 @@ fn no_two_stores_share_a_generation() {
 #[test]
 fn each_form_draws_its_cell_by_shape() {
     let style = &DARK;
-    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
-    let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(32.0, 32.0));
+    let (value, none) = (style.roles.value, Color::TRANSPARENT);
     let (radius, width) = (style.canvas.controls.cell_radius, style.canvas.controls.body_edge);
-    let frame = |fill, border| Shape::new(inner, radius, fill, border, style.canvas.controls.body_edge);
-    let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
+    let on_cell = Shape::new(inner, radius, value, value, width);
+    let empty = empty_cell(inner, style);
+    let half = Rect::new(Point::new(10.0, 36.0), Size::new(32.0, 16.0));
     let bar = |fill, border| Shape::new(half, radius, fill, border, width);
     let half_on = GridCell::new(true, 0.5);
     let strip = style.canvas.controls.cell_strip;
-    let base = Rect::new(Point::new(10.0, 40.0 - strip), Size::new(20.0, strip));
+    let base = Rect::new(Point::new(10.0, 52.0 - strip), Size::new(32.0, strip));
     let strip = |fill, border| Shape::new(base, radius, fill, border, width);
     let rise = |height: f32, fill| {
-        let rect = Rect::new(Point::new(10.0, 40.0 - height), Size::new(20.0, height));
+        let rect = Rect::new(Point::new(10.0, 52.0 - height), Size::new(32.0, height));
         Shape::new(rect, radius, fill, value, width)
     };
     let (line, hollow) = (width, 2.0 * style.canvas.controls.cell_strip);
     let cases = [
-        (LaneForm::Gates, on(), vec![frame(value, value)]),
-        (LaneForm::Gates, at(0.5), vec![frame(none, edge)]),
-        (LaneForm::Chords, on(), vec![frame(value, value)]),
-        (LaneForm::Chords, at(0.0), vec![frame(none, edge)]),
-        (LaneForm::Values, at(0.5), vec![frame(none, edge), bar(value, value)]),
-        (LaneForm::Values, at(0.0), vec![frame(none, edge)]),
-        (LaneForm::Values, at(0.01), vec![frame(none, edge), rise(line, value)]),
-        (LaneForm::Both, half_on, vec![frame(none, edge), bar(value, value)]),
-        (LaneForm::Both, at(0.5), vec![frame(none, edge), bar(none, value)]),
-        (LaneForm::Both, on(), vec![frame(none, edge), strip(value, value)]),
+        (LaneForm::Gates, on(), vec![on_cell]),
+        (LaneForm::Gates, at(0.5), vec![empty]),
+        (LaneForm::Chords, on(), vec![on_cell]),
+        (LaneForm::Chords, at(0.0), vec![empty]),
+        (LaneForm::Values, at(0.5), vec![empty, bar(value, value)]),
+        (LaneForm::Values, at(0.0), vec![empty]),
+        (LaneForm::Values, at(0.01), vec![empty, rise(line, value)]),
+        (LaneForm::Both, half_on, vec![empty, bar(value, value)]),
+        (LaneForm::Both, at(0.5), vec![empty, bar(none, value)]),
+        (LaneForm::Both, on(), vec![empty, strip(value, value)]),
         (
             LaneForm::Both,
             GridCell::new(true, 0.01),
-            vec![frame(none, edge), strip(value, value)],
+            vec![empty, strip(value, value)],
         ),
-        (LaneForm::Both, at(0.0), vec![frame(none, edge)]),
-        (LaneForm::Both, at(0.15), vec![frame(none, edge), rise(hollow, none)]),
+        (LaneForm::Both, at(0.0), vec![empty]),
+        (LaneForm::Both, at(0.15), vec![empty, rise(hollow, none)]),
     ];
     for (form, cell, shapes) in cases {
         assert!(
@@ -208,15 +209,15 @@ fn each_form_draws_its_cell_by_shape() {
 fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     let style = &DARK;
     let controls = &style.canvas.controls;
-    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
-    let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(32.0, 32.0));
+    let (value, none) = (style.roles.value, Color::TRANSPARENT);
     let (radius, width) = (controls.cell_radius, controls.body_edge);
-    let frame = Shape::new(inner, radius, none, edge, controls.body_edge);
+    let frame = empty_cell(inner, style);
     let filled = |rect| Shape::new(rect, radius, value, value, width);
     let outlined = |rect| Shape::new(rect, radius, none, value, width);
     let side = controls.cell_tick_side + 2.0 * controls.edge;
     let band = Rect::new(
-        Point::new(30.0 - controls.body_edge - side, 20.0 + controls.body_edge),
+        Point::new(42.0 - controls.body_edge - side, 20.0 + controls.body_edge),
         Size::new(side, side),
     );
     let tile = style.surfaces.tile;
@@ -240,18 +241,18 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
         accent: true,
         ..GridCell::OFF
     };
-    let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
-    let sliver = Rect::new(Point::new(10.0, 40.0 - width), Size::new(20.0, width));
+    let half = Rect::new(Point::new(10.0, 36.0), Size::new(32.0, 16.0));
+    let sliver = Rect::new(Point::new(10.0, 52.0 - width), Size::new(32.0, width));
     let high = 2.0 * controls.cell_strip;
-    let least = Rect::new(Point::new(10.0, 40.0 - high), Size::new(20.0, high));
+    let least = Rect::new(Point::new(10.0, 52.0 - high), Size::new(32.0, high));
     let gap = controls.cell_segment_gap;
     let segments = |parts: u8, mark: &dyn Fn(Rect) -> Shape| {
-        let wide = (20.0 - gap * f32::from(parts - 1)) / f32::from(parts);
+        let wide = (32.0 - gap * f32::from(parts - 1)) / f32::from(parts);
         (0..parts)
             .map(|part| {
                 mark(Rect::new(
                     Point::new(10.0 + f32::from(part) * (wide + gap), 20.0),
-                    Size::new(wide, 20.0),
+                    Size::new(wide, 32.0),
                 ))
             })
             .collect::<Vec<_>>()
@@ -259,11 +260,11 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     // An off gate's repeat: one outline, and a line between two parts, so
     // the holes are all as wide.
     let divided = |parts: u8| {
-        let hole = (20.0 - f32::from(parts + 1) * width) / f32::from(parts);
+        let hole = (32.0 - f32::from(parts + 1) * width) / f32::from(parts);
         let mut shapes = vec![outlined(inner)];
         shapes.extend((1..parts).map(|part| {
             let x = 10.0 + f32::from(part) * (hole + width);
-            let line = Rect::new(Point::new(x, 20.0), Size::new(width, 20.0));
+            let line = Rect::new(Point::new(x, 20.0), Size::new(width, 32.0));
             Shape::new(line, 0.0, value, value, 0.0)
         }));
         shapes
@@ -415,14 +416,14 @@ fn a_lane_draws_its_drawn_steps_only() {
             .len(),
         1 + 2
     );
-    // The first cell sits under the marker row and right of the column of
-    // lane names, inset on each side.
+    // The first cell sits at the left edge, in the middle of its row, inset
+    // on each side.
     let inset = DARK.canvas.controls.cell_inset;
     let side = f32::from(CELL_UNITS) * GRID;
-    let names = f32::from(LABEL_UNITS) * GRID;
+    let pitch = grid().cell_rect(GridPlace::new(rect.position(), 0), 0, 0).width;
     let first = Rect::new(
-        Point::new(names + inset, GRID + inset),
-        Size::new(side - 2.0 * inset, side - 2.0 * inset),
+        Point::new(inset, GRID + (side - pitch) / 2.0 + inset),
+        Size::new(pitch - 2.0 * inset, pitch - 2.0 * inset),
     );
     let style = &DARK;
     let expected = Shape::new(
@@ -503,16 +504,18 @@ fn a_picture_is_built_only_when_its_grid_changes() {
 #[test]
 fn a_lane_name_is_found_in_its_row_of_the_column() {
     let origin = Point::new(100.0, 50.0);
-    let in_row = |lane: f32| Point::new(origin.x + GRID, origin.y + GRID + (lane * 2.0 + 1.0) * GRID);
-    assert_eq!(grid().name_at(origin, in_row(0.0)), Some((0, 0)));
-    assert_eq!(grid().name_at(origin, in_row(1.0)), Some((1, 0)));
-    let cells = Point::new(origin.x + f32::from(LABEL_UNITS) * GRID + 1.0, in_row(0.0).y);
-    assert_eq!(grid().name_at(origin, cells), None, "the cells");
+    let view = grid().enlarged();
+    let in_row = |lane: f32| Point::new(origin.x + GRID, origin.y + 2.0 * GRID + (lane * 2.0 + 1.0) * GRID);
+    assert_eq!(view.name_at(origin, in_row(0.0)), Some((0, 0)));
+    assert_eq!(view.name_at(origin, in_row(1.0)), Some((1, 0)));
+    let cells = Point::new(view.lane_origin(origin, 0, 0).x + 1.0, in_row(0.0).y);
+    assert_eq!(view.name_at(origin, cells), None, "the cells");
     assert_eq!(
-        grid().name_at(origin, Point::new(in_row(0.0).x, origin.y + 1.0)),
+        view.name_at(origin, Point::new(in_row(0.0).x, origin.y + 1.0)),
         None,
         "the marker row"
     );
+    assert_eq!(grid().name_at(origin, in_row(0.0)), None, "no names on a tile");
     let alone = GridView {
         layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates)],
@@ -628,7 +631,11 @@ fn a_cell_is_found_by_its_square_and_only_where_drawn() {
         "past the lane's drawn steps"
     );
     let name = Point::new(origin.x + 1.0, centre(0, 0).y);
-    assert_eq!(view.cell_at(place, &data, name), None, "the column of lane names");
+    assert_eq!(
+        view.cell_at(place, &data, name),
+        Some((0, 0)),
+        "no column of names on a tile"
+    );
     let marker = Point::new(centre(0, 0).x, origin.y + GRID * 0.5);
     assert_eq!(view.cell_at(place, &data, marker), None, "the marker row");
     let below = Point::new(centre(1, 0).x, centre(1, 0).y + side);
@@ -711,11 +718,10 @@ fn a_lane_past_its_length_has_a_mark_and_thin_cells() {
     };
     assert_eq!((short.drawn(0), short.played(0)), (3, 2));
     assert!(short.past_length(0, 2) && !short.past_length(0, 1));
-    let side = f32::from(CELL_UNITS) * GRID;
     let room = view.mark_rect(place, &short, 0, inset).expect("2 of 3 cells play");
     assert_eq!(room.x, view.cell_rect(place, 0, 2).x - inset);
     assert_eq!(room.width, 2.0 * inset);
-    assert_eq!(room.height, side);
+    assert_eq!(room.height, view.cell_rect(place, 0, 2).height);
     assert_eq!(view.mark_rect(place, &short, 1, inset), None, "every cell plays");
     assert_eq!(view.mark_rect(place, &data(true), 0, inset), None, "no length");
     assert_eq!(view.mark_at(place, &short, room.center(), inset), Some(0));
@@ -749,7 +755,7 @@ fn a_lane_past_its_length_has_a_mark_and_thin_cells() {
     let room = view.mark_rect(place, &short, 0, inset).unwrap();
     let line = Rect::new(
         Point::new(room.center().x - controls.length_mark_width / 2.0, room.y + inset),
-        Size::new(controls.length_mark_width, side - 2.0 * inset),
+        Size::new(controls.length_mark_width, room.height - 2.0 * inset),
     );
     assert!(same(&shapes[2..4], &[thin, Shape::new(line, 0.0, edge, edge, 0.0)]));
     let cell = inner(1, 1);
@@ -784,13 +790,13 @@ fn a_scrolled_grid_draws_the_length_mark_in_view() {
         ..GridData::default()
     };
     let origin = Point::new(0.0, 0.0);
-    let side = f32::from(CELL_UNITS) * GRID;
     let inset = DARK.canvas.controls.cell_inset;
     let column = |first: usize| {
         let place = GridPlace::new(origin, first);
         view.mark_rect(place, &data, 0, inset).map(|room| {
             let start = view.cell_rect(place, 0, first).x;
-            ((room.center().x - start) / side).round() as usize
+            let pitch = view.cell_rect(place, 0, first).width;
+            ((room.center().x - start) / pitch) as usize
         })
     };
     assert_eq!(column(0), None, "steps 1 to 16 all play");
@@ -1398,9 +1404,7 @@ fn a_ring_s_cells_past_the_length_are_thin_not_dimmed() {
     assert!(has(sector(5).thin(thin).fill(value)), "on, past it");
     assert!(!has(sector(5).fill(value)));
     for (step, body) in [(0, sector(0)), (6, sector(6).thin(thin))] {
-        for arc in body.frame(controls.body_edge, DARK.surfaces.control_edge) {
-            assert!(has(arc), "off at {step}");
-        }
+        assert!(has(body.fill(DARK.surfaces.slot)), "off at {step}");
     }
     assert!(thin > 2.0 * controls.body_edge, "an off strip is still hollow");
 }
@@ -1494,12 +1498,12 @@ fn an_off_repeat_on_a_ring_is_one_frame_with_dividers() {
         ring::cell(held, GridAttribute::Repeat, body, &DARK, &mut arcs);
         let line = controls.body_edge / body.middle();
         let hole = (body.sweep - 5.0 * line) / 4.0;
-        let mut expected = body.frame(controls.body_edge, DARK.surfaces.control_edge).to_vec();
+        let mut expected = vec![body.fill(DARK.surfaces.slot)];
         expected.extend(body.frame(controls.body_edge, DARK.roles.value));
         assert_eq!(arcs.len(), expected.len() + 3, "three dividers");
         let bytes = |arcs: &[ArcShape]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
-        assert_eq!(bytes(&arcs[..8]), bytes(&expected));
-        for (part, arc) in (1u8..).zip(&arcs[8..]) {
+        assert_eq!(bytes(&arcs[..5]), bytes(&expected));
+        for (part, arc) in (1u8..).zip(&arcs[5..]) {
             let start = body.start + f32::from(part) * (hole + line);
             assert!((arc.start() - start).abs() < 1e-5, "divider {part}");
         }

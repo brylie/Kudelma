@@ -34,7 +34,7 @@ Compares signals A and B: a gate while A is above, below, equal to, or near B, o
 
 ## Panel
 
-14 by 3 grid units.
+13 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Knob: **Hysteresis** (`hysteresis`)

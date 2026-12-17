@@ -270,6 +270,10 @@ crate::group! {
         /// centre sits, so its range arc stays in its cell and its focus
         /// ring clear of the caption.
         drop: Spacing,
+        /// Where the arrow of a value past an end stands: to the side of
+        /// the dial's centre and under it, between the body, the end of the
+        /// arc, and the focus ring.
+        beyond: [Spacing; 2],
         /// How far below the top of its cell its caption's line is centred.
         caption: Spacing,
     }
@@ -372,8 +376,7 @@ crate::group! {
         /// one above it.
         arrow_step: Size,
         /// The arrow of a knob whose value is past an end of its travel:
-        /// its widest stroke and each stroke's width. It fits between the
-        /// knob's focus ring and the corner of its cell.
+        /// its widest stroke and each stroke's width.
         knob_arrow: [Size; 2],
         /// A ring widget's circle: its radius and its stroke, for the
         /// track, the part played, and the hand (panel-widgets.md, Ring).
@@ -417,8 +420,13 @@ crate::group! {
         dot_inset: [Spacing; 2],
         /// A toggle's modulation dot, right of its track.
         toggle_dot_away: Spacing,
-        /// A knob's modulation dot, below its ring.
-        knob_dot_below: Spacing,
+        /// The extra room after every fourth step of a tile's rows.
+        cell_group_gap: Spacing,
+        /// From one cell to the next inside a group of a tile's rows.
+        cell_grouped_pitch: Spacing,
+        /// A knob's modulation dot, right of and above the dial's centre: in
+        /// the corner between the ring and the focus ring.
+        knob_dot: [Spacing; 2],
         /// A fader's or a range's modulation bar, across: a mark.
         bar_width: Stroke,
         /// The line at a range handle's live value.
@@ -665,6 +673,8 @@ crate::group! {
     /// (visual-system.md, Level of detail). Each over its size at 100%
     /// is a step's edge as a zoom (`Style::detail_zooms`).
     pub struct Detail {
+        /// A patch opens with port labels at this on screen.
+        opening: Size,
         /// Port labels at least this on screen: the Full step.
         full: Size,
         /// Port labels at least this on screen: the Reduced step. Under it,
@@ -702,6 +712,11 @@ crate::group! {
         edge: Stroke,
         /// The opacity of the light line along a tile's top edge.
         light: Ratio,
+        /// The opacity of the outline round a tile, in `surfaces.tile_edge`,
+        /// `edge` wide: 0 in the usual look, where the shadow sets a tile
+        /// apart, and 1 when the system asks for more contrast
+        /// ([`crate::more_contrast`]).
+        outline: Ratio,
         /// The shadow under a tile.
         shadow: (Shadow),
     }

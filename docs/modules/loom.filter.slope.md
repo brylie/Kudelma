@@ -35,7 +35,7 @@ A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per o
 
 ## Panel
 
-12 by 5 grid units.
+13 by 6 grid units.
 
 - Select: **Response** (`response`)
 - Select: **Slope** (`slope`)

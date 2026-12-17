@@ -527,7 +527,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
                 };
                 ([across, across], 2)
             }
-            loom_core::FaceKind::Taps => (loom_style::DARK.faces.min.taps_readouts, 3),
+            loom_core::FaceKind::Taps if view.readout_rows > 0 => (loom_style::DARK.faces.min.taps_readouts, 3),
+            loom_core::FaceKind::Taps => (loom_style::DARK.faces.min.taps, 3),
             loom_core::FaceKind::Chain => (loom_style::DARK.faces.min.chain, 4),
             loom_core::FaceKind::Body => (loom_style::DARK.faces.min.body, 5),
             other => panic!("{}: no minimum for {other:?}", d.id),

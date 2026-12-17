@@ -38,13 +38,13 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 
 ## Panel
 
-11 by 8 grid units.
+21 by 3 grid units.
 
-- Toggle: **Smooth** (`smooth`)
+- Knob: **Bits** (`bits`)
 - Toggle: **Dither** (`dither`)
 - Knob: **Rate** (`rate`)
 - Knob: **Jitter** (`jitter`)
-- Knob: **Bits** (`bits`)
+- Toggle: **Smooth** (`smooth`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 

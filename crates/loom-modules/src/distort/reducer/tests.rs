@@ -132,7 +132,7 @@ fn bits_read_in_whole_bits() {
     assert!(REDUCER.params.iter().all(|spec| spec.check_choices().is_ok()));
 }
 
-/// The panel is the spec's table: 11 by 8, every widget at its place and
+/// The panel is the spec's table: one row of seven, every widget at its place and
 /// size, with no shape preview.
 #[test]
 fn the_panel_matches_its_table() {
@@ -140,18 +140,18 @@ fn the_panel_matches_its_table() {
     assert_eq!(
         places,
         [
-            ("smooth", 2, 0),
-            ("dither", 6, 0),
-            ("rate", 0, 2),
-            ("jitter", 4, 2),
-            ("bits", 8, 2),
-            ("mix", 2, 5),
-            ("output", 6, 5),
+            ("bits", 0, 0),
+            ("dither", 3, 0),
+            ("rate", 6, 0),
+            ("jitter", 9, 0),
+            ("smooth", 12, 0),
+            ("mix", 15, 0),
+            ("output", 18, 0),
         ]
     );
-    assert_eq!((REDUCER.panel.width, REDUCER.panel.height), (11, 8));
+    assert_eq!((REDUCER.panel.width, REDUCER.panel.height), (21, 3));
     let sizes: Vec<(u8, u8)> = REDUCER.panel.widgets.iter().map(|w| REDUCER.widget_size(w)).collect();
-    assert_eq!(sizes, [(3, 2), (3, 2), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]);
+    assert_eq!(sizes, [(3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]);
 }
 
 /// With dither off, zeros in give exact zeros out at every setting, the

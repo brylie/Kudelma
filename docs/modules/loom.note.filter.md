@@ -37,7 +37,7 @@ Passes notes inside a pitch and velocity range on one gate, and the rest on anot
 
 ## Panel
 
-6 by 4 grid units.
+11 by 6 grid units.
 
 - Range: **Lowest note** (`lowest_note`) to **Highest note** (`highest_note`)
 - Range: **Lowest velocity** (`lowest_velocity`) to **Highest velocity** (`highest_velocity`)

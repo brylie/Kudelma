@@ -174,7 +174,7 @@ fn a_screen_reader_finds_voice_splits_first_voice() {
     ui.redraw();
     let tree = ui.a11y_tree();
     let first = tile_control(&tree, split.0, "First");
-    assert_eq!(first.role(), Role::Slider);
+    assert_eq!(first.role(), Role::SpinButton);
     assert_eq!(first.range(), Some((1.0, 16.0)));
     assert_eq!(first.description(), Some("1"));
 }
@@ -245,7 +245,7 @@ fn a_screen_reader_finds_voice_assigners_controls() {
     assert_eq!(options(&mut ui, assign, "Mode"), ["Legato", "Retrigger"]);
     assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Legato");
     let voices = tile_control(&tree, assign, "Voices");
-    assert_eq!(voices.role(), Role::Slider);
+    assert_eq!(voices.role(), Role::SpinButton);
     assert_eq!(voices.range(), Some((1.0, 16.0)));
     assert_eq!(
         tree.node_by_id(&tile_id(assign).with("display").with("light").with("gate"))
@@ -266,7 +266,7 @@ fn a_screen_reader_finds_voice_assigners_controls() {
     assert_eq!(options(&mut ui, assign, "Mode"), ["Oldest", "Quietest"]);
     assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Oldest");
     let control = tile_control(&tree, assign, "Unison");
-    assert_eq!(control.role(), Role::Slider);
+    assert_eq!(control.role(), Role::SpinButton);
     assert_eq!(control.range(), Some((1.0, 4.0)));
     assert_eq!(ui.a11y_tree().node_by_id(&unison).name(), Some("Unison"));
 }

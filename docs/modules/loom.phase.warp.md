@@ -32,7 +32,7 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 
 ## Panel
 
-12 by 11 grid units.
+15 by 9 grid units.
 
 - Shape preview: **Curve** (`phase`) (read-only)
 - Select: **Shape** (`shape`)

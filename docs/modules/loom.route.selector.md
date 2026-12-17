@@ -45,7 +45,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 
 ## Panel
 
-14 by 3 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Number: **Count** (`count`)

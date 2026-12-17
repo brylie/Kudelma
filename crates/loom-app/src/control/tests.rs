@@ -1775,6 +1775,8 @@ fn a_script_hovers_a_step_grid_by_its_slot() {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
+    // The whole tile is in view, every grid of it.
+    ui.resize(1800.0, 1400.0);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
     run_ui(&mut ui, r#"{"cmd": "hover", "target": "1:data:length"}"#).unwrap();

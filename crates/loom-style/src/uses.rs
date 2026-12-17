@@ -265,6 +265,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("canvas.port_label", Use::Text, &[("surfaces.tile", Floor::Text)]),
     colour("canvas.part_focus_ring", Use::Mark, ON_TILE),
     colour("canvas.marquee_edge", Use::Mark, &[("surfaces.canvas", Floor::Mark)]),
+    colour("canvas.controls.cap_shadow.colour", Use::Shade, NONE),
     colour(
         "canvas.controls.handle_edge",
         Use::Mark,

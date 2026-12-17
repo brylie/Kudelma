@@ -31,7 +31,7 @@ None.
 
 ## Panel
 
-6 by 2 grid units.
+6 by 3 grid units.
 
 - Select: **Colour** (`colour`)
 

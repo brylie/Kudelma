@@ -182,8 +182,10 @@ fn tab_moves_focus_over_controls_and_skips_lights() {
 fn detail_follows_the_steps_edges() {
     assert_eq!(detail(1.0), Detail::Full);
     assert_eq!(detail(DEFAULT_ZOOM), Detail::Full);
-    assert_eq!(detail(DEFAULT_ZOOM.next_down()), Detail::Reduced);
-    assert_eq!(detail(DEFAULT_ZOOM / ZOOM_STEP), Detail::Reduced);
+    assert_eq!(detail(DEFAULT_ZOOM / ZOOM_STEP), Detail::Full);
+    let full = loom_style::DARK.detail_zooms().full;
+    assert_eq!(detail(full), Detail::Full);
+    assert_eq!(detail(full.next_down()), Detail::Reduced);
     assert_eq!(detail(READABLE_ZOOM), Detail::Reduced);
     assert_eq!(detail(READABLE_ZOOM.next_down()), Detail::HeaderAndJacks);
     assert_eq!(detail(0.3), Detail::HeaderAndJacks);
@@ -455,7 +457,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         lanes: vec![lane("A lane with a long name"), lane("B")],
         across: 4,
         steps: 4,
-        larger: false,
+        larger: true,
         notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
@@ -639,6 +641,7 @@ fn no_hover_text_during_a_drag() {
             drag: ValueDrag::KNOB,
             last: 0.0,
             position: 0.5,
+            still: None,
         },
         Interaction::Moving {
             ids: vec![1],
@@ -710,7 +713,7 @@ fn cable(from: u32, to: u32) -> CableView {
 /// 2 focuses both.
 fn chain() -> Scene {
     Scene::new(
-        vec![module(1, 0.0), module(2, 200.0), module(3, 400.0)],
+        vec![module(1, 0.0), module(2, 300.0), module(3, 600.0)],
         vec![cable(1, 2), cable(2, 3)],
     )
 }
@@ -1635,7 +1638,7 @@ fn a_fader_takes_the_keys_of_a_knob() {
     assert_eq!(focusable(&scene.module(1).unwrap().panel), [0]);
     assert_eq!(
         scene.module(1).unwrap().panel.widgets[0].size(),
-        (2, 6),
+        (3, 8),
         "a vertical fader is tall"
     );
 }
@@ -1776,6 +1779,74 @@ fn no_typed_field_opens_during_a_drag() {
     };
     type_text(&canvas, &mut state, "5", at);
     assert!(state.focus.typed().is_none());
+}
+
+/// A number is its own field: a click that stays still opens it for typing,
+/// a drag changes it and opens nothing, and the second press of a
+/// double-click resets it and leaves no field open. A click on a knob opens
+/// nothing (panel-widgets.md, Number).
+#[test]
+fn a_still_click_on_a_number_opens_it_for_typing() {
+    let (scene, values) = typed_scene();
+    let number = WidgetViewKind::Number {
+        steps: 0,
+        key_step: 0.0,
+        symbol: None,
+        name: crate::NameSide::Above,
+    };
+    let selected = BTreeSet::new();
+    let at = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+    let shaken = Point::new(at.x + 2.0, at.y);
+    let moved = Event::Pointer(PointerEvent::Moved);
+    let up = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput::default();
+    drive(&canvas, &mut state, &click(PointerButton::Left), at);
+    drive(&canvas, &mut state, &up, at);
+    assert!(state.focus.typed().is_none(), "a knob opens nothing");
+
+    let mut view = scene.module(1).unwrap().clone();
+    view.panel.widgets[0].kind = number;
+    let scene = Scene::new(vec![view], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let start = Instant::now();
+    let mut state = CanvasInput::default();
+    let press = |state: &mut CanvasInput, event: &Event, at, after| {
+        drive_at(&canvas, state, Some(event), at, start + Duration::from_millis(after))
+    };
+    press(&mut state, &click(PointerButton::Left), at, 0);
+    let events = press(&mut state, &moved, shaken, 10);
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. })),
+        "{events:?}"
+    );
+    press(&mut state, &up, shaken, 20);
+    assert_eq!(state.focus.typed().unwrap().draft.text, "128.0 BPM");
+
+    let events = press(&mut state, &click(PointerButton::Left), at, 60);
+    assert!(
+        events.iter().any(|e| matches!(e, CanvasEvent::ResetControl { .. })),
+        "{events:?}"
+    );
+    press(&mut state, &up, at, 80);
+    assert!(state.focus.typed().is_none(), "a double-click resets and types nothing");
+
+    press(&mut state, &click(PointerButton::Left), at, 2000);
+    let right = Point::new(at.x + 20.0, at.y);
+    let events = press(&mut state, &moved, right, 2010);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, CanvasEvent::SetControl { position, .. } if *position > 0.5)),
+        "right is more: {events:?}"
+    );
+    press(&mut state, &moved, at, 2020);
+    press(&mut state, &up, at, 2030);
+    assert!(
+        state.focus.typed().is_none(),
+        "a drag back to its start is still a drag"
+    );
 }
 
 /// The reason for bad text goes below the field, above it at the canvas's
@@ -5410,7 +5481,7 @@ fn reveal_event(
 /// Revealing the focus).
 #[test]
 fn a_focus_request_off_screen_reveals_the_tile() {
-    let mut far = module(2, 1000.0);
+    let mut far = module(2, 3000.0);
     far.panel = panel();
     let mut near = module(3, 0.0);
     near.panel = panel();
@@ -5553,7 +5624,7 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
         },
     );
     let mut wide = loom_style::DARK;
-    wide.canvas.knob.range_radius = 19.0;
+    wide.canvas.knob.range_radius = 28.0;
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
     let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
 
@@ -5568,14 +5639,14 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
     let d = Point::new(x + w * 0.5, y + h * 0.5) - centre;
     let from_centre = d.x.hypot(d.y);
     assert!(
-        (from_centre - 19.0).abs() < 1e-3,
+        (from_centre - 28.0).abs() < 1e-3,
         "the live dot is on the new arc: {from_centre}"
     );
 
     // Just outside the new arc: inside its hit band, and past the dark
     // theme's.
     let none = BTreeSet::new();
-    let past = Point::new(centre.x + 21.0, centre.y);
+    let past = Point::new(centre.x + 30.5, centre.y);
     let restyled = CanvasModel::new(&scene, &none).values(&values).style(&wide);
     let dark = CanvasModel::new(&scene, &none).values(&values);
     assert_eq!(
@@ -6023,7 +6094,7 @@ fn an_opening_frames_at_the_default_zoom_or_the_one_asked() {
         zoom: None,
         centre: None,
     }));
-    assert_eq!(camera.zoom, loom_style::DARK.detail_zooms().full);
+    assert_eq!(camera.zoom, crate::DEFAULT_ZOOM);
     let centre = camera.to_world(Point::new(400.0, 300.0));
     assert!((centre.x - world.center().x).abs() < 0.01 && (centre.y - world.center().y).abs() < 0.01);
     let camera = opened(CanvasModel::new(&scene, &none).opening(Opening::At {

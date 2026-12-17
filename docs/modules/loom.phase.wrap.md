@@ -31,7 +31,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 
 ## Panel
 
-11 by 5 grid units.
+11 by 6 grid units.
 
 - Number line face
 - Select: **Mode** (`mode`)

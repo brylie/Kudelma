@@ -40,7 +40,7 @@ Loops a slice of the sound while its Repeat gate is high, forwards or backwards,
 
 ## Panel
 
-19 by 5 grid units.
+17 by 6 grid units.
 
 - Select: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)

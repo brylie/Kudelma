@@ -813,7 +813,7 @@ fn quality_is_the_same_setting_on_both_lines() {
         assert!(!spec.takes_modulation(), "{}", descriptor.id);
         let widget = descriptor.panel.widgets.iter().find(|w| w.binds("quality")).unwrap();
         assert_eq!(widget.kind, loom_core::WidgetKind::Select);
-        assert_eq!(widget.x, 1, "{}", descriptor.id);
+        assert_eq!(widget.x, 2, "{}", descriptor.id);
         let face = descriptor
             .panel
             .widgets

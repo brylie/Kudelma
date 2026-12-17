@@ -26,7 +26,7 @@ const PITCH: u32 = 36;
 const MARGIN: u32 = 5;
 /// The same on a ring that can show a root: the strip's room and the root's
 /// bar past it.
-const ROOT_MARGIN: u32 = 13;
+const ROOT_MARGIN: u32 = 14;
 
 /// A part of a ring: between two radii round `centre`, from one angle to
 /// another, in radians clockwise from the top.

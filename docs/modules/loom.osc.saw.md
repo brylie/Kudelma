@@ -39,7 +39,7 @@ A sawtooth wave at the pitch, with every harmonic that fits, so high notes stay 
 6 by 3 grid units.
 
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
+- Number: **Octave** (`octave`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

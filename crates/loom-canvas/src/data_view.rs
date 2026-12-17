@@ -34,10 +34,10 @@ pub const GROUP_STEPS: usize = 4;
 
 /// The room between two groups of steps, past the room between two steps,
 /// in canvas units.
-const GROUP_GAP: f32 = 8.0;
+const GROUP_GAP: f32 = loom_style::DARK.canvas.controls.cell_group_gap;
 
 /// From one cell to the next inside a group, in canvas units.
-const GROUPED_PITCH: f32 = 36.0;
+const GROUPED_PITCH: f32 = loom_style::DARK.canvas.controls.cell_grouped_pitch;
 
 /// Grid units of the column of lane names to the left of the lanes, on a
 /// grid with more than one lane, as the panel description has it.
@@ -375,9 +375,8 @@ impl GridView {
     }
 
     /// The square of the expand mark, `mark` on a side, on a tile's grid at
-    /// `rect`: the right end of the caption row under one lane, the empty
-    /// left end of the marker row over several, or a ring's bottom right
-    /// corner. `None` in the larger view, which opens nothing
+    /// `rect`: the right end of the caption row under one lane, the right
+    /// end of the row over several, or a ring's bottom right corner. `None` in the larger view, which opens nothing
     /// (panel-widgets.md, Larger view).
     pub fn expand(&self, rect: Rect, mark: f32) -> Option<Rect> {
         if self.larger {
@@ -385,7 +384,7 @@ impl GridView {
         }
         let inset = (GRID - mark) * 0.5;
         let at = if self.layout == GridLayout::Rows && self.lanes.len() > 1 {
-            Point::new(rect.x, rect.y + inset)
+            Point::new(rect.x + rect.width - mark, rect.y + inset)
         } else {
             Point::new(rect.x + rect.width - mark, rect.y + rect.height - inset - mark)
         };
@@ -396,7 +395,17 @@ impl GridView {
     pub fn expand_target(&self, rect: Rect, style: &Style) -> Option<Rect> {
         let controls = &style.canvas.controls;
         let beyond = (controls.curve_expand_target - controls.curve_expand) * 0.5;
-        Some(self.expand(rect, controls.curve_expand)?.expand(beyond))
+        let target = self.expand(rect, controls.curve_expand)?.expand(beyond);
+        if self.layout == GridLayout::Rows && self.lanes.len() > 1 {
+            // The row over the cells is lower than the target, so the target
+            // ends at the cells, and is still the least target high.
+            let least = crate::scene::TARGET;
+            return Some(Rect::new(
+                Point::new(target.x, rect.y + GRID - least),
+                Size::new(target.width, least),
+            ));
+        }
+        Some(target)
     }
 
     /// The room left of the column of lane names: [`NAMES_EDGE`] in the larger

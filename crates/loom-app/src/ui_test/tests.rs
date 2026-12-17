@@ -1332,7 +1332,7 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
     let centre = ui.canvas().bounds.center();
     ui.move_to(centre);
     let key = Key::Tab;
-    let expected = [1, 3, 4, 11, 5, 6, 10, 7, 8, 9];
+    let expected = [1, 3, 4, 11, 10, 5, 6, 8, 9, 7];
     for &id in &expected {
         ui.tap(key, Modifiers::NONE);
         assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [id]);
@@ -1385,7 +1385,7 @@ fn a_picked_mode_hides_the_controls_it_does_not_use() {
         .widgets
         .iter()
         .filter(|w| w.hidden)
-        .map(|w| w.label.clone())
+        .map(|w| w.hover_title().to_owned())
         .collect();
     assert_eq!(hidden, ["Sustain", "Release"]);
 }

@@ -1,6 +1,5 @@
 //! The Multi-Lane Sequencer's face through the whole app: its panel beside
-//! the outputs (panels.md, Beside the ports), each row's ring
-//! (panel-widgets.md, Ring), the line-up readout, and its dimmed cells
+//! the outputs (panels.md, Beside the ports), the line-up readout, and its dimmed cells
 //! (p2-modules.md, Multi-lane sequencer, Panel).
 
 use super::*;
@@ -105,55 +104,20 @@ fn each_rows_length_and_rate_stand_level_with_its_cells() {
         let cell = view.cell_rect(place, lane, 0).center().y;
         for name in [steps, rate] {
             let bounds = tile.widget_bounds(index(name)).expect("placed");
-            // The box fills the widget's lower unit.
-            let box_centre = bounds.y + bounds.height * 0.75;
+            // The box is alone in its cell, so it stands at its middle.
+            let box_centre = bounds.center_y();
             assert!(
                 (box_centre - cell).abs() <= 2.0,
                 "{name}: box at {box_centre}, cells at {cell}"
             );
         }
     }
-    let labels: Vec<_> = ["steps1", "rate1", "steps2", "rate2"]
-        .iter()
-        .map(|name| tile.panel.widgets[index(name)].label.clone())
-        .collect();
-    assert_eq!(labels, ["Steps", "Rate", "", ""]);
+    let headings: Vec<_> = tile.panel.labels.iter().map(|label| label.text.as_str()).collect();
+    assert_eq!(headings, ["Steps", "Rate"]);
     let tree = ui.a11y_tree();
     for name in ["Steps 1", "Steps 2", "Rate 1", "Rate 4"] {
         let _ = tree.node(name);
     }
-}
-
-/// Each row's ring is an image named for its row whose value says the step
-/// playing out of the row's length, read from the running module: four
-/// shared steps in, a row of 12 is on step 5 of 12. A new length shows at
-/// once.
-#[test]
-fn a_rows_ring_says_its_step_out_of_its_length() {
-    let (mut ui, id) = sequencer([16.0, 12.0, 16.0, 16.0]);
-    let ring = |ui: &mut Ui| {
-        let tree = ui.a11y_tree();
-        let node = tree.node("Row 2 cycle");
-        (node.role(), node.value().map(str::to_owned))
-    };
-    assert_eq!(ring(&mut ui), (accesskit::Role::Image, Some("not playing".into())));
-    ui.app_mut().session.controller.set_running(true).unwrap();
-    // At 120 BPM in 4/4 a bar is 2 s, so a step of 16 to a bar is 6000
-    // frames; 27000 frames are in the fifth step.
-    ui.app_mut().process(27_000);
-    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
-        id.0,
-    ])));
-    let on = ui.app().watched_lights().expect("the rings are watched");
-    ui.send(crate::Message::Lights(on.read()));
-    // A live value reaches the tree with its build, at most every
-    // `LIVE_INTERVAL`.
-    let _ = ui.redraw();
-    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
-    assert_eq!(ring(&mut ui).1.as_deref(), Some("step 5 of 12"));
-    let steps2 = param!(seq::LANES, "steps2").index();
-    ui.set_value(id.0, steps2, 13.0);
-    assert_eq!(ring(&mut ui).1.as_deref(), Some("step 5 of 13"));
 }
 
 /// On the sequencer's own grid, a row's cells past its length are dimmed,

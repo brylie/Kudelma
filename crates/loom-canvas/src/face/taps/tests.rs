@@ -28,7 +28,7 @@ fn view_of(signed: bool) -> FaceView {
 
 /// The Delay Line's face at 100% zoom: 9 by 5 units.
 fn delay_line_rect() -> Rect {
-    Rect::new(Point::new(0.0, 0.0), Size::new(135.0, 75.0))
+    Rect::new(Point::new(0.0, 0.0), Size::new(180.0, 100.0))
 }
 
 /// The Delay Line's picture: one stem at 200 ms on 0.1 ms to 2 s.
@@ -73,22 +73,22 @@ fn drawn(
 }
 
 /// The plot keeps a row under the axis for its ticks and their labels,
-/// above the readouts, and a face under 120 by 64 leaves its readouts out
+/// above the readouts, and a face under 160 by 86 leaves its readouts out
 /// (module-faces.md, The taps face, Readouts).
 #[test]
 fn a_taps_face_keeps_a_label_row_and_drops_its_readouts_when_small() {
     let layout = FaceLayout::new(delay_line_rect(), &view());
-    let row = layout.readouts.expect("135 by 75 shows its readouts");
+    let row = layout.readouts.expect("180 by 100 shows its readouts");
     assert!(
         axis_y(&layout) + LABEL_BAND <= row.y + 0.01,
         "the labels lie above the readouts"
     );
     assert!(layout.fits);
-    let small = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 56.0));
+    let small = Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 75.0));
     let layout = FaceLayout::new(small, &view());
-    assert!(layout.fits, "120 by 56 is the smallest a taps face draws");
-    assert_eq!(layout.readouts, None, "under 120 by 64 the readouts go");
-    let smaller = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 55.0));
+    assert!(layout.fits, "160 by 75 is the smallest a taps face draws");
+    assert_eq!(layout.readouts, None, "under 160 by 86 the readouts go");
+    let smaller = Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 74.0));
     assert!(!FaceLayout::new(smaller, &view()).fits);
     assert_eq!(Archetype::Taps(false).min_size(), DARK.faces.min.taps);
 }

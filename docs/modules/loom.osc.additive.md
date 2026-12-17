@@ -42,11 +42,11 @@ A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Dr
 
 ## Panel
 
-14 by 8 grid units.
+12 by 6 grid units.
 
-- Number: **Partials** (`partials`)
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
+- Number: **Octave** (`octave`)
+- Number: **Partials** (`partials`)
 - Knob: **Slope** (`slope`)
 - Knob: **Balance** (`balance`)
 - Knob: **Stretch** (`stretch`)

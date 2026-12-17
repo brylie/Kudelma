@@ -13,8 +13,7 @@ pub enum FaceKind {
     /// module sets (module-faces.md, The response curve's handle).
     ResponseCurve,
     /// An axis in the port's units, with dots for the inputs and the output,
-    /// arrows for adding, and brackets for limits (module-faces.md, the
-    /// archetypes table).
+    /// and arrows for adding (module-faces.md, the archetypes table).
     NumberLine,
     /// A track ring, an arc from 0, and a hand: where a cycle is
     /// (module-faces.md, Which phase ring is which).
@@ -185,13 +184,6 @@ pub enum LineForm {
         /// The output.
         output: &'static str,
     },
-    /// An input held between two limits, drawn as brackets (Clamp).
-    Limits {
-        /// The input.
-        input: &'static str,
-        /// The output.
-        output: &'static str,
-    },
     /// One value set by a parameter: the output's dot is the handle
     /// (Constant, Level Constant, Pitch Constant, Macro). `value` gives the
     /// output from the parameters, so the handle sits where the value is
@@ -255,8 +247,7 @@ impl LineForm {
     pub fn inputs(&self) -> Vec<&'static str> {
         match *self {
             Self::Walk { a, b, .. } | Self::Quotient { a, b, .. } => vec![a, b],
-            Self::Limits { input, .. }
-            | Self::Scale { input, .. }
+            Self::Scale { input, .. }
             | Self::Remap { input, .. }
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
@@ -269,7 +260,6 @@ impl LineForm {
         match *self {
             Self::Walk { output, .. }
             | Self::Quotient { output, .. }
-            | Self::Limits { output, .. }
             | Self::Constant { output, .. }
             | Self::Scale { output, .. }
             | Self::Remap { output, .. }

@@ -39,15 +39,15 @@ Repeats a gate at a set spacing while it is high, or fires a burst of a set coun
 
 ## Panel
 
-14 by 9 grid units.
+14 by 6 grid units.
 
 - Select: **Mode** (`mode`)
-- Light: **Fired** (`fired`): Flashes on each repeat.
 - Select: **Time mode** (`time_mode`)
-- Number: **Count** (`count`)
 - Knob: **Time** (`time`)
 - Knob: **Note length** (`note`)
+- Number: **Count** (`count`)
 - Knob: **Width** (`width`)
+- Light: **Fired** (`fired`): Flashes on each repeat.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

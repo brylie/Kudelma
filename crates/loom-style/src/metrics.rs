@@ -11,7 +11,7 @@ use loom_ui_core::{Point, Rect, Size};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DetailZooms {
     /// The Full step's edge: port labels at `canvas.detail.full` on
-    /// screen. It is the default zoom.
+    /// screen.
     pub full: f32,
     /// The Reduced step's edge. Below it is the header-and-jacks step.
     pub reduced: f32,
@@ -48,8 +48,7 @@ impl Style {
     }
 
     /// The edges of the level-of-detail steps, as zooms, worked out once
-    /// from two tokens each and never rounded, so the default zoom and the
-    /// Full step's edge are one number.
+    /// from two tokens each and never rounded.
     pub const fn detail_zooms(&self) -> DetailZooms {
         let detail = &self.canvas.detail;
         let text = &self.canvas.text;
@@ -61,11 +60,12 @@ impl Style {
         }
     }
 
-    /// The zoom a patch opens at: the Full step's edge itself, so a patch
-    /// opens at Full by construction (visual-system.md, Default zoom). It
-    /// is derived, not a token.
+    /// The zoom a patch opens at: port labels at `canvas.detail.opening` on
+    /// screen, which is above the Full step's edge, so a patch opens at
+    /// Full and stays there for a step or more of zooming out
+    /// (visual-system.md, Default zoom).
     pub const fn default_zoom(&self) -> f32 {
-        self.detail_zooms().full
+        self.canvas.detail.opening / self.canvas.text.label
     }
 
     /// How far along its row a port's label starts from the jack's centre

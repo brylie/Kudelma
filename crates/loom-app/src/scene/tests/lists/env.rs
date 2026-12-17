@@ -5,5 +5,5 @@ use loom_modules::env;
 pub(super) const ROWS_OFF_CENTRE: &[(&str, u8)] = &[
     // The knobs and the gate light end at the level meter, which stands the
     // panel's full height on the right.
-    (env::ENVELOPE_FOLLOWER.id, 2),
+    (env::ENVELOPE_FOLLOWER.id, 3),
 ];

@@ -38,7 +38,7 @@ A point that moves on a strange attractor, Lorenz's or Hénon's, and never repea
 
 ## Panel
 
-9 by 11 grid units.
+18 by 6 grid units.
 
 - XY scope: **X** (`x`) across, **Z** (`z`) up
 - XY scope: **X** (`x`) across, **Y** (`y`) up

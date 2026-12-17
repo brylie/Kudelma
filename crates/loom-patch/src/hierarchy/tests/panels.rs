@@ -30,13 +30,13 @@ pub(super) const DESIGNED: &str = r#"Patch(
                 Exposed(name: "Inner level", module: 4, display: "Level"),
             ],
             panel: Some(Panel(
-                size: (20, 12),
+                size: (20, 14),
                 widgets: [
                     Widget(kind: HorizontalFader, at: (1, 1), bind: "Cutoff", caption: Some("Cut"), slot: Some(2)),
                     Widget(kind: Fader, at: (8, 0), bind: "Attack"),
                     Widget(kind: Light, at: (11, 0), bind: "Level"),
                     Widget(kind: Readout, at: (14, 0), bind: "Inner level"),
-                    Widget(kind: Scope, at: (0, 6), bind: "Scope", size: Some((20, 6))),
+                    Widget(kind: Scope, at: (0, 8), bind: "Scope", size: Some((20, 6))),
                 ],
                 labels: [Label(at: (11, 3), text: "Hi")],
                 frames: [Frame(at: (0, 0), size: (8, 4), title: Some("Filter"))],

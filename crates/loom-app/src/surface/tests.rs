@@ -206,10 +206,10 @@ fn three_exposed_parameters_make_three_widgets_in_exposure_order() {
     ));
     assert!(matches!(tile.panel.widgets[2].kind, WidgetViewKind::Knob { .. }));
     let places: Vec<(u8, u8)> = tile.panel.widgets.iter().map(|w| (w.x, w.y)).collect();
-    assert_eq!(places, [(0, 0), (3, 0), (5, 0)], "left to right on one row");
+    assert_eq!(places, [(0, 0), (3, 0), (6, 0)], "left to right on one row");
     assert_eq!(
         (tile.panel.width, tile.panel.height),
-        (10, 6),
+        (10, 8),
         "the row is as tall as the fader"
     );
     let note = |i: usize| tile.panel.widgets[i].hover.note.clone().unwrap_or_default();
@@ -710,14 +710,14 @@ fn designed() -> String {
     THREE.replace(
         "            exposed: [",
         r#"            panel: Some(Panel(
-                size: (14, 9),
+                size: (14, 10),
                 widgets: [
                     Widget(kind: Fader, at: (0, 1), bind: "Cutoff"),
-                    Widget(kind: Knob, at: (2, 1), bind: "Resonance", caption: Some("Res")),
+                    Widget(kind: Knob, at: (3, 1), bind: "Resonance", caption: Some("Res")),
                     Widget(kind: Number, at: (8, 0), bind: "Level 1"),
                 ],
                 labels: [Label(at: (8, 4), text: "Mix")],
-                frames: [Frame(at: (0, 0), size: (6, 8), title: Some("Filter"))],
+                frames: [Frame(at: (0, 0), size: (6, 9), title: Some("Filter"))],
             )),
             exposed: ["#,
     )
@@ -731,9 +731,9 @@ fn a_tile_shows_the_designed_panel() {
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
     let tile = scene.module(1).expect("the Mix tile");
     let panel = &tile.panel;
-    assert_eq!((panel.width, panel.height), (14, 9));
+    assert_eq!((panel.width, panel.height), (14, 10));
     let shown: Vec<(&str, u8, u8)> = panel.widgets.iter().map(|w| (w.label.as_str(), w.x, w.y)).collect();
-    assert_eq!(shown, [("Cutoff", 0, 1), ("Res", 2, 1), ("Level 1", 8, 0)]);
+    assert_eq!(shown, [("Cutoff", 0, 1), ("Res", 3, 1), ("Level 1", 8, 0)]);
     assert!(matches!(
         panel.widgets[0].kind,
         WidgetViewKind::Fader { vertical: true, .. }
@@ -745,7 +745,7 @@ fn a_tile_shows_the_designed_panel() {
             x: 0,
             y: 0,
             width: 6,
-            height: 8,
+            height: 9,
             title: "Filter".to_string(),
             widgets: 0..2,
         }]

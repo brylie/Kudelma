@@ -39,7 +39,7 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 6 by 3 grid units.
 
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
+- Number: **Octave** (`octave`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

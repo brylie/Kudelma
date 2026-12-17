@@ -146,6 +146,9 @@ pub const TEXT_DIM: loom_ui_core::Color = DARK.surfaces.text_dim;
 /// The zoom the larger view draws its widget at.
 pub const LARGER_ZOOM: f32 = DARK.chrome.panels.larger_zoom;
 
+/// The least zoom a step grid in the larger view draws at.
+pub const LARGER_ZOOM_LEAST: f32 = DARK.chrome.panels.larger_zoom_least;
+
 /// The least room the patch name keeps in the toolbar; a longer name is
 /// cut, with all of it in its hover text.
 pub const TITLE_MIN: f32 = DARK.chrome.window.title_min;

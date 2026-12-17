@@ -678,7 +678,10 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
                 None
             }
         };
-        if label.is_some_and(|label| *label != item.content) {
+        // A widget whose picture or box says what it is draws no caption at
+        // all, so none is cut.
+        let drawn = !matches!(item.kind, TextKind::Caption(_)) || !item.content.is_empty();
+        if drawn && label.is_some_and(|label| *label != item.content) {
             cut.0.push((item.kind, item.content.into_owned()));
         }
     });
@@ -973,7 +976,13 @@ impl App {
                 .map(|(index, w)| {
                     let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
                     Widget {
-                        label: w.label.clone(),
+                        // A letter or a symbol draws no caption: its name
+                        // stands here, as it leads its hover text.
+                        label: if matches!(w.kind, WidgetViewKind::Number { .. } | WidgetViewKind::Toggle { .. }) {
+                            w.hover_title().to_owned()
+                        } else {
+                            w.label.clone()
+                        },
                         shown: cut.get(&TextKind::Caption(index)).cloned(),
                         kind: kind_name(&w.kind),
                         bounds: m.widget_bounds(index).map(Rect::from),

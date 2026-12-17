@@ -27,7 +27,7 @@ None.
 
 ## Panel
 
-12 by 5 grid units.
+12 by 6 grid units.
 
 - Readout: **Note** (`note`): The last note played.
 - Readout: **Velocity** (`velocity`): How hard the last note was played, from 1 to 127.

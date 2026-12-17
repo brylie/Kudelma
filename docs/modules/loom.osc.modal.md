@@ -39,15 +39,15 @@ A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or 
 
 ## Panel
 
-14 by 8 grid units.
+15 by 6 grid units.
 
 - Select: **Body** (`body`)
 - Number: **Modes** (`modes`)
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
-- Knob: **Decay** (`decay`)
-- Knob: **Damping** (`damping`)
+- Number: **Octave** (`octave`)
 - Knob: **Position** (`position`)
+- Knob: **Damping** (`damping`)
+- Knob: **Decay** (`decay`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

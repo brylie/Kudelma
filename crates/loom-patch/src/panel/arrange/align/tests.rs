@@ -32,8 +32,8 @@ fn each_align_lines_the_items_up() {
     assert_eq!(aligned(Edge::Right), [(25, 1), (25, 10), (20, 20)]);
     assert_eq!(aligned(Edge::Centre), [(13, 1), (13, 10), (11, 20)]);
     assert_eq!(aligned(Edge::Top), [(2, 1), (10, 1), (20, 1)]);
-    assert_eq!(aligned(Edge::Bottom), [(2, 26), (10, 27), (20, 20)]);
-    assert_eq!(aligned(Edge::Middle), [(2, 13), (10, 14), (20, 10)]);
+    assert_eq!(aligned(Edge::Bottom), [(2, 26), (10, 26), (20, 20)]);
+    assert_eq!(aligned(Edge::Middle), [(2, 13), (10, 13), (20, 10)]);
 }
 
 /// Three knobs in different rows get one column.

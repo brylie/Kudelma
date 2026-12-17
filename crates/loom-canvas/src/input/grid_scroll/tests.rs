@@ -669,9 +669,7 @@ fn the_hints_on_a_grid_that_scrolls() {
     let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);
     let (view, place, _) = rig.parts();
     let row = view.bar_row(place.origin).unwrap().center();
-    let name = view.name_rect(place.origin, GATE, 0).center();
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, row), Some(SCROLL_HINT));
-    assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, name), Some(SCROLL_HINT));
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, rig.cell(GATE, 0)), None);
     let short = Rig::new(ACROSS);
     let model = CanvasModel::new(&short.scene, &short.selected).data(&short.views);

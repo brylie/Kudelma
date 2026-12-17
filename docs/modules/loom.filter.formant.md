@@ -36,7 +36,7 @@ A few resonant peaks spread evenly around a centre frequency, for the coloured, 
 
 ## Panel
 
-16 by 12 grid units.
+16 by 9 grid units.
 
 - Response curve face, with handles on **Center** (`center`), **Resonance** (`resonance`)
 - Number: **Peaks** (`peaks`)

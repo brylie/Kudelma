@@ -41,7 +41,7 @@ Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.
 
 ## Panel
 
-12 by 8 grid units.
+12 by 10 grid units.
 
 - Fader: **Level 1** (`level1`)
 - Fader: **Level 2** (`level2`)

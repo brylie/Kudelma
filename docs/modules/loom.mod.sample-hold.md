@@ -32,7 +32,7 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 
 ## Panel
 
-6 by 2 grid units.
+6 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 

@@ -39,7 +39,7 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 
 ## Panel
 
-8 by 2 grid units.
+6 by 3 grid units.
 
 - Number: **Steps** (`steps`)
 - Readout: **Step** (`step`): The step that is high, counted from 1; 0 while not enabled.

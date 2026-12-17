@@ -131,7 +131,7 @@ fn mix_reads_in_its_words() {
 #[test]
 fn the_panel_matches_its_table() {
     let places: Vec<(&str, u8, u8)> = RING.panel.widgets.iter().map(|w| (w.bind(), w.x, w.y)).collect();
-    assert_eq!(places, [("mix", 0, 0), ("frequency", 4, 0)]);
+    assert_eq!(places, [("frequency", 0, 0), ("mix", 4, 0)]);
     assert_eq!((RING.panel.width, RING.panel.height), (7, 3));
     let sizes: Vec<(u8, u8)> = RING.panel.widgets.iter().map(|w| RING.widget_size(w)).collect();
     assert_eq!(sizes, [(3, 3), (3, 3)]);

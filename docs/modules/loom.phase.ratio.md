@@ -33,7 +33,7 @@ Runs a phase at a ratio of its speed, multiply / divide, locked to the input. Wi
 
 ## Panel
 
-11 by 7 grid units.
+11 by 8 grid units.
 
 - Phase ring face
 - Number: **Multiply** (`multiply`)

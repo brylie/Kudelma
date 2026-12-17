@@ -1570,6 +1570,10 @@ enum Interaction {
         /// Where the pointer was along the drag at the last move.
         last: f32,
         position: f32,
+        /// Where a press on a number began, while it may still be a click
+        /// that opens the number for typing. `None` once it has moved, and
+        /// on every other control (panel-widgets.md, Number).
+        still: Option<Point>,
     },
     /// The thumb of a panel's scrollbar is dragged.
     Scrolling {

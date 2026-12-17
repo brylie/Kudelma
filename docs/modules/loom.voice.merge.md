@@ -34,7 +34,7 @@ Sums or averages voices, or follows one voice selected by its gate.
 
 ## Panel
 
-6 by 4 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Select: **Hand-off** (`hand_off`)

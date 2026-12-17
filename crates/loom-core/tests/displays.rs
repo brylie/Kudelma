@@ -48,7 +48,7 @@ static LAMP: ModuleDescriptor = ModuleDescriptor {
         options: ParamOptions::DEFAULT,
     }],
     role: ModuleRole::Dsp(|_| Box::new(Lamp { level: 0.0, calls: 0 })),
-    panel: Panel::new(3, 2, &[Widget::light(0, 0, "level")]),
+    panel: Panel::new(3, 3, &[Widget::light(0, 0, "level")]),
     displays: &[
         DisplaySpec {
             name: "level",

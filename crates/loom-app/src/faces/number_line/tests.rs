@@ -159,15 +159,6 @@ fn each_number_line_says_its_line() {
         line(&c, id, &[0.5, 0.25], 2.0, Some([(0.0, false), (0.0, false)])),
         "Divide number line. A 0.50 over B 0.25 equals 2.00. Guarded 0 times, clipped 0 times."
     );
-    let id = add(
-        &mut c,
-        &level::CLAMP,
-        &[(param!(level::CLAMP, "low"), -0.5), (param!(level::CLAMP, "high"), 0.8)],
-    );
-    assert_eq!(
-        line(&c, id, &[1.2], 0.8, None),
-        "Clamp number line. Low minus 0.50, high 0.80. In 1.20, out 0.80."
-    );
     let id = add(&mut c, &math::CONSTANT, &[(param!(math::CONSTANT, "value"), 0.3)]);
     assert_eq!(line(&c, id, &[], 0.3, None), "Constant number line. Value 0.30.");
     let id = add(&mut c, &level::CONSTANT, &[(param!(level::CONSTANT, "level"), -6.0)]);
@@ -298,7 +289,7 @@ fn a_face_says_minus_and_never_minus_zero() {
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
-    for setting in [param!(level::SCALE, "offset"), param!(level::CLAMP, "low")] {
+    for setting in [param!(level::SCALE, "offset"), param!(level::SCALE, "factor")] {
         let kind = setting.descriptor();
         let id = add(&mut c, kind, &[(setting, 0.1)]);
         let node = c.graph().node(id).unwrap();
@@ -653,13 +644,16 @@ fn a_number_lines_handles_move_as_their_twins_arrows() {
     assert_eq!(param(&ui, clamp, "high"), high, "High stays");
 }
 
+/// Scale's tile in the example patch of number lines.
+const SCALE_TILE: u32 = 7;
+
 /// The example patch of number lines at 100%, the Full step, where a
-/// handle takes a press, with the pointer over Clamp's face.
-fn clamp_at_full() -> (Ui, u32, crate::snapshot::Rect) {
+/// handle takes a press, with the pointer over Scale's face.
+fn scale_at_full() -> (Ui, u32, crate::snapshot::Rect) {
     let mut ui = Ui::open("../../examples/dev/number-lines.ron");
-    let clamp = 6;
+    let scale = SCALE_TILE;
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == clamp).expect("Clamp's tile");
+    let tile = snapshot.tiles.iter().find(|t| t.id == scale).expect("Scale's tile");
     let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("its face");
     let bounds = face.bounds.expect("the face's bounds");
     let centre = super::super::tests::on_screen(
@@ -677,55 +671,55 @@ fn clamp_at_full() -> (Ui, u32, crate::snapshot::Rect) {
     // held would expose the handle's parameter (panels.md, Expose by drag).
     ui.hold(Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    (ui, clamp, bounds)
+    (ui, scale, bounds)
 }
 
-/// A drag on one of Clamp's brackets moves its limit by its twin's
+/// A drag on Scale's handle moves its offset by its twin's
 /// mapping, and not the tile (module-faces.md, A face as a focus stop;
-/// headless `Ui` test on Clamp).
+/// headless `Ui` test on Scale).
 #[test]
-fn a_drag_on_clamps_bracket_moves_its_limit_and_not_the_tile() {
-    let (mut ui, clamp, _) = clamp_at_full();
+fn a_drag_on_scales_handle_moves_its_offset_and_not_the_tile() {
+    let (mut ui, scale, _) = scale_at_full();
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == clamp).unwrap();
+    let tile = snapshot.tiles.iter().find(|t| t.id == scale).unwrap();
     let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).unwrap();
-    let high = face.handles[1];
-    let centre = loom_ui_core::Point::new(high.x + high.width / 2.0, high.y + high.height / 2.0);
+    let handle = face.handles[0];
+    let centre = loom_ui_core::Point::new(handle.x + handle.width / 2.0, handle.y + handle.height / 2.0);
     let at = super::super::tests::on_screen(&mut ui, centre);
-    let place = ui.app().session.positions[&clamp];
-    let (low, before) = (param(&ui, clamp, "low"), param(&ui, clamp, "high"));
+    let place = ui.app().session.positions[&scale];
+    let (factor, before) = (param(&ui, scale, "factor"), param(&ui, scale, "offset"));
     ui.drag(at, loom_ui_core::Point::new(at.x - 30.0, at.y), 8);
-    assert!(param(&ui, clamp, "high") < before, "left lowers High");
-    assert_eq!(param(&ui, clamp, "low"), low, "Low stays");
-    assert_eq!(ui.app().session.positions[&clamp], place, "the tile stays");
+    assert!(param(&ui, scale, "offset") < before, "left lowers the offset");
+    assert_eq!(param(&ui, scale, "factor"), factor, "the factor stays");
+    assert_eq!(ui.app().session.positions[&scale], place, "the tile stays");
 }
 
-/// A drag on Clamp's face away from its brackets moves the tile and no
+/// A drag on Scale's face away from its handle moves the tile and no
 /// parameter.
 #[test]
-fn a_drag_on_clamps_face_away_from_the_brackets_moves_the_tile() {
-    let (mut ui, clamp, bounds) = clamp_at_full();
+fn a_drag_on_scales_face_away_from_the_handle_moves_the_tile() {
+    let (mut ui, scale, bounds) = scale_at_full();
     let before = ui
         .app()
         .session
         .controller
         .graph()
-        .node(ModuleId(clamp))
+        .node(ModuleId(scale))
         .unwrap()
         .params
         .clone();
-    let place = ui.app().session.positions[&clamp];
-    // The face's middle, between the brackets at -0.5 and 0.8, low down.
-    let world = loom_ui_core::Point::new(bounds.x + bounds.width * 0.55, bounds.y + bounds.height - 6.0);
+    let place = ui.app().session.positions[&scale];
+    // Near the face's left end, far from the offset's handle.
+    let world = loom_ui_core::Point::new(bounds.x + 6.0, bounds.y + 6.0);
     let from = super::super::tests::on_screen(&mut ui, world);
     ui.drag(from, loom_ui_core::Point::new(from.x + 60.0, from.y + 20.0), 8);
-    assert_ne!(ui.app().session.positions[&clamp], place, "the tile moved");
+    assert_ne!(ui.app().session.positions[&scale], place, "the tile moved");
     let after = &ui
         .app()
         .session
         .controller
         .graph()
-        .node(ModuleId(clamp))
+        .node(ModuleId(scale))
         .unwrap()
         .params;
     assert_eq!(&before, after, "no parameter moved");
@@ -745,25 +739,25 @@ fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
         ReducedMotion::On,
     )));
     assert!(app.motion_reduced());
-    let clamp = ModuleId(6);
+    let scale = ModuleId(SCALE_TILE);
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
-        clamp.0,
+        scale.0,
     ])));
     let output = app
         .session
         .controller
-        .output(clamp, output!(level::CLAMP, "out"))
+        .output(scale, output!(level::SCALE, "out"))
         .unwrap();
     let probe = app
         .session
         .engine
         .live
         .probe(output)
-        .expect("the face's probe on Clamp's out");
+        .expect("the face's probe on Scale's out");
     let dot_at = |app: &crate::App| {
         app.session
             .values
-            .line_live(clamp.0, 0)
+            .line_live(scale.0, 0)
             .and_then(|live| live.marks.iter().find(|mark| mark.main).map(|mark| mark.at))
     };
     let set = |app: &mut crate::App, last: f32| {
@@ -799,17 +793,17 @@ fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
 #[test]
 fn a_moving_number_line_draws_and_rebuilds_no_control() {
     let mut ui = Ui::open("../../examples/dev/number-lines.ron");
-    let clamp = ModuleId(6);
+    let scale = ModuleId(SCALE_TILE);
     let _ = ui
         .app_mut()
         .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
-            clamp.0,
+            scale.0,
         ])));
     let output = ui
         .app()
         .session
         .controller
-        .output(clamp, output!(level::CLAMP, "out"))
+        .output(scale, output!(level::SCALE, "out"))
         .unwrap();
     let probe = ui.app().session.engine.live.probe(output).expect("the face's probe");
     let set = |ui: &mut Ui, last: f32| {
@@ -839,7 +833,7 @@ fn a_moving_number_line_draws_and_rebuilds_no_control() {
     // A step the app takes at a 250 ms boundary: new marks.
     let generation = ui.app().session.values.generation();
     ui.app_mut().session.values.set_line_live(
-        clamp.0,
+        scale.0,
         0,
         loom_canvas::LineLive {
             words: vec!["Stepped.".to_string()],

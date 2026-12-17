@@ -35,7 +35,7 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 ## Panel
 
-9 by 2 grid units.
+8 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Toggle: **Invert** (`invert`)

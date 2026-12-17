@@ -30,7 +30,7 @@ None.
 
 ## Panel
 
-19 by 10 grid units.
+15 by 7 grid units.
 
 - Curve: the points of **Curve** (`curve`), read as phase and level
 

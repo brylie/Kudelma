@@ -38,7 +38,7 @@ Turns a number from 0 to 1 into one gate per bit: the code is the number times 2
 
 ## Panel
 
-5 by 2 grid units.
+3 by 3 grid units.
 
 - Number: **Bits** (`bits`)
 

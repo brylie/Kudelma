@@ -703,7 +703,7 @@ fn a_range_reaches_every_copy() {
     let mut ui = open(&text);
     go_inside(&mut ui, 1);
     turn_on(&mut ui);
-    pick(&mut ui, "Attack, knob");
+    pick(&mut ui, "Attack, number");
     let item = {
         let session = &ui.app().session;
         let item = session
@@ -759,7 +759,7 @@ fn a_range_clears_an_outer_one() {
     let mut ui = open(&text);
     go_inside(&mut ui, 1);
     turn_on(&mut ui);
-    pick(&mut ui, "Attack, knob");
+    pick(&mut ui, "Attack, number");
     let id = field(&ui, Row::High);
     ui.a11y_set_value(&id, "0.5");
     assert_eq!(
@@ -785,7 +785,7 @@ fn an_untouched_end_is_read_when_the_range_is_taken() {
     );
     let mut ui = open(&text);
     turn_on(&mut ui);
-    pick(&mut ui, "Rise, knob");
+    pick(&mut ui, "Rise, number");
     assert_ne!(text_of(&ui, Row::High), "", "High has an end of its own");
     type_in(&mut ui, Row::Low, "1");
     let session = &mut ui.app_mut().session;

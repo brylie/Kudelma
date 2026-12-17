@@ -48,13 +48,13 @@ Plays the held notes one at a time, in a pattern, at a rate.
 
 ## Panel
 
-18 by 8 grid units.
+18 by 9 grid units.
 
 - Select: **Pattern** (`pattern`)
-- Select: **Source** (`read`)
-- Select: **Mode** (`mode`)
-- Number: **Division** (`division`)
 - Number: **Octaves** (`octaves`)
+- Select: **Mode** (`mode`)
+- Select: **Source** (`read`)
+- Number: **Division** (`division`)
 - Number: **Voices** (`voices`)
 - Number: **Seed** (`seed`)
 - Knob: **Gate length** (`gate_length`)

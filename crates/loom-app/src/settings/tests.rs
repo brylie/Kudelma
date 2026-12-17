@@ -2249,3 +2249,29 @@ fn a_system_set_to_reduce_at_start_reaches_the_watchers() {
     let lights = ui.app().watched_lights().expect("lights on screen").lights;
     assert!(lights.iter().all(|entry| entry.reduced));
 }
+
+/// When the system asks for more contrast, each tile has its outline back,
+/// in the tile edge colour, over 3:1 on the canvas; with the usual contrast
+/// it has none (visual-system.md, Surfaces; ADR-0093).
+#[test]
+fn more_contrast_brings_back_each_tiles_outline() {
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/number-lines.ron");
+    let edge = loom_ui::paint::packed(loom_style::DARK.surfaces.tile_edge);
+    let outlines = |ui: &crate::ui_test::Ui| {
+        let app = ui.app();
+        loom_canvas::scene_shapes(&app.session.scene, app.canvas_model().drawn_style())
+            .iter()
+            .filter(|shape| shape.border() == edge && shape.border_width() > 0.0)
+            .count()
+    };
+    assert_eq!(outlines(&ui), 0, "the usual look: the shadow sets a tile apart");
+    ui.system_contrast(loom_ui::Contrast::More);
+    let tiles = ui.app().session.scene.modules().len();
+    assert_eq!(outlines(&ui), tiles, "one outline a tile");
+    assert!(
+        loom_style::measure::contrast_ratio(loom_style::DARK.surfaces.tile_edge, loom_style::DARK.surfaces.canvas)
+            >= 3.0
+    );
+    ui.system_contrast(loom_ui::Contrast::Standard);
+    assert_eq!(outlines(&ui), 0, "gone again");
+}

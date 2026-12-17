@@ -45,7 +45,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 
 ## Panel
 
-20 by 16 grid units.
+22 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)

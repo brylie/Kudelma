@@ -145,8 +145,8 @@ pub static BIQUAD: ModuleDescriptor = ModuleDescriptor {
             Widget::number(0, 0, "forward0"),
             Widget::number(5, 0, "forward1"),
             Widget::number(10, 0, "forward2"),
-            Widget::number(0, 3, "back1"),
-            Widget::number(5, 3, "back2"),
+            Widget::number(5, 3, "back1"),
+            Widget::number(10, 3, "back2"),
         ],
     )
     .spoken(spoken_line),

@@ -84,7 +84,7 @@ fn the_larger_grid_has_every_step_and_the_tile_stays() {
     let mut ui = open_in("length", (1440.0, 900.0));
     let (view, _) = drawn(&ui);
     assert_eq!((view.across, view.blocks()), (64, 4));
-    assert_eq!(ui.app().session.larger.zoom, 1.0);
+    assert_eq!(ui.app().session.larger.zoom, crate::style::LARGER_ZOOM_LEAST);
     let last = cell(&mut ui, 7, 63);
     assert!(last.width >= 24.0 && last.height >= 24.0, "{last:?}");
     let widget = grid_of(&ui, "length");
@@ -95,17 +95,20 @@ fn the_larger_grid_has_every_step_and_the_tile_stays() {
     }
 }
 
-/// One block draws as large as fits, up to 1.5 and never below 100%, and a
-/// grid of more blocks at 100% however much room there is.
+/// A grid draws as large as fits, from `larger_zoom_least` up to
+/// `larger_zoom`, of one block or more.
 #[test]
-fn one_block_draws_larger_where_it_fits() {
+fn a_grid_draws_as_large_as_fits() {
     let blocks = open_in("length", (2600.0, 2600.0));
-    assert_eq!(blocks.app().session.larger.zoom, 1.0);
+    assert_eq!(blocks.app().session.larger.zoom, crate::style::LARGER_ZOOM);
     let ui = open_in("scale", (1440.0, 900.0));
     assert_eq!(ui.app().session.larger.zoom, crate::style::LARGER_ZOOM);
     let ui = open_in("scale", (700.0, 420.0));
     let zoom = ui.app().session.larger.zoom;
-    assert!((1.0..crate::style::LARGER_ZOOM).contains(&zoom), "{zoom}");
+    assert!(
+        (crate::style::LARGER_ZOOM_LEAST..crate::style::LARGER_ZOOM).contains(&zoom),
+        "{zoom}"
+    );
 }
 
 /// The view opens with the keys inside the grid, on the first cell, and the
@@ -152,7 +155,7 @@ fn the_wheel_scrolls_the_blocks() {
     let _ = ui.move_to(view.center());
     wheel(&mut ui, -100.0);
     let after = cell(&mut ui, 0, 0);
-    assert_eq!((after.x, after.y), (before.x, before.y - 100.0));
+    assert!((after.x - before.x).abs() < 0.01 && (after.y - (before.y - 100.0)).abs() < 0.01);
     wheel(&mut ui, -9000.0);
     let last = cell(&mut ui, 7, 63);
     let end = view.y + view.height;
@@ -292,7 +295,8 @@ fn four_lanes_of_64_fit_a_window_900_high() {
     let size = four.larger_size().expect("a larger grid");
     let room = body(&mut ui);
     let margin = 2.0 * crate::style::LARGER_GRID_MARGIN;
-    assert!(size.height + margin <= room.height, "{size:?} in {room:?}");
+    let height = size.height * crate::style::LARGER_ZOOM_LEAST + margin;
+    assert!(height <= room.height, "{size:?} in {room:?}");
     let place = GridPlace::new(Point::ORIGIN, 0);
     assert!(four.cell_rect(place, 3, 63).y < size.height);
 }
@@ -508,7 +512,7 @@ fn the_names_show_whole_where_there_is_room() {
     settle(&mut ui);
     let (view, rect) = drawn(&ui);
     let zoom = ui.app().session.larger.zoom;
-    assert!(zoom >= 1.0);
+    assert!(zoom >= crate::style::LARGER_ZOOM_LEAST);
     assert!(
         rect.width * zoom <= body(&mut ui).width,
         "{rect:?}, {} units",

@@ -38,7 +38,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 ## Panel
 
-12 by 5 grid units.
+12 by 6 grid units.
 
 - Select: **Mode** (`mode`)
 - Select: **Distribution** (`distribution`)
