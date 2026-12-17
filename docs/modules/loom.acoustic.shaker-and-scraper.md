@@ -74,7 +74,7 @@ These instruments carry a rhythm by their accents: a few strong strokes among ma
 
 - **A harder stroke is brighter and sharper,** not only louder, because fast beads wake more of the high tones and land together.
 - **On the Tambourine, a strong stroke meets the palm.** Below about half Velocity you hear only the jingles. Near 100% you also hear the skin and the wooden rim.
-- **There and back:** let the gate last one sixteenth, and play an eighth apart. The end of each gate is the lighter stroke back, on the sixteenth between. If the [Clock](loom.clock.clock.md) swings, so does the stroke back.
+- **There and back:** let the gate last one sixteenth, and play an eighth apart. The end of each gate is the lighter stroke back, on the sixteenth between. For a stroke back that swings with a [Clock](loom.clock.clock.md), cable the Clock's **Phase** into the sequencer's **Phase**, with its **Division** at 1 and its **Gate length** at 100%. With the Clock's Trigger in **Clock**, the sequencer only knows how long the last step was, and the stroke back comes early.
 
 Open `patch-library/patches/shaken-groove.ron` for a whole bar of it: maracas, tambourine, güiro, clave, and hand drum.
 

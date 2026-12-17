@@ -26,7 +26,7 @@ Patch(
             "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
         }, position: Some((0.0, 420.0))),
         PatchModule(id: 3, kind: "loom.clock.clock@2", label: Some("Swung sixteenths"), params: {"note": "1/16", "swing": 0.58}, position: Some((0.0, 795.0))),
-        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Kalimba and bass"), params: {"read": "Clock", "type1": "Pitch", "type2": "Pitch", "type3": "Value", "length": 0.6}, data: {
+        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Kalimba and bass"), params: {"division": 1.0, "type1": "Pitch", "type2": "Pitch", "type3": "Value", "length": 0.6}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 3, 4, 6, 7, 10, 11, 14], values: [0.0, 0.0, 0.0, 0.5, 0.2917, 0.0, 0.4167, 0.125, 0.0, 0.0, 0.625, 0.5, 0.0, 0.0, 0.2917]),
                 Steps(on: [0, 3, 7, 10, 12], values: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.4167, 0.0, 0.2917]),
@@ -46,7 +46,7 @@ Patch(
         PatchModule(id: 15, kind: "loom.io.audio-out@1", position: Some((3240.0, 0.0))),
     ],
     cables: [
-        PatchCable(from: (3, "trigger"), to: (4, "clock")),
+        PatchCable(from: (3, "phase"), to: (4, "phase")),
         PatchCable(from: (4, "value1"), to: (5, "pitch")),
         PatchCable(from: (4, "gate1"), to: (5, "gate")),
         PatchCable(from: (4, "value2"), to: (8, "pitch")),

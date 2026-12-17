@@ -4,7 +4,8 @@
 // A hand drum plays an uneven rhythm. An Envelope Follower listens to it, and its level
 // goes to the Velocity of a cello, which is how fast its bow moves. So the cello
 // breathes with the drum: a hard stroke pulls the bow, and as the skin falls silent the
-// bow comes to rest.
+// bow comes to rest. Its Hair is at 0, so the string slips evenly under a bow that
+// hardly moves.
 //
 // A bow has a length. When it reaches its end it turns, and the cello's Turn output
 // fires. That strikes a singing bowl, so the bowl keeps the time of the bow, and not of
@@ -44,7 +45,7 @@ Patch(
         PatchModule(id: 7, kind: "loom.mod.envelope-follower@1", label: Some("Listens to the drum"), params: {"attack": 0.02, "release": 0.3, "gain": 8.0}, position: Some((1800.0, 0.0))),
         PatchModule(id: 8, kind: "loom.pitch.math@1", label: Some("Octave down"), params: {"octave": -2.0}, position: Some((1800.0, 240.0))),
         PatchModule(id: 9, kind: "loom.math.constant@1", label: Some("Bow on the string"), params: {"value": 1.0}, position: Some((1800.0, 495.0))),
-        PatchModule(id: 10, kind: "loom.acoustic.bowed-string@1", label: Some("Cello"), params: {"instrument": "Cello", "speed": 0.3}, position: Some((2175.0, 255.0))),
+        PatchModule(id: 10, kind: "loom.acoustic.bowed-string@1", label: Some("Cello"), params: {"instrument": "Cello", "speed": 0.3, "hair": 0.0}, position: Some((2175.0, 255.0))),
         PatchModule(id: 11, kind: "loom.pitch.math@1", label: Some("Two octaves up"), params: {"octave": 2.0}, position: Some((2175.0, 0.0))),
         PatchModule(id: 12, kind: "loom.acoustic.bars-and-bells@1", label: Some("Singing bowl"), params: {"instrument": "Singing bowl"}, position: Some((2535.0, 0.0))),
         PatchModule(id: 13, kind: "loom.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.1, "pan3": 0.5, "level1": 0.9, "level2": 1.0, "level3": 1.2}, position: Some((2865.0, 0.0))),

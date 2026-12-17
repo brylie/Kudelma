@@ -74,6 +74,7 @@ mod scale;
 mod scale_phase;
 mod selector_stereo;
 mod seq_lanes;
+mod shaken_groove;
 mod shapers;
 mod slice_map;
 mod slots;

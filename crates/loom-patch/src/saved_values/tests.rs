@@ -153,3 +153,28 @@ fn a_slot_holds_choices_by_name() {
         .to_string();
     assert!(place.contains("takes the name of a choice, not 1"), "{place}");
 }
+
+/// A bowed string's Technique is a name too. The list has changed its order once,
+/// so a patch that still has a place in it is refused, and never plays another
+/// technique.
+#[test]
+fn a_technique_by_number_is_refused() {
+    let text = |params: &str| {
+        format!(
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.acoustic.bowed-string@1", params: {{{params}}})])"#
+        )
+    };
+    let (controller, _) = load(&text("")).unwrap();
+    let descriptor = controller.graph().nodes().next().unwrap().1.descriptor;
+    let spec = descriptor.params.iter().find(|spec| spec.name == "technique").unwrap();
+    assert!(!spec.options.choices.is_empty());
+    for (place, name) in spec.options.choices.iter().enumerate() {
+        let (playing, _) = load(&text(&format!(r#""technique": {name:?}"#))).unwrap();
+        let value = playing.graph().nodes().next().unwrap().1.saved_param("technique");
+        assert_eq!(value, Some(SavedValue::from(*name)));
+        let refused = load(&text(&format!(r#""technique": {place}.0"#)))
+            .err()
+            .expect("a place in the list");
+        assert!(refused.to_string().contains("takes the name of a choice"), "{refused}");
+    }
+}

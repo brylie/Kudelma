@@ -43,6 +43,16 @@ fn step(sound: &[f32]) -> f32 {
 /// The usual viola.
 const VIOLA_PLAYED: Settings = Settings::usual(Instrument::Viola);
 
+/// The lowest note of each instrument.
+const LOWEST_NOTES: [(Instrument, f32); 6] = [
+    (Instrument::Violin, 196.0),
+    (Instrument::Viola, 130.81),
+    (Instrument::Cello, 65.41),
+    (Instrument::DoubleBass, 41.2),
+    (Instrument::ViolaDaGamba, 73.42),
+    (Instrument::Erhu, 293.66),
+];
+
 /// A string that nobody plays is silent, and so is one under a still bow.
 #[test]
 fn a_still_bow_is_silent() {
@@ -209,7 +219,12 @@ fn an_arm_bows_with_its_whole_weight_after_any_stroke() {
     };
     let long = after(Technique::Detache);
     assert!(long > 0.02, "{long}");
-    for short in [Technique::Martele, Technique::Spiccato] {
+    for short in [
+        Technique::Martele,
+        Technique::Staccato,
+        Technique::Spiccato,
+        Technique::Tremolo,
+    ] {
         let ratio = after(short) / long;
         assert!((0.9..1.1).contains(&ratio), "{short:?}: {ratio}");
     }
@@ -219,7 +234,7 @@ fn an_arm_bows_with_its_whole_weight_after_any_stroke() {
 /// step larger than the sound's own.
 #[test]
 fn a_stroke_hands_over_to_the_arm() {
-    for technique in [Technique::Martele, Technique::Spiccato] {
+    for technique in [Technique::Martele, Technique::Staccato, Technique::Spiccato] {
         let settings = Settings {
             technique,
             ..VIOLA_PLAYED
@@ -521,6 +536,84 @@ fn staccato_is_short() {
     }
 }
 
+/// The lowest note of each instrument has time to speak in a staccato stroke: it
+/// is at least half as loud as a long one gets.
+#[test]
+fn a_low_staccato_speaks() {
+    for (instrument, hz) in LOWEST_NOTES {
+        let loudest = |technique: Technique| {
+            let settings = Settings {
+                technique,
+                ..Settings::usual(instrument)
+            };
+            let sound = played(&mut Bowed::new(RATE, 1), &settings, hz, 48_000);
+            sound.chunks(2_400).map(size).fold(0.0, f32::max)
+        };
+        let ratio = loudest(Technique::Staccato) / loudest(Technique::Detache);
+        assert!(ratio > 0.5, "{instrument:?} at {hz} Hz: {ratio}");
+    }
+}
+
+/// A staccato stroke that is over stays over when the pitch falls: the bow does not
+/// come back to the string before the next note.
+#[test]
+fn a_falling_pitch_wakes_no_staccato() {
+    let settings = Settings {
+        technique: Technique::Staccato,
+        ..VIOLA_PLAYED
+    };
+    let mut bowed = Bowed::new(RATE, 1);
+    let _ = played(&mut bowed, &settings, 220.0, 12_000);
+    let mut pressed = bowed.state.arm.on;
+    for _ in 0..12_000 {
+        let _ = bowed.tick(&settings, held(41.2));
+        let now = bowed.state.arm.on;
+        assert!(now <= pressed, "the bow came back: {now} after {pressed}");
+        pressed = now;
+    }
+}
+
+/// An arm that moves long after a short or a trembling stroke starts the string as
+/// gently as it does after a long one.
+#[test]
+fn an_arm_starts_gently_after_any_stroke() {
+    let quickest = |technique: Technique| {
+        let settings = Settings {
+            technique,
+            ..Settings::usual(Instrument::DoubleBass)
+        };
+        let mut bowed = Bowed::new(RATE, 1);
+        let rest = Play {
+            hz: 41.2,
+            ..Play::default()
+        };
+        let _ = played(&mut bowed, &settings, 41.2, 24_000);
+        let _ = more(&mut bowed, &settings, rest, 48_000);
+        // The arm jumps into a steady, slow stroke.
+        let mut last = bowed.state.arm.speed;
+        (0..9_600)
+            .map(|i| {
+                let arm = (i as f32 / RATE * 0.5).min(1.0);
+                let _ = bowed.tick(&settings, Play { arm, ..rest });
+                let now = bowed.state.arm.speed;
+                let gains = (now - last).abs() * RATE;
+                last = now;
+                gains
+            })
+            .fold(0.0, f32::max)
+    };
+    let long = quickest(Technique::Detache);
+    for technique in [
+        Technique::Martele,
+        Technique::Staccato,
+        Technique::Spiccato,
+        Technique::Tremolo,
+    ] {
+        let found = quickest(technique);
+        assert!(found < 1.1 * long, "{technique:?}: {found} m/s² against {long}");
+    }
+}
+
 /// A high harmonic is much softer than the note itself, on every instrument.
 #[test]
 fn a_high_harmonic_is_soft() {
@@ -541,14 +634,7 @@ fn a_high_harmonic_is_soft() {
 /// the lowest note of each instrument. The body alone lets no push of the bow through.
 #[test]
 fn a_heavy_bow_still_speaks() {
-    for (instrument, hz) in [
-        (Instrument::Violin, 196.0),
-        (Instrument::Viola, 130.81),
-        (Instrument::Cello, 65.41),
-        (Instrument::DoubleBass, 41.2),
-        (Instrument::ViolaDaGamba, 73.42),
-        (Instrument::Erhu, 293.66),
-    ] {
+    for (instrument, hz) in LOWEST_NOTES {
         let settings = Settings {
             weight: 1.5,
             body: 1.0,
