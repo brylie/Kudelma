@@ -195,10 +195,10 @@ For the parameters of modules a player can add, the label says what the control 
 
 A parameter with choices is saved as the name the player sees, in quotes: `"shape": "Triangle"`, `"loop": "On"` ([ADR-0092](../adr/0092-a-patch-file-names-a-choice.md)). *Why:* a list can then be put in another order, or grow in the middle, and every patch still means the same choice.
 
-1. **It holds everywhere a file keeps a parameter's value:** a module's `params`, the `params` of a sub-patch instance whose exposed item is a choice, what a slot holds, and the clipboard. The engine, the control channel, a control range, a modulation depth, a MIDI range, and a sub-patch's spread use the number, which is the place in the list.
-2. **A value that does not fit stops the patch from loading,** with a message that names the module, the parameter, and what it takes. That is a name the list does not have, a number on a parameter with choices, or a name on a parameter without. *Why not take the nearest or the default:* the patch would play something nobody chose, and the next save would keep it.
+1. **It holds everywhere a file keeps a parameter's value:** a module's `params`, the `params` of a sub-patch instance whose exposed item is a choice, what a slot holds, what an empty slot keeps for its next part, and the clipboard. The engine, the control channel, a control range, a modulation depth, a MIDI range, and a sub-patch's spread use the number, which is the place in the list.
+2. **A value that does not fit stops the patch from loading,** with a message that names the module, the parameter, and what it takes. That is a name the list does not have, a number on a parameter with choices, or a name on a parameter without. A value that an empty slot keeps has to fit one of the parts that can go in it. A paste is refused in the same words, and then adds nothing. *Why not take the nearest or the default:* the patch would play something nobody chose, and the next save would keep it.
 3. **A part swapped into a slot keeps its own value** where it has no choice of the name the part before it had. *Why:* parts differ, and a swap during a performance is never refused for it.
-4. **A module this build does not know keeps its names as the file wrote them** ([unknown modules](unknown-modules.md)).
+4. **A module this build does not know keeps its names as the file wrote them** ([unknown modules](unknown-modules.md)), also through copy and paste, and behind the tile of a sub-patch. An empty slot that held one, or a sub-patch, keeps what it got from it without a check, as such a part can have a list of its own.
 5. **No two choices of one parameter have the same name.** The registry refuses the module.
 6. **Renaming or removing a choice breaks the patches that use it.** Before the first release, change every patch in the same pull request.
 
@@ -220,6 +220,7 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 - [x] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry). Implemented: `saved_values_follow_their_unit`.
 - [x] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test). Implemented: `a_percent_reads_the_value_times_100`.
 - [x] A choice is saved and read by its name, also through nested sub-patches, and a list in another order gives the same choice (`saved_values/tests.rs` in `loom-patch`, `saved_value/tests.rs` in `loom-core`).
+- [x] A tile's choice comes back from copy and paste, also behind an unknown module, and a part's choice comes back from a swap out and in (`clipboard/tests/choices.rs` in `loom-app`, `saved_values/tests.rs`).
 - [x] A name the list does not have, a number on a parameter with choices, and a name on a parameter without are refused, with the reason (the same tests).
 - [x] Two choices with the same name are refused by the registry (`descriptor/param/tests.rs`).
 - [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.

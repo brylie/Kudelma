@@ -49,6 +49,12 @@ pub const COULD_NOT_READ: &str = "Couldn't read the clipboard";
 /// A trailing RON comment retains placeholder ports that have no copied link.
 const PORTS_COMMENT: &str = "// LoomDSP placeholder ports: ";
 
+/// Why a value in the text does not fit, with the id its module has there, in
+/// the words that loading a patch uses.
+fn bad_value(module: u32, problem: String) -> String {
+    PatchError::BadValue { module, problem }.to_string()
+}
+
 /// A trailing RON comment says that the copied tiles had audio, which the text
 /// does not hold (clipboard.md, Audio).
 const NO_AUDIO_COMMENT: &str = "// LoomDSP: copied without audio";
@@ -692,8 +698,15 @@ impl Group {
                 continue;
             }
             if let Some(key) = &module.subpatch {
-                if !patch.subpatches.contains_key(key) {
+                let Some(definition) = patch.subpatches.get(key) else {
                     return Err(format!("there is no sub-patch `{key}`"));
+                };
+                // Refused here as a load refuses it, before anything is added.
+                if definition.mode == loom_patch::Mode::Select
+                    && let Some(value @ SavedValue::Choice(_)) = module.params.get(loom_patch::modes::MEMBER_PARAM)
+                {
+                    let problem = format!("`{}` takes a number, not {value}", loom_patch::modes::MEMBER_PARAM);
+                    return Err(bad_value(module.id, problem));
                 }
                 members.push(Member::Instance(InstanceMember {
                     id: module.id,
@@ -1328,13 +1341,26 @@ impl Group {
                             continue;
                         };
                         let node = controller.graph().node(target.module);
+                        if node.is_some_and(|node| node.unknown.is_some()) {
+                            // A placeholder keeps the value as the text has it
+                            // (unknown-modules.md), held to a range as a load
+                            // holds it.
+                            let kept = match (saved.number(), target.range) {
+                                (Some(value), Some((min, max))) => SavedValue::Number(value.clamp(min, max)),
+                                _ => saved.clone(),
+                            };
+                            controller.set_unknown_param(target.module, &target.param, kept);
+                            continue;
+                        }
                         let spec = node.and_then(|node| {
                             let index = node.parameter_index(&target.param)?;
                             node.descriptor.params.get(index)
                         });
                         let spec = spec
                             .ok_or_else(|| format!("module {} has no parameter `{}`", target.module, target.param))?;
-                        let value = spec.read_saved(saved)?;
+                        let value = spec
+                            .read_saved(saved)
+                            .map_err(|problem| bad_value(instance.id, problem))?;
                         let value = target.range.map_or(value, |(min, max)| value.clamp(min, max));
                         controller
                             .set_param_named(target.module, &target.param, value)

@@ -53,7 +53,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ### Curves
 
-`curve` is a select list of seven names. Choices are saved by number, so curves are listed in the order they are built, and Drawn is added last as the eighth when it is built. Each curve `f` has slope 1 at 0, except Harmonic, so a quiet signal passes at its own level.
+`curve` is a select list of seven names. [Choices go by name](port-and-parameter-text.md#choices-go-by-name), so a patch keeps its curve when Drawn joins the list as the eighth. Each curve `f` has slope 1 at 0, except Harmonic, so a quiet signal passes at its own level.
 
 | # | Curve | `f(x)` | Antiderivative `F(x)` | Its sound |
 |---|---|---|---|---|

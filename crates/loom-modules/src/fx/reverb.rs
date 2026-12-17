@@ -43,7 +43,8 @@ use loom_dsp::slew::Slew;
 use loom_rt::Smoothed;
 use text::{spoken_line, tail_preview};
 
-/// The modes, saved by number in the order they are built (rule 9).
+/// The modes. A patch names its mode, and the numbers below are the places here
+/// (rule 9).
 const MODES: &[&str] = &["Room", "Hall", "Plate", "Cloud", "Spring", "Shimmer"];
 /// Hall, the default.
 const HALL: f32 = 1.0;

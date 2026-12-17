@@ -31,7 +31,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 
 ### Modes
 
-`mode` is a select list. Choices are saved by number, so modes are listed in the order they are built.
+`mode` is a select list. [Choices go by name](port-and-parameter-text.md#choices-go-by-name), so a patch keeps its mode wherever a later one goes in the list.
 
 | # | Mode | Its sound |
 |---|---|---|

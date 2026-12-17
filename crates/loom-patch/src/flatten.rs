@@ -915,6 +915,11 @@ fn flatten_level(
                 return Err(bad(format!("module {part} is already the part of slot {other}")));
             }
         }
+        if slot.part.is_none()
+            && let Some(saved) = &module.slot
+        {
+            fits_a_part(ctx, slot.role, saved).map_err(bad)?;
+        }
         if let Some(held) = module.slot.as_ref().map(|s| &s.held) {
             for (key, held) in held {
                 if let crate::PartKey::SubPatch(key) = key
@@ -1320,6 +1325,44 @@ fn held_to(
         Some((spec, Ok(number))) => spec.saved(number.clamp(range.0, range.1)),
         _ => value.clone(),
     }
+}
+
+/// Checks the role values that the empty slot `saved` keeps: at least one of the
+/// modules that fill `role` takes each. A part that has left the slot, and that
+/// is a sub-patch or a module this build does not know, may have had a list of
+/// its own, so a slot that holds one is left alone. So is a name the role does
+/// not have.
+fn fits_a_part(ctx: &Context<'_>, role: &RoleDescriptor, saved: &crate::Slot) -> Result<(), String> {
+    let own_list = saved.held.keys().any(|key| match key {
+        crate::PartKey::Module(kind) => ctx.registry.resolve(kind).is_err(),
+        crate::PartKey::SubPatch(_) => true,
+    });
+    if own_list {
+        return Ok(());
+    }
+    for (name, value) in &saved.values {
+        if role.param(name).is_none() {
+            continue;
+        }
+        let mut problem = None;
+        let fits = ctx.registry.parts_of(role.id).into_iter().any(|part| {
+            let spec = part
+                .fills(role.id)
+                .and_then(|fills| part.params.get(part.param_index(&fills.own_param(name))?));
+            match spec.map(|spec| spec.read_saved(value)) {
+                Some(Ok(_)) => true,
+                Some(Err(why)) => {
+                    problem.get_or_insert(why);
+                    false
+                }
+                None => false,
+            }
+        });
+        if let (false, Some(why)) = (fits, problem) {
+            return Err(format!("no part takes a value it keeps: {why}"));
+        }
+    }
+    Ok(())
 }
 
 /// The parameter `name` of a part a slot holds, or `None` when it has none.

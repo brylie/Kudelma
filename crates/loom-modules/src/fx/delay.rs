@@ -50,8 +50,8 @@ fn feedback_read(params: &[f32]) -> f64 {
     (f64::from(params[Delay::FEEDBACK].clamp(0.0, 1.0)) * 1e6).round() / 1e6
 }
 
-/// The modes, in the order they are built, so a later mode never moves an
-/// earlier one (delay-effect.md, Modes).
+/// The modes. A patch names its mode, and the numbers below are the places here
+/// (delay-effect.md, Modes).
 const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog", "Reverse", "Shimmer"];
 /// The mode numbers.
 const CLEAN: u32 = 0;

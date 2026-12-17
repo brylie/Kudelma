@@ -3,6 +3,8 @@ use loom_core::{EngineConfig, EngineParts, LoomError, MidiControl, create_engine
 use loom_core::{OutputRef, ParamRange};
 use loom_modules::{io, level, mix, osc, phase};
 
+mod choices;
+
 fn parts() -> EngineParts {
     create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0))
 }

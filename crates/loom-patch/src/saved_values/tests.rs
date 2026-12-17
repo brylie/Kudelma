@@ -153,3 +153,63 @@ fn a_slot_holds_choices_by_name() {
         .to_string();
     assert!(place.contains("takes the name of a choice, not 1"), "{place}");
 }
+
+/// A part that goes out of its slot and comes back has the choice it had.
+#[test]
+fn a_part_keeps_its_choice_through_a_swap() {
+    let list = HELD
+        .params
+        .iter()
+        .find(|spec| !spec.options.choices.is_empty())
+        .unwrap();
+    let choice = list.options.choices[1];
+    assert_ne!(list.saved(list.default), SavedValue::from(choice));
+    let text = format!(
+        r#"Patch(version: 1, modules: [
+            PatchModule(id: 1, kind: {:?}, params: {{{:?}: {choice:?}}}),
+            PatchModule(id: 2, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(1)))),
+        ])"#,
+        HELD.kind(),
+        list.name
+    );
+    let (mut controller, mut hierarchy) = load(&text).unwrap();
+    let slot = hierarchy.id_at(&crate::ModulePath::root(), 2).unwrap();
+    let layout = |_: u32| Layout::default();
+    for kind in [loom_modules::filter::SVF.kind(), HELD.kind()] {
+        hierarchy.swap_to_module(&mut controller, &layout, slot, &kind).unwrap();
+        hierarchy.finish_all_fades(&mut controller);
+        hierarchy.sync(&mut controller).unwrap();
+        controller.commit().unwrap();
+    }
+    let saved = written(&(controller, hierarchy));
+    let part = saved.modules.iter().find(|m| m.kind == HELD.kind()).unwrap();
+    assert_eq!(part.params[list.name], SavedValue::from(choice));
+}
+
+/// An empty filter slot that has this as well as its role.
+fn empty_slot(rest: &str) -> String {
+    format!(
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.slot@1",
+            slot: Some(Slot(role: "loom.role.filter@1", {rest})))])"#
+    )
+}
+
+/// A value that an empty slot keeps for its next part has to fit one of the parts
+/// that can go in it, or the patch does not load. After a part that this build does
+/// not know, nobody can say, so the value stays.
+#[test]
+fn an_empty_slot_refuses_a_value_that_fits_no_part() {
+    assert!(load(&empty_slot(r#"values: {"cutoff": 640.0}"#)).is_ok());
+    let error = load(&empty_slot(r#"values: {"cutoff": "Wobble"}"#))
+        .err()
+        .expect("no filter has it")
+        .to_string();
+    assert!(
+        error.contains("slot 1: ") && error.contains("`cutoff` takes a number, not \"Wobble\""),
+        "{error}"
+    );
+    let unknown = r#"held: {Module("future.filter@1"): Held()}, values: {"cutoff": "Wobble"}"#;
+    let saved = written(&load(&empty_slot(unknown)).unwrap());
+    let kept = &saved.modules[0].slot.as_ref().unwrap().values;
+    assert_eq!(kept["cutoff"], SavedValue::from("Wobble"));
+}
