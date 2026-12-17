@@ -40,6 +40,22 @@ class NameChoices(unittest.TestCase):
             modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d"), params: {"Speed": 1.0, "Wave": 0.0})])"""
         self.assertEqual(rewrite("a.ron", text)[0], text.replace('"Wave": 0.0', '"Wave": "Sine"'))
 
+    def test_what_a_slot_holds_is_named(self):
+        """A part that is out, a module or a sub-patch, and a tile's value that goes through a slot."""
+        text = """Patch(version: 1, subpatches: {"d": SubPatch(
+            exposed: [Exposed(name: "Wave", module: 1, param: "shape")],
+            modules: [PatchModule(id: 1, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2),
+                held: {Module("loom.mod.lfo@1"): Held(params: {"rate": 1.0, "shape": 1.0}),
+                       SubPatch("e"): Held(params: {"Form": 0.0})}))),
+                PatchModule(id: 2, kind: "loom.mod.lfo@1")]),
+            "e": SubPatch(exposed: [Exposed(name: "Form", module: 1, param: "shape")],
+                modules: [PatchModule(id: 1, kind: "loom.mod.lfo@1")])},
+            modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d"), params: {"Wave": 1.0})])"""
+        new, notes = rewrite("a.ron", text)
+        expected = text.replace('"shape": 1.0', '"shape": "Triangle"').replace('"Form": 0.0', '"Form": "Sine"')
+        self.assertEqual(new, expected.replace('"Wave": 1.0', '"Wave": "Triangle"'))
+        self.assertEqual(notes, [])
+
     def test_a_number_past_the_list_is_listed(self):
         """A number that is no choice stays, and is said."""
         text = 'Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"shape": 7.0})])'

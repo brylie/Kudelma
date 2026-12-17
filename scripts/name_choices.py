@@ -9,11 +9,12 @@ Usage:
 `scripts/name-choices.json` holds every list as it was when the numbers were
 written, keyed by `kind|parameter`: the number of the first choice, and the
 names. A patch from a branch that puts a list in another order needs that
-branch's list there first.
+branch's list there first: edit the list's line by hand.
 
 It edits the text in place, so comments and layout stay. It names the values
 of a module, of a part a slot holds, and of a sub-patch instance, whose
-parameters it follows through what the definition exposes. A second run
+parameters it follows through what the definition exposes. A slot's own
+`values` need nothing: they are its role's, and no role has a list. A second run
 changes nothing, because a name is not a number. It lists each number that is
 no choice, and leaves it.
 
@@ -25,7 +26,7 @@ import os
 import re
 import sys
 
-from rename_keys import ROOT, Edits, Reader, RonError, tracked_files, walk
+from rename_keys import ROOT, Edits, Reader, RonError, slot_role, tracked_files, walk
 
 TABLE = os.path.join(ROOT, "scripts", "name-choices.json")
 NUMBER = r"-?\d[\d_]*(?:\.\d*)?"
@@ -43,10 +44,24 @@ def name_of(table, key, text):
     return names[at] if 0 <= at < len(names) else False
 
 
-def key_behind(definitions, modules, module, param, depth=0):
-    """`kind|parameter` behind `param` of `module`, through sub-patches, or None."""
+def slot_of(module):
+    """The `Slot(...)` of a slot module, or None."""
+    return module.field("slot").items[0] if slot_role(module) else None
+
+
+def key_behind(table, definitions, modules, module, param, depth=0):
+    """`kind|parameter` behind `param` of `module`, through slots and sub-patches, or None."""
     if depth > 20:
         return None
+    slot = slot_of(module)
+    if slot is not None:
+        part = slot.field("part")
+        if part is None or not part.items:
+            return None
+        part = next((m for m in modules if m.field("id").value == part.items[0].value), None)
+        # A role names its parameter; no role has one with choices, so a name
+        # that a module's own list has is that module's.
+        return key_behind(table, definitions, modules, part, param, depth + 1) if part else None
     sub = module.field("subpatch")
     if sub is None or not sub.items:
         kind = module.field("kind")
@@ -60,12 +75,39 @@ def key_behind(definitions, modules, module, param, depth=0):
         members = level.field("modules").items
         for member in members:
             if member.field("id").value == item.field("module").value:
-                return key_behind(definitions, members, member, inner.value, depth + 1)
+                return key_behind(table, definitions, members, member, inner.value, depth + 1)
+    return None
+
+
+def name_values(params, key_of, table, edits, notes):
+    """Names the numbers of one RON map, `key_of` giving `kind|parameter` for a name."""
+    for key, value in params.items if params else []:
+        if value.kind != "num":
+            continue
+        behind = key_of(key.value)
+        name = name_of(table, behind, value.value)
+        if name:
+            edits.put(value.start, value.end, f'"{name}"')
+        elif name is False:
+            notes.append(f"{behind} {value.value}")
+
+
+def part_key(table, definitions, part, param):
+    """`kind|parameter` behind `param` of a part a slot holds: `Module("…")` or `SubPatch("…")`."""
+    if part.name == "Module":
+        return f"{part.items[0].value}|{param}"
+    level = definitions.get(part.items[0].value)
+    exposed = level.field("exposed") if level else None
+    for item in exposed.items if exposed else []:
+        if item.field("name").value == param and item.field("param") is not None:
+            members = level.field("modules").items
+            member = next((m for m in members if m.field("id").value == item.field("module").value), None)
+            return key_behind(table, definitions, members, member, item.field("param").value) if member else None
     return None
 
 
 def name_instances(text, table, notes):
-    """Names the values of every sub-patch instance in one patch text."""
+    """Names the values of every sub-patch instance, and of what every slot holds, in one patch text."""
     root = Reader(text).value()
     edits = Edits()
     definitions = {}
@@ -76,18 +118,17 @@ def name_instances(text, table, notes):
     for level in (n for n in walk(root) if n.kind == "struct" and n.name in ("Patch", "SubPatch")):
         modules = level.field("modules")
         for module in modules.items if modules else []:
-            params = module.field("params") if module.kind == "struct" else None
-            if params is None or module.field("subpatch") is None:
+            if module.kind != "struct":
                 continue
-            for key, value in params.items:
-                if value.kind != "num":
-                    continue
-                behind = key_behind(definitions, modules.items, module, key.value)
-                name = name_of(table, behind, value.value)
-                if name:
-                    edits.put(value.start, value.end, f'"{name}"')
-                elif name is False:
-                    notes.append(f"{behind} {value.value}")
+            if module.field("subpatch") is not None:
+                found = lambda name, m=module, ms=modules.items: key_behind(table, definitions, ms, m, name)  # noqa: E731
+                name_values(module.field("params"), found, table, edits, notes)
+            slot = slot_of(module)
+            held = slot.field("held") if slot is not None else None
+            for part, kept in held.items if held else []:
+                if kept.kind == "struct":
+                    found = lambda name, p=part: part_key(table, definitions, p, name)  # noqa: E731
+                    name_values(kept.field("params"), found, table, edits, notes)
     return edits.apply(text)
 
 
