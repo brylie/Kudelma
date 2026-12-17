@@ -27,8 +27,9 @@ pub struct Shape {
     fill: [f32; 4],
     border: [f32; 4],
     params: [f32; 4],
-    /// The blur of a soft shadow's edge, in the units of `rect`, then
-    /// unused room; 0 for a box with a crisp edge.
+    /// The blur of a soft shadow's edge, in the units of `rect`, 0 for a
+    /// crisp edge; a raised body's shading and the opacity of its light top
+    /// line; and how far a sunk body's inner shade reaches.
     soft: [f32; 4],
 }
 
@@ -53,6 +54,24 @@ impl Shape {
         let mut shape = Self::new(rect, radius, colour, Color::TRANSPARENT, 0.0);
         shape.soft[0] = blur.max(0.0);
         shape
+    }
+
+    /// The same box as a raised body: its fill is lighter at the top by the
+    /// share `shade` and darker at the foot by as much, with a light line
+    /// along its top edge at the opacity `light`.
+    #[must_use]
+    pub fn raised(mut self, shade: f32, light: f32) -> Self {
+        self.soft[1] = shade;
+        self.soft[2] = light;
+        self
+    }
+
+    /// The same box as a sunk body: its top edge shades the fill under it
+    /// over `reach`, in the units of its rect.
+    #[must_use]
+    pub fn sunk(mut self, reach: f32) -> Self {
+        self.soft[3] = reach;
+        self
     }
 
     /// The same box turned by `angle` radians, clockwise on screen, about

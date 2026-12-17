@@ -54,6 +54,10 @@ struct ShapeIn {
     // corner radius and border width (host units), minimum border (physical px), and angle (radians).
     @location(3) params: vec4<f32>,
     // x: the blur of a soft shadow's edge (host units), 0 for a crisp edge.
+    // y: how much lighter the fill is at the top than in the middle, and
+    // darker at the foot, as a share of it: a raised body.
+    // z: the opacity of a raised body's light top line.
+    // w: how far a sunk body's inner shade reaches from its top (host units).
     @location(4) soft: vec4<f32>,
 };
 
@@ -69,6 +73,9 @@ struct ShapeOut {
     @location(4) radius_border: vec2<f32>,
     // The blur of a soft shadow's edge in physical pixels, 0 for a crisp edge.
     @location(5) blur: f32,
+    // A raised body's shading and top line, and a sunk one's reach in
+    // physical pixels.
+    @location(6) relief: vec3<f32>,
 };
 
 @vertex
@@ -101,6 +108,7 @@ fn vs_shape(@builtin(vertex_index) vi: u32, shape: ShapeIn) -> ShapeOut {
     }
     result.radius_border = vec2<f32>(min(shape.params.x * px, min(half_size.x, half_size.y)), border);
     result.blur = blur;
+    result.relief = vec3<f32>(shape.soft.yz, shape.soft.w * px);
     return result;
 }
 
@@ -118,10 +126,23 @@ fn fs_shape(v: ShapeOut) -> @location(0) vec4<f32> {
         discard;
     }
     var colour = v.fill;
+    if (v.relief.x > 0.0) {
+        // Raised: light falls from above, and catches the top edge.
+        let down = v.local.y / v.half_size.y;
+        let line = v.relief.y * clamp(1.0 - (v.local.y + v.half_size.y) / px_per_world(), 0.0, 1.0);
+        colour = vec4<f32>(mix(colour.rgb * (1.0 - v.relief.x * down), vec3<f32>(1.0), line), colour.a);
+    }
+    if (v.relief.z > 0.0) {
+        // Sunk: the top edge shades the body under it.
+        let under = v.local - vec2<f32>(0.0, v.relief.z * 0.5);
+        let p = abs(under) - v.half_size + vec2<f32>(r);
+        let e = length(max(p, vec2<f32>(0.0))) + min(max(p.x, p.y), 0.0) - r;
+        colour = vec4<f32>(colour.rgb * (1.0 - 0.45 * smoothstep(-v.relief.z * 0.5, v.relief.z * 0.5, e)), colour.a);
+    }
     let b = v.radius_border.y;
     if (b > 0.0) {
         let t = clamp(d + b + 0.5, 0.0, 1.0);
-        colour = mix(v.fill, v.border, t);
+        colour = mix(colour, v.border, t);
     }
     return premultiply(colour, coverage);
 }
