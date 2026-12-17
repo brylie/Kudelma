@@ -130,11 +130,11 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 154 | 108 |
+| M3 | 155 | 109 |
 | M3.5 | 24 | 14 |
 | M4 | 27 | 4 |
-| **Total** | **264** | **127** |
+| **Total** | **265** | **128** |
 
-62 of the types are ideas.
+63 of the types are ideas.
 Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted.
 <!-- catalogue-summary end -->
