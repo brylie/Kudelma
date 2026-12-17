@@ -28,7 +28,7 @@ A harder pluck is louder and also brighter. The String model makes the burst thr
 
 ## A real pluck
 
-A burst of noise is a stand-in. A finger does something simpler: it pulls the string aside at one place and lets go. That corner splits in two, and they run apart, one each way. The bridge feels a push that lasts as long as the pluck is far from it. So a pluck near the bridge gives a short push, which is bright, and one in the middle a long push, which is round. A soft fingertip lets go slowly and rounds the corners, and a pick does not. Plucked String starts the loop with this push.
+A burst of noise is a stand-in. A finger does something simpler: it pulls the string aside at one place and lets go. That corner splits in two, and they run apart, one each way. The bridge feels a push that lasts as long as the pluck is far from it. So a pluck near the bridge gives a short push, which is bright, and one in the middle a long push, which is round. A soft fingertip lets go slowly and rounds the corners, and a pick does not. The string pulls the bridge back, too, for the rest of each turn, so over one turn the two cancel. A push alone would leave the sound leaning to one side for as long as the note rings, which nobody hears but which uses up room in the mix. Plucked String starts the loop with this push and the pull back.
 
 ## Two directions
 
