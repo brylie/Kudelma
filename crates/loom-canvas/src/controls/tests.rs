@@ -1872,7 +1872,10 @@ fn a_pads_ring_hugs_its_square() {
         let letters = rect.y + rect.height - (GRID + crate::tile_text::LABEL_SIZE) * 0.5;
         assert!(ring.y + ring.height <= letters, "clear of the caption at {letters}");
         // The stroke covers neither modulation bar, at 100% and below,
-        // where a stroke in screen pixels is wider in canvas units.
+        // where a stroke in screen pixels is wider in canvas units, while
+        // there is room above the caption: down to the default zoom, 82%.
+        // Further out the caption keeps its room, and the stroke may lie on
+        // the bottom bar, a fraction of a pixel on screen.
         let side = xy_bar(area, ControlPart::Second, 0.0, 1.0, style);
         let under = xy_bar(area, ControlPart::Main, 0.0, 1.0, style);
         for zoom in [1.0, 0.82, 0.5, 0.25] {
@@ -1884,10 +1887,13 @@ fn a_pads_ring_hugs_its_square() {
                 "at {zoom}: {ring:?} clear of {side:?}"
             );
             let foot = ring.y + ring.height;
-            assert!(
-                foot - stroke >= under.y + under.height - 0.001,
-                "at {zoom}: {ring:?} clear of {under:?}"
-            );
+            assert!(foot <= letters + 0.001, "at {zoom}: clear of the caption at {letters}");
+            if zoom >= 0.82 {
+                assert!(
+                    foot - stroke >= under.y + under.height - 0.001,
+                    "at {zoom}: {ring:?} clear of {under:?}"
+                );
+            }
             assert!(
                 area.y - ring.y - stroke >= style.chrome.focus.gap * px - 0.001,
                 "at {zoom}"

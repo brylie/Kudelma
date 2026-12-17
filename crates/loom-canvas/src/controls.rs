@@ -1736,16 +1736,22 @@ pub fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -
 /// bottom edges, for a stroke `focus.width * px` wide, where `px` is one
 /// screen pixel in canvas units. The stroke is drawn in screen pixels, so
 /// below 100% zoom it is wider in canvas units, and the ring stands further
-/// out so the stroke still covers neither bar.
+/// out so the stroke still covers neither bar. Its foot never passes the
+/// top of the caption's letters: far out, where the room under the bottom
+/// bar runs out, the caption keeps its room and the stroke may lie on the
+/// bottom bar.
 pub(crate) fn xy_focus_ring(rect: Rect, px: f32, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
     let area = xy_area(rect, style);
     let stroke = style.chrome.focus.width * px;
     let away = controls.xy_bar_away + controls.xy_bar * 0.5 + stroke;
     let over = style.chrome.focus.gap * px + stroke;
+    let top = area.y - over;
+    let letters = rect.y + rect.height - (GRID + crate::tile_text::LABEL_SIZE) * 0.5;
+    let foot = (area.y + area.height + away).min(letters);
     Rect::new(
-        Point::new(area.x - away, area.y - over),
-        Size::new(area.width + 2.0 * away, area.height + over + away),
+        Point::new(area.x - away, top),
+        Size::new(area.width + 2.0 * away, foot - top),
     )
 }
 
