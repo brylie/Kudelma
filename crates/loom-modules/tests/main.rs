@@ -86,6 +86,7 @@ mod strum;
 mod subpatches;
 mod sync;
 mod synth_voice;
+mod tours;
 mod transport;
 mod transport_readers;
 mod tremolo;

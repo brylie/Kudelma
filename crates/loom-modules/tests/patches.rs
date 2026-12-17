@@ -195,6 +195,26 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("shaken-groove") => (115_200, &[]),
         // 2 s holds one swing of the arm, there and back, under the section's first note.
         Some("arm-on-an-lfo") => (96_000, &[]),
+        // 1 s holds the first strikes of the garden's four players.
+        Some("mallet-garden") => (48_000, &[]),
+        // 1 s holds the first three notes of each tour. The order of the
+        // instruments is checked in `tests/tours.rs`.
+        Some("eight-bells-one-tune" | "six-plucked-strings-one-tune" | "six-bowed-strings-one-tune") => (48_000, &[]),
+        // 1.5 s holds the first strum at 84 BPM, and the start of the second.
+        Some("harp-lute-and-guitar") => (72_000, &[]),
+        // 2 s holds two of the cellos' plucks under the bows, at 76 BPM.
+        Some("pizzicato-and-bow") => (96_000, &[]),
+        // 2 s holds the first chord at 80 BPM, up to the tambourine.
+        Some("pocket-orchestra") => (96_000, &[]),
+        // 1.5 s holds four strokes of the drum at 90 BPM, and the cello that
+        // follows it. The bow first turns at 6 s.
+        Some("drum-draws-the-bow") => (72_000, &[]),
+        // 2 s holds the plates as the first bow stroke wakes them.
+        Some("bowed-plates") => (96_000, &[]),
+        // 1.2 s holds two beats at 102 BPM.
+        Some("kalimba-machine") => (57_600, &[]),
+        // 2 s holds the first half of the beat at 112 BPM, with every drum.
+        Some("six-drums-and-sleigh-bells") => (96_000, &[]),
         // 1 s holds two beats: four of Markov's eighth notes on the string.
         Some("markov-strings") => (48_000, &[]),
         // 2 s holds the first chord's 1.5 s swell. The slow moves of the
@@ -349,6 +369,8 @@ const HUNDREDTH: Span = (-0.01, 0.01);
 const ONE: Span = (-1.0, 1.0);
 /// -5 to 5, the first listed range that holds a factor of 3 or 4.
 const FIVE: Span = (-5.0, 5.0);
+/// -10 to 10, the widest, for a gain of 10.
+const TEN: Span = (-10.0, 10.0);
 /// 0 to 1, for a depth that never flips.
 const UNIT: Span = (0.0, 1.0);
 
@@ -441,6 +463,12 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
+    ("patch-library/patches/bowed-plates.ron", &[6], TENTH, ONE),
+    ("patch-library/patches/bowed-plates.ron", &[9], TEN, ONE),
+    ("patch-library/patches/pizzicato-and-bow.ron", &[7], ONE, ONE),
+    ("patch-library/patches/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
+    ("patch-library/patches/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
+    ("patch-library/patches/six-plucked-strings-one-tune.ron", &[6], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's

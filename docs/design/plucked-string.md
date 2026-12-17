@@ -67,6 +67,7 @@ The first texts on the string (K. Karplus and A. Strong, and D. A. Jaffe and J. 
 - [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).
 - [x] An LFO on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
 - [x] Harmonic sounds an octave above the note (`a_harmonic_sounds_an_octave_up`).
+- [x] A note has no steady part: its mean is under a hundredth of its level (`a_note_has_no_steady_part`).
 - [x] Output is the same for every block size and every run (`any_block_size_plays_the_same`).
 
 ## Out of scope

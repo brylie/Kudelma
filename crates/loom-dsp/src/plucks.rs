@@ -686,7 +686,11 @@ struct LetGo {
     share: f32,
 }
 
-/// How a string that is let go of moves the bridge over time.
+/// How a string that is let go of moves the bridge over time: a rectangle, less
+/// its mean over one turn of the wave. The string pulls the bridge as much one
+/// way as the other, so nothing is left at 0 Hz, which would ring on as long as
+/// the note. One turn of a steady pull holds nothing at the partials, so their
+/// strengths are those of the rectangle.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Pluck {
     /// Samples since the string was let go.
@@ -695,26 +699,30 @@ struct Pluck {
     /// samples to the far edge of the rectangle.
     slope: f32,
     wide: f32,
+    /// Samples in one turn of the wave.
+    turn: f32,
     /// Samples to a second pluck half a period later, for a harmonic.
     again: Option<f32>,
     height: f32,
 }
 
 impl Pluck {
-    /// How high the rectangle stands after `age` samples.
+    /// How high the rectangle stands over its mean after `age` samples.
     #[inline]
     fn height(&self, age: f32) -> f32 {
         let edge = |x: f32| {
             let x = (x / self.slope).max(0.0);
             1.0 - (1.0 + x) * (-x).exp()
         };
-        edge(age) - edge(age - self.wide)
+        let start = edge(age);
+        let mean = self.wide / self.turn * (start - edge(age - self.turn));
+        start - edge(age - self.wide) - mean
     }
 
     /// The next sample of the push.
     #[inline]
     fn tick(&mut self) -> f32 {
-        let last = self.wide + 16.0 * self.slope + self.again.unwrap_or(0.0);
+        let last = self.turn + 16.0 * self.slope + self.again.unwrap_or(0.0);
         if self.age > last {
             return 0.0;
         }
@@ -791,6 +799,7 @@ impl Plucked {
                 age: 1.0,
                 slope: 0.0,
                 wide: 0.0,
+                turn: 0.0,
                 again: None,
                 height: 0.0,
             },
@@ -822,6 +831,7 @@ impl Plucked {
             age: 1.0,
             slope: 0.0,
             wide: 0.0,
+            turn: 0.0,
             again: None,
             height: 0.0,
         };
@@ -926,6 +936,7 @@ impl Plucked {
             age: 0.5,
             slope: slope.max(SHORTEST) * self.rate,
             wide: settings.place * period,
+            turn: period,
             again: (settings.technique == Technique::Harmonic).then_some(0.5 * period),
             height: even * self.velocity * pull,
         };

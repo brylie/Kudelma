@@ -309,3 +309,39 @@ fn a_pluck_forgets_the_last() {
         assert_eq!(after(0.1), after(1.0), "{instrument:?}");
     }
 }
+
+/// A string pulls its bridge as much one way as the other, so a held note has no
+/// steady part: less than a hundredth of its level, for each instrument and
+/// technique, over its whole range.
+#[test]
+fn a_note_has_no_steady_part() {
+    const RATE: f32 = 48_000.0;
+    for instrument in [
+        Instrument::NylonGuitar,
+        Instrument::SteelGuitar,
+        Instrument::Harp,
+        Instrument::Lute,
+        Instrument::Koto,
+        Instrument::Kora,
+    ] {
+        for technique in [Technique::Normal, Technique::Harmonic, Technique::Snap] {
+            for hz in [82.4, 261.6, 1046.5] {
+                let settings = Settings {
+                    technique,
+                    ..Settings::usual(instrument, hz)
+                };
+                let mut string = Plucked::new(RATE);
+                let sound = play(&mut string, &settings, Some(1.0), true, 24_000);
+                // From the first tenth of a second, over half a second less that.
+                let sound = &sound[4_800..];
+                let count = sound.len() as f32;
+                let mean = sound.iter().sum::<f32>() / count;
+                let level = (sound.iter().map(|x| x * x).sum::<f32>() / count).sqrt();
+                assert!(
+                    mean.abs() < 0.01 * level,
+                    "{instrument:?} {technique:?} at {hz} Hz: mean {mean}, level {level}"
+                );
+            }
+        }
+    }
+}
