@@ -411,4 +411,9 @@ fn a_knob_that_crosses_zero_arcs_from_zero() {
         ..d.spec_at(value, &[0.0, 1.0]).expect("value")
     };
     assert_eq!(arc_origin(&lopsided), 0.25);
+    // An absolute value, such as Markov's lowest note, arcs from its
+    // minimum though its span holds 0.
+    let markov = &loom_modules::gate::MARKOV;
+    let lowest = markov.param_index("lowest").expect("lowest");
+    assert_eq!(arc_origin(&markov.spec_at(lowest, &[]).expect("lowest")), 0.0);
 }

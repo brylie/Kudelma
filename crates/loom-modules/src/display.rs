@@ -346,6 +346,7 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .arc_from_minimum()
         .ranges(
             &[ParamRange::new(-1.0, 1.0), ParamRange::new(-10.0, 10.0)],
             ParamRange::new(-1.0, 1.0),

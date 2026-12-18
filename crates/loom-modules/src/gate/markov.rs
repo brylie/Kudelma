@@ -322,6 +322,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             unit: "st",
             options: ParamOptions::DEFAULT,
         }
+        .arc_from_minimum()
         .integer(),
         ParamSpec {
             name: "span",

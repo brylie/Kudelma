@@ -151,6 +151,11 @@ pub struct ParamOptions {
     /// span follows a choice, such as Macro's Value, 0 to 1 or -1 to 1
     /// (ADR-0095), or `None`. Set with [`ParamSpec::bounds_per`].
     pub bounds: Option<BoundsPerChoice>,
+    /// True for an absolute value whose span holds 0, such as a note or a
+    /// trigger level: its knob's arc runs from its minimum, not from 0,
+    /// because 0 does not mean "no change" (visual-system.md, Knobs). Set
+    /// with [`ParamSpec::arc_from_minimum`].
+    pub arc_from_minimum: bool,
     /// The unit's word for one, when a value that moves smoothly reads in
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
@@ -342,6 +347,7 @@ impl ParamOptions {
         mix_words: None,
         db_span: None,
         bounds: None,
+        arc_from_minimum: false,
         whole_one: None,
         note_name: false,
         zero_word: None,
@@ -812,6 +818,14 @@ impl ParamSpec {
     /// choice `i` (ADR-0095). `min` and `max` stay the outer bounds.
     pub const fn bounds_per(mut self, param: &'static str, spans: &'static [(f32, f32)]) -> Self {
         self.options.bounds = Some(BoundsPerChoice { param, spans });
+        self
+    }
+
+    /// Marks an absolute value, such as a note or a trigger level, whose
+    /// knob arcs from its minimum even though its span holds 0
+    /// (visual-system.md, Knobs).
+    pub const fn arc_from_minimum(mut self) -> Self {
+        self.options.arc_from_minimum = true;
         self
     }
 
