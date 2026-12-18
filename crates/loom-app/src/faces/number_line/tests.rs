@@ -945,3 +945,21 @@ fn divides_counts_read_zero_before_a_report() {
     };
     assert_eq!(notes(&form, &now), ["Guards 3   Clips 9+"]);
 }
+
+/// Macro's axis follows its Range: 0 to 1 by default, and -1 to 1, centred
+/// on 0, on "-1 to 1", where the value reaches below 0 (ADR-0095).
+#[test]
+fn a_macros_axis_follows_its_range() {
+    let mut c = controller();
+    let id = add(&mut c, &ui::MACRO, &[]);
+    let node = c.graph().node(id).unwrap();
+    assert_eq!(rulers(&form_of(&c, id), node)[0].range, [0.0, 1.0]);
+    let id = add(
+        &mut c,
+        &ui::MACRO,
+        &[(param!(ui::MACRO, "range"), 1.0), (param!(ui::MACRO, "value"), -0.5)],
+    );
+    let node = c.graph().node(id).unwrap();
+    assert_eq!(rulers(&form_of(&c, id), node)[0].range, [-1.0, 1.0]);
+    assert_eq!(node.params[0], -0.5, "the value reaches below 0");
+}

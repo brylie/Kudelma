@@ -350,8 +350,8 @@ impl fmt::Display for PolarityChoice {
 pub fn source_polarity(graph: &Graph, source: OutputRef) -> Polarity {
     graph
         .node(source.module)
-        .and_then(|n| n.descriptor.outputs.get(source.port))
-        .map_or(Polarity::Bipolar, |p| p.polarity())
+        .and_then(|n| Some((n, n.descriptor.outputs.get(source.port)?)))
+        .map_or(Polarity::Bipolar, |(n, p)| p.polarity_at(n.descriptor, &n.params))
 }
 
 /// One assignment as the range arc sees it.

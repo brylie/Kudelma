@@ -17,10 +17,13 @@ impl Controller {
     /// cannot leave the mode on momentary and the gate high.
     pub fn set_params(&mut self, module: ModuleId, changes: &[(usize, f32)]) -> Result<(), LoomError> {
         let node = self.graph.nodes.get(&module).ok_or(LoomError::UnknownModule(module))?;
+        // A value whose bounds follow a choice is clamped at the choice this
+        // group sets, so a load that sets both keeps the value (ADR-0095).
+        let held = held_after(&node.params, changes.iter().copied());
         let mut clamped = Vec::with_capacity(changes.len());
         for &(index, value) in changes {
             // Clamped to the selected range (control-ranges.md, rule 8).
-            let spec = node.spec(index).ok_or_else(|| LoomError::NoSuchParam {
+            let spec = node.spec_held(index, &held).ok_or_else(|| LoomError::NoSuchParam {
                 module,
                 param: index.to_string(),
             })?;
@@ -231,11 +234,53 @@ impl Controller {
     fn apply_param_changes(&mut self, changes: &[(ModuleId, usize, f32)], stage: bool) -> Result<(), LoomError> {
         let mut targets = BTreeMap::new();
         for &(module, index, value) in changes {
-            let spec = self.node(module)?.spec(index).ok_or_else(|| LoomError::NoSuchParam {
+            // At the choices this group sets (ADR-0095), as in `set_params`.
+            let node = self.node(module)?;
+            let held = held_after(
+                &node.params,
+                changes
+                    .iter()
+                    .filter(|c| c.0 == module)
+                    .map(|&(_, index, value)| (index, value)),
+            );
+            let spec = node.spec_held(index, &held).ok_or_else(|| LoomError::NoSuchParam {
                 module,
                 param: index.to_string(),
             })?;
             targets.insert((module, index), (spec.clamp(value), spec.options.shapes_graph));
+        }
+        // A value whose bounds follow a changed choice is clamped into the
+        // new bounds, and a value inside them stays (ADR-0095, as
+        // control-ranges.md rule 6 does for a range).
+        let choices: Vec<(ModuleId, usize, f32)> = targets
+            .iter()
+            .filter(|(_, (_, structural))| *structural)
+            .map(|(&(module, index), &(value, _))| (module, index, value))
+            .collect();
+        for (module, index, value) in choices {
+            let node = self.node(module)?;
+            let d = node.descriptor;
+            let mut held = node.params.clone();
+            held[index] = value;
+            for dependent in 0..d.params.len() {
+                // edge: a choice named by the descriptor's own bounds
+                // (ADR-0080, ADR-0095).
+                #[allow(clippy::disallowed_methods)]
+                let follows = d.params[dependent]
+                    .options
+                    .bounds
+                    .is_some_and(|bounds| d.param_index(bounds.param) == Some(index));
+                if !follows || targets.contains_key(&(module, dependent)) {
+                    continue;
+                }
+                let Some(spec) = d.spec_at(dependent, &held) else {
+                    continue;
+                };
+                let clamped = spec.clamp(node.params[dependent]);
+                if clamped.to_bits() != node.params[dependent].to_bits() {
+                    targets.insert((module, dependent), (clamped, false));
+                }
+            }
         }
         // Reconcile older MIDI feedback before staging any screen values.
         // The immediate commit below must not import feedback a second time.
@@ -498,4 +543,17 @@ impl Controller {
         }
         Ok(())
     }
+}
+
+/// A module's values with `changes` put in place, for clamping each change
+/// at the choices the same group sets (ADR-0095). A change to a parameter
+/// the module does not have is left out; the caller refuses it.
+fn held_after(params: &[f32], changes: impl Iterator<Item = (usize, f32)>) -> Vec<f32> {
+    let mut held = params.to_vec();
+    for (index, value) in changes {
+        if let Some(slot) = held.get_mut(index) {
+            *slot = value;
+        }
+    }
+    held
 }

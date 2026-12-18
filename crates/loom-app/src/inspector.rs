@@ -1760,7 +1760,7 @@ impl App {
                 .map(|(port, p)| (false, port, p))
                 .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p)))
                 .map(|(output, port, p)| {
-                    let (min, max) = p.nominal_range();
+                    let (min, max) = p.range_at(d, &node.params);
                     let module = ModuleId(id);
                     let source = if output {
                         Some(loom_core::OutputRef { module, port })

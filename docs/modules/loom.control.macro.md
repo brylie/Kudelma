@@ -19,13 +19,14 @@ None.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | modulation | unipolar | The knob's value, from 0 to 1, smoothed so it never steps. |
+| **Out** (`out`) | modulation | by Range: unipolar on "0 to 1", bipolar on "-1 to 1" | The knob's value, in the span Range sets, smoothed so it never steps. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Value** (`value`) | 0 to 1 | 0 | The value on the output. |
+| **Value** (`value`) | 0 to 1, or -1 to 1 on "-1 to 1" | 0 | The value on the output. |
+| **Range** (`range`) | 0 to 1 or -1 to 1 | 0 to 1 | The span of the knob and the output. On -1 to 1, the output is bipolar. |
 
 ## Panel
 
@@ -33,6 +34,7 @@ None.
 
 - Number line face, with handles on **Value** (`value`)
 - Knob: **Value** (`value`)
+- Select: **Range** (`range`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -40,7 +42,9 @@ None.
 
 Use it when one gesture should shape a whole sound. Add a Macro, then assign its output to as many parameters as you like, each with its own depth. Turning the one knob then moves them all together, and it is the knob to map to a MIDI controller when you perform.
 
-The output is the knob's value, smoothed over 5 ms so a fast turn never clicks. There is no polarity setting, because each assignment already sets its own.
+The output is the knob's value, smoothed over 5 ms so a fast turn never clicks.
+
+**Range** sets the span of the knob and the output. On "0 to 1", the default, a knob at 0 leaves every target where it is. On "-1 to 1", the knob's middle is 0: its arc starts at the top, and turning it left pushes every target the other way. Use it when one gesture should move a sound both ways from where it rests. Switching back to "0 to 1" moves a value below 0 up to 0, with a 5 ms glide.
 
 ## Example patch
 

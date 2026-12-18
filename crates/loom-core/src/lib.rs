@@ -101,6 +101,7 @@ pub use data::Wavetable;
 pub use data::builtin_levels;
 pub use data::cache_builtin;
 pub use descriptor::BAR_UNITS;
+pub use descriptor::BoundsPerChoice;
 pub use descriptor::BufferSpec;
 pub use descriptor::ButtonMode;
 pub use descriptor::CATEGORIES;

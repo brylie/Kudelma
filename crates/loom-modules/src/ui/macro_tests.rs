@@ -40,10 +40,50 @@ fn a_turn_of_the_knob_is_smoothed() {
     assert!(out[4_799] > 0.999, "{}", out[4_799]);
 }
 
-/// The output runs from 0 to 1, so it is unipolar. A knob at 0 then leaves every
-/// parameter it is assigned to where it is, whatever polarity the assignment
-/// takes from it.
+/// On "0 to 1", the default, the output runs from 0 to 1, so it is unipolar. A
+/// knob at 0 then leaves every parameter it is assigned to where it is,
+/// whatever polarity the assignment takes from it.
 #[test]
-fn the_output_is_unipolar() {
+fn the_output_is_unipolar_by_default() {
     assert_eq!(MACRO.outputs[0].polarity(), loom_core::Polarity::Unipolar);
+    assert_eq!(MACRO.outputs[0].range_at(&MACRO, &[]), (0.0, 1.0));
+    assert_eq!(
+        MACRO.spec_at(Macro::VALUE, &[]).map(|s| (s.min, s.max)),
+        Some((0.0, 1.0))
+    );
+}
+
+/// On "-1 to 1", the output declares -1 to 1 and is bipolar, and the knob
+/// spans -1 to 1 with its arc from 0 (ADR-0095).
+#[test]
+fn the_output_follows_the_range() {
+    let held = [0.0, 1.0];
+    assert_eq!(MACRO.outputs[0].range_at(&MACRO, &held), (-1.0, 1.0));
+    assert_eq!(
+        MACRO.outputs[0].polarity_at(&MACRO, &held),
+        loom_core::Polarity::Bipolar
+    );
+    let spec = MACRO.spec_at(Macro::VALUE, &held).expect("value");
+    assert_eq!((spec.min, spec.max), (-1.0, 1.0));
+    assert!(spec.options.arc_from_zero);
+}
+
+/// The output equals a negative knob on "-1 to 1".
+#[test]
+fn the_output_equals_a_negative_knob() {
+    assert!(render(knob(-0.4).as_mut(), 64).iter().all(|&value| value == -0.4));
+}
+
+/// The help page names both spans and both polarities.
+#[test]
+fn the_help_page_names_both_ranges() {
+    assert_eq!(
+        MACRO.range_text_at_defaults(Macro::VALUE).as_deref(),
+        Some("0 to 1, or -1 to 1 on \"-1 to 1\"")
+    );
+    let reference = MACRO.reference();
+    assert_eq!(
+        reference.outputs[0].polarity_text(),
+        "by Range: unipolar on \"0 to 1\", bipolar on \"-1 to 1\""
+    );
 }

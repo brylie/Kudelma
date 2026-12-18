@@ -277,7 +277,14 @@ impl Node {
     /// if it has one (control-ranges.md, rule 4). `None` if there is no
     /// such parameter.
     pub fn spec(&self, index: usize) -> Option<ParamSpec> {
-        let spec = self.descriptor.spec_at(index, &self.params)?;
+        self.spec_held(index, &self.params)
+    }
+
+    /// Parameter `index` as [`Node::spec`] gives it, at `values` in place of
+    /// the held ones: for a group of changes that sets a choice and a value
+    /// whose bounds follow it together, as a patch load does (ADR-0095).
+    pub fn spec_held(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
+        let spec = self.descriptor.spec_at(index, values)?;
         Some(match self.range(index) {
             Some(range) => spec.in_range(range),
             None => spec,

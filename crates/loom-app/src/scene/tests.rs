@@ -74,12 +74,12 @@ fn tile_of(d: &'static loom_core::ModuleDescriptor, values: &[f32]) -> ModuleVie
         inputs: d
             .inputs
             .iter()
-            .map(|spec| port_view(spec, loom_core::Width::MONO))
+            .map(|spec| port_view(spec, d, &[], loom_core::Width::MONO))
             .collect(),
         outputs: d
             .outputs
             .iter()
-            .map(|spec| port_view(spec, loom_core::Width::MONO))
+            .map(|spec| port_view(spec, d, &[], loom_core::Width::MONO))
             .collect(),
         panel: panel_for(d, values),
     }

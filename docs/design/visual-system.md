@@ -359,6 +359,8 @@ A knob is a raised body in `surfaces.cap`, a value arc in the editable-value ora
 
 **How it is drawn.** The body is a raised circle, 32 px across. The range is an arc in `surfaces.tile_edge`, the value an arc in `roles.value` over it, both the canvas's arc stage. The modulation range is a thinner arc outside them, and the focus ring is outside that, clear of the caption (`a_knob_focus_ring_clears_the_range_arc_and_the_caption`). The pointer is a box 2 px wide, from near the centre to the body's edge, turned to the value's angle with the shape stage's angle (`Shape::turned`, [How a jack is drawn](#how-a-jack-is-drawn)). A value past the end of the knob's range has a small arrow under the body, at that end of the arc, inside the focus ring. Every size is a token under `canvas.knob`. The pointer is part of the control buffer, so turning a knob rebuilds no tile.
 
+**An arc from zero.** A parameter marked to start from zero (`ParamSpec::arc_from_zero`) draws its value arc from the place of 0, not from the minimum, while its span holds 0 inside it: on Macro's "-1 to 1", the arc starts at the top and runs left for a negative value and right for a positive one. At 0 it shows the short cap at the top. With a span that starts at 0 it is drawn as any knob is. *Why marked, not every knob whose span holds 0:* a centred arc says "this value pushes both ways from the middle". That holds for a bipolar Macro, while a cutoff offset or a detune knob still reads well from its minimum, and redrawing every such knob is its own design change.
+
 ### Cable widths
 
 A cable's stroke uses its compiled output width (FR-CANVAS-12). At 100%

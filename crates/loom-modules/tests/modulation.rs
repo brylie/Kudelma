@@ -1666,3 +1666,95 @@ fn a_modulated_switch_flips_at_its_midpoint() {
     assert!(level(0.49) > 0.0, "0.49 leaves the input open");
     assert_eq!(level(0.5), 0.0, "0.5 mutes it");
 }
+
+/// A Macro whose Range is `range` (0 "0 to 1", 1 "-1 to 1") and whose Value is
+/// `value`, assigned to a Linear's level at `depth` with a unipolar
+/// assignment, so a bipolar source is remapped by `(s + 1) / 2` (modulation
+/// rule 4). Returns the Macro and the Linear.
+fn macro_into_linear(parts: &mut EngineParts, range: f32, value: f32, depth: f32) -> (ModuleId, ModuleId) {
+    let knob = parts.controller.add_module(&ui::MACRO).unwrap();
+    parts.controller.set(knob, param!(ui::MACRO, "range"), range).unwrap();
+    parts.controller.set(knob, param!(ui::MACRO, "value"), value).unwrap();
+    let sink = parts.controller.add_module(&test_modules::LINEAR).unwrap();
+    let id = parts
+        .controller
+        .assign(
+            knob,
+            output!(ui::MACRO, "out"),
+            sink,
+            param!(test_modules::LINEAR, "level"),
+            depth,
+        )
+        .unwrap();
+    parts
+        .controller
+        .set_assignment_polarity(id, Some(Polarity::Unipolar))
+        .unwrap();
+    (knob, sink)
+}
+
+/// A change of Macro's Range recompiles, and every assignment from its
+/// output takes the new polarity: at Value 0 a unipolar assignment reads 0
+/// from "0 to 1", and the middle, 0.5, from a bipolar "-1 to 1" (ADR-0095).
+#[test]
+fn a_macro_range_change_remaps_its_assignments() {
+    let mut parts = engine();
+    let (knob, sink) = macro_into_linear(&mut parts, 0.0, 0.0, 0.4);
+    let before = capture(&mut parts, sink, output!(test_modules::LINEAR, "out"), 8, 8);
+    assert!(before.iter().all(|&sample| sample == 0.0), "{before:?}");
+    parts.controller.set(knob, param!(ui::MACRO, "range"), 1.0).unwrap();
+    parts.controller.commit().unwrap();
+    let after = render(&mut parts, 4_800, 64);
+    let mut got = Vec::new();
+    for chunk in parts.telemetry.scope() {
+        got.extend_from_slice(chunk.samples());
+    }
+    let last = *got.last().expect("the probe reads");
+    assert!((last - 0.2).abs() < 1e-6, "{last} after {} frames", after.len());
+}
+
+/// A change of Range recompiles, and a move of Value does not (ADR-0095).
+#[test]
+fn only_a_macro_range_change_recompiles() {
+    let mut parts = engine();
+    let knob = parts.controller.add_module(&ui::MACRO).unwrap();
+    parts.controller.commit().unwrap();
+    let start = parts.controller.revision();
+    parts.controller.set(knob, param!(ui::MACRO, "value"), 0.7).unwrap();
+    assert_eq!(parts.controller.revision(), start, "a value move must not recompile");
+    parts.controller.set(knob, param!(ui::MACRO, "range"), 1.0).unwrap();
+    assert_ne!(parts.controller.revision(), start, "a range change recompiles");
+}
+
+/// On "-1 to 1" the Value reaches -1. Back on "0 to 1", it is clamped to 0
+/// and the output glides there over the 5 ms smoothing, with no step,
+/// and the same at block sizes 7 and 512 (M2 modules, Macro). Block size
+/// 1 would overflow the scope probe's queue, which drops and counts.
+#[test]
+fn a_macro_range_change_clamps_and_glides() {
+    let run = |block: usize| {
+        let mut parts = engine();
+        let knob = parts.controller.add_module(&ui::MACRO).unwrap();
+        parts.controller.set(knob, param!(ui::MACRO, "range"), 1.0).unwrap();
+        let set = parts.controller.set(knob, param!(ui::MACRO, "value"), -1.0).unwrap();
+        assert_eq!(set, -1.0, "the Value reaches -1 on -1 to 1");
+        let mut out = capture(&mut parts, knob, output!(ui::MACRO, "out"), 2_400, block);
+        parts.controller.set(knob, param!(ui::MACRO, "range"), 0.0).unwrap();
+        let value = parts.controller.graph().node(knob).unwrap().params[0];
+        assert_eq!(value, 0.0, "a negative value is clamped into 0 to 1");
+        render(&mut parts, 2_400, block);
+        for chunk in parts.telemetry.scope() {
+            out.extend_from_slice(chunk.samples());
+        }
+        out
+    };
+    let one = run(7);
+    assert_eq!(one, run(512), "the output must not depend on the block size");
+    assert!(one[..2_400].iter().all(|&s| s == -1.0), "it starts at -1");
+    assert_eq!(*one.last().unwrap(), 0.0, "it arrives at 0");
+    // The smoothing is a one-pole of about 5 ms: its first step is about
+    // 2% of the move, and every later one is smaller, so no sample steps.
+    let largest = one.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(largest < 0.05, "a step of {largest}");
+    assert!(one.windows(2).all(|w| w[1] >= w[0]), "it only rises");
+}

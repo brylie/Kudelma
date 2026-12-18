@@ -92,6 +92,48 @@ impl Registry {
         }) {
             return Err(invalid("a port range must have finite, increasing bounds"));
         }
+        // A port range or value bounds that follow a choice (ADR-0095).
+        let follows = |param: &str, count: usize, what: &str| -> Result<(), LoomError> {
+            let choice = descriptor
+                .params
+                .iter()
+                .find(|p| p.name == param)
+                .ok_or_else(|| invalid(&format!("{what} follows `{param}`, which the module does not have")))?;
+            if !choice.options.shapes_graph || choice.options.choices.is_empty() || choice.default != choice.min {
+                return Err(invalid(&format!(
+                    "{what} follows `{param}`, which must be a graph-shaping choice whose default is its first"
+                )));
+            }
+            if choice.options.choices.len() != count {
+                return Err(invalid(&format!("{what} needs one span for each choice of `{param}`")));
+            }
+            Ok(())
+        };
+        let increasing = |&(min, max): &(f32, f32)| min.is_finite() && max.is_finite() && min < max;
+        for port in descriptor.inputs.iter().chain(descriptor.outputs) {
+            if let crate::PortRange::PerChoice { param, spans } = port.range {
+                follows(param, spans.len(), &format!("port `{}`", port.name))?;
+                if !spans.iter().all(increasing) {
+                    return Err(invalid("a port range must have finite, increasing bounds"));
+                }
+            }
+        }
+        for param in descriptor.params {
+            if let Some(crate::BoundsPerChoice { param: choice, spans }) = param.options.bounds {
+                follows(choice, spans.len(), &format!("parameter `{}`", param.name))?;
+                if !spans.iter().all(|span| {
+                    increasing(span)
+                        && span.0 >= param.min
+                        && span.1 <= param.max
+                        && (span.0..=span.1).contains(&param.default)
+                }) {
+                    return Err(invalid(&format!(
+                        "parameter `{}`: each span must increase, lie inside its min and max, and hold its default",
+                        param.name
+                    )));
+                }
+            }
+        }
         if descriptor
             .inputs
             .iter()

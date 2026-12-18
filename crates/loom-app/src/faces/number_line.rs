@@ -146,7 +146,7 @@ fn port_ruler(node: &Node, name: &str, params: &[ParamKey]) -> Ruler {
             unit: RulerUnit::Value,
         };
     };
-    let (low, high) = spec.nominal_range();
+    let (low, high) = spec.range_at(d, &node.params);
     let mut range = widen([low, high], [0.0, 0.0]);
     for &param in params {
         if let Some(chosen) = chosen_range(node, param) {

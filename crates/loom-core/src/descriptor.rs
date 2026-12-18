@@ -39,8 +39,8 @@ pub use panel::{
     XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
-    Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,
-    ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
+    BoundsPerChoice, Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions,
+    ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
@@ -365,16 +365,31 @@ impl ModuleDescriptor {
     /// defaults. It follows the stored values, not a modulated choice, as
     /// every control shows its stored value.
     pub fn spec_at(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
-        let spec = *self.params.get(index)?;
+        let mut spec = *self.params.get(index)?;
+        // Bounds that follow a choice (ADR-0095), such as Macro's Value.
+        if let Some(BoundsPerChoice { param, spans }) = spec.options.bounds {
+            let choice = self
+                .param_index(param)
+                .map_or(0, |choice| self.held_choice(choice, values));
+            if let Some(&(min, max)) = spans.get(choice).or(spans.last()) {
+                spec = spec.in_range(ParamRange { min, max });
+            }
+        }
         let Some(DbSpan::PerChoice { param, spans }) = spec.options.db_span else {
             return Some(spec);
         };
-        let held = self.param_index(param).map_or(0.0, |choice| {
-            (self.effective_value(choice, values) - self.params[choice].min).round()
-        });
-        let choice = if held > 0.0 { held as usize } else { 0 };
+        let choice = self
+            .param_index(param)
+            .map_or(0, |choice| self.held_choice(choice, values));
         let span = spans.get(choice).or(spans.last()).copied()?;
         Some(spec.with_db_span(span))
+    }
+
+    /// The index of the choice that parameter `choice` holds in `values`,
+    /// from 0. A value missing from `values` counts as its default.
+    pub fn held_choice(&self, choice: usize, values: &[f32]) -> usize {
+        let held = (self.effective_value(choice, values) - self.params[choice].min).round();
+        if held > 0.0 { held as usize } else { 0 }
     }
 
     /// The range of parameter `index` at the module's defaults, as a help
@@ -383,6 +398,25 @@ impl ModuleDescriptor {
     /// Overdrive)" (shapers.md, rule 41).
     pub fn range_text_at_defaults(&self, index: usize) -> Option<String> {
         let range = self.spec_at(index, &[])?.range_text();
+        // Bounds that follow a choice name the others: `0 to 1, or -1 to 1
+        // on "-1 to 1"` (ADR-0095).
+        if let Some(BoundsPerChoice { param, spans }) = self.params[index].options.bounds
+            && let Some(choice) = self.param_index(param).map(|choice| &self.params[choice])
+        {
+            let first = self.params[index].in_range(ParamRange {
+                min: spans.first()?.0,
+                max: spans.first()?.1,
+            });
+            let others: Vec<String> = spans
+                .iter()
+                .zip(choice.options.choices)
+                .skip(1)
+                .map(|(&(min, max), name)| {
+                    format!("{} on \"{name}\"", first.in_range(ParamRange { min, max }).range_text())
+                })
+                .collect();
+            return Some(format!("{}, or {}", first.range_text(), others.join(", or ")));
+        }
         let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {
             return Some(range);
         };

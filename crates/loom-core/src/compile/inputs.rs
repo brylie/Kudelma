@@ -48,7 +48,9 @@ pub(super) fn compile_assignments(layout: &Layout) -> Vec<CompiledAssignment> {
                     .descriptor
                     .outputs
                     .get(assignment.source.port)
-                    .map_or(Polarity::Bipolar, |port| port.polarity()),
+                    .map_or(Polarity::Bipolar, |port| {
+                        port.polarity_at(source.descriptor, &source.params)
+                    }),
                 silent_source: source.unknown.is_some(),
             })
         })

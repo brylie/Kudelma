@@ -238,3 +238,25 @@ fn a_technique_by_number_is_refused() {
         assert!(refused.to_string().contains("takes the name of a choice"), "{refused}");
     }
 }
+
+/// One Macro with these parameters.
+fn macro_knob(params: &str) -> String {
+    format!(r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.control.macro@1", params: {{{params}}})])"#)
+}
+
+/// A Macro saved before Range existed loads with "0 to 1", and a Macro on
+/// "-1 to 1" keeps a negative value and saves its Range by name (ADR-0095).
+#[test]
+fn a_macro_keeps_its_range_by_name() {
+    let range = param_index!(loom_modules::ui::MACRO, "range");
+    let value = param_index!(loom_modules::ui::MACRO, "value");
+    let old = load(&macro_knob(r#""value": 0.3"#)).unwrap();
+    let params = &old.0.graph().nodes().next().unwrap().1.params;
+    assert_eq!((params[range], params[value]), (0.0, 0.3));
+    let bipolar = load(&macro_knob(r#""value": -0.5, "range": "-1 to 1""#)).unwrap();
+    let params = &bipolar.0.graph().nodes().next().unwrap().1.params;
+    assert_eq!((params[range], params[value]), (1.0, -0.5));
+    let saved = written(&bipolar);
+    assert_eq!(saved.modules[0].params["range"], SavedValue::from("-1 to 1"));
+    assert_eq!(saved.modules[0].params["value"], SavedValue::Number(-0.5));
+}

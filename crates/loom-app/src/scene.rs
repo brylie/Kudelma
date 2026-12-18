@@ -194,8 +194,9 @@ pub fn family_word(icon: &str) -> Option<&'static str> {
         .map(loom_core::Family::label)
 }
 
-fn port_view(spec: &PortSpec, width: loom_core::Width) -> PortView {
-    let (min, max) = spec.nominal_range();
+fn port_view(spec: &PortSpec, d: &ModuleDescriptor, params: &[f32], width: loom_core::Width) -> PortView {
+    // A range that follows a choice reads the held choice's span (ADR-0095).
+    let (min, max) = spec.range_at(d, params);
     let mut hover = HoverText::new(
         spec.label,
         &format!("{} Usually {min} to {max}.", spec.description),
@@ -815,6 +816,17 @@ pub fn control_position(kind: WidgetKind, spec: &ParamSpec, value: f32) -> f32 {
         spec.normalize(value)
     } else {
         value - spec.min
+    }
+}
+
+/// Where a knob's value arc starts, from 0 to 1: the place of 0 for a
+/// parameter marked to start from zero while its span holds 0 inside it,
+/// otherwise 0 (visual-system.md, Knobs).
+pub fn arc_origin(spec: &ParamSpec) -> f32 {
+    if spec.options.arc_from_zero && spec.min < 0.0 && spec.max > 0.0 {
+        spec.normalize(0.0)
+    } else {
+        0.0
     }
 }
 
@@ -1713,6 +1725,7 @@ pub fn update_panel_values_dragging(
                             ghost: None,
                             shape: Vec::new(),
                             second,
+                            origin: arc_origin(spec),
                             ..WidgetValue::default()
                         }
                     }
@@ -2438,7 +2451,7 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     follows_transport: transport_default(spec)
                         .filter(|_| !cabled.contains(&InputRef { module: id, port })),
-                    ..port_view(spec, input_width(port))
+                    ..port_view(spec, d, &node.params, input_width(port))
                 })
                 .collect();
             let mut outputs: Vec<PortView> = d
@@ -2447,7 +2460,12 @@ pub fn build_with_clock(
                 .enumerate()
                 .map(|(port, spec)| PortView {
                     badge: badges.get(&OutputRef { module: id, port }).copied().unwrap_or(0),
-                    ..port_view(spec, controller.last_report().width(OutputRef { module: id, port }))
+                    ..port_view(
+                        spec,
+                        d,
+                        &node.params,
+                        controller.last_report().width(OutputRef { module: id, port }),
+                    )
                 })
                 .collect();
             if let Some(unknown) = &node.unknown {

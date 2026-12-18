@@ -2079,3 +2079,97 @@ fn a_panel_label_must_fit() {
         assert!(error.contains(expected), "{error}");
     }
 }
+
+/// A port range or value bounds may follow a choice only when the choice is
+/// graph-shaping, named, first by default, and has one span for each name;
+/// the bounds must lie inside the value's own and hold its default
+/// (ADR-0095).
+#[test]
+fn a_range_follows_only_a_graph_shaping_choice() {
+    use crate::{PortRange, SignalType};
+    const SPANS: &[(f32, f32)] = &[(0.0, 1.0), (-1.0, 1.0)];
+    const CHOICE: crate::ParamSpec = param("range", 0.0, 1.0, 0.0, "")
+        .integer()
+        .shapes_graph()
+        .choices(&["0 to 1", "-1 to 1"]);
+    const VALUE: crate::ParamSpec = param("value", -1.0, 1.0, 0.0, "").bounds_per("range", SPANS);
+    static GOOD: ModuleDescriptor = ModuleDescriptor {
+        id: "test.follows-a-choice",
+        version: 1,
+        name: "Follows a choice",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "A test.",
+        inputs: &[],
+        outputs: &[port("out", SignalType::Modulation).with_range(PortRange::PerChoice {
+            param: "range",
+            spans: SPANS,
+        })],
+        params: &[VALUE, CHOICE],
+        role: crate::graph::UNKNOWN_DESCRIPTOR.role,
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    static NO_CHOICE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.no-choice",
+        params: &[VALUE],
+        ..GOOD
+    };
+    static NOT_GRAPH: ModuleDescriptor = ModuleDescriptor {
+        id: "test.not-graph",
+        params: &[
+            VALUE,
+            param("range", 0.0, 1.0, 0.0, "")
+                .integer()
+                .choices(&["0 to 1", "-1 to 1"]),
+        ],
+        ..GOOD
+    };
+    static SECOND_FIRST: ModuleDescriptor = ModuleDescriptor {
+        id: "test.second-first",
+        params: &[
+            VALUE,
+            param("range", 0.0, 1.0, 1.0, "")
+                .integer()
+                .shapes_graph()
+                .choices(&["0 to 1", "-1 to 1"]),
+        ],
+        ..GOOD
+    };
+    static ONE_SPAN: ModuleDescriptor = ModuleDescriptor {
+        id: "test.one-span",
+        outputs: &[port("out", SignalType::Modulation).with_range(PortRange::PerChoice {
+            param: "range",
+            spans: &[(0.0, 1.0)],
+        })],
+        ..GOOD
+    };
+    static EMPTY_SPAN: ModuleDescriptor = ModuleDescriptor {
+        id: "test.empty-span",
+        outputs: &[port("out", SignalType::Modulation).with_range(PortRange::PerChoice {
+            param: "range",
+            spans: &[(0.0, 1.0), (1.0, 1.0)],
+        })],
+        ..GOOD
+    };
+    static OUTSIDE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.outside",
+        params: &[param("value", 0.0, 1.0, 0.0, "").bounds_per("range", SPANS), CHOICE],
+        ..GOOD
+    };
+    let mut registry = Registry::new();
+    registry.register(&GOOD).unwrap();
+    for (descriptor, words) in [
+        (&NO_CHOICE, "does not have"),
+        (&NOT_GRAPH, "graph-shaping choice"),
+        (&SECOND_FIRST, "default is its first"),
+        (&ONE_SPAN, "one span for each choice"),
+        (&EMPTY_SPAN, "finite, increasing"),
+        (&OUTSIDE, "inside its min and max"),
+    ] {
+        let error = registry.register(descriptor).unwrap_err();
+        assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);
+    }
+}

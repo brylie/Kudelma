@@ -63,6 +63,7 @@ pub fn surface_values(
                 modulation: crate::modulation::mark(target.kind, &target.spec, value, assigned),
                 live,
                 beyond: beyond(&target.spec, value),
+                origin: crate::scene::arc_origin(&target.spec),
                 ..WidgetValue::default()
             };
             // A sub-patch part's surface is drawn on its slot's tile too.

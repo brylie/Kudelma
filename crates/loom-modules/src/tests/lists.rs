@@ -100,6 +100,7 @@ const NON_KNOB_PARTS: &[&[ParamKey]] = &[
     seq::NON_KNOB,
     time::NON_KNOB,
     transport::NON_KNOB,
+    ui::NON_KNOB,
     voice::NON_KNOB,
     // keep-sorted end
 ];

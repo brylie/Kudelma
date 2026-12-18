@@ -233,10 +233,13 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 |---|---|
 | Inputs | none |
 | Output | `out` |
-| Parameter | `value`: 0 to 1, default 0 |
-| Panel | One knob |
+| Parameters | `value`: 0 to 1 on "0 to 1", -1 to 1 on "-1 to 1", default 0. `range`: "0 to 1" (default), "-1 to 1" |
+| Panel | The number line, the Value knob, and the Range list |
 
-- The output is `value`, smoothed over 5 ms (M1 rule 3). *Why no polarity setting:* each modulation assignment already sets its own polarity.
+- The output is `value`, smoothed over 5 ms (M1 rule 3).
+- **Range** sets the span of both `value` and `out` ([ADR-0095](../adr/0095-a-port-range-may-follow-a-choice.md)). On "-1 to 1", `out` is bipolar: its number line is centred on 0, and the knob's arc starts at the top, at 0 ([visual system, Knobs](visual-system.md#knobs)). A patch saved before Range existed loads with "0 to 1" and sounds the same. *Why a list, when each assignment can set its own polarity:* a player who wants one knob to push some sounds up and others down from the middle needs to see that middle on the knob and the line, and an assignment's polarity does not show on the Macro.
+- **A change of Range keeps the value where it can.** On "-1 to 1", a value from 0 to 1 stays. On "0 to 1", a value below 0 is clamped to 0, and the output glides there over the 5 ms smoothing, so it never steps. This is the rule of [control ranges](control-ranges.md), rule 6: the knob always shows the real value.
+- Range is graph-shaping: a change recompiles the patch, so every assignment from `out` takes the new polarity ([modulation](modulation.md), rule 4). It is not a modulation or MIDI target.
 - The ID is in the Control category (`control`), with Button (MT-UI-01).
 
 ## Pitch quantiser (MT-PITCH-02)
@@ -509,6 +512,9 @@ Phase warp and Phase mirror:
 Macro:
 
 - [x] The output equals the knob, and one Macro assigned to three parameters moves all three (test).
+- [x] On "-1 to 1", `out` declares -1 to 1 and is bipolar, the knob reaches -1, and an assignment from it remaps as bipolar after the change; on "0 to 1", a negative value is clamped to 0 (tests).
+- [x] A change of Range glides over the 5 ms smoothing with no step, the same at block sizes 7 and 512 (test).
+- [x] A patch without `range` loads as "0 to 1", and the choice saves by its name (test).
 
 Pitch quantiser:
 

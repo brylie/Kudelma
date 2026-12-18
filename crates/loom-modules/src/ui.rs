@@ -123,7 +123,8 @@ impl Module for Button {
 
 /// `loom.control.macro` (MT-UI-02): one knob whose value is a signal. Assign its
 /// output to many parameters with different depths, so one knob shapes a whole
-/// sound.
+/// sound. Its Range sets the span of the knob and the output, 0 to 1 or -1 to 1
+/// (ADR-0095).
 pub static MACRO: ModuleDescriptor = ModuleDescriptor {
     id: "loom.control.macro",
     version: 1,
@@ -136,22 +137,42 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Modulation,
-        description: "The knob's value, from 0 to 1, smoothed so it never steps.",
+        description: "The knob's value, in the span Range sets, smoothed so it never steps.",
         default: PortDefault::Value(0.0),
-        range: loom_core::PortRange::Span(0.0, 1.0),
+        range: loom_core::PortRange::PerChoice {
+            param: "range",
+            spans: MACRO_SPANS,
+        },
         channels: Channels::PerChannel,
     }],
-    params: &[ParamSpec {
-        name: "value",
-        label: "Value",
-        description: "The value on the output.",
-        min: 0.0,
-        max: 1.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .smooth(0.005)],
+    params: &[
+        ParamSpec {
+            name: "value",
+            label: "Value",
+            description: "The value on the output.",
+            min: -1.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .bounds_per("range", MACRO_SPANS)
+        .arc_from_zero()
+        .smooth(0.005),
+        ParamSpec {
+            name: "range",
+            label: "Range",
+            description: "The span of the knob and the output. On -1 to 1, the output is bipolar.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .shapes_graph()
+        .choices(&["0 to 1", "-1 to 1"]),
+    ],
     role: ModuleRole::Dsp(|config| {
         Box::new(Macro {
             value: Smoothed::new(
@@ -166,13 +187,18 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
         LINE_ROWS + 3,
         &[
             Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &MACRO_FACE),
-            Widget::knob(4, LINE_ROWS, "value"),
+            Widget::knob(1, LINE_ROWS, "value"),
+            Widget::select(5, LINE_ROWS, "range").wide(6),
         ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// Macro's spans, one for each Range choice: of the Value knob and of
+/// the output (ADR-0095).
+const MACRO_SPANS: &[(f32, f32)] = &[(0.0, 1.0), (-1.0, 1.0)];
 
 /// Macro's face: its output's dot, which is the handle on its Value.
 static MACRO_FACE: FaceSpec = line_face(
