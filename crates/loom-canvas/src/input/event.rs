@@ -35,6 +35,9 @@ impl From<Point> for BrowserPlacement {
 pub enum CanvasEvent {
     /// The pointer pressed on the canvas while matrix keys had focus.
     PointerDown,
+    /// The canvas went to icons view (true) or back to tiles (false):
+    /// the app says so once (zoom-to-icons.md, rule 19).
+    IconsView(bool),
     /// Replace the selection.
     Select(Vec<u32>),
     /// Tab selected one tile in reading order.

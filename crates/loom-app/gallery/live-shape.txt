@@ -158,48 +158,47 @@ Canvas.text text "Mix" style=TextStyle { size: 14.0, line_height: 1.2, weight: R
 Canvas.text text "Output" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
-Canvas.text Segment(Segment { from: Point { x: 1014.66003, y: 823.11 }, to: Point { x: 1014.98157, y: 819.1229 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1015.3031, y: 815.13586 }, to: Point { x: 1015.62463, y: 811.1488 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1015.94617, y: 807.16174 }, to: Point { x: 1016.2677, y: 803.1747 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1016.58923, y: 799.1876 }, to: Point { x: 1016.91077, y: 795.2006 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1017.2323, y: 791.21356 }, to: Point { x: 1017.55383, y: 787.2265 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1017.87537, y: 783.23944 }, to: Point { x: 1018.1969, y: 779.2524 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1018.51843, y: 775.2653 }, to: Point { x: 1018.84, y: 771.27826 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1019.16156, y: 767.2912 }, to: Point { x: 1019.4831, y: 763.30414 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1019.8046, y: 759.3171 }, to: Point { x: 1020.12616, y: 755.33 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1020.4477, y: 751.34296 }, to: Point { x: 1020.7692, y: 747.35596 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1021.09076, y: 743.3689 }, to: Point { x: 1021.4123, y: 739.38184 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1021.7338, y: 735.3948 }, to: Point { x: 1021.76, y: 735.07 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1014.66003, y: 823.11 }, to: Point { x: 1016.2731, y: 819.44965 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1017.8861, y: 815.7893 }, to: Point { x: 1019.49915, y: 812.12897 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1021.1122, y: 808.4686 }, to: Point { x: 1022.7252, y: 804.8083 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1024.3383, y: 801.14795 }, to: Point { x: 1025.9513, y: 797.48755 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1027.5643, y: 793.8272 }, to: Point { x: 1029.1774, y: 790.1669 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1030.7904, y: 786.50653 }, to: Point { x: 1032.4034, y: 782.8462 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1034.0165, y: 779.18585 }, to: Point { x: 1035.6295, y: 775.5255 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1037.2426, y: 771.8652 }, to: Point { x: 1038.8556, y: 768.20483 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1040.4686, y: 764.5445 }, to: Point { x: 1042.0817, y: 760.88416 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1043.6947, y: 757.2238 }, to: Point { x: 1045.3077, y: 753.5635 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1046.9208, y: 749.90314 }, to: Point { x: 1048.5338, y: 746.2428 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1050.1469, y: 742.5824 }, to: Point { x: 1051.5801, y: 739.33 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1014.66003, y: 823.11 }, to: Point { x: 1017.2358, y: 820.0497 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1019.8115, y: 816.9894 }, to: Point { x: 1022.3873, y: 813.9291 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1024.963, y: 810.8688 }, to: Point { x: 1027.5388, y: 807.8085 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1030.1146, y: 804.74817 }, to: Point { x: 1032.6903, y: 801.68787 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1035.2661, y: 798.6275 }, to: Point { x: 1037.8418, y: 795.5672 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1040.4176, y: 792.5069 }, to: Point { x: 1042.9934, y: 789.4466 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1045.5691, y: 786.3863 }, to: Point { x: 1048.1449, y: 783.326 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1050.7206, y: 780.2657 }, to: Point { x: 1053.2964, y: 777.2054 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1055.8722, y: 774.1451 }, to: Point { x: 1058.4479, y: 771.0848 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1061.0237, y: 768.0245 }, to: Point { x: 1063.5994, y: 764.9642 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1066.1752, y: 761.9039 }, to: Point { x: 1068.751, y: 758.8435 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1071.3267, y: 755.7832 }, to: Point { x: 1073.9025, y: 752.7229 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1076.4781, y: 749.6626 }, to: Point { x: 1079.054, y: 746.6023 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1081.6296, y: 743.542 }, to: Point { x: 1084.2054, y: 740.4817 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1014.66003, y: 820.27 }, to: Point { x: 1014.9922, y: 816.2838 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1015.3244, y: 812.29767 }, to: Point { x: 1015.65656, y: 808.31146 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1015.9888, y: 804.3253 }, to: Point { x: 1016.3209, y: 800.3391 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1016.65314, y: 796.3529 }, to: Point { x: 1016.9853, y: 792.36676 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1017.3175, y: 788.38055 }, to: Point { x: 1017.64966, y: 784.39435 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1017.9818, y: 780.4082 }, to: Point { x: 1018.314, y: 776.422 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1018.6462, y: 772.4358 }, to: Point { x: 1018.9784, y: 768.44965 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1019.31055, y: 764.46344 }, to: Point { x: 1019.64276, y: 760.4773 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1019.9749, y: 756.4911 }, to: Point { x: 1020.3071, y: 752.5049 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1020.6393, y: 748.51874 }, to: Point { x: 1020.9715, y: 744.53253 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1021.30365, y: 740.5464 }, to: Point { x: 1021.6358, y: 736.5602 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1014.66003, y: 820.27 }, to: Point { x: 1016.32007, y: 816.63074 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1017.9801, y: 812.99146 }, to: Point { x: 1019.6401, y: 809.3522 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1021.3001, y: 805.7129 }, to: Point { x: 1022.96014, y: 802.07367 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1024.6201, y: 798.4344 }, to: Point { x: 1026.2802, y: 794.7951 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1027.9402, y: 791.1558 }, to: Point { x: 1029.6002, y: 787.51654 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1031.2603, y: 783.87726 }, to: Point { x: 1032.9203, y: 780.238 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1034.5803, y: 776.5987 }, to: Point { x: 1036.2404, y: 772.9594 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1037.9004, y: 769.3202 }, to: Point { x: 1039.5604, y: 765.6809 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1041.2203, y: 762.0416 }, to: Point { x: 1042.8804, y: 758.40234 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1044.5404, y: 754.76306 }, to: Point { x: 1046.2004, y: 751.1238 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1047.8605, y: 747.4845 }, to: Point { x: 1049.5205, y: 743.8452 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1051.1805, y: 740.20593 }, to: Point { x: 1051.5801, y: 739.33 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1014.66003, y: 820.27 }, to: Point { x: 1017.2867, y: 817.2533 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1019.9133, y: 814.2365 }, to: Point { x: 1022.54, y: 811.2198 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1025.1666, y: 808.20306 }, to: Point { x: 1027.7932, y: 805.1863 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1030.4199, y: 802.16956 }, to: Point { x: 1033.0465, y: 799.15283 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1035.6732, y: 796.13605 }, to: Point { x: 1038.2998, y: 793.1193 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1040.9265, y: 790.1026 }, to: Point { x: 1043.5531, y: 787.0858 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1046.1798, y: 784.0691 }, to: Point { x: 1048.8064, y: 781.05237 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1051.4331, y: 778.03564 }, to: Point { x: 1054.0597, y: 775.01886 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1056.6864, y: 772.00214 }, to: Point { x: 1059.313, y: 768.98535 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1061.9396, y: 765.9686 }, to: Point { x: 1064.5663, y: 762.9519 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1067.1929, y: 759.9352 }, to: Point { x: 1069.8196, y: 756.9184 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1072.4462, y: 753.9017 }, to: Point { x: 1075.0729, y: 750.88495 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1077.6995, y: 747.86816 }, to: Point { x: 1080.3262, y: 744.85144 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1082.9528, y: 741.8347 }, to: Point { x: 1085.5795, y: 738.81793 }, width: 1.25, colour: #e86ac8ff })
 Canvas.text Quad(Quad { rect: Rect { x: 1006.14, y: 723.0, width: 31.240002, height: 24.140001 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1040.22, y: 723.0, width: 22.720001, height: 32.66 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1072.88, y: 723.0, width: 26.980001, height: 29.820002 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1006.14, y: 815.3, width: 17.04, height: 15.620001 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1006.14, y: 815.3, width: 17.04, height: 9.940001 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1006.14, y: 842.28, width: 25.560001, height: 22.720001 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text text "En…" style=TextStyle { size: 11.0, line_height: 1.1, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "L…" style=TextStyle { size: 11.0, line_height: 1.1, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
@@ -215,8 +214,8 @@ canvas.scene.shapes 480 12 320 460 #00000059 #00000000 12 0 1 0 28 0 0 0
 canvas.scene.shapes 480 0 320 460 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 940 12 380 420 #00000059 #00000000 12 0 1 0 28 0 0 0
 canvas.scene.shapes 940 0 380 420 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
-canvas.scene.shapes 0 1312 240 220 #00000059 #00000000 12 0 1 0 28 0 0 0
-canvas.scene.shapes 0 1300 240 220 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
+canvas.scene.shapes 0 1312 240 140 #00000059 #00000000 12 0 1 0 28 0 0 0
+canvas.scene.shapes 0 1300 240 140 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 0 1692 360 320 #00000059 #00000000 12 0 1 0 28 0 0 0
 canvas.scene.shapes 0 1680 360 320 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 499.75 54.5 1.5 4.25 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
@@ -258,9 +257,9 @@ canvas.scene.bars 10 12
 canvas.controls.arcs 560 414.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
 canvas.controls.arcs 560 414.5 20.5 4 -2.3561945 2.5479467 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 640 414.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 640 414.5 20.5 4 0 2.3561945 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 640 414.5 20.5 4 -2.3561945 4.712389 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 720 414.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 720 414.5 20.5 4 -0.04712391 0.09424769 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 720 414.5 20.5 4 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1060 314.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
 canvas.controls.arcs 1060 314.5 20.5 4 -2.3561945 2.8274336 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1060 314.5 23.25 1.5 -0.7068583 2.3561945 0 0 #e86ac8ff 0 0 0 0
@@ -276,8 +275,6 @@ canvas.controls.arcs 1160 374.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0
 canvas.controls.arcs 1160 374.5 20.5 4 -2.3561945 4.712389 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1220 374.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
 canvas.controls.arcs 1220 374.5 20.5 4 -2.3561945 3.3659923 0 0 #f5a623ff 0 0 0 0
-canvas.controls.arcs 120 1474.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 120 1474.5 20.5 4 0 2.3561945 0 0 #f5a623ff 0 0 0 0
 canvas.controls.shapes 14 88 412 112 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 14 232 112 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 106 245.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
@@ -440,15 +437,23 @@ canvas.controls.shapes 1167.1317 378.1317 2 9 #eceef2ff #00000000 1 0 1 2.356194
 canvas.controls.shapes 1204 360.5 32 32 #00000080 #00000000 16 0 1 0 5 0 0 0
 canvas.controls.shapes 1204 358.5 32 32 #565c69ff #00000000 16 0 1 0 0 0.16 0.22 0
 canvas.controls.shapes 1228.7373 363.88162 2 9 #eceef2ff #00000000 1 0 1 1.0097978 0 0 0 0
-canvas.controls.shapes 14 1388 212 60 #1e2025ff #00000000 8 0 1 0 0 0 0 3
-canvas.controls.shapes 22.625 1413.15 194.75 2.75 #3a4048ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 21.875 1414.525 1.5 5.25 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 119.25 1414.525 1.5 5.25 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 216.625 1414.525 1.5 5.25 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 210.75 1407.9 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
-canvas.controls.shapes 104 1460.5 32 32 #00000080 #00000000 16 0 1 0 5 0 0 0
-canvas.controls.shapes 104 1458.5 32 32 #565c69ff #00000000 16 0 1 0 0 0.16 0.22 0
-canvas.controls.shapes 127.13173 1478.1317 2 9 #eceef2ff #00000000 1 0 1 2.3561945 0 0 0 0
+canvas.controls.shapes 14 1392 112 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 111.5 1404.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 111.9375 1404.375 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 112.375 1403.9375 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 112.8125 1403.5 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 113.25 1403.0625 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 113.6875 1402.625 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 114.125 1402.1875 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 114.5625 1401.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 111.5 1410.75 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 111.9375 1410.75 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 112.375 1410.75 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 112.8125 1410.75 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 113.25 1410.75 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 113.6875 1410.75 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 114.125 1410.75 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 114.5625 1410.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 14 1788 232 80 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 124.62192 1800.7191 13.627745 10.75 #3a2f4fff #00000000 5.375 0 1 0.065456435 0 0 0 0
 canvas.controls.shapes 127.46894 1801.094 13.627726 10.75 #3a2f4fff #00000000 5.375 0 1 0.19634424 0 0 0 0

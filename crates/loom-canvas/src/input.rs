@@ -51,6 +51,7 @@ mod grid_keys;
 mod grid_scroll;
 mod handle;
 mod hover_text;
+mod icons;
 mod keys_input;
 mod map;
 mod overlay;
@@ -79,6 +80,9 @@ pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
+pub use icons::{
+    BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
+};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
@@ -239,6 +243,9 @@ pub struct CanvasModel<'a> {
     /// Whether a drag with the key would expose something new. See
     /// [`CanvasModel::expose_check`].
     expose_check: Option<ExposeCheck<'a>>,
+    /// Icons view's map of the level on screen, when the app has worked it
+    /// out (zoom-to-icons.md).
+    icons: Option<&'a IconMap>,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -294,6 +301,7 @@ pub struct DrawKey {
     larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
+    icons: Option<u64>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -390,6 +398,9 @@ pub struct CanvasView {
     pub bounds: Rect,
     /// The current camera.
     pub camera: Camera,
+    /// Icons view's camera, over the icon map's pixels, while icons view
+    /// is shown (zoom-to-icons.md).
+    pub icons: Option<Camera>,
 }
 
 /// What the pointer is on and what it does, as the canvas sees it. The
@@ -557,6 +568,16 @@ impl CanvasView {
         let b = self.to_window(Point::new(world.x + world.width, world.y + world.height));
         Rect::new(a, Size::new(b.x - a.x, b.y - a.y))
     }
+
+    /// A rectangle of the icon map in window coordinates, while icons view
+    /// is shown: where an icon is, for a screen reader's cursor.
+    pub fn icon_to_window(&self, map: Rect) -> Option<Rect> {
+        let camera = self.icons?;
+        let a = camera.to_screen(Point::new(map.x, map.y));
+        let b = camera.to_screen(Point::new(map.x + map.width, map.y + map.height));
+        let at = Point::new(self.bounds.x + a.x, self.bounds.y + a.y);
+        Some(Rect::new(at, Size::new(b.x - a.x, b.y - a.y)))
+    }
 }
 
 /// The dark theme's fingerprint, taken once: a model that sets no style
@@ -615,6 +636,7 @@ impl<'a> CanvasModel<'a> {
             panel_edit: None,
             expose_tip: None,
             expose_check: None,
+            icons: None,
         }
     }
 
@@ -673,6 +695,7 @@ impl<'a> CanvasModel<'a> {
             panel_edit,
             expose_tip,
             expose_check: _,
+            icons,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation(), scene.lists_generation()),
@@ -709,6 +732,7 @@ impl<'a> CanvasModel<'a> {
             larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
+            icons: icons.map(|map| map.key),
         }
     }
 
@@ -1148,6 +1172,14 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// Icons view's map of the level on screen (zoom-to-icons.md). The
+    /// canvas goes to icons view past the Reduced step only while it has
+    /// one, so an app gives it once the zoom is under [`tiles_edge`].
+    pub fn icons(mut self, map: Option<&'a IconMap>) -> Self {
+        self.icons = map;
+        self
+    }
+
     /// The zoom to show a panel scene at ([`Scene::panel`]). It does nothing
     /// on a patch's canvas, whose zoom is the player's.
     pub fn panel_zoom(mut self, zoom: f32) -> Self {
@@ -1247,7 +1279,24 @@ impl<'a> CanvasModel<'a> {
         // A list that changed while open closes before the event acts, so
         // a pick never lands on rows the player did not see.
         self.sync_popup(state, out);
+        // The keys and the pointer something else owns stay with it in
+        // icons view too: the shared checks in `handle` run first, and the
+        // icons never see the event.
+        let owned_elsewhere = self.keys_elsewhere(event)
+            || (!self.focus_policy.interactive && matches!(event, Some(Event::Key(_) | Event::Pointer(_))));
+        if state.icons.is_some() && owned_elsewhere {
+            self.handle(state, event, pointer, bounds, now, out);
+            return;
+        }
+        if self.icons_event(state, event, pointer, bounds, now, out) {
+            return;
+        }
         self.handle(state, event, pointer, bounds, now, out);
+        let over = pointer.filter(|at| bounds.contains(*at));
+        self.follow_icons(state, relative(over, bounds), bounds, now, out);
+        if state.icons.is_some() {
+            return;
+        }
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);
         self.sync_grid_hint(state, out);
@@ -1848,6 +1897,10 @@ pub struct CanvasInput {
     panel_edit: panel_edit::EditState,
     /// The moving faces' pictures under the frame budget (`budget.rs`).
     pub(crate) faces: crate::budget::MovingFaces,
+    /// Icons view, while it is shown (zoom-to-icons.md).
+    icons: Option<icons::IconsView>,
+    /// The move from icons view back to tiles, while it runs.
+    leaving: Option<icons::Leaving>,
     /// The time of the last event, for a tick due at once.
     last_now: Option<Instant>,
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
@@ -1919,6 +1972,12 @@ impl CanvasInput {
             return;
         }
         self.revealed = target;
+        if self.icons.is_some() {
+            if let Some((module, _)) = target.filter(|_| self.keyed) {
+                model.reveal_in_icons(self, module, bounds, out);
+            }
+            return;
+        }
         // The larger view has one widget, and shows its cell instead
         // (`show_larger_cell`).
         let Some((module, widget)) = target.filter(|_| self.keyed && !model.larger) else {
@@ -2187,10 +2246,17 @@ impl CanvasInput {
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
         let grid = CanvasModel::grid_due(self);
-        [edit_group, self.hover_text.due(), faces, hint, grid]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            edit_group,
+            self.hover_text.due(),
+            faces,
+            hint,
+            grid,
+            self.icons_due(model),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// Notes the canvas's last frame: how long the shell measured it took
@@ -2258,6 +2324,7 @@ impl CanvasInput {
         CanvasView {
             bounds,
             camera: self.camera,
+            icons: self.icons.as_ref().map(|icons| icons.camera),
         }
     }
 

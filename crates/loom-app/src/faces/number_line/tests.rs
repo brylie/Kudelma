@@ -41,25 +41,27 @@ fn an_axis_is_the_ports_range_widened_to_zero_and_the_chosen_range() {
     let add_id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(add_id).unwrap();
     assert_eq!(rulers(&form_of(&c, add_id), node)[0].range, [-1.0, 1.0]);
-    let constant = add(&mut c, &math::CONSTANT, &[]);
-    c.set_range(constant, 0, ParamRange::new(-10.0, 10.0)).unwrap();
-    let node = c.graph().node(constant).unwrap();
-    assert_eq!(
-        rulers(&form_of(&c, constant), node)[0].range,
-        [-10.0, 10.0],
+    let scale = add(&mut c, &level::SCALE, &[]);
+    c.set_range(
+        scale,
+        param!(level::SCALE, "offset").index(),
+        ParamRange::new(-10.0, 10.0),
+    )
+    .unwrap();
+    let node = c.graph().node(scale).unwrap();
+    assert!(
+        rulers(&form_of(&c, scale), node)
+            .iter()
+            .any(|r| r.range == [-10.0, 10.0]),
         "the wide range"
     );
-    let level = add(&mut c, &level::CONSTANT, &[]);
-    let node = c.graph().node(level).unwrap();
+    let macro_ = add(&mut c, &ui::MACRO, &[]);
+    let node = c.graph().node(macro_).unwrap();
     assert_eq!(
-        rulers(&form_of(&c, level), node)[0].range,
+        rulers(&form_of(&c, macro_), node)[0].range,
         [0.0, 1.0],
         "0 to 1, no switch"
     );
-    let pitch = add(&mut c, &math::PITCH_CONSTANT, &[]);
-    let node = c.graph().node(pitch).unwrap();
-    let ruler = rulers(&form_of(&c, pitch), node)[0];
-    assert_eq!((ruler.range, ruler.unit), ([-0.5, 0.5], RulerUnit::Pitch));
     let wrap = add(&mut c, &phase::WRAP, &[]);
     let node = c.graph().node(wrap).unwrap();
     assert_eq!(
@@ -75,12 +77,12 @@ fn an_axis_is_the_ports_range_widened_to_zero_and_the_chosen_range() {
 #[test]
 fn a_value_or_a_handle_past_the_axis_sits_at_its_end_with_an_arrow() {
     let mut c = controller();
-    let level = add(&mut c, &level::CONSTANT, &[(param!(level::CONSTANT, "level"), 6.0)]);
-    let node = c.graph().node(level).unwrap();
+    let scale = add(&mut c, &level::SCALE, &[(param!(level::SCALE, "offset"), 6.0)]);
+    let node = c.graph().node(scale).unwrap();
     let d = node.descriptor;
-    let form = form_of(&c, level);
+    let form = form_of(&c, scale);
     let (_, handles) = picture(d, d.face().unwrap().1, &form, node);
-    assert_eq!(handles[0].x, 1.0, "+6 dB is past the 0 to 1 axis: at its end");
+    assert_eq!(handles[0].x, 1.0, "an offset of 6 is past its axis: at its end");
     let add_id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(add_id).unwrap();
     let form = form_of(&c, add_id);
@@ -158,22 +160,6 @@ fn each_number_line_says_its_line() {
     assert_eq!(
         line(&c, id, &[0.5, 0.25], 2.0, Some([(0.0, false), (0.0, false)])),
         "Divide number line. A 0.50 over B 0.25 equals 2.00. Guarded 0 times, clipped 0 times."
-    );
-    let id = add(&mut c, &math::CONSTANT, &[(param!(math::CONSTANT, "value"), 0.3)]);
-    assert_eq!(line(&c, id, &[], 0.3, None), "Constant number line. Value 0.30.");
-    let id = add(&mut c, &level::CONSTANT, &[(param!(level::CONSTANT, "level"), -6.0)]);
-    assert_eq!(
-        line(&c, id, &[], 0.5, None),
-        "Level Constant number line. Level minus 6.0 dB, out 0.50."
-    );
-    let id = add(
-        &mut c,
-        &math::PITCH_CONSTANT,
-        &[(param!(math::PITCH_CONSTANT, "semitones"), 7.0)],
-    );
-    assert_eq!(
-        line(&c, id, &[], 0.058, None),
-        "Pitch Constant number line. Semitones 7, out 0.058."
     );
     let id = add(&mut c, &ui::MACRO, &[(param!(ui::MACRO, "value"), 0.3)]);
     assert_eq!(line(&c, id, &[], 0.3, None), "Macro number line. Value 0.30.");

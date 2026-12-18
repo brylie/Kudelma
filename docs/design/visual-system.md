@@ -237,7 +237,7 @@ Every control takes its size from this list, in logical pixels at 100% zoom. *Wh
 - **Depth says what a part is for.** A part a player moves or presses is raised. A part they read, or fill in, is sunk. A part that only shows never looks like one to press.
 - **Orange is a value the player set,** and nothing else.
 - **A button or a switch.** A two-state button is for what a player presses while the music plays, such as mute and solo: raised when off, pressed in and lit when on. A switch is for a setting that is chosen and left, such as Loop.
-- **A knob or a value.** A knob or a fader is for what a player moves while the music plays, or modulates. A symbol over a value that drags is for a setting whose exact number matters, where the symbol can be a picture of what it changes. Where no symbol is clear, the word stays.
+- **A knob or a value.** Both are played and modulated alike: a value drags, a click types it, and a bar under it shows its modulation, as a knob's ring does. The choice follows what reads best ([ADR-0094](../adr/0094-a-plain-value-may-be-played-and-modulated.md)). A knob or a fader suits a control whose position says something at a glance among others. A value suits one whose number is what matters, with a symbol over it where the symbol can be a picture of what it changes. Where no symbol is clear, the word stays.
 - **A link is drawn.** Where a row leads to a group of ports, a dotted thread in `control_edge`, 3:1 or more on the tile, joins the two, and neither has a number. The rows and the groups share one centre line, so the threads mirror each other.
 - **Progress shows on the thing that plays,** such as an outline round the playing step.
 - **A module is laid out as a whole,** after its parts are known: shared centre lines, shared edges, and nothing that says again what another part shows.
@@ -597,6 +597,8 @@ A tile draws in three steps as the canvas zooms out. The thresholds are sizes on
 | Full | While port labels are at least 9 px on screen, the [default zoom](#default-zoom) included | Everything: the face in full, the controls, labels, values, and jacks with their activity rings |
 | Reduced | Farther out, while port labels are at least 7.5 px on screen | The controls, labels, values, and jacks. The face shows only its main mark (the curve, the ring, or the line) and redraws only on change |
 | Header and jacks | Farther out, where port labels would be under 7.5 px | The header (its family icon and the module name) and the jacks only, with their shape and fill. No activity ring |
+
+**On a patch's canvas, icons view takes the place of the header-and-jacks step.** Where port labels would be under 7.5 px, the tiles turn into the module icons of the library picture, in a tightened layout of the player's places ([zoom to icons](zoom-to-icons.md)). The header-and-jacks step is still drawn where icons view is not offered: on a panel that is edited (zoom-to-icons.md, rule 25).
 
 *Why:* close up a player reads values and watches a face; zoomed out they read which modules are there and how they connect. Dropping detail in steps keeps a large patch readable and cheap to draw.
 

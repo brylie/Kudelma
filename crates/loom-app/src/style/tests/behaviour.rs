@@ -431,6 +431,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
+    // Zoom to icons: the gap between the two edges.
+    behaviour(
+        "crates/loom-canvas/src/input/icons.rs",
+        "BACK_IN",
+        "how much farther in than the way out the zoom must go to leave icons view: a gesture",
+    ),
     // #951: the taps face.
     behaviour(
         "crates/loom-app/src/faces/taps.rs",

@@ -546,7 +546,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "SVF, One-Pole, Ladder, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
-        faces[1], 11,
+        faces[1], 8,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
     );
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
@@ -928,10 +928,13 @@ fn a_screen_readers_focus_on_a_face_focuses_it() {
 }
 
 /// With the face focused, Home is the canvas's: it frames the patch, as
-/// from a focused knob (module-faces.md, The response curve's handle).
+/// from a focused knob. In a window this large the subtractive patch fits
+/// as tiles, so the face keeps its focus (module-faces.md, The response
+/// curve's handle).
 #[test]
 fn home_on_a_focused_face_frames_the_patch() {
     let mut ui = Ui::open("subtractive.ron");
+    ui.resize(2560.0, 1600.0);
     ui.app_mut().session.selection = [SVF_TILE].into_iter().collect();
     ui.app_mut().a11y.request_control(Some((SVF_TILE, 0)));
     let _ = ui.redraw();
@@ -942,7 +945,48 @@ fn home_on_a_focused_face_frames_the_patch() {
             .any(|m| matches!(m, crate::Message::Canvas(loom_canvas::CanvasEvent::Camera(_)))),
         "Home framed the patch: {messages:?}"
     );
+    assert!(!ui.app().session.icons.shown, "the patch fits as tiles");
     assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
+}
+
+/// Home on a focused face in a patch too large for tiles at the edge
+/// shows icons view: the face's module's icon holds the focus, and the
+/// face has it again on the way back in (zoom-to-icons.md, rule 18).
+#[test]
+fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
+    let mut ui = Ui::open("polysynth-large.ron");
+    let (module, face) = ui
+        .app()
+        .session
+        .scene
+        .modules()
+        .iter()
+        .find_map(|tile| {
+            let face = tile.panel.widgets.iter().position(|widget| widget.face().is_some())?;
+            Some((tile.id, face))
+        })
+        .expect("a module with a face");
+    ui.app_mut().session.selection = [module].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((module, face)));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().a11y.focus(), Some((module, face)), "the face has the focus");
+    let _ = ui.tap(Key::Home, Modifiers::NONE);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "the patch is shown as icons");
+    assert_eq!(
+        ui.a11y_tree().focused().ui_id(),
+        Some(&tile_id(module)),
+        "the icon has the focus"
+    );
+    ui.zoom_canvas(1.0);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    let _ = ui.redraw();
+    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert_eq!(
+        ui.app().a11y.focus(),
+        Some((module, face)),
+        "the face has the focus again"
+    );
 }
 
 /// S's reading goes at the next message; S with a port or a tile focused

@@ -231,11 +231,14 @@ pub const COLOUR_USES: &[ColourUse] = &[
     ),
     // Text on a tile, and a curve widget's line and dots, which lie on
     // the tile's colour in the curve's box: the text floor there covers
-    // them (panel-widgets.md, Curve, On a tile).
+    // them (panel-widgets.md, Curve, On a tile). On the canvas's own
+    // colour, it is icons view's names, each in a box of that colour
+    // (zoom-to-icons.md, rule 5).
     colour(
         "surfaces.text",
         Use::Text,
         &[
+            ("surfaces.canvas", Floor::Text),
             ("surfaces.tile", Floor::Text),
             ("surfaces.face_well", Floor::Text),
             ("surfaces.control_track", Floor::Text),

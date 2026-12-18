@@ -533,7 +533,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 11.70 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 14.03 }, { "surface": "surfaces.control_track", "floor": "text 4.5:1", "contrast": 7.75 }],
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 14.36 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 11.70 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 14.03 }, { "surface": "surfaces.control_track", "floor": "text 4.5:1", "contrast": 7.75 }],
           "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
         }
       }
@@ -7719,6 +7719,36 @@
       "$extensions": {
         "org.loomdsp": {
           "kind": "size"
+        }
+      }
+    },
+    "apart_column": {
+      "$type": "dimension",
+      "$value": { "value": 40, "unit": "px" },
+      "$description": "The extra space between two columns of icons view whose modules stand apart on the canvas (zoom-to-icons.md, rule 2).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "apart_row": {
+      "$type": "dimension",
+      "$value": { "value": 44, "unit": "px" },
+      "$description": "The same between two rows.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "name_pad": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The room round a name, over the box in the canvas colour that lets it read over a line.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
         }
       }
     },

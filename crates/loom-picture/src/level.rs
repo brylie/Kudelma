@@ -78,7 +78,7 @@ pub struct Link {
     pub signal: SignalRole,
 }
 
-/// The top level of a patch.
+/// One level of a patch, the top one unless it says otherwise.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Level {
     /// Its tiles, by ID.
@@ -101,8 +101,12 @@ struct Reader<'a> {
 impl Level {
     /// Reads the top level of a prepared patch.
     pub fn new(prepared: &PreparedPatch) -> Self {
-        let hierarchy = &prepared.hierarchy;
-        let controller = &prepared.parts.controller;
+        Self::of(&prepared.parts.controller, &prepared.hierarchy, ModulePath::root())
+    }
+
+    /// Reads the level `level` of a running patch: the one the app shows,
+    /// for icons view (zoom-to-icons.md).
+    pub fn of(controller: &Controller, hierarchy: &Hierarchy, level: ModulePath) -> Self {
         let graph = controller.graph();
         let reader = Reader {
             controller,
@@ -110,7 +114,7 @@ impl Level {
             hierarchy,
             hidden: hierarchy.hidden(),
             behind: Behind::new(hierarchy, graph),
-            level: ModulePath::root(),
+            level,
         };
         Self {
             tiles: reader.tiles(),

@@ -71,6 +71,24 @@ impl CanvasModel<'_> {
         state
     }
 
+    /// True when `event` is a key that something outside the canvas owns:
+    /// the cable jump list, the matrix, or a text field (the app's focus
+    /// policy). The canvas, in tiles or in icons view, leaves it alone.
+    pub(super) fn keys_elsewhere(&self, event: Option<&Event>) -> bool {
+        match event {
+            Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {
+                (self.focus_policy.jump_keyboard
+                    && *modifiers == Modifiers::NONE
+                    && matches!(key, Key::Up | Key::Down | Key::Enter | Key::Escape))
+                    || (self.focus_policy.matrix_keyboard && !modifiers.shortcut())
+                    || (self.focus_policy.text_field_keys
+                        && (!matches!(key, Key::Tab)
+                            || self.focus_policy.text_field_keeps_tab[usize::from(modifiers.shift)]))
+            }
+            _ => false,
+        }
+    }
+
     /// Handles one event: everything but hover text.
     pub(super) fn handle(
         &self,
@@ -85,19 +103,7 @@ impl CanvasModel<'_> {
         let screen = relative(pointer, bounds);
         self.follow_view(state, bounds.size(), out);
 
-        let keys_elsewhere = match event {
-            Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {
-                (self.focus_policy.jump_keyboard
-                    && *modifiers == Modifiers::NONE
-                    && matches!(key, Key::Up | Key::Down | Key::Enter | Key::Escape))
-                    || (self.focus_policy.matrix_keyboard && !modifiers.shortcut())
-                    || (self.focus_policy.text_field_keys
-                        && (!matches!(key, Key::Tab)
-                            || self.focus_policy.text_field_keeps_tab[usize::from(modifiers.shift)]))
-            }
-            _ => false,
-        };
-        if keys_elsewhere {
+        if self.keys_elsewhere(event) {
             self.leave_keys(state, out);
             return;
         }
@@ -518,7 +524,11 @@ impl CanvasModel<'_> {
             Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if let Some(zoom) = zoom_key(key, *modifiers) => {
                 match zoom {
                     ZoomKey::Frame => {
-                        if let Some(world) = self.scene.bounds() {
+                        // A patch that does not fit at the Reduced step is
+                        // shown in icons view (zoom-to-icons.md).
+                        if !self.frame_into_icons(state, bounds, now, out)
+                            && let Some(world) = self.scene.bounds()
+                        {
                             state.camera.frame(world, bounds.size());
                         }
                     }

@@ -103,6 +103,9 @@ pub(crate) struct PatchSession {
     /// left (clock.md, Starting and stopping).
     pub(crate) run_driven: bool,
     pub(crate) scene: Scene,
+    /// Icons view's map of the level on screen, while one is wanted
+    /// (zoom-to-icons.md).
+    pub(crate) icons: crate::canvas::icons::Icons,
     /// The Panel pane's panel, and what is held in it.
     pub(crate) pane: crate::pane::Pane,
     /// The larger view of a curve or a step grid, and its scene
@@ -317,6 +320,7 @@ impl PatchSession {
             level: ModulePath::root(),
             cameras: BTreeMap::new(),
             level_key: 0,
+            icons: crate::canvas::icons::Icons::default(),
             retry_commit: None,
             grid: crate::grid_edits::GridSend::default(),
             clipboard_write: None,

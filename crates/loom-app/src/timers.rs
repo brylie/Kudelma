@@ -177,6 +177,7 @@ impl Timer {
             | Message::Pasted { .. }
             | Message::PatchInfo(_)
             | Message::Patches(_)
+            | Message::IconMap { .. }
             | Message::Preferences(_)
             | Message::PressedOutside { .. }
             | Message::ProbeMenu(_)

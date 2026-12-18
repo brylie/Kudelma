@@ -402,7 +402,8 @@ impl App {
             | CanvasEvent::ReadFace { .. }
             | CanvasEvent::HandleFocused(_)
             | CanvasEvent::FaceDoubleClicked { .. }
-            | CanvasEvent::FacesSimplified(_) => {}
+            | CanvasEvent::FacesSimplified(_)
+            | CanvasEvent::IconsView(_) => {}
         }
     }
 

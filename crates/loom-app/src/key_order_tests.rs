@@ -257,7 +257,21 @@ fn step_6_a_shortcut_runs_in_its_keys_own_turn() {
         })
         .count()
         .min(1);
-    assert_eq!(ui.runtime().counts().turns, turns + 1 + reports as u64, "in one turn");
+    // A patch opened farther out than icons view's edge on the way in has
+    // icons view's map built again as background work, whose answer is a
+    // turn of its own (zoom-to-icons.md, rule 4).
+    let maps = log
+        .iter()
+        .filter(|message| matches!(message, Message::IconMap { .. }))
+        .count();
+    // The duplicate changes the level's structure once, so at most one map
+    // is built again; more would be a rebuild that should not happen.
+    assert!(maps <= 1, "{maps} maps built for one key");
+    assert_eq!(
+        ui.runtime().counts().turns,
+        turns + 1 + reports as u64 + maps as u64,
+        "in one turn"
+    );
 }
 
 /// Step 1: Panic is heard while an input method composes in a field,

@@ -1014,11 +1014,14 @@ fn views() -> Vec<View> {
             },
         },
         View {
-            name: "detail-jacks",
-            shows: &["detail: header and jacks"],
+            // Past the Reduced step the patch canvas shows icons view, which
+            // takes the header-and-jacks step's place (zoom-to-icons.md).
+            // Motion is reduced so the change is whole at once.
+            name: "icons",
+            shows: &["detail: icons view"],
             patch: Some("gallery-three.ron"),
             test_modules: false,
-            reduced: false,
+            reduced: true,
             build: |g| detail(g, DARK.detail_zooms().reduced * 0.8),
         },
         View {
@@ -2054,7 +2057,7 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "two-state buttons standing up and pressed in",
         "detail: full",
         "detail: reduced",
-        "detail: header and jacks",
+        "detail: icons view",
         "jacks: hollow and filled",
         "jacks: activity ring",
         "jacks: hovered row",

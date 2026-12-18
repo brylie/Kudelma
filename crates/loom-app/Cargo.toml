@@ -48,6 +48,8 @@ loom-patch.workspace = true
 loom-theory.workspace = true
 loom-host-desktop.workspace = true
 loom-canvas.workspace = true
+# Icons view's tightened layout and lines (zoom-to-icons.md).
+loom-picture.workspace = true
 # The one style definition (ADR-0054): `style.rs` names its fields.
 loom-style.workspace = true
 loom-ui-core.workspace = true
@@ -87,7 +89,6 @@ loom-codecs.workspace = true
 loom-analysis.workspace = true
 loom-test.workspace = true
 loom-patch = { workspace = true, features = ["test-follows"] }
-loom-picture.workspace = true
 # `test-ui`: lets the tests in `tests/` import `Ui`.
 loom-app = { path = ".", features = ["test-ui"] }
 # `testing`: the recording painter, so a test reads what the runtime paints.

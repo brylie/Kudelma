@@ -288,7 +288,17 @@ impl crate::App {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         // An open list's rows are not located: a script picks by `set`.
-        crate::canvas::canvas_nodes(shown, &snapshot, &view, places.typed.as_ref(), None, &ids, &mut nodes);
+        let icons = self.session.icons.map.as_ref();
+        crate::canvas::canvas_nodes(
+            shown,
+            &snapshot,
+            &view,
+            icons,
+            places.typed.as_ref(),
+            None,
+            &ids,
+            &mut nodes,
+        );
         nodes.bounds_of(&id.keys()[shown.id().keys().len()..])
     }
 

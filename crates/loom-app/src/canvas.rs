@@ -167,6 +167,8 @@ struct FocusKey {
     edited: Option<UiId>,
     typed: Option<(u32, usize)>,
     covered: bool,
+    /// True while icons view shows, where a part's focus is its icon's.
+    icons: bool,
 }
 
 impl CanvasElement {
@@ -220,6 +222,7 @@ impl CanvasElement {
             edited: self.edited_part(app),
             typed,
             covered: !app.pointer_reaches_window(),
+            icons: app.session.icons.shown,
         }
     }
 
@@ -262,6 +265,22 @@ impl CanvasElement {
         if self.view == View::Pane {
             return part;
         }
+        // In icons view only the icons have nodes: a focused port, control,
+        // or field is held by its module's icon, and has the focus again
+        // on the way in (zoom-to-icons.md, rule 18).
+        let part = match part {
+            Some(id) if app.session.icons.shown => {
+                let canvas = crate::a11y::tree::canvas_id();
+                let module = match id.keys().get(canvas.keys().len()) {
+                    Some(IdKey::Number(module)) if id.keys().len() > canvas.keys().len() + 1 => {
+                        u32::try_from(*module).ok()
+                    }
+                    _ => None,
+                };
+                Some(module.map_or(id, crate::a11y::tree::tile_id))
+            }
+            part => part,
+        };
         part.or_else(|| {
             let mut selected = app.session.selection.iter();
             match (selected.next(), selected.next()) {
@@ -596,7 +615,17 @@ impl Custom<App> for CanvasElement {
         }
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
-        access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), list.as_ref(), &ids, nodes);
+        let icons = app.session.icons.map.as_ref();
+        access::canvas_nodes(
+            self.view,
+            &snapshot,
+            &view,
+            icons,
+            typed.as_ref(),
+            list.as_ref(),
+            &ids,
+            nodes,
+        );
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
@@ -651,7 +680,13 @@ impl Custom<App> for CanvasElement {
                 .map(|shown| (shown.module, shown.widget))
                 .hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
-            let camera = self.input.view(Rect::default()).camera;
+            // Icons view, its camera, and the map its nodes are placed by.
+            let view = self.input.view(Rect::default());
+            view.icons
+                .map(|icons| (icons.origin.x.to_bits(), icons.origin.y.to_bits(), icons.zoom.to_bits()))
+                .hash(&mut hash);
+            app.session.icons.map.as_ref().map(|map| map.key).hash(&mut hash);
+            let camera = view.camera;
             (
                 camera.origin.x.to_bits(),
                 camera.origin.y.to_bits(),
@@ -1033,7 +1068,8 @@ impl App {
             .centre_request(self.session.outline.centre.0, self.session.outline.centre.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
-            .animate(self.animating);
+            .animate(self.animating)
+            .icons(self.session.icons.map.as_ref());
         if let Some(still) = self.still {
             model = model.still(still);
         }
@@ -1045,6 +1081,7 @@ impl App {
 }
 
 pub(crate) mod access;
+pub(crate) mod icons;
 mod view;
 
 pub(crate) use access::{canvas_access, canvas_nodes};
