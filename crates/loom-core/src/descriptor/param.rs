@@ -398,6 +398,82 @@ pub enum ParamMapping {
         /// travel above its bottom.
         floor: f32,
     },
+    /// A mixing fader's travel: reads in decibels, as [`Decibels`] does,
+    /// with the usual taper of a mixing fader ([`FADER_TAPER`]): unity at
+    /// three quarters of the travel, the range from −20 dB up given most of
+    /// it, and the range below packed into the bottom. The value stays a
+    /// linear gain. Needs a minimum of 0, a maximum above 1, not a whole
+    /// number, and no control ranges; the registry refuses others.
+    ///
+    /// [`Decibels`]: ParamMapping::Decibels
+    Fader,
+}
+
+impl ParamMapping {
+    /// True when the control turns and reads in decibels: the decibel
+    /// mapping and the fader's.
+    pub const fn reads_in_decibels(&self) -> bool {
+        matches!(self, Self::Decibels { .. } | Self::Fader)
+    }
+}
+
+/// A mixing fader's taper: (position, dB) points, read as straight lines in
+/// dB between them (module-faces.md, The Levels face). The top point is the
+/// parameter's maximum, whatever its dB; below the lowest point the gain
+/// falls in a straight line to silence at the bottom. *Why these points:*
+/// they are the usual layout of a mixing fader, so unity and the useful
+/// range get most of the travel (module designer, 2026-12-19).
+pub const FADER_TAPER: [(f32, f32); 6] = [
+    (0.05, -60.0),
+    (0.20, -40.0),
+    (0.45, -20.0),
+    (0.60, -10.0),
+    (0.75, 0.0),
+    (1.0, 6.0),
+];
+
+/// The position on a fader's travel of `gain`, by [`FADER_TAPER`], with
+/// `max` the gain at the top.
+fn fader_position(gain: f32, max: f32) -> f32 {
+    let (bottom, floor) = FADER_TAPER[0];
+    let floor_gain = db_to_gain(floor);
+    if gain <= floor_gain {
+        return bottom * (gain / floor_gain).max(0.0);
+    }
+    let db = gain_to_db(gain);
+    let top = gain_to_db(max);
+    for pair in FADER_TAPER.windows(2) {
+        let (p0, d0) = pair[0];
+        let (p1, mut d1) = pair[1];
+        if p1 >= 1.0 {
+            d1 = top;
+        }
+        if db <= d1 || p1 >= 1.0 {
+            return p0 + (p1 - p0) * (db - d0) / (d1 - d0);
+        }
+    }
+    1.0
+}
+
+/// The gain at `position` on a fader's travel, by [`FADER_TAPER`], with
+/// `max` the gain at the top.
+fn fader_gain(position: f32, max: f32) -> f32 {
+    let (bottom, floor) = FADER_TAPER[0];
+    if position <= bottom {
+        return db_to_gain(floor) * position / bottom;
+    }
+    let top = gain_to_db(max);
+    for pair in FADER_TAPER.windows(2) {
+        let (p0, d0) = pair[0];
+        let (p1, mut d1) = pair[1];
+        if p1 >= 1.0 {
+            d1 = top;
+        }
+        if position <= p1 {
+            return db_to_gain(d0 + (d1 - d0) * (position - p0) / (p1 - p0));
+        }
+    }
+    max
 }
 
 /// The floor of a decibel mapping unless a parameter sets another.
@@ -526,7 +602,7 @@ impl ParamSpec {
             let value = number.parse::<f32>().map_err(|_| bad)?;
             return if value.is_finite() { Ok(value) } else { Err(bad) };
         }
-        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+        if self.options.mapping.reads_in_decibels() {
             return parse_decibels(text).ok_or(bad);
         }
         let text = lower;
@@ -697,7 +773,7 @@ impl ParamSpec {
             format!("{}%", share.round() + 0.0)
         } else if self.options.percent {
             super::percent_text(value)
-        } else if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+        } else if self.options.mapping.reads_in_decibels() {
             decibel_text(value)
         } else if self.unit.is_empty() {
             number_text(value)
@@ -712,7 +788,7 @@ impl ParamSpec {
     /// Module names and summaries).
     pub fn range_text(&self) -> String {
         let mut text = if self.options.choices.is_empty() {
-            let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+            let lowest = if self.options.mapping.reads_in_decibels() {
                 "−∞".to_string()
             } else if self.options.centred.is_some()
                 || self.options.mix_words.is_some()
@@ -743,6 +819,9 @@ impl ParamSpec {
             }
             if self.options.mapping == ParamMapping::Logarithmic {
                 text.push_str(", logarithmic");
+            }
+            if self.options.mapping == ParamMapping::Fader {
+                text.push_str(", fader taper");
             }
             // A time that reaches 0 says both parts of its travel: "0, or
             // 1 ms to 1 s, logarithmic".
@@ -939,6 +1018,12 @@ impl ParamSpec {
         self
     }
 
+    /// Maps a gain on a mixing fader's taper ([`ParamMapping::Fader`]).
+    pub const fn fader(mut self) -> Self {
+        self.options.mapping = ParamMapping::Fader;
+        self
+    }
+
     /// Maps a time in seconds that must reach 0: 0 at the bottom of the
     /// travel, then logarithmic from 1 ms ([`TIME_FLOOR`]) to the maximum.
     pub const fn time(mut self) -> Self {
@@ -1118,7 +1203,7 @@ impl ParamSpec {
     /// patch file: in dB by the decibel mapping or a dB span, as a percent,
     /// or in centred or mix words.
     pub fn reads_other_than_saved(&self) -> bool {
-        matches!(self.options.mapping, ParamMapping::Decibels { .. })
+        self.options.mapping.reads_in_decibels()
             || self.reads_as_percent()
             || self.options.centred.is_some()
             || self.options.mix_words.is_some()
@@ -1220,7 +1305,7 @@ impl ParamSpec {
             || self.options.db_span.is_some()
             || self.options.whole_one.is_some()
             || self.reads_as_percent()
-            || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+            || self.options.mapping.reads_in_decibels()
             || !self.options.choices.is_empty();
         if self.options.note_name && other_text {
             return problem("a value that reads as a note has no other kind of text or names");
@@ -1237,7 +1322,7 @@ impl ParamSpec {
             if self.options.centred.is_some()
                 || self.options.db_span.is_some()
                 || self.reads_as_percent()
-                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+                || self.options.mapping.reads_in_decibels()
                 || !self.options.choices.is_empty()
             {
                 return problem(
@@ -1256,10 +1341,7 @@ impl ParamSpec {
             if spans.is_empty() || !spans.iter().all(|span| span.is_finite() && *span > 0.0) {
                 return problem("a value that reads in dB needs a span that is finite and above 0");
             }
-            if self.options.centred.is_some()
-                || self.reads_as_percent()
-                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
-            {
+            if self.options.centred.is_some() || self.reads_as_percent() || self.options.mapping.reads_in_decibels() {
                 return problem("a value that reads in dB has no centred words, percent, or decibel mapping");
             }
         }
@@ -1294,7 +1376,7 @@ impl ParamSpec {
                 || self.options.db_span.is_some()
                 || self.options.whole_one.is_some()
                 || self.options.percent
-                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+                || self.options.mapping.reads_in_decibels()
                 || !self.options.choices.is_empty()
             {
                 return problem(
@@ -1417,6 +1499,7 @@ impl ParamSpec {
                 Some(low) => (gain_to_db(value) - low) / (gain_to_db(self.max) - low),
                 None => (value - self.min) / (self.max - self.min),
             },
+            ParamMapping::Fader => fader_position(value, self.max),
             ParamMapping::Time { floor } => match self.time_low(floor) {
                 // The clamp above made any value below the floor the
                 // minimum, which is the bottom.
@@ -1460,6 +1543,7 @@ impl ParamSpec {
                     Some(low) => (f64::from(self.max) / f64::from(low)).log2(),
                     None => f64::from(self.max - self.min),
                 },
+                ParamMapping::Fader => 0.0,
             },
         }
     }
@@ -1518,6 +1602,8 @@ impl ParamMapper {
                 Some(low) => low * loom_dsp::exact::exp2((f64::from(t) * self.span) as f32),
                 None => spec.min + t * self.span as f32,
             },
+            ParamMapping::Fader if t == 1.0 => spec.max,
+            ParamMapping::Fader => fader_gain(t, spec.max),
         };
         spec.clamp(value)
     }

@@ -2013,3 +2013,28 @@ fn a_pressed_button_sits_lower_with_a_shade_on_top() {
     );
     assert!(lit.rect()[1] > off_top, "lower than the button standing up");
 }
+
+/// A slot's peak line takes `warning_text` while the level is at or past
+/// 0 dB, and the text colour otherwise (module-faces.md,
+/// The Levels face).
+#[test]
+fn a_slots_peak_line_warns_at_the_top() {
+    let style = loom_style::DARK;
+    let track = Rect::new(Point::new(0.0, 0.0), Size::new(8.0, 100.0));
+    let meter = |over: bool| SlotMeter {
+        rms: 0.8,
+        peak: 1.0,
+        db: 6.0,
+        over,
+        patched: true,
+        heard: true,
+    };
+    let line = |over: bool| {
+        slot_meter_shapes(track, true, meter(over), &style)
+            .last()
+            .copied()
+            .unwrap()
+    };
+    assert_eq!(line(true).fill(), packed(style.roles.warning_text));
+    assert_eq!(line(false).fill(), packed(style.surfaces.text));
+}

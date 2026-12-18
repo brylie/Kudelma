@@ -1113,3 +1113,44 @@ fn note_values_and_zero_words_are_checked() {
     let above = ParamSpec { min: 1.0, ..CHANNEL };
     assert!(above.check_choices().unwrap_err().contains("a word for 0"));
 }
+
+/// A fader taper puts each of its points where the taper says, reads in
+/// dB, and maps there and back (module-faces.md, The Levels face).
+#[test]
+fn the_fader_taper_puts_unity_at_three_quarters() {
+    let fader = ParamSpec {
+        name: "level",
+        label: "Level",
+        description: "",
+        min: 0.0,
+        max: 2.0,
+        default: 1.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .fader();
+    assert!(fader.options.mapping.reads_in_decibels());
+    assert_eq!(fader.normalize(0.0), 0.0);
+    assert_eq!(fader.normalize(2.0), 1.0);
+    assert!((fader.normalize(1.0) - 0.75).abs() < 1e-5);
+    for (position, db) in FADER_TAPER.iter().copied().take(FADER_TAPER.len() - 1) {
+        let gain = loom_dsp::decibels::db_to_gain(db);
+        assert!((fader.normalize(gain) - position).abs() < 1e-4, "{db} dB");
+        let back = fader.denormalize(position);
+        assert!((back / gain - 1.0).abs() < 1e-3, "{position}: {back} against {gain}");
+    }
+    assert_eq!(fader.denormalize(0.0), 0.0);
+    assert_eq!(fader.denormalize(1.0), 2.0);
+    // Below the lowest point the gain falls straight to silence.
+    let half = fader.denormalize(0.025);
+    assert!((half - loom_dsp::decibels::db_to_gain(-60.0) * 0.5).abs() < 1e-7);
+    // Every position maps there and back, and the travel only rises.
+    let mut last = -1.0;
+    for step in 0..=1000 {
+        let t = step as f32 / 1000.0;
+        let value = fader.denormalize(t);
+        assert!(value >= last, "{t}");
+        last = value;
+        assert!((fader.normalize(value) - t).abs() < 1e-3, "{t}");
+    }
+}

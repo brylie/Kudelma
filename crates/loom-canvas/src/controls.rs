@@ -150,8 +150,8 @@ pub struct SlotMeter {
     /// The RMS level after the fader, in dB; negative infinity in silence.
     /// What a reader hears.
     pub db: f32,
-    /// True while the peak hold is past the top of the fader's travel: its
-    /// line turns to `warning_text`.
+    /// True while the peak hold is at or past 0 dB, full scale, the fader's
+    /// unity point: its line turns to `warning_text`.
     pub over: bool,
     /// False while no cable reaches the input: the slot shows no level, and
     /// the fader draws as a plain track.

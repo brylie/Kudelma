@@ -806,18 +806,26 @@ fn a_decibel_level_takes_mappings() {
     parts.controller.set_param(id, level, 1.0).unwrap();
     parts.controller.commit().unwrap();
     step_silently(&mut parts);
-    // 0 dB is at about 91% of the travel, CC 115.4.
+    // 0 dB is at 75% of a mixing fader's travel, CC 95.25
+    // (module-faces.md, The Levels face).
     send_cc(&mut parts, CC74, 127);
     step_silently(&mut parts);
-    send_cc(&mut parts, CC74, 120);
+    send_cc(&mut parts, CC74, 100);
     step_silently(&mut parts);
     parts.controller.sync_midi();
     assert_eq!(value(&parts), 1.0, "still above 0 dB");
-    send_cc(&mut parts, CC74, 110);
+    send_cc(&mut parts, CC74, 90);
     step_silently(&mut parts);
     parts.controller.sync_midi();
     let spec = parts.controller.graph().node(id).unwrap().descriptor.params[level];
-    assert_eq!(value(&parts), spec.denormalize(110.0 / 127.0));
+    assert_eq!(value(&parts), spec.denormalize(90.0 / 127.0));
+    // On the taper, CC 90 is 70.9% of the travel: between the -10 dB and
+    // 0 dB points, so -2.7 dB.
+    let db = loom_dsp::decibels::gain_to_db(value(&parts));
+    assert!(
+        (db - (-10.0 + 10.0 * (90.0 / 127.0 - 0.60) / 0.15)).abs() < 1e-3,
+        "{db}"
+    );
 }
 
 /// Runs one buffer and ignores what it plays.

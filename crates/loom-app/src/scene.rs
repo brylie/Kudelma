@@ -2223,15 +2223,19 @@ pub fn strip_column(controller: &Controller, tile: u32, widget: usize) -> Vec<us
 /// on the meter's -60 to 0 dB scale, moved by the fader's `gain`, as a
 /// place on the fader's own travel (`level`'s mapping). The bar meets the
 /// cap where the strip passes a full-scale input. Gives that place, whether
-/// the level is past the top of the travel, and the level in dB, negative
-/// infinity in silence.
+/// the level is at or past 0 dB, full scale, and the level in dB, negative
+/// infinity in silence. On the one scale the 0 dB line is the unity point
+/// of the fader's travel, so "past it" reads as "past full scale", as on
+/// the output's meter.
 pub fn slot_place(level: f32, gain: f32, spec: &loom_core::ParamSpec) -> (f32, bool, f32) {
     if gain <= 0.0 || level <= 0.0 || !level.is_finite() {
         return (0.0, false, f32::NEG_INFINITY);
     }
     let db = level * 60.0 - 60.0 + 20.0 * gain.log10();
     let passed = 10.0_f32.powf(db / 20.0);
-    (spec.normalize(passed), passed > spec.max, db)
+    // Within 0.05 dB counts, so rounding in the dB sum cannot keep a
+    // full-scale level from warning.
+    (spec.normalize(passed), db >= -0.05, db)
 }
 
 /// The time a level history shows, by its `window` choice

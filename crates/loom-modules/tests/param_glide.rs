@@ -8,7 +8,7 @@ use crate::common;
 
 use common::{SAMPLE_RATE, changed, slot_data};
 use loom_core::testing::run_with_context;
-use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext, param};
+use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamSpec, ProcessContext, param};
 use loom_modules::{ALL, dynamics, eq, filter, mix, sample, test_modules};
 use loom_rt::Smoothed;
 
@@ -123,16 +123,16 @@ fn whole_number_parameters_report_no_glide() {
 /// units. Positions are compared with an absolute tolerance, as a relative one
 /// fails on a parameter that glides through zero.
 ///
-/// Two kinds are left out. A decibel parameter glides in linear gain in the
-/// module and in dB in the engine, which rule 9 accepts. A whole-number one
+/// Two kinds are left out. A decibel or fader parameter glides in linear
+/// gain in the module and on its dB travel in the engine, which rule 9
+/// accepts. A whole-number one
 /// rounds in the engine, and its module fades on a smoother of its own.
 #[test]
 fn modules_glide_on_the_curve_the_engine_uses() {
     /// The most the two positions may differ, on a 0 to 1 control.
     const TOLERANCE: f32 = 1e-4;
     let mut failed = Vec::new();
-    let same_curve =
-        |spec: &ParamSpec| !spec.options.integer && !matches!(spec.options.mapping, ParamMapping::Decibels { .. });
+    let same_curve = |spec: &ParamSpec| !spec.options.integer && !spec.options.mapping.reads_in_decibels();
     for (descriptor, index, spec) in smoothed_params().filter(|(_, _, spec)| same_curve(spec)) {
         let (from, to) = (spec.default, changed(spec));
         let mut module = start(descriptor);

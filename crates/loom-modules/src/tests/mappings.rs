@@ -72,15 +72,21 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The two Mixers' levels, the Matrix's crossings, Amplifier gain, Audio In gain, the
-            // Envelope follower's gain, and every effect's Output read in
-            // decibels (modulation.md, Parameter mapping; ADR-0076, rule 2).
+            // The two Mixers' levels are faders, on the mixing-fader taper
+            // (module-faces.md, The Levels face). The Matrix's crossings,
+            // Amplifier gain, Audio In gain, the Envelope follower's gain, and
+            // every effect's Output read in decibels (modulation.md,
+            // Parameter mapping; ADR-0076, rule 2).
             let trim = listed(TRIMS_IN_DB, descriptor, param.name) || param.name == "output";
             let mixer = [&mix::MIXER, &mix::STEREO_MIXER]
                 .iter()
                 .any(|m| std::ptr::eq(*m, *descriptor));
             let crossing = std::ptr::eq(&crate::route::MATRIX, *descriptor) && param.name.starts_with("in");
-            if trim || crossing || mixer && param.name.starts_with("level") {
+            if mixer && param.name.starts_with("level") {
+                assert_eq!(param.options.mapping, ParamMapping::Fader);
+                continue;
+            }
+            if trim || crossing {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
@@ -188,7 +194,7 @@ fn frequencies_stop_at_20_khz() {
 #[test]
 fn literal_shares_and_trims_are_in_their_saved_unit() {
     let shares = keys_of_one_kind(|p| p.reads_as_percent() && p.min >= -1.0 && p.max <= 1.0);
-    let trims = keys_of_one_kind(|p| matches!(p.options.mapping, loom_core::ParamMapping::Decibels { .. }));
+    let trims = keys_of_one_kind(|p| p.options.mapping.reads_in_decibels());
     let keys: std::collections::HashMap<&str, (f32, f32)> = shares
         .iter()
         .chain(&trims)
@@ -262,7 +268,7 @@ fn saved_values_follow_their_unit() {
                 problems.push(format!("{}.{}: a percent from {} to {}", d.id, p.name, p.min, p.max));
             }
             if names_a_level(p.label) {
-                let mapped = matches!(p.options.mapping, loom_core::ParamMapping::Decibels { .. });
+                let mapped = p.options.mapping.reads_in_decibels();
                 let in_db = p.unit == "dB" && listed(NUMBERS_OF_DB, d, p.name);
                 if !(mapped || in_db) {
                     problems.push(format!("{}.{} \"{}\": does not read in dB", d.id, p.name, p.label));

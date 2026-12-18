@@ -682,6 +682,23 @@ fn refuses_impossible_decibel_parameters() {
     assert!(Registry::new().register(fine).is_ok());
 }
 
+/// A fader taper needs a gain from 0 with room above unity, and no
+/// control ranges (module-faces.md, The Levels face).
+#[test]
+fn refuses_impossible_fader_parameters() {
+    let whole = with_params!(param("level", 0.0, 2.0, 1.0, "").integer().fader());
+    let error = Registry::new().register(whole).unwrap_err();
+    assert!(error.to_string().contains("whole-number"), "{error}");
+    let above = with_params!(param("level", 0.5, 2.0, 1.0, "").fader());
+    let error = Registry::new().register(above).unwrap_err();
+    assert!(error.to_string().contains("minimum of 0"), "{error}");
+    let no_room = with_params!(param("level", 0.0, 1.0, 1.0, "").fader());
+    let error = Registry::new().register(no_room).unwrap_err();
+    assert!(error.to_string().contains("maximum above 1"), "{error}");
+    let fine = with_params!(param("level", 0.0, 2.0, 1.0, "").fader());
+    assert!(Registry::new().register(fine).is_ok());
+}
+
 /// A transient parameter must be a whole number with a default of 0
 /// (transient-params.md, rules 1 and 2).
 #[test]
