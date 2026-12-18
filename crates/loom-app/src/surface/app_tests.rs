@@ -130,7 +130,7 @@ fn a_surface_meter_and_scope_show_the_inner_signal() {
     );
     assert!(outside.position > 0.0, "the constant reads on the meter");
     assert_eq!(outside.position, inside.position);
-    assert_eq!((outside.hold.as_str(), inside.hold.as_str()), ("-2.5 dB", "-2.5 dB"));
+    assert_eq!((outside.hold.as_str(), inside.hold.as_str()), ("−2.5 dB", "−2.5 dB"));
     let trace = |tile: u32, index: usize| app.session.traces.get(tile, index).cloned();
     let wave = trace(kit, widget(&app, kit, "Wave"));
     assert!(wave.is_some(), "the scope on the surface has a trace");
@@ -385,7 +385,7 @@ fn a_display_shows_through_levels_and_stacks() {
     let rack = at(&app, &[1]);
     assert!(shown(&app, rack, "Deep").position > 0.5);
     let meter = shown(&app, rack, "Deep meter");
-    assert_eq!(meter.hold, "-2.5 dB", "one copy's level, not the sum of three");
+    assert_eq!(meter.hold, "−2.5 dB", "one copy's level, not the sum of three");
     assert_eq!(shown(&app, at(&app, &[1, 7]), "Meter").hold, meter.hold);
 }
 

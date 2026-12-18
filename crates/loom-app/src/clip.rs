@@ -134,10 +134,12 @@ impl Hold {
     /// The readout before any signal.
     pub const NO_PEAK: &str = "--";
 
-    /// The readout: the peak in dB to one decimal, and `--` before any signal.
+    /// The readout: the peak in dB to one decimal, by the shared gain
+    /// format, so a peak that rounds to 0 dB reads "0.0 dB" with no sign,
+    /// and `--` before any signal.
     pub fn text(&self) -> String {
         if self.peak > 0.0 {
-            format!("{:+.1} dB", 20.0 * self.peak.log10())
+            loom_core::decibel_text(self.peak)
         } else {
             Self::NO_PEAK.to_string()
         }

@@ -221,3 +221,14 @@ fn a_new_probe_or_a_meter_gone_starts_again() {
     peaks.note(&HashMap::new(), &[]);
     assert!(peaks.news().is_empty(), "a meter gone is forgotten");
 }
+
+/// A peak that rounds to 0 dB reads "0.0 dB", with no sign, and a quiet one
+/// takes the true minus sign, as every gain readout does.
+#[test]
+fn a_peak_at_zero_db_reads_without_a_sign() {
+    let hold = |peak: f32| Hold { lit: false, peak }.text();
+    assert_eq!(hold(1.0), "0.0 dB");
+    assert_eq!(hold(0.9999), "0.0 dB");
+    assert_eq!(hold(0.5), "−6.0 dB");
+    assert_eq!(hold(2.0), "+6.0 dB");
+}
