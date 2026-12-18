@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
-- **Refines:** [ADR-0093](0093-controls-share-one-set-of-measures.md) (controls share one set of measures). Its measures and its look still hold. This decision changes one sentence of it: which control a parameter gets.
+- **Supersedes:** [ADR-0093](0093-controls-share-one-set-of-measures.md) in part: "**A knob or a fader** is for what a player moves while the music plays, or modulates". A plain value may be played and modulated too, and the choice between them follows what reads best. Everything else in it still holds.
 - **Specification:** [Visual system, Shared measures](../design/visual-system.md#shared-measures), [Panels, principle 12](../design/panels.md#panel-layout), [Panel widgets, Number](../design/panel-widgets.md#number)
 
 ## Context
