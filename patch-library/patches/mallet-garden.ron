@@ -21,6 +21,7 @@ Patch(
         tags: ["acoustic", "mallets", "marimba", "vibraphone", "generative"],
         license: "CC0-1.0",
         self_playing: true,
+        featured: true,
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 92.0}, position: Some((0.0, 0.0))),
