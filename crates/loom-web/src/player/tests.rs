@@ -110,3 +110,26 @@ fn values_round_to_three_digits() {
         assert_eq!(three_digits(value), rounded);
     }
 }
+
+/// Every featured patch of the library opens in the player and sounds within its
+/// first ten seconds, with nobody playing it. The site gives each a Play button, so
+/// one that does not open fails here, not in a visitor's browser.
+#[test]
+fn every_featured_patch_plays_itself() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut featured = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        if !text.contains("\n        featured: true,") {
+            continue;
+        }
+        featured += 1;
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let mut player = Player::open(&text, RATE).unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        let blocks = (10.0 * RATE) as usize / BLOCK;
+        let loudest = peak(&mut player, blocks);
+        assert!(loudest > 0.01 && loudest <= 1.0, "{name}: {loudest}");
+    }
+    assert!(featured >= 18, "only {featured} featured patches");
+}

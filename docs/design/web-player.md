@@ -58,6 +58,7 @@ Opening the patch takes longer than one block, so it happens before the first so
 
 - [x] The website's patch makes sound in both channels with nobody playing (`the_websites_patch_plays_itself`).
 - [x] Every slider in `featured.json` names a parameter its patch has (`the_websites_sliders_are_in_its_patch`).
+- [x] Every featured patch of the library opens in the player and sounds within ten seconds (`every_featured_patch_plays_itself`).
 - [x] A slider changes the sound and its value in words (`a_control_turns_while_the_patch_plays`).
 - [x] A patch that cannot be read gives its reason, and the page stays usable (`what_is_not_there_is_refused`, `nothing_open_is_silent_and_a_bad_patch_says_why`).
 - [x] In a Chromium browser: Start, the sliders, Stop, and a clip taking over all work, by keyboard too. Checked by hand.
