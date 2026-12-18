@@ -8,7 +8,7 @@
 
 use crate::cable_fade::InputFade;
 use crate::compile::{AssignmentRuntime, DownmixOp, ModSource, ModuleOp, ParamFill, Schedule, Step, partner, partners};
-use crate::descriptor::{MAX_DISPLAYS, Polarity};
+use crate::descriptor::{MAX_DISPLAYS, MAX_VOICE_VALUES, Polarity};
 use crate::display::DisplayTable;
 use crate::graph::AssignmentId;
 use crate::live::{LiveTable, NO_CELL};
@@ -607,6 +607,7 @@ impl Engine {
             );
             self.send_telemetry(n);
             self.publish_displays();
+            self.publish_voices();
             self.publish_readouts();
             self.publish_live(n);
             self.frame += n as u64;
@@ -795,6 +796,36 @@ impl Engine {
         }
     }
 
+    /// Stores one display value from each voice of each watched module,
+    /// after `publish_displays` (telemetry.md, Voice values). The first
+    /// voice's value is the one just published, so its triggers are taken
+    /// once; each other voice's copy is asked for its displays. The count
+    /// is every voice, past the cells too.
+    fn publish_voices(&self) {
+        for watch in &self.schedule.voice_watch {
+            let slot = watch.slot as usize;
+            let display = usize::from(watch.display);
+            let count = usize::from(self.display_counts[slot]);
+            if display >= count {
+                continue;
+            }
+            self.displays.write_voice(slot, 0, self.displays.latest(slot, display));
+            let (start, end) = (watch.others.0 as usize, watch.others.1 as usize);
+            for (n, &copy) in self.schedule.voice_slots[start..end].iter().enumerate() {
+                let voice = n + 1;
+                if voice >= MAX_VOICE_VALUES {
+                    break;
+                }
+                if let Some(module) = self.slots[copy as usize].as_ref() {
+                    let mut values = [0.0; MAX_DISPLAYS];
+                    module.displays(&mut values[..count]);
+                    self.displays.write_voice(slot, voice, values[display]);
+                }
+            }
+            self.displays.set_voice_count(slot, 1 + end - start);
+        }
+    }
+
     /// Stores the last frame of each modulated parameter with a live cell,
     /// as a position from 0 to 1, after a block of `frames`.
     fn publish_live(&self, frames: usize) {
@@ -934,6 +965,13 @@ impl Engine {
                     for fill in &schedule.fills {
                         if fill.live != NO_CELL {
                             self.live.claim(fill.live, fill.key.live());
+                        }
+                    }
+                    // A module no longer watched shows no voices, so a
+                    // stale count never reads (telemetry.md, Voice values).
+                    for old in &self.schedule.voice_watch {
+                        if !schedule.voice_watch.iter().any(|new| new.slot == old.slot) {
+                            self.displays.set_voice_count(old.slot as usize, 0);
                         }
                     }
                     let old = std::mem::replace(&mut self.schedule, schedule);

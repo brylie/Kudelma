@@ -69,6 +69,10 @@ pub enum LoomError {
         /// "input", "output", "parameter", or "data slot".
         what: &'static str,
     },
+    /// A face asked for the voice values of a module that has no display
+    /// value for each voice (telemetry.md, Voice values).
+    #[error("module {0} has no display value for each voice")]
+    NoVoiceValues(ModuleId),
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),

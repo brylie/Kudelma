@@ -54,6 +54,67 @@ impl Controller {
         self.live.display_reader()
     }
 
+    /// Starts or stops watching one display value from each voice of
+    /// `module`: its display of kind [`DisplayKind::Voices`]. The engine
+    /// publishes them from the next [`Controller::commit`] on; read them
+    /// with [`DisplayReader::voices`] (`docs/design/telemetry.md`, Voice
+    /// values). Watches are view state, as probes are: not saved, and gone
+    /// with the module. A module with no such display is refused.
+    ///
+    /// [`DisplayKind::Voices`]: crate::DisplayKind::Voices
+    pub fn watch_voices(&mut self, module: ModuleId, on: bool) -> Result<(), LoomError> {
+        let node = self.node(module)?;
+        if on && voices_display(node.descriptor).is_none() {
+            return Err(LoomError::NoVoiceValues(module));
+        }
+        let changed = if on {
+            self.voice_watched.insert(module)
+        } else {
+            self.voice_watched.remove(&module)
+        };
+        if changed {
+            self.mark_dirty();
+        }
+        Ok(())
+    }
+
+    /// Where `module`'s voice values live, for [`DisplayReader::voices`].
+    pub fn voice_source(&self, module: ModuleId) -> Option<crate::VoiceSource> {
+        let node = self.graph.nodes.get(&module)?;
+        voices_display(node.descriptor)?;
+        Some(crate::VoiceSource::new(node.slot?, module.0))
+    }
+
+    /// Lists each watched module's slot and its live voice copies in voice
+    /// order, first side only, in `schedule`, which was just compiled. A
+    /// copy counts while the schedule runs it, so a narrower width lists
+    /// fewer voices. A module the schedule does not run is left out.
+    pub(super) fn fill_voice_watch(&self, schedule: &mut crate::compile::Schedule) {
+        for &id in &self.voice_watched {
+            let Some(node) = self.graph.nodes.get(&id) else {
+                continue;
+            };
+            let (Some(slot), Some(display)) = (node.slot, voices_display(node.descriptor)) else {
+                continue;
+            };
+            let start = schedule.voice_slots.len() as u32;
+            for voice in 1.. {
+                let Some(&copy) = node.copy_slots.get(&(voice, 0)) else {
+                    break;
+                };
+                if schedule.copies.binary_search(&(slot as u32, copy as u32)).is_err() {
+                    break;
+                }
+                schedule.voice_slots.push(copy as u32);
+            }
+            schedule.voice_watch.push(crate::compile::VoiceWatch {
+                slot: slot as u32,
+                display: display as u8,
+                others: (start, schedule.voice_slots.len() as u32),
+            });
+        }
+    }
+
     /// Starts watching an output port. The engine sends its telemetry from
     /// the next [`Controller::commit`] on (FR-VIS-04).
     ///
@@ -272,3 +333,11 @@ fn live_key(module: ModuleId, param: usize) -> u64 {
 
 #[cfg(test)]
 mod tests;
+
+/// The index of `descriptor`'s display value for each voice, if it has one.
+fn voices_display(descriptor: &crate::ModuleDescriptor) -> Option<usize> {
+    descriptor
+        .displays
+        .iter()
+        .position(|d| d.kind == crate::DisplayKind::Voices)
+}

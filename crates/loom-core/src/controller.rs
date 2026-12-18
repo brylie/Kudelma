@@ -108,6 +108,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         midi: MidiSync::new(midi_feedback),
         midi_releases: midi_releases.clone(),
         probes: Probes::new(),
+        voice_watched: BTreeSet::new(),
         live: LiveValues::new(displays, live, config.max_live_values),
         next_id: 1,
         next_assignment: 1,
@@ -221,6 +222,9 @@ pub struct Controller {
     midi_releases: Arc<crate::midi::releases::Releases>,
     /// The ports the UI watches.
     probes: Probes,
+    /// The modules whose voice values a face on screen watches
+    /// (telemetry.md, Voice values). View state, as probes are.
+    voice_watched: BTreeSet<ModuleId>,
     /// Display values and live modulated values from the engine.
     live: LiveValues,
     next_id: u32,
@@ -502,6 +506,7 @@ impl Controller {
             }
         }
         schedule.generation = generation;
+        self.fill_voice_watch(&mut schedule);
         let fading = schedule.fade_keys();
         // Live value cells, kept from the last compile where the parameter
         // is still modulated.

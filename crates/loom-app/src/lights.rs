@@ -263,8 +263,11 @@ impl Tracker {
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),
-                DisplayKind::Level if entry.reduced && (brightness || entry.playing) => kept.stepped.held(reading, now),
-                DisplayKind::Level => reading,
+                // A voice value reads as a level from voice 1 here.
+                DisplayKind::Level | DisplayKind::Voices if entry.reduced && (brightness || entry.playing) => {
+                    kept.stepped.held(reading, now)
+                }
+                DisplayKind::Level | DisplayKind::Voices => reading,
             };
             // Full motion forgets the last second, so reduced motion turned
             // on again starts a fresh one.

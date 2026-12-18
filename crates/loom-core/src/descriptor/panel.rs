@@ -1901,6 +1901,11 @@ impl ModuleDescriptor {
         if self.displays.len() > MAX_DISPLAYS {
             return Err(format!("more than {MAX_DISPLAYS} display values"));
         }
+        // One value a voice is enough for a dot, and keeps the voice table
+        // small (telemetry.md, Voice values, rule 1).
+        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
+            return Err("more than one display value for each voice".to_string());
+        }
         for param in self.params {
             param.check_choices()?;
             if let Some(DbSpan::PerChoice { param: by, spans }) = param.options.db_span {

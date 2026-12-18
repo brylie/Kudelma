@@ -23,7 +23,7 @@ pub use data::{
     TextSpec, WAVETABLE_FRAME, builtin_level_samples, wavetable_default_length, wavetable_frames,
     wavetable_length_choices, wavetable_length_problem, wavetable_level_samples,
 };
-pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
+pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm,
     LineValue, Magnitude, ResponsePeaks, RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems,

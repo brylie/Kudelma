@@ -321,6 +321,7 @@ impl Controller {
             .assignments
             .retain(|_, assignment| assignment.source.module != id && assignment.target != id);
         self.probes.remove_on(id);
+        self.voice_watched.remove(&id);
         self.graph.midi_mappings.retain(|_, mapping| mapping.target != id);
         self.tables.retain(|&(module, _), _| module != id);
         self.readouts.remove(&id);

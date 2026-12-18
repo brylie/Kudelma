@@ -16,8 +16,13 @@
 //! asks for module 7 gets 0 unless slot owner and module agree, before and
 //! after reading the value. So a new module in a reused slot never shows the
 //! values of the module that was there before.
+//!
+//! Each slot also has [`MAX_VOICE_VALUES`] cells and a voice count, for one
+//! display value from each voice of a module a face watches
+//! (`docs/design/telemetry.md`, Voice values). They share the slot's owner
+//! check.
 
-use crate::descriptor::{DisplayKind, MAX_DISPLAYS};
+use crate::descriptor::{DisplayKind, MAX_DISPLAYS, MAX_VOICE_VALUES};
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
 /// Owner value of a slot with no module. Module IDs count up from 1, so
@@ -30,6 +35,12 @@ pub(crate) struct DisplayTable {
     /// One bit per value of each slot: set for a `Trigger` value. Written
     /// and read by the engine only.
     triggers: Box<[AtomicU8]>,
+    /// One value from each of the first [`MAX_VOICE_VALUES`] voices of each
+    /// slot's module, while a face watches it.
+    voices: Box<[AtomicU32]>,
+    /// How many voices each slot's module plays, counting past
+    /// [`MAX_VOICE_VALUES`]; 0 while it is not watched.
+    voice_counts: Box<[AtomicU32]>,
 }
 
 impl DisplayTable {
@@ -38,7 +49,13 @@ impl DisplayTable {
             owners: (0..slots).map(|_| AtomicU32::new(NO_OWNER)).collect(),
             values: (0..slots * MAX_DISPLAYS).map(|_| AtomicU32::new(0)).collect(),
             triggers: (0..slots).map(|_| AtomicU8::new(0)).collect(),
+            voices: (0..slots * MAX_VOICE_VALUES).map(|_| AtomicU32::new(0)).collect(),
+            voice_counts: (0..slots).map(|_| AtomicU32::new(0)).collect(),
         }
+    }
+
+    fn voice_cells(&self, slot: usize) -> &[AtomicU32] {
+        &self.voices[slot * MAX_VOICE_VALUES..(slot + 1) * MAX_VOICE_VALUES]
     }
 
     fn values(&self, slot: usize) -> &[AtomicU32] {
@@ -53,12 +70,51 @@ impl DisplayTable {
         for value in self.values(slot) {
             value.store(0, Ordering::Release);
         }
+        self.voice_counts[slot].store(0, Ordering::Release);
         self.owners[slot].store(owner, Ordering::Release);
     }
 
     /// Engine: marks `slot` as empty.
     pub fn release(&self, slot: usize) {
         self.owners[slot].store(NO_OWNER, Ordering::Release);
+        self.voice_counts[slot].store(0, Ordering::Release);
+    }
+
+    /// Engine: display value `index` as `slot`'s module last published it,
+    /// for its first voice's voice value. Reading does not take a trigger.
+    pub fn latest(&self, slot: usize, index: usize) -> f32 {
+        f32::from_bits(self.values(slot)[index].load(Ordering::Relaxed))
+    }
+
+    /// Engine: stores voice `voice`'s value of `slot`'s module. A voice past
+    /// [`MAX_VOICE_VALUES`] is not stored.
+    pub fn write_voice(&self, slot: usize, voice: usize, value: f32) {
+        if let Some(cell) = self.voice_cells(slot).get(voice) {
+            cell.store(value.to_bits(), Ordering::Release);
+        }
+    }
+
+    /// Engine: stores how many voices `slot`'s module plays, after their
+    /// values, so a reader that sees the count sees the values.
+    pub fn set_voice_count(&self, slot: usize, count: usize) {
+        self.voice_counts[slot].store(u32::try_from(count).unwrap_or(u32::MAX), Ordering::Release);
+    }
+
+    /// Controller: the voice values of module `owner` in `slot` into `out`,
+    /// and how many voices it plays. 0 while the slot belongs to another
+    /// module or no face watches it.
+    pub fn read_voices(&self, slot: usize, owner: u32, out: &mut [f32; MAX_VOICE_VALUES]) -> usize {
+        if self.owners[slot].load(Ordering::Acquire) != owner {
+            return 0;
+        }
+        let count = self.voice_counts[slot].load(Ordering::Acquire) as usize;
+        for (out, cell) in out.iter_mut().zip(self.voice_cells(slot)) {
+            *out = f32::from_bits(cell.load(Ordering::Acquire));
+        }
+        if self.owners[slot].load(Ordering::Acquire) != owner {
+            return 0;
+        }
+        count
     }
 
     /// Engine: stores the values `slot`'s module wrote this block. A
@@ -130,6 +186,21 @@ impl DisplaySource {
     }
 }
 
+/// Where one module's voice values live: its slot and the module that
+/// should own it. Get one from
+/// [`Controller::voice_source`](crate::Controller::voice_source).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VoiceSource {
+    slot: usize,
+    owner: u32,
+}
+
+impl VoiceSource {
+    pub(crate) fn new(slot: usize, owner: u32) -> Self {
+        Self { slot, owner }
+    }
+}
+
 /// Reads display values from any thread, for example a UI timer that only
 /// wakes the UI when a light changes. Cheap to clone.
 #[derive(Clone)]
@@ -156,6 +227,15 @@ impl DisplayReader {
     pub fn read(&self, source: DisplaySource) -> f32 {
         let trigger = source.kind == DisplayKind::Trigger;
         self.table.read(source.slot, source.owner, source.index, trigger)
+    }
+
+    /// The latest voice values of a watched module into `out`, voice 1
+    /// first, and how many voices it plays. The count can pass
+    /// [`MAX_VOICE_VALUES`]: the cells hold the first 16. 0 while the slot
+    /// belongs to another module or no face watches it
+    /// (`docs/design/telemetry.md`, Voice values).
+    pub fn voices(&self, source: VoiceSource, out: &mut [f32; MAX_VOICE_VALUES]) -> usize {
+        self.table.read_voices(source.slot, source.owner, out)
     }
 }
 

@@ -162,7 +162,16 @@ pub enum DisplayKind {
     /// else 0.0. The display table keeps a 1.0 until the UI reads it, so a
     /// one-sample trigger between two frames still lights the light.
     Trigger,
+    /// The latest value, as [`Level`](Self::Level), which each voice can
+    /// publish too, for a face that shows every voice
+    /// (`docs/design/telemetry.md`, Voice values). A module has at most one.
+    Voices,
 }
+
+/// Most voices whose values the engine stores for one module: the most a
+/// cable carries. A module with more counts the rest
+/// (`docs/design/telemetry.md`, Voice values).
+pub const MAX_VOICE_VALUES: usize = 16;
 
 /// Most display values one module can publish: enough for the multi-lane
 /// sequencer's four playing steps and its line-up place and length.

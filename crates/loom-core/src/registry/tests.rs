@@ -2204,3 +2204,39 @@ fn a_range_follows_only_a_graph_shaping_choice() {
         assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);
     }
 }
+
+/// A module has at most one display value for each voice (telemetry.md,
+/// Voice values, rule 1).
+#[test]
+fn refuses_two_voice_values() {
+    const fn voices(name: &'static str) -> crate::DisplaySpec {
+        crate::DisplaySpec {
+            kind: crate::DisplayKind::Voices,
+            ..display(name)
+        }
+    }
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.two_voice_values",
+        version: 1,
+        name: "Two Voice Values",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[voices("a"), voices("b")],
+        data: &[],
+        roles: &[],
+    };
+    let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
+    assert!(error.to_string().contains("for each voice"), "{error}");
+    static ONE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.one_voice_value",
+        displays: &[voices("a"), display("b")],
+        ..DESCRIPTOR
+    };
+    Registry::new().register(&ONE).unwrap();
+}

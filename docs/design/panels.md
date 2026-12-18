@@ -763,6 +763,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - When a module is added to a slot, its values are set to 0 first, so a new module never shows the values of the one that was there before.
 - The UI reads them by module ID and index through the `Controller`.
 - Display values never change the audio. *Why:* determinism (AGENTS.md rule 3).
+- They come from voice 1. One display of kind `DisplayKind::Voices` can also be read from every voice while a face watches it ([telemetry](telemetry.md#voice-values)).
 
 ### Tile layout ([#68](https://github.com/brylie/LoomDSP/issues/68))
 
