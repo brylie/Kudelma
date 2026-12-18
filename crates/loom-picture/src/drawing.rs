@@ -205,10 +205,13 @@ impl Drawing {
         let text_size = style.type_scale.body;
         let line_height = (text_size * style.type_scale.line_height).ceil();
         let pitch = picture.square + picture.column_gap;
-        let names: Vec<Vec<String>> = level
+        // Each name is one line, whole: a second line would sit closer to
+        // the square above than to its own (zoom-to-icons.md, rule 5).
+        let names: Vec<Vec<String>> = level.tiles.iter().map(|tile| vec![tile.name.clone()]).collect();
+        let widths: Vec<f32> = level
             .tiles
             .iter()
-            .map(|tile| wrap(&tile.name, pitch - BETWEEN_NAMES, text_size * WIDER, MOST_LINES))
+            .map(|tile| text_width(&tile.name, text_size * WIDER))
             .collect();
         let half = picture.square / 2.0;
         let mut rooms: Vec<Room> = names
@@ -226,21 +229,31 @@ impl Drawing {
         for &(from, _) in back.iter().filter(|(from, to)| from == to) {
             rooms[from].below = (half + OWN_LOOP).ceil();
         }
-        let x = |tile: usize| {
+        let count = level.tiles.len().min(tight.columns.len());
+        let base = |tile: usize| {
             let column = tight.columns[tile];
             column as f32 * pitch + tight.apart_columns[column] as f32 * picture.apart_column
         };
+        let shift = name_room(tight, count, &widths, &base);
+        let x = |tile: usize| base(tile) + shift[tight.columns[tile]];
         let y = |tile: usize| {
             let row = tight.rows[tile];
             row as f32 * picture.row + tight.apart_rows[row] as f32 * picture.apart_row
         };
-        let count = level.tiles.len().min(tight.columns.len());
         let top = (0..count).map(|tile| y(tile) - rooms[tile].above).fold(0.0, f32::min);
-        let left = picture.margin + picture.column_gap / 2.0;
+        // A name wider than its square runs past it on both sides, so the
+        // picture's edge leaves room for the widest one in the first column.
+        let reach = |tile: usize| half.max(widths[tile] / 2.0);
+        let past = (0..count).map(|tile| x(tile) + half - reach(tile)).fold(0.0, f32::min);
+        let left = picture.margin + picture.column_gap / 2.0 - past;
         let middles: Vec<Point> = (0..count)
             .map(|tile| Point::new(left + x(tile) + half, picture.margin - top + y(tile)))
             .collect();
-        let right = middles.iter().map(|m| m.x + half).fold(0.0, f32::max);
+        let right = middles
+            .iter()
+            .enumerate()
+            .map(|(tile, m)| m.x + reach(tile))
+            .fold(0.0, f32::max);
         let bottom = middles
             .iter()
             .zip(&rooms)
@@ -484,6 +497,30 @@ fn own_loop(start: Point, end: Point, low: f32) -> [Curve; 2] {
         [start, p(start.x + out, start.y), p(middle.x + under, low), middle],
         [middle, p(middle.x - under, low), p(end.x - out, end.y), end],
     ]
+}
+
+/// How far each column of a tightened layout moves right so that no name
+/// runs over the next one in its row: each pair of neighbours in a row is
+/// kept `BETWEEN_NAMES` apart, and a column moves at least as far as the one
+/// before it, so the order stays. `base` is a tile's left edge before.
+fn name_room(tight: &crate::Tight, count: usize, widths: &[f32], base: &dyn Fn(usize) -> f32) -> Vec<f32> {
+    let columns = tight.columns.iter().take(count).max().map_or(0, |last| last + 1);
+    let mut shift = vec![0.0_f32; columns];
+    for column in 1..columns {
+        shift[column] = shift[column - 1];
+        for b in (0..count).filter(|&b| tight.columns[b] == column) {
+            // The nearest name to the left in the same row.
+            let left = (0..count)
+                .filter(|&a| tight.rows[a] == tight.rows[b] && tight.columns[a] < column)
+                .max_by_key(|&a| tight.columns[a]);
+            if let Some(a) = left {
+                let needed = (widths[a] + widths[b]) / 2.0 + BETWEEN_NAMES;
+                let apart = base(b) - base(a) + shift[column] - shift[tight.columns[a]];
+                shift[column] += (needed - apart).max(0.0);
+            }
+        }
+    }
+    shift
 }
 
 /// A tile's square around `middle`, with its name above it and its icon

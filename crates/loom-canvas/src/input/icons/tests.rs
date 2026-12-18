@@ -227,7 +227,9 @@ fn the_view_changes_once_at_each_edge() {
     }
     assert_eq!(changes(&all), vec![false]);
     assert!(!state.in_icons_view());
-    assert!((state.camera.zoom - tiles_edge()).abs() < 1e-4);
+    // The tiles take the zoom the wheel asked for: just past the edge.
+    assert!(state.camera.zoom > tiles_edge());
+    assert!(state.camera.zoom < tiles_edge() * ZOOM_STEP.powf(0.5) * 1.001);
 }
 
 /// With no map from the app, the canvas stays in tiles at any zoom.

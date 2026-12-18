@@ -25,8 +25,6 @@ pub const ICONS_MOVE: Duration = Duration::from_millis(280);
 pub const ICONS_FADE: Duration = Duration::from_millis(80);
 /// How often a frame is asked for while the change moves.
 const MOVE_FRAME: Duration = Duration::from_millis(16);
-/// How far the pointer moves before a press on icons view is a pan.
-const PAN_SLOP: f32 = 4.0;
 /// Pieces each curve of a line is drawn in.
 const PIECES: usize = 24;
 
@@ -265,9 +263,11 @@ pub(crate) struct Move {
 }
 
 impl Move {
-    /// The share of the move done at `now`, eased in and out.
+    /// The share of the move done at `now`, eased in and out. The squares
+    /// land before the fade starts, so the icons fade in where they are.
     fn done(&self, now: Instant) -> f32 {
-        let t = (now.saturating_duration_since(self.start).as_secs_f32() / ICONS_MOVE.as_secs_f32()).clamp(0.0, 1.0);
+        let moves = ICONS_MOVE.saturating_sub(ICONS_FADE).as_secs_f32();
+        let t = (now.saturating_duration_since(self.start).as_secs_f32() / moves).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     }
 
@@ -453,7 +453,7 @@ impl CanvasModel<'_> {
             Event::Pointer(PointerEvent::Moved) => {
                 let icons = state.icons.as_mut().expect("icons view is shown");
                 if let (Some(press), Some(screen)) = (icons.press.as_mut(), screen) {
-                    if press.panned || press.start.distance(screen) > PAN_SLOP {
+                    if press.panned || press.start.distance(screen) > super::CLICK_SLOP {
                         press.panned = true;
                         icons
                             .camera
@@ -703,7 +703,8 @@ impl CanvasModel<'_> {
     }
 
     /// After a zoom in icons view: the tiles' camera follows the icon
-    /// scale, and past 110% the view goes back to tiles (rule 14).
+    /// scale, and past 110% the view goes back to tiles at the zoom the
+    /// scale stands for (rule 14).
     fn after_icon_zoom(
         &self,
         state: &mut CanvasInput,
@@ -716,8 +717,11 @@ impl CanvasModel<'_> {
         let scale = state.icons.as_ref().map_or(1.0, |icons| icons.camera.zoom);
         state.camera.zoom = scale * icons_edge();
         if state.camera.zoom > tiles_edge() {
+            // The tiles take the zoom asked for, so a wide pinch or a fast
+            // wheel lands where it would have without icons view.
             let anchor = self.icons_anchor(state, map, pointer, bounds);
-            self.leave_icons(state, anchor, tiles_edge(), bounds, now, true, out);
+            let zoom = state.camera.zoom.min(crate::MAX_ZOOM);
+            self.leave_icons(state, anchor, zoom, bounds, now, true, out);
         } else {
             out.emit(CanvasEvent::Camera(state.camera));
         }
@@ -978,10 +982,7 @@ impl CanvasModel<'_> {
         // The squares of a move at `now`, placed by `place`, at `seen` of
         // their opacity.
         let squares = |moving: &Move, place: &dyn Fn(Rect) -> Rect, seen: f32| {
-            let fill = |colour: loom_ui_core::Color| loom_ui_core::Color {
-                a: colour.a * seen,
-                ..colour
-            };
+            let fill = |colour: loom_ui_core::Color| colour.faded(seen);
             let t = moving.done(now);
             let mut overlay = Overlay::default();
             for (from, to) in &moving.rects {
@@ -1052,10 +1053,7 @@ impl CanvasModel<'_> {
                 let cover = Shape::new(
                     camera.visible(size).expand(1.0),
                     0.0,
-                    loom_ui_core::Color {
-                        a: canvas.a * clear,
-                        ..canvas
-                    },
+                    canvas.faded(clear),
                     loom_ui_core::Color::TRANSPARENT,
                     0.0,
                 );
@@ -1126,10 +1124,7 @@ impl CanvasModel<'_> {
             },
             None => 1.0,
         };
-        let seen = |colour: loom_ui_core::Color| loom_ui_core::Color {
-            a: colour.a * faded,
-            ..colour
-        };
+        let seen = |colour: loom_ui_core::Color| colour.faded(faded);
         let Some(map) = self.icons else { return true };
         let camera = icons.camera;
         let scale = camera.zoom;
@@ -1224,10 +1219,7 @@ impl CanvasModel<'_> {
         painter: &mut dyn TextPainter,
     ) {
         let p = self.style;
-        let seen = |colour: loom_ui_core::Color| loom_ui_core::Color {
-            a: colour.a * faded,
-            ..colour
-        };
+        let seen = |colour: loom_ui_core::Color| colour.faded(faded);
         let room = (icon.square.width + p.picture.column_gap) * scale;
         for (at, line) in &icon.name {
             let base = to(*at);
@@ -1241,7 +1233,9 @@ impl CanvasModel<'_> {
             painter.text(&TextRun {
                 text: line,
                 anchor: Point::new(base.x, base.y - size.height),
-                bounds: Size::new(room, size.height),
+                // A name wider than its column runs past it, centred: the
+                // layout keeps it off its neighbours (rule 5).
+                bounds: Size::new(room.max(size.width.ceil() + 1.0), size.height),
                 align: Align::Center,
                 vertical: Vertical::Top,
                 style: text,

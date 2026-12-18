@@ -207,8 +207,10 @@ impl App {
                     format!("{}. {about}", tile.name)
                 }
             }
+            // The counts of this level, not of the whole patch the status
+            // bar counts, so it says which.
             None => format!(
-                "{}. {}, {}.",
+                "{}. {}, {} at this level.",
                 self.session.document.name(),
                 crate::outline::count(structure.tiles.len(), "module"),
                 crate::outline::count(structure.cables.len(), "cable"),

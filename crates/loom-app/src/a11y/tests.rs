@@ -6539,10 +6539,12 @@ fn the_delays_line_follows_a_ramp_and_an_assignment_at_most_every_250_ms() {
     }
 }
 
-/// Every built face's node is in the tree at every zoom step, the header
-/// and jacks step included, with its name and a description; and the
-/// 1-Sample Delay's tile node has its name and description (module-faces.md,
-/// The taps face, Acceptance criteria; one table-driven tree test).
+/// Every built face's node is in the tree at every zoom step that draws
+/// tiles, with its name and a description; and the 1-Sample Delay's tile
+/// node has its name and description at every zoom, icons view included,
+/// where it is the module's icon (module-faces.md, The taps face,
+/// Acceptance criteria; zoom-to-icons.md, rule 18; one table-driven tree
+/// test).
 #[test]
 fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
     let mut app = crate::tests::app();
@@ -6568,8 +6570,15 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
     let zooms = loom_style::DARK.detail_zooms();
     for zoom in [zooms.full, zooms.reduced, zooms.reduced * 0.8] {
         ui.zoom_canvas(zoom);
+        let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+        let icons = ui.app().session.icons.shown;
+        assert_eq!(
+            icons,
+            zoom < zooms.reduced,
+            "icons view only past the Reduced step at {zoom}"
+        );
         let tree = ui.a11y_tree();
-        for name in &faces {
+        for name in faces.iter().filter(|_| !icons) {
             let node = tree.node(name);
             assert!(
                 node.description().is_some_and(|words| !words.is_empty()),

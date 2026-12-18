@@ -132,6 +132,43 @@ fn library_patches_fit_in_icons_view() {
                 "{name}: no number in {drawn:?} (rule 10)"
             );
         }
+        // Each name is one line, closer to its own square than to the one
+        // above, and no two names in a row overlap (rule 5).
+        for icon in &map.icons {
+            assert!(icon.name.len() <= 1, "{name}: {:?} is one line", icon.name);
+        }
+        let named: Vec<(Rect, Rect)> = map
+            .icons
+            .iter()
+            .filter_map(|icon| {
+                let (at, line) = icon.name.first()?;
+                let width = loom_style::text::text_width(line, map.text_size);
+                let height = map.text_size * DARK.type_scale.line_height;
+                let rect = Rect::new(
+                    Point::new(at.x - width / 2.0, at.y - height),
+                    loom_ui_core::Size::new(width, height),
+                );
+                Some((rect, icon.square))
+            })
+            .collect();
+        for (i, &(a, own_square)) in named.iter().enumerate() {
+            for &(b, _) in &named[i + 1..] {
+                assert!(!overlap(a, b), "{name}: two names overlap: {a:?} {b:?}");
+            }
+            let own = own_square.y - (a.y + a.size().height);
+            let across = |square: &Rect| square.x < a.x + a.size().width && a.x < square.x + square.size().width;
+            for icon in map
+                .icons
+                .iter()
+                .filter(|icon| icon.square.y < own_square.y && across(&icon.square))
+            {
+                let gap = a.y - (icon.square.y + icon.square.size().height);
+                assert!(
+                    gap >= 2.0 * own,
+                    "{name}: a name is {gap} px under the square above and {own} px over its own"
+                );
+            }
+        }
         for line in &map.lines {
             lines += 1;
             // One smooth curve, level at both ends, with at most one point

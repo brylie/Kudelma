@@ -928,7 +928,8 @@ fn a_screen_readers_focus_on_a_face_focuses_it() {
 }
 
 /// With the face focused, Home is the canvas's: it frames the patch, as
-/// from a focused knob (module-faces.md, The response curve's handle).
+/// from a focused knob, in icons view when the tiles do not fit
+/// (module-faces.md, The response curve's handle; zoom-to-icons.md).
 #[test]
 fn home_on_a_focused_face_frames_the_patch() {
     let mut ui = Ui::open("subtractive.ron");
@@ -937,12 +938,24 @@ fn home_on_a_focused_face_frames_the_patch() {
     let _ = ui.redraw();
     let messages = ui.tap(Key::Home, Modifiers::NONE);
     assert!(
-        messages
-            .iter()
-            .any(|m| matches!(m, crate::Message::Canvas(loom_canvas::CanvasEvent::Camera(_)))),
+        messages.iter().any(|m| matches!(
+            m,
+            crate::Message::Canvas(loom_canvas::CanvasEvent::Camera(_) | loom_canvas::CanvasEvent::IconsView(true))
+        )),
         "Home framed the patch: {messages:?}"
     );
-    assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
+    if ui.app().session.icons.shown {
+        // The patch is too large for tiles at the edge, so Home shows icons
+        // view, and the face's module's icon holds the focus until the
+        // face has it again (zoom-to-icons.md, rule 18).
+        assert_eq!(
+            ui.a11y_tree().focused().ui_id(),
+            Some(&tile_id(SVF_TILE)),
+            "the icon has the focus"
+        );
+    } else {
+        assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
+    }
 }
 
 /// S's reading goes at the next message; S with a port or a tile focused

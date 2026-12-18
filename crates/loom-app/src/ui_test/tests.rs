@@ -1309,7 +1309,26 @@ fn examples_open_readably_and_frame_inside_the_canvas() {
         assert!(view.bounds.width < WINDOW.width, "the inspector takes space");
         ui.move_to(view.bounds.center());
         ui.tap(Key::Character('f'), Modifiers::NONE);
+        let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
         let framed = ui.canvas();
+        if let Some(map) = ui
+            .app()
+            .session
+            .icons
+            .map
+            .clone()
+            .filter(|_| ui.app().session.icons.shown)
+        {
+            // Too large for tiles at the edge, F shows icons view, with
+            // every icon in sight (zoom-to-icons.md, F).
+            for icon in &map.icons {
+                let at = framed.icon_to_window(icon.square).expect("icons view's camera");
+                assert!(framed.bounds.contains(at.position()), "{}", icon.title);
+                let corner = loom_ui_core::Point::new(at.x + at.width, at.y + at.height);
+                assert!(framed.bounds.contains(corner), "{}", icon.title);
+            }
+            continue;
+        }
         let visible = framed.camera.visible(framed.bounds.size());
         for tile in ui.app().session.scene.modules() {
             let rect = tile.bounds();
