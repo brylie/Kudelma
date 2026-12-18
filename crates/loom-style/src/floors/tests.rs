@@ -152,7 +152,7 @@ fn the_focus_ring_holds_its_floor() {
     assert_eq!(focus_ring(&thin).len(), 2);
 }
 
-/// No text size of the type scale is under 11 px; a smaller one fails, and
+/// No text size of the type scale is under 12 px; a smaller one fails, and
 /// the line height, a ratio, is not a size.
 #[test]
 fn the_type_scale_holds() {
@@ -160,10 +160,10 @@ fn the_type_scale_holds() {
     assert_eq!(DARK.type_scale.small, TEXT_SIZE);
     let mut small = DARK;
     small.type_scale.small = 10.0;
-    assert_eq!(text_size(&small), ["type_scale.small: 10 px, under 11"]);
+    assert_eq!(text_size(&small), ["type_scale.small: 10 px, under 12"]);
     let mut label = DARK;
     label.canvas.text.label = 9.0;
-    assert_eq!(text_size(&label), ["canvas.text.label: 9 px, under 11"]);
+    assert_eq!(text_size(&label), ["canvas.text.label: 9 px, under 12"]);
 }
 
 /// A port row is at least 26 px, and a shorter one fails.

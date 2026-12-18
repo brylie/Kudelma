@@ -569,9 +569,13 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         background: item.highlighted.then_some(panel.hover),
         text: None,
     };
+    // At least one menu row high, so rows with a key or a mark beside the
+    // label line up with those without (visual-system.md, Overlays).
     let row = Element::column(lines)
         .padding(style::BUTTON_PADDING)
         .width(Length::FILL)
+        .min_height(style::PANELS.menu_item)
+        .align_y(Align::Center)
         .border(style::MENU_BORDER, crate::style::QUIET)
         .radius(style::MENU_ITEM_RADIUS)
         .looks(loom_ui::Looks {

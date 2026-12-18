@@ -3588,7 +3588,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -3599,7 +3599,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -3620,7 +3620,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -3631,7 +3631,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -4612,7 +4612,7 @@
       },
       "pane_min": {
         "$type": "dimension",
-        "$value": { "value": 200, "unit": "px" },
+        "$value": { "value": 240, "unit": "px" },
         "$description": "The least width of the Panel pane.",
         "$extensions": {
           "org.loomdsp": {
@@ -5531,7 +5531,7 @@
       },
       "menu_note": {
         "$type": "dimension",
-        "$value": { "value": 44, "unit": "px" },
+        "$value": { "value": 48, "unit": "px" },
         "$description": "The room for the note at a menu's foot: two lines and their padding.",
         "$extensions": {
           "org.loomdsp": {
@@ -5571,7 +5571,7 @@
       },
       "menu_item": {
         "$type": "dimension",
-        "$value": { "value": 26, "unit": "px" },
+        "$value": { "value": 32, "unit": "px" },
         "$description": "One item of the probe menu.",
         "$extensions": {
           "org.loomdsp": {
@@ -6863,56 +6863,56 @@
     "$description": "The app's text sizes.",
     "small": {
       "$type": "dimension",
-      "$value": { "value": 11, "unit": "px" },
+      "$value": { "value": 12, "unit": "px" },
       "$description": "Table cells, row details, captions.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "body": {
       "$type": "dimension",
-      "$value": { "value": 12, "unit": "px" },
+      "$value": { "value": 14, "unit": "px" },
       "$description": "Running text, hover text, the status bar.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "control": {
       "$type": "dimension",
-      "$value": { "value": 13, "unit": "px" },
+      "$value": { "value": 14, "unit": "px" },
       "$description": "Buttons, fields, pick lists, toggles, checkboxes.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "heading": {
       "$type": "dimension",
-      "$value": { "value": 15, "unit": "px" },
+      "$value": { "value": 16, "unit": "px" },
       "$description": "Section headings, the patch name.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "title": {
       "$type": "dimension",
-      "$value": { "value": 18, "unit": "px" },
+      "$value": { "value": 20, "unit": "px" },
       "$description": "Help and dialog titles.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
@@ -6923,7 +6923,7 @@
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },

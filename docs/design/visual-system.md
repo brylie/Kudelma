@@ -52,7 +52,7 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 
 | Floor | Value | Why |
 |---|---|---|
-| Text size | 11 px, the `SMALL` token, in the app; text on a tile is 14 px | The smallest size of the type scale (ADR-0053) |
+| Text size | 12 px, the `SMALL` token, in the app; text on a tile is 14 px | The smallest size of the type scale (ADR-0053) |
 | Text contrast | 4.5:1 against what it is drawn on | WCAG 2.2, SC 1.4.3 |
 | Mark contrast | 3:1 against what it is drawn on: the canvas, the tile, and the face well; on the app's panels, every pair the panels' test lists ([Palette tokens](#palette-tokens)) | WCAG 2.2, SC 1.4.11 |
 | Role colours apart | ΔE 14 (CIE76) between every pair of role colours, in normal vision and in protanopia, deuteranopia, and tritanopia | [Signal colours and shapes](#signal-colours-and-shapes), rule 7 |
@@ -246,17 +246,17 @@ Every control takes its size from this list, in logical pixels at 100% zoom. *Wh
 
 ### Type scale
 
-The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, status bar) use five text sizes, in logical pixels:
+The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, status bar) use five text sizes, in logical pixels, with nothing under 12 (Brylie, 2026-12-18, the app frame):
 
 | Token | Size | Used for |
 |---|---|---|
-| `SMALL` | 11 | Table cells, row details, captions in the inspector and matrix |
-| `BODY` | 12 | Running text, hover text, the status bar |
-| `CONTROL` | 13 | Buttons, fields, pick lists, toggles, checkboxes |
-| `HEADING` | 15 | Section headings, the patch name |
-| `TITLE` | 18 | Help and dialog titles |
+| `SMALL` | 12 | Table cells, row details, captions, a port's second line, the status bar's figures |
+| `BODY` | 14 | Running text, hover text, descriptions |
+| `CONTROL` | 14 | Buttons, fields, pick lists, toggles, checkboxes, menu rows, tabs |
+| `HEADING` | 16 | Section headings, the patch name |
+| `TITLE` | 20 | Help and dialog titles |
 
-The markers of toggles, checkboxes, and radio buttons take one size from the same module (`SWITCH`, 14), so no size is written inline. Help's Markdown notes use the same scale: body 12, first-level headings 18, second- and third-level 15, code 11.
+*Why these sizes:* a tile's words are 14 px ([Shared measures](#shared-measures)), so the frame around the modules is not smaller, and 11 px failed "seen at a glance". The markers of toggles, checkboxes, and radio buttons take one size from the same module (`SWITCH`, 14), so no size is written inline. Help's Markdown notes use the same scale: body 14, first-level headings 20, second- and third-level 16, code 12.
 
 The canvas keeps its own text sizes in world units, the tokens under `canvas.text`, because tile text grows and shrinks with zoom. Every word and value on a tile is 14 px at 100% ([Shared measures](#shared-measures)).
 
@@ -1314,7 +1314,7 @@ Role tokens:
 - Tabs and the matrix layout: [#456](https://github.com/brylie/LoomDSP/issues/456).
 - The inspector, help, and browser layouts: [#457](https://github.com/brylie/LoomDSP/issues/457), which uses these tokens.
 - Light theme and user themes: FR-PANEL-06, M3.
-- Canvas text sizes, which scale with zoom, except the 11 px floor of [Module anatomy](#module-anatomy).
+- Canvas text sizes, which scale with zoom, except the 12 px floor of [Module anatomy](#module-anatomy).
 - Interface scale ([#525](https://github.com/brylie/LoomDSP/issues/525)), with the default zoom that follows it, so a player who needs larger text starts at 100% or closer, and the gallery's views at 200%.
 - A tenth family icon, for a Systems family, unless that family is accepted.
 - Fonts: the app keeps the system's UI font.
