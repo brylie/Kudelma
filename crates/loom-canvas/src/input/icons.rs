@@ -116,18 +116,21 @@ impl IconMap {
         self.icons.iter().find(|icon| icon.module == module)
     }
 
-    /// The module whose square is at `at`.
-    pub fn hit(&self, at: Point) -> Option<u32> {
+    /// The module whose square is at `at`, among those `keep` holds.
+    pub fn hit(&self, at: Point, keep: impl Fn(u32) -> bool) -> Option<u32> {
         self.icons
             .iter()
+            .filter(|icon| keep(icon.module))
             .find(|icon| icon.square.contains(at))
             .map(|icon| icon.module)
     }
 
-    /// The module whose square's middle is nearest `at`.
-    pub fn nearest_to(&self, at: Point) -> Option<u32> {
+    /// The module whose square's middle is nearest `at`, among those
+    /// `keep` holds.
+    pub fn nearest_to(&self, at: Point, keep: impl Fn(u32) -> bool) -> Option<u32> {
         self.icons
             .iter()
+            .filter(|icon| keep(icon.module))
             .min_by(|a, b| {
                 a.square
                     .center()
@@ -139,12 +142,12 @@ impl IconMap {
 
     /// The nearest module on `side` of `from` (zoom-to-icons.md, In icons
     /// view): its middle is farther that way than it is across, and nearest
-    /// of those. `None` at the edge.
-    pub fn next(&self, from: u32, side: Side) -> Option<u32> {
+    /// of those, among those `keep` holds. `None` at the edge.
+    pub fn next(&self, from: u32, side: Side, keep: impl Fn(u32) -> bool) -> Option<u32> {
         let at = self.icon(from)?.square.center();
         self.icons
             .iter()
-            .filter(|icon| icon.module != from)
+            .filter(|icon| icon.module != from && keep(icon.module))
             .filter_map(|icon| {
                 let c = icon.square.center();
                 let (dx, dy) = (c.x - at.x, c.y - at.y);
@@ -431,7 +434,7 @@ impl CanvasModel<'_> {
             Event::Pointer(PointerEvent::Pressed(PointerButton::Left)) if over => {
                 let Some(screen) = screen else { return true };
                 let icons = state.icons.as_mut().expect("icons view is shown");
-                let icon = map.hit(icons.camera.to_world(screen));
+                let icon = map.hit(icons.camera.to_world(screen), self.in_scene());
                 icons.press = Some(Press {
                     last: screen,
                     start: screen,
@@ -465,7 +468,7 @@ impl CanvasModel<'_> {
                 }
                 let hover = screen
                     .filter(|_| over)
-                    .and_then(|at| map.hit(icons.camera.to_world(at)));
+                    .and_then(|at| map.hit(icons.camera.to_world(at), self.in_scene()));
                 if hover != icons.hover {
                     icons.hover = hover;
                     out.redraw();
@@ -476,7 +479,9 @@ impl CanvasModel<'_> {
                 let icons = state.icons.as_mut().expect("icons view is shown");
                 let Some(press) = icons.press.take() else { return true };
                 if press.panned {
-                    out.emit(CanvasEvent::Camera(state.camera));
+                    // A drag pans icons view's own camera; the tiles'
+                    // camera, the one the app keeps, has not moved, so
+                    // nothing is sent.
                     out.take();
                     return true;
                 }
@@ -535,16 +540,25 @@ impl CanvasModel<'_> {
         out.emit(CanvasEvent::Select(selection));
     }
 
-    /// Goes back to tiles with `module` focused and in view: Enter, or a
-    /// double-click on its icon.
+    /// Goes back to tiles at the Full step with `module` selected, in
+    /// view, and its first control focused: Enter, or a double-click on
+    /// its icon.
     fn open_icon(&self, state: &mut CanvasInput, module: u32, bounds: Rect, now: Instant, out: &mut Reaction) {
         out.emit(CanvasEvent::SelectByKey(module));
-        self.leave_icons(state, Some(module), tiles_edge(), bounds, now, true, out);
+        // At the Full step at least, so the module's controls are drawn and
+        // in the accessibility tree, and the keys go on to them.
+        let zoom = self.style.detail_zooms().full.max(tiles_edge());
+        self.leave_icons(state, Some(module), zoom, bounds, now, true, out);
         if let Some(tile) = self.scene.module(module) {
             let view = Rect::new(Point::ORIGIN, bounds.size());
             if let Some(camera) = reveal_clear_of(state.camera, tile.bounds(), tile.bounds(), view, None) {
                 state.camera = camera;
                 out.emit(CanvasEvent::Camera(state.camera));
+            }
+            // Its first control has the keys; a module with none keeps
+            // them on its tile, which the selection gives it.
+            if let Some(&first) = super::panel_input::focusable(&tile.panel).first() {
+                state.focus.set(module, first, true);
             }
         }
     }
@@ -597,7 +611,7 @@ impl CanvasModel<'_> {
         if let Some(side) = side {
             let from = self.icons_focus(state, map, bounds);
             let next = match from {
-                Some(from) if self.selection.contains(&from) => map.next(from, side),
+                Some(from) if self.selection.contains(&from) => map.next(from, side, self.in_scene()),
                 // Nothing has the keys yet: the first arrow takes the one
                 // nearest the middle.
                 _ => from,
@@ -630,7 +644,13 @@ impl CanvasModel<'_> {
             Key::Character('a') if modifiers.shortcut() => {
                 self.emit(
                     out,
-                    CanvasEvent::Select(map.icons.iter().map(|icon| icon.module).collect()),
+                    CanvasEvent::Select(
+                        map.icons
+                            .iter()
+                            .map(|icon| icon.module)
+                            .filter(|&module| self.in_scene()(module))
+                            .collect(),
+                    ),
                 );
                 out.take();
                 true
@@ -646,6 +666,13 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Which modules icons view acts on: those still in the scene. A map
+    /// built before a delete still holds the deleted module until the new
+    /// map comes, and a click or a key must not reach it.
+    fn in_scene(&self) -> impl Fn(u32) -> bool + '_ {
+        |module| self.scene.module(module).is_some()
+    }
+
     /// The module the keys are on in icons view: the one selected tile,
     /// else the one nearest the middle of the view.
     fn icons_focus(&self, state: &CanvasInput, map: &IconMap, bounds: Rect) -> Option<u32> {
@@ -659,7 +686,7 @@ impl CanvasModel<'_> {
         let middle = icons
             .camera
             .to_world(Point::new(bounds.width / 2.0, bounds.height / 2.0));
-        map.nearest_to(middle)
+        map.nearest_to(middle, self.in_scene())
     }
 
     /// Pans icons view the least that shows `module`'s icon and its name.
@@ -685,7 +712,7 @@ impl CanvasModel<'_> {
     fn icons_anchor(&self, state: &CanvasInput, map: &IconMap, pointer: Option<Point>, bounds: Rect) -> Option<u32> {
         let icons = state.icons.as_ref()?;
         if let Some(at) = pointer {
-            return map.nearest_to(icons.camera.to_world(at));
+            return map.nearest_to(icons.camera.to_world(at), self.in_scene());
         }
         self.icons_focus(state, map, bounds)
     }
@@ -898,7 +925,7 @@ impl CanvasModel<'_> {
             let middle = icons
                 .camera
                 .to_world(Point::new(bounds.width / 2.0, bounds.height / 2.0));
-            map.nearest_to(middle)
+            map.nearest_to(middle, self.in_scene())
         });
         let placed = anchor.and_then(|module| {
             let icon = self.icons?.icon(module)?;

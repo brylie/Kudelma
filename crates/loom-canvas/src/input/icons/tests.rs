@@ -351,16 +351,17 @@ fn the_focused_knob_comes_back() {
 }
 
 /// The arrow keys walk to the nearest icon on that side and stop at the
-/// edge; Enter goes back to tiles on the focused module.
+/// edge; Enter goes back to tiles at the Full step on the focused
+/// module, with its first control focused.
 #[test]
 fn arrows_walk_between_icons() {
     let (scene, map) = (scene(), map());
-    assert_eq!(map.next(1, Side::Right), Some(2));
-    assert_eq!(map.next(2, Side::Right), Some(3));
-    assert_eq!(map.next(3, Side::Right), None);
-    assert_eq!(map.next(1, Side::Down), Some(4));
-    assert_eq!(map.next(4, Side::Up), Some(1));
-    assert_eq!(map.next(1, Side::Left), None);
+    assert_eq!(map.next(1, Side::Right, |_| true), Some(2));
+    assert_eq!(map.next(2, Side::Right, |_| true), Some(3));
+    assert_eq!(map.next(3, Side::Right, |_| true), None);
+    assert_eq!(map.next(1, Side::Down, |_| true), Some(4));
+    assert_eq!(map.next(4, Side::Up, |_| true), Some(1));
+    assert_eq!(map.next(1, Side::Left, |_| true), None);
     let one = BTreeSet::from([1]);
     let model = CanvasModel::new(&scene, &one).icons(Some(&map)).reduced_motion(true);
     let mut state = at_zoom(&scene, icons_edge() * 1.01);
@@ -377,7 +378,64 @@ fn arrows_walk_between_icons() {
     assert!(!out.iter().any(|e| matches!(e, CanvasEvent::Move { .. })));
     let out = send(&model, &mut state, &key(Key::Enter), None, Instant::now());
     assert_eq!(changes(&out), vec![false]);
-    assert!((state.camera.zoom - tiles_edge()).abs() < 1e-4);
+    // At the Full step, so the module's controls are drawn, with its first
+    // control focused.
+    assert!(
+        state.camera.zoom >= DARK.detail_zooms().full - 1e-4,
+        "{}",
+        state.camera.zoom
+    );
+    // The model's selection is still module 1, the one with a knob: the
+    // app had not answered the arrow's selection yet.
+    let tile = scene.module(1).expect("module 1");
+    let first = super::super::panel_input::focusable(&tile.panel).first().copied();
+    assert!(first.is_some(), "the test's module 1 has a control");
+    assert_eq!(state.focus.control(), first.map(|widget| (1, widget)));
+}
+
+/// A map built before a delete still holds the deleted module until the
+/// new map comes: a click on its icon selects nothing, the arrows pass
+/// over it, and Cmd+A leaves it out.
+#[test]
+fn a_stale_map_never_reaches_a_deleted_module() {
+    let map = map();
+    // Module 2 was deleted; the map still has its icon.
+    let scene = Scene::new(
+        vec![
+            with_knob(module(1, 0.0, 0.0)),
+            module(3, 1800.0, 0.0),
+            module(4, 0.0, 700.0),
+        ],
+        Vec::new(),
+    );
+    let one = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &one).icons(Some(&map)).reduced_motion(true);
+    let mut state = at_zoom(&scene, icons_edge() * 1.01);
+    let now = Instant::now();
+    send(&model, &mut state, &wheel(-0.2), Some(Point::new(640.0, 360.0)), now);
+    assert!(state.in_icons_view());
+    let camera = state.icons.as_ref().expect("icons").camera;
+    let on = camera.to_screen(map.icon(2).expect("icon 2").square.center());
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    send(&model, &mut state, &press, Some(on), now);
+    let out = send(&model, &mut state, &release, Some(on), now);
+    assert!(
+        out.contains(&CanvasEvent::Select(Vec::new())),
+        "the selection is emptied: {out:?}"
+    );
+    assert!(
+        !out.iter()
+            .any(|e| matches!(e, CanvasEvent::Select(s) if s.contains(&2))),
+        "{out:?}"
+    );
+    let out = send(&model, &mut state, &key(Key::Right), None, now);
+    assert!(
+        out.contains(&CanvasEvent::SelectByKey(3)),
+        "the arrow passes over it: {out:?}"
+    );
+    let out = send(&model, &mut state, &key_with(Key::Character('a'), command()), None, now);
+    assert!(out.contains(&CanvasEvent::Select(vec![1, 3, 4])), "{out:?}");
 }
 
 /// A click on an icon selects its module; a drag pans and selects nothing;
@@ -410,6 +468,8 @@ fn a_click_selects_and_a_drag_pans() {
         !out.iter()
             .any(|e| matches!(e, CanvasEvent::Select(_) | CanvasEvent::Move { .. }))
     );
+    // The tiles' camera did not move, so no camera is sent.
+    assert!(!out.iter().any(|e| matches!(e, CanvasEvent::Camera(_))), "{out:?}");
     let moved = state.icons.as_ref().expect("icons").camera;
     assert!((moved.to_screen(map.icon(2).expect("icon 2").square.center()).x - away.x).abs() < 1e-3);
 }

@@ -379,3 +379,128 @@ fn frame_from_the_default_zoom_shows_a_large_patch_as_icons() {
         );
     }
 }
+
+/// A screen reader finds a module by its name in icons view, hears what
+/// feeds it, clicks it, and Enter goes back to tiles at the Full step with its first control
+/// focused, in the tree, so the player reaches its first knob
+/// (zoom-to-icons.md, rule 18 and Acceptance criteria).
+#[test]
+fn enter_on_an_icon_reaches_its_first_knob() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = Ui::open("fm-feedback.ron");
+    let snapshot = ui.app().ui_snapshot();
+    let fed = |id: u32| ui.app().session.scene.cables().iter().any(|cable| cable.to.0 == id);
+    let tile = snapshot
+        .tiles
+        .iter()
+        .find(|tile| !tile.widgets.is_empty() && fed(tile.id))
+        .expect("a fed tile with a control");
+    let module = tile.id;
+    let first = ui
+        .app()
+        .session
+        .scene
+        .module(module)
+        .and_then(|tile| tile.panel.widgets.iter().position(|widget| widget.is_focus_stop()))
+        .expect("its first control");
+    ui.zoom_canvas(loom_canvas::icons_edge() * 0.8);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "icons view shows");
+    let name = ui
+        .app()
+        .session
+        .icons
+        .map
+        .as_ref()
+        .and_then(|map| map.icon(module))
+        .map(|icon| icon.title.clone());
+    let icon = crate::a11y::tree::tile_id(module);
+    let tree = ui.a11y_tree();
+    let found = tree.node_by_id(&icon);
+    assert_eq!(
+        found
+            .name()
+            .map(|heard| heard.starts_with(name.as_deref().unwrap_or("?"))),
+        Some(true),
+        "found by its name"
+    );
+    let heard = format!("{} {}", found.name().unwrap_or(""), found.description().unwrap_or(""));
+    assert!(heard.contains("From "), "says what feeds it: {heard}");
+    ui.a11y_action(&icon, accesskit::Action::Click);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.selection, [module].into());
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    let _ = ui.redraw();
+    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert!(
+        ui.canvas().camera.zoom >= DARK.detail_zooms().full - 1e-4,
+        "{}",
+        ui.canvas().camera.zoom
+    );
+    assert_eq!(ui.canvas_focused_control(), Some((module, first)));
+    let knob = ui
+        .app()
+        .a11y_widget_ids(&ui.app().ui_snapshot())
+        .get(module, first)
+        .expect("the control's UI ID")
+        .clone();
+    assert_eq!(
+        ui.a11y_tree().focused().ui_id(),
+        Some(&knob),
+        "the first knob has the focus"
+    );
+}
+
+/// A value change while zoomed out, or a scene built again with the same
+/// tiles and cables, asks for no new map; a move of a tile does (rule 4).
+#[test]
+fn a_value_change_builds_no_new_map() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    ui.zoom_canvas(loom_canvas::icons_edge() * 0.8);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "icons view shows");
+    let asked = ui.app().session.icons.request;
+    let plans = ui.app().session.icons.plans;
+    let generation = ui.app().session.scene.generation();
+    let (module, widget) = {
+        let scene = &ui.app().session.scene;
+        let tile = scene
+            .modules()
+            .iter()
+            .find(|tile| tile.panel.widgets.iter().any(|widget| widget.is_focus_stop()))
+            .expect("a tile with a control");
+        let widget = tile.panel.widgets.iter().position(|widget| widget.is_focus_stop());
+        (tile.id, widget.expect("its control"))
+    };
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Canvas(loom_canvas::CanvasEvent::SetControl {
+            module,
+            widget,
+            position: 0.3,
+            part: loom_canvas::ControlPart::Main,
+        }));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.icons.request, asked, "no new map for a value");
+    // A scene built again with the same tiles and cables, as after an edit
+    // that changes no place: a new generation, but the same structure.
+    ui.app_mut().refresh_scene();
+    let _ = ui.redraw();
+    assert_ne!(
+        ui.app().session.scene.generation(),
+        generation,
+        "the scene was built again"
+    );
+    assert_eq!(
+        ui.app().session.icons.request,
+        asked,
+        "no new map for the same structure"
+    );
+    assert_eq!(ui.app().session.icons.plans, plans, "the level was not read again");
+    // A tile that moves changes the structure, so a map is asked for.
+    ui.app_mut().session.positions.insert(module, (5000.0, 0.0));
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    assert!(ui.app().session.icons.request > asked, "a move asks for a new map");
+}

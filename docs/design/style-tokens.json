@@ -533,7 +533,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 11.70 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 14.03 }, { "surface": "surfaces.control_track", "floor": "text 4.5:1", "contrast": 7.75 }],
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 14.36 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 11.70 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 14.03 }, { "surface": "surfaces.control_track", "floor": "text 4.5:1", "contrast": 7.75 }],
           "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
         }
       }

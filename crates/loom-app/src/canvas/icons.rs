@@ -3,8 +3,9 @@
 //! lines, handed to the canvas as plain data.
 //!
 //! It is worked out only while the canvas is zoomed out far enough to need
-//! it, and again only when the scene, the level, or the style changes, so
-//! a patch played at the default zoom never pays for it.
+//! it, and again only when the tiles' places or the cables, the level, or
+//! the style change, so a patch played at the default zoom never pays for
+//! it, and a value turned while zoomed out builds nothing.
 
 use crate::App;
 use loom_canvas::{IconLine, IconMap, IconStep, IconTile, Scene};
@@ -17,14 +18,11 @@ use loom_ui_core::Rect;
 /// Icons view's map, and what it was built from.
 #[derive(Debug, Default)]
 pub(crate) struct Icons {
-    /// The scene's generation, the level's key, and the style's
-    /// fingerprint last looked at, so a scene that did not change is not
-    /// looked at again.
+    /// What the map shown or asked for is drawn from: the scene's
+    /// structure ([`structure`]), the level's key, and the style's
+    /// fingerprint. A change elsewhere, such as a value, builds no new map
+    /// (rule 4).
     looked: Option<(u64, u64, u64)>,
-    /// What the map shown or asked for is drawn from: the level as the
-    /// picture sees it, the tiles' places, and the style's fingerprint. A
-    /// change elsewhere, such as a value, builds no new map (rule 4).
-    from: Option<(Level, Vec<Rect>, u64)>,
     /// The map, while one is wanted.
     pub(crate) map: Option<IconMap>,
     /// True while the canvas shows icons view.
@@ -32,16 +30,49 @@ pub(crate) struct Icons {
     /// The last map asked for. Its number is the map's key, and a map that
     /// comes back for an older one is dropped.
     request: u64,
+    /// How many times the level was read for a map, so a test can check
+    /// that a value change reads nothing.
+    #[cfg(test)]
+    plans: u64,
+}
+
+/// A hash of what icons view's map is drawn from in `scene`: each tile's
+/// id, title, place, and size, and each cable's ends. A value, a light, or
+/// a meter changes the scene's generation but none of these, so the map is
+/// not built again for it. It is one pass over the tiles and cables, cheap
+/// enough for the window's thread.
+pub(crate) fn structure(scene: &Scene) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for module in scene.modules() {
+        module.id.hash(&mut hasher);
+        module.title.hash(&mut hasher);
+        let bounds = module.bounds();
+        for value in [bounds.x, bounds.y, bounds.width, bounds.height] {
+            value.to_bits().hash(&mut hasher);
+        }
+    }
+    for cable in scene.cables() {
+        (cable.from, cable.to).hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+/// The level and the tiles' places, read on the window's thread; the
+/// tightened layout and the drawing are worked out from them as background
+/// work ([`build`]).
+struct Plan {
+    /// The level as the picture sees it.
+    level: Level,
+    /// Each tile's place, in the level's order.
+    rects: Vec<Rect>,
+    /// The cables between tiles, by their places in the level's order.
+    pairs: Vec<(usize, usize)>,
 }
 
 /// What `level` holds as `scene` shows its tiles: the level as the picture
-/// sees it, the tiles' places in its order, and the tightened layout.
-fn plan(
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    level: &ModulePath,
-    scene: &Scene,
-) -> (Level, Vec<Rect>, Tight) {
+/// sees it, the tiles' places in its order, and the cables between them.
+fn plan(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, scene: &Scene) -> Plan {
     let mut level = Level::of(controller, hierarchy, level.clone());
     // Only what the canvas shows: a tile it has no place for has no icon.
     level.tiles.retain(|tile| scene.module(tile.id).is_some());
@@ -56,18 +87,20 @@ fn plan(
         .iter()
         .filter_map(|link| Some((at(link.from)?, at(link.to)?)))
         .collect();
+    Plan { level, rects, pairs }
+}
+
+/// The map `plan` gives, in `style`, with `key`: the tightened layout,
+/// then the drawing. The lines take the time, so this runs as background
+/// work in the app.
+fn build(plan: &Plan, style: &Style, key: u64) -> IconMap {
     let room = TightRoom {
         column_gap: loom_style::tile::COLUMN_GAP,
         row_gap: loom_style::tile::ROW_GAP,
     };
-    let tight = Tight::new(&rects, &pairs, room);
-    (level, rects, tight)
-}
-
-/// The map of `level` in the `tight` layout, in `style`, with `key`. The
-/// lines take the time: this runs as background work in the app.
-fn draw(level: &Level, tight: &Tight, style: &Style, key: u64) -> IconMap {
-    let drawing = Drawing::placed(level, style, tight);
+    let tight = Tight::new(&plan.rects, &plan.pairs, room);
+    let level = &plan.level;
+    let drawing = Drawing::placed(level, style, &tight);
     let icons = level
         .tiles
         .iter()
@@ -119,8 +152,7 @@ pub(crate) fn icon_map(
     style: &Style,
     key: u64,
 ) -> IconMap {
-    let (level, _, tight) = plan(controller, hierarchy, level, scene);
-    draw(&level, &tight, style, key)
+    build(&plan(controller, hierarchy, level, scene), style, key)
 }
 
 impl App {
@@ -138,13 +170,12 @@ impl App {
         if !wanted {
             icons.map = None;
             icons.looked = None;
-            icons.from = None;
             // A map still being built is dropped when it comes.
             icons.request += 1;
             return;
         }
         let looked = (
-            self.session.scene.generation(),
+            structure(&self.session.scene),
             self.session.level_key,
             style.fingerprint(),
         );
@@ -152,22 +183,20 @@ impl App {
             return;
         }
         icons.looked = Some(looked);
-        let (level, rects, tight) = plan(
+        icons.request += 1;
+        #[cfg(test)]
+        {
+            icons.plans += 1;
+        }
+        let request = icons.request;
+        let plan = plan(
             &self.session.controller,
             &self.session.hierarchy,
             &self.session.level,
             &self.session.scene,
         );
-        let from = (level, rects, style.fingerprint());
-        if icons.from.as_ref() == Some(&from) {
-            return;
-        }
-        let level = from.0.clone();
-        icons.from = Some(from);
-        icons.request += 1;
-        let request = icons.request;
         self.effect(loom_ui::Effects::job(move |waker| {
-            let map = draw(&level, &tight, style, request);
+            let map = build(&plan, style, request);
             let _ = waker.send(crate::Message::IconMap {
                 request,
                 map: Box::new(map),
