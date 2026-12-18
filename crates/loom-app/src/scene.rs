@@ -285,6 +285,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
+                    strip: d
+                        .panel
+                        .widgets
+                        .iter()
+                        .any(|w| matches!(w.kind, WidgetKind::Fader { meters: Some(_), .. })),
                 },
                 WidgetKind::Readout {
                     width,
@@ -2119,6 +2124,107 @@ pub fn meter_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u3
         .filter(|display| display.widget.kind == WidgetKind::Meter)
         .filter_map(|display| Some((display.key, display.output()?)))
         .collect()
+}
+
+/// A fader on screen that meters its input (module-faces.md, Levels).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlotSource {
+    /// Module ID and widget index.
+    pub widget: (u32, usize),
+    /// The output that feeds the metered input, or `None` while no cable
+    /// reaches it.
+    pub source: Option<OutputRef>,
+    /// The fader's gain at its set value, as a linear factor. A fader that
+    /// modulation moves shows the level for its set value.
+    pub gain: f32,
+    /// False while the strip is not heard, muted or left out by a solo.
+    pub heard: bool,
+}
+
+/// The metering faders on these tiles, each with the output it reads. A
+/// sub-patch's surface shows plain faders.
+pub fn slot_sources(controller: &Controller, tiles: &[u32]) -> Vec<SlotSource> {
+    let graph = controller.graph();
+    let mut sources = Vec::new();
+    for &tile in tiles {
+        let Some(node) = graph.node(ModuleId(tile)) else {
+            continue;
+        };
+        let d = node.descriptor;
+        let heard = loom_modules::mix::heard_strips(d, &node.params);
+        let first_input = d.inputs.iter().position(|p| p.name == "in1");
+        for (index, w) in d.panel.widgets.iter().enumerate() {
+            let WidgetKind::Fader {
+                meters: Some(input), ..
+            } = w.kind
+            else {
+                continue;
+            };
+            let Some(port) = d.inputs.iter().position(|p| p.name == input) else {
+                continue;
+            };
+            let gain = d
+                .params
+                .iter()
+                .position(|p| w.binds(p.name))
+                .and_then(|param| node.params.get(param).copied())
+                .unwrap_or(1.0);
+            let strip = first_input.and_then(|first| port.checked_sub(first));
+            let heard = match (heard, strip) {
+                (Some(heard), Some(n)) => heard.get(n).copied().unwrap_or(true),
+                _ => true,
+            };
+            sources.push(SlotSource {
+                widget: (tile, index),
+                source: graph.source_of(loom_core::InputRef {
+                    module: ModuleId(tile),
+                    port,
+                }),
+                gain,
+                heard,
+            });
+        }
+    }
+    sources
+}
+
+/// A mixer tile's line while a strip is soloed: "Channel 2 soloed." or
+/// "Channels 1 and 3 soloed."; empty with no solo (module-faces.md, The
+/// Levels face).
+pub fn soloed_line(soloed: &[bool]) -> String {
+    let numbers: Vec<String> = soloed
+        .iter()
+        .enumerate()
+        .filter(|(_, on)| **on)
+        .map(|(n, _)| (n + 1).to_string())
+        .collect();
+    match numbers.as_slice() {
+        [] => String::new(),
+        [one] => format!("Channel {one} soloed."),
+        [rest @ .., last] => format!("Channels {} and {last} soloed.", rest.join(", ")),
+    }
+}
+
+/// The widgets of tile `tile` in the same strip as widget `widget`: those
+/// whose column starts at its column (module-faces.md, The Levels face).
+pub fn strip_column(controller: &Controller, tile: u32, widget: usize) -> Vec<usize> {
+    let Some(node) = controller.graph().node(ModuleId(tile)) else {
+        return Vec::new();
+    };
+    let widgets = node.descriptor.panel.widgets;
+    let Some(x) = widgets.get(widget).map(|w| w.x) else {
+        return Vec::new();
+    };
+    (0..widgets.len()).filter(|&i| widgets[i].x == x).collect()
+}
+
+/// A meter level, from 0 to 1 on the meter's -60 to 0 dB scale, moved by a
+/// gain: what the level reads after a fader.
+pub fn level_after_gain(level: f32, gain: f32) -> f32 {
+    if gain <= 0.0 || level <= 0.0 {
+        return 0.0;
+    }
+    (level + 20.0 * gain.log10() / 60.0).clamp(0.0, 1.0)
 }
 
 /// The time a level history shows, by its `window` choice

@@ -35,6 +35,12 @@ crate::group! {
         veil: Ratio,
         /// How much of its alpha a turned-off assignment keeps.
         assignment_off_alpha: Ratio,
+        /// The opacity of a fader slot's meter bar, in the audio colour
+        /// (module-faces.md, Levels).
+        slot_meter_alpha: Ratio,
+        /// How dark a fader slot goes while its strip is not heard, muted
+        /// or left out by a solo: black at this opacity over the slot.
+        slot_silenced: Ratio,
         /// How far a scope's bright trace mixes from light on toward the
         /// text.
         trace_bright_mix: Ratio,
@@ -368,6 +374,13 @@ crate::group! {
         range_handle: [Size; 2],
         /// A fader's track, across.
         track_width: Size,
+        /// A short horizontal fader's handle, two rows high, such as a
+        /// mixer strip's pan bar: along the track and across it
+        /// (module-faces.md, The Levels face).
+        pan_handle: [Size; 2],
+        /// The room between a short horizontal fader's track and the ends
+        /// of its cell.
+        pan_inset: Spacing,
         /// The room between a fader's track and the ends of its cell.
         track_inset: Spacing,
         /// A select's arrow: its widest stroke and each stroke's height.

@@ -10,6 +10,7 @@ mod clock;
 mod env;
 mod filter;
 mod gate;
+mod mix;
 mod note;
 mod pattern;
 mod seq;
@@ -39,6 +40,7 @@ const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     // keep-sorted start
     env::ROWS_OFF_CENTRE,
     filter::ROWS_OFF_CENTRE,
+    mix::ROWS_OFF_CENTRE,
     pattern::ROWS_OFF_CENTRE,
     seq::ROWS_OFF_CENTRE,
     // keep-sorted end

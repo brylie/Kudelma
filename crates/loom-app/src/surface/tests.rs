@@ -884,8 +884,14 @@ fn a_drawn_widget_is_as_large_as_its_place() {
     };
     for kind in [
         WidgetKind::Knob,
-        WidgetKind::Fader { vertical: true },
-        WidgetKind::Fader { vertical: false },
+        WidgetKind::Fader {
+            vertical: true,
+            meters: None,
+        },
+        WidgetKind::Fader {
+            vertical: false,
+            meters: None,
+        },
         WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
         WidgetKind::Radio,
@@ -936,7 +942,14 @@ fn a_drawn_widget_is_as_large_as_its_place() {
                 strip: false,
             },
         ),
-        (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
+        (
+            WidgetKind::Meter,
+            WidgetViewKind::Meter {
+                zero: 0.0,
+                clips: true,
+                strip: false,
+            },
+        ),
         (
             WidgetKind::Scope,
             WidgetViewKind::Scope {
@@ -1189,9 +1202,10 @@ fn a_written_out_panel_is_what_was_shown() {
         }
     }
     assert!(kinds.len() > 12, "{kinds:?}");
-    // Two panels, so each stays within the 64 rows a designed panel takes.
-    let half = exposed.len().div_ceil(2);
-    for part in exposed.chunks(half) {
+    // Three panels, so each stays within the 64 rows a designed panel
+    // takes, with room for the row the test grows.
+    let third = exposed.len().div_ceil(3);
+    for part in exposed.chunks(third) {
         check_written_out_panel(&registry, part);
     }
 }

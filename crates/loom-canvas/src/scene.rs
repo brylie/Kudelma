@@ -285,6 +285,11 @@ pub enum WidgetViewKind {
         /// True for a meter on an output, with a clip light above the bar and
         /// a peak hold readout below it (`docs/design/panels.md`, Meter widget).
         clips: bool,
+        /// True for a mixer's output meter beside metering faders: its bar
+        /// is in the audio colour as the strips' slots are, its peak line
+        /// turns to the warning text above 0 dB, and it draws no clip light
+        /// (module-faces.md, The Levels face).
+        strip: bool,
     },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].

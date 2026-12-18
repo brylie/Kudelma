@@ -73,6 +73,7 @@ fn a_meter_does_not_grow_over_a_widget() {
                 WidgetViewKind::Meter {
                     zero: 0.0,
                     clips: false,
+                    strip: false,
                 },
                 0,
                 0,
@@ -565,7 +566,15 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
 
 /// A tile with one meter, with or without a clip light.
 fn meter_module(clips: bool) -> ModuleView {
-    tile_with(WidgetViewKind::Meter { zero: 0.0, clips }, 3, 6)
+    tile_with(
+        WidgetViewKind::Meter {
+            zero: 0.0,
+            clips,
+            strip: false,
+        },
+        3,
+        6,
+    )
 }
 
 /// A press in a meter's top row finds its clip light, and a press lower down
@@ -858,6 +867,7 @@ fn a_meter_moved_by_a_display_keeps_that_size() {
     let meter = || WidgetViewKind::Meter {
         zero: 0.0,
         clips: false,
+        strip: false,
     };
     let mut right = tile_of(
         12,
@@ -925,7 +935,15 @@ fn mixed_displays_never_overlap_after_a_resize() {
                 10,
                 7,
             ),
-            placed(WidgetViewKind::Meter { zero: 0.0, clips: true }, 16, 7),
+            placed(
+                WidgetViewKind::Meter {
+                    zero: 0.0,
+                    clips: true,
+                    strip: false,
+                },
+                16,
+                7,
+            ),
             knob(19, 0),
             knob(0, 12),
             placed(WidgetViewKind::TOGGLE, 3, 12),

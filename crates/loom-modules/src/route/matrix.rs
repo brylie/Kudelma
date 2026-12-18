@@ -4,10 +4,10 @@
 //! Spec: `docs/design/routing.md`, Matrix.
 
 use super::ramp;
-use crate::mix::{MIXER_INPUTS, Strips, Sum, assert_runs};
+use crate::mix::{MIXER_INPUTS, StripParams, Strips, Sum, assert_runs};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
-    Channels, LabelSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec,
+    Channels, LabelSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
     PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
@@ -440,7 +440,7 @@ impl Module for Matrix {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let params: [[[Param<'_>; MIXER_INPUTS]; 2]; SIDE] = std::array::from_fn(|o| self.columns[o].params(io));
+        let params: [StripParams<'_>; SIDE] = std::array::from_fn(|o| self.columns[o].params(io));
         let fade = io.param(Self::FADE);
         let ([in1, in2, in3, in4, rotate, reset], mut outputs) = io.split::<6, SIDE>();
         let inputs = [in1, in2, in3, in4];
@@ -451,7 +451,7 @@ impl Module for Matrix {
             let mut set = [[0.0_f32; SIDE]; SIDE];
             for (column, (strips, params)) in set.iter_mut().zip(self.columns.iter_mut().zip(&params)) {
                 for (n, gain) in column.iter_mut().enumerate() {
-                    let (level, open) = strips.tick(n, i, params);
+                    let (level, open) = strips.tick(n, i, params, &[false; MIXER_INPUTS]);
                     *gain = level * open;
                 }
             }

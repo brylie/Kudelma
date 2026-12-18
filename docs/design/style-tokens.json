@@ -701,6 +701,26 @@
         }
       }
     },
+    "slot_meter_alpha": {
+      "$type": "number",
+      "$value": 0.85,
+      "$description": "The opacity of a fader slot's meter bar, in the audio colour (module-faces.md, Levels).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "slot_silenced": {
+      "$type": "number",
+      "$value": 0.6,
+      "$description": "How dark a fader slot goes while its strip is not heard, muted or left out by a solo: black at this opacity over the slot.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
     "trace_bright_mix": {
       "$type": "number",
       "$value": 0.5,
@@ -1981,6 +2001,39 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
+          }
+        }
+      },
+      "pan_handle": {
+        "$description": "A short horizontal fader's handle, two rows high, such as a mixer strip's pan bar: along the track and across it (module-faces.md, The Levels face).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 20, "unit": "px" },
+          "$description": "A short horizontal fader's handle, two rows high, such as a mixer strip's pan bar: along the track and across it (module-faces.md, The Levels face).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$description": "A short horizontal fader's handle, two rows high, such as a mixer strip's pan bar: along the track and across it (module-faces.md, The Levels face).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "pan_inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between a short horizontal fader's track and the ends of its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
           }
         }
       },

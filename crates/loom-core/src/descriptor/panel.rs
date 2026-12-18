@@ -590,7 +590,10 @@ impl Widget {
     /// units (panel-widgets.md, Fader).
     pub const fn fader(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Fader { vertical: true },
+            kind: WidgetKind::Fader {
+                vertical: true,
+                meters: None,
+            },
             x,
             y,
             bind: param,
@@ -603,10 +606,26 @@ impl Widget {
         }
     }
 
+    /// This fader with the level of input `input`, after the fader's gain,
+    /// drawn inside its slot, as on a mixer strip (module-faces.md, Levels).
+    /// Other widgets are returned unchanged.
+    pub const fn metering(mut self, input: &'static str) -> Self {
+        if let WidgetKind::Fader { vertical, .. } = self.kind {
+            self.kind = WidgetKind::Fader {
+                vertical,
+                meters: Some(input),
+            };
+        }
+        self
+    }
+
     /// A horizontal fader for any parameter, 6 × 2 grid units.
     pub const fn fader_horizontal(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Fader { vertical: false },
+            kind: WidgetKind::Fader {
+                vertical: false,
+                meters: None,
+            },
             x,
             y,
             bind: param,
@@ -1168,6 +1187,10 @@ pub enum WidgetKind {
     Fader {
         /// True for a vertical track, false for a horizontal one.
         vertical: bool,
+        /// The input whose level, after this fader's gain, shows inside
+        /// the fader's slot, as on a mixer strip (module-faces.md, Levels).
+        /// `None` for a plain fader. Set with [`Widget::metering`].
+        meters: Option<&'static str>,
     },
     /// A value shown as text, dragged like a knob, for any parameter.
     Number {
@@ -1409,8 +1432,8 @@ impl WidgetKind {
     pub fn size(&self, choices: usize) -> (u8, u8) {
         match *self {
             Self::Knob => (3, 3),
-            Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (3, 8),
-            Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 3),
+            Self::Fader { vertical: true, .. } | Self::Range { vertical: true, .. } => (3, 8),
+            Self::Fader { vertical: false, .. } | Self::Range { vertical: false, .. } => (6, 3),
             Self::XyPad { .. } => (6, 6),
             Self::Number { symbol: Some(_) } => (3, 3),
             Self::Number { symbol: None } => (5, 3),
@@ -1467,7 +1490,16 @@ impl WidgetKind {
 impl PartialEq for WidgetKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
+            (
+                Self::Fader {
+                    vertical: a,
+                    meters: am,
+                },
+                Self::Fader {
+                    vertical: b,
+                    meters: bm,
+                },
+            ) => a == b && am == bm,
             (Self::XyPad { y: a, corners: ac }, Self::XyPad { y: b, corners: bc }) => a == b && ac == bc,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
             (
@@ -1724,7 +1756,7 @@ impl ModuleDescriptor {
         let dial = |w: &Widget| {
             matches!(
                 w.kind,
-                WidgetKind::Knob | WidgetKind::Fader { vertical: true } | WidgetKind::Range { vertical: true, .. }
+                WidgetKind::Knob | WidgetKind::Fader { vertical: true, .. } | WidgetKind::Range { vertical: true, .. }
             )
         };
         self.panel
@@ -2226,6 +2258,9 @@ impl ModuleDescriptor {
                     WidgetKind::Number { .. } => 3,
                     WidgetKind::Select | WidgetKind::Button { .. } => 4,
                     WidgetKind::Toggle if widget.letter.is_some() => 2,
+                    // A pan bar on a mixer strip: a short track, as narrow
+                    // as the strip (module-faces.md, Levels).
+                    WidgetKind::Fader { vertical: false, .. } => 3,
                     WidgetKind::Shape { .. } | WidgetKind::Face { .. } | WidgetKind::Readout { .. } => {
                         return Err(name("its own description gives its width"));
                     }

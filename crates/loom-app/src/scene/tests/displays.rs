@@ -117,7 +117,8 @@ fn a_meter_shows_a_display_value_from_its_zero() {
         meter.kind,
         WidgetViewKind::Meter {
             zero: 1.0,
-            clips: false
+            clips: false,
+            strip: false
         }
     );
     assert_eq!(meter.label, "Reduction");

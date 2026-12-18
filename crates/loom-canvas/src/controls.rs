@@ -118,6 +118,13 @@ pub struct WidgetValue {
     /// The Keys widget: which keys are held and latched, and its C's name.
     /// `None` for every other widget.
     pub keys: Option<KeysValue>,
+    /// True for a control of a mixer strip with no cable in: drawn under
+    /// the veil, still editable, and with no word of why in its hover text
+    /// (module-faces.md, The Levels face).
+    pub quiet: bool,
+    /// A fader that meters its input (module-faces.md, Levels): the level
+    /// inside its slot. `None` for every other widget.
+    pub slot_meter: Option<SlotMeter>,
     /// True while a readout shows its words for no value yet, such as "No
     /// notes yet", in place of a value: drawn dim (panel-widgets.md,
     /// Readout).
@@ -128,6 +135,23 @@ pub struct WidgetValue {
     /// True when the status line is a problem, drawn in the warning text
     /// style; false for a confirmation, in muted text.
     pub status_warning: bool,
+}
+
+/// The level a mixer strip's fader shows inside its slot (module-faces.md,
+/// Levels).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SlotMeter {
+    /// The input's RMS level after the fader's gain, from 0 to 1 on the
+    /// meter's dB scale.
+    pub rms: f32,
+    /// Its peak hold, on the same scale.
+    pub peak: f32,
+    /// False while no cable reaches the input: the slot shows no level, and
+    /// the fader draws as a plain track.
+    pub patched: bool,
+    /// False while the strip is not heard, muted or left out by a solo: the
+    /// slot goes dark and shows no level.
+    pub heard: bool,
 }
 
 /// What a Keys widget shows (panel-widgets.md, Keys).
@@ -432,7 +456,14 @@ impl PanelValues {
     /// dot or shape with the rest. A change to those alone is a live one, as
     /// [`PanelValues::set_live`] makes, and any other is steady, as
     /// [`PanelValues::set`] makes.
-    pub fn refresh(&mut self, module: u32, widget: usize, value: WidgetValue) {
+    ///
+    /// A metering fader's slot and a strip's quiet mark are set apart, by
+    /// the app's slot meters, so a refresh keeps them as they are.
+    pub fn refresh(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
+        if let Some(old) = self.get(module, widget) {
+            value.slot_meter = old.slot_meter;
+            value.quiet = old.quiet;
+        }
         match self.get(module, widget) {
             Some(old) if *old == value => {}
             Some(old) if old.same_but_live(&value) => self.set_live(module, widget, value),
@@ -865,17 +896,55 @@ impl ControlGeometry {
                     WidgetViewKind::Fader { vertical, .. } => {
                         let t = position.clamp(0.0, 1.0);
                         let track = fader_track(rect, *vertical, style);
-                        // The rest of the track in the colour of a knob's
-                        // rest arc, a mark at 3:1 on the tile, so a fader at
-                        // its minimum still shows its travel (SC 1.4.11).
-                        shapes.push(Shape::new(
-                            track,
-                            style.canvas.controls.track_radius,
-                            style.surfaces.tile_edge,
-                            Color::TRANSPARENT,
-                            0.0,
-                        ));
-                        if !dimmed {
+                        let metered = values.get(module.id, index).and_then(|v| v.slot_meter);
+                        if let Some(meter) = metered.filter(|m| m.patched) {
+                            // The slot is the strip's meter, and the cap
+                            // shows the setting, so no orange fill
+                            // (module-faces.md, Levels).
+                            shapes.extend(slot_meter_shapes(track, *vertical, meter, style));
+                        } else {
+                            // The rest of the track in the colour of a knob's
+                            // rest arc, a mark at 3:1 on the tile, so a fader at
+                            // its minimum still shows its travel (SC 1.4.11).
+                            shapes.push(Shape::new(
+                                track,
+                                style.canvas.controls.track_radius,
+                                style.surfaces.tile_edge,
+                                Color::TRANSPARENT,
+                                0.0,
+                            ));
+                        }
+                        let origin = values.get(module.id, index).map_or(0.0, |v| v.origin);
+                        if !dimmed && metered.is_none() && origin > 0.0 {
+                            // A value with a centre, such as a pan, fills
+                            // from its centre mark to the cap, and a centred
+                            // value shows no fill.
+                            let (low, high) = (origin.min(t), origin.max(t));
+                            if high > low {
+                                shapes.push(Shape::new(
+                                    fader_span(track, *vertical, low, high),
+                                    style.canvas.controls.track_radius,
+                                    style.roles.value,
+                                    Color::TRANSPARENT,
+                                    0.0,
+                                ));
+                            }
+                            let line = style.canvas.controls.peak_line;
+                            let mark = if *vertical {
+                                let y = track.y + track.height * (1.0 - origin);
+                                Rect::new(
+                                    Point::new(track.x - line, y - line / 2.0),
+                                    Size::new(track.width + 2.0 * line, line),
+                                )
+                            } else {
+                                let x = track.x + track.width * origin;
+                                Rect::new(
+                                    Point::new(x - line / 2.0, track.y - line),
+                                    Size::new(line, track.height + 2.0 * line),
+                                )
+                            };
+                            shapes.push(Shape::new(mark, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                        } else if !dimmed && metered.is_none() {
                             let filled = fader_span(track, *vertical, 0.0, t.max(style.canvas.knob.start_cap));
                             shapes.push(Shape::new(
                                 filled,
@@ -1246,9 +1315,9 @@ impl ControlGeometry {
                             ));
                         }
                     }
-                    WidgetViewKind::Meter { clips, .. } => {
-                        let track = meter_track(rect, *clips, style);
-                        if *clips {
+                    WidgetViewKind::Meter { clips, strip, .. } => {
+                        let track = meter_track(rect, *clips && !*strip, style);
+                        if *clips && !*strip {
                             // A ring when off and a filled square when on, so
                             // shape says it as well as colour (NFR-UX-03).
                             let centre = Point::new(rect.center_x(), rect.y + CLIP_ROW * 0.5);
@@ -1307,10 +1376,17 @@ impl ControlGeometry {
                                     Point::new(track.x, track.y + track.height - height),
                                     Size::new(track.width, height),
                                 );
+                                // A strip's output meter shows level in the
+                                // audio colour; orange is never a level.
+                                let colour = if *strip {
+                                    style.slot_meter()
+                                } else {
+                                    meter_colour(rms, style)
+                                };
                                 shapes.push(Shape::new(
                                     bar,
                                     style.canvas.controls.meter_radius,
-                                    meter_colour(rms, style),
+                                    colour,
                                     Color::TRANSPARENT,
                                     0.0,
                                 ));
@@ -1322,7 +1398,13 @@ impl ControlGeometry {
                                 let width = style.canvas.controls.peak_line;
                                 let line =
                                     Rect::new(Point::new(track.x, y - width / 2.0), Size::new(track.width, width));
-                                shapes.push(Shape::new(line, 0.0, style.surfaces.text, Color::TRANSPARENT, 0.0));
+                                // Above 0 dB a strip's output peak turns to the warning text.
+                                let colour = if *strip && peak >= 1.0 {
+                                    style.roles.warning_text
+                                } else {
+                                    style.surfaces.text
+                                };
+                                shapes.push(Shape::new(line, 0.0, colour, Color::TRANSPARENT, 0.0));
                             }
                         }
                     }
@@ -1386,7 +1468,7 @@ impl ControlGeometry {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
-                if widget.unused.is_some() || values.get(module.id, index).is_some_and(|v| v.dimmed) {
+                if widget.unused.is_some() || values.get(module.id, index).is_some_and(|v| v.dimmed || v.quiet) {
                     let veil = style.veil();
                     shapes.push(Shape::new(
                         rect,
@@ -1865,6 +1947,48 @@ pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
     style.meter(zone)
 }
 
+/// A metering fader's slot: sunk, with the level after the fader rising
+/// from the bottom in the audio colour and a peak hold line in the text
+/// colour; dark, with no level, while the strip is not heard
+/// (module-faces.md, Levels).
+fn slot_meter_shapes(track: Rect, vertical: bool, meter: SlotMeter, style: &Style) -> Vec<Shape> {
+    let radius = style.canvas.controls.track_radius;
+    let mut shapes = vec![slot(track, radius, style)];
+    if !meter.heard {
+        shapes.push(Shape::new(
+            track,
+            radius,
+            style.slot_silenced(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        return shapes;
+    }
+    let rms = meter.rms.clamp(0.0, 1.0);
+    if rms > 0.0 {
+        shapes.push(Shape::new(
+            fader_span(track, vertical, 0.0, rms),
+            radius,
+            style.slot_meter(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    let peak = meter.peak.clamp(rms, 1.0);
+    if peak > 0.0 {
+        let width = style.canvas.controls.peak_line;
+        let line = if vertical {
+            let y = track.y + track.height * (1.0 - peak);
+            Rect::new(Point::new(track.x, y - width / 2.0), Size::new(track.width, width))
+        } else {
+            let x = track.x + track.width * peak;
+            Rect::new(Point::new(x - width / 2.0, track.y), Size::new(width, track.height))
+        };
+        shapes.push(Shape::new(line, 0.0, style.surfaces.text, Color::TRANSPARENT, 0.0));
+    }
+    shapes
+}
+
 /// The keys of a Keys widget: white keys first, then the black keys over
 /// them, each held key in the amber of its own kind, and a dot at the foot
 /// of each latched key (panel-widgets.md, Keys). The gaps are the tile's
@@ -2031,6 +2155,14 @@ pub fn armed_in_focus(kind: &WidgetViewKind, rect: Rect, style: &Style, px: f32)
 pub(crate) fn fader_track(rect: Rect, vertical: bool, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
     let (width, inset) = (controls.track_width, controls.track_inset);
+    if is_short_bar(rect, vertical) {
+        // A pan bar: across the middle of its two rows, near their ends.
+        let inset = controls.pan_inset;
+        return Rect::new(
+            Point::new(rect.x + inset, rect.center_y() - width / 2.0),
+            Size::new(rect.width - 2.0 * inset, width),
+        );
+    }
     if vertical {
         Rect::new(
             Point::new(rect.center_x() - width / 2.0, rect.y + inset),
@@ -2042,6 +2174,12 @@ pub(crate) fn fader_track(rect: Rect, vertical: bool, style: &Style) -> Rect {
             Size::new(rect.width - 2.0 * inset, width),
         )
     }
+}
+
+/// True for a horizontal fader only two rows high, such as a mixer strip's
+/// pan bar, which has no caption row (module-faces.md, The Levels face).
+pub(crate) fn is_short_bar(rect: Rect, vertical: bool) -> bool {
+    !vertical && rect.height < 3.0 * GRID
 }
 
 /// The part of a track from position `low` to position `high`.
@@ -2069,6 +2207,8 @@ pub(crate) fn fader_handle(rect: Rect, vertical: bool, t: f32, style: &Style) ->
     };
     let [width, height] = if vertical {
         style.canvas.controls.upright_handle
+    } else if is_short_bar(rect, vertical) {
+        style.canvas.controls.pan_handle
     } else {
         style.canvas.controls.fader_handle
     };

@@ -469,6 +469,7 @@ fn the_peak_line_is_never_below_the_bar() {
                     kind: WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     x: 0,
                     y: 0,
@@ -531,6 +532,7 @@ fn stereo_meter_draws_two_tracks() {
                     kind: WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     x: 0,
                     y: 0,
@@ -700,6 +702,7 @@ fn a_meter_from_zero_takes_the_meter_colour() {
         WidgetViewKind::Meter {
             zero: 0.5,
             clips: false,
+            strip: false,
         },
         3,
     )]);

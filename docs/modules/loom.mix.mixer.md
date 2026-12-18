@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.
+Adds four signals, each with its own level, mute, and solo. For pan, use Stereo Mixer.
 
 | | |
 |---|---|
@@ -38,10 +38,14 @@ Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.
 | **Mute 2** (`mute2`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 3** (`mute3`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 4** (`mute4`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
+| **Solo 1** (`solo1`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 2** (`solo2`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 3** (`solo3`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 4** (`solo4`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
 
 ## Panel
 
-12 by 10 grid units.
+15 by 12 grid units.
 
 - Fader: **Level 1** (`level1`)
 - Fader: **Level 2** (`level2`)
@@ -51,6 +55,11 @@ Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.
 - Toggle: **Mute 2** (`mute2`)
 - Toggle: **Mute 3** (`mute3`)
 - Toggle: **Mute 4** (`mute4`)
+- Toggle: **Solo 1** (`solo1`)
+- Toggle: **Solo 2** (`solo2`)
+- Toggle: **Solo 3** (`solo3`)
+- Toggle: **Solo 4** (`solo4`)
+- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

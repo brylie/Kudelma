@@ -61,6 +61,7 @@ fn module() -> ModuleView {
                     WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     9,
                     2,

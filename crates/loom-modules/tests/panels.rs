@@ -58,7 +58,7 @@ fn no_light_sits_above_a_knob() {
 /// Built-in tiles use a knob for a continuous value that is played, and a
 /// number for one that is set to an exact amount. A read-only shape or a
 /// named choice does not change that input grammar. Only the controls with
-/// a task for another widget differ: tempo, mixer levels, a crossfade, the
+/// a task for another widget differ: tempo, mixer levels and pans, a crossfade, the
 /// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
 // edge: reads names from each descriptor's own panel and face data (ADR-0080).
@@ -75,6 +75,10 @@ fn continuous_panel_controls_are_knobs_or_numbers() {
         param!(mix::STEREO_MIXER, "level2"),
         param!(mix::STEREO_MIXER, "level3"),
         param!(mix::STEREO_MIXER, "level4"),
+        param!(mix::STEREO_MIXER, "pan1"),
+        param!(mix::STEREO_MIXER, "pan2"),
+        param!(mix::STEREO_MIXER, "pan3"),
+        param!(mix::STEREO_MIXER, "pan4"),
         param!(mix::CROSSFADE, "mix"),
         param!(rand::RANDOM, "low"),
         param!(level::CLAMP, "low"),

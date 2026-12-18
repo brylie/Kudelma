@@ -6598,3 +6598,52 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
         );
     }
 }
+
+/// A Mixer strip with no cable keeps its controls in the tree, quietly under
+/// the veil, and its fader says "Not patched"; a patched strip is not veiled
+/// and says its signal. With a solo on, the tile says which channel
+/// (module-faces.md, The Levels face).
+#[test]
+fn an_unpatched_mixer_strip_is_veiled_and_still_reachable() {
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let source = c.add_module(&osc::SINE).unwrap();
+    let mixer = c.add_module(&mix::MIXER).unwrap();
+    c.connect_ports(source, output!(osc::SINE, "out"), mixer, input!(mix::MIXER, "in1"))
+        .unwrap();
+    c.set(mixer, param!(mix::MIXER, "solo2"), 1.0).unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    ui.app_mut().refresh_values();
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == mixer.0).expect("the mixer");
+    let widget = |param: &str| {
+        let index = mix::MIXER
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.binds(param))
+            .expect("a widget");
+        &tile.widgets[index]
+    };
+    assert!(!widget("level1").quiet, "a patched strip is not veiled");
+    assert!(!widget("mute1").quiet);
+    assert!(widget("level2").quiet, "an unpatched strip is veiled");
+    assert!(widget("mute2").quiet);
+    assert!(widget("solo2").quiet);
+    assert_eq!(widget("level2").slot.as_deref(), Some("Not patched"));
+    assert_eq!(widget("level1").slot.as_deref(), Some("Not heard"), "solo 2 is on");
+    let tree = ui.a11y_tree();
+    for name in ["Level 2", "Mute 2", "Solo 2"] {
+        assert!(tree.names().iter().any(|n| n == name), "{name} stays reachable");
+    }
+    assert!(
+        tree.node("Level 2")
+            .description()
+            .is_some_and(|d| d.contains("Not patched"))
+    );
+    let solo = tree.node("Solo 2");
+    assert_eq!(solo.role(), accesskit::Role::Button);
+    assert_eq!(solo.toggled(), Some(accesskit::Toggled::True));
+    assert!(tile.spoken.as_deref() == Some("Channel 2 soloed."), "{:?}", tile.spoken);
+}

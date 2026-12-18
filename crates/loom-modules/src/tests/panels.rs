@@ -182,19 +182,52 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         Number { symbol: None },
     ),
     (
-        &[
-            param!(mix::MIXER, "level1"),
-            param!(mix::MIXER, "level2"),
-            param!(mix::MIXER, "level3"),
-            param!(mix::MIXER, "level4"),
-            param!(mix::STEREO_MIXER, "level1"),
-            param!(mix::STEREO_MIXER, "level2"),
-            param!(mix::STEREO_MIXER, "level3"),
-            param!(mix::STEREO_MIXER, "level4"),
-        ],
-        Fader { vertical: true },
+        &[param!(mix::MIXER, "level1"), param!(mix::STEREO_MIXER, "level1")],
+        Fader {
+            vertical: true,
+            meters: Some("in1"),
+        },
     ),
-    (&[param!(mix::CROSSFADE, "mix")], Fader { vertical: false }),
+    (
+        &[param!(mix::MIXER, "level2"), param!(mix::STEREO_MIXER, "level2")],
+        Fader {
+            vertical: true,
+            meters: Some("in2"),
+        },
+    ),
+    (
+        &[param!(mix::MIXER, "level3"), param!(mix::STEREO_MIXER, "level3")],
+        Fader {
+            vertical: true,
+            meters: Some("in3"),
+        },
+    ),
+    (
+        &[param!(mix::MIXER, "level4"), param!(mix::STEREO_MIXER, "level4")],
+        Fader {
+            vertical: true,
+            meters: Some("in4"),
+        },
+    ),
+    (
+        &[
+            param!(mix::STEREO_MIXER, "pan1"),
+            param!(mix::STEREO_MIXER, "pan2"),
+            param!(mix::STEREO_MIXER, "pan3"),
+            param!(mix::STEREO_MIXER, "pan4"),
+        ],
+        Fader {
+            vertical: false,
+            meters: None,
+        },
+    ),
+    (
+        &[param!(mix::CROSSFADE, "mix")],
+        Fader {
+            vertical: false,
+            meters: None,
+        },
+    ),
     (
         &[param!(ui::XY_PAD, "x"), param!(ui::XY_PAD, "y")],
         XyPad {
@@ -273,6 +306,7 @@ const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&display::METER], &["out"]),
     (&[&dynamics::DYNAMICS], &["reduction"]),
     (&[&env::ENVELOPE_FOLLOWER], &["out"]),
+    (&[&mix::MIXER, &mix::STEREO_MIXER], &["out"]),
 ];
 
 #[test]

@@ -13,6 +13,14 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(mix::STEREO_MIXER, "mute2"),
     param!(mix::STEREO_MIXER, "mute3"),
     param!(mix::STEREO_MIXER, "mute4"),
+    param!(mix::MIXER, "solo1"),
+    param!(mix::MIXER, "solo2"),
+    param!(mix::MIXER, "solo3"),
+    param!(mix::MIXER, "solo4"),
+    param!(mix::STEREO_MIXER, "solo1"),
+    param!(mix::STEREO_MIXER, "solo2"),
+    param!(mix::STEREO_MIXER, "solo3"),
+    param!(mix::STEREO_MIXER, "solo4"),
 ];
 
 /// The mix set's part of [`super::SWITCHES`].
@@ -25,4 +33,12 @@ pub(super) const SWITCHES: &[ParamKey] = &[
     param!(mix::STEREO_MIXER, "mute2"),
     param!(mix::STEREO_MIXER, "mute3"),
     param!(mix::STEREO_MIXER, "mute4"),
+    param!(mix::MIXER, "solo1"),
+    param!(mix::MIXER, "solo2"),
+    param!(mix::MIXER, "solo3"),
+    param!(mix::MIXER, "solo4"),
+    param!(mix::STEREO_MIXER, "solo1"),
+    param!(mix::STEREO_MIXER, "solo2"),
+    param!(mix::STEREO_MIXER, "solo3"),
+    param!(mix::STEREO_MIXER, "solo4"),
 ];

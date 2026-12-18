@@ -1616,6 +1616,7 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
+        self.fill_slot_meters();
         self.fill_keys();
         self.session.data_widgets.refresh(
             &self.session.controller,
@@ -1691,6 +1692,66 @@ impl App {
         tiles.iter().map(|&tile| surface::part_tile(hierarchy, tile)).collect()
     }
 
+    /// Puts each metering fader's level, after its gain, in its slot
+    /// (module-faces.md, Levels). A strip that is not heard shows a dark
+    /// slot, and one with no cable shows none.
+    fn fill_slot_meters(&mut self) {
+        let tiles = self.visible_owners();
+        // A tile with a solo on says which, so a reader knows why the
+        // others went quiet.
+        for &tile in &tiles {
+            let Some(node) = self.session.controller.graph().node(loom_core::ModuleId(tile)) else {
+                continue;
+            };
+            if let Some(soloed) = loom_modules::mix::soloed_strips(node.descriptor, &node.params) {
+                let line = scene::soloed_line(&soloed);
+                self.session.values.set_spoken(tile, line);
+            }
+        }
+        let mut strips = Vec::new();
+        for slot in scene::slot_sources(&self.session.controller, &tiles) {
+            strips.push((slot.widget, slot.source.is_none()));
+            let level = slot
+                .source
+                .and_then(|output| self.session.engine.live.probe(output))
+                .and_then(|probe| self.session.meter_levels.get(&probe))
+                .copied()
+                .unwrap_or_default();
+            // A stereo source shows its louder side.
+            let (rms, peak) = level.right.map_or((level.rms, level.peak), |(rms, peak)| {
+                (level.rms.max(rms), level.peak.max(peak))
+            });
+            let meter = loom_canvas::SlotMeter {
+                rms: scene::level_after_gain(rms, slot.gain),
+                peak: scene::level_after_gain(peak, slot.gain),
+                patched: slot.source.is_some(),
+                heard: slot.heard,
+            };
+            let (tile, widget) = slot.widget;
+            if let Some(value) = self.session.values.get(tile, widget)
+                && value.slot_meter != Some(meter)
+            {
+                let next = loom_canvas::WidgetValue {
+                    slot_meter: Some(meter),
+                    ..value.clone()
+                };
+                self.session.values.set_live(tile, widget, next);
+            }
+        }
+        // An unpatched strip keeps its controls, quietly: every control in
+        // its column is under the veil (module-faces.md, The Levels face).
+        for ((tile, widget), quiet) in strips {
+            for index in scene::strip_column(&self.session.controller, tile, widget) {
+                if let Some(value) = self.session.values.get(tile, index)
+                    && value.quiet != quiet
+                {
+                    let next = loom_canvas::WidgetValue { quiet, ..value.clone() };
+                    self.session.values.set(tile, index, next);
+                }
+            }
+        }
+    }
+
     /// The outputs of the meters and level histories on screen: each needs a
     /// meter probe.
     fn metered_outputs(&self) -> BTreeSet<OutputRef> {
@@ -1707,6 +1768,11 @@ impl App {
                 .map(|history| history.output),
         )
         .chain(scene::line_outputs(&self.session.controller, &self.visible_owners()))
+        .chain(
+            scene::slot_sources(&self.session.controller, &self.visible_owners())
+                .into_iter()
+                .filter_map(|slot| slot.source),
+        )
         .collect()
     }
 

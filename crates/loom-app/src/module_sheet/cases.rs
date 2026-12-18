@@ -136,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{acoustic, display, dynamics, eq, filter, fx, gate, lfo, route, seq, time};
+use loom_modules::{acoustic, display, dynamics, eq, filter, fx, gate, lfo, mix, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -343,7 +343,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 18] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 20] = [
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
@@ -362,6 +362,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 18] = [
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&mix::MIXER, MIXER),
+    (&mix::STEREO_MIXER, MIXER),
 ];
 
 /// The bodies that Bars and Bells rings with, each while it swings
@@ -438,6 +440,28 @@ const PLUCKED_STRING: &[Case] = &[
 /// Markov as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
+
+/// A mixer's strips muted, soloed, both, and turned down, each while it
+/// plays, so the slots' levels and dark slots show (module-faces.md, The
+/// Levels face).
+const MIXER: &[Case] = &[
+    Case::of("Driven: 4 muted", &[("mute4", Number(1.0))]).driven(),
+    Case::of("Driven: 2 soloed, the others dark", &[("solo2", Number(1.0))]).driven(),
+    Case::of(
+        "Driven: 2 soloed and muted, all dark",
+        &[("solo2", Number(1.0)), ("mute2", Number(1.0))],
+    )
+    .driven(),
+    Case::of(
+        "Driven: levels 1.0, 0.5, 0.1, 0",
+        &[
+            ("level2", Number(0.5)),
+            ("level3", Number(0.1)),
+            ("level4", Number(0.0)),
+        ],
+    )
+    .driven(),
+];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

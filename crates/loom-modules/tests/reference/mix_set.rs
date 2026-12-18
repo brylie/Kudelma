@@ -128,3 +128,19 @@ fn width() {
         .param(param!(mix::WIDTH, "width"), 1.5)
         .check(reference!("width"));
 }
+
+/// Reference render for solo on `loom.mix.mixer`: input 2 soloed, input 3
+/// soloed and muted, so only input 2 is heard; input 1 is soloed part way.
+#[test]
+fn mixer_solo() {
+    Harness::new(&mix::MIXER)
+        .seconds(0.02)
+        .input(input!(mix::MIXER, "in1"), Signal::phase(100.0))
+        .input(input!(mix::MIXER, "in2"), Signal::phase(150.0))
+        .input(input!(mix::MIXER, "in3"), Signal::constant(0.5))
+        .param(param!(mix::MIXER, "solo2"), 1.0)
+        .param(param!(mix::MIXER, "solo3"), 1.0)
+        .param(param!(mix::MIXER, "mute3"), 1.0)
+        .param_at(0.01, param!(mix::MIXER, "solo1"), 1.0)
+        .check(reference!("mixer_solo"));
+}

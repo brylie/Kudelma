@@ -724,6 +724,11 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         text.push_str(", ");
         text.push_str(beyond);
     }
+    // A mixer strip's fader says its signal after its value, or why it
+    // shows none (module-faces.md, The Levels face).
+    if let Some(slot) = &widget.slot {
+        description = Some(description.map_or_else(|| slot.clone(), |text| format!("{text}. {slot}")));
+    }
     // A control its inner mode does not use says so after its value, and
     // still takes edits (panels.md, Designed panels).
     if let Some(why) = &widget.unused {
