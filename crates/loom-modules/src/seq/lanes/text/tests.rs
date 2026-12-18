@@ -8,6 +8,12 @@ use loom_core::param_index;
 /// `cycle` display at `cycle` and `cabled` saying whether `phase` has a
 /// cable.
 fn words(set: &[(usize, f32)], cycle: f32, cabled: bool) -> String {
+    said(set, cycle, cabled).0
+}
+
+/// The readout's words and the spoken place, "Bar 27 of 105", read as
+/// [`words`] reads them.
+fn said(set: &[(usize, f32)], cycle: f32, cabled: bool) -> (String, String) {
     let mut params: Vec<f32> = LANES.params.iter().map(|p| p.default).collect();
     for &(index, value) in set {
         params[index] = value;
@@ -23,7 +29,7 @@ fn words(set: &[(usize, f32)], cycle: f32, cabled: bool) -> String {
         link: None,
         data: &[],
     };
-    line_up_text(&read)
+    (line_up_text(&read), place_text(&read))
 }
 
 /// Rows of 16, 5, 7, and 12 steps at ×1 with 16 steps to a bar line up
@@ -38,6 +44,9 @@ fn the_readout_says_when_the_rows_line_up_in_bars() {
         (param_index!(LANES, "division"), 16.0),
     ];
     assert_eq!(words(&set, 0.25, false), "105 bars");
+    // A quarter of the way through is bar 27, which a screen reader hears
+    // in the tile's description; the screen shows the strip alone.
+    assert_eq!(said(&set, 0.25, false).1, "Bar 27 of 105");
 }
 
 /// One bar is "1 bar".
@@ -51,6 +60,7 @@ fn one_bar_is_said_in_the_singular() {
         (param_index!(LANES, "division"), 16.0),
     ];
     assert_eq!(words(&set, 0.0, false), "1 bar");
+    assert_eq!(said(&set, 0.0, false).1, "Bar 1 of 1");
 }
 
 /// Clock mode counts clocks, Select mode says that Select leads,
@@ -71,7 +81,9 @@ fn each_source_counts_in_its_own_unit() {
         set
     };
     assert_eq!(words(&with(1.0), 0.5, false), "4 clocks");
+    assert_eq!(said(&with(1.0), 0.5, false).1, "Clock 3 of 4");
     assert_eq!(words(&with(2.0), 0.5, false), "No cycle: Select leads");
+    assert_eq!(said(&with(2.0), 0.5, false).1, "", "no place without a cycle");
     assert_eq!(words(&with(2.0), 0.5, true), "1 cycle");
 }
 
@@ -86,6 +98,7 @@ fn a_cycle_past_999_bars_is_said_as_more() {
         (param_index!(LANES, "division"), 1.0),
     ];
     assert_eq!(words(&set, 0.5, false), "More than 999 bars");
+    assert_eq!(said(&set, 0.5, false).1, "");
 }
 
 /// Counts are whole, or with ½, ⅓, or ¼, else to one decimal.

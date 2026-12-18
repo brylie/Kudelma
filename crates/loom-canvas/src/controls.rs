@@ -846,10 +846,13 @@ impl ControlGeometry {
                     WidgetViewKind::Fader { vertical, .. } => {
                         let t = position.clamp(0.0, 1.0);
                         let track = fader_track(rect, *vertical, style);
+                        // The rest of the track in the colour of a knob's
+                        // rest arc, a mark at 3:1 on the tile, so a fader at
+                        // its minimum still shows its travel (SC 1.4.11).
                         shapes.push(Shape::new(
                             track,
                             style.canvas.controls.track_radius,
-                            style.surfaces.slot,
+                            style.surfaces.tile_edge,
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -969,10 +972,13 @@ impl ControlGeometry {
                         let low = position.clamp(0.0, 1.0);
                         let high = second.map_or(0.0, |s| s.position.clamp(0.0, 1.0));
                         let track = range_track(rect, vertical, style);
+                        // The rest of the track in the colour of a knob's
+                        // rest arc, a mark at 3:1 on the tile, so a fader at
+                        // its minimum still shows its travel (SC 1.4.11).
                         shapes.push(Shape::new(
                             track,
                             style.canvas.controls.track_radius,
-                            style.surfaces.slot,
+                            style.surfaces.tile_edge,
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -1107,7 +1113,8 @@ impl ControlGeometry {
                         let [inset, away] = controls.number_arrow_place;
                         for (way, side) in [(Pointing::Up, -1.0), (Pointing::Down, 1.0)] {
                             let centre = Point::new(boxed.x + boxed.width - inset, boxed.center_y() + side * away);
-                            shapes.extend(arrow(centre, way, controls.number_arrow, style));
+                            let [wide, _] = controls.number_arrow;
+                            shapes.extend(wedge(centre, way, [wide, wide / 2.0], style));
                         }
                         let live = values.get(module.id, index).and_then(|v| v.live);
                         shapes.extend(reach_marks(&widget.kind, rect, modulation, live, style));
@@ -1131,7 +1138,9 @@ impl ControlGeometry {
                             let controls = &style.canvas.controls;
                             let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
                             let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
-                            shapes.extend(arrow(centre, Pointing::Down, controls.arrow, style));
+                            // A plain triangle: three stacked strokes read as
+                            // a filter sign at 200%.
+                            shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
                         }
                     }
                     WidgetViewKind::Light { name } => {
@@ -1535,8 +1544,9 @@ pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
 }
 
 /// A plain triangle pointing `pointing`, centred on `centre`: `base` wide
-/// at its back and half as deep, in the dim text colour. The canvas draws
-/// boxes, so it is thin strips, half an arrow's stroke each, that narrow
+/// at its back and half as deep, in the dim text colour. A list's down
+/// mark and a number's two small arrows are these too. The canvas draws
+/// boxes, so it is thin strips, a quarter of an arrow's stroke each, that narrow
 /// evenly to the tip. A step grid's scrollbar ends in these: an arrow that
 /// steps one, not the stepped mark of a list (panel-widgets.md, Step grid,
 /// Scrolling).
@@ -1548,7 +1558,9 @@ pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Sty
 pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> Vec<Shape> {
     let [base, depth] = size;
     let controls = &style.canvas.controls;
-    let strip = controls.arrow[1] / 2.0;
+    // Thin strips, a quarter of an arrow's stroke, so the sides read as
+    // straight lines at 200% and not as steps.
+    let strip = controls.arrow[1] / 4.0;
     let count = (depth / strip).round().max(1.0);
     let back = -count * strip / 2.0;
     (0..count as usize)
@@ -2890,8 +2902,24 @@ fn cap(rect: Rect, vertical: bool, style: &Style) -> [Shape; 3] {
 pub(crate) fn button(rect: Rect, on: bool, style: &Style) -> Vec<Shape> {
     let radius = style.canvas.controls.button_radius;
     if on {
-        let lit = Shape::new(rect, radius, style.roles.value, Color::TRANSPARENT, 0.0);
-        vec![lit.sunk(style.canvas.controls.well_shade)]
+        // Pressed in, so the state never rests on colour alone: the body
+        // moves down by its shadow's drop, where it rested on the tile, and
+        // the shadow falls inside along its top edge.
+        let drop = style.canvas.controls.cap_shadow.offset_y;
+        let pressed = Rect::new(Point::new(rect.x, rect.y + drop), rect.size());
+        let shade = Shape::new(
+            pressed,
+            radius,
+            style.canvas.controls.cap_shadow.colour,
+            Color::TRANSPARENT,
+            0.0,
+        );
+        let lit_rect = Rect::new(
+            Point::new(pressed.x, pressed.y + drop),
+            Size::new(pressed.width, pressed.height - drop),
+        );
+        let lit = Shape::new(lit_rect, radius, style.roles.value, Color::TRANSPARENT, 0.0);
+        vec![shade, lit.sunk(style.canvas.controls.well_shade)]
     } else {
         raised(rect, radius, style.surfaces.cap, style).to_vec()
     }

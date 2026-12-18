@@ -23,8 +23,8 @@ pub const TILE_WIDTH: f32 = MIN_COLUMNS as f32 * GRID;
 /// of them wide.
 pub const LABEL_COLUMNS: u8 = 4;
 /// Width of the output column beside a panel, in grid units: one unit more
-/// than a label column, so a label of a number and a word, such as
-/// "1 accent", is whole (panels.md, Beside the ports).
+/// than a label column, so a short label of two words, such as
+/// "Out left", is whole (panels.md, Beside the ports).
 pub const BESIDE_COLUMNS: u8 = 5;
 /// Space between the last port row and the panel.
 pub const PANEL_TOP: f32 = DARK.canvas.tile.panel_top;

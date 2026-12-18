@@ -30,6 +30,15 @@ impl Unit {
             (Self::Cycles, false) => "cycles",
         }
     }
+
+    /// One place in the cycle, at the start of a line: "Bar".
+    const fn place(self) -> &'static str {
+        match self {
+            Self::Bars => "Bar",
+            Self::Clocks => "Clock",
+            Self::Cycles => "Cycle",
+        }
+    }
 }
 
 /// The line-up cycle's length in `unit`, for a cycle `twelfths` twelfths of
@@ -96,6 +105,28 @@ pub(super) fn line_up_text(read: &PanelRead<'_>) -> String {
         Some((unit, length)) => {
             format!("{} {}", count_text(length), unit.name(length))
         }
+    }
+}
+
+/// Where the cycle is now, "Bar 3 of 24", from the `cycle` display, for
+/// the tile's spoken description; empty where the readout shows no strip.
+/// The screen shows the place as the strip alone, with no bar number
+/// (Brylie, 2026-12-17), so a screen reader keeps it in words.
+pub(super) fn place_text(read: &PanelRead<'_>) -> String {
+    match line_up(read) {
+        Some((unit, length)) if length <= MOST_CYCLE => {
+            let cycle = read.displays.get(Lanes::CYCLE_DISPLAY).copied().unwrap_or(0.0);
+            let cycle = if cycle.is_finite() {
+                f64::from(cycle).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            // The place counts from 1 and never passes the last part.
+            let last = length.ceil().max(1.0);
+            let place = ((cycle * length).floor() + 1.0).min(last);
+            format!("{} {place:.0} of {}", unit.place(), count_text(length))
+        }
+        _ => String::new(),
     }
 }
 

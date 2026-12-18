@@ -1,0 +1,15 @@
+// The gallery's mute patch (docs/design/visual-system.md, Token export
+// and gallery): a Mixer with mutes 1 and 3 on, so a two-state button shows
+// standing up and pressed in, side by side. Not a patch to play.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Gallery mute",
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.mix.mixer@1", params: {"mute1": 1.0, "mute3": 1.0}, position: Some((0.0, 0.0))),
+    ],
+    cables: [],
+    modulation: [],
+)

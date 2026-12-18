@@ -371,8 +371,10 @@ impl Geometry {
             // off the canvas (visual-system.md, Surfaces).
             let light = if module.unknown { 0.0 } else { tile.light };
             // The outline comes back only when the system asks for more
-            // contrast (`loom_style::more_contrast`; ADR-0093).
-            let (outline, outline_width) = if tile.outline > 0.0 {
+            // contrast (`loom_style::more_contrast`; ADR-0093). An unknown
+            // tile's dashed edge is its outline, so a solid one never hides
+            // it.
+            let (outline, outline_width) = if tile.outline > 0.0 && !module.unknown {
                 (style.surfaces.tile_edge, tile.edge)
             } else {
                 (Color::TRANSPARENT, 0.0)

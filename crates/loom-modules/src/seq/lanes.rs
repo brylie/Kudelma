@@ -200,38 +200,38 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
     // Grouped by row, in reading order: the labels' numbers carry the
     // grouping (p2-modules.md, Multi-lane sequencer, Panel).
     outputs: &[
-        output("gate1", "1 gate", "High for Gate length of each step row 1 plays.", SignalType::Gate),
+        output("gate1", "Row 1 gate", "High for Gate length of each step row 1 plays.", SignalType::Gate),
         output(
             "value1",
-            "1 value",
+            "Row 1 value",
             "Row 1's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
-        output("accent1", "1 accent", "High as gate 1 is, on accented steps only.", SignalType::Gate),
-        output("gate2", "2 gate", "High for Gate length of each step row 2 plays.", SignalType::Gate),
+        output("accent1", "Row 1 accent", "High as gate 1 is, on accented steps only.", SignalType::Gate),
+        output("gate2", "Row 2 gate", "High for Gate length of each step row 2 plays.", SignalType::Gate),
         output(
             "value2",
-            "2 value",
+            "Row 2 value",
             "Row 2's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
-        output("accent2", "2 accent", "High as gate 2 is, on accented steps only.", SignalType::Gate),
-        output("gate3", "3 gate", "High for Gate length of each step row 3 plays.", SignalType::Gate),
+        output("accent2", "Row 2 accent", "High as gate 2 is, on accented steps only.", SignalType::Gate),
+        output("gate3", "Row 3 gate", "High for Gate length of each step row 3 plays.", SignalType::Gate),
         output(
             "value3",
-            "3 value",
+            "Row 3 value",
             "Row 3's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
-        output("accent3", "3 accent", "High as gate 3 is, on accented steps only.", SignalType::Gate),
-        output("gate4", "4 gate", "High for Gate length of each step row 4 plays.", SignalType::Gate),
+        output("accent3", "Row 3 accent", "High as gate 3 is, on accented steps only.", SignalType::Gate),
+        output("gate4", "Row 4 gate", "High for Gate length of each step row 4 plays.", SignalType::Gate),
         output(
             "value4",
-            "4 value",
+            "Row 4 value",
             "Row 4's value, or the note it picks on a Pitch row, held over rests.",
             SignalType::Modulation,
         ),
-        output("accent4", "4 accent", "High as gate 4 is, on accented steps only.", SignalType::Gate),
+        output("accent4", "Row 4 accent", "High as gate 4 is, on accented steps only.", SignalType::Gate),
     ],
     params: &[
         whole(
@@ -319,7 +319,8 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
         symbols: &[PortSymbol::Gate, PortSymbol::Value, PortSymbol::Accent],
         rows: &[5, 7, 9, 11],
         from: 40,
-    }),
+    })
+    .spoken(text::place_text),
     displays: &[
         step_display("step1", "Step 1"),
         step_display("step2", "Step 2"),

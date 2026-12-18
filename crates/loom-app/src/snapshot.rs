@@ -978,7 +978,9 @@ impl App {
                     Widget {
                         // A letter or a symbol draws no caption: its name
                         // stands here, as it leads its hover text.
-                        label: if matches!(w.kind, WidgetViewKind::Number { .. } | WidgetViewKind::Toggle { .. }) {
+                        label: if w.label.is_empty()
+                            && matches!(w.kind, WidgetViewKind::Number { .. } | WidgetViewKind::Toggle { .. })
+                        {
                             w.hover_title().to_owned()
                         } else {
                             w.label.clone()

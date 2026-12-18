@@ -482,3 +482,25 @@ fn the_taps_stems_are_told_apart_in_every_vision() {
         assert!(d >= ROLES_APART, "{vision:?}: ΔE {d:.1}");
     }
 }
+
+/// What identifies a control holds 3:1 or more (WCAG 2.2, SC 1.4.11;
+/// ADR-0093): a knob's pointer on its body, the rest of a knob's arc and
+/// of a fader's or a range's track on the tile, the value on the tile, and
+/// a list's down mark and a number's arrows on their box.
+#[test]
+fn what_identifies_a_control_holds_three_to_one() {
+    let ratio = crate::measure::contrast_ratio;
+    let s = &DARK.surfaces;
+    let marks = [
+        ("knob pointer on its body", ratio(s.text, s.cap)),
+        (
+            "rest of a knob's arc or a track, on the tile",
+            ratio(s.tile_edge, s.tile),
+        ),
+        ("value on the tile", ratio(DARK.roles.value, s.tile)),
+        ("down mark and arrows on their box", ratio(s.text_dim, s.well)),
+    ];
+    for (mark, ratio) in marks {
+        assert!(ratio >= 3.0, "{mark}: {ratio}");
+    }
+}

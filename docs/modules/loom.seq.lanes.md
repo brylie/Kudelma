@@ -24,18 +24,18 @@ Four rows of steps, each with its own length and rate, that drift against each o
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **1 gate** (`gate1`) | gate | unipolar | High for Gate length of each step row 1 plays. |
-| **1 value** (`value1`) | modulation | bipolar | Row 1's value, or the note it picks on a Pitch row, held over rests. |
-| **1 accent** (`accent1`) | gate | unipolar | High as gate 1 is, on accented steps only. |
-| **2 gate** (`gate2`) | gate | unipolar | High for Gate length of each step row 2 plays. |
-| **2 value** (`value2`) | modulation | bipolar | Row 2's value, or the note it picks on a Pitch row, held over rests. |
-| **2 accent** (`accent2`) | gate | unipolar | High as gate 2 is, on accented steps only. |
-| **3 gate** (`gate3`) | gate | unipolar | High for Gate length of each step row 3 plays. |
-| **3 value** (`value3`) | modulation | bipolar | Row 3's value, or the note it picks on a Pitch row, held over rests. |
-| **3 accent** (`accent3`) | gate | unipolar | High as gate 3 is, on accented steps only. |
-| **4 gate** (`gate4`) | gate | unipolar | High for Gate length of each step row 4 plays. |
-| **4 value** (`value4`) | modulation | bipolar | Row 4's value, or the note it picks on a Pitch row, held over rests. |
-| **4 accent** (`accent4`) | gate | unipolar | High as gate 4 is, on accented steps only. |
+| **Row 1 gate** (`gate1`) | gate | unipolar | High for Gate length of each step row 1 plays. |
+| **Row 1 value** (`value1`) | modulation | bipolar | Row 1's value, or the note it picks on a Pitch row, held over rests. |
+| **Row 1 accent** (`accent1`) | gate | unipolar | High as gate 1 is, on accented steps only. |
+| **Row 2 gate** (`gate2`) | gate | unipolar | High for Gate length of each step row 2 plays. |
+| **Row 2 value** (`value2`) | modulation | bipolar | Row 2's value, or the note it picks on a Pitch row, held over rests. |
+| **Row 2 accent** (`accent2`) | gate | unipolar | High as gate 2 is, on accented steps only. |
+| **Row 3 gate** (`gate3`) | gate | unipolar | High for Gate length of each step row 3 plays. |
+| **Row 3 value** (`value3`) | modulation | bipolar | Row 3's value, or the note it picks on a Pitch row, held over rests. |
+| **Row 3 accent** (`accent3`) | gate | unipolar | High as gate 3 is, on accented steps only. |
+| **Row 4 gate** (`gate4`) | gate | unipolar | High for Gate length of each step row 4 plays. |
+| **Row 4 value** (`value4`) | modulation | bipolar | Row 4's value, or the note it picks on a Pitch row, held over rests. |
+| **Row 4 accent** (`accent4`) | gate | unipolar | High as gate 4 is, on accented steps only. |
 
 ## Parameters
 

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-17
 - **Related decisions:** [ADR-0024](0024-widgets-follow-the-kind-of-value.md) (widgets follow the kind of value), [ADR-0025](0025-one-design-language-and-derived-panels.md) (one design language), [ADR-0054](0054-one-style-definition-in-its-own-crate.md) (one style definition), [ADR-0057](0057-tile-geometry-is-fixed-by-the-dark-style.md) (tile geometry)
+- **Refines:** [ADR-0057](0057-tile-geometry-is-fixed-by-the-dark-style.md). It still holds: tile geometry stays fixed by the dark style, and this decision only changes the measures that style holds.
 - **Specification:** [Visual system, Shared measures](../design/visual-system.md#shared-measures), [Panel widgets](../design/panel-widgets.md)
 
 ## Context
@@ -34,8 +35,7 @@ Option 3 (Brylie, 2026-12-17, from a working drawing).
 
 ## Consequences
 
-
 - Modules grow by about a third. Saved patches keep their positions, so their modules can overlap. The patch library is laid out again in the same change.
 - **A tile's edge is fainter.** The tile is 1.23:1 on the canvas, where the outline was over 3:1. The outline helped a player with low vision to see where a tile ends. It comes back when the system asks for more contrast.
-- **What identifies a control stays at 3:1 or more** (WCAG 2.2, SC 1.4.11): the pointer line, the value, the rest of a knob's arc, a list's down mark, and the dot in an empty step. A body's fill and its shadow may be fainter, because they are never the only sign.
+- **What identifies a control stays at 3:1 or more** (WCAG 2.2, SC 1.4.11): the pointer line on a knob's body, the value, the rest of a knob's arc and of a fader's or a range's track (`tile_edge`, 3.28:1 on the tile), and a list's down mark and a number's arrows (`text_dim` on the box). The test `what_identifies_a_control_holds_three_to_one` checks each. A body's fill and its shadow may be fainter, because they are never the only sign. An empty step in a step grid is a sunk slot at 1.32:1 on the tile, below 3:1. The row it sits in, the lit steps around it, and the step's own name in the screen reader's tree place it; no mark inside it is the only sign of the step.
 - A new control takes its sizes from the shared measures. A size outside them needs a reason in the specification.

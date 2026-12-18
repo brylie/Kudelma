@@ -62,7 +62,7 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 | Focus ring | 2 px wide, with a 2 px gap | [UI layer](ui-layer.md), section 6 |
 | A face's size | Each face kind's minimum size ([module faces](module-faces.md#a-face-on-a-tile)) | Smaller, the picture cannot be read, so the face shows its spoken line as text |
 
-**Which lines are marks.** A line is a mark if a player needs it to find, read, or operate something (the designer's rule, E6), and a mark is at least 1.5 px wide: the tile's edge, an off check box's edge, a text field's border, the knob's ring, the edge of the body of a canvas control a player operates (a number, a select, a toggle, a segment, a button, a radio, an XY pad) and the XY pad's live ring, and both hover marks ([Jacks](#jacks)). The check box's edge, the field's border, and the canvas controls' body edges are 1.5 px, kind Stroke (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30); the tile's edge is 1.5 px, kind Stroke, since [#945](https://github.com/brylie/LoomDSP/issues/945) ([How the definition is built](#how-the-definition-is-built) lists every one). *Why the controls' body edges:* each outlines a control a player operates, as the knob's ring does (navigator, #948 build review, 2026-11-30). A line that only divides space, such as a menu's border, a tag's border, or a rule between sections, may stay 1 px. *Why:* the floor protects what a player relies on, and a divider is not that.
+**Which lines are marks.** A line is a mark if a player needs it to find, read, or operate something (the designer's rule, E6), and a mark is at least 1.5 px wide: the tile's edge where it draws (with more contrast), an off check box's edge, a text field's border, the knob's ring, the edge of the body of a canvas control a player operates (a number, a select, a toggle, a segment, a button, a radio, an XY pad) and the XY pad's live ring, and both hover marks ([Jacks](#jacks)). The check box's edge, the field's border, and the canvas controls' body edges are 1.5 px, kind Stroke (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30); the tile's edge is 1.5 px, kind Stroke, since [#945](https://github.com/brylie/LoomDSP/issues/945) ([How the definition is built](#how-the-definition-is-built) lists every one). *Why the controls' body edges:* each outlines a control a player operates, as the knob's ring does (navigator, #948 build review, 2026-11-30). A line that only divides space, such as a menu's border, a tag's border, or a rule between sections, may stay 1 px. *Why:* the floor protects what a player relies on, and a divider is not that.
 
 **Decoration.** A decoration token, such as the face well or the knob body, sits under what carries meaning and never carries meaning alone, as the slider's track, `chrome.slider_track`, does ([Palette tokens](#palette-tokens)). A line that is not a fill and is under about 1.1:1 against what it sits on is not drawn. *Why:* nobody can see it, so it promises a meaning it cannot give.
 
@@ -202,10 +202,10 @@ The canvas's neutral surfaces. Ratios are by the WCAG 2.2 formula.
 |---|---|---|---|
 | Canvas | `#1C1E23` | The background behind the tiles | |
 | Tile | `#2B2E35` | A tile's body | |
-| Tile edge | `#777D88` | The line round a tile | 3.28 on the tile, 4.03 on the canvas |
+| Tile edge | `#777D88` | The line round a tile with more contrast; the rest of a knob's arc and of a fader's or a range's track | 3.28 on the tile, 4.03 on the canvas |
 | Face well | `#1E2025` | The area a face draws in, and a display; decoration | 1.20 on the tile |
 | Well | `#1E2025` | A box a player reads or fills in: a number, a select list | 1.20 on the tile |
-| Slot | `#15171B` | A track, and an empty step | 1.32 on the tile |
+| Slot | `#15171B` | An empty step, and the track a readout's strip runs in | 1.32 on the tile |
 | Cap | `#565C69` | A part a player takes hold of: a knob's body, a fader's cap, a range's handle, a button | 2.0 on the tile |
 | Knob body | `#262A31` | An XY pad; decoration | 1.06 on the tile |
 | Canvas dot | `#262B32` | The dots of the canvas grid; decoration | 1.17 on the canvas |

@@ -984,6 +984,17 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "mute",
+            shows: &["two-state buttons standing up and pressed in"],
+            patch: Some("gallery-mute.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                look(g, Point::new(-20.0, -20.0), 1.0);
+                record(g)
+            },
+        },
+        View {
             name: "detail-full",
             shows: &["detail: full"],
             patch: Some("gallery-three.ron"),
@@ -2040,6 +2051,7 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "reduced motion: number line",
         "reduced motion: phase ring",
         "a preview's live shape",
+        "two-state buttons standing up and pressed in",
         "detail: full",
         "detail: reduced",
         "detail: header and jacks",

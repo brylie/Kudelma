@@ -1007,6 +1007,17 @@ impl CanvasModel<'_> {
                     {
                         (label_px, self.style.surfaces.canvas, Weight::Regular)
                     }
+                    // A two-state button that is on is filled with the value
+                    // colour, so its letter is dark as well (WCAG 2.2,
+                    // SC 1.4.3).
+                    TextKind::Option(widget, _)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::Toggle { letter: Some(_), .. })
+                        ) && self.position(module.id, widget) >= 0.5 =>
+                    {
+                        (label_px, self.style.surfaces.canvas, Weight::Regular)
+                    }
                     // A ring's lane names stand inside its cells, so they are
                     // dimmer than the cells round them.
                     TextKind::Option(widget, _)

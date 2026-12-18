@@ -60,7 +60,7 @@ impl ChordField {
 /// of grid units gives. At 100% zoom a canvas unit is a pixel.
 const UNIT: u32 = 20;
 
-/// How deep a ring's cells are, in canvas units: a step button's
+/// How deep a ring's cells are, in canvas units: a control's grip,
 /// 32 px, over the 24 px target of WCAG 2.2, SC 2.5.8.
 const RING_CELL_DEPTH: u32 = 32;
 

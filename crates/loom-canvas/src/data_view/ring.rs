@@ -11,7 +11,7 @@ use loom_ui_core::{Color, Point, Rect, Size};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// How deep a ring's cells are, in canvas units, as loom-core's
-/// `RING_CELL_DEPTH`: a step button's size.
+/// `RING_CELL_DEPTH`: a control's grip, 32 px.
 const DEPTH: u32 = 32;
 /// Between one ring's cells and the next ring's, as loom-core's `RING_GAP`:
 /// room for the playing step's strip.

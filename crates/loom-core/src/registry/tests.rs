@@ -791,6 +791,19 @@ fn refuses_panels_that_do_not_fit() {
             with_panel!(9, 3, [Widget::number(0, 0, "level").wide(2)]),
             "a given width leaves room for what it draws",
         ),
+        // A knob takes a width, but never less than its own 3 units.
+        (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(2)]),
+            "a given width leaves room for what it draws",
+        ),
+        (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").high(1)]),
+            "a given height leaves room for what it draws",
+        ),
+        (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").lettered("L")]),
+            "only a toggle can be a button with a letter",
+        ),
         (
             with_panel!(6, 3, [Widget::select(0, 0, "slope").wide(7)]),
             "`slope` (Select): outside the panel",

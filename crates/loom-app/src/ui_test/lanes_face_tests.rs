@@ -63,7 +63,7 @@ fn the_face_stands_beside_the_outputs() {
     }
     // The outputs are grouped by row.
     let labels: Vec<_> = tile.outputs[..4].iter().map(|port| port.label.as_str()).collect();
-    assert_eq!(labels, ["1 gate", "1 value", "1 accent", "2 gate"]);
+    assert_eq!(labels, ["Row 1 gate", "Row 1 value", "Row 1 accent", "Row 2 gate"]);
 }
 
 /// Each row's Steps and Rate boxes stand level with its cells, under one
@@ -222,4 +222,22 @@ fn the_pattern_saves_reloads_and_undoes_one_edit_at_a_time() {
     assert_ne!(pattern(ui.app()), before, "the press edits the pattern");
     let _ = ui.app_mut().send(Message::Undo);
     assert_eq!(pattern(ui.app()), before, "one Undo takes the edit back");
+}
+
+/// Each output band's gate, value, and accent symbols have full names in
+/// the accessibility tree, "Row 3 gate", never a bare symbol or number
+/// (p2-modules.md, Multi-lane sequencer, Outputs).
+#[test]
+fn the_bands_symbols_have_full_names_in_the_tree() {
+    let mut app = crate::tests::app();
+    app.session.controller.add_module(&loom_modules::seq::LANES).unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let names = ui.a11y_tree().names();
+    for row in 1..=4 {
+        for part in ["gate", "value", "accent"] {
+            let name = format!("Row {row} {part}");
+            assert!(names.iter().any(|n| n.starts_with(&name)), "{name} in {names:?}");
+        }
+    }
 }

@@ -494,13 +494,14 @@ pub struct WidgetView {
 pub(crate) const SHAPE_ROWS: u8 = 6;
 
 impl WidgetView {
-    /// The first line of its hover text: its label, or its title while it
-    /// draws no label.
+    /// The first line of its hover text: its title where it has one, the
+    /// full name of a control whose caption is short ("Level 1" over "1"),
+    /// else its label.
     pub fn hover_title(&self) -> &str {
-        if self.label.is_empty() {
-            &self.hover.title
-        } else {
+        if self.hover.title.is_empty() {
             &self.label
+        } else {
+            &self.hover.title
         }
     }
 

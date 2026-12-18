@@ -1583,3 +1583,12 @@ fn a_thin_chord_has_its_strip_at_the_foot() {
     let name = above_thin_chord(inner, &DARK);
     assert_eq!((name.x, name.y), (13.5, foot / 2.0));
 }
+
+/// A tile's step cell takes a press across its whole pitch and its lane's
+/// row: 36 × 40 px at 100%, over the 24 px of WCAG 2.2, SC 2.5.8, and at
+/// least a control's 32 px grip across (panel-widgets.md, Step grid).
+#[test]
+fn a_step_cell_is_a_large_enough_target() {
+    const ROW: f32 = CELL_UNITS as f32 * crate::GRID;
+    const { assert!(GROUPED_PITCH >= 32.0 && ROW >= 32.0) };
+}

@@ -479,3 +479,15 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
         "every module's rows were checked: {checked} rows, {seen} of {modules} modules"
     );
 }
+
+/// A control captioned short, such as a mixer fader captioned "1", leads its
+/// hover text with its full name, "Level 1", and so does its two-state
+/// button, "Mute 1" (panels.md, principle 10).
+#[test]
+fn a_short_captions_hover_text_starts_with_the_full_name() {
+    let view = panel_view(&loom_modules::mix::MIXER);
+    let titles: Vec<_> = view.widgets.iter().map(|w| w.hover_title().to_owned()).collect();
+    assert_eq!(&titles[..2], ["Level 1", "Level 2"]);
+    assert!(titles.iter().any(|t| t == "Mute 1"), "{titles:?}");
+    assert!(titles.iter().all(|t| t.chars().count() > 1), "{titles:?}");
+}

@@ -984,6 +984,13 @@ fn a_short_caption_is_not_a_controls_whole_name() {
     let mutes: Vec<_> = names.iter().filter(|name| name.starts_with("Mute ")).collect();
     assert_eq!(mutes, ["Mute 1", "Mute 2", "Mute 3", "Mute 4"]);
     assert!(!names.iter().any(|name| name.starts_with("mute")), "{names:?}");
+    assert!(!names.iter().any(|name| name == "M"), "never its letter: {names:?}");
+    // A mute is a toggle button, a button with a pressed state, never a
+    // switch (APG, Button pattern, toggle button; ADR-0093).
+    let tree = ui.a11y_tree();
+    let mute = tree.node("Mute 1");
+    assert_eq!(mute.role(), accesskit::Role::Button);
+    assert_eq!(mute.toggled(), Some(accesskit::Toggled::False));
 }
 
 /// The Stereo Mixer's pan knobs, captioned "Pan", and its mutes, with no

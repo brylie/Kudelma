@@ -1928,3 +1928,77 @@ fn a_dark_lamp_is_a_ring() {
     assert_eq!(style.light(0.0), style.roles.light_off);
     assert!(style.canvas.controls.light_edge >= 1.5);
 }
+
+/// A list's down mark is a plain triangle: many thin strips, each narrower
+/// than the last by the same amount, so its sides read as straight lines
+/// at 200% and not as three stacked bars, a filter sign.
+#[test]
+fn a_lists_down_mark_narrows_evenly() {
+    let style = &loom_style::DARK;
+    let base = style.canvas.controls.arrow[0];
+    let strips = triangle(Point::new(0.0, 0.0), Pointing::Down, base, style);
+    assert!(strips.len() >= 8, "{} strips", strips.len());
+    let widths: Vec<f32> = strips.iter().map(|s| s.rect()[2]).collect();
+    let step = widths[0] - widths[1];
+    assert!(step > 0.0);
+    for pair in widths.windows(2) {
+        assert!((pair[0] - pair[1] - step).abs() < 0.001, "{widths:?}");
+    }
+    assert!(strips.iter().all(|s| s.rect()[3] < style.canvas.controls.arrow[1]));
+}
+
+/// A knob or a range given a width wider than its own is drawn inside its
+/// cell: the knob's dial in the middle, and the range's track within its
+/// ends (panels.md, A given size).
+#[test]
+fn a_wide_knob_and_a_wide_range_stay_in_their_cell() {
+    let style = &loom_style::DARK;
+    let knob = &style.canvas.knob;
+    for width in [3.0, 4.0, 6.0] {
+        let rect = Rect::new(Point::new(40.0, 20.0), Size::new(width * GRID, 3.0 * GRID));
+        let centre = knob_centre(rect, style);
+        let reach = knob.radius + knob.track.max(knob.arc) * 0.5;
+        assert!((centre.x - rect.center_x()).abs() < 0.001, "in the middle");
+        assert!(
+            centre.x - reach >= rect.x && centre.x + reach <= rect.x + rect.width,
+            "{width}"
+        );
+        for vertical in [false, true] {
+            let cell = if vertical {
+                Rect::new(Point::new(rect.x, rect.y), Size::new(width * GRID, 8.0 * GRID))
+            } else {
+                Rect::new(Point::new(rect.x, rect.y), Size::new(width * 2.0 * GRID, 3.0 * GRID))
+            };
+            let track = range_track(cell, vertical, style);
+            assert!(
+                track.x >= cell.x
+                    && track.y >= cell.y
+                    && track.x + track.width <= cell.x + cell.width
+                    && track.y + track.height <= cell.y + cell.height,
+                "{track:?} in {cell:?}"
+            );
+        }
+    }
+}
+
+/// A two-state button on is pressed in, not only lit: its body sits lower
+/// by its shadow's drop, and a shade lies inside along its top, so the
+/// state shows in greyscale too (ADR-0093; WCAG 2.2, SC 1.4.1).
+#[test]
+fn a_pressed_button_sits_lower_with_a_shade_on_top() {
+    let style = &loom_style::DARK;
+    let rect = Rect::new(Point::new(10.0, 10.0), Size::new(40.0, 32.0));
+    let off = button(rect, false, style);
+    let on = button(rect, true, style);
+    let drop = style.canvas.controls.cap_shadow.offset_y;
+    assert!(drop > 0.0);
+    let off_top = off.iter().map(|s| s.rect()[1]).fold(f32::INFINITY, f32::min);
+    let lit = on.last().expect("the lit body");
+    let shade = &on[0];
+    assert!((shade.rect()[1] - (rect.y + drop)).abs() < 0.001, "moved down");
+    assert!(
+        lit.rect()[1] >= shade.rect()[1] + drop - 0.001,
+        "a shade shows above the lit part"
+    );
+    assert!(lit.rect()[1] > off_top, "lower than the button standing up");
+}

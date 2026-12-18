@@ -454,7 +454,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             // The letter and the symbol say it in place of a name, so the
             // name leads the hover text.
             let marked = matches!(w.kind, WidgetKind::Number { symbol: Some(_) }) || w.letter.is_some();
-            let hover = if marked { hover.titled(label) } else { hover };
+            // A short caption, such as "1" under a mixer strip, keeps the
+            // full name as the hover text's title.
+            let short = w.caption.is_some_and(|caption| caption != label);
+            let hover = if marked || short { hover.titled(label) } else { hover };
             WidgetView {
                 kind,
                 x: w.x,

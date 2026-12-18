@@ -1,0 +1,235 @@
+# gallery view: mute; written by `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests`
+Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
+Panels Quad(Quad { rect: Rect { x: 1159.0, y: 40.0, width: 1.0, height: 835.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 0.0, y: 875.0, width: 1440.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels End
+Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 })
+Panels Begin(Rect { x: 10.0, y: 10.0, width: 120.0, height: 19.0 })
+Panels text "Untitled" style=TextStyle { size: 15.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels End
+Panels Quad(Quad { rect: Rect { x: 150.0, y: 6.0, width: 40.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "New" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 196.0, y: 6.0, width: 46.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Open" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 248.0, y: 6.0, width: 46.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Save" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 300.0, y: 6.0, width: 65.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Save As" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 371.0, y: 6.0, width: 59.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Browse" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 436.0, y: 6.0, width: 59.0, height: 27.0 }, fill: #3e414bff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Recent" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#aeb1bbff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 764.0, y: 6.0, width: 85.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Add module" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 869.0, y: 6.0, width: 78.0, height: 27.0 }, fill: #3e414bff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Hold note" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#aeb1bbff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 953.0, y: 6.0, width: 53.0, height: 27.0 }, fill: #e04f4fff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Panic" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1026.0, y: 6.0, width: 46.0, height: 27.0 }, fill: #3e414bff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Undo" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#aeb1bbff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1078.0, y: 6.0, width: 46.0, height: 27.0 }, fill: #3e414bff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Redo" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#aeb1bbff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1144.0, y: 6.0, width: 85.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "MIDI learn" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1235.0, y: 6.0, width: 52.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Panel" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1293.0, y: 6.0, width: 40.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Map" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1339.0, y: 6.0, width: 91.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Preferences" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 0.0, y: 39.0, width: 1440.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels End
+Panels Begin(Rect { x: 0.0, y: 40.0, width: 1159.0, height: 835.0 })
+Panels Begin(Rect { x: 0.0, y: 40.0, width: 1159.0, height: 835.0 })
+Panels End
+Panels End
+Panels Begin(Rect { x: 1160.0, y: 40.0, width: 280.0, height: 37.0 })
+Panels Quad(Quad { rect: Rect { x: 1168.0, y: 45.0, width: 85.0, height: 27.0 }, fill: #393d48ff, border: #a8b0bfff, border_width: 1.0, radius: 4.0, angle: 0.0 })
+Panels text "Inspector" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1257.0, y: 45.0, width: 65.0, height: 27.0 }, fill: #00000000, border: #00000000, border_width: 1.0, radius: 4.0, angle: 0.0 })
+Panels text "Matrix" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1326.0, y: 45.0, width: 71.0, height: 27.0 }, fill: #00000000, border: #00000000, border_width: 1.0, radius: 4.0, angle: 0.0 })
+Panels text "Outline" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels End
+Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 })
+Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 })
+Panels text "Untitled" style=TextStyle { size: 15.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Authors, one per line" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 140.0, width: 248.0, height: 30.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Begin(Rect { x: 1183.0, y: 147.0, width: 235.0, height: 17.0 })
+Panels text "Gallery" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
+Panels End
+Panels Begin(Rect { x: 1176.0, y: 140.0, width: 248.0, height: 30.0 })
+Panels End
+Panels text "Credit to" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "The person whose idea this patch follows, such as the teacher of a tutorial." style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 232.0, width: 85.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Add credit" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels text "Tags" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 287.0, width: 248.0, height: 30.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Begin(Rect { x: 1183.0, y: 293.0, width: 235.0, height: 17.0 })
+Panels text "Type a tag, then Enter or comma" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels End
+Panels Begin(Rect { x: 1176.0, y: 287.0, width: 248.0, height: 30.0 })
+Panels End
+Panels text "Licence" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "No licence stated" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1365.0, y: 344.0, width: 59.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Choose" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 379.0, width: 248.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels text "Select a module to edit it." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Press A over the canvas to add one." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 435.0, width: 137.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Keyboard shortcuts" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels End
+Panels End
+Panels Begin(Rect { x: 0.0, y: 876.0, width: 1440.0, height: 24.0 })
+Panels text "1 module, 0 cables" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "no audio (audio off)" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "MIDI: no inputs" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels Begin(Rect { x: 376.0, y: 880.0, width: 1032.0, height: 16.0 })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75L14.5 13.5H1.5Z", fill: "M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z" }, grid: 16.0, rect: Rect { x: 888.0, y: 882.0, width: 12.0, height: 12.0 }, stroke: 1.5, colour: #eb6b6bff, clip: Rect { x: 0.0, y: 876.0, width: 1440.0, height: 24.0 } })
+Panels spans "Error: module 1: `mute1` takes the name of a choice, not 1: it is one of \"Off\", \"On\"" [Span { len: 6, weight: Bold, face: Interface, colour: None, underline: false }, Span { len: 78, weight: Regular, face: Interface, colour: None, underline: false }] style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eb6b6bff align=Left vertical=Top wrap=false
+Panels End
+Panels text "×" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels End
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 32.0, y: 74.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 20.0, y: 60.0, width: 360.0, height: 320.0 } })
+Canvas.text text "Transport" style=TextStyle { size: 15.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Run" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Reset" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Bar phase" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Beat phase" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Playing" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "On bar" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "On beat" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Jump" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Reset" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Run" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#1c1e23ff align=Center vertical=Center wrap=false
+Canvas.text text "Beat" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Tempo" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "120.0 BPM" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Beats" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "4" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Unit" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "4" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Reset" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
+canvas.camera -20 -20 1
+canvas.background #1c1e23ff
+canvas.scene.shapes 0 12 360 320 #00000059 #00000000 12 0 1 0 28 0 0 0
+canvas.scene.shapes 0 0 360 320 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
+canvas.scene.shapes 34 18.25 62.25 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
+canvas.scene.shapes -5.5 52.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.scene.shapes -5.5 80.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.scene.shapes 354 52 12 12 #00000000 #9154f2ff 6 2 1 0 0 0 0 0
+canvas.scene.shapes 359 54 2 5 #9154f2ff #00000000 1 0 1 0 0 0 0 0
+canvas.scene.shapes 354 80 12 12 #00000000 #9154f2ff 6 2 1 0 0 0 0 0
+canvas.scene.shapes 359 82 2 5 #9154f2ff #00000000 1 0 1 0 0 0 0 0
+canvas.scene.shapes 354.5 108.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.scene.shapes 354.5 136.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.scene.shapes 354.5 164.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.scene.shapes 354.5 192.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.scene.shapes 354.5 220.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
+canvas.controls.shapes 14 108 232 80 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 124.62192 120.71911 13.627744 10.75 #3a2f4fff #00000000 5.375 0 1 0.065451145 0 0 0 0
+canvas.controls.shapes 127.46894 121.093925 13.627728 10.75 #3a2f4fff #00000000 5.375 0 1 0.19634944 0 0 0 0
+canvas.controls.shapes 130.24265 121.83714 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 0.32724863 0 0 0 0
+canvas.controls.shapes 132.89565 122.93605 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 0.45815095 0 0 0 0
+canvas.controls.shapes 135.3825 124.37184 13.627733 10.75 #3a2f4fff #00000000 5.375 0 1 0.5890497 0 0 0 0
+canvas.controls.shapes 137.66068 126.119934 13.627737 10.75 #3a2f4fff #00000000 5.375 0 1 0.7199443 0 0 0 0
+canvas.controls.shapes 139.6912 128.15045 13.627737 10.75 #3a2f4fff #00000000 5.375 0 1 0.850852 0 0 0 0
+canvas.controls.shapes 141.43929 130.42862 13.627733 10.75 #3a2f4fff #00000000 5.375 0 1 0.9817467 0 0 0 0
+canvas.controls.shapes 142.87508 132.91548 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 1.1126454 0 0 0 0
+canvas.controls.shapes 143.97398 135.56848 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 1.2435477 0 0 0 0
+canvas.controls.shapes 144.71721 138.3422 13.627728 10.75 #3a2f4fff #00000000 5.375 0 1 1.3744469 0 0 0 0
+canvas.controls.shapes 145.09201 141.18921 13.627744 10.75 #3a2f4fff #00000000 5.375 0 1 1.5053452 0 0 0 0
+canvas.controls.shapes 145.09201 144.06079 13.627744 10.75 #3a2f4fff #00000000 5.375 0 1 1.6362475 0 0 0 0
+canvas.controls.shapes 144.71721 146.9078 13.627728 10.75 #3a2f4fff #00000000 5.375 0 1 1.7671458 0 0 0 0
+canvas.controls.shapes 143.97398 149.68152 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 1.898045 0 0 0 0
+canvas.controls.shapes 142.87508 152.33452 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 2.0289474 0 0 0 0
+canvas.controls.shapes 141.43929 154.82138 13.627733 10.75 #3a2f4fff #00000000 5.375 0 1 2.159846 0 0 0 0
+canvas.controls.shapes 139.6912 157.09955 13.627737 10.75 #3a2f4fff #00000000 5.375 0 1 2.2907407 0 0 0 0
+canvas.controls.shapes 137.66068 159.13007 13.627747 10.75 #3a2f4fff #00000000 5.375 0 1 2.4216444 0 0 0 0
+canvas.controls.shapes 135.38252 160.87817 13.627725 10.75 #3a2f4fff #00000000 5.375 0 1 2.5525475 0 0 0 0
+canvas.controls.shapes 132.89565 162.31395 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 2.6834416 0 0 0 0
+canvas.controls.shapes 130.24265 163.41286 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 2.814344 0 0 0 0
+canvas.controls.shapes 127.46892 164.15607 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 2.9452443 0 0 0 0
+canvas.controls.shapes 124.621925 164.53088 13.627728 10.75 #3a2f4fff #00000000 5.375 0 1 3.076141 0 0 0 0
+canvas.controls.shapes 121.75034 164.53088 13.627736 10.75 #3a2f4fff #00000000 5.375 0 1 -3.0761414 0 0 0 0
+canvas.controls.shapes 118.90333 164.15607 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 -2.9452443 0 0 0 0
+canvas.controls.shapes 116.1296 163.41286 13.627735 10.75 #3a2f4fff #00000000 5.375 0 1 -2.8143432 0 0 0 0
+canvas.controls.shapes 113.47661 162.31395 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 -2.6834416 0 0 0 0
+canvas.controls.shapes 110.989746 160.87816 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 -2.5525444 0 0 0 0
+canvas.controls.shapes 108.711586 159.13007 13.627731 10.75 #3a2f4fff #00000000 5.375 0 1 -2.4216466 0 0 0 0
+canvas.controls.shapes 106.68106 157.09955 13.627742 10.75 #3a2f4fff #00000000 5.375 0 1 -2.2907426 0 0 0 0
+canvas.controls.shapes 104.93297 154.82138 13.627733 10.75 #3a2f4fff #00000000 5.375 0 1 -2.159846 0 0 0 0
+canvas.controls.shapes 103.49718 152.33452 13.627739 10.75 #3a2f4fff #00000000 5.375 0 1 -2.0289474 0 0 0 0
+canvas.controls.shapes 102.39827 149.68152 13.62774 10.75 #3a2f4fff #00000000 5.375 0 1 -1.8980424 0 0 0 0
+canvas.controls.shapes 101.65505 146.90779 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 -1.7671447 0 0 0 0
+canvas.controls.shapes 101.28024 144.06079 13.627728 10.75 #3a2f4fff #00000000 5.375 0 1 -1.6362479 0 0 0 0
+canvas.controls.shapes 101.280235 141.18921 13.627744 10.75 #3a2f4fff #00000000 5.375 0 1 -1.5053452 0 0 0 0
+canvas.controls.shapes 101.65505 138.3422 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 -1.374448 0 0 0 0
+canvas.controls.shapes 102.39828 135.56847 13.6277275 10.75 #3a2f4fff #00000000 5.375 0 1 -1.243546 0 0 0 0
+canvas.controls.shapes 103.497185 132.91548 13.627735 10.75 #3a2f4fff #00000000 5.375 0 1 -1.1126478 0 0 0 0
+canvas.controls.shapes 104.93296 130.42862 13.627746 10.75 #3a2f4fff #00000000 5.375 0 1 -0.9817496 0 0 0 0
+canvas.controls.shapes 106.681076 128.15045 13.627735 10.75 #3a2f4fff #00000000 5.375 0 1 -0.8508445 0 0 0 0
+canvas.controls.shapes 108.711586 126.119934 13.627731 10.75 #3a2f4fff #00000000 5.375 0 1 -0.7199461 0 0 0 0
+canvas.controls.shapes 110.98976 124.371826 13.6277485 10.75 #3a2f4fff #00000000 5.375 0 1 -0.5890526 0 0 0 0
+canvas.controls.shapes 113.476616 122.936035 13.627726 10.75 #3a2f4fff #00000000 5.375 0 1 -0.45814738 0 0 0 0
+canvas.controls.shapes 116.1296 121.83714 13.627743 10.75 #3a2f4fff #00000000 5.375 0 1 -0.32724863 0 0 0 0
+canvas.controls.shapes 118.903336 121.09392 13.627745 10.75 #3a2f4fff #00000000 5.375 0 1 -0.196351 0 0 0 0
+canvas.controls.shapes 121.75034 120.7191 13.6277275 10.75 #3a2f4fff #00000000 5.375 0 1 -0.06544884 0 0 0 0
+canvas.controls.shapes 14 214 52 32 #00000080 #00000000 8 0 1 0 0 0 0 0
+canvas.controls.shapes 14 216 52 30 #f5a623ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 92 220 16 16 #7ce08a00 #777d88ff 8 1.5 1 0 0 0 0 0
+canvas.controls.shapes 134 212 112 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 231.5 224.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 231.9375 224.375 6.125 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 232.375 223.9375 5.25 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 232.8125 223.5 4.375 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 233.25 223.0625 3.5 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 233.6875 222.625 2.625 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 234.125 222.1875 1.75 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 234.5625 221.75 0.875 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 231.5 230.75 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 231.9375 231.1875 6.125 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 232.375 231.625 5.25 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 232.8125 232.0625 4.375 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 233.25 232.5 3.5 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 233.6875 232.9375 2.625 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 234.125 233.375 1.75 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 234.5625 233.8125 0.875 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 14 272 72 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 71.5 284.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 71.9375 284.375 6.125 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 72.375 283.9375 5.25 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 72.8125 283.5 4.375 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 73.25 283.0625 3.5 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 73.6875 282.625 2.625 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 74.125 282.1875 1.75 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 74.5625 281.75 0.875 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 71.5 290.75 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 71.9375 291.1875 6.125 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 72.375 291.625 5.25 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 72.8125 292.0625 4.375 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 73.25 292.5 3.5 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 73.6875 292.9375 2.625 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 74.125 293.375 1.75 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 74.5625 293.8125 0.875 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 94 272 72 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 146 285.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 146.45454 286.03125 9.090909 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 146.90909 286.46875 8.181818 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 147.36363 286.90625 7.2727275 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 147.81818 287.34375 6.363636 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 148.27272 287.78125 5.454545 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 148.72728 288.21875 4.5454545 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 149.18182 288.65625 3.6363637 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 149.63637 289.09375 2.7272725 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 150.09091 289.53125 1.8181819 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 150.54546 289.96875 0.90909064 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 174 274 72 32 #00000080 #00000000 8 0 1 0 5 0 0 0
+canvas.controls.shapes 174 272 72 32 #565c69ff #00000000 8 0 1 0 0 0.16 0.22 0
+canvas.grid #262b32ff 40 1.2 8 0

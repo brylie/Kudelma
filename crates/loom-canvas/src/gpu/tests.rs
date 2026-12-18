@@ -801,3 +801,38 @@ fn a_jacks_size_does_not_follow_a_restyle() {
     assert_ne!(dark[0].rect, restyled[0].rect, "the restyle would have moved it");
     assert_eq!(drawn[0].border_width(), 3.0, "the outline's width is look");
 }
+
+/// With more contrast a known tile gets its solid outline back, and an
+/// unknown tile does not, so its dashed edge still says it is unknown
+/// (visual-system.md, Surfaces; ADR-0093).
+#[test]
+fn more_contrast_never_hides_an_unknown_tiles_dashes() {
+    let module = |id, x, unknown| ModuleView {
+        size: None,
+        unknown,
+        voices: 1,
+        id,
+        title: String::new(),
+        hover: crate::scene::HoverText::default(),
+        icon: None,
+        position: Point::new(x, 0.0),
+        inputs: vec![port()],
+        outputs: vec![port()],
+        panel: crate::scene::PanelView::default(),
+    };
+    let scene = Scene::new(vec![module(1, 0.0, false), module(2, 400.0, true)], Vec::new());
+    let style = loom_style::more_contrast();
+    let geometry = Geometry::build(&scene, style);
+    let bounds: Vec<_> = scene.modules().iter().map(|m| m.bounds()).collect();
+    let body = |b: &Rect| {
+        (geometry.shapes.iter())
+            .rfind(|s| s.rect() == [b.x, b.y, b.width, b.height])
+            .expect("the tile's body")
+    };
+    assert!(body(&bounds[0]).border_width() > 0.0, "a known tile's outline");
+    assert_eq!(
+        body(&bounds[1]).border_width(),
+        0.0,
+        "no solid outline on an unknown tile"
+    );
+}

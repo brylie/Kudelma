@@ -631,3 +631,52 @@ fn counts_are_numbers_on_the_tile() {
     }
     assert!(knobs.is_empty(), "counts shown as knobs: {knobs:?}");
 }
+
+/// Every number drawn as a symbol shows the symbol its parameter names, and
+/// no other number has one (panel-widgets.md, Number, A symbol). The check
+/// above that a control is a number leaves the symbol out, so this one
+/// compares it.
+#[test]
+fn each_symbol_is_the_one_its_parameter_names() {
+    use crate::symbols::*;
+    use loom_core::Symbol;
+    let expected: &[(&str, &str, &Symbol)] = &[
+        (crate::eq::EQ.id, "low_cut", SYMBOL_LOWCUT),
+        (crate::eq::EQ.id, "low_freq", SYMBOL_LOWSHELF),
+        (crate::eq::EQ.id, "mid_freq", SYMBOL_BELL),
+        (crate::eq::EQ.id, "high_freq", SYMBOL_HIGHSHELF),
+        (crate::eq::EQ.id, "high_cut", SYMBOL_HIGHCUT),
+        (env::ENVELOPE.id, "delay", SYMBOL_DELAY),
+        (env::ENVELOPE.id, "attack", SYMBOL_ATTACK),
+        (env::ENVELOPE.id, "hold", SYMBOL_HOLD),
+        (env::ENVELOPE.id, "decay", SYMBOL_DECAY),
+        (env::ENVELOPE.id, "sustain", SYMBOL_SUSTAIN),
+        (env::ENVELOPE.id, "release", SYMBOL_RELEASE),
+        (env::ENVELOPE.id, "curve", SYMBOL_CURVE),
+        (level::SLEW.id, "rise", SYMBOL_RISE),
+        (level::SLEW.id, "fall", SYMBOL_FALL),
+        (osc::SWEEP.id, "start", SYMBOL_START),
+        (osc::SWEEP.id, "end", SYMBOL_END),
+        (osc::SWEEP.id, "time", SYMBOL_TIME),
+        (env::FUNCTION_GENERATOR.id, "rise", SYMBOL_RISE),
+        (env::FUNCTION_GENERATOR.id, "fall", SYMBOL_FALL),
+        (env::FUNCTION_GENERATOR.id, "curve", SYMBOL_CURVE),
+    ];
+    let mut found = Vec::new();
+    for d in crate::ALL {
+        for w in d.panel.widgets {
+            if let Number { symbol: Some(symbol) } = w.kind {
+                found.push((d.id, w.bind(), *symbol));
+            }
+        }
+    }
+    let wanted: Vec<_> = expected
+        .iter()
+        .map(|(id, param, symbol)| (*id, *param, **symbol))
+        .collect();
+    let key = |e: &(&str, &str, Symbol)| (e.0.to_string(), e.1.to_string());
+    found.sort_by_key(key);
+    let mut wanted = wanted;
+    wanted.sort_by_key(key);
+    assert_eq!(found, wanted);
+}

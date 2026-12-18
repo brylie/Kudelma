@@ -582,6 +582,7 @@ The role follows the widget that is drawn, as widgets follow the kind of value (
 | Stepped parameter drawn as a knob (octave, note value) | Slider, stepping one option at a time | The option's index, with its name in the description | Increment, Decrement, SetValue, Focus |
 | Stepped parameter drawn as radio or segmented buttons | Radio group, with one radio button per option | The chosen option | Click on an option, Focus |
 | Toggle | Switch | On or off | Click, Focus |
+| Two-state button (a lettered toggle, such as a mixer's M) | Button, with a pressed state (the APG toggle button) | Pressed or not | Click, Focus |
 | Button | Button | None | Click, Focus |
 | Select (pick list) | Combo box | The chosen option | Increment, Decrement, Focus, Expand, Collapse (rules 15 and 32) |
 | XY pad, range | Group, named, with one slider per value inside | Each slider: its number, in its parameter's range | On each slider: Increment, Decrement, SetValue, Focus |
