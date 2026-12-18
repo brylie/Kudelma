@@ -228,6 +228,8 @@ impl PaintPlan {
                                                 rect.y -= target.origin.y;
                                                 Shape::new(rect, quad.radius, quad.fill, quad.border, quad.border_width)
                                                     .turned(quad.angle)
+                                                    .raised(quad.relief.shade, quad.relief.light)
+                                                    .sunk(quad.relief.sink)
                                             }
                                             PaintBox::Segment(segment) => Shape::segment(segment, target.origin),
                                             PaintBox::Shadow(shadow) => {

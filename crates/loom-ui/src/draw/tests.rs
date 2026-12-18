@@ -483,6 +483,8 @@ fn text_sits_on_the_rounded_content_edge() {
 fn looks() -> crate::element::Looks {
     use crate::element::StateLook;
     let state = |grey: f32| StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(Color::rgb(grey, grey, grey)),
         text: Some(Color::rgb(grey, 0.0, 0.0)),
     };

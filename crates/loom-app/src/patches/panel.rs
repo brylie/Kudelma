@@ -445,10 +445,14 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
 /// like an open tab, so the state never rests on colour alone.
 fn tag(text: &str, picked: bool, looks: Looks) -> Element {
     let normal = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: picked.then_some(looks.picked),
         text: Some(if picked { looks.text } else { looks.quiet }),
     };
     let hovered = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(looks.picked),
         text: Some(looks.text),
     };

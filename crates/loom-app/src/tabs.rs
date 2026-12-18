@@ -195,10 +195,14 @@ fn one(panel: &Panel, tab: Tab, label: &str) -> Element {
     let looks = panel.looks;
     let text = if open { looks.text } else { looks.quiet };
     let resting = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: open.then_some(looks.fill),
         text: Some(text),
     };
     let lit = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(looks.fill),
         text: Some(text),
     };

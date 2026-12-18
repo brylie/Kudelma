@@ -187,10 +187,14 @@ type Row = (&'static str, super::RoleTokens, [f32; 4], [f32; 4], [f32; 2]);
 
 /// Every role's tokens meet visual-system.md, Role tokens, and match its
 /// table to two decimals: text at least 4.5:1 on its fill (or on the
-/// background, for a state with no fill) in every state; a turned-on fill
-/// of a filled role at least 3:1 against the background; hovered and
-/// pressed at least 1.3:1 against normal for a filled role, and plain's
-/// hover at least 1.5:1 on the background, with pressed a further step.
+/// background, for a state with no fill) in every state; hovered a visible
+/// step from normal (1.1:1 or more) and pressed a further one (1.3:1 or
+/// more) for a filled role, and plain's hover at least 1.5:1 on the
+/// background, with pressed a further step. A raised role is raised while
+/// it waits and hovers, and sunk while it is held, so a press never rests
+/// on colour alone. A raised fill needs no 3:1 against the bar: its label
+/// at 4.5:1 is what identifies it, as a module's button (ADR-0093), and the
+/// window's outline comes back with increased contrast.
 #[test]
 fn the_role_tokens_meet_their_table() {
     use super::{DANGER, PLAIN, PRIMARY, RoleState, SECONDARY};
@@ -219,16 +223,16 @@ fn the_role_tokens_meet_their_table() {
         (
             "secondary",
             SECONDARY,
-            [5.03, 6.61, 4.51, 4.75],
-            [4.05, 5.31, 3.10, 1.52],
-            [1.31, 1.31],
+            [5.77, 5.75, 9.10, 5.54],
+            [2.31, 2.70, 1.47, 1.28],
+            [1.17, 1.58],
         ),
         (
             "danger",
             DANGER,
-            [4.96, 6.56, 4.63, 5.01],
-            [3.99, 5.28, 3.02, 1.46],
-            [1.32, 1.32],
+            [7.73, 9.78, 5.47, 5.01],
+            [6.22, 7.87, 4.40, 1.46],
+            [1.27, 1.41],
         ),
         (
             "plain",
@@ -260,13 +264,15 @@ fn the_role_tokens_meet_their_table() {
                 "plain's press is a step past hover"
             );
         } else {
-            for state in &states[..3] {
-                assert!(
-                    edge(*state) >= loom_style::floors::MARK_CONTRAST,
-                    "{name}: a turned-on fill at 3:1 or more"
-                );
-            }
-            assert!(steps.iter().all(|step| *step >= 1.3), "{name}: no state is lost");
+            assert!(steps[0] >= 1.1 && steps[1] >= 1.3, "{name}: no state is lost");
+            assert!(
+                tokens.normal.relief.is_raised() && tokens.hovered.relief.is_raised(),
+                "{name}: raised while it waits"
+            );
+            assert!(
+                tokens.pressed.relief.sink > 0.0 && !tokens.pressed.relief.is_raised(),
+                "{name}: sunk while held"
+            );
         }
     }
 }

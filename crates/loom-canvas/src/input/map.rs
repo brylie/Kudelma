@@ -269,6 +269,7 @@ impl CanvasModel<'_> {
         };
         painter.begin_layer(project.area);
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: project.area,
             fill: self.style.surfaces.face_well,
@@ -314,6 +315,7 @@ impl CanvasModel<'_> {
         }
         let view = project.rect(state.camera.visible(canvas.size()));
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: view,
             fill: Color::TRANSPARENT,
@@ -353,6 +355,7 @@ impl CanvasModel<'_> {
             // has a colour (visual-system.md, What stays of the family
             // colours).
             boxes.push(Quad {
+                relief: Default::default(),
                 rect,
                 fill: self.style.surfaces.tile,
                 border: self.style.surfaces.tile_edge,

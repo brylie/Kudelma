@@ -15,6 +15,7 @@ pub(crate) fn paint(on: &bool, bounds: Rect, _clip: Rect, painter: &mut dyn Text
     let on = *on;
     let look = style.check;
     painter.quad(Quad {
+        relief: Default::default(),
         angle: 0.0,
         rect: bounds,
         fill: if on { look.fill } else { Color::TRANSPARENT },

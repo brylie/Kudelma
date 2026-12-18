@@ -464,6 +464,8 @@ pub struct RoleState {
     pub fill: Option<loom_ui_core::Color>,
     /// The colour of its label.
     pub text: loom_ui_core::Color,
+    /// How its body stands: raised to be pressed, sunk while held.
+    pub relief: loom_ui::paint::Relief,
 }
 
 /// A button role's look in each state: `loom-ui`'s buttons take them
@@ -493,6 +495,11 @@ const fn state(tokens: loom_style::ButtonState) -> RoleState {
     RoleState {
         fill: if is_clear(tokens.fill) { None } else { Some(tokens.fill) },
         text: tokens.text,
+        relief: loom_ui::paint::Relief {
+            shade: tokens.shade,
+            light: tokens.light,
+            sink: tokens.sink,
+        },
     }
 }
 
@@ -547,7 +554,16 @@ impl Role {
     /// Its looks for a `loom-ui` element, from the same tokens.
     pub fn looks(self) -> loom_ui::Looks {
         let tokens = self.tokens();
+        // A raised state casts a module button's soft shadow; a sunk or
+        // flat one has none, so a press visibly sinks.
+        let under = DARK.canvas.controls.cap_shadow;
         let state = |state: RoleState| loom_ui::StateLook {
+            shadow: state.relief.is_raised().then_some(loom_ui::ShadowStyle {
+                colour: under.colour,
+                offset: loom_ui_core::Vector::new(under.offset_x, under.offset_y),
+                blur: under.blur,
+            }),
+            relief: state.relief,
             background: state.fill,
             text: Some(state.text),
         };

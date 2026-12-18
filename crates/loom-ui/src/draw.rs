@@ -408,6 +408,7 @@ impl<A: App> Panels<'_, A> {
 pub(crate) fn ring(bounds: Rect, radius: f32, style: crate::focus::RingStyle) -> Quad {
     let grow = style.offset + style.width;
     Quad {
+        relief: Default::default(),
         angle: 0.0,
         rect: Rect::new(
             Point::new(bounds.x - grow, bounds.y - grow),
@@ -490,7 +491,7 @@ impl Layout {
                 tints.push((index, shown.text));
             }
             let tint = tints.last().and_then(|(_, colour)| *colour);
-            if let Some(shadow) = look.shadow {
+            if let Some(shadow) = shown.and_then(|shown| shown.shadow).or(look.shadow) {
                 painter.shadow(crate::paint::Shadow {
                     rect: Rect::new(bounds.position() + shadow.offset, bounds.size()),
                     radius: look.radius,
@@ -501,6 +502,7 @@ impl Layout {
             if look.draws_box() {
                 let (border_width, border) = look.border.unwrap_or((0.0, Color::TRANSPARENT));
                 painter.quad(Quad {
+                    relief: shown.map_or(look.relief, |shown| shown.relief),
                     angle: 0.0,
                     rect: bounds,
                     fill: shown
@@ -622,6 +624,7 @@ fn paint_thumb(record: &Record, by: Vector, painter: &mut dyn TextPainter) {
         return;
     };
     painter.quad(Quad {
+        relief: Default::default(),
         angle: 0.0,
         rect: moved(thumb, by),
         fill: scroll.style.thumb,
@@ -664,6 +667,7 @@ fn paint_field(
     painter.begin_layer(shows);
     for rect in &geometry.selection {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(Point::new(start.x + rect.x, start.y + rect.y), rect.size()),
             fill: style.selection,
@@ -715,6 +719,7 @@ fn paint_field(
     // foot of each box it covers, in the text colour.
     for rect in &geometry.preedit {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(
                 Point::new(start.x + rect.x, snap(start.y + rect.y + rect.height - width, scale)),
@@ -728,6 +733,7 @@ fn paint_field(
     }
     if focused && let Some(caret) = geometry.caret {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(
                 Point::new(snap(start.x + caret.x, scale), snap(start.y + caret.y, scale)),

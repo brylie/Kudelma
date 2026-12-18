@@ -1254,6 +1254,7 @@ impl CanvasModel<'_> {
         painter.begin_layer(bounds);
         {
             painter.quad(Quad {
+                relief: Default::default(),
                 angle: 0.0,
                 rect: area,
                 fill: self.style.surfaces.control_body,
@@ -1268,6 +1269,7 @@ impl CanvasModel<'_> {
                     // The fill alone is too close to the list's own to
                     // see, so an edge marks the row (SC 1.4.11).
                     painter.quad(Quad {
+                        relief: Default::default(),
                         angle: 0.0,
                         rect: Rect::new(
                             Point::new(at.x + 2.0, at.y + SELECT_ROW_PX * row + 1.0),
@@ -1367,6 +1369,7 @@ impl CanvasModel<'_> {
                 (self.style.roles.value, look.border)
             };
             painter.quad(Quad {
+                relief: Default::default(),
                 angle: 0.0,
                 rect: area,
                 fill: self.style.surfaces.control_body,
@@ -1401,6 +1404,7 @@ impl CanvasModel<'_> {
             if let (Some(reason), Some(reason_width)) = (error, reason_width) {
                 let place = typed_reason_bounds(area, reason_width + 2.0 * FIELD_PADDING_PX, bounds);
                 painter.quad(Quad {
+                    relief: Default::default(),
                     angle: 0.0,
                     rect: place,
                     fill: self.style.surfaces.control_body,
@@ -1566,6 +1570,7 @@ impl CanvasModel<'_> {
         });
         painter.begin_layer(bounds);
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(at, size),
             fill: self.style.surfaces.tile,

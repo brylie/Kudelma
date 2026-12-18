@@ -457,10 +457,14 @@ fn build_menu(menu: &MenuPanel) -> Element {
 /// What a library row's menu holds, inside its node.
 fn build_menu_contents(menu: &MenuPanel) -> Element {
     let hovered = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(menu.hover),
         text: None,
     };
     let normal = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: menu.highlighted.then_some(menu.hover),
         text: None,
     };

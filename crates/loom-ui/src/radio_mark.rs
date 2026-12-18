@@ -11,6 +11,7 @@ use loom_ui_core::{Color, Point, Rect, Size};
 /// radio is `selected`.
 pub(crate) fn paint(selected: &bool, bounds: Rect, _clip: Rect, painter: &mut dyn TextPainter, style: &PanelStyle) {
     painter.quad(Quad {
+        relief: Default::default(),
         angle: 0.0,
         rect: bounds,
         fill: Color::TRANSPARENT,
@@ -22,6 +23,7 @@ pub(crate) fn paint(selected: &bool, bounds: Rect, _clip: Rect, painter: &mut dy
         let dot = style.radio.dot;
         let centre = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(
                 Point::new(centre.x - dot / 2.0, centre.y - dot / 2.0),

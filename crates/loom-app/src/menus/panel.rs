@@ -558,10 +558,14 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         access = access.description(words.clone());
     }
     let hovered = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(panel.hover),
         text: None,
     };
     let normal = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: item.highlighted.then_some(panel.hover),
         text: None,
     };

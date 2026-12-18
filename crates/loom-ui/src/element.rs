@@ -159,6 +159,9 @@ pub(crate) struct Look {
     pub(crate) states: Option<Looks>,
     /// A soft shadow under its box (section 5, rule 15).
     pub(crate) shadow: Option<ShadowStyle>,
+    /// How its box stands when it has no state looks: flat, raised, or
+    /// sunk (visual-system.md, Surfaces).
+    pub(crate) relief: crate::paint::Relief,
 }
 
 /// A soft shadow under an element's box, from an app's token (section 5,
@@ -239,6 +242,12 @@ pub struct StateLook {
     /// The colour of the text inside it that sets none of its own. `None`
     /// leaves it to the panel style's text colour.
     pub text: Option<Color>,
+    /// How its box stands: raised while it waits to be pressed, sunk while
+    /// it is held or on (visual-system.md, Surfaces).
+    pub relief: crate::paint::Relief,
+    /// The soft shadow under it in this state, which a pressed button
+    /// loses as it sinks. `None` keeps the element's own.
+    pub shadow: Option<ShadowStyle>,
 }
 
 /// How an element that can be pressed looks in each state (visual-system.md,
@@ -1238,6 +1247,14 @@ impl Element {
     /// only by its panel's clip (section 5, rule 15).
     pub fn shadow(mut self, shadow: ShadowStyle) -> Self {
         self.look.shadow = Some(shadow);
+        self
+    }
+
+    /// Raises or sinks the element's box: raised for a part to press, sunk
+    /// for one to read or fill in (visual-system.md, Surfaces). States set
+    /// by [`Self::looks`] set their own.
+    pub fn relief(mut self, relief: crate::paint::Relief) -> Self {
+        self.look.relief = relief;
         self
     }
 

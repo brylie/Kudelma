@@ -1130,6 +1130,7 @@ pub(in crate::inspector) fn jack_quads(view: &crate::inspector::JackView, ground
     )
     .into_iter()
     .map(|part| loom_ui::paint::Quad {
+        relief: Default::default(),
         rect: part.rect,
         fill: part.fill,
         border: part.border,

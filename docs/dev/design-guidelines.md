@@ -38,7 +38,9 @@ The one exception is a mark that makes an empty place usable: an empty step insi
 - **Depth says what a part is for.** A part you move or press is raised: lighter at its top, with a soft shadow. A part you read or fill in is sunk into a well. Neither has an outline ([Surfaces](../design/visual-system.md#surfaces)).
 - **One set of measures.** A 32 px grip, a 32 px box, a 56 px column, 14 px text, 16 px margins, and gaps in steps of 4: 4 or 8 inside a group, 16 between groups ([Shared measures](../design/visual-system.md#shared-measures)).
 - **Orange is a value the player set,** and nothing else: not a highlight, not a selected row ([Shared measures](../design/visual-system.md#shared-measures)).
+- **White marks what is happening now:** the playing step, the sounding note, the live point. A white outline means a selected module or cable, so a face never draws one ([module faces, rule 4](../design/module-faces.md#rules)).
 - **A button or a switch.** A two-state button is for what you play while the music runs, such as Mute and Solo: raised when off, pressed in and lit when on. A switch is for a setting you choose and leave, such as Loop.
+- **One look for a button everywhere.** A button in the window is drawn as a module's button is: raised while it waits, sunk while it is pressed. A coloured fill is kept for the one main action of a view, a danger action, and a mode that is on ([Button roles](../design/visual-system.md#button-roles)).
 - **Tokens only.** Every colour and size comes from the style definition, never a literal in the UI code ([The literal rule](../design/visual-system.md#the-literal-rule)).
 
 ## Layout
@@ -52,7 +54,7 @@ The one exception is a mark that makes an empty place usable: an empty step insi
 
 - **Movement shows work.** A playing step, a dot riding a curve, a level falling, a ring turning. Each face moves by its redraw policy: on a change, while the music plays, or every frame within a shared budget, and it falls back to on a change when it is off screen ([Redraw policies](../design/module-faces.md#redraw-policies)). Movement never rebuilds the canvas's GPU data each frame ([Working on the canvas and app](../../CONTRIBUTING.md#working-on-the-canvas-and-app)).
 - **A playing patch looks alive; a silent one is still.** Cables do not animate: the life is in the faces, where the work happens ([Cables do not animate](../design/panels.md#cables-do-not-animate)).
-- **Reduced motion.** With the system's reduced-motion setting on, movement steps calmly, at most every 250 ms ([Reduced motion](../learn/reduced-motion.md)).
+- **Reduced motion.** With the system's reduced-motion setting on, movement steps calmly, at most every 250 ms ([Reduced motion](../learn/reduced-motion.md)). A meter's bar keeps its movement: a level is information, not decoration ([Why the meter keeps moving](../learn/reduced-motion.md#why-the-meter-keeps-moving), [module faces, Reduced motion](../design/module-faces.md#reduced-motion)).
 
 ## Accessibility and use
 

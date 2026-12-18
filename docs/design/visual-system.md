@@ -265,11 +265,11 @@ The canvas keeps its own text sizes in world units, the tokens under `canvas.tex
 | Role | Look | Used for |
 |---|---|---|
 | Primary | Orange fill, dark text | The one main action of a view or dialog, such as Create. A mode that is on, such as MIDI learn while learning. At most one per view. |
-| Secondary | Quiet: a lifted grey fill, dark text | Every other button. The default. |
+| Secondary | A raised grey body with light text, as a module's button | Every other button. The default. |
 | Danger | Red fill, dark text | Panic. |
 | Plain | No fill, text only | Small inline actions such as the × that removes a row, and the breadcrumb's entries. |
 
-A disabled button keeps its role's shape and is drawn dimmed, so it reads as unavailable, not as another role.
+Every filled role is drawn as a module's button is ([Shared measures](#shared-measures), [ADR-0093](../adr/0093-controls-share-one-set-of-measures.md)): raised while it waits and hovers, lighter at its top and darker at its foot, with a light top edge and a soft shadow, and sunk while a press is held, with no shadow. It has a 6 px corner and no outline. A coloured fill is kept for the one main action of a view, a danger action, and a mode that is on (Brylie, 2026-12-18, the app frame). A disabled button keeps its role's shape, flat and dimmed, so it reads as unavailable, not as another role.
 
 #### Role tokens
 
@@ -283,29 +283,29 @@ Each role has a look for each state a button can be in: normal, hovered (the poi
 | Primary | hovered | `#F9C876` | `#2A1A00` | 10.87 | 10.01 | 1.31 |
 | Primary | pressed | `#DC8D0A` | `#2A1A00` | 6.31 | 5.80 | 1.32 |
 | Primary | off | `#5C4A2E` | `#CDBD9E` | 4.60 | 1.83 † | 4.19 |
-| Secondary | normal | `#7F828D` | `#0E0E10` | 5.03 | 4.05 | |
-| Secondary | hovered | `#9497A0` | `#0E0E10` | 6.61 | 5.31 | 1.31 |
-| Secondary | pressed | `#6C6F7A` | `#F2F3F6` | 4.51 ‖ | 3.10 | 1.31 |
-| Secondary | off | `#3E414B` | `#AEB1BB` | 4.75 | 1.52 † | 2.66 |
-| Danger | normal | `#E04F4F` | `#0E0E10` | 4.96 | 3.99 | |
-| Danger | hovered | `#E77474` | `#0E0E10` | 6.56 | 5.28 | 1.32 |
-| Danger | pressed | `#D42525` | `#F2F3F6` | 4.63 | 3.02 ‖ | 1.32 |
-| Danger | off | `#5A3434` | `#C9ABAB` | 5.01 | 1.46 † | 2.73 |
+| Secondary | normal | `#565C69` | `#ECEEF2` | 5.77 | 2.31 § | |
+| Secondary | hovered | `#606674` | `#FFFFFF` | 5.75 | 2.70 § | 1.17 |
+| Secondary | pressed | `#3A3F49` | `#ECEEF2` | 9.10 | 1.47 § | 1.58 |
+| Secondary | off | `#33363E` | `#A8B0BF` | 5.54 | 1.28 † | 1.80 |
+| Danger | normal | `#ED8787` | `#0E0E10` | 7.73 | 6.22 | |
+| Danger | hovered | `#F5A3A3` | `#0E0E10` | 9.78 | 7.87 | 1.27 |
+| Danger | pressed | `#D96464` | `#0E0E10` | 5.47 | 4.40 | 1.41 |
+| Danger | off | `#5A3434` | `#C9ABAB` | 5.01 | 1.46 † | 4.26 |
 | Plain | normal | none | `#E6E8EE` | 12.66 on the background | ‡ | |
 | Plain | hovered | `#40444F` | `#E6E8EE` | 7.94 | 1.59 ‡ | 1.59 |
 | Plain | pressed | `#50556A` | `#E6E8EE` | 6.02 | 2.10 ‡ | 2.10 |
 | Plain | off | none | `#8E929C` | 4.98 on the background | ‡ | |
 
-Ratios are by the WCAG 2.2 formula (`loom_style::measure::contrast_ratio`), against the panel background. The filled roles have a 2 px radius and no border; plain has neither.
+Ratios are by the WCAG 2.2 formula (`loom_style::measure::contrast_ratio`), against the panel background, for each state's fill at the middle of the button, where its label sits. The filled roles have a 6 px radius and no border; plain has neither. Each state also has its relief, in the same `buttons` group: `shade` and `light` for a raised state (0.16 and 0.22 for the grey, as a module's button; 0.06 and 0.22 for a coloured one, so its dark label keeps its contrast at the foot) and `sink` for a sunk one (3 px).
 
 - **One table, for the one theme.** The app has one theme, a dark one: the palette tokens in `loom-style` (below), with the panel fill `#22242A`. The tokens are set for that background and every ratio is measured on it. A light theme (FR-PANEL-06) needs a table of its own, checked the same way.
-- **Text is at least 4.5:1 in every state** (WCAG 2.2, SC 1.4.3). **A turned-on fill of primary, secondary, or danger is at least 3:1 against the background** (SC 1.4.11), so the button's edge shows. *Why:* the toolbar is read at a glance on a dark stage.
-- **Each state stands apart from normal: our own rule.** For primary, secondary, and danger, the hovered and the pressed fills are each at least 1.3:1 against the normal fill, and plain's hovered fill at least 1.5:1 against the background it sits on, with pressed a further step. WCAG asks nothing of this. *Why:* a step most people cannot see is a lost state: a press would look like nothing happened.
-- **Pressed may change the text colour.** A filled role's pressed fill is dark enough that its text turns light (secondary and danger), so the text keeps 4.5:1.
+- **Text is at least 4.5:1 in every state** (WCAG 2.2, SC 1.4.3).
+- § **The label identifies the button,** at 4.5:1 or more, so its raised grey body needs no 3:1 against the bar (SC 1.4.11 asks it of what identifies a control), as on a module ([ADR-0093](../adr/0093-controls-share-one-set-of-measures.md)). The body is set apart by its relief and its shadow instead of a line. Primary and danger keep 3:1 or more, since their colour also says what they are.
+- **Each state stands apart from normal: our own rule.** For primary, secondary, and danger, the hovered fill is at least 1.1:1 against the normal fill and the pressed fill at least 1.3:1, and a pressed button also sinks and loses its shadow, so a press never rests on colour alone. Plain's hovered fill is at least 1.5:1 against the background it sits on, with pressed a further step. WCAG asks nothing of this. *Why:* a step most people cannot see is a lost state: a press would look like nothing happened.
 - † **Off.** An inactive component is exempt from SC 1.4.3 and 1.4.11. Its text still meets 4.5:1, so a player can read what the button is before its hover text says why it is off, and its fill is dimmer than every turned-on state, so it reads as off without colour alone.
 - ‡ **Plain** is identified by its text, which meets 4.5:1; its hovered and pressed fills are feedback, not what identifies it, so SC 1.4.11 asks nothing of them. Plain buttons sit on the stats bar and the breadcrumb, which paint no background of their own, so the panel background is what they sit on. Keyboard focus is shown by the focus ring, at 3:1 ([UI layer spec](ui-layer.md), section 6).
-- ‖ **Closest to a line:** secondary's pressed text, at 4.51:1, and danger's pressed fill, at 3.02:1. The token test pins every value in this table, so a change to any of them shows.
-- **Hovered is lighter and pressed darker** than normal for every filled role. *Why:* before, hovered primary and danger were darker and pressed was the normal look, so the two could not be told apart.
+- **Closest to a line:** primary's off text, at 4.60:1, and secondary's hovered text, at 5.75:1. The token test pins every value in this table, so a change to any of them shows.
+- **Hovered is lighter and pressed darker** than normal for every filled role, so the two can always be told apart.
 - **The look a button shows:** off when it is turned off, whatever else holds; otherwise pressed while a press on it is held and the pointer is over it, or while Space is held on it; otherwise hovered while the pointer is over it; otherwise normal. Keyboard focus adds the focus ring to whichever look shows.
 - **What else has a look of its own.** Menu items take `MENU_ITEM` (Overlay looks, below). The right panel's tabs (`tabs.rs`) and the browsers' rows have looks of their own and kept theirs. No text field, pick list, slider, checkbox, or radio uses a button style.
 

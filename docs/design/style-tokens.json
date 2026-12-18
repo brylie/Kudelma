@@ -4708,7 +4708,7 @@
       },
       "button": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
+        "$value": { "value": 6, "unit": "px" },
         "$description": "A filled button role.",
         "$extensions": {
           "org.loomdsp": {
@@ -5811,6 +5811,36 @@
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "hovered": {
@@ -5838,6 +5868,36 @@
               "use": "text",
               "checked_on": [{ "surface": "buttons.primary.hovered.fill", "floor": "text 4.5:1", "contrast": 10.87 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -5869,6 +5929,36 @@
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "off": {
@@ -5898,6 +5988,36 @@
               "nearest_role": { "role": "roles.light_on", "delta_e": 11.8, "vision": "deuteranopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       }
     },
@@ -5907,27 +6027,57 @@
         "$description": "Neither hovered nor pressed, and turned on.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.4980, 0.5098, 0.5529], "alpha": 1.0000, "hex": "#7f828d" },
+          "$value": { "colorSpace": "srgb", "components": [0.3373, 0.3608, 0.4118], "alpha": 1.0000, "hex": "#565c69" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 2.1, "vision": "protanopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 13.3, "vision": "tritanopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.secondary.normal.fill", "floor": "text 4.5:1", "contrast": 5.03 }],
-              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+              "checked_on": [{ "surface": "buttons.secondary.normal.fill", "floor": "text 4.5:1", "contrast": 5.77 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.16,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -5936,27 +6086,57 @@
         "$description": "The pointer is over it.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.5804, 0.5922, 0.6275], "alpha": 1.0000, "hex": "#9497a0" },
+          "$value": { "colorSpace": "srgb", "components": [0.3765, 0.4000, 0.4549], "alpha": 1.0000, "hex": "#606674" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 10.2, "vision": "protanopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 9.1, "vision": "tritanopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$value": { "colorSpace": "srgb", "components": [1.0000, 1.0000, 1.0000], "alpha": 1.0000, "hex": "#ffffff" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.secondary.hovered.fill", "floor": "text 4.5:1", "contrast": 6.61 }],
-              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+              "checked_on": [{ "surface": "buttons.secondary.hovered.fill", "floor": "text 4.5:1", "contrast": 5.75 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 3.3, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.16,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -5965,27 +6145,57 @@
         "$description": "A press on it is held.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.4235, 0.4353, 0.4784], "alpha": 1.0000, "hex": "#6c6f7a" },
+          "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2471, 0.2863], "alpha": 1.0000, "hex": "#3a3f49" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 5.3, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 25.7, "vision": "deuteranopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.9490, 0.9529, 0.9647], "alpha": 1.0000, "hex": "#f2f3f6" },
+          "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.secondary.pressed.fill", "floor": "text 4.5:1", "contrast": 4.51 }],
-              "nearest_role": { "role": "roles.selection", "delta_e": 1.0, "vision": "deuteranopia" }
+              "checked_on": [{ "surface": "buttons.secondary.pressed.fill", "floor": "text 4.5:1", "contrast": 9.10 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -5994,27 +6204,57 @@
         "$description": "Turned off.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.2431, 0.2549, 0.2941], "alpha": 1.0000, "hex": "#3e414b" },
+          "$value": { "colorSpace": "srgb", "components": [0.2000, 0.2118, 0.2431], "alpha": 1.0000, "hex": "#33363e" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "inactive",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 24.6, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 29.6, "vision": "deuteranopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.6824, 0.6941, 0.7333], "alpha": 1.0000, "hex": "#aeb1bb" },
+          "$value": { "colorSpace": "srgb", "components": [0.6588, 0.6902, 0.7490], "alpha": 1.0000, "hex": "#a8b0bf" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "inactive",
               "checked_on": [],
-              "nearest_role": { "role": "roles.assignment", "delta_e": 16.5, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6026,14 +6266,14 @@
         "$description": "Neither hovered nor pressed, and turned on.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.8784, 0.3098, 0.3098], "alpha": 1.0000, "hex": "#e04f4f" },
+          "$value": { "colorSpace": "srgb", "components": [0.9294, 0.5294, 0.5294], "alpha": 1.0000, "hex": "#ed8787" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.warning", "delta_e": 0.0, "vision": "normal" }
+              "nearest_role": { "role": "roles.pitch", "delta_e": 7.0, "vision": "tritanopia" }
             }
           }
         },
@@ -6045,8 +6285,38 @@
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.danger.normal.fill", "floor": "text 4.5:1", "contrast": 4.96 }],
+              "checked_on": [{ "surface": "buttons.danger.normal.fill", "floor": "text 4.5:1", "contrast": 7.73 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6055,14 +6325,14 @@
         "$description": "The pointer is over it.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.9059, 0.4549, 0.4549], "alpha": 1.0000, "hex": "#e77474" },
+          "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6392, 0.6392], "alpha": 1.0000, "hex": "#f5a3a3" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.pitch", "delta_e": 5.5, "vision": "tritanopia" }
+              "nearest_role": { "role": "roles.value", "delta_e": 9.0, "vision": "tritanopia" }
             }
           }
         },
@@ -6074,8 +6344,38 @@
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.danger.hovered.fill", "floor": "text 4.5:1", "contrast": 6.56 }],
+              "checked_on": [{ "surface": "buttons.danger.hovered.fill", "floor": "text 4.5:1", "contrast": 9.78 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6084,27 +6384,57 @@
         "$description": "A press on it is held.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.8314, 0.1451, 0.1451], "alpha": 1.0000, "hex": "#d42525" },
+          "$value": { "colorSpace": "srgb", "components": [0.8510, 0.3922, 0.3922], "alpha": 1.0000, "hex": "#d96464" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.warning", "delta_e": 15.4, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.warning", "delta_e": 7.6, "vision": "protanopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.9490, 0.9529, 0.9647], "alpha": 1.0000, "hex": "#f2f3f6" },
+          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.danger.pressed.fill", "floor": "text 4.5:1", "contrast": 4.63 }],
-              "nearest_role": { "role": "roles.selection", "delta_e": 1.0, "vision": "deuteranopia" }
+              "checked_on": [{ "surface": "buttons.danger.pressed.fill", "floor": "text 4.5:1", "contrast": 5.47 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6134,6 +6464,36 @@
               "use": "inactive",
               "checked_on": [],
               "nearest_role": { "role": "roles.gate", "delta_e": 16.7, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6168,6 +6528,36 @@
               "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "hovered": {
@@ -6195,6 +6585,36 @@
               "use": "text",
               "checked_on": [{ "surface": "buttons.plain.hovered.fill", "floor": "text 4.5:1", "contrast": 7.94 }],
               "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6226,6 +6646,36 @@
               "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "off": {
@@ -6253,6 +6703,36 @@
               "use": "inactive",
               "checked_on": [],
               "nearest_role": { "role": "roles.light_off", "delta_e": 8.2, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }

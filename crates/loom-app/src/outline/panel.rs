@@ -306,10 +306,14 @@ fn jumps(panel: &Jumps) -> Element {
 fn looks(looks: RowLooks, on: bool) -> Looks {
     let text = if on { looks.text } else { looks.quiet };
     let resting = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: on.then_some(looks.fill),
         text: Some(text),
     };
     let lit = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(looks.fill),
         text: Some(text),
     };

@@ -313,6 +313,7 @@ pub(crate) fn paint(slider: &Slider, bounds: Rect, _clip: Rect, painter: &mut dy
         let at = thumb_centre(bounds, thumb_size, ghost);
         let size = look.ghost;
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(Point::new(at.x - size / 2.0, at.y - size / 2.0), Size::new(size, size)),
             fill: Color::TRANSPARENT,

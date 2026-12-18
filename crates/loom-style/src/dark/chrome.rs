@@ -56,7 +56,7 @@ pub(crate) const CHROME: Chrome = Chrome {
     },
     radius: Radii {
         overlay: 2.0,
-        button: 2.0,
+        button: 6.0,
         plain: 0.0,
         menu: 6.0,
         menu_item: 3.0,
