@@ -135,6 +135,13 @@ impl<const N: usize> Ring<N> {
         self.re[k] += push;
     }
 
+    /// Whether no mode rings at all.
+    #[inline]
+    #[must_use]
+    pub fn is_still(&self) -> bool {
+        self.re.iter().chain(&self.im).all(|&part| part == 0.0)
+    }
+
     /// Ends modes too weak to hear, so none runs on numbers too small for the
     /// processor to handle quickly.
     #[inline]
