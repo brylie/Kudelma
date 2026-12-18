@@ -1546,8 +1546,8 @@ pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
 /// A plain triangle pointing `pointing`, centred on `centre`: `base` wide
 /// at its back and half as deep, in the dim text colour. A list's down
 /// mark and a number's two small arrows are these too. The canvas draws
-/// boxes, so it is thin strips, a quarter of an arrow's stroke each, that narrow
-/// evenly to the tip. A step grid's scrollbar ends in these: an arrow that
+/// boxes, so it is nested strips, each a quarter of an arrow's stroke
+/// longer and narrower than the last, that narrow evenly to the tip. A step grid's scrollbar ends in these: an arrow that
 /// steps one, not the stepped mark of a list (panel-widgets.md, Step grid,
 /// Scrolling).
 pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Style) -> Vec<Shape> {
@@ -1563,17 +1563,20 @@ pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
     let strip = controls.arrow[1] / 4.0;
     let count = (depth / strip).round().max(1.0);
     let back = -count * strip / 2.0;
+    // Each strip reaches back to the base, so neighbours overlap and no
+    // soft edge falls between them: a seam would show as a light line. The
+    // colour is opaque, so the overlap does not show.
     (0..count as usize)
         .map(|i| {
             let i = i as f32;
             let width = base * (1.0 - i / count);
-            let along = back + i * strip;
+            let long = (i + 1.0) * strip;
             let across = -width / 2.0;
             let (at, size) = match pointing {
-                Pointing::Right => (Point::new(along, across), Size::new(strip, width)),
-                Pointing::Left => (Point::new(-along - strip, across), Size::new(strip, width)),
-                Pointing::Down => (Point::new(across, along), Size::new(width, strip)),
-                Pointing::Up => (Point::new(across, -along - strip), Size::new(width, strip)),
+                Pointing::Right => (Point::new(back, across), Size::new(long, width)),
+                Pointing::Left => (Point::new(-back - long, across), Size::new(long, width)),
+                Pointing::Down => (Point::new(across, back), Size::new(width, long)),
+                Pointing::Up => (Point::new(across, -back - long), Size::new(width, long)),
             };
             Shape::new(
                 Rect::new(Point::new(centre.x + at.x, centre.y + at.y), size),

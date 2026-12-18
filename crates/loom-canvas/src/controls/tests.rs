@@ -1944,7 +1944,15 @@ fn a_lists_down_mark_narrows_evenly() {
     for pair in widths.windows(2) {
         assert!((pair[0] - pair[1] - step).abs() < 0.001, "{widths:?}");
     }
-    assert!(strips.iter().all(|s| s.rect()[3] < style.canvas.controls.arrow[1]));
+    // Every strip starts at the base, so each overlaps the last and no
+    // seam falls between them; each reaches one strip further.
+    let top = strips[0].rect()[1];
+    assert!(strips.iter().all(|s| (s.rect()[1] - top).abs() < 0.001));
+    let reach = strips[0].rect()[3];
+    assert!(reach < style.canvas.controls.arrow[1]);
+    for (i, s) in strips.iter().enumerate() {
+        assert!((s.rect()[3] - reach * (i + 1) as f32).abs() < 0.001, "strip {i}");
+    }
 }
 
 /// A knob or a range given a width wider than its own is drawn inside its

@@ -974,8 +974,8 @@ fn the_whole_bar_row_takes_the_pointer() {
 }
 
 /// The scrollbar's end arrows are plain triangles: strips that narrow
-/// evenly to a tip, each no wider than the one behind it, inside the arrow's
-/// part of the row.
+/// evenly to a tip, each from the base and narrower than the last, inside
+/// the arrow's part of the row.
 #[test]
 fn the_bar_s_arrows_are_plain_triangles() {
     let base = DARK.canvas.controls.arrow[0];
@@ -993,14 +993,20 @@ fn the_bar_s_arrows_are_plain_triangles() {
         steps.iter().all(|step| (step - steps[0]).abs() < 1e-4),
         "an even slope: {steps:?}"
     );
-    // Each strip is centred across, and the strips run back to tip.
+    // Each strip is centred across, and each reaches nearer the tip.
     for pair in shapes.windows(2) {
         let [_, y, _, height] = pair[0].rect();
         assert!((y + height / 2.0 - centre.y).abs() < 1e-4);
-        assert!(pair[1].rect()[0] > pair[0].rect()[0], "Right points right");
+        let end = |r: [f32; 4]| r[0] + r[2];
+        assert!(end(pair[1].rect()) > end(pair[0].rect()), "Right points right");
     }
     let left = crate::controls::triangle(centre, crate::controls::Pointing::Left, base, &DARK);
     assert!(left[1].rect()[0] < left[0].rect()[0], "Left points left");
+    assert_eq!(
+        left[1].rect()[0] + left[1].rect()[2],
+        left[0].rect()[0] + left[0].rect()[2],
+        "from one base"
+    );
 }
 
 /// What a step grid draws to be read meets the mark floor, 3:1, on the
