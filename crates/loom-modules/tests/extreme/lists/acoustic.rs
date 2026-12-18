@@ -46,12 +46,6 @@ const BOW_MOVES_ON: &str = "A huge gate or arm really draws the bow, a huge velo
 const BOWED_RINGS: &str = "A huge gate is a real rising edge, so it really starts a note. A short stroke is played to \
                            its end, a plucked string rings on, and the bow stays where it was drawn to.";
 
-/// Why a huge gate leaves a section of these instruments sounding a little longer.
-const SECTION_FADES: &str = "A huge gate is a real rising edge, so eight players really start a long note, and their \
-                             strings and bodies fade after it. When the listening starts, the cellos, the violas da \
-                             gamba, and the erhus are still at 0.0010 to 0.0011, just above the bound of 0.001. The \
-                             other sections are below it by then.";
-
 /// The acoustic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::BARS_AND_BELLS, "gate"), STRIKE_RINGS),
@@ -181,12 +175,6 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: acoustic::STRING_SECTION.id,
         inputs: Inputs::Default,
-        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 2.0)],
-        reason: BOWED_RINGS,
-    },
-    AllInputException {
-        module: acoustic::STRING_SECTION.id,
-        inputs: Inputs::Default,
         settings: &[(param!(acoustic::STRING_SECTION, "technique"), 3.0)],
         reason: BOWED_RINGS,
     },
@@ -207,23 +195,5 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::STRING_SECTION, "technique"), 8.0)],
         reason: BOWED_RINGS,
-    },
-    AllInputException {
-        module: acoustic::STRING_SECTION.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::STRING_SECTION, "instrument"), 2.0)],
-        reason: SECTION_FADES,
-    },
-    AllInputException {
-        module: acoustic::STRING_SECTION.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::STRING_SECTION, "instrument"), 4.0)],
-        reason: SECTION_FADES,
-    },
-    AllInputException {
-        module: acoustic::STRING_SECTION.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::STRING_SECTION, "instrument"), 5.0)],
-        reason: SECTION_FADES,
     },
 ];

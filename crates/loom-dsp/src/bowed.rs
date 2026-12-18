@@ -1242,7 +1242,11 @@ impl Bowed {
         }
         state.size = size;
         state.parting.cut();
-        state.wood = Wood::new(&wood::sized(&state.instrument.kind().body, size), state.rate);
+        state.wood = Wood::after(
+            &wood::sized(&state.instrument.kind().body, size),
+            state.rate,
+            &state.wood,
+        );
         state.muted = 0.0;
     }
 

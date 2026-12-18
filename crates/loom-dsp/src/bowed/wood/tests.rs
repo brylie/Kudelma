@@ -92,3 +92,23 @@ fn every_body_is_stable_at_every_rate() {
         }
     }
 }
+
+/// A new body for a string that a bow pushes to one side gives no thump: it starts
+/// where the string rests.
+#[test]
+fn a_new_body_starts_where_the_string_rests() {
+    for body in [VIOLIN, VIOLA, CELLO, BASS, GAMBA, ERHU] {
+        let mut old = Wood::new(&body, 48_000.0);
+        for _ in 0..48_000 {
+            let _ = old.tick(0.5);
+        }
+        let mut new = Wood::after(&sized(&body, 1.1), 48_000.0, &old);
+        let loudest = (0..4_800)
+            .map(|_| new.tick(0.5))
+            .fold(0.0f32, |top, (plain, body)| top.max(plain.abs()).max(body.abs()));
+        assert!(loudest < 1e-3, "{loudest}");
+        let mut fresh = Wood::new(&sized(&body, 1.1), 48_000.0);
+        let thump = (0..4_800).map(|_| fresh.tick(0.5).0.abs()).fold(0.0, f32::max);
+        assert!(thump > 0.3, "{thump}");
+    }
+}

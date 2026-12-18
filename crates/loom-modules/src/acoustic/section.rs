@@ -51,6 +51,10 @@ static FACE: FaceSpec = FaceSpec {
 /// The controls: each player's, and the section's.
 const PARAMS: [ParamSpec; CONTROLS + 4] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
+    // The players of a section turn their bows at moments of their own, so that no
+    // turn is heard. An endless bow is what that sounds like.
+    assert!(bowing::BOW_LENGTH == 5);
+    let f = ParamSpec { default: 0.0, ..f };
     let players = ParamSpec {
         name: "players",
         label: "Players",

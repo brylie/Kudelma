@@ -218,6 +218,8 @@ pub(super) struct Wood {
     /// and no instrument sounds below its body.
     cut: [f32; 5],
     cut_held: [f32; 2],
+    /// The last sample of the wave.
+    last: f32,
 }
 
 impl Wood {
@@ -231,7 +233,26 @@ impl Wood {
             plain: [0.0; PARTS],
             cut: low_cut(body).map_or([1.0, 0.0, 0.0, 0.0, 0.0], |cut| cut.at(rate)),
             cut_held: [0.0; 2],
+            last: 0.0,
         }
+    }
+
+    /// A body for the string that `other` was on, which starts where that string
+    /// rests. A bow pushes its string to one side, and a body that starts from
+    /// nothing hears that push arrive as a thump.
+    pub(super) fn after(body: &Body, rate: f32, other: &Self) -> Self {
+        let mut wood = Self::new(body, rate);
+        let rests = other.last;
+        wood.last = rests;
+        // A low cut that has heard `rests` for a long time gives nothing.
+        let settled = |[b0, _, b2, _, _]: [f32; 5]| [-b0 * rests, b2 * rests];
+        // Every body begins with its low cut, so nothing of the push goes further.
+        debug_assert!(matches!(body[0], Part::LowCut(_)));
+        wood.cut_held = settled(wood.cut);
+        let [first, second] = settled(std::array::from_fn(|n| wood.set[n][0]));
+        wood.held[0][0] = first;
+        wood.held[1][0] = second;
+        wood
     }
 
     /// The next sample of `wave`, with `share` of it through the body.
@@ -250,6 +271,7 @@ impl Wood {
             next
         };
         let wave = flushed(wave);
+        self.last = wave;
         let input = after(wave, self.out);
         let [c0, c1, c2, d1, d2] = self.cut;
         let cut = c0 * wave + self.cut_held[0];

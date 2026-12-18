@@ -49,7 +49,7 @@ Two modules in the category Acoustic, with the same controls for the player:
 | Speed | −0.6 to 0.6 m/s | 0.2 | How fast the bow moves. Below 0 it moves the other way. |
 | Weight | 8 to 150% | 40% | How hard the bow presses, as a share of what the string bears. The note holds from about 10 to 60%. Past 100% it growls, and the note is still heard. |
 | Position | 4 to 25% | 10% | Where the bow is, from the bridge |
-| Bow length | Endless, Turns | Turns | What happens at the end of the bow |
+| Bow length | Endless, Turns | Turns, and Endless on a String Section | What happens at the end of the bow |
 | Body | 0 to 100% | 80% | From the string alone to the body alone. The string alone has the body's low cut too, so the slow push of a bow that turns is not heard |
 | Mute | 0 to 100% | 0% | A weight on the bridge |
 | Hair | 0 to 100% | 40% | How rough the bow's hair is, which is its noise |
@@ -90,7 +90,7 @@ The names are the ones that players and scores use. The help page explains each 
 7. **A note takes its technique when it starts,** and keeps it. A change is heard at the next note.
 8. **Martelé, staccato, and spiccato strokes are played to their end,** however short the key is down.
 9. **An instrument can play outside its normal range,** where the limits are not promised. The pitch stops at 30 Hz and at 4,410 Hz. A High harmonic gets there soonest, as it sounds two octaves up: it goes no higher than 4,410 Hz, and at 3,520 Hz it is 4 to 12 cents flat.
-10. **Each player in a section is a whole instrument.** Nothing is copied or blurred.
+10. **Each player in a section is a whole instrument.** Nothing is copied or blurred. The bows of a section are endless unless Bow length says Turns. *Why:* the players of a real section turn their bows at moments of their own, so that a listener hears no turn. A bow that turns drops its note by 13 to 30 dB for a moment, and twelve of them are heard as popping.
 11. **Bow goes up with one stroke and down with the next.** It tells the place on the bow, so a patch can see the turn coming. An endless bow goes up, or down when Speed is below 0 or the arm moves back. After each length it goes on from the other end.
 12. **Turn fires when the bow really begins to go the other way:** at its end, when the arm turns, with each turn of a Tremolo bow, and when Speed crosses 0. With Bow length at Turns, a new stroke turns it too, also one after a rest. It does not fire for a Legato note, which goes on in the same bow, or for the first note. An endless bow has no end and goes on the same way with a new stroke, so only the arm, Speed, and Tremolo turn it.
 13. **A new Instrument plays at once,** and what rang fades in a few milliseconds. *Why not at the next note, as on a plucked string:* an arm that moves has no note to wait for.
